@@ -209,16 +209,15 @@ export function recordChannelTransfer(db: Db, userId: string, input: ChannelTran
  * stays. The audit log keeps how it was and how it is now. (A reconciled entry
  * will only be reversed: that guard comes with the reconciliation, ALF-17.)
  */
-export function editEntry(db: Db, userId: string, entryId: string, input: ExpenseInput): Promise<Entry> {
+export function editEntry(db: Db, userId: string, entryId: string, input: ExpenseInput): Promise<Entry & { warnings: Warning[] }> {
   return asTreasurer(db, userId, async ({ tx, log }) => {
     const current = await findEntry(tx, entryId);
-    const { entry } = orThrow(
-      planEdit(
-        { funds: await loadFunds(tx), members: await loadMembers(tx), ...(await loadEntryCatalogs(tx)) },
-        current,
-        input,
-      ),
-    );
+    const funds = await loadFunds(tx);
+    const catalogs = await loadEntryCatalogs(tx);
+    const { entry } = orThrow(planEdit({ funds, members: await loadMembers(tx), ...catalogs }, current, input));
+    // The entry as it was does not count: the edited one takes its place in the book.
+    const others = (await loadEntries(tx)).filter((other) => other.id !== entryId);
+    const warnings = expenseWarnings({ funds, ministries: catalogs.ministries, entries: others }, entry);
     const row = await tx.entry.update({
       where: { id: entryId },
       data: {
@@ -241,7 +240,7 @@ export function editEntry(db: Db, userId: string, entryId: string, input: Expens
       before: entrySnapshot(current),
       after: entrySnapshot(entry),
     });
-    return toEntry(row);
+    return { ...toEntry(row), warnings };
   });
 }
 
