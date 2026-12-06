@@ -1,7 +1,7 @@
 'use server';
 
 import { getDb } from '@/server/db';
-import { recordExpense, recordIncome } from '@/server/treasury';
+import { deleteEntry, editEntry, recordExpense, recordIncome } from '@/server/treasury';
 import type { FormState } from '../form-state';
 import { runTreasuryAction } from '../run-treasury-action';
 
@@ -33,4 +33,25 @@ export async function recordExpenseAction(_state: FormState, form: FormData): Pr
       relatedParty: form.get('relatedParty') === 'on',
     }),
   );
+}
+
+/** The edit form and the delete button carry the entry in a hidden field; the service looks it up in the church of the user. */
+export async function editEntryAction(_state: FormState, form: FormData): Promise<FormState> {
+  return runTreasuryAction('/libro', (userId) =>
+    editEntry(getDb(), userId, text(form, 'entryId'), {
+      date: text(form, 'date'),
+      concept: text(form, 'concept'),
+      amount: text(form, 'amount'),
+      fundId: text(form, 'fundId'),
+      channel: text(form, 'channel'),
+      memberId: text(form, 'memberId'),
+      ministryId: text(form, 'ministryId'),
+      lineItemId: text(form, 'lineItemId'),
+      relatedParty: form.get('relatedParty') === 'on',
+    }),
+  );
+}
+
+export async function deleteEntryAction(_state: FormState, form: FormData): Promise<FormState> {
+  return runTreasuryAction('/libro', (userId) => deleteEntry(getDb(), userId, text(form, 'entryId')));
 }

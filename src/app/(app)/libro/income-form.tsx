@@ -22,7 +22,7 @@ const MAX_RESULTS = 4;
 type FundOption = Pick<Fund, 'id' | 'name' | 'kind'>;
 
 /** The member who gave a tithe, found while typing (story 17): the same search as the Miembros screen. */
-function MemberPicker({
+export function MemberPicker({
   members,
   member,
   onPick,
