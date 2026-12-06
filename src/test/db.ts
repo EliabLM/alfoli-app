@@ -1,11 +1,12 @@
 import { randomUUID } from 'node:crypto';
 import pg from 'pg';
+import { emptyTestDatabase } from './reset';
 
 /**
  * Helpers for integration tests against a real PostgreSQL 17.
  * DATABASE_URL is the owner of the tables; DATABASE_URL_APP the role the app
- * connects with. Never point them at a database with real data: reset
- * empties every table.
+ * connects with. resetDatabase empties every table, so it refuses any
+ * database whose name does not end in _test.
  */
 
 function requireEnv(name: 'DATABASE_URL' | 'DATABASE_URL_APP'): string {
@@ -17,14 +18,9 @@ function requireEnv(name: 'DATABASE_URL' | 'DATABASE_URL_APP'): string {
 export const ownerPool = new pg.Pool({ connectionString: requireEnv('DATABASE_URL'), max: 2 });
 export const appPool = new pg.Pool({ connectionString: requireEnv('DATABASE_URL_APP'), max: 2 });
 
-/** Empties every table of the app (TRUNCATE is not filtered by RLS). */
-export async function resetDatabase(): Promise<void> {
-  const { rows } = await ownerPool.query<{ tablename: string }>(
-    `SELECT tablename FROM pg_tables WHERE schemaname = 'public' AND tablename <> '_prisma_migrations'`,
-  );
-  if (rows.length === 0) return;
-  const tables = rows.map((row) => `"${row.tablename}"`).join(', ');
-  await ownerPool.query(`TRUNCATE ${tables} CASCADE`);
+/** Empties every table of the app; only in a database whose name ends in _test. */
+export function resetDatabase(): Promise<void> {
+  return emptyTestDatabase(ownerPool);
 }
 
 type Context = { churchId?: string; userId?: string };

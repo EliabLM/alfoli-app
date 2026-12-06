@@ -1,15 +1,16 @@
 import { execFileSync } from 'node:child_process';
 import pg from 'pg';
+import { emptyTestDatabase } from '../src/test/reset';
 import { TEST_CHURCH } from './fixtures';
 
-/** Empties the test database and registers the test church with the real script. */
+/**
+ * Empties the test database (only if its name ends in _test) and registers
+ * the test church with the real onboarding script.
+ */
 export default async function globalSetup() {
   const owner = new pg.Pool({ connectionString: process.env.DATABASE_URL });
   try {
-    const { rows } = await owner.query<{ tablename: string }>(
-      `SELECT tablename FROM pg_tables WHERE schemaname = 'public' AND tablename <> '_prisma_migrations'`,
-    );
-    await owner.query(`TRUNCATE ${rows.map((row) => `"${row.tablename}"`).join(', ')} CASCADE`);
+    await emptyTestDatabase(owner);
   } finally {
     await owner.end();
   }
