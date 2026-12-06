@@ -91,7 +91,7 @@ describe('planIncome', () => {
         'La fecha no es válida.',
         'Falta el concepto.',
         'Falta el monto.',
-        'El fondo no existe.',
+        'Elige el fondo.',
         'Elige el medio: efectivo o transferencia.',
       ],
     });
