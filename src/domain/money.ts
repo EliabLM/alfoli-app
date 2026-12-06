@@ -33,7 +33,10 @@ function group(digits: string): string {
   return digits.replace(/\B(?=(\d{3})+(?!\d))/g, '.');
 }
 
-/** Pesos as every screen shows them: $1.250.000, whole pesos, a true minus sign (−$80.000) when negative. */
+/**
+ * Pesos as every screen shows them: $1.250.000, whole pesos, a true minus sign (−$80.000) when negative.
+ * It truncates the centavos (150_050n → $1.500): the UI only takes whole pesos, but the column holds centavos.
+ */
 export function formatPesos(cents: Cents): string {
   const sign = cents < 0n ? '\u2212' : '';
   const absolute = cents < 0n ? -cents : cents;
