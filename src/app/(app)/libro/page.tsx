@@ -5,7 +5,7 @@ import { formatPesos } from '@/domain/money';
 import { localDate } from '@/domain/time';
 import { requireAppAccess } from '@/server/current';
 import { getDb } from '@/server/db';
-import { getLedger, listFunds } from '@/server/treasury';
+import { getLedger, listFunds, listMembers } from '@/server/treasury';
 import { AppHeader } from '../app-header';
 import { IncomeForm } from './income-form';
 
@@ -43,8 +43,13 @@ export default async function LedgerPage() {
   const current = await requireAppAccess();
   if (!current.church) redirect('/');
   const canWrite = current.church.role === 'TREASURER';
-  const [book, funds] = await Promise.all([getLedger(getDb(), current.user.id), listFunds(getDb(), current.user.id)]);
-  const activeFunds = funds.filter((fund) => fund.active).map(({ id, name }) => ({ id, name }));
+  const [book, funds, members] = await Promise.all([
+    getLedger(getDb(), current.user.id),
+    listFunds(getDb(), current.user.id),
+    // Only the treasurer records, so only the treasurer needs the members for the form.
+    canWrite ? listMembers(getDb(), current.user.id, { activeOnly: true }) : Promise.resolve([]),
+  ]);
+  const activeFunds = funds.filter((fund) => fund.active).map(({ id, name, kind }) => ({ id, name, kind }));
 
   return (
     <div className="min-h-dvh">
@@ -66,7 +71,7 @@ export default async function LedgerPage() {
           />
         </div>
 
-        {canWrite && <IncomeForm funds={activeFunds} today={localDate(new Date())} />}
+        {canWrite && <IncomeForm funds={activeFunds} members={members} today={localDate(new Date())} />}
 
         <section aria-labelledby="ledger-title" className="mt-6">
           <h2 id="ledger-title" className="font-semibold">
@@ -92,6 +97,7 @@ export default async function LedgerPage() {
                       <td className="px-2 py-2 whitespace-nowrap tabular-nums sm:px-3">{showDate(row.date)}</td>
                       <td className="px-2 py-2 break-words sm:px-3">
                         {row.concept}
+                        {row.memberName && <span className="font-medium"> · {row.memberName}</span>}
                         <span className="block text-xs text-stone-500">
                           {row.fundName} · {CHANNEL_LABEL[row.channel]}
                         </span>

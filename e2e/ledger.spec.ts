@@ -17,8 +17,8 @@ async function recordIncome(
   await form.getByLabel('Fecha').fill(income.date);
   await form.getByLabel('Concepto').fill(income.concept);
   await form.getByLabel('Monto').pressSequentially(income.amount);
-  await form.getByLabel('Fondo').selectOption({ label: income.fund });
-  await form.getByLabel(income.channel).check();
+  await form.getByRole('radio', { name: income.fund, exact: true }).check({ force: true });
+  await form.getByLabel(income.channel).check({ force: true });
   await form.getByRole('button', { name: 'Registrar ingreso' }).click();
   await expect(page.getByRole('row').filter({ hasText: income.concept })).toBeVisible();
 }
@@ -74,7 +74,7 @@ test('an incomplete income shows everything that is missing at once', async ({ p
 
   const form = page.getByRole('form', { name: 'Registrar un ingreso' });
   await form.getByLabel('Concepto').fill('Sin monto');
-  await form.getByLabel('Efectivo').check();
+  await form.getByLabel('Efectivo').check({ force: true });
   await form.getByRole('button', { name: 'Registrar ingreso' }).click();
 
   await expect(form.getByRole('alert')).toContainText('Falta el monto.');

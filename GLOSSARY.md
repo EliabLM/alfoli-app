@@ -31,11 +31,11 @@ El área de la iglesia que gasta. Hoy: junta ministerial, evangelístico, infant
 _Avoid_: departamento, área, proyecto
 
 **Diezmo**:
-Ingreso que se identifica con la persona o familia que lo dio. En la quincena es la suma de los sobres y de las transferencias identificadas.
+Ingreso que se identifica con la persona o familia que lo dio. Regla del sistema: es un ingreso del fondo de diezmos (que se reconoce por su tipo, no por su nombre) y siempre lleva su miembro. En la quincena es la suma de los sobres y de las transferencias identificadas.
 _Avoid_: ofrenda, donación
 
 **Ofrenda**:
-Ingreso sin identificar: el efectivo suelto (sin sobre) más las ofrendas en transferencia. Se cuenta aparte; ya no es el residuo del total menos los diezmos.
+Ingreso sin identificar, del fondo de ofrendas, que nunca lleva miembro, ni siquiera si llegó en sobre: el efectivo suelto (sin sobre) más las ofrendas en transferencia. Se cuenta aparte; ya no es el residuo del total menos los diezmos.
 _Avoid_: diezmo, donación
 
 **Transferencia**:
