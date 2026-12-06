@@ -38,8 +38,8 @@ test('traslados: moving money between funds and between channels changes those b
 
   const byFund = page.getByRole('region', { name: 'Saldo por fondo' });
   const byChannel = page.getByRole('region', { name: 'Saldo por medio' });
-  const cashBefore = await byChannel.getByRole('listitem').filter({ hasText: 'Efectivo' }).innerText();
-  const transferBefore = await byChannel.getByRole('listitem').filter({ hasText: 'Transferencia' }).innerText();
+  const cashBefore = await byChannel.getByRole('listitem').filter({ hasText: 'Efectivo' }).textContent();
+  const transferBefore = await byChannel.getByRole('listitem').filter({ hasText: 'Transferencia' }).textContent();
 
   // Between funds: one row, neither income nor expense.
   const funds = page.getByRole('form', { name: 'Trasladar entre fondos' });
@@ -61,7 +61,7 @@ test('traslados: moving money between funds and between channels changes those b
   await expect(fundRow.getByRole('cell').nth(3)).toHaveText('');
   await expect(byFund.getByRole('listitem').filter({ hasText: origin })).toContainText('$ 250.000');
   await expect(byFund.getByRole('listitem').filter({ hasText: destination })).toContainText('$ 150.000');
-  await expect(byChannel.getByRole('listitem').filter({ hasText: 'Efectivo' })).toHaveText(cashBefore);
+  await expect(byChannel.getByRole('listitem').filter({ hasText: 'Efectivo' })).toHaveText(cashBefore ?? '');
 
   // Between channels: the fund does not change.
   const channels = page.getByRole('form', { name: 'Trasladar entre medios' });
@@ -77,7 +77,7 @@ test('traslados: moving money between funds and between channels changes those b
   await expect(channelRow).toBeVisible();
   await expect(channelRow).toContainText(`${destination} · Efectivo → Transferencia`);
   await expect(byFund.getByRole('listitem').filter({ hasText: destination })).toContainText('$ 150.000');
-  await expect(byChannel.getByRole('listitem').filter({ hasText: 'Transferencia' })).not.toHaveText(transferBefore);
+  await expect(byChannel.getByRole('listitem').filter({ hasText: 'Transferencia' })).not.toHaveText(transferBefore ?? '');
 
   // Fits the screen: no sideways scroll on a phone or a laptop.
   const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
