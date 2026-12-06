@@ -12,14 +12,12 @@ const globalForDb = globalThis as unknown as { alfoliDb?: Db };
 
 /**
  * The app's client. It connects with DATABASE_URL_APP, a role that does not
- * own the tables, so forced RLS always applies. Cached on globalThis so hot
- * reload in development does not open a new pool each time.
+ * own the tables, so forced RLS always applies. It does not connect until
+ * the first query (`next build` imports this module without a database);
+ * src/instrumentation.ts refuses to start the server without the variable.
+ * Cached on globalThis so hot reload in development reuses one pool.
  */
 export function getDb(): Db {
-  if (!globalForDb.alfoliDb) {
-    const url = process.env.DATABASE_URL_APP;
-    if (!url) throw new Error('DATABASE_URL_APP is not set');
-    globalForDb.alfoliDb = createDb(url);
-  }
+  globalForDb.alfoliDb ??= createDb(process.env.DATABASE_URL_APP ?? '');
   return globalForDb.alfoliDb;
 }
