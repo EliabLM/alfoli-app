@@ -1,5 +1,8 @@
-// Migrations are written by hand-review: every table carries church_id and
-// FORCE ROW LEVEL SECURITY (see prisma/migrations and AGENTS.md).
+// Every church table carries church_id and FORCE ROW LEVEL SECURITY, written
+// by hand in its migration (Prisma does not model policies). The app connects
+// with a role that does not own the tables, so the policies always apply.
+// Global tables (Better Auth) are the only exception: a user can belong to
+// several churches.
 
 generator client {
   provider = "prisma-client"
@@ -8,4 +11,129 @@ generator client {
 
 datasource db {
   provider = "postgresql"
+}
+
+// ---------------------------------------------------------------------------
+// Church tables (church_id + forced RLS)
+// ---------------------------------------------------------------------------
+
+model Church {
+  id          String       @id @db.Uuid
+  name        String
+  createdAt   DateTime     @default(now()) @map("created_at") @db.Timestamptz(3)
+  memberships Membership[]
+  funds       Fund[]
+  ministries  Ministry[]
+
+  @@map("churches")
+}
+
+enum MembershipRole {
+  TREASURER
+  PASTOR
+}
+
+/// A user's role in one church.
+model Membership {
+  id        String         @id @db.Uuid
+  churchId  String         @map("church_id") @db.Uuid
+  userId    String         @map("user_id")
+  role      MembershipRole
+  createdAt DateTime       @default(now()) @map("created_at") @db.Timestamptz(3)
+  church    Church         @relation(fields: [churchId], references: [id], onDelete: Restrict)
+  user      User           @relation(fields: [userId], references: [id], onDelete: Restrict)
+
+  @@unique([churchId, userId])
+  @@index([userId])
+  @@map("memberships")
+}
+
+model Fund {
+  id        String   @id @db.Uuid
+  churchId  String   @map("church_id") @db.Uuid
+  name      String
+  active    Boolean  @default(true)
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  church    Church   @relation(fields: [churchId], references: [id], onDelete: Restrict)
+
+  @@unique([churchId, name])
+  @@map("funds")
+}
+
+model Ministry {
+  id        String   @id @db.Uuid
+  churchId  String   @map("church_id") @db.Uuid
+  name      String
+  active    Boolean  @default(true)
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  church    Church   @relation(fields: [churchId], references: [id], onDelete: Restrict)
+
+  @@unique([churchId, name])
+  @@map("ministries")
+}
+
+// ---------------------------------------------------------------------------
+// Better Auth (global tables)
+// ---------------------------------------------------------------------------
+
+model User {
+  id            String       @id
+  name          String
+  email         String       @unique
+  emailVerified Boolean      @default(false) @map("email_verified")
+  image         String?
+  createdAt     DateTime     @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt     DateTime     @updatedAt @map("updated_at") @db.Timestamptz(3)
+  sessions      Session[]
+  accounts      Account[]
+  memberships   Membership[]
+
+  @@map("users")
+}
+
+model Session {
+  id        String   @id
+  expiresAt DateTime @map("expires_at") @db.Timestamptz(3)
+  token     String   @unique
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+  ipAddress String?  @map("ip_address")
+  userAgent String?  @map("user_agent")
+  userId    String   @map("user_id")
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@map("sessions")
+}
+
+model Account {
+  id                    String    @id
+  accountId             String    @map("account_id")
+  providerId            String    @map("provider_id")
+  userId                String    @map("user_id")
+  accessToken           String?   @map("access_token")
+  refreshToken          String?   @map("refresh_token")
+  idToken               String?   @map("id_token")
+  accessTokenExpiresAt  DateTime? @map("access_token_expires_at") @db.Timestamptz(3)
+  refreshTokenExpiresAt DateTime? @map("refresh_token_expires_at") @db.Timestamptz(3)
+  scope                 String?
+  password              String?
+  createdAt             DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt             DateTime  @updatedAt @map("updated_at") @db.Timestamptz(3)
+  user                  User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@map("accounts")
+}
+
+model Verification {
+  id         String   @id
+  identifier String
+  value      String
+  expiresAt  DateTime @map("expires_at") @db.Timestamptz(3)
+  createdAt  DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt  DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  @@index([identifier])
+  @@map("verifications")
 }
