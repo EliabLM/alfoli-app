@@ -220,7 +220,16 @@ export function planEdit(
   entry: Entry,
   input: ExpenseInput,
 ): { ok: true; entry: NewEntry } | Rejection {
-  return entry.type === 'INCOME' ? planIncome(catalogs.funds, input, catalogs.members) : planExpense(catalogs, input);
+  // What the entry already points to stays valid even if it was deactivated since: only a new choice must be active.
+  const keep = <T extends { id: string; active: boolean }>(items: readonly T[], id: string | null): T[] =>
+    items.map((item) => (item.id === id && id !== null ? { ...item, active: true } : item));
+  const current = {
+    funds: keep(catalogs.funds, entry.fundId),
+    members: keep(catalogs.members, entry.memberId),
+    ministries: keep(catalogs.ministries, entry.ministryId),
+    lineItems: keep(catalogs.lineItems, entry.lineItemId),
+  };
+  return entry.type === 'INCOME' ? planIncome(current.funds, input, current.members) : planExpense(current, input);
 }
 
 /** One line of the ledger, as the paper book: Fecha | Concepto | Ingreso | Gasto | Saldo. */
