@@ -8,6 +8,7 @@ import {
   createMinistry,
   deleteEntry,
   editEntry,
+  getEntry,
   getLedger,
   listFunds,
   NotAllowedError,
@@ -201,5 +202,20 @@ describe('deleteEntry', () => {
     expect((await getLedger(db, a.treasurerId)).rows).toHaveLength(1);
     const stored = await asApp({ churchId: a.churchId }, async (client) => (await client.query('SELECT id FROM entries')).rows);
     expect(stored).toHaveLength(1);
+  });
+});
+
+describe('getEntry', () => {
+  it('reads one entry of the church to fill the edit form', async () => {
+    const entry = await recordIncome(db, a.treasurerId, incomeInput(offerings.id));
+
+    expect(await getEntry(db, a.treasurerId, entry.id)).toMatchObject({ id: entry.id, concept: 'Ofrenda culto dominical', amount: 50_000_000n, date: '2026-12-06' });
+  });
+
+  it('does not find an entry of another church or one that is not a uuid', async () => {
+    const entry = await recordIncome(db, a.treasurerId, incomeInput(offerings.id));
+
+    expect(await getEntry(db, b.treasurerId, entry.id)).toBeNull();
+    expect(await getEntry(db, a.treasurerId, 'no-es-un-id')).toBeNull();
   });
 });
