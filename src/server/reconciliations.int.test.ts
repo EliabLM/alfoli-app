@@ -216,6 +216,62 @@ describe('a reconciled entry', () => {
   });
 });
 
+describe('what is closed, straight in the database', () => {
+  /** A closed reconciliation and, after it, an open one, as the service leaves them. */
+  async function closedAndOpen() {
+    const closedOne = await openReconciliation(db, a.treasurerId, new Date('2026-11-22T20:00:00Z'));
+    await closeReconciliation(db, a.treasurerId, { reconciliationId: closedOne.id, attendeeIds: [a.treasurerId] });
+    const openOne = await openReconciliation(db, a.treasurerId, new Date('2026-12-06T20:00:00Z'));
+    return { closedId: closedOne.id, openId: openOne.id };
+  }
+  const sql = (text: string, values: unknown[]) => asApp({ churchId: a.churchId }, (client) => client.query(text, values));
+
+  it('a pending entry is not put into a closed reconciliation, only into the open one', async () => {
+    const { closedId, openId } = await closedAndOpen();
+    const entry = await income('2026-12-04');
+
+    await expect(sql(`UPDATE entries SET reconciliation_id = $1 WHERE id = $2`, [closedId, entry.id])).rejects.toThrow();
+    await expect(sql(`UPDATE entries SET reconciliation_id = $1 WHERE id = $2`, [openId, entry.id])).resolves.toBeDefined();
+  });
+
+  it('a new entry is born pending: an INSERT does not bring a reconciliation', async () => {
+    const { closedId, openId } = await closedAndOpen();
+    const insert = (reconciliationId: string) =>
+      sql(
+        `INSERT INTO entries (id, church_id, type, date, concept, amount, fund_id, channel, recorded_by, reconciliation_id)
+         VALUES ($1, $2, 'INCOME', '2026-12-04', 'Ofrenda', 1000, $3, 'CASH', $4, $5)`,
+        [randomUUID(), a.churchId, offerings.id, a.treasurerId, reconciliationId],
+      );
+
+    await expect(insert(closedId)).rejects.toThrow();
+    await expect(insert(openId)).rejects.toThrow();
+  });
+
+  it('an attendee only enters or moves into an open reconciliation', async () => {
+    const { closedId, openId } = await closedAndOpen();
+    await sql(`INSERT INTO reconciliation_attendees (church_id, reconciliation_id, user_id) VALUES ($1, $2, $3)`, [
+      a.churchId,
+      openId,
+      a.pastorId,
+    ]);
+
+    await expect(
+      sql(`INSERT INTO reconciliation_attendees (church_id, reconciliation_id, user_id) VALUES ($1, $2, $3)`, [
+        a.churchId,
+        closedId,
+        a.pastorId,
+      ]),
+    ).rejects.toThrow();
+    await expect(
+      sql(`UPDATE reconciliation_attendees SET reconciliation_id = $1 WHERE reconciliation_id = $2 AND user_id = $3`, [
+        closedId,
+        openId,
+        a.pastorId,
+      ]),
+    ).rejects.toThrow();
+  });
+});
+
 describe('two churches', () => {
   it('a church does not see nor close the reconciliations of another', async () => {
     await income('2026-12-04');
