@@ -1,3 +1,4 @@
+import type { MinistryKind } from './catalog';
 import type { FundKind } from './funds';
 
 /**
@@ -14,7 +15,7 @@ export type NewChurchPlan = {
   churchName: string;
   treasurer: { name: string; email: string; password: string };
   funds: { name: string; kind: FundKind }[];
-  ministries: { name: string }[];
+  ministries: { name: string; kind: MinistryKind }[];
 };
 
 export type PlanResult = { ok: true; plan: NewChurchPlan } | { ok: false; errors: string[] };
@@ -25,7 +26,7 @@ export const MAX_PASSWORD_LENGTH = 128;
 
 /** Catalogs every church starts with (spec #1, stories 12 and 13). */
 const INITIAL_FUNDS: { name: string; kind: FundKind }[] = [{ name: 'Diezmo de diezmos', kind: 'TITHE_OF_TITHES' }];
-const INITIAL_MINISTRIES = [{ name: 'Administración' }];
+const INITIAL_MINISTRIES: { name: string; kind: MinistryKind }[] = [{ name: 'Administración', kind: 'ADMINISTRATION' }];
 
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 

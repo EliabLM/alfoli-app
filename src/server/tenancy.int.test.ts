@@ -4,7 +4,7 @@ import { appPool, asApp, insertChurch, ownerPool, resetDatabase } from '@/test/d
 
 /** Global tables of Better Auth: a user can belong to several churches. */
 const GLOBAL_TABLES = ['users', 'sessions', 'accounts', 'verifications', '_prisma_migrations'];
-const CHURCH_TABLES = ['churches', 'memberships', 'funds', 'ministries', 'audit_logs'];
+const CHURCH_TABLES = ['churches', 'memberships', 'funds', 'ministries', 'line_items', 'audit_logs'];
 
 afterAll(async () => {
   await Promise.all([ownerPool.end(), appPool.end()]);
@@ -68,6 +68,7 @@ describe('with two churches', () => {
       memberships: (await client.query('SELECT user_id FROM memberships')).rows,
       funds: (await client.query('SELECT name FROM funds')).rows,
       ministries: (await client.query('SELECT name FROM ministries')).rows,
+      lineItems: (await client.query('SELECT name FROM line_items')).rows,
       auditLogs: (await client.query('SELECT action FROM audit_logs')).rows,
     }));
 
@@ -76,6 +77,7 @@ describe('with two churches', () => {
       memberships: [{ user_id: a.userId }],
       funds: [{ name: 'Fondo A' }],
       ministries: [{ name: 'Ministerio A' }],
+      lineItems: [{ name: 'Rubro A' }],
       auditLogs: [{ action: 'test.A' }],
     });
   });
@@ -103,7 +105,7 @@ describe('with two churches', () => {
     const counts = await asApp({}, async (client) => {
       const result = await client.query<{ total: number }>(`
         SELECT (SELECT count(*) FROM churches) + (SELECT count(*) FROM memberships)
-             + (SELECT count(*) FROM funds) + (SELECT count(*) FROM ministries)
+             + (SELECT count(*) FROM funds) + (SELECT count(*) FROM ministries) + (SELECT count(*) FROM line_items)
              + (SELECT count(*) FROM audit_logs) AS total`);
       return Number(result.rows[0].total);
     });

@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { afterAll, beforeEach, describe, expect, it } from 'vitest';
-import { appPool, asApp, ownerPool, resetDatabase } from '@/test/db';
-import { createChurch } from './churches';
+import { ownerPool, appPool, resetDatabase } from '@/test/db';
+import { auditLog, church as makeChurch, type Church } from '@/test/church';
 import { createDb } from './db';
 import {
   asTreasurer,
@@ -16,45 +16,11 @@ import {
 
 const db = createDb(process.env.DATABASE_URL_APP!);
 
-type Church = { churchId: string; treasurerId: string; pastorId: string };
-
-/** A church made by the onboarding script, plus a pastor. */
-async function church(name: string): Promise<Church> {
-  const slug = name.toLowerCase().replace(/\W+/g, '-');
-  const { churchId, userId } = await createChurch(db, {
-    churchName: name,
-    treasurer: { name: `Tesorero ${name}`, email: `tesorero-${slug}@ejemplo.test`, password: 'clave-segura-123' },
-  });
-  const pastorId = randomUUID();
-  await appPool.query(
-    `INSERT INTO users (id, name, email, email_verified, created_at, updated_at) VALUES ($1, $2, $3, false, now(), now())`,
-    [pastorId, `Pastor ${name}`, `pastor-${slug}@ejemplo.test`],
-  );
-  await asApp({ churchId }, (client) =>
-    client.query(`INSERT INTO memberships (id, church_id, user_id, role) VALUES ($1, $2, $3, 'PASTOR')`, [
-      randomUUID(),
-      churchId,
-      pastorId,
-    ]),
-  );
-  return { churchId, treasurerId: userId, pastorId };
-}
-
-/** Audit entries of a church other than its onboarding, oldest first. */
-async function auditLog(churchId: string) {
-  return asApp({ churchId }, async (client) =>
-    (await client.query(
-      `SELECT user_id AS "userId", action, entity, entity_id AS "entityId", before, after
-       FROM audit_logs WHERE action <> 'church.created' ORDER BY created_at, id`,
-    )).rows,
-  );
-}
-
 let a: Church;
 
 beforeEach(async () => {
   await resetDatabase();
-  a = await church('Iglesia A');
+  a = await makeChurch(db, 'Iglesia A');
 });
 
 afterAll(async () => {
@@ -231,7 +197,7 @@ describe('with two churches', () => {
   let fundOfB: { id: string };
 
   beforeEach(async () => {
-    b = await church('Iglesia B');
+    b = await makeChurch(db, 'Iglesia B');
     fundOfB = await createFund(db, b.treasurerId, { name: 'Protemplo' });
   });
 

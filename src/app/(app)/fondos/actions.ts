@@ -1,26 +1,13 @@
 'use server';
 
-import { revalidatePath } from 'next/cache';
-import { requireAppAccess } from '@/server/current';
 import { getDb } from '@/server/db';
 import { createFund, deleteFund, renameFund, setFundActive, setFundRestricted, TreasuryError } from '@/server/treasury';
+import type { FormState } from '../form-state';
+import { runTreasuryAction } from '../run-treasury-action';
 
-/** What a fund form shows after submitting: null error means it went through. */
-export type FormState = { error: string | null; done: number };
+export type { FormState };
 
-async function run(operation: (userId: string) => Promise<unknown>): Promise<FormState> {
-  // A server action is not covered by the (app) layout: it checks the session
-  // and the privacy notice itself (spec #1, story 6).
-  const { user } = await requireAppAccess();
-  try {
-    await operation(user.id);
-  } catch (error) {
-    if (error instanceof TreasuryError) return { error: error.errors.join(' '), done: 0 };
-    throw error;
-  }
-  revalidatePath('/fondos');
-  return { error: null, done: Date.now() };
-}
+const run = (operation: (userId: string) => Promise<unknown>) => runTreasuryAction('/fondos', operation);
 
 export async function createFundAction(_state: FormState, form: FormData): Promise<FormState> {
   return run((userId) =>
