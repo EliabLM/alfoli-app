@@ -30,8 +30,8 @@ CREATE UNIQUE INDEX "funds_one_offerings_per_church" ON "funds"("church_id") WHE
 ALTER TABLE "churches" NO FORCE ROW LEVEL SECURITY;
 ALTER TABLE "funds" NO FORCE ROW LEVEL SECURITY;
 
-UPDATE "funds" SET "kind" = 'TITHES' WHERE lower("name") = 'diezmos' AND "kind" = 'REGULAR';
-UPDATE "funds" SET "kind" = 'OFFERINGS' WHERE lower("name") = 'ofrendas' AND "kind" = 'REGULAR';
+UPDATE "funds" SET "kind" = 'TITHES' WHERE trim(lower("name")) IN ('diezmo', 'diezmos') AND "kind" = 'REGULAR';
+UPDATE "funds" SET "kind" = 'OFFERINGS' WHERE trim(lower("name")) IN ('ofrenda', 'ofrendas') AND "kind" = 'REGULAR';
 
 INSERT INTO "funds" ("id", "church_id", "name", "kind")
 SELECT gen_random_uuid(), c."id", 'Diezmos', 'TITHES'
@@ -45,3 +45,6 @@ WHERE NOT EXISTS (SELECT 1 FROM "funds" f WHERE f."church_id" = c."id" AND f."ki
 
 ALTER TABLE "funds" FORCE ROW LEVEL SECURITY;
 ALTER TABLE "churches" FORCE ROW LEVEL SECURITY;
+
+-- Only an income carries a member (the tithe); an expense never does.
+ALTER TABLE "entries" ADD CONSTRAINT "entries_member_only_income" CHECK ("member_id" IS NULL OR "type" = 'INCOME');

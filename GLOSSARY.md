@@ -23,7 +23,7 @@ El registro único de movimientos de la iglesia, con Fecha | Concepto | Ingreso 
 _Avoid_: cuenta, diario, libro mayor
 
 **Fondo**:
-El destino o el origen de la plata. Hoy existen cuatro: diezmos, ofrendas, protemplo y gabinete infantil. Cada movimiento pertenece a un fondo y cada fondo tiene su saldo.
+El destino o el origen de la plata. Hoy existen cuatro: diezmos, ofrendas, protemplo y gabinete infantil. Cada movimiento pertenece a un fondo y cada fondo tiene su saldo. Los fondos de diezmos y de ofrendas existen en toda iglesia, se reconocen por su tipo (se pueden renombrar) y no se desactivan ni se borran.
 _Avoid_: cuenta, categoría, rubro
 
 **Ministerio**:

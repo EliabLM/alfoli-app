@@ -30,10 +30,11 @@ test('diezmo con miembro: the treasurer records a tithe under the member who gav
 
   await page.goto('/libro');
   const form = page.getByRole('form', { name: 'Registrar un ingreso' });
-  const fund = (name: string) => form.getByRole('radio', { name, exact: true });
+  // The chip is the label of a visually hidden radio: click what the person sees.
+  const fund = (name: string) => form.locator('label').filter({ hasText: new RegExp(`^${name}$`) });
 
   // A tithe asks for its member, and says what to do if nobody knows who gave it.
-  await fund('Diezmos').check({ force: true });
+  await fund('Diezmos').click();
   await form.getByLabel('Monto').pressSequentially('350000');
   await form.getByLabel('Transferencia').check({ force: true });
   await form.getByRole('button', { name: 'Registrar ingreso' }).click();
@@ -53,7 +54,7 @@ test('diezmo con miembro: the treasurer records a tithe under the member who gav
   await expect(tithe.getByRole('cell').nth(2)).toHaveText('$ 350.000');
 
   // An offering carries nobody, even if it came in an envelope: no member field.
-  await fund('Ofrendas').check({ force: true });
+  await fund('Ofrendas').click();
   await expect(form.getByLabel('Miembro que diezma')).toHaveCount(0);
   await form.getByLabel('Concepto').fill(`Ofrenda sobre ${tag}`);
   await form.getByLabel('Monto').pressSequentially('90000');

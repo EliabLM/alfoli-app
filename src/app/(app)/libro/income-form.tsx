@@ -16,7 +16,7 @@ const FIELD =
   'block h-12 w-full min-w-0 rounded-[10px] border border-[#8C877B] bg-white px-3 text-base text-[#1C1A17] outline-none focus:border-[#1F5C45] focus:ring-2 focus:ring-[#1F5C45]/25';
 const PRIMARY =
   'h-12 w-full rounded-[10px] bg-[#1F5C45] px-5 text-base font-semibold text-white hover:bg-[#184A38] disabled:opacity-60 sm:w-auto';
-const CHIP = 'flex min-h-11 cursor-pointer items-center rounded-full border px-4 text-[15px] has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-[#1F5C45]/40';
+const CHIP = 'relative flex min-h-11 cursor-pointer items-center rounded-full border px-4 text-[15px] has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-[#1F5C45]/40';
 const MAX_RESULTS = 4;
 
 type FundOption = Pick<Fund, 'id' | 'name' | 'kind'>;
@@ -181,7 +181,7 @@ export function IncomeForm({ funds, members, today }: { funds: FundOption[]; mem
           ].map((option) => (
             <label
               key={option.value}
-              className={`flex h-11 cursor-pointer items-center justify-center rounded-[9px] text-[15px] has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-[#1F5C45]/40 ${channel === option.value ? 'bg-white font-semibold shadow-sm' : 'font-medium text-[#605B52]'}`}
+              className={`relative flex h-11 cursor-pointer items-center justify-center rounded-[9px] text-[15px] has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-[#1F5C45]/40 ${channel === option.value ? 'bg-white font-semibold shadow-sm' : 'font-medium text-[#605B52]'}`}
             >
               <input
                 type="radio"

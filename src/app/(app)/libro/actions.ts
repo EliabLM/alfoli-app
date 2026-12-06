@@ -1,7 +1,7 @@
 'use server';
 
 import { getDb } from '@/server/db';
-import { recordIncome } from '@/server/treasury';
+import { recordExpense, recordIncome } from '@/server/treasury';
 import type { FormState } from '../form-state';
 import { runTreasuryAction } from '../run-treasury-action';
 
@@ -16,6 +16,21 @@ export async function recordIncomeAction(_state: FormState, form: FormData): Pro
       fundId: text(form, 'fundId'),
       channel: text(form, 'channel'),
       memberId: text(form, 'memberId'),
+    }),
+  );
+}
+
+export async function recordExpenseAction(_state: FormState, form: FormData): Promise<FormState> {
+  return runTreasuryAction('/libro', (userId) =>
+    recordExpense(getDb(), userId, {
+      date: text(form, 'date'),
+      concept: text(form, 'concept'),
+      amount: text(form, 'amount'),
+      fundId: text(form, 'fundId'),
+      channel: text(form, 'channel'),
+      ministryId: text(form, 'ministryId'),
+      lineItemId: text(form, 'lineItemId'),
+      relatedParty: form.get('relatedParty') === 'on',
     }),
   );
 }
