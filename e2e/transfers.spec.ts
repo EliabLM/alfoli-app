@@ -31,8 +31,8 @@ test('traslados: moving money between funds and between channels changes those b
   const income = page.getByRole('form', { name: 'Registrar un ingreso' });
   await income.getByLabel('Concepto').fill(`Ofrenda de ${tag}`);
   await income.getByLabel('Monto').pressSequentially('400000');
-  await income.getByLabel('Fondo').selectOption({ label: origin });
-  await income.getByLabel('Efectivo').check();
+  await income.getByRole('radio', { name: origin, exact: true }).check({ force: true });
+  await income.getByLabel('Efectivo').check({ force: true });
   await income.getByRole('button', { name: 'Registrar ingreso' }).click();
   await expect(page.getByRole('row').filter({ hasText: `Ofrenda de ${tag}` })).toBeVisible();
 
