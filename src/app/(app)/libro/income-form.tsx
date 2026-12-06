@@ -63,13 +63,13 @@ export function IncomeForm({ funds, today }: { funds: { id: string; name: string
       <label className="block text-sm font-medium">
         Concepto
         <input
-            name="concept"
-            maxLength={200}
-            autoComplete="off"
-            value={concept}
-            onChange={(event) => setConcept(event.target.value)}
-            className={`mt-1 ${INPUT}`}
-          />
+          name="concept"
+          maxLength={200}
+          autoComplete="off"
+          value={concept}
+          onChange={(event) => setConcept(event.target.value)}
+          className={`mt-1 ${INPUT}`}
+        />
       </label>
       <div className="grid gap-3 sm:grid-cols-2">
         <label className="block text-sm font-medium">
