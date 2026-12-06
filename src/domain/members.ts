@@ -31,30 +31,27 @@ function cleanName(name: string): string {
   return name.trim().replace(/\s+/g, ' ');
 }
 
-const sameName = (a: string, b: string) => a.toLocaleLowerCase('es') === b.toLocaleLowerCase('es');
-
 const findMember = (members: readonly Member[], id: string) => members.find((member) => member.id === id) ?? null;
 
 const isMemberType = (type: string): type is MemberType => type === 'PERSON' || type === 'FAMILY';
 
-/** Error for a name and type, or null if they can be used. `selfId` is the member being edited. */
-function inputError(members: readonly Member[], name: string, type: string, selfId?: string): string | null {
+/**
+ * Error for a name and type, or null if they can be used. Two members may
+ * share a name, as in the paper book: the pending decision on repeated names
+ * (and on warning about a deactivated match) is Eliab's.
+ */
+function inputError(name: string, type: string): string | null {
   if (!name) return 'Falta el nombre del miembro.';
   if (name.length > MAX_MEMBER_NAME_LENGTH) {
     return `El nombre del miembro debe tener como máximo ${MAX_MEMBER_NAME_LENGTH} caracteres.`;
   }
   if (!isMemberType(type)) return 'El tipo del miembro debe ser persona o familia.';
-  // Deactivated members keep their name: they still show in the ledger.
-  const taken = members.find((member) => member.id !== selfId && sameName(member.name, name));
-  return taken ? `Ya existe un miembro con el nombre «${taken.name}».` : null;
+  return null;
 }
 
-export function planNewMember(
-  members: readonly Member[],
-  input: { name: string; type: string },
-): NewMemberResult {
+export function planNewMember(input: { name: string; type: string }): NewMemberResult {
   const name = cleanName(input.name);
-  const error = inputError(members, name, input.type);
+  const error = inputError(name, input.type);
   if (error) return reject(error);
   return { ok: true, member: { name, type: input.type as MemberType, active: true } };
 }
@@ -67,7 +64,7 @@ export function planMemberUpdate(
   const member = findMember(members, id);
   if (!member) return reject('El miembro no existe.');
   const name = cleanName(input.name);
-  const error = inputError(members, name, input.type, member.id);
+  const error = inputError(name, input.type);
   if (error) return reject(error);
   return { ok: true, before: member, after: { ...member, name, type: input.type as MemberType } };
 }

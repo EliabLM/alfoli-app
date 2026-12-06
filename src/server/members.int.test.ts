@@ -77,7 +77,7 @@ describe('members', () => {
     await updateMember(db, a.treasurerId, second.id, { name: 'Ana Gómez', type: 'FAMILY' });
 
     expect(first.id).not.toBe(second.id);
-    expect(await names(a.treasurerId)).toEqual(['ana gómez', 'Ana Gómez']);
+    expect(await names(a.treasurerId)).toEqual(['Ana Gómez', 'Ana Gómez']);
     expect((await log(a.churchId)).map((entry) => entry.action)).toEqual(['member.created', 'member.created', 'member.updated']);
   });
 

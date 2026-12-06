@@ -22,21 +22,21 @@ const members = [galvis, ruth, angel, gone];
 
 describe('planNewMember', () => {
   it('cleans the name and creates an active member of the given type', () => {
-    expect(planNewMember(members, { name: '  Ana   Gómez ', type: 'PERSON' })).toEqual({
+    expect(planNewMember({ name: '  Ana   Gómez ', type: 'PERSON' })).toEqual({
       ok: true,
       member: { name: 'Ana Gómez', type: 'PERSON', active: true },
     });
   });
 
   it('rejects an empty name', () => {
-    expect(planNewMember(members, { name: '   ', type: 'PERSON' })).toEqual({
+    expect(planNewMember({ name: '   ', type: 'PERSON' })).toEqual({
       ok: false,
       errors: ['Falta el nombre del miembro.'],
     });
   });
 
   it('rejects a name that is too long', () => {
-    const result = planNewMember(members, { name: 'a'.repeat(MAX_MEMBER_NAME_LENGTH + 1), type: 'PERSON' });
+    const result = planNewMember({ name: 'a'.repeat(MAX_MEMBER_NAME_LENGTH + 1), type: 'PERSON' });
     expect(result).toEqual({
       ok: false,
       errors: [`El nombre del miembro debe tener como máximo ${MAX_MEMBER_NAME_LENGTH} caracteres.`],
@@ -44,18 +44,18 @@ describe('planNewMember', () => {
   });
 
   it('rejects a type that is neither person nor family', () => {
-    expect(planNewMember(members, { name: 'Ana', type: 'GROUP' })).toEqual({
+    expect(planNewMember({ name: 'Ana', type: 'GROUP' })).toEqual({
       ok: false,
       errors: ['El tipo del miembro debe ser persona o familia.'],
     });
   });
 
   it('allows a name already used: two members can share it, as in the paper book', () => {
-    expect(planNewMember(members, { name: 'ruth galván', type: 'PERSON' })).toEqual({
+    expect(planNewMember({ name: 'ruth galván', type: 'PERSON' })).toEqual({
       ok: true,
       member: { name: 'ruth galván', type: 'PERSON', active: true },
     });
-    expect(planNewMember(members, { name: 'Gómez Díaz', type: 'FAMILY' }).ok).toBe(true);
+    expect(planNewMember({ name: 'Gómez Díaz', type: 'FAMILY' }).ok).toBe(true);
   });
 });
 

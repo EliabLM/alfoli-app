@@ -9,7 +9,7 @@ import {
 } from '@/domain/members';
 import type { Db } from '../db';
 import type { Tx } from '../tenancy';
-import { asTreasurer, inChurchOf, orNameTaken, orThrow, type WriteContext } from './context';
+import { asTreasurer, inChurchOf, orThrow, type WriteContext } from './context';
 
 // ---------------------------------------------------------------------------
 // Members
@@ -45,10 +45,8 @@ export function listMembers(
 
 export function createMember(db: Db, userId: string, input: { name: string; type: string }): Promise<Member> {
   return asTreasurer(db, userId, async ({ tx, churchId, log }) => {
-    const { member: planned } = orThrow(planNewMember(await loadMembers(tx), input));
-    const member = await orNameTaken('miembro', planned.name, () =>
-      tx.member.create({ data: { id: randomUUID(), churchId, ...planned }, select: MEMBER_FIELDS }),
-    );
+    const { member: planned } = orThrow(planNewMember(input));
+    const member = await tx.member.create({ data: { id: randomUUID(), churchId, ...planned }, select: MEMBER_FIELDS });
     await log({ action: 'member.created', entity: 'Member', entityId: member.id, after: memberSnapshot(member) });
     return member;
   });
@@ -62,13 +60,11 @@ async function saveChange(
 ): Promise<Member> {
   const { before, after } = orThrow(result);
   if (JSON.stringify(before) === JSON.stringify(after)) return before;
-  const member = await orNameTaken('miembro', after.name, () =>
-    tx.member.update({
-      where: { id: after.id },
-      data: { name: after.name, type: after.type, active: after.active },
-      select: MEMBER_FIELDS,
-    }),
-  );
+  const member = await tx.member.update({
+    where: { id: after.id },
+    data: { name: after.name, type: after.type, active: after.active },
+    select: MEMBER_FIELDS,
+  });
   await log({
     action: action(after),
     entity: 'Member',

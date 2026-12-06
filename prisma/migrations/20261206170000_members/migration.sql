@@ -14,15 +14,15 @@ CREATE TABLE "members" (
 );
 
 -- CreateIndex
-CREATE UNIQUE INDEX "members_church_id_name_key" ON "members"("church_id", "name");
+CREATE INDEX "members_church_id_idx" ON "members"("church_id");
 
 -- AddForeignKey
 ALTER TABLE "members" ADD CONSTRAINT "members_church_id_fkey" FOREIGN KEY ("church_id") REFERENCES "churches"("id") ON DELETE RESTRICT ON UPDATE CASCADE;
 
 
--- Names are unique per church whatever the capitals, as the domain compares
--- them. The expression index cannot be written in schema.prisma.
-CREATE UNIQUE INDEX "members_church_id_lower_name_key" ON "members"("church_id", lower("name"));
+-- Two members may share a name, as in the paper book (pending decision of the
+-- owner, noted on the PR of #8): unlike funds, ministries and line items, members
+-- have no unique name.
 
 -- ---------------------------------------------------------------------------
 -- Forced RLS like every church table (spec #1, story 9).
