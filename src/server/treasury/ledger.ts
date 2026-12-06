@@ -15,6 +15,7 @@ import {
   type NewEntry,
 } from '@/domain/ledger';
 import { centsFromDecimal, decimalFromCents } from '@/domain/money';
+import { expenseWarnings, restrictedOverdrawn, type Warning } from '@/domain/warnings';
 import type { Db } from '../db';
 import type { Tx } from '../tenancy';
 import { asTreasurer, inChurchOf, orThrow, TreasuryError, type WriteContext } from './context';
@@ -140,10 +141,14 @@ async function saveEntry({ tx, churchId, log }: WriteContext, userId: string, pl
 }
 
 /** The ledger of the user's church with its balances. Treasurer and pastors read it. */
-export function getLedger(db: Db, userId: string): Promise<Ledger> {
-  return inChurchOf(db, userId, async ({ tx }) =>
-    ledger(await loadFunds(tx), await loadEntries(tx), { ...(await loadEntryCatalogs(tx)), members: await loadMembers(tx) }),
-  );
+export function getLedger(db: Db, userId: string): Promise<Ledger & { overdrawn: string[] }> {
+  return inChurchOf(db, userId, async ({ tx }) => {
+    const funds = await loadFunds(tx);
+    const entries = await loadEntries(tx);
+    const book = ledger(funds, entries, { ...(await loadEntryCatalogs(tx)), members: await loadMembers(tx) });
+    // The restricted funds below zero: the page shows them in red.
+    return { ...book, overdrawn: restrictedOverdrawn(funds, entries) };
+  });
 }
 
 /** One entry of the user's church (null if there is none), to fill the edit form. */
@@ -165,15 +170,17 @@ export function recordIncome(db: Db, userId: string, input: IncomeInput): Promis
 
 /**
  * Records an expense (story 26) with its ministry and, if any, its line item
- * and related-party mark (story 27). Pending until a reconciliation takes it;
- * a fund left below zero is not a reason to refuse it.
+ * and related-party mark (story 27). Pending until a reconciliation takes it.
+ * It comes back with its warnings (stories 33 and 34): they inform the
+ * treasurer and never refuse the expense.
  */
-export function recordExpense(db: Db, userId: string, input: ExpenseInput): Promise<Entry> {
+export function recordExpense(db: Db, userId: string, input: ExpenseInput): Promise<Entry & { warnings: Warning[] }> {
   return asTreasurer(db, userId, async (context) => {
-    const { entry } = orThrow(
-      planExpense({ funds: await loadFunds(context.tx), ...(await loadEntryCatalogs(context.tx)) }, input),
-    );
-    return saveEntry(context, userId, entry);
+    const funds = await loadFunds(context.tx);
+    const catalogs = await loadEntryCatalogs(context.tx);
+    const { entry } = orThrow(planExpense({ funds, ...catalogs }, input));
+    const warnings = expenseWarnings({ funds, ministries: catalogs.ministries, entries: await loadEntries(context.tx) }, entry);
+    return { ...(await saveEntry(context, userId, entry)), warnings };
   });
 }
 
