@@ -3,6 +3,13 @@ import { requireAppAccess } from '@/server/current';
 import { TreasuryError } from '@/server/treasury';
 import type { FormState } from './form-state';
 
+/** The messages of the warnings an operation handed back, if any. */
+function warningsOf(result: unknown): string[] {
+  const warnings = (result as { warnings?: unknown } | null)?.warnings;
+  if (!Array.isArray(warnings)) return [];
+  return warnings.map((warning) => String((warning as { message?: unknown }).message ?? '')).filter(Boolean);
+}
+
 /** Runs a treasury operation for a form and refreshes the page; a rejection becomes the form's error. */
 export async function runTreasuryAction(
   path: string,
@@ -11,12 +18,13 @@ export async function runTreasuryAction(
   // A server action is not covered by the (app) layout: it checks the session
   // and the privacy notice itself (spec #1, story 6).
   const { user } = await requireAppAccess();
+  let result: unknown;
   try {
-    await operation(user.id);
+    result = await operation(user.id);
   } catch (error) {
     if (error instanceof TreasuryError) return { error: error.errors.join(' '), done: 0 };
     throw error;
   }
   revalidatePath(path);
-  return { error: null, done: Date.now() };
+  return { error: null, done: Date.now(), warnings: warningsOf(result) };
 }

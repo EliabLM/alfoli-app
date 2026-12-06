@@ -22,7 +22,16 @@ function showDate(date: string): string {
   return `${Number(day)}/${Number(month)}/${year}`;
 }
 
-function Balances({ id, title, items }: { id: string; title: string; items: { key: string; label: string; balance: bigint }[] }) {
+function Balances({
+  id,
+  title,
+  items,
+}: {
+  id: string;
+  title: string;
+  /** `negative` marks a restricted fund below zero: red, and said in words too. */
+  items: { key: string; label: string; balance: bigint; negative?: boolean }[];
+}) {
   return (
     <section aria-labelledby={id} className="rounded-lg border border-stone-200 bg-white p-4">
       <h2 id={id} className="font-semibold">
@@ -31,8 +40,11 @@ function Balances({ id, title, items }: { id: string; title: string; items: { ke
       <ul className="mt-2 divide-y divide-stone-100">
         {items.map((item) => (
           <li key={item.key} className="flex items-baseline justify-between gap-3 py-1.5 text-sm">
-            <span className="min-w-0 break-words">{item.label}</span>
-            <span className="shrink-0 tabular-nums font-medium">
+            <span className="min-w-0 break-words">
+              {item.label}
+              {item.negative && <span className="ml-2 rounded-full bg-red-100 px-2 py-0.5 text-xs font-medium text-red-800">En negativo</span>}
+            </span>
+            <span className={`shrink-0 tabular-nums font-medium ${item.negative ? 'text-red-700' : ''}`}>
               {formatPesos(item.balance)}
             </span>
           </li>
@@ -89,7 +101,12 @@ export default async function LedgerPage() {
           <Balances
             id="balance-by-fund"
             title="Saldo por fondo"
-            items={book.byFund.map((fund) => ({ key: fund.fundId, label: fund.name, balance: fund.balance }))}
+            items={book.byFund.map((fund) => ({
+              key: fund.fundId,
+              label: fund.name,
+              balance: fund.balance,
+              negative: book.overdrawn.includes(fund.fundId),
+            }))}
           />
           <Balances
             id="balance-by-channel"
