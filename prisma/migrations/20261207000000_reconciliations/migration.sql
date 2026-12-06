@@ -89,26 +89,44 @@ ALTER TABLE "reconciliations" ADD CONSTRAINT "reconciliations_closed_fields" CHE
 );
 
 -- ---------------------------------------------------------------------------
--- What is closed stays as it is, even if the service is skipped: a closed
--- reconciliation is never reopened (ADR 0002) and its attendees do not change;
--- a reconciled entry is not edited or deleted, only reversed (story 36). A
--- pending entry can still be taken (its reconciliation_id goes from empty to
--- set). Row triggers do not fire on TRUNCATE, which only the owner has.
+-- What is closed stays as it is, even if the service is skipped (ADR 0002: a
+-- delivered report never changes). Each trigger looks at where the row comes
+-- from (OLD) and where it goes (NEW):
+-- - an entry is born pending: an INSERT brings no reconciliation_id;
+-- - a reconciled entry is not edited or deleted, only reversed (story 36);
+-- - a pending entry is taken only by an OPEN reconciliation;
+-- - a closed reconciliation is never reopened or deleted;
+-- - an attendee enters, moves or leaves only an OPEN reconciliation.
+-- Closing writes in that order (attendees, entries, then CLOSED), so it passes.
+-- Row triggers do not fire on TRUNCATE, which only the owner has.
 -- ---------------------------------------------------------------------------
+
+CREATE FUNCTION "reconciliation_is_open"(target uuid) RETURNS boolean LANGUAGE sql STABLE AS $$
+  SELECT EXISTS (SELECT 1 FROM "reconciliations" WHERE id = target AND status = 'OPEN')
+$$;
 
 CREATE FUNCTION "reconciled_entry_is_frozen"() RETURNS trigger LANGUAGE plpgsql AS $$
 BEGIN
+  IF TG_OP = 'INSERT' THEN
+    IF NEW.reconciliation_id IS NOT NULL THEN
+      RAISE EXCEPTION 'a new entry is pending: it has no reconciliation' USING ERRCODE = 'check_violation';
+    END IF;
+    RETURN NEW;
+  END IF;
   IF OLD.reconciliation_id IS NOT NULL THEN
     RAISE EXCEPTION 'entry % is reconciled: it is not changed, only reversed', OLD.id USING ERRCODE = 'check_violation';
   END IF;
   IF TG_OP = 'DELETE' THEN
     RETURN OLD;
   END IF;
+  IF NEW.reconciliation_id IS NOT NULL AND NOT "reconciliation_is_open"(NEW.reconciliation_id) THEN
+    RAISE EXCEPTION 'entry % is taken only by an open reconciliation', OLD.id USING ERRCODE = 'check_violation';
+  END IF;
   RETURN NEW;
 END
 $$;
 
-CREATE TRIGGER "entries_reconciled_frozen" BEFORE UPDATE OR DELETE ON "entries"
+CREATE TRIGGER "entries_reconciled_frozen" BEFORE INSERT OR UPDATE OR DELETE ON "entries"
   FOR EACH ROW EXECUTE FUNCTION "reconciled_entry_is_frozen"();
 
 CREATE FUNCTION "closed_reconciliation_is_frozen"() RETURNS trigger LANGUAGE plpgsql AS $$
@@ -127,14 +145,15 @@ CREATE TRIGGER "reconciliations_closed_frozen" BEFORE UPDATE OR DELETE ON "recon
   FOR EACH ROW EXECUTE FUNCTION "closed_reconciliation_is_frozen"();
 
 CREATE FUNCTION "closed_reconciliation_attendees_are_frozen"() RETURNS trigger LANGUAGE plpgsql AS $$
-DECLARE
-  target uuid := CASE WHEN TG_OP = 'INSERT' THEN NEW.reconciliation_id ELSE OLD.reconciliation_id END;
 BEGIN
-  IF EXISTS (SELECT 1 FROM "reconciliations" WHERE id = target AND status = 'CLOSED') THEN
-    RAISE EXCEPTION 'reconciliation % is closed: its attendees do not change', target USING ERRCODE = 'check_violation';
+  IF TG_OP IN ('UPDATE', 'DELETE') AND NOT "reconciliation_is_open"(OLD.reconciliation_id) THEN
+    RAISE EXCEPTION 'reconciliation % is closed: its attendees do not change', OLD.reconciliation_id USING ERRCODE = 'check_violation';
   END IF;
   IF TG_OP = 'DELETE' THEN
     RETURN OLD;
+  END IF;
+  IF NOT "reconciliation_is_open"(NEW.reconciliation_id) THEN
+    RAISE EXCEPTION 'an attendee enters only an open reconciliation' USING ERRCODE = 'check_violation';
   END IF;
   RETURN NEW;
 END

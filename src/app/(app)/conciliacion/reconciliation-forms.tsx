@@ -8,7 +8,7 @@ import { closeReconciliationAction, openReconciliationAction } from './actions';
 // base components and tokens, as the edit and delete of an entry: 44 px touch
 // targets, 10 px radius, green #1F5C45, a dialog to confirm what cannot be undone.
 const BUTTON = 'h-12 rounded-[10px] px-5 text-base font-semibold disabled:opacity-60';
-export const PRIMARY = `${BUTTON} bg-[#1F5C45] text-white hover:bg-[#184A38]`;
+const PRIMARY = `${BUTTON} bg-[#1F5C45] text-white hover:bg-[#184A38]`;
 const OUTLINE = `${BUTTON} border border-[#8C877B] bg-white text-[#1C1A17] hover:bg-[#EFEDE6]`;
 
 function ErrorMessage({ error }: { error: string | null }) {
