@@ -417,6 +417,17 @@ function effects(entry: Entry): Effect[] {
   }
 }
 
+/** The balance of every fund that has entries, added up from them. */
+export function fundBalances(entries: readonly Entry[]): Map<string, Cents> {
+  const balances = new Map<string, Cents>();
+  for (const entry of entries) {
+    for (const effect of effects(entry)) {
+      balances.set(effect.fundId, (balances.get(effect.fundId) ?? 0n) + effect.amount);
+    }
+  }
+  return balances;
+}
+
 /** What an entry adds to the whole book: nothing for a transfer. */
 function bookAmount(entry: Entry): Cents {
   switch (entry.type) {

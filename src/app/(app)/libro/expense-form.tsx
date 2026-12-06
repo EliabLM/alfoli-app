@@ -30,6 +30,10 @@ export function ExpenseForm({
   const [lineItemId, setLineItemId] = useState('');
   const [channel, setChannel] = useState('');
   const [relatedParty, setRelatedParty] = useState(false);
+  // The warnings of a recorded expense stay until the treasurer starts the next one.
+  const [dismissed, setDismissed] = useState(0);
+  const touch = () => setDismissed(state.done);
+  const warnings = state.done !== dismissed ? (state.warnings ?? []) : [];
 
   // After a recorded expense the form is ready for the next one, keeping the date.
   useEffect(() => {
@@ -56,7 +60,7 @@ export function ExpenseForm({
       <div className="grid gap-3 sm:grid-cols-2">
         <label className="block text-sm font-medium">
           Fecha
-          <input name="date" type="date" value={date} onChange={(event) => setDate(event.target.value)} className={`mt-1 ${INPUT}`} />
+          <input name="date" type="date" value={date} onChange={(event) => { touch(); setDate(event.target.value); }} className={`mt-1 ${INPUT}`} />
         </label>
         <label className="block text-sm font-medium">
           Monto
@@ -68,7 +72,7 @@ export function ExpenseForm({
               autoComplete="off"
               placeholder="120.000"
               value={amount}
-              onChange={(event) => setAmount(groupPesos(event.target.value))}
+              onChange={(event) => { touch(); setAmount(groupPesos(event.target.value)); }}
               className={`${INPUT} pl-7 text-right tabular-nums`}
             />
           </span>
@@ -82,14 +86,14 @@ export function ExpenseForm({
           autoComplete="off"
           placeholder="Ej.: pago de servicios públicos"
           value={concept}
-          onChange={(event) => setConcept(event.target.value)}
+          onChange={(event) => { touch(); setConcept(event.target.value); }}
           className={`mt-1 ${INPUT}`}
         />
       </label>
       <div className="grid gap-3 sm:grid-cols-2">
         <label className="block text-sm font-medium">
           Fondo
-          <select name="fundId" value={fundId} onChange={(event) => setFundId(event.target.value)} className={`mt-1 ${INPUT}`}>
+          <select name="fundId" value={fundId} onChange={(event) => { touch(); setFundId(event.target.value); }} className={`mt-1 ${INPUT}`}>
             <option value="">Elige un fondo</option>
             {funds.map((fund) => (
               <option key={fund.id} value={fund.id}>
@@ -100,7 +104,7 @@ export function ExpenseForm({
         </label>
         <label className="block text-sm font-medium">
           Ministerio
-          <select name="ministryId" value={ministryId} onChange={(event) => setMinistryId(event.target.value)} className={`mt-1 ${INPUT}`}>
+          <select name="ministryId" value={ministryId} onChange={(event) => { touch(); setMinistryId(event.target.value); }} className={`mt-1 ${INPUT}`}>
             <option value="">Elige un ministerio</option>
             {ministries.map((ministry) => (
               <option key={ministry.id} value={ministry.id}>
@@ -113,7 +117,7 @@ export function ExpenseForm({
       <div className="grid gap-3 sm:grid-cols-2">
         <label className="block text-sm font-medium">
           Rubro (opcional)
-          <select name="lineItemId" value={lineItemId} onChange={(event) => setLineItemId(event.target.value)} className={`mt-1 ${INPUT}`}>
+          <select name="lineItemId" value={lineItemId} onChange={(event) => { touch(); setLineItemId(event.target.value); }} className={`mt-1 ${INPUT}`}>
             <option value="">Sin rubro</option>
             {lineItems.map((lineItem) => (
               <option key={lineItem.id} value={lineItem.id}>
@@ -131,7 +135,7 @@ export function ExpenseForm({
                 name="channel"
                 value="CASH"
                 checked={channel === 'CASH'}
-                onChange={() => setChannel('CASH')}
+                onChange={() => { touch(); setChannel('CASH'); }}
                 className="size-4"
               />
               Efectivo
@@ -142,7 +146,7 @@ export function ExpenseForm({
                 name="channel"
                 value="TRANSFER"
                 checked={channel === 'TRANSFER'}
-                onChange={() => setChannel('TRANSFER')}
+                onChange={() => { touch(); setChannel('TRANSFER'); }}
                 className="size-4"
               />
               Transferencia
@@ -155,7 +159,7 @@ export function ExpenseForm({
           type="checkbox"
           name="relatedParty"
           checked={relatedParty}
-          onChange={(event) => setRelatedParty(event.target.checked)}
+          onChange={(event) => { touch(); setRelatedParty(event.target.checked); }}
           className="mt-0.5 size-5 shrink-0 accent-emerald-800"
         />
         <span>
@@ -163,6 +167,16 @@ export function ExpenseForm({
           <span className="block text-xs text-stone-600">Se lista aparte para que los pastores lo revisen.</span>
         </span>
       </label>
+      {warnings.length > 0 && (
+        <div role="status" className="rounded-lg border border-amber-300 bg-amber-50 px-3 py-2 text-sm text-amber-950">
+          <p className="font-medium">Gasto registrado, con avisos</p>
+          <ul className="mt-1 list-disc space-y-1 pl-5">
+            {warnings.map((warning) => (
+              <li key={warning}>{warning}</li>
+            ))}
+          </ul>
+        </div>
+      )}
       {state.error && (
         <p role="alert" className="rounded-lg bg-red-50 px-3 py-2 text-sm text-red-800">
           {state.error}
