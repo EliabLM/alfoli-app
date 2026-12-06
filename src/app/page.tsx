@@ -1,6 +1,6 @@
 import { redirect } from 'next/navigation';
 import { getCurrentChurch } from '@/server/current';
-import { SignOutButton } from './sign-out-button';
+import { AppHeader } from './app-header';
 
 const ROLE_LABEL = { TREASURER: 'Tesorero', PASTOR: 'Pastor' } as const;
 
@@ -11,12 +11,7 @@ export default async function HomePage() {
 
   return (
     <div className="min-h-dvh">
-      <header className="border-b border-stone-200 bg-white">
-        <div className="mx-auto flex max-w-5xl items-center justify-between gap-4 px-4 py-3">
-          <span className="font-semibold">Alfolí</span>
-          <SignOutButton />
-        </div>
-      </header>
+      <AppHeader />
       <main className="mx-auto max-w-5xl px-4 py-8">
         {church ? (
           <>
