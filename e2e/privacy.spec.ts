@@ -64,6 +64,7 @@ test('the treasurer accepts the privacy notice before using the app and download
 
   // Accepted for good: signing in again goes straight to the app.
   await page.getByRole('button', { name: 'Salir' }).click();
+  await expect(page).toHaveURL(/\/login$/);
   await signIn(page, church);
   await expect(page.getByRole('heading', { name: church.name })).toBeVisible();
   await expectNoSidewaysScroll(page);
