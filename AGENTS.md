@@ -63,5 +63,6 @@ Antes de trabajar, lee `GLOSSARY.md`, los ADR de `docs/adr/` y `docs/agents/` (i
 | Anulación | `Reversal` |
 | Aviso | `Warning` |
 | Bitácora | `AuditLog` |
+| Aviso de privacidad | `PrivacyNotice` |
 
 Si necesitas un término que no está en la tabla, agrégalo aquí y en `GLOSSARY.md` en el mismo PR.
