@@ -48,6 +48,13 @@ describe('docker-entrypoint.sh', () => {
     }
   });
 
+  it('does not pass the owner DATABASE_URL on to the app it starts', async () => {
+    const env = { ...process.env, DATABASE_URL: scratchUrl() };
+    const { stdout } = await run('sh', ['scripts/docker-entrypoint.sh', 'sh', '-c', 'echo "${DATABASE_URL:-unset}"'], { env });
+
+    expect(stdout.trim().split('\n').pop()).toBe('unset');
+  });
+
   it('does not start the app when a migration cannot be applied', async () => {
     const env = { ...process.env, DATABASE_URL: 'postgresql://nobody:nothing@127.0.0.1:1/none' };
     const failure = await run('sh', ['scripts/docker-entrypoint.sh', 'echo', 'started'], { env }).catch((error) => error);
