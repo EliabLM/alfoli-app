@@ -1,0 +1,144 @@
+import { describe, expect, it } from 'vitest';
+import type { CatalogItem } from './catalog';
+import type { Fund } from './funds';
+import { ledger, planExpense, planIncome, type Entry, type NewEntry } from './ledger';
+import { expenseWarnings, restrictedOverdrawn } from './warnings';
+
+const fund = (id: string, name: string, extra: Partial<Fund> = {}): Fund => ({
+  id,
+  name,
+  kind: 'REGULAR',
+  active: true,
+  restricted: false,
+  ...extra,
+});
+
+const titheOfTithes = fund('f-dd', 'Diezmo de diezmos', { kind: 'TITHE_OF_TITHES' });
+const offerings = fund('f-of', 'Ofrendas', { kind: 'OFFERINGS' });
+const building = fund('f-pt', 'Protemplo', { restricted: true });
+const children = fund('f-gi', 'Gabinete infantil');
+const funds = [titheOfTithes, offerings, building, children];
+
+const item = (id: string, name: string): CatalogItem => ({ id, name, active: true, protected: false });
+const praise = item('m-al', 'Alabanzas');
+const infantil = item('m-in', 'Infantil');
+const ministries = [praise, infantil];
+
+const expense = (fundId: string, ministryId: string, amount: string): NewEntry => {
+  const planned = planExpense(
+    { funds, ministries, lineItems: [] },
+    { date: '2026-12-08', concept: 'Gasto de prueba', amount, fundId, channel: 'CASH', ministryId, lineItemId: '', relatedParty: false },
+  );
+  if (!planned.ok) throw new Error(planned.errors.join(' '));
+  return planned.entry;
+};
+
+let sequence = 0;
+/** A saved entry from a planned one: a test only needs it in the book. */
+const saved = (entry: NewEntry): Entry => ({ ...entry, id: `e-${++sequence}`, recordedAt: new Date(2026, 11, 6, 12, 0, sequence) });
+
+const income = (fundId: string, amount: string): Entry => {
+  const planned = planIncome(funds, { date: '2026-12-06', concept: 'Ingreso de prueba', amount, fundId, channel: 'CASH' });
+  if (!planned.ok) throw new Error(planned.errors.join(' '));
+  return saved(planned.entry);
+};
+
+const warn = (entries: Entry[], entry: NewEntry) => expenseWarnings({ funds, ministries, entries }, entry);
+
+describe('warning: an expense leaves a restricted fund below zero (story 33)', () => {
+  it('warns when the fund does not hold the amount, naming the fund and how far below zero it ends', () => {
+    const warnings = warn([income('f-pt', '100.000')], expense('f-pt', 'm-in', '130.000'));
+
+    expect(warnings).toEqual([
+      { code: 'RESTRICTED_FUND_NEGATIVE', message: 'El fondo restringido «Protemplo» queda en negativo: -$ 30.000.' },
+    ]);
+  });
+
+  it('warns when the fund was already below zero and the expense takes it further', () => {
+    const entries = [saved(expense('f-pt', 'm-in', '10.000'))];
+
+    expect(warn(entries, expense('f-pt', 'm-in', '5.000')).map((w) => w.code)).toEqual(['RESTRICTED_FUND_NEGATIVE']);
+  });
+
+  it('does not warn when the fund ends at exactly zero or above', () => {
+    expect(warn([income('f-pt', '100.000')], expense('f-pt', 'm-in', '100.000'))).toEqual([]);
+    expect(warn([income('f-pt', '100.000')], expense('f-pt', 'm-in', '20.000'))).toEqual([]);
+  });
+
+  it('does not warn for a fund that is not restricted: it only goes below zero', () => {
+    expect(warn([], expense('f-gi', 'm-in', '50.000'))).toEqual([]);
+  });
+
+  it('counts the whole book of the fund, transfers included, not only what the same channel holds', () => {
+    const entries = [income('f-pt', '100.000'), income('f-of', '100.000')];
+
+    expect(warn(entries, expense('f-pt', 'm-in', '100.000'))).toEqual([]);
+  });
+});
+
+describe('warning: Alabanzas and the Diezmo de diezmos (story 34)', () => {
+  it('warns when an expense of the ministry Alabanzas comes from another fund', () => {
+    const warnings = warn([income('f-of', '200.000')], expense('f-of', 'm-al', '50.000'));
+
+    expect(warnings).toEqual([
+      {
+        code: 'PRAISE_NOT_FROM_TITHE_OF_TITHES',
+        message: 'El ministerio «Alabanzas» se paga con el Diezmo de diezmos y este gasto sale de «Ofrendas».',
+      },
+    ]);
+  });
+
+  it('warns when the Diezmo de diezmos pays another ministry', () => {
+    const warnings = warn([income('f-dd', '200.000')], expense('f-dd', 'm-in', '50.000'));
+
+    expect(warnings).toEqual([
+      {
+        code: 'TITHE_OF_TITHES_NOT_FOR_PRAISE',
+        message: 'El Diezmo de diezmos se usa para el ministerio «Alabanzas» y este gasto es de «Infantil».',
+      },
+    ]);
+  });
+
+  it('does not warn when Alabanzas is paid from the Diezmo de diezmos', () => {
+    expect(warn([income('f-dd', '200.000')], expense('f-dd', 'm-al', '50.000'))).toEqual([]);
+  });
+
+  it('finds the ministry by its name whatever the case or the accent, and the fund by its kind', () => {
+    const renamed = [fund('f-dd', 'Alabanza (10 %)', { kind: 'TITHE_OF_TITHES' }), offerings];
+    const ministry = [item('m-al', '  ALABANZAS ')];
+
+    const warnings = expenseWarnings({ funds: renamed, ministries: ministry, entries: [] }, { ...expense('f-of', 'm-al', '1.000'), fundId: 'f-of' });
+
+    expect(warnings.map((w) => w.code)).toEqual(['PRAISE_NOT_FROM_TITHE_OF_TITHES']);
+  });
+
+  it('reports each warning that applies at once', () => {
+    const restricted = [building, titheOfTithes, offerings];
+    const warnings = expenseWarnings({ funds: restricted, ministries, entries: [] }, expense('f-pt', 'm-al', '10.000'));
+
+    expect(warnings.map((w) => w.code)).toEqual(['RESTRICTED_FUND_NEGATIVE', 'PRAISE_NOT_FROM_TITHE_OF_TITHES']);
+  });
+});
+
+describe('warnings only look at expenses', () => {
+  it('gives none for an income, a transfer or an entry of a fund the church does not have', () => {
+    const planned = planIncome(funds, { date: '2026-12-06', concept: 'Ingreso', amount: '1.000', fundId: 'f-pt', channel: 'CASH' });
+    if (!planned.ok) throw new Error('invalid');
+
+    expect(warn([], planned.entry)).toEqual([]);
+    expect(warn([], { ...expense('f-pt', 'm-in', '1.000'), fundId: 'f-nope' })).toEqual([]);
+  });
+});
+
+describe('restricted funds below zero in the ledger (story 33)', () => {
+  it('lists the restricted funds whose balance is negative, so the ledger shows them in red', () => {
+    const entries = [saved(expense('f-pt', 'm-in', '30.000')), saved(expense('f-gi', 'm-in', '5.000')), income('f-of', '10.000')];
+
+    expect(restrictedOverdrawn(funds, entries)).toEqual(['f-pt']);
+    expect(ledger(funds, entries).byFund.find((row) => row.fundId === 'f-pt')?.balance).toBe(-3_000_000n);
+  });
+
+  it('is empty when no restricted fund is below zero', () => {
+    expect(restrictedOverdrawn(funds, [income('f-pt', '30.000')])).toEqual([]);
+  });
+});
