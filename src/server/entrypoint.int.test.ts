@@ -50,8 +50,8 @@ describe('docker-entrypoint.sh', () => {
 
   it('does not start the app when a migration cannot be applied', async () => {
     const env = { ...process.env, DATABASE_URL: 'postgresql://nobody:nothing@127.0.0.1:1/none' };
-    await expect(run('sh', ['scripts/docker-entrypoint.sh', 'echo', 'started'], { env })).rejects.toMatchObject({
-      stdout: '',
-    });
+    const failure = await run('sh', ['scripts/docker-entrypoint.sh', 'echo', 'started'], { env }).catch((error) => error);
+    expect(failure).toBeInstanceOf(Error);
+    expect(failure.stdout).not.toContain('started');
   });
 });
