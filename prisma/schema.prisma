@@ -168,6 +168,7 @@ model Entry {
 
   @@index([churchId, date])
   @@index([churchId, fundId])
+  @@index([churchId, toFundId])
   @@index([churchId, ministryId])
   @@index([churchId, relatedParty])
   @@map("entries")
