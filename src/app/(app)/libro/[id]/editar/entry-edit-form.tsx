@@ -9,18 +9,19 @@ import type { Member } from '@/domain/members';
 import { INITIAL_FORM_STATE } from '../../../form-state';
 import { deleteEntryAction, editEntryAction } from '../../actions';
 import { MemberPicker } from '../../income-form';
+import { buttonVariants } from '@/components/ui/button';
+import { fieldClassName } from '@/components/ui/input';
+
+const FIELD = fieldClassName;
+const PRIMARY = buttonVariants({ size: 'lg' });
+const OUTLINE = buttonVariants({ variant: 'outline', size: 'lg' });
+const DANGER = buttonVariants({ variant: 'destructive', size: 'lg' });
 
 // Not in the Alfolí Design (it has no screen to edit or delete an entry): built
 // with its base components and tokens, the same as "Registrar movimiento" and
 // the deactivation dialog of "Miembros": 44 px touch targets, 16 px in fields,
-// 10 px radius, green #1F5C45, danger #B42318.
-const FIELD =
-  'block h-12 w-full min-w-0 rounded-[10px] border border-[#8C877B] bg-white px-3 text-base text-[#1C1A17] outline-none focus:border-[#1F5C45] focus:ring-2 focus:ring-[#1F5C45]/25';
-const BUTTON = 'h-12 rounded-[10px] px-5 text-base font-semibold disabled:opacity-60';
-const PRIMARY = `${BUTTON} bg-[#1F5C45] text-white hover:bg-[#184A38]`;
-const OUTLINE = `${BUTTON} border border-[#8C877B] bg-white text-[#1C1A17] hover:bg-[#EFEDE6]`;
-const DANGER = `${BUTTON} bg-[#B42318] text-white hover:bg-[#8E1C12]`;
-const CHIP = 'relative flex min-h-11 cursor-pointer items-center rounded-full border px-4 text-[15px] has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-[#1F5C45]/40';
+// 10 px radius, green primary, danger destructive.
+const CHIP = 'relative flex min-h-11 cursor-pointer items-center rounded-full border px-4 text-[15px] has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-ring/40';
 
 type Option = { id: string; name: string };
 type FundOption = Pick<Fund, 'id' | 'name' | 'kind'>;
@@ -28,7 +29,7 @@ type FundOption = Pick<Fund, 'id' | 'name' | 'kind'>;
 function ErrorMessage({ error }: { error: string | null }) {
   if (!error) return null;
   return (
-    <p role="alert" className="rounded-[10px] border border-[#F3B8B2] bg-[#FDECEA] px-3 py-2.5 text-sm text-[#B42318]">
+    <p role="alert" className="rounded-[10px] border border-destructive/30 bg-destructive-soft px-3 py-2.5 text-sm text-destructive">
       {error}
     </p>
   );
@@ -43,10 +44,10 @@ function DeleteDialog({ entryId, onCancel, onDeleted }: { entryId: string; onCan
   }, [state.done]);
 
   return (
-    <div className="fixed inset-0 z-30 flex items-center justify-center bg-[#1C1A17]/50 p-4">
-      <div role="alertdialog" aria-label="Borrar movimiento" className="w-full max-w-sm rounded-2xl bg-white p-5 shadow-xl">
+    <div className="fixed inset-0 z-30 flex items-center justify-center bg-foreground/50 p-4">
+      <div role="alertdialog" aria-label="Borrar movimiento" className="w-full max-w-sm rounded-2xl bg-card p-5 shadow-xl">
         <h2 className="text-lg font-semibold">¿Borrar este movimiento?</h2>
-        <p className="mt-2 text-sm text-[#605B52]">
+        <p className="mt-2 text-sm text-muted-foreground">
           Sale del libro y los saldos se recalculan. No se puede deshacer; la bitácora guarda cómo estaba.
         </p>
         <form action={action} className="mt-4 space-y-3">
@@ -114,15 +115,15 @@ export function EntryEditForm({
     // A transfer is deleted and recorded again, so the two ends always agree.
     return (
       <>
-        <section aria-labelledby="entry-edit-title" className="mt-6 space-y-4 rounded-xl border border-[#E2DFD6] bg-white p-4 sm:p-5">
+        <section aria-labelledby="entry-edit-title" className="mt-6 space-y-4 rounded-xl border border-border bg-card p-4 sm:p-5">
           <h2 id="entry-edit-title" className="text-lg font-semibold">
             {type === 'FUND_TRANSFER' ? 'Traslado entre fondos' : 'Traslado entre medios'}
           </h2>
-          <p className="text-sm text-[#605B52]">
+          <p className="text-sm text-muted-foreground">
             «{initial.concept}» por $ {initial.amount}. Un traslado no se edita: si hay un error, bórralo y regístralo de nuevo.
           </p>
           <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-between">
-            <button type="button" onClick={() => setAsking(true)} className={`${OUTLINE} border-[#B42318] text-[#B42318] hover:bg-[#FDECEA]`}>
+            <button type="button" onClick={() => setAsking(true)} className={`${OUTLINE} border-destructive text-destructive hover:bg-destructive-soft`}>
               Borrar movimiento
             </button>
             <button type="button" onClick={back} className={OUTLINE}>
@@ -141,18 +142,18 @@ export function EntryEditForm({
         action={action}
         noValidate
         aria-labelledby="entry-edit-title"
-        className="mt-6 space-y-4 rounded-xl border border-[#E2DFD6] bg-white p-4 sm:p-5"
+        className="mt-6 space-y-4 rounded-xl border border-border bg-card p-4 sm:p-5"
       >
         <h2 id="entry-edit-title" className="text-lg font-semibold">
           Editar movimiento
         </h2>
-        <p className="text-sm text-[#605B52]">{type === 'INCOME' ? 'Es un ingreso.' : 'Es un gasto.'}</p>
+        <p className="text-sm text-muted-foreground">{type === 'INCOME' ? 'Es un ingreso.' : 'Es un gasto.'}</p>
         <input type="hidden" name="entryId" value={entryId} />
 
         <label className="block space-y-1.5 text-sm font-medium">
           Monto
           <span className="relative block">
-            <span className="pointer-events-none absolute inset-y-0 left-3 flex items-center text-xl text-[#605B52]">$</span>
+            <span className="pointer-events-none absolute inset-y-0 left-3 flex items-center text-xl text-muted-foreground">$</span>
             <input
               name="amount"
               inputMode="numeric"
@@ -170,7 +171,7 @@ export function EntryEditForm({
             {funds.map((option) => (
               <label
                 key={option.id}
-                className={`${CHIP} ${fundId === option.id ? 'border-[1.5px] border-[#1F5C45] bg-[#E4EFE9] font-semibold text-[#1F5C45]' : 'border-[#8C877B] bg-white font-medium'}`}
+                className={`${CHIP} ${fundId === option.id ? 'border-[1.5px] border-primary bg-accent font-semibold text-primary' : 'border-input bg-card font-medium'}`}
               >
                 <input
                   type="radio"
@@ -221,14 +222,14 @@ export function EntryEditForm({
 
         <fieldset>
           <legend className="mb-2 text-sm font-medium">Medio</legend>
-          <div className="grid grid-cols-2 gap-1 rounded-xl bg-[#F2F1EC] p-1">
+          <div className="grid grid-cols-2 gap-1 rounded-xl bg-muted p-1">
             {[
               { value: 'CASH', label: 'Efectivo' },
               { value: 'TRANSFER', label: 'Transferencia' },
             ].map((option) => (
               <label
                 key={option.value}
-                className={`relative flex h-11 cursor-pointer items-center justify-center rounded-[9px] text-[15px] has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-[#1F5C45]/40 ${channel === option.value ? 'bg-white font-semibold shadow-sm' : 'font-medium text-[#605B52]'}`}
+                className={`relative flex h-11 cursor-pointer items-center justify-center rounded-[9px] text-[15px] has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-ring/40 ${channel === option.value ? 'bg-card font-semibold shadow-sm' : 'font-medium text-muted-foreground'}`}
               >
                 <input
                   type="radio"
@@ -261,18 +262,18 @@ export function EntryEditForm({
               name="relatedParty"
               checked={relatedParty}
               onChange={(event) => setRelatedParty(event.target.checked)}
-              className="mt-0.5 size-5 shrink-0 accent-[#1F5C45]"
+              className="mt-0.5 size-5 shrink-0 accent-primary"
             />
             <span>
               Pago a una persona vinculada a la tesorería
-              <span className="block text-xs text-[#605B52]">Se lista aparte para que los pastores lo revisen.</span>
+              <span className="block text-xs text-muted-foreground">Se lista aparte para que los pastores lo revisen.</span>
             </span>
           </label>
         )}
 
         <ErrorMessage error={state.error} />
         <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-between">
-          <button type="button" onClick={() => setAsking(true)} className={`${OUTLINE} border-[#B42318] text-[#B42318] hover:bg-[#FDECEA]`}>
+          <button type="button" onClick={() => setAsking(true)} className={`${OUTLINE} border-destructive text-destructive hover:bg-destructive-soft`}>
             Borrar movimiento
           </button>
           <div className="flex flex-col gap-2 sm:flex-row">

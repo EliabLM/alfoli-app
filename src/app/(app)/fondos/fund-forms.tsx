@@ -3,20 +3,20 @@
 import { useActionState, useEffect, useState } from 'react';
 import type { Fund } from '@/domain/funds';
 import { changeFundAction, createFundAction, renameFundAction, type FormState } from './actions';
+import { buttonVariants } from '@/components/ui/button';
+import { fieldClassName } from '@/components/ui/input';
+
+const INPUT = fieldClassName;
+const PRIMARY = buttonVariants();
+const SECONDARY = buttonVariants({ variant: 'outline', size: 'sm' });
 
 const INITIAL: FormState = { error: null, done: 0 };
 
-const INPUT =
-  'block w-full min-w-0 rounded-lg border border-stone-300 bg-white px-3 py-2 text-base outline-none focus:border-emerald-700 focus:ring-2 focus:ring-emerald-700/20';
-const PRIMARY =
-  'rounded-lg bg-emerald-800 px-4 py-2 text-sm font-medium text-white hover:bg-emerald-900 disabled:opacity-60';
-const SECONDARY =
-  'rounded-lg border border-stone-300 px-3 py-1.5 text-sm font-medium hover:bg-stone-100 disabled:opacity-60';
 
 function ErrorMessage({ error }: { error: string | null }) {
   if (!error) return null;
   return (
-    <p role="alert" className="rounded-lg bg-red-50 px-3 py-2 text-sm text-red-800">
+    <p role="alert" className="rounded-lg bg-destructive-soft px-3 py-2 text-sm text-destructive">
       {error}
     </p>
   );
@@ -26,7 +26,7 @@ export function NewFundForm() {
   const [state, action, pending] = useActionState(createFundAction, INITIAL);
 
   return (
-    <form action={action} className="mt-6 space-y-3 rounded-lg border border-stone-200 bg-white p-4">
+    <form action={action} className="mt-6 space-y-3 rounded-lg border border-border bg-card p-4">
       <label className="block text-sm font-medium">
         Nombre del fondo nuevo
         <input name="name" required maxLength={60} autoComplete="off" className={`mt-1 ${INPUT}`} />
@@ -45,9 +45,9 @@ export function NewFundForm() {
 
 function Badge({ children, tone }: { children: React.ReactNode; tone: 'amber' | 'stone' | 'emerald' }) {
   const colors = {
-    amber: 'bg-amber-100 text-amber-900',
-    stone: 'bg-stone-200 text-stone-700',
-    emerald: 'bg-emerald-100 text-emerald-900',
+    amber: 'bg-warning-soft text-warning',
+    stone: 'bg-secondary text-muted-foreground',
+    emerald: 'bg-accent text-accent-foreground',
   }[tone];
   return <span className={`rounded-full px-2 py-0.5 text-xs font-medium ${colors}`}>{children}</span>;
 }
@@ -86,7 +86,7 @@ export function FundItem({ fund, canWrite }: { fund: Fund; canWrite: boolean }) 
   return (
     <li className="px-4 py-3">
       <div className="flex flex-wrap items-center gap-2">
-        <span className={`font-medium break-words ${fund.active ? '' : 'text-stone-500 line-through'}`}>{fund.name}</span>
+        <span className={`font-medium break-words ${fund.active ? '' : 'text-muted-foreground line-through'}`}>{fund.name}</span>
         {isTitheOfTithes && <Badge tone="emerald">Recibe el 10 % de los diezmos</Badge>}
         {fund.restricted && <Badge tone="amber">Restringido</Badge>}
         {!fund.active && <Badge tone="stone">Inactivo</Badge>}
@@ -131,7 +131,7 @@ export function FundItem({ fund, canWrite }: { fund: Fund; canWrite: boolean }) 
                         event.preventDefault();
                       }
                     }}
-                    className={`${SECONDARY} text-red-800`}
+                    className={`${SECONDARY} text-destructive`}
                   >
                     Borrar
                   </button>

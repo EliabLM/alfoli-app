@@ -20,14 +20,14 @@ export default async function PrivacyPage() {
     <main className="mx-auto w-full max-w-2xl px-4 py-8">
       <h1 className="text-2xl font-semibold tracking-tight">{PRIVACY_NOTICE.title}</h1>
       {PRIVACY_NOTICE.provisional && (
-        <p className="mt-3 rounded-lg bg-amber-50 px-3 py-2 text-sm text-amber-900">
+        <p className="mt-3 rounded-lg bg-warning-soft px-3 py-2 text-sm text-warning">
           Texto provisional: se reemplazará por el texto legal definitivo.
         </p>
       )}
       {PRIVACY_NOTICE.sections.map((section) => (
         <section key={section.title} className="mt-6">
           <h2 className="text-lg font-semibold">{section.title}</h2>
-          <p className="mt-1 text-stone-700">{section.body}</p>
+          <p className="mt-1 text-muted-foreground">{section.body}</p>
         </section>
       ))}
       <AcceptForm />

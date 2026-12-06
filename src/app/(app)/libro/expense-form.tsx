@@ -52,7 +52,7 @@ export function ExpenseForm({
       action={action}
       noValidate
       aria-labelledby="expense-form-title"
-      className="mt-6 space-y-3 rounded-lg border border-stone-200 bg-white p-4"
+      className="mt-6 space-y-3 rounded-lg border border-border bg-card p-4"
     >
       <h2 id="expense-form-title" className="font-semibold">
         Registrar un gasto
@@ -65,7 +65,7 @@ export function ExpenseForm({
         <label className="block text-sm font-medium">
           Monto
           <span className="relative mt-1 block">
-            <span className="pointer-events-none absolute inset-y-0 left-3 flex items-center text-stone-500">$</span>
+            <span className="pointer-events-none absolute inset-y-0 left-3 flex items-center text-muted-foreground">$</span>
             <input
               name="amount"
               inputMode="numeric"
@@ -160,15 +160,15 @@ export function ExpenseForm({
           name="relatedParty"
           checked={relatedParty}
           onChange={(event) => { touch(); setRelatedParty(event.target.checked); }}
-          className="mt-0.5 size-5 shrink-0 accent-emerald-800"
+          className="mt-0.5 size-5 shrink-0 accent-primary"
         />
         <span>
           Pago a una persona vinculada a la tesorería
-          <span className="block text-xs text-stone-600">Se lista aparte para que los pastores lo revisen.</span>
+          <span className="block text-xs text-muted-foreground">Se lista aparte para que los pastores lo revisen.</span>
         </span>
       </label>
       {warnings.length > 0 && (
-        <div role="status" className="rounded-lg border border-amber-300 bg-amber-50 px-3 py-2 text-sm text-amber-950">
+        <div role="status" className="rounded-lg border border-[#e9c46a] bg-warning-soft px-3 py-2 text-sm text-warning">
           <p className="font-medium">Gasto registrado, con avisos</p>
           <ul className="mt-1 list-disc space-y-1 pl-5">
             {warnings.map((warning) => (
@@ -178,7 +178,7 @@ export function ExpenseForm({
         </div>
       )}
       {state.error && (
-        <p role="alert" className="rounded-lg bg-red-50 px-3 py-2 text-sm text-red-800">
+        <p role="alert" className="rounded-lg bg-destructive-soft px-3 py-2 text-sm text-destructive">
           {state.error}
         </p>
       )}

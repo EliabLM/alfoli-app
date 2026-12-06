@@ -35,7 +35,7 @@ export default async function EditEntryPage({ params }: { params: Promise<{ id: 
       <AppHeader />
       <main className="mx-auto max-w-2xl px-4 py-8">
         <h1 className="text-2xl font-semibold tracking-tight">Editar movimiento</h1>
-        <p className="mt-1 text-[#605B52]">
+        <p className="mt-1 text-muted-foreground">
           Un movimiento pendiente se puede corregir o borrar antes de la conciliación. Queda en la bitácora cómo estaba y cómo quedó.
         </p>
         <EntryEditForm

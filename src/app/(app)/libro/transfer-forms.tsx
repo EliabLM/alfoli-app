@@ -8,7 +8,7 @@ import { INPUT, PRIMARY } from './form-styles';
 
 type Option = { id: string; name: string };
 
-const FORM = 'mt-6 space-y-3 rounded-lg border border-stone-200 bg-white p-4';
+const FORM = 'mt-6 space-y-3 rounded-lg border border-border bg-card p-4';
 
 /** The date, the amount and the concept every transfer has. */
 function CommonFields({
@@ -38,7 +38,7 @@ function CommonFields({
         <label className="block text-sm font-medium">
           Monto
           <span className="relative mt-1 block">
-            <span className="pointer-events-none absolute inset-y-0 left-3 flex items-center text-stone-500">$</span>
+            <span className="pointer-events-none absolute inset-y-0 left-3 flex items-center text-muted-foreground">$</span>
             <input
               name="amount"
               inputMode="numeric"
@@ -127,7 +127,7 @@ export function FundTransferForm({ funds, today }: { funds: Option[]; today: str
       <h2 id="fund-transfer-title" className="font-semibold">
         Trasladar entre fondos
       </h2>
-      <p className="text-sm text-stone-600">Pasa plata de un fondo a otro sin crear un ingreso ni un gasto. El total no cambia.</p>
+      <p className="text-sm text-muted-foreground">Pasa plata de un fondo a otro sin crear un ingreso ni un gasto. El total no cambia.</p>
       <CommonFields
         date={date}
         setDate={setDate}
@@ -160,7 +160,7 @@ export function FundTransferForm({ funds, today }: { funds: Option[]; today: str
         </div>
       </fieldset>
       {state.error && (
-        <p role="alert" className="rounded-lg bg-red-50 px-3 py-2 text-sm text-red-800">
+        <p role="alert" className="rounded-lg bg-destructive-soft px-3 py-2 text-sm text-destructive">
           {state.error}
         </p>
       )}
@@ -195,7 +195,7 @@ export function ChannelTransferForm({ funds, today }: { funds: Option[]; today: 
       <h2 id="channel-transfer-title" className="font-semibold">
         Trasladar entre medios
       </h2>
-      <p className="text-sm text-stone-600">Consignar el efectivo o sacar del Nequi: la plata cambia de medio y el fondo sigue igual.</p>
+      <p className="text-sm text-muted-foreground">Consignar el efectivo o sacar del Nequi: la plata cambia de medio y el fondo sigue igual.</p>
       <CommonFields
         date={date}
         setDate={setDate}
@@ -211,7 +211,7 @@ export function ChannelTransferForm({ funds, today }: { funds: Option[]; today: 
         <Select label="Medio de destino" name="toChannel" value={toChannel} onChange={setToChannel} empty="Elige el medio de destino" options={CHANNEL_OPTIONS} />
       </div>
       {state.error && (
-        <p role="alert" className="rounded-lg bg-red-50 px-3 py-2 text-sm text-red-800">
+        <p role="alert" className="rounded-lg bg-destructive-soft px-3 py-2 text-sm text-destructive">
           {state.error}
         </p>
       )}

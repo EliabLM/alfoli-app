@@ -19,11 +19,11 @@ export default async function FundsPage() {
       <AppHeader />
       <main className="mx-auto max-w-3xl px-4 py-8">
         <h1 className="text-2xl font-semibold tracking-tight">Fondos</h1>
-        <p className="mt-1 text-stone-600">
+        <p className="mt-1 text-muted-foreground">
           Separan la plata según su destino. Un fondo restringido avisa si su saldo queda en negativo.
         </p>
         {canWrite && <NewFundForm />}
-        <ul className="mt-6 divide-y divide-stone-200 rounded-lg border border-stone-200 bg-white">
+        <ul className="mt-6 divide-y divide-border rounded-lg border border-border bg-card">
           {funds.map((fund) => (
             <FundItem key={fund.id} fund={fund} canWrite={canWrite} />
           ))}
