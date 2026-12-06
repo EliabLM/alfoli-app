@@ -1,10 +1,29 @@
+import { execFileSync } from 'node:child_process';
+import { readFile } from 'node:fs/promises';
 import { expect, test, type Page } from '@playwright/test';
 import { TEST_CHURCH } from './fixtures';
 
-async function signIn(page: Page) {
+/**
+ * The acceptance is saved for good (append-only), so each project (laptop,
+ * celular) registers its own church and treasurer with the onboarding script.
+ */
+function registerChurch(project: string) {
+  const { password } = TEST_CHURCH.treasurer;
+  const church = { name: `${TEST_CHURCH.name} ${project}`, email: `ana-${project}@ejemplo.test`, password };
+  execFileSync(
+    'pnpm',
+    ['-s', 'church:create', '--iglesia', church.name, '--nombre', TEST_CHURCH.treasurer.name, '--correo', church.email],
+    { env: { ...process.env, TREASURER_PASSWORD: password }, stdio: 'inherit' },
+  );
+  return church;
+}
+
+type TestChurch = ReturnType<typeof registerChurch>;
+
+async function signIn(page: Page, church: TestChurch) {
   await page.goto('/');
-  await page.getByLabel('Correo').fill(TEST_CHURCH.treasurer.email);
-  await page.getByLabel('Clave').fill(TEST_CHURCH.treasurer.password);
+  await page.getByLabel('Correo').fill(church.email);
+  await page.getByLabel('Clave').fill(church.password);
   await page.getByRole('button', { name: 'Entrar' }).click();
 }
 
@@ -14,8 +33,9 @@ async function expectNoSidewaysScroll(page: Page) {
 }
 
 // One test: the acceptance is saved for good, so the steps depend on each other.
-test('the treasurer accepts the privacy notice before using the app and downloads the template', async ({ page }) => {
-  await signIn(page);
+test('the treasurer accepts the privacy notice before using the app and downloads the template', async ({ page }, testInfo) => {
+  const church = registerChurch(testInfo.project.name);
+  await signIn(page, church);
 
   // Blocked until accepting, from any page.
   await expect(page).toHaveURL(/\/privacidad$/);
@@ -32,20 +52,19 @@ test('the treasurer accepts the privacy notice before using the app and download
   await accept.click();
 
   await expect(page).toHaveURL(/\/$/);
-  await expect(page.getByRole('heading', { name: TEST_CHURCH.name })).toBeVisible();
+  await expect(page.getByRole('heading', { name: church.name })).toBeVisible();
 
   // The template downloads from the app.
   const downloadPromise = page.waitForEvent('download');
   await page.getByRole('link', { name: 'Descargar plantilla de autorización' }).click();
   const download = await downloadPromise;
   expect(download.suggestedFilename()).toBe('autorizacion-tratamiento-datos.txt');
-  const { readFile } = await import('node:fs/promises');
   const content = await readFile((await download.path())!, 'utf8');
-  expect(content).toContain(TEST_CHURCH.name);
+  expect(content).toContain(church.name);
 
   // Accepted for good: signing in again goes straight to the app.
   await page.getByRole('button', { name: 'Salir' }).click();
-  await signIn(page);
-  await expect(page.getByRole('heading', { name: TEST_CHURCH.name })).toBeVisible();
+  await signIn(page, church);
+  await expect(page.getByRole('heading', { name: church.name })).toBeVisible();
   await expectNoSidewaysScroll(page);
 });

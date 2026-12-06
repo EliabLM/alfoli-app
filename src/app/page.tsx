@@ -1,13 +1,10 @@
-import { redirect } from 'next/navigation';
-import { getCurrentChurch } from '@/server/current';
+import { requireAppAccess } from '@/server/current';
 import { SignOutButton } from './sign-out-button';
 
 const ROLE_LABEL = { TREASURER: 'Tesorero', PASTOR: 'Pastor' } as const;
 
 export default async function HomePage() {
-  const current = await getCurrentChurch();
-  if (!current) redirect('/login');
-  const { user, church } = current;
+  const { user, church } = await requireAppAccess();
 
   return (
     <div className="min-h-dvh">
@@ -24,6 +21,16 @@ export default async function HomePage() {
             <p className="mt-1 text-stone-600">
               {user.name} · {ROLE_LABEL[church.role]}
             </p>
+            {church.role === 'TREASURER' && (
+              <p className="mt-6">
+                <a
+                  href="/privacidad/plantilla"
+                  className="inline-block rounded-lg border border-stone-300 px-4 py-2.5 text-base font-medium hover:bg-stone-100"
+                >
+                  Descargar plantilla de autorización
+                </a>
+              </p>
+            )}
           </>
         ) : (
           <p className="text-stone-700">Tu usuario no pertenece a ninguna iglesia. Pide acceso al tesorero.</p>
