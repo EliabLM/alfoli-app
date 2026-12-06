@@ -1,3 +1,5 @@
+import type { FundKind } from './funds';
+
 /**
  * Rules for registering a church (the onboarding script). Pure: no database
  * or framework, so it is tested without a database.
@@ -11,7 +13,7 @@ export type NewChurchInput = {
 export type NewChurchPlan = {
   churchName: string;
   treasurer: { name: string; email: string; password: string };
-  funds: { name: string }[];
+  funds: { name: string; kind: FundKind }[];
   ministries: { name: string }[];
 };
 
@@ -22,7 +24,7 @@ export const MIN_PASSWORD_LENGTH = 8;
 export const MAX_PASSWORD_LENGTH = 128;
 
 /** Catalogs every church starts with (spec #1, stories 12 and 13). */
-const INITIAL_FUNDS = [{ name: 'Diezmo de diezmos' }];
+const INITIAL_FUNDS: { name: string; kind: FundKind }[] = [{ name: 'Diezmo de diezmos', kind: 'TITHE_OF_TITHES' }];
 const INITIAL_MINISTRIES = [{ name: 'Administración' }];
 
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;

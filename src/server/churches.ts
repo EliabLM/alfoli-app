@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { hashPassword } from 'better-auth/crypto';
 import { planNewChurch, type NewChurchInput } from '@/domain/church';
+import { writeAuditLog } from './audit';
 import type { Db } from './db';
 import { asUser, enterChurch } from './tenancy';
 
@@ -41,9 +42,22 @@ export async function createChurch(db: Db, input: NewChurchInput): Promise<{ chu
     await enterChurch(tx, churchId);
     await tx.church.create({ data: { id: churchId, name: plan.churchName } });
     await tx.membership.create({ data: { id: randomUUID(), churchId, userId, role: 'TREASURER' } });
-    await tx.fund.createMany({ data: plan.funds.map((fund) => ({ id: randomUUID(), churchId, name: fund.name })) });
+    await tx.fund.createMany({ data: plan.funds.map((fund) => ({ id: randomUUID(), churchId, ...fund })) });
     await tx.ministry.createMany({
       data: plan.ministries.map((ministry) => ({ id: randomUUID(), churchId, name: ministry.name })),
+    });
+    await writeAuditLog(tx, {
+      churchId,
+      userId,
+      action: 'church.created',
+      entity: 'Church',
+      entityId: churchId,
+      after: {
+        name: plan.churchName,
+        treasurer: plan.treasurer.email,
+        funds: plan.funds.map((fund) => fund.name),
+        ministries: plan.ministries.map((ministry) => ministry.name),
+      },
     });
   });
 
