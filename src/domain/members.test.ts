@@ -50,12 +50,12 @@ describe('planNewMember', () => {
     });
   });
 
-  it('rejects a name already used, whatever the capitals, even by a deactivated member', () => {
+  it('allows a name already used: two members can share it, as in the paper book', () => {
     expect(planNewMember(members, { name: 'ruth galván', type: 'PERSON' })).toEqual({
-      ok: false,
-      errors: ['Ya existe un miembro con el nombre «Ruth Galván».'],
+      ok: true,
+      member: { name: 'ruth galván', type: 'PERSON', active: true },
     });
-    expect(planNewMember(members, { name: 'Gómez Díaz', type: 'FAMILY' }).ok).toBe(false);
+    expect(planNewMember(members, { name: 'Gómez Díaz', type: 'FAMILY' }).ok).toBe(true);
   });
 });
 
@@ -72,11 +72,8 @@ describe('planMemberUpdate', () => {
     expect(planMemberUpdate(members, 'r', { name: 'RUTH GALVÁN', type: 'PERSON' }).ok).toBe(true);
   });
 
-  it("rejects another member's name", () => {
-    expect(planMemberUpdate(members, 'r', { name: 'Galvis Mora', type: 'PERSON' })).toEqual({
-      ok: false,
-      errors: ['Ya existe un miembro con el nombre «Galvis Mora».'],
-    });
+  it("allows another member's name", () => {
+    expect(planMemberUpdate(members, 'r', { name: 'Galvis Mora', type: 'PERSON' }).ok).toBe(true);
   });
 
   it('rejects a member that does not exist', () => {

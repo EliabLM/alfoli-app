@@ -71,13 +71,14 @@ describe('members', () => {
     expect(await names(a.treasurerId, { query: 'gomez' })).toEqual(['Gómez Díaz']);
   });
 
-  it('rejects a repeated name, whatever the capitals, without saving or logging it', async () => {
-    await createMember(db, a.treasurerId, { name: 'Ana Gómez', type: 'PERSON' });
+  it('allows two members with the same name, each with its own id and log', async () => {
+    const first = await createMember(db, a.treasurerId, { name: 'Ana Gómez', type: 'PERSON' });
+    const second = await createMember(db, a.treasurerId, { name: 'ana gómez', type: 'PERSON' });
+    await updateMember(db, a.treasurerId, second.id, { name: 'Ana Gómez', type: 'FAMILY' });
 
-    await expect(createMember(db, a.treasurerId, { name: 'ana gómez', type: 'PERSON' })).rejects.toMatchObject({
-      errors: ['Ya existe un miembro con el nombre «Ana Gómez».'],
-    });
-    expect(await log(a.churchId)).toHaveLength(1);
+    expect(first.id).not.toBe(second.id);
+    expect(await names(a.treasurerId)).toEqual(['ana gómez', 'Ana Gómez']);
+    expect((await log(a.churchId)).map((entry) => entry.action)).toEqual(['member.created', 'member.created', 'member.updated']);
   });
 
   it('does not let a pastor write, though the pastor reads', async () => {
@@ -106,9 +107,6 @@ describe('members', () => {
     ]) {
       await expect(attempt()).rejects.toMatchObject({ errors: ['El miembro no existe.'] });
     }
-    // The same name is free in the other church.
-    await createMember(db, b.treasurerId, { name: 'Ana Gómez', type: 'PERSON' });
-    expect(await names(b.treasurerId)).toEqual(['Ana Gómez', 'Caleb Ríos']);
   });
 });
 
