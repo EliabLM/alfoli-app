@@ -57,7 +57,7 @@ describe('planIncome', () => {
   });
 
   it('rejects a missing concept or one longer than 200 characters', () => {
-    expect(planIncome(funds, { ...valid, concept: '   ' })).toEqual({ ok: false, errors: ['Falta el concepto.'] });
+    expect(planIncome(funds, { ...valid, fundId: 'f-pt', concept: '   ' })).toEqual({ ok: false, errors: ['Falta el concepto.'] });
     expect(planIncome(funds, { ...valid, concept: 'x'.repeat(201) })).toEqual({
       ok: false,
       errors: ['El concepto debe tener como máximo 200 caracteres.'],
