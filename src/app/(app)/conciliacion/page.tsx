@@ -1,5 +1,6 @@
 import type { Metadata } from 'next';
 import { redirect } from 'next/navigation';
+import { Badge } from '@/components/ui/badge';
 import { fortnightName } from '@/domain/reconciliation';
 import { formatPesos } from '@/domain/money';
 import { requireAppAccess } from '@/server/current';
@@ -36,18 +37,18 @@ export default async function ReconciliationPage() {
       <AppHeader />
       <main className="mx-auto max-w-3xl px-4 py-8">
         <h1 className="text-2xl font-semibold tracking-tight">Conciliación</h1>
-        <p className="mt-1 text-[#605B52]">
+        <p className="mt-1 text-muted-foreground">
           La reunión con los pastores cierra la quincena: se lleva todos los movimientos pendientes, sin importar su fecha.
         </p>
 
         {open ? (
-          <section aria-labelledby="open-title" className="mt-6 space-y-4 rounded-xl border border-[#E2DFD6] bg-white p-4 sm:p-5">
+          <section aria-labelledby="open-title" className="mt-6 space-y-4 rounded-xl border border-border bg-card p-4 sm:p-5">
             <div>
-              <p id="open-title" className="text-sm font-medium text-[#1F5C45]">
+              <p id="open-title" className="text-sm font-medium text-primary">
                 Conciliación abierta
               </p>
               <h2 className="text-lg font-semibold">{capitalize(fortnightName(open.fortnight))}</h2>
-              <p className="text-sm text-[#605B52]">Reunión del {showDate(open.meetingDate)}</p>
+              <p className="text-sm text-muted-foreground">Reunión del {showDate(open.meetingDate)}</p>
             </div>
 
             <div>
@@ -55,24 +56,24 @@ export default async function ReconciliationPage() {
                 {open.pending.length === 1 ? '1 movimiento pendiente' : `${open.pending.length} movimientos pendientes`}
               </h3>
               {open.pending.length === 0 ? (
-                <p className="mt-1 text-sm text-[#605B52]">No hay movimientos pendientes. La conciliación se puede cerrar igual.</p>
+                <p className="mt-1 text-sm text-muted-foreground">No hay movimientos pendientes. La conciliación se puede cerrar igual.</p>
               ) : (
-                <div className="mt-2 overflow-x-auto rounded-lg border border-[#E2DFD6]">
+                <div className="mt-2 overflow-x-auto rounded-lg border border-border">
                   <table className="w-full text-sm">
-                    <thead className="bg-[#F2F1EC] text-left text-xs text-[#605B52]">
+                    <thead className="bg-muted text-left text-xs text-muted-foreground">
                       <tr>
                         <th scope="col" className="px-2 py-2 sm:px-3">Fecha</th>
                         <th scope="col" className="px-2 py-2 sm:px-3">Concepto</th>
                         <th scope="col" className="px-2 py-2 text-right sm:px-3">Monto</th>
                       </tr>
                     </thead>
-                    <tbody className="divide-y divide-[#EFEDE6]">
+                    <tbody className="divide-y divide-secondary">
                       {open.pending.map((entry) => (
                         <tr key={entry.id} className="align-top">
                           <td className="px-2 py-2 whitespace-nowrap tabular-nums sm:px-3">{showDate(entry.date)}</td>
                           <td className="px-2 py-2 break-words sm:px-3">{entry.concept}</td>
                           <td
-                            className={`px-2 py-2 text-right whitespace-nowrap tabular-nums sm:px-3 ${entry.type === 'EXPENSE' ? 'text-[#B42318]' : ''}`}
+                            className={`px-2 py-2 text-right whitespace-nowrap tabular-nums sm:px-3 ${entry.type === 'EXPENSE' ? 'text-destructive' : ''}`}
                           >
                             {entry.type === 'EXPENSE' ? '-' : ''}
                             {formatPesos(entry.amount)}
@@ -88,21 +89,21 @@ export default async function ReconciliationPage() {
             {canWrite ? (
               <CloseReconciliationForm reconciliationId={open.id} people={people} pendingCount={open.pending.length} />
             ) : (
-              <p className="text-sm text-[#605B52]">El tesorero la cierra al terminar la reunión.</p>
+              <p className="text-sm text-muted-foreground">El tesorero la cierra al terminar la reunión.</p>
             )}
           </section>
         ) : (
-          <section aria-labelledby="no-open-title" className="mt-6 space-y-3 rounded-xl border border-[#E2DFD6] bg-white p-4 sm:p-5">
+          <section aria-labelledby="no-open-title" className="mt-6 space-y-3 rounded-xl border border-border bg-card p-4 sm:p-5">
             <h2 id="no-open-title" className="text-lg font-semibold">
               Sin conciliación en curso
             </h2>
             {canWrite ? (
               <>
-                <p className="text-sm text-[#605B52]">Ábrala el día de la reunión con los pastores; la app le pone el nombre de la quincena.</p>
+                <p className="text-sm text-muted-foreground">Ábrala el día de la reunión con los pastores; la app le pone el nombre de la quincena.</p>
                 <OpenReconciliationForm />
               </>
             ) : (
-              <p className="text-sm text-[#605B52]">El tesorero la abre el día de la reunión.</p>
+              <p className="text-sm text-muted-foreground">El tesorero la abre el día de la reunión.</p>
             )}
           </section>
         )}
@@ -112,16 +113,16 @@ export default async function ReconciliationPage() {
             Conciliaciones cerradas
           </h2>
           {closed.length === 0 ? (
-            <p className="mt-2 text-[#605B52]">Todavía no hay conciliaciones cerradas.</p>
+            <p className="mt-2 text-muted-foreground">Todavía no hay conciliaciones cerradas.</p>
           ) : (
-            <ul className="mt-2 divide-y divide-[#EFEDE6] rounded-xl border border-[#E2DFD6] bg-white">
+            <ul className="mt-2 divide-y divide-secondary rounded-xl border border-border bg-card">
               {closed.map((reconciliation) => (
                 <li key={reconciliation.id} className="space-y-1 p-4">
                   <div className="flex flex-wrap items-baseline justify-between gap-x-3">
                     <h3 className="font-semibold">{capitalize(fortnightName(reconciliation.fortnight))}</h3>
-                    <span className="rounded-full bg-[#E4EFE9] px-2.5 py-0.5 text-xs font-semibold text-[#1F5C45]">Cerrada</span>
+                    <Badge variant="reconciled">Cerrada</Badge>
                   </div>
-                  <p className="text-sm text-[#605B52]">
+                  <p className="text-sm text-muted-foreground">
                     Reunión del {showDate(reconciliation.meetingDate)} ·{' '}
                     {reconciliation.entryCount === 1 ? '1 movimiento' : `${reconciliation.entryCount} movimientos`}
                   </p>

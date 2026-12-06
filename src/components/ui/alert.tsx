@@ -6,9 +6,9 @@ import { cn } from '@/lib/utils';
 const alertVariants = cva('flex gap-2.5 rounded-lg border px-3.5 py-3 text-sm leading-[1.45]', {
   variants: {
     variant: {
-      warning: 'border-[#e9c46a] bg-warning-soft text-warning',
-      destructive: 'border-[#f3b8b2] bg-destructive-soft text-destructive',
-      info: 'border-[#b5c9ee] bg-info-soft text-info',
+      warning: 'border-warning/30 bg-warning-soft text-warning',
+      destructive: 'border-destructive/30 bg-destructive-soft text-destructive',
+      info: 'border-info/30 bg-info-soft text-info',
     },
   },
   defaultVariants: { variant: 'info' },

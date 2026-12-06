@@ -3,9 +3,8 @@
 import { useRouter } from 'next/navigation';
 import { useState, type FormEvent } from 'react';
 import { authClient } from '@/lib/auth-client';
-import { fieldClassName } from '@/components/ui/input';
+import { Input } from '@/components/ui/input';
 
-const INPUT = `mt-1 ${fieldClassName}`;
 
 
 export function LoginForm() {
@@ -39,11 +38,11 @@ export function LoginForm() {
     <form onSubmit={onSubmit} className="mt-8 space-y-4">
       <label className="block text-sm font-medium">
         Correo
-        <input name="email" type="email" autoComplete="email" required className={INPUT} />
+        <Input name="email" type="email" autoComplete="email" required  />
       </label>
       <label className="block text-sm font-medium">
         Clave
-        <input name="password" type="password" autoComplete="current-password" required className={INPUT} />
+        <Input name="password" type="password" autoComplete="current-password" required  />
       </label>
       {error && (
         <p role="alert" className="rounded-lg bg-destructive-soft px-3 py-2 text-sm text-destructive">

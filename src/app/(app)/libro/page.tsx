@@ -156,11 +156,9 @@ export default async function LedgerPage() {
                           {detail(row)}
                         </span>
                         {/* The Design's badges: a reconciled entry is not edited any more, only reversed. */}
-                        <span
-                          className={`mt-1 inline-block rounded-full px-2.5 py-0.5 text-xs font-semibold ${row.reconciled ? 'bg-[#E4EFE9] text-[#1F5C45]' : 'bg-[#FDF3DC] text-[#7A4B00]'}`}
-                        >
+                        <Badge variant={row.reconciled ? 'reconciled' : 'pending'} className="mt-1">
                           {row.reconciled ? 'Conciliado' : 'Pendiente'}
-                        </span>
+                        </Badge>
                         {canWrite && !row.reconciled && (
                           <Link
                             href={`/libro/${row.id}/editar`}

@@ -3,18 +3,16 @@
 import { useActionState, useEffect, useState } from 'react';
 import { INITIAL_FORM_STATE } from '../form-state';
 import { closeReconciliationAction, openReconciliationAction } from './actions';
+import { Button } from '@/components/ui/button';
 
 // Not in the Alfolí Design (it has no reconciliation screen): built with its
 // base components and tokens, as the edit and delete of an entry: 44 px touch
-// targets, 10 px radius, green #1F5C45, a dialog to confirm what cannot be undone.
-const BUTTON = 'h-12 rounded-[10px] px-5 text-base font-semibold disabled:opacity-60';
-const PRIMARY = `${BUTTON} bg-[#1F5C45] text-white hover:bg-[#184A38]`;
-const OUTLINE = `${BUTTON} border border-[#8C877B] bg-white text-[#1C1A17] hover:bg-[#EFEDE6]`;
+// targets, 10 px radius, green primary, a dialog to confirm what cannot be undone.
 
 function ErrorMessage({ error }: { error: string | null }) {
   if (!error) return null;
   return (
-    <p role="alert" className="rounded-[10px] border border-[#F3B8B2] bg-[#FDECEA] px-3 py-2.5 text-sm text-[#B42318]">
+    <p role="alert" className="rounded-[10px] border border-destructive/30 bg-destructive-soft px-3 py-2.5 text-sm text-destructive">
       {error}
     </p>
   );
@@ -25,9 +23,9 @@ export function OpenReconciliationForm() {
   return (
     <form action={action} className="space-y-3">
       <ErrorMessage error={state.error} />
-      <button type="submit" disabled={pending} className={`${PRIMARY} w-full sm:w-auto`}>
+      <Button size="lg" type="submit" disabled={pending} className="w-full sm:w-auto">
         {pending ? 'Abriendo…' : 'Abrir conciliación'}
-      </button>
+      </Button>
     </form>
   );
 }
@@ -64,7 +62,7 @@ export function CloseReconciliationForm({
       <input type="hidden" name="reconciliationId" value={reconciliationId} />
       <fieldset>
         <legend className="text-base font-semibold">Presentes</legend>
-        <p className="mt-1 text-sm text-[#605B52]">Marque quiénes estuvieron en la reunión: el acta lo dirá.</p>
+        <p className="mt-1 text-sm text-muted-foreground">Marque quiénes estuvieron en la reunión: el acta lo dirá.</p>
         <div className="mt-2 space-y-1">
           {people.map((person) => (
             <label key={person.userId} className="flex min-h-11 items-center gap-3 text-base">
@@ -74,37 +72,37 @@ export function CloseReconciliationForm({
                 value={person.userId}
                 checked={present.includes(person.userId)}
                 onChange={(event) => toggle(person.userId, event.target.checked)}
-                className="size-5 shrink-0 accent-[#1F5C45]"
+                className="size-5 shrink-0 accent-primary"
               />
               <span>
                 {person.name}
-                <span className="ml-2 text-sm text-[#605B52]">{ROLE_LABEL[person.role]}</span>
+                <span className="ml-2 text-sm text-muted-foreground">{ROLE_LABEL[person.role]}</span>
               </span>
             </label>
           ))}
         </div>
       </fieldset>
 
-      <button type="button" onClick={() => setAsking(true)} className={`${PRIMARY} w-full sm:w-auto`}>
+      <Button size="lg" type="button" onClick={() => setAsking(true)} className="w-full sm:w-auto">
         Cerrar conciliación
-      </button>
+      </Button>
 
       {asking && (
-        <div className="fixed inset-0 z-30 flex items-center justify-center bg-[#1C1A17]/50 p-4">
-          <div role="alertdialog" aria-label="Cerrar conciliación" className="w-full max-w-sm space-y-3 rounded-2xl bg-white p-5 shadow-xl">
+        <div className="fixed inset-0 z-30 flex items-center justify-center bg-foreground/50 p-4">
+          <div role="alertdialog" aria-label="Cerrar conciliación" className="w-full max-w-sm space-y-3 rounded-2xl bg-card p-5 shadow-xl">
             <h2 className="text-lg font-semibold">¿Cerrar la conciliación?</h2>
-            <p className="text-sm text-[#605B52]">
+            <p className="text-sm text-muted-foreground">
               {pendingCount === 1 ? 'El movimiento pendiente queda conciliado' : `Los ${pendingCount} movimientos pendientes quedan conciliados`}: ya no
               se editan ni se borran, solo se anulan. Una conciliación cerrada no se reabre.
             </p>
             <ErrorMessage error={state.error} />
             <div className="flex flex-wrap justify-end gap-2">
-              <button type="button" onClick={() => setAsking(false)} className={OUTLINE}>
+              <Button variant="outline" size="lg" type="button" onClick={() => setAsking(false)}>
                 Cancelar
-              </button>
-              <button type="submit" disabled={pending} className={PRIMARY}>
+              </Button>
+              <Button size="lg" type="submit" disabled={pending}>
                 {pending ? 'Cerrando…' : 'Cerrar'}
-              </button>
+              </Button>
             </div>
           </div>
         </div>

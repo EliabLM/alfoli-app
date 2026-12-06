@@ -3,14 +3,9 @@
 import { useActionState, useEffect, useMemo, useState } from 'react';
 import { searchMembers, type Member, type MemberType } from '@/domain/members';
 import { INITIAL_FORM_STATE, type FormState } from '../form-state';
-import { buttonVariants } from '@/components/ui/button';
-import { fieldClassName } from '@/components/ui/input';
+import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
 
-const FIELD = fieldClassName;
-const PRIMARY = buttonVariants();
-const SECONDARY = buttonVariants({ variant: 'secondary' });
-const OUTLINE = buttonVariants({ variant: 'outline' });
-const DANGER = buttonVariants({ variant: 'destructive' });
 
 type Action = (state: FormState, form: FormData) => Promise<FormState>;
 export type MemberActions = { create: Action; update: Action; change: Action };
@@ -94,7 +89,7 @@ function MemberDialog({
           {member && <input type="hidden" name="memberId" value={member.id} />}
           <label className="block text-sm font-medium">
             Nombre como va en el libro
-            <input
+            <Input
               name="name"
               required
               maxLength={80}
@@ -102,7 +97,7 @@ function MemberDialog({
               autoFocus
               defaultValue={member ? member.name : target.name}
               placeholder="Ana Gómez o García Pérez"
-              className={`mt-1 ${FIELD}`}
+              className="mt-1"
             />
             <span className="mt-1 block text-xs font-normal text-muted-foreground">Si es familia, solo los apellidos.</span>
           </label>
@@ -133,12 +128,12 @@ function MemberDialog({
           </fieldset>
           <ErrorMessage error={state.error} />
           <div className="flex flex-wrap justify-end gap-2">
-            <button type="button" onClick={onClose} className={OUTLINE}>
+            <Button variant="outline" type="button" onClick={onClose}>
               Cancelar
-            </button>
-            <button type="submit" disabled={pending} className={PRIMARY}>
+            </Button>
+            <Button type="submit" disabled={pending}>
               {pending ? 'Guardando…' : member ? 'Guardar cambios' : 'Agregar miembro'}
-            </button>
+            </Button>
           </div>
         </form>
         {member && (
@@ -151,13 +146,13 @@ function MemberDialog({
             </p>
             <ErrorMessage error={reactivation.error} />
             {member.active ? (
-              <button type="button" onClick={() => onDeactivate(member)} className={OUTLINE}>
+              <Button variant="outline" type="button" onClick={() => onDeactivate(member)}>
                 Desactivar miembro
-              </button>
+              </Button>
             ) : (
-              <button type="submit" name="operation" value="activate" disabled={reactivating} className={OUTLINE}>
+              <Button variant="outline" type="submit" name="operation" value="activate" disabled={reactivating}>
                 Volver a activar
-              </button>
+              </Button>
             )}
           </form>
         )}
@@ -192,12 +187,12 @@ function ConfirmDeactivate({
           <input type="hidden" name="memberId" value={member.id} />
           <ErrorMessage error={state.error} />
           <div className="flex flex-wrap justify-end gap-2">
-            <button type="button" onClick={onCancel} className={OUTLINE}>
+            <Button variant="outline" type="button" onClick={onCancel}>
               Cancelar
-            </button>
-            <button type="submit" name="operation" value="deactivate" disabled={pending} className={DANGER}>
+            </Button>
+            <Button variant="destructive" type="submit" name="operation" value="deactivate" disabled={pending}>
               Desactivar
-            </button>
+            </Button>
           </div>
         </form>
       </div>
@@ -223,9 +218,9 @@ function MemberRow({ member, onEdit }: { member: Member; onEdit: (() => void) | 
         {member.active ? 'Activo' : 'Desactivado'}
       </span>
       {onEdit && (
-        <button type="button" onClick={onEdit} aria-label={`Editar ${member.name}`} className={SECONDARY}>
+        <Button variant="secondary" type="button" onClick={onEdit} aria-label={`Editar ${member.name}`}>
           Editar
-        </button>
+        </Button>
       )}
     </li>
   );
@@ -272,9 +267,9 @@ export function MembersView({
           <p className="mt-1 text-muted-foreground">Personas y familias a las que se les anotan diezmos, tal como van en el libro.</p>
         </div>
         {canWrite && members.length > 0 && (
-          <button type="button" onClick={() => openForm({ member: null, name: '' })} className={PRIMARY}>
+          <Button type="button" onClick={() => openForm({ member: null, name: '' })}>
             Agregar miembro
-          </button>
+          </Button>
         )}
       </div>
 
@@ -293,9 +288,9 @@ export function MembersView({
                 Escríbalos tal como van en el libro de papel: «Ana Gómez» si es persona, «García Pérez» si es familia. No
                 hace falta cédula ni teléfono.
               </p>
-              <button type="button" onClick={() => openForm({ member: null, name: '' })} className={`mt-4 ${PRIMARY}`}>
+              <Button type="button" onClick={() => openForm({ member: null, name: '' })} className="mt-4">
                 Agregar el primer miembro
-              </button>
+              </Button>
             </>
           )}
         </section>
@@ -357,9 +352,9 @@ export function MembersView({
               </b>
               {text && <p className="mt-1 text-sm text-muted-foreground">Revise cómo lo escribió o mire en la otra pestaña.</p>}
               {text && canWrite && (
-                <button type="button" onClick={() => openForm({ member: null, name: text })} className={`mt-3 ${PRIMARY}`}>
+                <Button type="button" onClick={() => openForm({ member: null, name: text })} className="mt-3">
                   Agregar «{text}»
-                </button>
+                </Button>
               )}
             </div>
           )}

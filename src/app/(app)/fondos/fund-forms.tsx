@@ -3,12 +3,9 @@
 import { useActionState, useEffect, useState } from 'react';
 import type { Fund } from '@/domain/funds';
 import { changeFundAction, createFundAction, renameFundAction, type FormState } from './actions';
-import { buttonVariants } from '@/components/ui/button';
-import { fieldClassName } from '@/components/ui/input';
+import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
 
-const INPUT = fieldClassName;
-const PRIMARY = buttonVariants();
-const SECONDARY = buttonVariants({ variant: 'outline', size: 'sm' });
 
 const INITIAL: FormState = { error: null, done: 0 };
 
@@ -29,16 +26,16 @@ export function NewFundForm() {
     <form action={action} className="mt-6 space-y-3 rounded-lg border border-border bg-card p-4">
       <label className="block text-sm font-medium">
         Nombre del fondo nuevo
-        <input name="name" required maxLength={60} autoComplete="off" className={`mt-1 ${INPUT}`} />
+        <Input name="name" required maxLength={60} autoComplete="off" className="mt-1" />
       </label>
       <label className="flex items-center gap-2 text-sm">
         <input name="restricted" type="checkbox" className="size-4" />
         Restringido: avisar si su saldo queda en negativo
       </label>
       <ErrorMessage error={state.error} />
-      <button type="submit" disabled={pending} className={PRIMARY}>
+      <Button type="submit" disabled={pending}>
         {pending ? 'Creando…' : 'Crear fondo'}
-      </button>
+      </Button>
     </form>
   );
 }
@@ -63,16 +60,16 @@ function RenameForm({ fund, onDone }: { fund: Fund; onDone: () => void }) {
       <input type="hidden" name="fundId" value={fund.id} />
       <label className="block text-sm font-medium">
         Nuevo nombre
-        <input name="name" required maxLength={60} defaultValue={fund.name} autoFocus className={`mt-1 ${INPUT}`} />
+        <Input name="name" required maxLength={60} defaultValue={fund.name} autoFocus className="mt-1" />
       </label>
       <ErrorMessage error={state.error} />
       <div className="flex gap-2">
-        <button type="submit" disabled={pending} className={PRIMARY}>
+        <Button type="submit" disabled={pending}>
           Guardar
-        </button>
-        <button type="button" onClick={onDone} className={SECONDARY}>
+        </Button>
+        <Button variant="outline" size="sm" type="button" onClick={onDone}>
           Cancelar
-        </button>
+        </Button>
       </div>
     </form>
   );
@@ -98,30 +95,30 @@ export function FundItem({ fund, canWrite }: { fund: Fund; canWrite: boolean }) 
           <form action={action} className="mt-2 space-y-2">
             <input type="hidden" name="fundId" value={fund.id} />
             <div className="flex flex-wrap gap-2">
-              <button type="button" onClick={() => setRenaming(true)} className={SECONDARY}>
+              <Button variant="outline" size="sm" type="button" onClick={() => setRenaming(true)}>
                 Renombrar
-              </button>
-              <button
+              </Button>
+              <Button variant="outline" size="sm"
                 type="submit"
                 name="operation"
                 value={fund.restricted ? 'unrestrict' : 'restrict'}
                 disabled={pending}
-                className={SECONDARY}
-              >
+
+             >
                 {fund.restricted ? 'Quitar restricción' : 'Marcar restringido'}
-              </button>
+              </Button>
               {!isTitheOfTithes && (
                 <>
-                  <button
+                  <Button variant="outline" size="sm"
                     type="submit"
                     name="operation"
                     value={fund.active ? 'deactivate' : 'activate'}
                     disabled={pending}
-                    className={SECONDARY}
-                  >
+
+                 >
                     {fund.active ? 'Desactivar' : 'Activar'}
-                  </button>
-                  <button
+                  </Button>
+                  <Button variant="outline" size="sm"
                     type="submit"
                     name="operation"
                     value="delete"
@@ -131,10 +128,10 @@ export function FundItem({ fund, canWrite }: { fund: Fund; canWrite: boolean }) 
                         event.preventDefault();
                       }
                     }}
-                    className={`${SECONDARY} text-destructive`}
+                    className="text-destructive"
                   >
                     Borrar
-                  </button>
+                  </Button>
                 </>
               )}
             </div>

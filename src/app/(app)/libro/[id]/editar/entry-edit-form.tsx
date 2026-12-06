@@ -4,18 +4,15 @@ import { useRouter } from 'next/navigation';
 import { useActionState, useEffect, useState } from 'react';
 import type { Fund } from '@/domain/funds';
 import { incomeKind, type EntryType, type ExpenseInput } from '@/domain/ledger';
-import { groupPesos } from '@/domain/money';
+import { formatPesos, groupPesos, parsePesos } from '@/domain/money';
 import type { Member } from '@/domain/members';
 import { INITIAL_FORM_STATE } from '../../../form-state';
 import { deleteEntryAction, editEntryAction } from '../../actions';
 import { MemberPicker } from '../../income-form';
-import { buttonVariants } from '@/components/ui/button';
-import { fieldClassName } from '@/components/ui/input';
+import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
+import { Select } from '@/components/ui/select';
 
-const FIELD = fieldClassName;
-const PRIMARY = buttonVariants({ size: 'lg' });
-const OUTLINE = buttonVariants({ variant: 'outline', size: 'lg' });
-const DANGER = buttonVariants({ variant: 'destructive', size: 'lg' });
 
 // Not in the Alfolí Design (it has no screen to edit or delete an entry): built
 // with its base components and tokens, the same as "Registrar movimiento" and
@@ -54,12 +51,12 @@ function DeleteDialog({ entryId, onCancel, onDeleted }: { entryId: string; onCan
           <input type="hidden" name="entryId" value={entryId} />
           <ErrorMessage error={state.error} />
           <div className="flex flex-wrap justify-end gap-2">
-            <button type="button" onClick={onCancel} className={OUTLINE}>
+            <Button variant="outline" size="lg" type="button" onClick={onCancel}>
               Cancelar
-            </button>
-            <button type="submit" disabled={pending} className={DANGER}>
+            </Button>
+            <Button variant="destructive" size="lg" type="submit" disabled={pending}>
               Borrar
-            </button>
+            </Button>
           </div>
         </form>
       </div>
@@ -68,6 +65,12 @@ function DeleteDialog({ entryId, onCancel, onDeleted }: { entryId: string; onCan
 }
 
 /** The form to correct a pending entry, and the button to delete it. The service checks everything again. */
+/** The amount typed in the form ("120.000") as every screen shows pesos: $120.000. */
+function formatInitialAmount(text: string): string {
+  const parsed = parsePesos(text);
+  return parsed.ok ? formatPesos(parsed.cents) : text;
+}
+
 export function EntryEditForm({
   entryId,
   type,
@@ -120,15 +123,15 @@ export function EntryEditForm({
             {type === 'FUND_TRANSFER' ? 'Traslado entre fondos' : 'Traslado entre medios'}
           </h2>
           <p className="text-sm text-muted-foreground">
-            «{initial.concept}» por $ {initial.amount}. Un traslado no se edita: si hay un error, bórralo y regístralo de nuevo.
+            «{initial.concept}» por {formatInitialAmount(initial.amount)}. Un traslado no se edita: si hay un error, bórralo y regístralo de nuevo.
           </p>
           <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-between">
-            <button type="button" onClick={() => setAsking(true)} className={`${OUTLINE} border-destructive text-destructive hover:bg-destructive-soft`}>
+            <Button variant="destructive-outline" size="lg" type="button" onClick={() => setAsking(true)}>
               Borrar movimiento
-            </button>
-            <button type="button" onClick={back} className={OUTLINE}>
+            </Button>
+            <Button variant="outline" size="lg" type="button" onClick={back}>
               Volver al libro
-            </button>
+            </Button>
           </div>
         </section>
         {asking && <DeleteDialog entryId={entryId} onCancel={() => setAsking(false)} onDeleted={back} />}
@@ -154,13 +157,13 @@ export function EntryEditForm({
           Monto
           <span className="relative block">
             <span className="pointer-events-none absolute inset-y-0 left-3 flex items-center text-xl text-muted-foreground">$</span>
-            <input
+            <Input
               name="amount"
               inputMode="numeric"
               autoComplete="off"
               value={amount}
               onChange={(event) => setAmount(groupPesos(event.target.value))}
-              className={`${FIELD} h-16 pl-8 text-right text-[28px] font-bold tabular-nums`}
+              className="h-16 pl-8 text-right text-[28px] font-bold tabular-nums"
             />
           </span>
         </label>
@@ -197,25 +200,25 @@ export function EntryEditForm({
           <>
             <label className="block space-y-1.5 text-sm font-medium">
               Ministerio
-              <select name="ministryId" value={ministryId} onChange={(event) => setMinistryId(event.target.value)} className={FIELD}>
+              <Select name="ministryId" value={ministryId} onChange={(event) => setMinistryId(event.target.value)}>
                 <option value="">Elige un ministerio</option>
                 {ministries.map((ministry) => (
                   <option key={ministry.id} value={ministry.id}>
                     {ministry.name}
                   </option>
                 ))}
-              </select>
+              </Select>
             </label>
             <label className="block space-y-1.5 text-sm font-medium">
               Rubro (opcional)
-              <select name="lineItemId" value={lineItemId} onChange={(event) => setLineItemId(event.target.value)} className={FIELD}>
+              <Select name="lineItemId" value={lineItemId} onChange={(event) => setLineItemId(event.target.value)}>
                 <option value="">Sin rubro</option>
                 {lineItems.map((lineItem) => (
                   <option key={lineItem.id} value={lineItem.id}>
                     {lineItem.name}
                   </option>
                 ))}
-              </select>
+              </Select>
             </label>
           </>
         )}
@@ -247,12 +250,12 @@ export function EntryEditForm({
 
         <label className="block space-y-1.5 text-sm font-medium">
           Concepto
-          <input name="concept" maxLength={200} autoComplete="off" value={concept} onChange={(event) => setConcept(event.target.value)} className={FIELD} />
+          <Input name="concept" maxLength={200} autoComplete="off" value={concept} onChange={(event) => setConcept(event.target.value)}  />
         </label>
 
         <label className="block space-y-1.5 text-sm font-medium">
           Fecha
-          <input name="date" type="date" value={date} onChange={(event) => setDate(event.target.value)} className={FIELD} />
+          <Input name="date" type="date" value={date} onChange={(event) => setDate(event.target.value)}  />
         </label>
 
         {type === 'EXPENSE' && (
@@ -273,16 +276,16 @@ export function EntryEditForm({
 
         <ErrorMessage error={state.error} />
         <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-between">
-          <button type="button" onClick={() => setAsking(true)} className={`${OUTLINE} border-destructive text-destructive hover:bg-destructive-soft`}>
+          <Button variant="destructive-outline" size="lg" type="button" onClick={() => setAsking(true)}>
             Borrar movimiento
-          </button>
+          </Button>
           <div className="flex flex-col gap-2 sm:flex-row">
-            <button type="button" onClick={back} className={OUTLINE}>
+            <Button variant="outline" size="lg" type="button" onClick={back}>
               Cancelar
-            </button>
-            <button type="submit" disabled={pending} className={PRIMARY}>
+            </Button>
+            <Button size="lg" type="submit" disabled={pending}>
               {pending ? 'Guardando…' : 'Guardar cambios'}
-            </button>
+            </Button>
           </div>
         </div>
       </form>

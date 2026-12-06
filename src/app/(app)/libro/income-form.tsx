@@ -8,11 +8,9 @@ import { searchMembers, type Member } from '@/domain/members';
 import type { Fund } from '@/domain/funds';
 import { INITIAL_FORM_STATE } from '../form-state';
 import { recordIncomeAction } from './actions';
-import { buttonVariants } from '@/components/ui/button';
-import { fieldClassName } from '@/components/ui/input';
+import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
 
-const FIELD = fieldClassName;
-const PRIMARY = `${buttonVariants({ size: 'lg' })} w-full sm:w-auto`;
 
 // Screen "Registrar movimiento" of the Alfolí Design (desktop and phone):
 // 44 px touch targets, 16 px in fields (no zoom on a phone), 10 px radius,
@@ -134,14 +132,14 @@ export function IncomeForm({ funds, members, today }: { funds: FundOption[]; mem
         Monto
         <span className="relative block">
           <span className="pointer-events-none absolute inset-y-0 left-3 flex items-center text-xl text-muted-foreground">$</span>
-          <input
+          <Input
             name="amount"
             inputMode="numeric"
             autoComplete="off"
             placeholder="0"
             value={amount}
             onChange={(event) => setAmount(groupPesos(event.target.value))}
-            className={`${FIELD} h-16 pl-8 text-right text-[28px] font-bold tabular-nums`}
+            className="h-16 pl-8 text-right text-[28px] font-bold tabular-nums"
           />
         </span>
       </label>
@@ -200,20 +198,20 @@ export function IncomeForm({ funds, members, today }: { funds: FundOption[]; mem
 
       <label className="block space-y-1.5 text-sm font-medium">
         Concepto
-        <input
+        <Input
           name="concept"
           maxLength={200}
           autoComplete="off"
           placeholder={conceptHint ? `${conceptHint} (se completa solo)` : 'Ej.: venta de empanadas'}
           value={concept}
           onChange={(event) => setConcept(event.target.value)}
-          className={FIELD}
+
         />
       </label>
 
       <label className="block space-y-1.5 text-sm font-medium">
         Fecha
-        <input name="date" type="date" value={date} onChange={(event) => setDate(event.target.value)} className={FIELD} />
+        <Input name="date" type="date" value={date} onChange={(event) => setDate(event.target.value)}  />
         <span className="block text-[13px] font-normal text-muted-foreground">
           La fecha real. Si es de una quincena ya conciliada, entra en la próxima conciliación.
         </span>
@@ -224,9 +222,9 @@ export function IncomeForm({ funds, members, today }: { funds: FundOption[]; mem
           {state.error}
         </p>
       )}
-      <button type="submit" disabled={pending} className={PRIMARY}>
+      <Button size="lg" type="submit" disabled={pending} className="w-full sm:w-auto">
         {pending ? 'Registrando…' : 'Registrar ingreso'}
-      </button>
+      </Button>
     </form>
   );
 }
