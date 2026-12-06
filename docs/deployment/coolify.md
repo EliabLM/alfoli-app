@@ -52,6 +52,8 @@ Si hay otro proxy delante de Traefik (por ejemplo un CDN), fija `AUTH_TRUSTED_PR
 
 Comprobación tras desplegar, desde fuera de la red del VPS: haz 6 intentos de entrada con una clave errónea contra `https://<subdominio>/api/auth/sign-in/email` y confirma que el sexto da 429, y que enseguida entra sin problema el tesorero desde otra IP.
 
+Repite los 6 intentos con `-H 'X-Forwarded-For: 1.2.3.4'` y confirma que el tesorero sigue entrando desde otra IP. Si Traefik acepta ese encabezado del cliente (`forwardedHeaders.insecure`), la cadena queda con dos IPs y todos comparten un solo cubo: el tesorero no entraría. En ese caso fija `AUTH_TRUSTED_PROXIES` con la red de Docker de Traefik.
+
 ## 6. Actualizar
 
 Un push a `main` publica una imagen nueva; el despliegue en Coolify (manual por ahora) la descarga, aplica las migraciones pendientes y reinicia.
