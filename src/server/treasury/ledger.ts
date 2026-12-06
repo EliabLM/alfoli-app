@@ -1,10 +1,14 @@
 import { randomUUID } from 'node:crypto';
 import {
   ledger,
+  planChannelTransfer,
   planExpense,
+  planFundTransfer,
   planIncome,
+  type ChannelTransferInput,
   type Entry,
   type ExpenseInput,
+  type FundTransferInput,
   type IncomeInput,
   type Ledger,
   type NewEntry,
@@ -29,6 +33,8 @@ const ENTRY_FIELDS = {
   amount: true,
   fundId: true,
   channel: true,
+  toFundId: true,
+  toChannel: true,
   ministryId: true,
   lineItemId: true,
   relatedParty: true,
@@ -46,6 +52,8 @@ type EntryRow = {
   amount: { toFixed(digits: number): string };
   fundId: string;
   channel: Entry['channel'];
+  toFundId: string | null;
+  toChannel: Entry['channel'] | null;
   ministryId: string | null;
   lineItemId: string | null;
   relatedParty: boolean;
@@ -60,10 +68,19 @@ async function loadEntries(tx: Tx): Promise<Entry[]> {
   return (await tx.entry.findMany({ select: ENTRY_FIELDS })).map(toEntry);
 }
 
-/** What the audit log keeps of an entry: the amount as the database writes it. */
-function entrySnapshot({ type, date, concept, amount, fundId, channel, ministryId, lineItemId, relatedParty }: NewEntry) {
-  const base = { type, date, concept, amount: decimalFromCents(amount), fundId, channel };
-  return type === 'EXPENSE' ? { ...base, ministryId, lineItemId, relatedParty } : base;
+/** What the audit log keeps of an entry: the amount as the database writes it, and only the fields of its type. */
+function entrySnapshot({ type, date, concept, amount, fundId, channel, toFundId, toChannel, ministryId, lineItemId, relatedParty }: NewEntry) {
+  const base = { type, date, concept, amount: decimalFromCents(amount), fundId };
+  switch (type) {
+    case 'EXPENSE':
+      return { ...base, channel, ministryId, lineItemId, relatedParty };
+    case 'FUND_TRANSFER':
+      return { ...base, toFundId, channel };
+    case 'CHANNEL_TRANSFER':
+      return { ...base, channel, toChannel };
+    case 'INCOME':
+      return { ...base, channel };
+  }
 }
 
 async function saveEntry({ tx, churchId, log }: WriteContext, userId: string, planned: NewEntry): Promise<Entry> {
@@ -77,6 +94,8 @@ async function saveEntry({ tx, churchId, log }: WriteContext, userId: string, pl
       amount: decimalFromCents(planned.amount),
       fundId: planned.fundId,
       channel: planned.channel,
+      toFundId: planned.toFundId,
+      toChannel: planned.toChannel,
       ministryId: planned.ministryId,
       lineItemId: planned.lineItemId,
       relatedParty: planned.relatedParty,
@@ -111,6 +130,26 @@ export function recordExpense(db: Db, userId: string, input: ExpenseInput): Prom
     const { entry } = orThrow(
       planExpense({ funds: await loadFunds(context.tx), ...(await loadEntryCatalogs(context.tx)) }, input),
     );
+    return saveEntry(context, userId, entry);
+  });
+}
+
+/**
+ * Records a transfer between funds (story 28): one entry with the fund of
+ * origin and the fund of destination, neither income nor expense. Pending
+ * until a reconciliation takes it; a fund left below zero is not a reason to refuse it.
+ */
+export function recordFundTransfer(db: Db, userId: string, input: FundTransferInput): Promise<Entry> {
+  return asTreasurer(db, userId, async (context) => {
+    const { entry } = orThrow(planFundTransfer(await loadFunds(context.tx), input));
+    return saveEntry(context, userId, entry);
+  });
+}
+
+/** Records a transfer between channels (story 29): one entry that moves money from one channel to the other inside one fund. */
+export function recordChannelTransfer(db: Db, userId: string, input: ChannelTransferInput): Promise<Entry> {
+  return asTreasurer(db, userId, async (context) => {
+    const { entry } = orThrow(planChannelTransfer(await loadFunds(context.tx), input));
     return saveEntry(context, userId, entry);
   });
 }
