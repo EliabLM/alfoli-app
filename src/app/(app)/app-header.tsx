@@ -4,6 +4,7 @@ import { SignOutButton } from './sign-out-button';
 const LINKS = [
   { href: '/', label: 'Inicio' },
   { href: '/libro', label: 'Libro' },
+  { href: '/conciliacion', label: 'Conciliar' },
   { href: '/fondos', label: 'Fondos' },
   { href: '/ministerios', label: 'Ministerios' },
   { href: '/rubros', label: 'Rubros' },
