@@ -1,12 +1,11 @@
 # Despliegue en Coolify
 
-La imagen la construye GitHub Actions (`docs/deployment/build-push.yml`, pendiente de moverlo a `.github/workflows/`) y queda en `ghcr.io/eliablm/alfoli-app` con las etiquetas `latest` y el SHA del commit. En el VPS no se construye nada. Al arrancar, el contenedor aplica las migraciones con el rol dueño (`DATABASE_URL`) y luego inicia el servidor con el rol de la app (`DATABASE_URL_APP`).
+La imagen la construye GitHub Actions (`.github/workflows/build-push.yml`) y queda en `ghcr.io/eliablm/alfoli-app` con las etiquetas `latest` y el SHA del commit. En el VPS no se construye nada. Al arrancar, el contenedor aplica las migraciones con el rol dueño (`DATABASE_URL`) y luego inicia el servidor con el rol de la app (`DATABASE_URL_APP`).
 
 Estos pasos los hace Eliab u `ops`; el desarrollo no toca Coolify ni los secretos.
 
 ## 1. Imagen en GHCR
 
-0. Instalar el workflow: `git mv docs/deployment/build-push.yml .github/workflows/build-push.yml` y subirlo con una cuenta con permiso `workflow` (el token de los agentes no lo tiene). Ajusta el `paths` si hace falta.
 1. Fusionar el PR en `main`; el workflow publica la imagen.
 2. El paquete nace privado. En GitHub, Packages, `alfoli-app`, Package settings: déjalo privado y da acceso de lectura al token que usa Coolify, o hazlo público (el repo ya lo es y la imagen no lleva secretos).
 

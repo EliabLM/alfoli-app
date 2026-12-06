@@ -1,5 +1,3 @@
-# COPIA PARA INSTALAR: el token del agente no puede crear workflows. Mover a .github/workflows/build-push.yml
-# (git mv docs/deployment/build-push.yml .github/workflows/build-push.yml) con una cuenta con permiso `workflow`.
 # Publica la imagen de producción en GHCR al fusionar en main.
 #
 # - Solo GitHub Actions compila (runner arm64 nativo, sin emulación): el VPS (Oracle, ARM64) descarga la imagen.
