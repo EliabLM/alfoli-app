@@ -182,3 +182,27 @@ ALTER TABLE "ministries" FORCE ROW LEVEL SECURITY;
 CREATE POLICY church_isolation ON "ministries"
   USING (church_id = NULLIF(current_setting('app.church_id', true), '')::uuid)
   WITH CHECK (church_id = NULLIF(current_setting('app.church_id', true), '')::uuid);
+
+-- ---------------------------------------------------------------------------
+-- Migration history: only the owner (the role running migrations) touches it.
+-- The app role gets DML on every new table through default privileges
+-- (scripts/db/provision-roles.sql); this takes it back without naming the
+-- role, which differs per environment. Append-only tables repeat the pattern.
+-- ---------------------------------------------------------------------------
+
+DO $$
+DECLARE
+  grantee_name text;
+BEGIN
+  FOR grantee_name IN
+    SELECT DISTINCT grantee::regrole::text
+    FROM pg_class c, aclexplode(c.relacl) acl
+    WHERE c.oid = '"_prisma_migrations"'::regclass
+      AND acl.grantee <> 0
+      AND acl.grantee <> (SELECT oid FROM pg_roles WHERE rolname = current_user)
+  LOOP
+    EXECUTE format('REVOKE ALL ON "_prisma_migrations" FROM %s', grantee_name);
+  END LOOP;
+  REVOKE ALL ON "_prisma_migrations" FROM PUBLIC;
+END
+$$;
