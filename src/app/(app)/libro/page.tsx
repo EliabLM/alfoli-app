@@ -1,4 +1,5 @@
 import type { Metadata } from 'next';
+import Link from 'next/link';
 import { redirect } from 'next/navigation';
 import type { Channel, LedgerRow } from '@/domain/ledger';
 import { formatPesos } from '@/domain/money';
@@ -133,6 +134,15 @@ export default async function LedgerPage() {
                         <span className="block text-xs text-stone-500">
                           {detail(row)}
                         </span>
+                        {canWrite && (
+                          <Link
+                            href={`/libro/${row.id}/editar`}
+                            aria-label={`Editar ${row.concept}`}
+                            className="mt-1 inline-flex min-h-11 items-center text-sm font-medium text-[#1F5C45] underline"
+                          >
+                            Editar
+                          </Link>
+                        )}
                       </td>
                       <td className="px-2 py-2 text-right whitespace-nowrap tabular-nums sm:px-3">
                         {row.income === null ? '' : formatPesos(row.income)}

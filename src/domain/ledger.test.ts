@@ -2,9 +2,11 @@ import { describe, expect, it } from 'vitest';
 import type { Fund } from './funds';
 import type { CatalogItem } from './catalog';
 import {
+  entryInput,
   incomeKind,
   ledger,
   planChannelTransfer,
+  planEdit,
   planExpense,
   planFundTransfer,
   planIncome,
@@ -732,5 +734,80 @@ describe('ledger with transfers', () => {
     const { byFund } = ledger(funds, [fundTransfer('2026-12-09', 5_000_000n, 'f-of', 'f-cl')]);
 
     expect(byFund).toContainEqual({ fundId: 'f-cl', name: 'Fondo viejo', balance: 5_000_000n });
+  });
+});
+
+describe('editing a pending entry (story 35)', () => {
+  const catalogs = {
+    funds,
+    members,
+    ministries: [{ id: 'mi-1', name: 'Damas', active: true, protected: false }, { id: 'mi-2', name: 'Caballeros', active: false, protected: false }],
+    lineItems: [{ id: 'ru-1', name: 'Papelería', active: true, protected: false }],
+  };
+  const recordedAt = new Date('2026-12-06T15:00:00Z');
+  const income: Entry = {
+    id: 'e-1', type: 'INCOME', date: '2026-12-06', concept: 'Ofrenda culto dominical', amount: 15_000_000n,
+    fundId: 'f-of', channel: 'CASH', toFundId: null, toChannel: null, memberId: null, ministryId: null, lineItemId: null, relatedParty: false, recordedAt,
+  };
+  const expense: Entry = {
+    ...income, id: 'e-2', type: 'EXPENSE', concept: 'Resmas', amount: 4_500_000n, fundId: 'f-pt',
+    ministryId: 'mi-1', lineItemId: 'ru-1', relatedParty: true,
+  };
+  const tithe: Entry = { ...income, id: 'e-3', concept: 'Diezmo', fundId: 'f-di', memberId: 'm-1' };
+
+  it('turns an entry into the form values, so the form starts with what is saved', () => {
+    expect(entryInput(income)).toEqual({
+      date: '2026-12-06', concept: 'Ofrenda culto dominical', amount: '150.000', fundId: 'f-of', channel: 'CASH',
+      memberId: '', ministryId: '', lineItemId: '', relatedParty: false,
+    });
+    expect(entryInput(expense)).toMatchObject({ amount: '45.000', ministryId: 'mi-1', lineItemId: 'ru-1', relatedParty: true });
+    expect(entryInput(tithe)).toMatchObject({ memberId: 'm-1' });
+  });
+
+  it('plans the edited income with the same rules as a new one and keeps its type', () => {
+    expect(planEdit(catalogs, income, { ...entryInput(income), amount: '200.000', channel: 'TRANSFER', concept: ' Ofrenda   corregida ' })).toEqual({
+      ok: true,
+      entry: {
+        type: 'INCOME', date: '2026-12-06', concept: 'Ofrenda corregida', amount: 20_000_000n, fundId: 'f-of',
+        channel: 'TRANSFER', toFundId: null, toChannel: null, memberId: null, ministryId: null, lineItemId: null, relatedParty: false,
+      },
+    });
+  });
+
+  it('plans the edited expense with its ministry, line item and related-party mark', () => {
+    expect(planEdit(catalogs, expense, { ...entryInput(expense), lineItemId: '', relatedParty: false, ministryId: 'mi-1' })).toMatchObject({
+      ok: true,
+      entry: { type: 'EXPENSE', ministryId: 'mi-1', lineItemId: null, relatedParty: false, memberId: null },
+    });
+  });
+
+  it('keeps asking a tithe for its member and an offering for none', () => {
+    expect(planEdit(catalogs, tithe, { ...entryInput(tithe), memberId: '' })).toMatchObject({ ok: false });
+    expect(planEdit(catalogs, income, { ...entryInput(income), memberId: 'm-1' })).toMatchObject({ ok: false });
+  });
+
+  it('reports every problem at once, as a new entry does', () => {
+    expect(planEdit(catalogs, expense, { ...entryInput(expense), amount: '1,5', ministryId: 'mi-2', concept: '' })).toEqual({
+      ok: false,
+      errors: ['Falta el concepto.', 'El monto debe ser en pesos enteros, como 150.000.', 'El ministerio «Caballeros» está inactivo: actívalo o elige otro.'],
+    });
+  });
+
+  it('keeps what the entry already has even if it was deactivated since: only a new choice must be active', () => {
+    const old: Entry = { ...expense, fundId: 'f-cl', ministryId: 'mi-2' };
+    expect(planEdit(catalogs, old, { ...entryInput(old), amount: '50.000' })).toMatchObject({ ok: true, entry: { fundId: 'f-cl', ministryId: 'mi-2' } });
+    const retiredTithe: Entry = { ...tithe, memberId: 'm-2' };
+    expect(planEdit(catalogs, retiredTithe, { ...entryInput(retiredTithe), concept: 'Diezmo corregido' })).toMatchObject({ ok: true, entry: { memberId: 'm-2' } });
+    // Choosing it anew is still refused.
+    expect(planEdit(catalogs, expense, { ...entryInput(expense), ministryId: 'mi-2' })).toMatchObject({ ok: false });
+    expect(planEdit(catalogs, tithe, { ...entryInput(tithe), memberId: 'm-2' })).toMatchObject({ ok: false });
+  });
+
+  it('does not edit a transfer: it is deleted and recorded again', () => {
+    const transfer: Entry = { ...income, id: 'e-4', type: 'FUND_TRANSFER', toFundId: 'f-pt' };
+    expect(planEdit(catalogs, transfer, entryInput(transfer))).toEqual({
+      ok: false,
+      errors: ['Un traslado no se edita: bórralo y regístralo de nuevo.'],
+    });
   });
 });

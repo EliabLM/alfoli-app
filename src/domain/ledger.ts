@@ -8,7 +8,7 @@
 import type { CatalogItem } from './catalog';
 import type { Fund, Rejection } from './funds';
 import type { Member } from './members';
-import { parsePesos, type Cents } from './money';
+import { groupPesos, parsePesos, type Cents } from './money';
 
 /** How the money moved: cash, kept by the pastors, or a transfer to the treasurer's account. */
 export type Channel = 'CASH' | 'TRANSFER';
@@ -311,6 +311,51 @@ export function planChannelTransfer(funds: readonly Fund[], input: ChannelTransf
       relatedParty: false,
     },
   };
+}
+
+/** The form values of a saved entry, so the edit form starts with what is in the book. */
+export function entryInput(entry: Entry): ExpenseInput {
+  return {
+    date: entry.date,
+    concept: entry.concept,
+    amount: groupPesos((entry.amount / 100n).toString()),
+    fundId: entry.fundId,
+    channel: entry.channel,
+    memberId: entry.memberId ?? '',
+    ministryId: entry.ministryId ?? '',
+    lineItemId: entry.lineItemId ?? '',
+    relatedParty: entry.relatedParty,
+  };
+}
+
+/**
+ * Checks the edit of a pending entry (spec #1, story 35). The type does not
+ * change: an income stays an income, and both follow the rules of a new one.
+ * A transfer is not edited here: it is deleted and recorded again.
+ * A reconciled entry is not edited at all, only reversed (ADR 0002).
+ */
+export function planEdit(
+  catalogs: {
+    funds: readonly Fund[];
+    members: readonly Member[];
+    ministries: readonly CatalogItem[];
+    lineItems: readonly CatalogItem[];
+  },
+  entry: Entry,
+  input: ExpenseInput,
+): { ok: true; entry: NewEntry } | Rejection {
+  // What the entry already points to stays valid even if it was deactivated since: only a new choice must be active.
+  const keep = <T extends { id: string; active: boolean }>(items: readonly T[], id: string | null): T[] =>
+    items.map((item) => (item.id === id && id !== null ? { ...item, active: true } : item));
+  const current = {
+    funds: keep(catalogs.funds, entry.fundId),
+    members: keep(catalogs.members, entry.memberId),
+    ministries: keep(catalogs.ministries, entry.ministryId),
+    lineItems: keep(catalogs.lineItems, entry.lineItemId),
+  };
+  if (entry.type === 'INCOME') return planIncome(current.funds, input, current.members);
+  if (entry.type === 'EXPENSE') return planExpense(current, input);
+  return { ok: false, errors: ['Un traslado no se edita: bórralo y regístralo de nuevo.'] };
 }
 
 /** One line of the ledger, as the paper book: Fecha | Concepto | Ingreso | Gasto | Saldo. */
