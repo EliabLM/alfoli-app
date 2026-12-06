@@ -118,9 +118,11 @@ describe('editEntry', () => {
   });
 
   it('rejects an invalid edit without changing the entry or logging it', async () => {
+    // A regular fund fills no default concept (an offering would).
+    const regular = building;
     const entry = await recordIncome(db, a.treasurerId, incomeInput(offerings.id));
 
-    await expect(editEntry(db, a.treasurerId, entry.id, form(offerings.id, { amount: '1,5', concept: '' }))).rejects.toMatchObject({
+    await expect(editEntry(db, a.treasurerId, entry.id, form(regular.id, { amount: '1,5', concept: '' }))).rejects.toMatchObject({
       errors: ['Falta el concepto.', 'El monto debe ser en pesos enteros, como 150.000.'],
     });
 
