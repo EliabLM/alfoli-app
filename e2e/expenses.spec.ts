@@ -34,8 +34,8 @@ test('registrar un gasto: the treasurer records expenses, sees the balances go d
   const incomeForm = page.getByRole('form', { name: 'Registrar un ingreso' });
   await incomeForm.getByLabel('Concepto').fill(`Ingreso para gastos ${tag}`);
   await incomeForm.getByLabel('Monto').pressSequentially('500000');
-  await incomeForm.getByLabel('Fondo').selectOption({ label: fund });
-  await incomeForm.getByLabel('Efectivo').check();
+  await incomeForm.getByRole('radio', { name: fund, exact: true }).check({ force: true });
+  await incomeForm.getByLabel('Efectivo').check({ force: true });
   await incomeForm.getByRole('button', { name: 'Registrar ingreso' }).click();
   await expect(page.getByRole('row').filter({ hasText: `Ingreso para gastos ${tag}` })).toBeVisible();
 

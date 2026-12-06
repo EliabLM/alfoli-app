@@ -6,6 +6,8 @@ import { createDb } from './db';
 import {
   createFund,
   createLineItem,
+  createMember,
+  listFunds,
   createMinistry,
   deleteLineItem,
   deleteMinistry,
@@ -28,7 +30,7 @@ let cleaning: { id: string };
 beforeEach(async () => {
   await resetDatabase();
   a = await makeChurch(db, 'Iglesia A');
-  offerings = await createFund(db, a.treasurerId, { name: 'Ofrendas' });
+  offerings = (await listFunds(db, a.treasurerId)).find((fund) => fund.kind === 'OFFERINGS')!;
   building = await createFund(db, a.treasurerId, { name: 'Protemplo' });
   infantil = await createMinistry(db, a.treasurerId, { name: 'Infantil' });
   cleaning = await createLineItem(db, a.treasurerId, { name: 'Aseo' });
@@ -59,6 +61,30 @@ const expense = (fundId: string, ministryId: string, extra: Partial<Parameters<t
   lineItemId: '',
   relatedParty: false,
   ...extra,
+});
+
+describe('an expense and the member', () => {
+  it('never asks for a member, not even from the fund of tithes, and carries none', async () => {
+    const tithes = (await listFunds(db, a.treasurerId)).find((fund) => fund.kind === 'TITHES')!;
+
+    const entry = await recordExpense(db, a.treasurerId, expense(tithes.id, infantil.id));
+
+    expect(entry).toMatchObject({ type: 'EXPENSE', memberId: null });
+  });
+
+  it('the database refuses a member on an expense', async () => {
+    const member = await createMember(db, a.treasurerId, { name: 'Rincón Ortega', type: 'FAMILY' });
+
+    const insert = asApp({ churchId: a.churchId }, (client) =>
+      client.query(
+        `INSERT INTO entries (id, church_id, type, date, concept, amount, fund_id, channel, ministry_id, member_id, recorded_by)
+         VALUES ($1, $2, 'EXPENSE', '2026-12-06', 'Gasto con miembro', 1000, $3, 'CASH', $4, $5, $6)`,
+        [randomUUID(), a.churchId, offerings.id, infantil.id, member.id, a.treasurerId],
+      ),
+    );
+
+    await expect(insert).rejects.toThrow(/check constraint/);
+  });
 });
 
 describe('recordExpense', () => {
@@ -136,6 +162,7 @@ describe('recordExpense', () => {
           amount: '120000.00',
           fundId: offerings.id,
           channel: 'CASH',
+          memberId: null,
           ministryId: infantil.id,
           lineItemId: cleaning.id,
           relatedParty: true,
@@ -235,7 +262,7 @@ describe('with two churches', () => {
 
   beforeEach(async () => {
     b = await makeChurch(db, 'Iglesia B');
-    fundOfB = await createFund(db, b.treasurerId, { name: 'Ofrendas' });
+    fundOfB = (await listFunds(db, b.treasurerId)).find((fund) => fund.kind === 'OFFERINGS')!;
     ministryOfB = await createMinistry(db, b.treasurerId, { name: 'Infantil' });
     lineItemOfB = await createLineItem(db, b.treasurerId, { name: 'Aseo' });
     await recordExpense(db, b.treasurerId, expense(fundOfB.id, ministryOfB.id, { concept: 'Gasto de B', amount: '70.000' }));

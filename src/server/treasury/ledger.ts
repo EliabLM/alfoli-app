@@ -15,6 +15,7 @@ import type { Tx } from '../tenancy';
 import { asTreasurer, inChurchOf, orThrow, type WriteContext } from './context';
 import { loadEntryCatalogs } from './catalogs';
 import { loadFunds } from './funds';
+import { loadMembers } from './members';
 
 // ---------------------------------------------------------------------------
 // Ledger (Libro): entries and balances. Balances are added up by the domain
@@ -29,6 +30,7 @@ const ENTRY_FIELDS = {
   amount: true,
   fundId: true,
   channel: true,
+  memberId: true,
   ministryId: true,
   lineItemId: true,
   relatedParty: true,
@@ -46,6 +48,7 @@ type EntryRow = {
   amount: { toFixed(digits: number): string };
   fundId: string;
   channel: Entry['channel'];
+  memberId: string | null;
   ministryId: string | null;
   lineItemId: string | null;
   relatedParty: boolean;
@@ -60,9 +63,13 @@ async function loadEntries(tx: Tx): Promise<Entry[]> {
   return (await tx.entry.findMany({ select: ENTRY_FIELDS })).map(toEntry);
 }
 
-/** What the audit log keeps of an entry: the amount as the database writes it. */
-function entrySnapshot({ type, date, concept, amount, fundId, channel, ministryId, lineItemId, relatedParty }: NewEntry) {
-  const base = { type, date, concept, amount: decimalFromCents(amount), fundId, channel };
+/**
+ * What the audit log keeps of an entry: the amount as the database writes it,
+ * and the member by id only. The log is append-only, so a name saved there
+ * could never be removed.
+ */
+function entrySnapshot({ type, date, concept, amount, fundId, channel, memberId, ministryId, lineItemId, relatedParty }: NewEntry) {
+  const base = { type, date, concept, amount: decimalFromCents(amount), fundId, channel, memberId };
   return type === 'EXPENSE' ? { ...base, ministryId, lineItemId, relatedParty } : base;
 }
 
@@ -77,6 +84,7 @@ async function saveEntry({ tx, churchId, log }: WriteContext, userId: string, pl
       amount: decimalFromCents(planned.amount),
       fundId: planned.fundId,
       channel: planned.channel,
+      memberId: planned.memberId,
       ministryId: planned.ministryId,
       lineItemId: planned.lineItemId,
       relatedParty: planned.relatedParty,
@@ -90,13 +98,15 @@ async function saveEntry({ tx, churchId, log }: WriteContext, userId: string, pl
 
 /** The ledger of the user's church with its balances. Treasurer and pastors read it. */
 export function getLedger(db: Db, userId: string): Promise<Ledger> {
-  return inChurchOf(db, userId, async ({ tx }) => ledger(await loadFunds(tx), await loadEntries(tx), await loadEntryCatalogs(tx)));
+  return inChurchOf(db, userId, async ({ tx }) =>
+    ledger(await loadFunds(tx), await loadEntries(tx), { ...(await loadEntryCatalogs(tx)), members: await loadMembers(tx) }),
+  );
 }
 
 /** Records an income (story 22): pending until a reconciliation takes it. */
 export function recordIncome(db: Db, userId: string, input: IncomeInput): Promise<Entry> {
   return asTreasurer(db, userId, async (context) => {
-    const { entry } = orThrow(planIncome(await loadFunds(context.tx), input));
+    const { entry } = orThrow(planIncome(await loadFunds(context.tx), input, await loadMembers(context.tx)));
     return saveEntry(context, userId, entry);
   });
 }

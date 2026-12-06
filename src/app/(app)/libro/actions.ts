@@ -15,6 +15,7 @@ export async function recordIncomeAction(_state: FormState, form: FormData): Pro
       amount: text(form, 'amount'),
       fundId: text(form, 'fundId'),
       channel: text(form, 'channel'),
+      memberId: text(form, 'memberId'),
     }),
   );
 }
