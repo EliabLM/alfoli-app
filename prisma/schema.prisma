@@ -1,0 +1,11 @@
+// Migrations are written by hand-review: every table carries church_id and
+// FORCE ROW LEVEL SECURITY (see prisma/migrations and AGENTS.md).
+
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
