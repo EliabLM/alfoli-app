@@ -51,6 +51,8 @@ Antes de trabajar, lee `GLOSSARY.md`, los ADR de `docs/adr/` y `docs/agents/` (i
 | Diezmo | `Tithe` |
 | Ofrenda | `Offering` |
 | Diezmo de diezmos | `TitheOfTithes` |
+| Fondo de diezmos | `TITHES` (tipo de `Fund`) |
+| Fondo de ofrendas | `OFFERINGS` (tipo de `Fund`) |
 | Persona vinculada | `relatedParty` (marca del gasto) |
 | Traslado entre fondos | `FundTransfer` |
 | Traslado entre medios | `ChannelTransfer` |

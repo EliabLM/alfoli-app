@@ -17,7 +17,7 @@ import { asTreasurer, inChurchOf, orThrow, type WriteContext } from './context';
 
 const MEMBER_FIELDS = { id: true, name: true, type: true, active: true } as const;
 
-async function loadMembers(tx: Tx): Promise<Member[]> {
+export async function loadMembers(tx: Tx): Promise<Member[]> {
   const members = await tx.member.findMany({ select: MEMBER_FIELDS });
   return members.sort((a, b) => a.name.localeCompare(b.name, 'es'));
 }

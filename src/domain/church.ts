@@ -25,7 +25,11 @@ export const MIN_PASSWORD_LENGTH = 8;
 export const MAX_PASSWORD_LENGTH = 128;
 
 /** Catalogs every church starts with (spec #1, stories 12 and 13). */
-const INITIAL_FUNDS: { name: string; kind: FundKind }[] = [{ name: 'Diezmo de diezmos', kind: 'TITHE_OF_TITHES' }];
+const INITIAL_FUNDS: { name: string; kind: FundKind }[] = [
+  { name: 'Diezmos', kind: 'TITHES' },
+  { name: 'Ofrendas', kind: 'OFFERINGS' },
+  { name: 'Diezmo de diezmos', kind: 'TITHE_OF_TITHES' },
+];
 const INITIAL_MINISTRIES: { name: string; kind: MinistryKind }[] = [{ name: 'Administración', kind: 'ADMINISTRATION' }];
 
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;

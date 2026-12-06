@@ -22,8 +22,8 @@ let building: { id: string };
 beforeEach(async () => {
   await resetDatabase();
   a = await makeChurch(db, 'Iglesia A');
-  offerings = await createFund(db, a.treasurerId, { name: 'Ofrendas' });
-  building = await createFund(db, a.treasurerId, { name: 'Protemplo' });
+  offerings = await createFund(db, a.treasurerId, { name: 'Origen' });
+  building = await createFund(db, a.treasurerId, { name: 'Destino' });
   await recordIncome(db, a.treasurerId, { date: '2026-12-06', concept: 'Ofrenda en efectivo', amount: '500.000', fundId: offerings.id, channel: 'CASH' });
   await recordIncome(db, a.treasurerId, { date: '2026-12-06', concept: 'Ofrenda por transferencia', amount: '200.000', fundId: offerings.id, channel: 'TRANSFER' });
 });
@@ -62,8 +62,8 @@ describe('recordFundTransfer', () => {
     await recordFundTransfer(db, a.treasurerId, fundTransfer(offerings.id, building.id));
 
     const book = await getLedger(db, a.treasurerId);
-    expect(book.byFund).toContainEqual({ fundId: offerings.id, name: 'Ofrendas', balance: 60_000_000n });
-    expect(book.byFund).toContainEqual({ fundId: building.id, name: 'Protemplo', balance: 10_000_000n });
+    expect(book.byFund).toContainEqual({ fundId: offerings.id, name: 'Origen', balance: 60_000_000n });
+    expect(book.byFund).toContainEqual({ fundId: building.id, name: 'Destino', balance: 10_000_000n });
     expect(book.total).toBe(before.total);
     expect(book.byChannel).toEqual(before.byChannel);
   });
@@ -78,11 +78,11 @@ describe('recordFundTransfer', () => {
       type: 'FUND_TRANSFER',
       date: '2026-12-09',
       concept: 'Traslado a protemplo',
-      fundName: 'Ofrendas',
+      fundName: 'Origen',
       income: null,
       expense: null,
       balance: 70_000_000n,
-      transfer: { toFundName: 'Protemplo', toChannel: null },
+      transfer: { toFundName: 'Destino', toChannel: null },
     });
   });
 
@@ -98,7 +98,7 @@ describe('recordFundTransfer', () => {
   it('lets the fund of origin go below zero: it saves, and the ledger shows the negative balance', async () => {
     await recordFundTransfer(db, a.treasurerId, fundTransfer(building.id, offerings.id, { amount: '80.000' }));
 
-    expect((await getLedger(db, a.treasurerId)).byFund).toContainEqual({ fundId: building.id, name: 'Protemplo', balance: -8_000_000n });
+    expect((await getLedger(db, a.treasurerId)).byFund).toContainEqual({ fundId: building.id, name: 'Destino', balance: -8_000_000n });
   });
 
   it('records the transfer in the audit log, in the same transaction', async () => {
@@ -138,7 +138,7 @@ describe('recordFundTransfer', () => {
     await setFundActive(db, a.treasurerId, building.id, false);
 
     await expect(recordFundTransfer(db, a.treasurerId, fundTransfer(offerings.id, building.id))).rejects.toMatchObject({
-      errors: ['El fondo «Protemplo» está inactivo: actívalo o elige otro.'],
+      errors: ['El fondo «Destino» está inactivo: actívalo o elige otro.'],
     });
   });
 
@@ -175,7 +175,7 @@ describe('recordChannelTransfer', () => {
 
     expect(rows[2]).toMatchObject({
       type: 'CHANNEL_TRANSFER',
-      fundName: 'Ofrendas',
+      fundName: 'Origen',
       channel: 'TRANSFER',
       income: null,
       expense: null,
@@ -264,8 +264,8 @@ describe('with two churches', () => {
 
   beforeEach(async () => {
     b = await makeChurch(db, 'Iglesia B');
-    fundOfB = await createFund(db, b.treasurerId, { name: 'Ofrendas' });
-    otherFundOfB = await createFund(db, b.treasurerId, { name: 'Protemplo' });
+    fundOfB = await createFund(db, b.treasurerId, { name: 'Origen' });
+    otherFundOfB = await createFund(db, b.treasurerId, { name: 'Destino' });
     await recordFundTransfer(db, b.treasurerId, fundTransfer(fundOfB.id, otherFundOfB.id, { concept: 'Traslado de B', amount: '70.000' }));
     await recordChannelTransfer(db, b.treasurerId, channelTransfer(fundOfB.id, { concept: 'Consignación de B' }));
   });
@@ -276,7 +276,7 @@ describe('with two churches', () => {
 
     expect(ofA.rows.map((row) => row.concept)).toEqual(['Ofrenda en efectivo', 'Ofrenda por transferencia']);
     expect(ofB.rows.map((row) => row.concept)).toEqual(['Traslado de B', 'Consignación de B']);
-    expect(ofB.byFund).toContainEqual({ fundId: otherFundOfB.id, name: 'Protemplo', balance: 7_000_000n });
+    expect(ofB.byFund).toContainEqual({ fundId: otherFundOfB.id, name: 'Destino', balance: 7_000_000n });
     expect(ofA.byFund.map((fund) => fund.fundId)).not.toContain(otherFundOfB.id);
   });
 

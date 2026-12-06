@@ -53,11 +53,16 @@ model Membership {
   @@map("memberships")
 }
 
-/// TITHE_OF_TITHES marks the Diezmo de diezmos, so it can be renamed. A
-/// partial unique index in the migration allows one per church.
+/// TITHE_OF_TITHES, TITHES and OFFERINGS mark the funds the rules rely on, so
+/// they can be renamed. A partial unique index per kind in the migrations
+/// allows one of each per church.
 enum FundKind {
   REGULAR
   TITHE_OF_TITHES
+  /// The fund that takes the tithes, each with its member. One per church.
+  TITHES
+  /// The fund that takes the offerings, which carry no member. One per church.
+  OFFERINGS
 }
 
 model Fund {
@@ -157,6 +162,8 @@ model Entry {
   lineItemId   String?   @map("line_item_id") @db.Uuid
   /// Payment to a person tied to the treasury: listed apart.
   relatedParty Boolean   @default(false) @map("related_party")
+  /// The member who gave it: only a tithe has one. Never copied into the concept or the audit log.
+  memberId     String?   @map("member_id") @db.Uuid
   recordedBy   String    @map("recorded_by")
   recordedAt   DateTime  @default(now()) @map("recorded_at") @db.Timestamptz(3)
   church       Church    @relation(fields: [churchId], references: [id], onDelete: Restrict, onUpdate: Restrict)
@@ -164,6 +171,7 @@ model Entry {
   toFund       Fund?     @relation("EntryToFund", fields: [churchId, toFundId], references: [churchId, id], onDelete: Restrict, onUpdate: Restrict)
   ministry     Ministry? @relation(fields: [churchId, ministryId], references: [churchId, id], onDelete: Restrict, onUpdate: Restrict)
   lineItem     LineItem? @relation(fields: [churchId, lineItemId], references: [churchId, id], onDelete: Restrict, onUpdate: Restrict)
+  member       Member?   @relation(fields: [churchId, memberId], references: [churchId, id], onDelete: Restrict, onUpdate: Restrict)
   recorder     User      @relation(fields: [recordedBy], references: [id], onDelete: Restrict, onUpdate: Restrict)
 
   @@index([churchId, date])
@@ -171,6 +179,7 @@ model Entry {
   @@index([churchId, toFundId])
   @@index([churchId, ministryId])
   @@index([churchId, relatedParty])
+  @@index([churchId, memberId])
   @@map("entries")
 }
 
@@ -293,7 +302,10 @@ model Member {
   active    Boolean    @default(true)
   createdAt DateTime   @default(now()) @map("created_at") @db.Timestamptz(3)
   church    Church     @relation(fields: [churchId], references: [id], onDelete: Restrict)
+  entries   Entry[]
 
+  /// Target of the entries' foreign key, so an entry cannot point to a member of another church.
+  @@unique([churchId, id])
   @@index([churchId])
   @@map("members")
 }

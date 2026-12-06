@@ -107,6 +107,26 @@ describe('planFundActive', () => {
   });
 });
 
+describe('the funds of tithes and offerings', () => {
+  const tithes: Fund = { id: 'f-3', name: 'Diezmos', kind: 'TITHES', active: true, restricted: false };
+  const offerings: Fund = { id: 'f-4', name: 'Ofrendas', kind: 'OFFERINGS', active: true, restricted: false };
+  const all = [...funds, tithes, offerings];
+
+  it('are never deactivated: every tithe and offering is recorded in them', () => {
+    expect(planFundActive(all, 'f-3', false)).toEqual({ ok: false, errors: ['El fondo Diezmos no se puede desactivar.'] });
+    expect(planFundActive(all, 'f-4', false)).toEqual({ ok: false, errors: ['El fondo Ofrendas no se puede desactivar.'] });
+  });
+
+  it('are never deleted', () => {
+    expect(planFundDeletion(all, 'f-3', { entryCount: 0 })).toEqual({ ok: false, errors: ['El fondo Diezmos no se puede borrar.'] });
+    expect(planFundDeletion(all, 'f-4', { entryCount: 0 })).toEqual({ ok: false, errors: ['El fondo Ofrendas no se puede borrar.'] });
+  });
+
+  it('can be renamed, because they are found by kind', () => {
+    expect(planFundRename(all, 'f-3', 'Diezmos y primicias')).toMatchObject({ ok: true, after: { kind: 'TITHES', name: 'Diezmos y primicias' } });
+  });
+});
+
 describe('planFundRestricted', () => {
   it('marks and unmarks a fund as restricted', () => {
     expect(planFundRestricted(funds, titheOfTithes.id, true)).toEqual({

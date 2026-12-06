@@ -7,6 +7,7 @@
 
 import type { CatalogItem } from './catalog';
 import type { Fund, Rejection } from './funds';
+import type { Member } from './members';
 import { parsePesos, type Cents } from './money';
 
 /** How the money moved: cash, kept by the pastors, or a transfer to the treasurer's account. */
@@ -36,6 +37,8 @@ export type Entry = {
   toFundId: string | null;
   /** Only a channel transfer has a channel of destination. */
   toChannel: Channel | null;
+  /** The member who gave it: only a tithe has one. */
+  memberId: string | null;
   /** Only an expense has a ministry (the one that spends). */
   ministryId: string | null;
   /** The optional line item (rubro) of an expense. */
@@ -49,7 +52,31 @@ export type Entry = {
 export type NewEntry = Omit<Entry, 'id' | 'recordedAt'>;
 
 /** What the treasurer typed in the form. */
-export type IncomeInput = { date: string; concept: string; amount: string; fundId: string; channel: string };
+export type IncomeInput = {
+  date: string;
+  concept: string;
+  amount: string;
+  fundId: string;
+  channel: string;
+  /** Empty or missing when nobody is identified. */
+  memberId?: string;
+};
+
+/**
+ * The rule of tithe and offering (spec #1, stories 23 and 24): a tithe is an
+ * income of the fund of tithes, and it carries the member who gave it; an
+ * offering is an income of the fund of offerings, and it carries nobody, even
+ * if it came in an envelope. Told by the kind of the fund, never by its name.
+ */
+export type IncomeKind = 'TITHE' | 'OFFERING' | 'OTHER';
+
+export function incomeKind(fund: Fund): IncomeKind {
+  if (fund.kind === 'TITHES') return 'TITHE';
+  if (fund.kind === 'OFFERINGS') return 'OFFERING';
+  return 'OTHER';
+}
+
+const DEFAULT_CONCEPT: Record<IncomeKind, string> = { TITHE: 'Diezmo', OFFERING: 'Ofrenda', OTHER: '' };
 
 /** What the treasurer typed in the expense form; `lineItemId` is empty when there is none. */
 export type ExpenseInput = IncomeInput & { ministryId: string; lineItemId: string; relatedParty: boolean };
@@ -67,11 +94,16 @@ const isChannel = (value: string): value is Channel => (CHANNELS as readonly str
 type Basics = Pick<NewEntry, 'date' | 'concept' | 'amount'>;
 
 /** The rules every money movement shares: real date, concept and whole pesos. */
-function checkBasics(input: Pick<IncomeInput, 'date' | 'concept' | 'amount'>, errors: string[]): Basics | null {
+function checkBasics(
+  input: Pick<IncomeInput, 'date' | 'concept' | 'amount'>,
+  errors: string[],
+  defaultConcept = '',
+): Basics | null {
   const date = input.date.trim();
   if (!isCalendarDate(date)) errors.push('La fecha no es válida.');
 
-  const concept = input.concept.trim().replace(/\s+/g, ' ');
+  // The concept of a tithe or an offering is filled in when left empty.
+  const concept = input.concept.trim().replace(/\s+/g, ' ') || defaultConcept;
   if (!concept) errors.push('Falta el concepto.');
   else if (concept.length > MAX_CONCEPT_LENGTH) {
     errors.push(`El concepto debe tener como máximo ${MAX_CONCEPT_LENGTH} caracteres.`);
@@ -101,10 +133,15 @@ const NO_CHANNEL_ERROR = 'Elige el medio: efectivo o transferencia.';
 
 type Checked = { errors: string[]; common: Pick<NewEntry, 'date' | 'concept' | 'amount' | 'fundId' | 'channel'> | null };
 
-/** The rules of an income or an expense: the shared ones, an active fund and a channel. */
-function checkMovement(funds: readonly Fund[], input: IncomeInput): Checked {
+/**
+ * The rules of an income or an expense: the shared ones, an active fund and a
+ * channel. `defaultConcept` fills an empty concept from the fund (the income
+ * of tithes and offerings).
+ */
+function checkMovement(funds: readonly Fund[], input: IncomeInput, defaultConcept?: (fund: Fund) => string): Checked {
   const errors: string[] = [];
-  const basics = checkBasics(input, errors);
+  const known = funds.find((candidate) => candidate.id === input.fundId);
+  const basics = checkBasics(input, errors, known && defaultConcept ? defaultConcept(known) : '');
   const fund = checkFund(funds, input.fundId, errors);
   if (!isChannel(input.channel)) errors.push(NO_CHANNEL_ERROR);
 
@@ -113,10 +150,38 @@ function checkMovement(funds: readonly Fund[], input: IncomeInput): Checked {
 }
 
 /** Checks an income before it is saved; every problem is reported at once. */
-export function planIncome(funds: readonly Fund[], input: IncomeInput): { ok: true; entry: NewEntry } | Rejection {
-  const { errors, common } = checkMovement(funds, input);
-  if (!common) return { ok: false, errors };
-  return { ok: true, entry: { type: 'INCOME', ...common, toFundId: null, toChannel: null, ministryId: null, lineItemId: null, relatedParty: false } };
+export function planIncome(
+  funds: readonly Fund[],
+  input: IncomeInput,
+  members: readonly Member[] = [],
+): { ok: true; entry: NewEntry } | Rejection {
+  const { errors, common } = checkMovement(funds, input, (fund) => DEFAULT_CONCEPT[incomeKind(fund)]);
+
+  // Only the income carries a member; an expense of the fund of tithes asks for none.
+  const fund = funds.find((candidate) => candidate.id === input.fundId);
+  const kind = fund ? incomeKind(fund) : 'OTHER';
+  const memberId = input.memberId?.trim() || null;
+  if (fund) {
+    if (kind === 'TITHE') {
+      if (!memberId) {
+        errors.push('El diezmo lleva el miembro que lo dio. Si no se sabe quién fue, regístralo en Ofrendas.');
+      } else {
+        // The members come from the church of the user too.
+        const member = members.find((candidate) => candidate.id === memberId);
+        if (!member) errors.push('El miembro no existe.');
+        else if (!member.active) errors.push(`El miembro «${member.name}» está inactivo: actívalo o elige otro.`);
+      }
+    } else if (memberId) {
+      errors.push(
+        kind === 'OFFERING'
+          ? 'La ofrenda no se identifica con un miembro: déjala sin miembro.'
+          : 'Solo el diezmo lleva miembro.',
+      );
+    }
+  }
+
+  if (errors.length > 0 || !common) return { ok: false, errors };
+  return { ok: true, entry: { type: 'INCOME', ...common, toFundId: null, toChannel: null, memberId, ministryId: null, lineItemId: null, relatedParty: false } };
 }
 
 /** Error for a catalog choice, or null if it can be used (an empty `id` is the caller's business). */
@@ -151,6 +216,7 @@ export function planExpense(
       ...common,
       toFundId: null,
       toChannel: null,
+      memberId: null,
       ministryId: input.ministryId,
       lineItemId: input.lineItemId || null,
       relatedParty: input.relatedParty,
@@ -203,6 +269,7 @@ export function planFundTransfer(funds: readonly Fund[], input: FundTransferInpu
       toFundId: to.id,
       channel: input.channel,
       toChannel: null,
+      memberId: null,
       ministryId: null,
       lineItemId: null,
       relatedParty: false,
@@ -238,6 +305,7 @@ export function planChannelTransfer(funds: readonly Fund[], input: ChannelTransf
       toFundId: null,
       channel: input.fromChannel,
       toChannel: input.toChannel,
+      memberId: null,
       ministryId: null,
       lineItemId: null,
       relatedParty: false,
@@ -261,6 +329,9 @@ export type LedgerRow = {
   /** A transfer is neither income nor expense. */
   income: Cents | null;
   expense: Cents | null;
+  /** The member of a tithe. The name is read from the catalog, so it is never copied into the entry. */
+  memberId: string | null;
+  memberName: string | null;
   /** The balance of the whole book after this line. */
   balance: Cents;
 };
@@ -322,13 +393,18 @@ function byRealDate(a: Entry, b: Entry): number {
 export function ledger(
   funds: readonly Fund[],
   entries: readonly Entry[],
-  names: { ministries: readonly CatalogItem[]; lineItems: readonly CatalogItem[] } = { ministries: [], lineItems: [] },
+  names: {
+    ministries?: readonly CatalogItem[];
+    lineItems?: readonly CatalogItem[];
+    members?: readonly Member[];
+  } = {},
 ): Ledger {
   const fundBalance = new Map<string, Cents>();
   const channelBalance = new Map<Channel, Cents>(CHANNELS.map((channel) => [channel, 0n]));
   const fundName = new Map(funds.map((fund) => [fund.id, fund.name]));
-  const ministryName = new Map(names.ministries.map((item) => [item.id, item.name]));
-  const lineItemName = new Map(names.lineItems.map((item) => [item.id, item.name]));
+  const ministryName = new Map((names.ministries ?? []).map((item) => [item.id, item.name]));
+  const lineItemName = new Map((names.lineItems ?? []).map((item) => [item.id, item.name]));
+  const memberName = new Map((names.members ?? []).map((member) => [member.id, member.name]));
 
   let total = 0n;
   const rows = [...entries].sort(byRealDate).map((entry): LedgerRow => {
@@ -354,6 +430,8 @@ export function ledger(
         : null,
       income: entry.type === 'INCOME' ? amount : null,
       expense: entry.type === 'EXPENSE' ? -amount : null,
+      memberId: entry.memberId,
+      memberName: (entry.memberId && memberName.get(entry.memberId)) || null,
       balance: total,
     };
   });

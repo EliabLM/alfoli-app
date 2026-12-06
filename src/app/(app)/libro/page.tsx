@@ -5,7 +5,7 @@ import { formatPesos } from '@/domain/money';
 import { localDate } from '@/domain/time';
 import { requireAppAccess } from '@/server/current';
 import { getDb } from '@/server/db';
-import { getLedger, listFunds, listLineItems, listMinistries } from '@/server/treasury';
+import { getLedger, listFunds, listLineItems, listMembers, listMinistries } from '@/server/treasury';
 import { AppHeader } from '../app-header';
 import { ExpenseForm } from './expense-form';
 import { IncomeForm } from './income-form';
@@ -66,13 +66,15 @@ export default async function LedgerPage() {
   const canWrite = current.church.role === 'TREASURER';
   const db = getDb();
   const userId = current.user.id;
-  const [book, funds, ministries, lineItems] = await Promise.all([
+  const [book, funds, ministries, lineItems, members] = await Promise.all([
     getLedger(db, userId),
     listFunds(db, userId),
     listMinistries(db, userId, { activeOnly: true }),
     listLineItems(db, userId, { activeOnly: true }),
+    // Only the treasurer records, so only the treasurer needs the members for the form.
+    canWrite ? listMembers(db, userId, { activeOnly: true }) : Promise.resolve([]),
   ]);
-  const activeFunds = funds.filter((fund) => fund.active).map(({ id, name }) => ({ id, name }));
+  const activeFunds = funds.filter((fund) => fund.active).map(({ id, name, kind }) => ({ id, name, kind }));
   const options = (items: { id: string; name: string }[]) => items.map(({ id, name }) => ({ id, name }));
 
   return (
@@ -95,7 +97,7 @@ export default async function LedgerPage() {
           />
         </div>
 
-        {canWrite && <IncomeForm funds={activeFunds} today={localDate(new Date())} />}
+        {canWrite && <IncomeForm funds={activeFunds} members={members} today={localDate(new Date())} />}
         {canWrite && <FundTransferForm funds={activeFunds} today={localDate(new Date())} />}
         {canWrite && <ChannelTransferForm funds={activeFunds} today={localDate(new Date())} />}
         {canWrite && (
@@ -126,6 +128,7 @@ export default async function LedgerPage() {
                       <td className="px-2 py-2 whitespace-nowrap tabular-nums sm:px-3">{showDate(row.date)}</td>
                       <td className="px-2 py-2 break-words sm:px-3">
                         {row.concept}
+                        {row.memberName && <span className="font-medium"> · {row.memberName}</span>}
                         <span className="block text-xs text-stone-500">
                           {detail(row)}
                         </span>

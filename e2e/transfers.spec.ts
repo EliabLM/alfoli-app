@@ -68,7 +68,7 @@ test('traslados: moving money between funds and between channels changes those b
   await channels.getByLabel('Monto').pressSequentially('100000');
   await channels.getByLabel('Fecha').fill('2026-12-10');
   await channels.getByLabel('Concepto').fill(`Consignación ${tag}`);
-  await channels.getByLabel('Fondo', { exact: true }).selectOption({ label: destination });
+  await channels.getByLabel('Fondo').selectOption({ label: destination });
   await channels.getByLabel('Medio de origen').selectOption('CASH');
   await channels.getByLabel('Medio de destino').selectOption('TRANSFER');
   await channels.getByRole('button', { name: 'Registrar traslado entre medios' }).click();
