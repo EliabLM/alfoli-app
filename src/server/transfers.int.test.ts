@@ -1,0 +1,307 @@
+import { randomUUID } from 'node:crypto';
+import { afterAll, beforeEach, describe, expect, it } from 'vitest';
+import { appPool, asApp, ownerPool, resetDatabase } from '@/test/db';
+import { auditLog, church as makeChurch, type Church } from '@/test/church';
+import { createDb } from './db';
+import {
+  createFund,
+  getLedger,
+  NotAllowedError,
+  recordChannelTransfer,
+  recordFundTransfer,
+  recordIncome,
+  setFundActive,
+} from './treasury';
+
+const db = createDb(process.env.DATABASE_URL_APP!);
+
+let a: Church;
+let offerings: { id: string };
+let building: { id: string };
+
+beforeEach(async () => {
+  await resetDatabase();
+  a = await makeChurch(db, 'Iglesia A');
+  offerings = await createFund(db, a.treasurerId, { name: 'Ofrendas' });
+  building = await createFund(db, a.treasurerId, { name: 'Protemplo' });
+  await recordIncome(db, a.treasurerId, { date: '2026-12-06', concept: 'Ofrenda en efectivo', amount: '500.000', fundId: offerings.id, channel: 'CASH' });
+  await recordIncome(db, a.treasurerId, { date: '2026-12-06', concept: 'Ofrenda por transferencia', amount: '200.000', fundId: offerings.id, channel: 'TRANSFER' });
+});
+
+afterAll(async () => {
+  await Promise.all([db.$disconnect(), ownerPool.end(), appPool.end()]);
+});
+
+const transferLog = async (churchId: string) =>
+  (await auditLog(churchId)).filter((entry) => entry.entity === 'Entry' && entry.after?.type !== 'INCOME');
+
+const fundTransfer = (fromFundId: string, toFundId: string, extra: Partial<Parameters<typeof recordFundTransfer>[2]> = {}) => ({
+  date: '2026-12-09',
+  concept: 'Traslado a protemplo',
+  amount: '100.000',
+  fromFundId,
+  toFundId,
+  channel: 'CASH',
+  ...extra,
+});
+
+const channelTransfer = (fundId: string, extra: Partial<Parameters<typeof recordChannelTransfer>[2]> = {}) => ({
+  date: '2026-12-09',
+  concept: 'Consignación del efectivo',
+  amount: '300.000',
+  fundId,
+  fromChannel: 'CASH',
+  toChannel: 'TRANSFER',
+  ...extra,
+});
+
+describe('recordFundTransfer', () => {
+  it('moves money between two funds: their balances change, the total and the channels do not', async () => {
+    const before = await getLedger(db, a.treasurerId);
+
+    await recordFundTransfer(db, a.treasurerId, fundTransfer(offerings.id, building.id));
+
+    const book = await getLedger(db, a.treasurerId);
+    expect(book.byFund).toContainEqual({ fundId: offerings.id, name: 'Ofrendas', balance: 60_000_000n });
+    expect(book.byFund).toContainEqual({ fundId: building.id, name: 'Protemplo', balance: 10_000_000n });
+    expect(book.total).toBe(before.total);
+    expect(book.byChannel).toEqual(before.byChannel);
+  });
+
+  it('is one row of the ledger, neither income nor expense, with its origin and destination', async () => {
+    await recordFundTransfer(db, a.treasurerId, fundTransfer(offerings.id, building.id));
+
+    const { rows } = await getLedger(db, a.pastorId);
+
+    expect(rows).toHaveLength(3);
+    expect(rows[2]).toMatchObject({
+      type: 'FUND_TRANSFER',
+      date: '2026-12-09',
+      concept: 'Traslado a protemplo',
+      fundName: 'Ofrendas',
+      income: null,
+      expense: null,
+      balance: 70_000_000n,
+      transfer: { toFundName: 'Protemplo', toChannel: null },
+    });
+  });
+
+  it('keeps the amount exact in the database, as a positive Decimal(14,2)', async () => {
+    await recordFundTransfer(db, a.treasurerId, fundTransfer(offerings.id, building.id, { amount: '1.234.567' }));
+
+    const rows = await asApp({ churchId: a.churchId }, async (client) =>
+      (await client.query(`SELECT amount::text AS amount, to_fund_id AS "toFundId" FROM entries WHERE type::text = 'FUND_TRANSFER'`)).rows,
+    );
+    expect(rows).toEqual([{ amount: '1234567.00', toFundId: building.id }]);
+  });
+
+  it('lets the fund of origin go below zero: it saves, and the ledger shows the negative balance', async () => {
+    await recordFundTransfer(db, a.treasurerId, fundTransfer(building.id, offerings.id, { amount: '80.000' }));
+
+    expect((await getLedger(db, a.treasurerId)).byFund).toContainEqual({ fundId: building.id, name: 'Protemplo', balance: -8_000_000n });
+  });
+
+  it('records the transfer in the audit log, in the same transaction', async () => {
+    const entry = await recordFundTransfer(db, a.treasurerId, fundTransfer(offerings.id, building.id));
+
+    expect(await transferLog(a.churchId)).toEqual([
+      {
+        userId: a.treasurerId,
+        action: 'entry.created',
+        entity: 'Entry',
+        entityId: entry.id,
+        before: null,
+        after: {
+          type: 'FUND_TRANSFER',
+          date: '2026-12-09',
+          concept: 'Traslado a protemplo',
+          amount: '100000.00',
+          fundId: offerings.id,
+          toFundId: building.id,
+          channel: 'CASH',
+        },
+      },
+    ]);
+  });
+
+  it('rejects an invalid transfer without saving it or logging it', async () => {
+    const attempt = recordFundTransfer(db, a.treasurerId, fundTransfer(offerings.id, offerings.id, { amount: '12,5', concept: '' }));
+
+    await expect(attempt).rejects.toMatchObject({
+      errors: ['Falta el concepto.', 'El monto debe ser en pesos enteros, como 150.000.', 'El fondo de origen y el de destino deben ser distintos.'],
+    });
+    expect((await getLedger(db, a.treasurerId)).rows).toHaveLength(2);
+    expect(await transferLog(a.churchId)).toEqual([]);
+  });
+
+  it('rejects an inactive fund of destination', async () => {
+    await setFundActive(db, a.treasurerId, building.id, false);
+
+    await expect(recordFundTransfer(db, a.treasurerId, fundTransfer(offerings.id, building.id))).rejects.toMatchObject({
+      errors: ['El fondo «Protemplo» está inactivo: actívalo o elige otro.'],
+    });
+  });
+
+  it('does not let a pastor record, though the pastor reads the ledger', async () => {
+    await expect(recordFundTransfer(db, a.pastorId, fundTransfer(offerings.id, building.id))).rejects.toThrow(NotAllowedError);
+
+    expect(await transferLog(a.churchId)).toEqual([]);
+  });
+
+  it('does not let a user without a church record', async () => {
+    await expect(recordFundTransfer(db, 'usuario-sin-iglesia', fundTransfer(offerings.id, building.id))).rejects.toThrow(NotAllowedError);
+  });
+});
+
+describe('recordChannelTransfer', () => {
+  it('moves money between two channels: their balances change, the fund and the total do not', async () => {
+    const before = await getLedger(db, a.treasurerId);
+
+    await recordChannelTransfer(db, a.treasurerId, channelTransfer(offerings.id));
+
+    const book = await getLedger(db, a.treasurerId);
+    expect(book.byChannel).toEqual([
+      { channel: 'CASH', balance: 20_000_000n },
+      { channel: 'TRANSFER', balance: 50_000_000n },
+    ]);
+    expect(book.byFund).toEqual(before.byFund);
+    expect(book.total).toBe(before.total);
+  });
+
+  it('is one row of the ledger with the channel of origin and the channel of destination', async () => {
+    await recordChannelTransfer(db, a.treasurerId, channelTransfer(offerings.id, { fromChannel: 'TRANSFER', toChannel: 'CASH', amount: '50.000' }));
+
+    const { rows } = await getLedger(db, a.pastorId);
+
+    expect(rows[2]).toMatchObject({
+      type: 'CHANNEL_TRANSFER',
+      fundName: 'Ofrendas',
+      channel: 'TRANSFER',
+      income: null,
+      expense: null,
+      transfer: { toFundName: null, toChannel: 'CASH' },
+    });
+  });
+
+  it('records the transfer in the audit log, in the same transaction', async () => {
+    const entry = await recordChannelTransfer(db, a.treasurerId, channelTransfer(offerings.id));
+
+    expect(await transferLog(a.churchId)).toEqual([
+      {
+        userId: a.treasurerId,
+        action: 'entry.created',
+        entity: 'Entry',
+        entityId: entry.id,
+        before: null,
+        after: {
+          type: 'CHANNEL_TRANSFER',
+          date: '2026-12-09',
+          concept: 'Consignación del efectivo',
+          amount: '300000.00',
+          fundId: offerings.id,
+          channel: 'CASH',
+          toChannel: 'TRANSFER',
+        },
+      },
+    ]);
+  });
+
+  it('rejects a transfer from a channel to itself without saving it or logging it', async () => {
+    await expect(recordChannelTransfer(db, a.treasurerId, channelTransfer(offerings.id, { toChannel: 'CASH' }))).rejects.toMatchObject({
+      errors: ['El medio de origen y el de destino deben ser distintos.'],
+    });
+    expect(await transferLog(a.churchId)).toEqual([]);
+  });
+
+  it('does not let a pastor record', async () => {
+    await expect(recordChannelTransfer(db, a.pastorId, channelTransfer(offerings.id))).rejects.toThrow(NotAllowedError);
+    expect(await transferLog(a.churchId)).toEqual([]);
+  });
+});
+
+describe('the entries table, for transfers', () => {
+  const insert = (values: { type: string; fundId: string; toFundId?: string | null; channel?: string; toChannel?: string | null }) =>
+    asApp({ churchId: a.churchId }, (client) =>
+      client.query(
+        `INSERT INTO entries (id, church_id, type, date, concept, amount, fund_id, channel, recorded_by, to_fund_id, to_channel)
+         VALUES ($1, $2, $3::"EntryType", '2026-12-09', 'Directo', 1000, $4, $5::"Channel", $6, $7, $8::"Channel")`,
+        [randomUUID(), a.churchId, values.type, values.fundId, values.channel ?? 'CASH', a.treasurerId, values.toFundId ?? null, values.toChannel ?? null],
+      ),
+    );
+
+  it('refuses a transfer without its destination, to the same place, or with the destination of the other kind', async () => {
+    await expect(insert({ type: 'FUND_TRANSFER', fundId: offerings.id })).rejects.toThrow(/check constraint/);
+    await expect(insert({ type: 'FUND_TRANSFER', fundId: offerings.id, toFundId: offerings.id })).rejects.toThrow(/check constraint/);
+    await expect(insert({ type: 'FUND_TRANSFER', fundId: offerings.id, toFundId: building.id, toChannel: 'TRANSFER' })).rejects.toThrow(/check constraint/);
+    await expect(insert({ type: 'CHANNEL_TRANSFER', fundId: offerings.id })).rejects.toThrow(/check constraint/);
+    await expect(insert({ type: 'CHANNEL_TRANSFER', fundId: offerings.id, toChannel: 'CASH' })).rejects.toThrow(/check constraint/);
+    await expect(insert({ type: 'CHANNEL_TRANSFER', fundId: offerings.id, toChannel: 'TRANSFER', toFundId: building.id })).rejects.toThrow(/check constraint/);
+  });
+
+  it('refuses a destination on an income', async () => {
+    await expect(insert({ type: 'INCOME', fundId: offerings.id, toFundId: building.id })).rejects.toThrow(/check constraint/);
+    await expect(insert({ type: 'INCOME', fundId: offerings.id, toChannel: 'TRANSFER' })).rejects.toThrow(/check constraint/);
+  });
+
+  it('accepts the two transfers when they are well formed', async () => {
+    await insert({ type: 'FUND_TRANSFER', fundId: offerings.id, toFundId: building.id });
+    await insert({ type: 'CHANNEL_TRANSFER', fundId: offerings.id, toChannel: 'TRANSFER' });
+  });
+
+  it('a fund with transfers into it cannot be deleted in the database (ON DELETE RESTRICT)', async () => {
+    await recordFundTransfer(db, a.treasurerId, fundTransfer(offerings.id, building.id));
+
+    const attempt = asApp({ churchId: a.churchId }, (client) => client.query('DELETE FROM funds WHERE id = $1', [building.id]));
+
+    await expect(attempt).rejects.toThrow(/foreign key/);
+  });
+});
+
+describe('with two churches', () => {
+  let b: Church;
+  let fundOfB: { id: string };
+  let otherFundOfB: { id: string };
+
+  beforeEach(async () => {
+    b = await makeChurch(db, 'Iglesia B');
+    fundOfB = await createFund(db, b.treasurerId, { name: 'Ofrendas' });
+    otherFundOfB = await createFund(db, b.treasurerId, { name: 'Protemplo' });
+    await recordFundTransfer(db, b.treasurerId, fundTransfer(fundOfB.id, otherFundOfB.id, { concept: 'Traslado de B', amount: '70.000' }));
+    await recordChannelTransfer(db, b.treasurerId, channelTransfer(fundOfB.id, { concept: 'Consignación de B' }));
+  });
+
+  it('each church sees only its own transfers and balances', async () => {
+    const ofA = await getLedger(db, a.pastorId);
+    const ofB = await getLedger(db, b.pastorId);
+
+    expect(ofA.rows.map((row) => row.concept)).toEqual(['Ofrenda en efectivo', 'Ofrenda por transferencia']);
+    expect(ofB.rows.map((row) => row.concept)).toEqual(['Traslado de B', 'Consignación de B']);
+    expect(ofB.byFund).toContainEqual({ fundId: otherFundOfB.id, name: 'Protemplo', balance: 7_000_000n });
+    expect(ofA.byFund.map((fund) => fund.fundId)).not.toContain(otherFundOfB.id);
+  });
+
+  it('a treasurer cannot move money with a fund of another church, even with its id', async () => {
+    await expect(recordFundTransfer(db, a.treasurerId, fundTransfer(offerings.id, fundOfB.id))).rejects.toMatchObject({
+      errors: ['El fondo de destino no existe.'],
+    });
+    await expect(recordFundTransfer(db, a.treasurerId, fundTransfer(fundOfB.id, offerings.id))).rejects.toMatchObject({
+      errors: ['El fondo de origen no existe.'],
+    });
+    await expect(recordChannelTransfer(db, a.treasurerId, channelTransfer(fundOfB.id))).rejects.toMatchObject({
+      errors: ['El fondo no existe.'],
+    });
+    expect(await transferLog(a.churchId)).toEqual([]);
+  });
+
+  it('the database refuses a transfer of one church pointing to a fund of destination of another', async () => {
+    const attempt = asApp({ churchId: a.churchId }, (client) =>
+      client.query(
+        `INSERT INTO entries (id, church_id, type, date, concept, amount, fund_id, channel, recorded_by, to_fund_id)
+         VALUES ($1, $2, 'FUND_TRANSFER', '2026-12-09', 'Cruzado', 1000, $3, 'CASH', $4, $5)`,
+        [randomUUID(), a.churchId, offerings.id, a.treasurerId, fundOfB.id],
+      ),
+    );
+
+    await expect(attempt).rejects.toThrow(/foreign key/);
+  });
+});
