@@ -51,10 +51,43 @@ export function planNewFund(funds: readonly Fund[], input: { name: string; restr
 }
 
 export function planFundRename(funds: readonly Fund[], fundId: string, newName: string): FundChangeResult {
-  const fund = funds.find((candidate) => candidate.id === fundId);
+  const fund = findFund(funds, fundId);
   if (!fund) return reject('El fondo no existe.');
   const name = cleanName(newName);
   const error = nameError(funds, name, fund.id);
   if (error) return reject(error);
   return { ok: true, before: fund, after: { ...fund, name } };
+}
+
+function findFund(funds: readonly Fund[], fundId: string): Fund | null {
+  return funds.find((fund) => fund.id === fundId) ?? null;
+}
+
+export function planFundActive(funds: readonly Fund[], fundId: string, active: boolean): FundChangeResult {
+  const fund = findFund(funds, fundId);
+  if (!fund) return reject('El fondo no existe.');
+  // Every reconciliation moves 10 % of the tithes into it (story 12).
+  if (!active && fund.kind === 'TITHE_OF_TITHES') return reject('El fondo Diezmo de diezmos no se puede desactivar.');
+  return { ok: true, before: fund, after: { ...fund, active } };
+}
+
+export function planFundRestricted(funds: readonly Fund[], fundId: string, restricted: boolean): FundChangeResult {
+  const fund = findFund(funds, fundId);
+  if (!fund) return reject('El fondo no existe.');
+  return { ok: true, before: fund, after: { ...fund, restricted } };
+}
+
+/** A catalog with entries is never deleted, only deactivated (story 18). */
+export function planFundDeletion(
+  funds: readonly Fund[],
+  fundId: string,
+  usage: { entryCount: number },
+): { ok: true; fund: Fund } | Rejection {
+  const fund = findFund(funds, fundId);
+  if (!fund) return reject('El fondo no existe.');
+  if (fund.kind === 'TITHE_OF_TITHES') return reject('El fondo Diezmo de diezmos no se puede borrar.');
+  if (usage.entryCount > 0) {
+    return reject(`El fondo «${fund.name}» tiene movimientos: no se puede borrar, solo desactivar.`);
+  }
+  return { ok: true, fund };
 }
