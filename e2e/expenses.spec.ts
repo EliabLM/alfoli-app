@@ -21,7 +21,7 @@ test('registrar un gasto: the treasurer records expenses, sees the balances go d
 }, testInfo) => {
   // Both projects (laptop and celular) and a retry share one database: one name each.
   const tag = `${testInfo.project.name} ${testInfo.retry}`;
-  const fund = `Ofrendas ${tag}`;
+  const fund = `Fondo de gastos ${tag}`;
   const lineItem = `Aseo ${tag}`;
   await signIn(page);
   await page.getByRole('link', { name: 'Fondos' }).click();
@@ -32,12 +32,12 @@ test('registrar un gasto: the treasurer records expenses, sees the balances go d
 
   await page.getByRole('link', { name: 'Libro' }).click();
   const incomeForm = page.getByRole('form', { name: 'Registrar un ingreso' });
-  await incomeForm.getByLabel('Concepto').fill(`Ofrenda ${tag}`);
+  await incomeForm.getByLabel('Concepto').fill(`Ingreso para gastos ${tag}`);
   await incomeForm.getByLabel('Monto').pressSequentially('500000');
   await incomeForm.getByLabel('Fondo').selectOption({ label: fund });
   await incomeForm.getByLabel('Efectivo').check();
   await incomeForm.getByRole('button', { name: 'Registrar ingreso' }).click();
-  await expect(page.getByRole('row').filter({ hasText: `Ofrenda ${tag}` })).toBeVisible();
+  await expect(page.getByRole('row').filter({ hasText: `Ingreso para gastos ${tag}` })).toBeVisible();
 
   const form = page.getByRole('form', { name: 'Registrar un gasto' });
   const amount = form.getByLabel('Monto');
