@@ -14,7 +14,7 @@
     "lint": "eslint . && tsc --noEmit",
     "postinstall": "prisma generate",
     "db:migrate": "prisma migrate deploy",
-    "church:create": "tsx scripts/create-church.ts",
+    "church:create": "tsx --tsconfig tsconfig.json scripts/create-church.ts",
     "test": "vitest run --project unit",
     "test:integration": "prisma migrate deploy && vitest run --project integration",
     "test:e2e": "playwright test"
