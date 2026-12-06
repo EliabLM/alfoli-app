@@ -1,0 +1,60 @@
+/**
+ * Rules for the funds catalog (spec #1, stories 10, 11, 12 and 18). Pure: no
+ * database or framework. The treasury service loads the funds of the church,
+ * asks these functions what to change and saves the result.
+ */
+
+/** TITHE_OF_TITHES marks the Diezmo de diezmos: it is found by kind, never by name. */
+export type FundKind = 'REGULAR' | 'TITHE_OF_TITHES';
+
+export type Fund = {
+  id: string;
+  name: string;
+  kind: FundKind;
+  active: boolean;
+  restricted: boolean;
+};
+
+export type NewFund = Omit<Fund, 'id'>;
+
+export type Rejection = { ok: false; errors: string[] };
+export type NewFundResult = { ok: true; fund: NewFund } | Rejection;
+/** A change to one fund: the service saves `after` and logs both. */
+export type FundChangeResult = { ok: true; before: Fund; after: Fund } | Rejection;
+
+export const MAX_FUND_NAME_LENGTH = 60;
+
+const reject = (error: string): Rejection => ({ ok: false, errors: [error] });
+
+function cleanName(name: string): string {
+  return name.trim().replace(/\s+/g, ' ');
+}
+
+const sameName = (a: string, b: string) => a.toLocaleLowerCase('es') === b.toLocaleLowerCase('es');
+
+/** Error for a fund name, or null if it can be used. `selfId` is the fund being renamed. */
+function nameError(funds: readonly Fund[], name: string, selfId?: string): string | null {
+  if (!name) return 'Falta el nombre del fondo.';
+  if (name.length > MAX_FUND_NAME_LENGTH) {
+    return `El nombre del fondo debe tener como máximo ${MAX_FUND_NAME_LENGTH} caracteres.`;
+  }
+  // Inactive funds keep their name: they still show in the ledger.
+  const taken = funds.find((fund) => fund.id !== selfId && sameName(fund.name, name));
+  return taken ? `Ya existe un fondo con el nombre «${taken.name}».` : null;
+}
+
+export function planNewFund(funds: readonly Fund[], input: { name: string; restricted?: boolean }): NewFundResult {
+  const name = cleanName(input.name);
+  const error = nameError(funds, name);
+  if (error) return reject(error);
+  return { ok: true, fund: { name, kind: 'REGULAR', active: true, restricted: input.restricted ?? false } };
+}
+
+export function planFundRename(funds: readonly Fund[], fundId: string, newName: string): FundChangeResult {
+  const fund = funds.find((candidate) => candidate.id === fundId);
+  if (!fund) return reject('El fondo no existe.');
+  const name = cleanName(newName);
+  const error = nameError(funds, name, fund.id);
+  if (error) return reject(error);
+  return { ok: true, before: fund, after: { ...fund, name } };
+}
