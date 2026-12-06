@@ -32,13 +32,36 @@ describe('createChurch', () => {
       role: 'TREASURER',
     });
     const catalogs = await asApp({ churchId }, async (client) => ({
-      funds: (await client.query('SELECT name FROM funds')).rows,
+      funds: (await client.query('SELECT name, kind FROM funds')).rows,
       ministries: (await client.query('SELECT name FROM ministries')).rows,
     }));
     expect(catalogs).toEqual({
-      funds: [{ name: 'Diezmo de diezmos' }],
+      funds: [{ name: 'Diezmo de diezmos', kind: 'TITHE_OF_TITHES' }],
       ministries: [{ name: 'Administración' }],
     });
+  });
+
+  it('records the onboarding in the audit log, by the treasurer', async () => {
+    const { churchId, userId } = await createChurch(db, input);
+
+    const log = await asApp({ churchId }, async (client) => (await client.query(
+      'SELECT user_id, action, entity, entity_id, before, after FROM audit_logs',
+    )).rows);
+    expect(log).toEqual([
+      {
+        user_id: userId,
+        action: 'church.created',
+        entity: 'Church',
+        entity_id: churchId,
+        before: null,
+        after: {
+          name: 'Iglesia Monte de Prueba',
+          treasurer: 'ana@ejemplo.test',
+          funds: ['Diezmo de diezmos'],
+          ministries: ['Administración'],
+        },
+      },
+    ]);
   });
 
   it('rejects invalid data without saving anything', async () => {
