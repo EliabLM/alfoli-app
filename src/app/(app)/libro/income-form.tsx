@@ -4,11 +4,7 @@ import { useActionState, useEffect, useState } from 'react';
 import { groupPesos } from '@/domain/money';
 import { INITIAL_FORM_STATE } from '../form-state';
 import { recordIncomeAction } from './actions';
-
-const INPUT =
-  'block w-full min-w-0 rounded-lg border border-stone-300 bg-white px-3 py-2 text-base outline-none focus:border-emerald-700 focus:ring-2 focus:ring-emerald-700/20';
-const PRIMARY =
-  'rounded-lg bg-emerald-800 px-4 py-2 text-sm font-medium text-white hover:bg-emerald-900 disabled:opacity-60';
+import { INPUT, PRIMARY } from './form-styles';
 
 /** The form to record an income; the service checks everything and reports every problem at once. */
 export function IncomeForm({ funds, today }: { funds: { id: string; name: string }[]; today: string }) {
