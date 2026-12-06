@@ -3,7 +3,8 @@ import { hashPassword } from 'better-auth/crypto';
 import { planNewChurch, type NewChurchInput } from '@/domain/church';
 import { writeAuditLog } from './audit';
 import type { Db } from './db';
-import { asUser, enterChurch } from './tenancy';
+import { enterChurch } from './tenancy';
+import { inChurchOf, NotAllowedError } from './treasury';
 
 export class NewChurchError extends Error {
   constructor(readonly errors: string[]) {
@@ -66,21 +67,15 @@ export async function createChurch(db: Db, input: NewChurchInput): Promise<{ chu
 
 export type ChurchOfUser = { id: string; name: string; role: 'TREASURER' | 'PASTOR' };
 
-/** The church a signed-in user works in. v1 has one church per user. */
-export function findChurchOfUser(db: Db, userId: string): Promise<ChurchOfUser | null> {
-  return asUser(db, userId, async (tx) => {
-    const membership = await tx.membership.findFirst({
-      where: { userId },
-      orderBy: { createdAt: 'asc' },
-      select: { churchId: true, role: true },
+/** The church a signed-in user works in, or null if they have none. v1 has one church per user. */
+export async function findChurchOfUser(db: Db, userId: string): Promise<ChurchOfUser | null> {
+  try {
+    return await inChurchOf(db, userId, async ({ tx, churchId, role }) => {
+      const church = await tx.church.findUniqueOrThrow({ where: { id: churchId }, select: { id: true, name: true } });
+      return { ...church, role };
     });
-    if (!membership) return null;
-
-    await enterChurch(tx, membership.churchId);
-    const church = await tx.church.findUniqueOrThrow({
-      where: { id: membership.churchId },
-      select: { id: true, name: true },
-    });
-    return { ...church, role: membership.role };
-  });
+  } catch (error) {
+    if (error instanceof NotAllowedError) return null;
+    throw error;
+  }
 }
