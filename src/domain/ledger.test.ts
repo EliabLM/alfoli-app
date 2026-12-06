@@ -571,4 +571,14 @@ describe('editing a pending entry (story 35)', () => {
       errors: ['Falta el concepto.', 'El monto debe ser en pesos enteros, como 150.000.', 'El ministerio «Caballeros» está inactivo: actívalo o elige otro.'],
     });
   });
+
+  it('keeps what the entry already has even if it was deactivated since: only a new choice must be active', () => {
+    const old: Entry = { ...expense, fundId: 'f-cl', ministryId: 'mi-2' };
+    expect(planEdit(catalogs, old, { ...entryInput(old), amount: '50.000' })).toMatchObject({ ok: true, entry: { fundId: 'f-cl', ministryId: 'mi-2' } });
+    const retiredTithe: Entry = { ...tithe, memberId: 'm-2' };
+    expect(planEdit(catalogs, retiredTithe, { ...entryInput(retiredTithe), concept: 'Diezmo corregido' })).toMatchObject({ ok: true, entry: { memberId: 'm-2' } });
+    // Choosing it anew is still refused.
+    expect(planEdit(catalogs, expense, { ...entryInput(expense), ministryId: 'mi-2' })).toMatchObject({ ok: false });
+    expect(planEdit(catalogs, tithe, { ...entryInput(tithe), memberId: 'm-2' })).toMatchObject({ ok: false });
+  });
 });
