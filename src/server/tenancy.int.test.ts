@@ -4,7 +4,17 @@ import { appPool, asApp, insertChurch, ownerPool, resetDatabase } from '@/test/d
 
 /** Global tables of Better Auth: a user can belong to several churches. */
 const GLOBAL_TABLES = ['users', 'sessions', 'accounts', 'verifications', '_prisma_migrations'];
-const CHURCH_TABLES = ['churches', 'memberships', 'funds', 'ministries', 'line_items', 'entries', 'audit_logs'];
+const CHURCH_TABLES = [
+  'churches',
+  'memberships',
+  'funds',
+  'ministries',
+  'line_items',
+  'entries',
+  'audit_logs',
+  'reconciliations',
+  'reconciliation_attendees',
+];
 
 afterAll(async () => {
   await Promise.all([ownerPool.end(), appPool.end()]);

@@ -17,7 +17,8 @@ export default async function EditEntryPage({ params }: { params: Promise<{ id: 
   const db = getDb();
   const userId = current.user.id;
   const entry = await getEntry(db, userId, id);
-  if (!entry) redirect('/libro');
+  // A reconciled entry is not edited or deleted: it is only reversed (story 36).
+  if (!entry || entry.reconciliationId) redirect('/libro');
 
   const [funds, ministries, lineItems, members] = await Promise.all([
     listFunds(db, userId),

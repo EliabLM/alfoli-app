@@ -47,6 +47,8 @@ export type Entry = {
   relatedParty: boolean;
   /** When it was recorded: orders the entries of one same date. */
   recordedAt: Date;
+  /** The reconciliation that took it; empty while it is pending (story 36). */
+  reconciliationId?: string | null;
 };
 
 export type NewEntry = Omit<Entry, 'id' | 'recordedAt'>;
@@ -344,6 +346,8 @@ export function planEdit(
   entry: Entry,
   input: ExpenseInput,
 ): { ok: true; entry: NewEntry } | Rejection {
+  const reconciled = reconciledRejection(entry);
+  if (reconciled) return reconciled;
   // What the entry already points to stays valid even if it was deactivated since: only a new choice must be active.
   const keep = <T extends { id: string; active: boolean }>(items: readonly T[], id: string | null): T[] =>
     items.map((item) => (item.id === id && id !== null ? { ...item, active: true } : item));
@@ -356,6 +360,18 @@ export function planEdit(
   if (entry.type === 'INCOME') return planIncome(current.funds, input, current.members);
   if (entry.type === 'EXPENSE') return planExpense(current, input);
   return { ok: false, errors: ['Un traslado no se edita: bórralo y regístralo de nuevo.'] };
+}
+
+/** A reconciled entry is never changed: it is only reversed (story 36). */
+function reconciledRejection(entry: Entry): Rejection | null {
+  return entry.reconciliationId
+    ? { ok: false, errors: ['El movimiento ya está conciliado: no se edita ni se borra, solo se anula.'] }
+    : null;
+}
+
+/** Checks the deletion of an entry: only a pending one is deleted (story 35). */
+export function planDelete(entry: Entry): { ok: true } | Rejection {
+  return reconciledRejection(entry) ?? { ok: true };
 }
 
 /** One line of the ledger, as the paper book: Fecha | Concepto | Ingreso | Gasto | Saldo. */
@@ -381,6 +397,8 @@ export type LedgerRow = {
   memberName: string | null;
   /** The balance of the whole book after this line. */
   balance: Cents;
+  /** Taken by a closed reconciliation: it is not edited or deleted any more. */
+  reconciled: boolean;
 };
 
 export type Ledger = {
@@ -492,6 +510,7 @@ export function ledger(
       memberId: entry.memberId,
       memberName: (entry.memberId && memberName.get(entry.memberId)) || null,
       balance: total,
+      reconciled: Boolean(entry.reconciliationId),
     };
   });
 

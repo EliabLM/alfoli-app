@@ -1,0 +1,170 @@
+import { randomUUID } from 'node:crypto';
+import {
+  pendingEntries,
+  planClose,
+  planOpen,
+  type ChurchPerson,
+  type Reconciliation,
+} from '@/domain/reconciliation';
+import { Prisma } from '@/generated/prisma/client';
+import type { Entry } from '@/domain/ledger';
+import type { Db } from '../db';
+import type { Tx } from '../tenancy';
+import { asTreasurer, inChurchOf, orThrow, TreasuryError } from './context';
+import { loadEntries } from './ledger';
+
+// ---------------------------------------------------------------------------
+// Reconciliations (Conciliación): the meeting with the pastors (ADR 0002).
+// ---------------------------------------------------------------------------
+
+const RECONCILIATION_FIELDS = {
+  id: true,
+  status: true,
+  fortnight: true,
+  meetingDate: true,
+  openedAt: true,
+  closedAt: true,
+} as const;
+
+type ReconciliationRow = {
+  id: string;
+  status: Reconciliation['status'];
+  fortnight: Date;
+  meetingDate: Date;
+  openedAt: Date;
+  closedAt: Date | null;
+};
+
+/** A DATE column comes back as midnight UTC of that day. */
+const dateOnly = (date: Date) => date.toISOString().slice(0, 10);
+const dateColumn = (date: string) => new Date(`${date}T00:00:00Z`);
+
+function toReconciliation(row: ReconciliationRow): Reconciliation {
+  return { ...row, fortnight: dateOnly(row.fortnight), meetingDate: dateOnly(row.meetingDate) };
+}
+
+const byName = (a: ChurchPerson, b: ChurchPerson) => a.name.localeCompare(b.name, 'es');
+
+/** Everyone with an account in the church (treasurer and pastors), who can be marked present. */
+async function loadPeople(tx: Tx): Promise<ChurchPerson[]> {
+  const memberships = await tx.membership.findMany({ select: { userId: true, role: true, user: { select: { name: true } } } });
+  return memberships.map(({ userId, role, user }) => ({ userId, role, name: user.name })).sort(byName);
+}
+
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+export type ClosedReconciliation = Reconciliation & { attendees: ChurchPerson[]; entryCount: number };
+
+export type Reconciliations = {
+  /** The one being held, if any, with the pending entries it will take when it closes. */
+  open: (Reconciliation & { pending: Entry[] }) | null;
+  /** The closed ones, the most recent first (story 57). */
+  closed: ClosedReconciliation[];
+  /** Who can be marked present. */
+  people: ChurchPerson[];
+};
+
+/** The reconciliations of the user's church. Treasurer and pastors read them. */
+export function getReconciliations(db: Db, userId: string): Promise<Reconciliations> {
+  return inChurchOf(db, userId, async ({ tx }) => {
+    const people = await loadPeople(tx);
+    const rows = await tx.reconciliation.findMany({
+      select: {
+        ...RECONCILIATION_FIELDS,
+        attendees: { select: { userId: true } },
+        _count: { select: { entries: true } },
+      },
+      orderBy: [{ closedAt: 'desc' }, { openedAt: 'desc' }],
+    });
+    const openRow = rows.find((row) => row.status === 'OPEN');
+    const open = openRow ? { ...toReconciliation(openRow), pending: pendingEntries(await loadEntries(tx)) } : null;
+    const closed = rows
+      .filter((row) => row.status === 'CLOSED')
+      .map((row) => {
+        const attendeeIds = new Set(row.attendees.map((attendee) => attendee.userId));
+        return {
+          ...toReconciliation(row),
+          attendees: people.filter((person) => attendeeIds.has(person.userId)),
+          entryCount: row._count.entries,
+        };
+      });
+    return { open, closed, people };
+  });
+}
+
+const ALREADY_OPEN = 'Ya hay una conciliación abierta: hay que cerrarla antes de abrir otra.';
+
+/**
+ * Opens the reconciliation of today's meeting (story 41), named after its
+ * fortnight (story 42). Only one is open per church; the partial unique index
+ * keeps it so even if two requests open one at the same moment.
+ */
+export async function openReconciliation(db: Db, userId: string, now: Date = new Date()): Promise<Reconciliation> {
+  try {
+    return await asTreasurer(db, userId, async ({ tx, churchId, log }) => {
+      const existing = await tx.reconciliation.findMany({ select: { status: true } });
+      const { reconciliation } = orThrow(planOpen(existing, now));
+      const row = await tx.reconciliation.create({
+        data: {
+          id: randomUUID(),
+          churchId,
+          fortnight: dateColumn(reconciliation.fortnight),
+          meetingDate: dateColumn(reconciliation.meetingDate),
+          openedBy: userId,
+          openedAt: now,
+        },
+        select: RECONCILIATION_FIELDS,
+      });
+      await log({ action: 'reconciliation.opened', entity: 'Reconciliation', entityId: row.id, after: reconciliation });
+      return toReconciliation(row);
+    });
+  } catch (error) {
+    if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2002') {
+      throw new TreasuryError([ALREADY_OPEN]);
+    }
+    throw error;
+  }
+}
+
+/**
+ * Closes the open reconciliation (story 54): it takes every pending entry,
+ * whatever its date (story 41), and keeps who was present (story 53). From
+ * then on its entries are not edited or deleted, and it is never reopened.
+ */
+export function closeReconciliation(
+  db: Db,
+  userId: string,
+  input: { reconciliationId: string; attendeeIds: string[] },
+): Promise<void> {
+  return asTreasurer(db, userId, async ({ tx, churchId, log }) => {
+    // One of another church is not visible: the same answer as none. The lock
+    // makes a second close of the same one wait and then see it closed.
+    const valid = UUID.test(input.reconciliationId);
+    if (valid) await tx.$executeRaw`SELECT 1 FROM reconciliations WHERE id = ${input.reconciliationId}::uuid FOR UPDATE`;
+    const row = valid
+      ? await tx.reconciliation.findUnique({ where: { id: input.reconciliationId }, select: RECONCILIATION_FIELDS })
+      : null;
+    const people = await loadPeople(tx);
+    const { entryIds, attendeeIds } = orThrow(planClose(row, await loadEntries(tx), people, input.attendeeIds));
+    const reconciliationId = row!.id;
+
+    await tx.reconciliationAttendee.createMany({
+      data: attendeeIds.map((attendee) => ({ churchId, reconciliationId, userId: attendee })),
+    });
+    await tx.entry.updateMany({ where: { id: { in: entryIds }, reconciliationId: null }, data: { reconciliationId } });
+    // Only an open one is closed: if another request closed it first, nothing changes here.
+    const closed = await tx.reconciliation.updateMany({
+      where: { id: reconciliationId, status: 'OPEN' },
+      data: { status: 'CLOSED', closedAt: new Date(), closedBy: userId },
+    });
+    if (closed.count !== 1) throw new TreasuryError(['La conciliación ya está cerrada: no se reabre.']);
+
+    await log({
+      action: 'reconciliation.closed',
+      entity: 'Reconciliation',
+      entityId: reconciliationId,
+      before: { status: 'OPEN' },
+      after: { status: 'CLOSED', attendeeIds, entryIds },
+    });
+  });
+}

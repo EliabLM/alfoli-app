@@ -73,7 +73,7 @@ La reunión con los pastores que cierra una quincena. Se lleva todos los movimie
 _Avoid_: cierre, arqueo, auditoría
 
 **Quincena**:
-El nombre de una conciliación: el último 15 o fin de mes ya pasado el día de la reunión. La reunión del 6 de diciembre es la «quincena del 30 de noviembre» aunque incluya plata del 4 de diciembre. No es un rango de fechas.
+El nombre de una conciliación: el último 15 o fin de mes ya pasado el día de la reunión. La reunión del 6 de diciembre es la «quincena del 30 de noviembre» aunque incluya plata del 4 de diciembre. No es un rango de fechas. Una reunión el mismo día 15 o el último día del mes nombra la quincena anterior, porque ese día aún no ha pasado: la del 15 de diciembre es la «quincena del 30 de noviembre» y la del 31 de diciembre, la «quincena del 15 de diciembre».
 _Avoid_: corte, periodo
 
 **Pendiente**:

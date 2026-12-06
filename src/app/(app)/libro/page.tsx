@@ -151,7 +151,13 @@ export default async function LedgerPage() {
                         <span className="block text-xs text-stone-500">
                           {detail(row)}
                         </span>
-                        {canWrite && (
+                        {/* The Design's badges: a reconciled entry is not edited any more, only reversed. */}
+                        <span
+                          className={`mt-1 inline-block rounded-full px-2.5 py-0.5 text-xs font-semibold ${row.reconciled ? 'bg-[#E4EFE9] text-[#1F5C45]' : 'bg-[#FDF3DC] text-[#7A4B00]'}`}
+                        >
+                          {row.reconciled ? 'Conciliado' : 'Pendiente'}
+                        </span>
+                        {canWrite && !row.reconciled && (
                           <Link
                             href={`/libro/${row.id}/editar`}
                             aria-label={`Editar ${row.concept}`}
