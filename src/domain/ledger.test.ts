@@ -182,6 +182,8 @@ describe('ledger', () => {
     expect(ledger(funds, [late, first, forgotten]).rows).toEqual([
       {
         id: forgotten.id,
+        type: 'INCOME',
+        transfer: null,
         date: '2026-11-29',
         concept: 'Ofrenda olvidada',
         fundName: 'Ofrendas',
@@ -195,6 +197,8 @@ describe('ledger', () => {
       },
       {
         id: late.id,
+        type: 'INCOME',
+        transfer: null,
         date: '2026-12-07',
         concept: 'Transferencia ofrenda',
         fundName: 'Ofrendas',
@@ -208,6 +212,8 @@ describe('ledger', () => {
       },
       {
         id: first.id,
+        type: 'INCOME',
+        transfer: null,
         date: '2026-12-07',
         concept: 'Ofrenda protemplo',
         fundName: 'Protemplo',
@@ -504,7 +510,7 @@ describe('planChannelTransfer', () => {
   it('rejects a missing or unknown channel and a missing, unknown or inactive fund', () => {
     expect(planChannelTransfer(funds, { ...validChannelTransfer, fromChannel: '', toChannel: 'CHEQUE' })).toEqual({
       ok: false,
-      errors: ['Elige el medio de origen.', 'Elige el medio de destino.'],
+      errors: ['Elige el medio de origen.', 'El medio de destino no existe.'],
     });
     expect(planChannelTransfer(funds, { ...validChannelTransfer, fundId: '' })).toEqual({ ok: false, errors: ['Elige el fondo.'] });
     expect(planChannelTransfer(funds, { ...validChannelTransfer, fundId: 'f-cl' })).toEqual({
