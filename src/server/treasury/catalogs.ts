@@ -17,9 +17,9 @@ import { asTreasurer, inChurchOf, orNameTaken, orThrow, type WriteContext } from
 // ---------------------------------------------------------------------------
 
 /**
- * Movements that use a catalog item. There is no ledger yet: the entries
- * ticket replaces this with a count, and its foreign keys (ON DELETE RESTRICT)
- * back the rule in the database.
+ * Movements that use a catalog item. Only incomes exist so far, and they carry
+ * no ministry or line item: the expenses ticket (#14) adds those columns and
+ * replaces this with a count, backed by foreign keys ON DELETE RESTRICT.
  */
 const MOVEMENTS_OF_ANY_ITEM = 0;
 

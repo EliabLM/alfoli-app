@@ -1,0 +1,118 @@
+import type { Metadata } from 'next';
+import { redirect } from 'next/navigation';
+import type { Channel } from '@/domain/ledger';
+import { formatPesos } from '@/domain/money';
+import { localDate } from '@/domain/time';
+import { requireAppAccess } from '@/server/current';
+import { getDb } from '@/server/db';
+import { getLedger, listFunds } from '@/server/treasury';
+import { AppHeader } from '../app-header';
+import { IncomeForm } from './income-form';
+
+export const metadata: Metadata = { title: 'Libro · Alfolí' };
+
+const CHANNEL_LABEL: Record<Channel, string> = { CASH: 'Efectivo', TRANSFER: 'Transferencia' };
+
+/** 2026-12-06 → 6/12/2026, as the treasurer writes it. */
+function showDate(date: string): string {
+  const [year, month, day] = date.split('-');
+  return `${Number(day)}/${Number(month)}/${year}`;
+}
+
+function Balances({ id, title, items }: { id: string; title: string; items: { key: string; label: string; balance: bigint }[] }) {
+  return (
+    <section aria-labelledby={id} className="rounded-lg border border-stone-200 bg-white p-4">
+      <h2 id={id} className="font-semibold">
+        {title}
+      </h2>
+      <ul className="mt-2 divide-y divide-stone-100">
+        {items.map((item) => (
+          <li key={item.key} className="flex items-baseline justify-between gap-3 py-1.5 text-sm">
+            <span className="min-w-0 break-words">{item.label}</span>
+            <span className="shrink-0 tabular-nums font-medium">
+              {formatPesos(item.balance)}
+            </span>
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+}
+
+export default async function LedgerPage() {
+  const current = await requireAppAccess();
+  if (!current.church) redirect('/');
+  const canWrite = current.church.role === 'TREASURER';
+  const [book, funds] = await Promise.all([getLedger(getDb(), current.user.id), listFunds(getDb(), current.user.id)]);
+  const activeFunds = funds.filter((fund) => fund.active).map(({ id, name }) => ({ id, name }));
+
+  return (
+    <div className="min-h-dvh">
+      <AppHeader />
+      <main className="mx-auto max-w-5xl px-4 py-8">
+        <h1 className="text-2xl font-semibold tracking-tight">Libro</h1>
+        <p className="mt-1 text-stone-600">Cada movimiento con su fecha real. Los saldos se calculan con todos los movimientos.</p>
+
+        <div className="mt-6 grid gap-4 sm:grid-cols-2">
+          <Balances
+            id="balance-by-fund"
+            title="Saldo por fondo"
+            items={book.byFund.map((fund) => ({ key: fund.fundId, label: fund.name, balance: fund.balance }))}
+          />
+          <Balances
+            id="balance-by-channel"
+            title="Saldo por medio"
+            items={book.byChannel.map((item) => ({ key: item.channel, label: CHANNEL_LABEL[item.channel], balance: item.balance }))}
+          />
+        </div>
+
+        {canWrite && <IncomeForm funds={activeFunds} today={localDate(new Date())} />}
+
+        <section aria-labelledby="ledger-title" className="mt-6">
+          <h2 id="ledger-title" className="font-semibold">
+            Movimientos
+          </h2>
+          {book.rows.length === 0 ? (
+            <p className="mt-2 text-stone-600">Todavía no hay movimientos.</p>
+          ) : (
+            <div className="mt-2 overflow-x-auto rounded-lg border border-stone-200 bg-white">
+              <table className="w-full text-sm">
+                <thead className="bg-stone-50 text-left text-xs text-stone-600">
+                  <tr>
+                    <th scope="col" className="px-2 py-2 sm:px-3">Fecha</th>
+                    <th scope="col" className="px-2 py-2 sm:px-3">Concepto</th>
+                    <th scope="col" className="px-2 py-2 text-right sm:px-3">Ingreso</th>
+                    <th scope="col" className="px-2 py-2 text-right sm:px-3">Gasto</th>
+                    <th scope="col" className="px-2 py-2 text-right sm:px-3">Saldo</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-stone-100">
+                  {book.rows.map((row) => (
+                    <tr key={row.id} className="align-top">
+                      <td className="px-2 py-2 whitespace-nowrap tabular-nums sm:px-3">{showDate(row.date)}</td>
+                      <td className="px-2 py-2 break-words sm:px-3">
+                        {row.concept}
+                        <span className="block text-xs text-stone-500">
+                          {row.fundName} · {CHANNEL_LABEL[row.channel]}
+                        </span>
+                      </td>
+                      <td className="px-2 py-2 text-right whitespace-nowrap tabular-nums sm:px-3">
+                        {row.income === null ? '' : formatPesos(row.income)}
+                      </td>
+                      <td className="px-2 py-2 text-right whitespace-nowrap tabular-nums sm:px-3">
+                        {row.expense === null ? '' : formatPesos(row.expense)}
+                      </td>
+                      <td className="px-2 py-2 text-right whitespace-nowrap tabular-nums font-medium sm:px-3">
+                        {formatPesos(row.balance)}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </section>
+      </main>
+    </div>
+  );
+}

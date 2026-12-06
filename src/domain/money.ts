@@ -1,0 +1,64 @@
+/**
+ * Money of the books (AGENTS.md): never a float. The domain counts in
+ * centavos as `bigint`; the database keeps Decimal(14,2), which travels as
+ * text. The treasurer writes whole pesos with thousands separators.
+ */
+
+import type { Rejection } from './funds';
+
+/** An amount in centavos. */
+export type Cents = bigint;
+
+const CENTS_PER_PESO = 100n;
+
+/** The most a Decimal(14,2) column holds, in whole pesos. */
+export const MAX_PESOS = 999_999_999_999n;
+
+/** Digits, optionally grouped in threes with dots: 150000 or 150.000. */
+const WHOLE_PESOS = /^(\d+|\d{1,3}(\.\d{3})+)$/;
+
+/** Reads what the treasurer typed: whole pesos, with or without thousands separators. */
+export function parsePesos(text: string): { ok: true; cents: Cents } | Rejection {
+  const cleaned = text.replace(/[\s$]/g, '');
+  if (!cleaned) return { ok: false, errors: ['Falta el monto.'] };
+  if (!WHOLE_PESOS.test(cleaned)) return { ok: false, errors: ['El monto debe ser en pesos enteros, como 150.000.'] };
+  const pesos = BigInt(cleaned.replace(/\./g, ''));
+  if (pesos === 0n) return { ok: false, errors: ['El monto debe ser mayor que cero.'] };
+  if (pesos > MAX_PESOS) return { ok: false, errors: [`El monto no puede pasar de ${formatPesos(MAX_PESOS * CENTS_PER_PESO)}.`] };
+  return { ok: true, cents: pesos * CENTS_PER_PESO };
+}
+
+/** Groups the digits of whole pesos in threes with dots: 1234567 → 1.234.567. */
+function group(digits: string): string {
+  return digits.replace(/\B(?=(\d{3})+(?!\d))/g, '.');
+}
+
+/** Pesos as the books show them: $ 1.234.567, with ,50 only when there are centavos. */
+export function formatPesos(cents: Cents): string {
+  const sign = cents < 0n ? '-' : '';
+  const absolute = cents < 0n ? -cents : cents;
+  const pesos = group((absolute / CENTS_PER_PESO).toString());
+  const rest = absolute % CENTS_PER_PESO;
+  return `${sign}$ ${pesos}${rest === 0n ? '' : `,${rest.toString().padStart(2, '0')}`}`;
+}
+
+/** Regroups an amount while the treasurer types it, keeping only the digits. */
+export function groupPesos(text: string): string {
+  const digits = text.replace(/\D/g, '').replace(/^0+/, '');
+  return group(digits);
+}
+
+/** Centavos of a Decimal(14,2) written as text ("1234567.00"). */
+export function centsFromDecimal(text: string): Cents {
+  const negative = text.startsWith('-');
+  const [pesos, fraction = ''] = (negative ? text.slice(1) : text).split('.');
+  const cents = BigInt(pesos) * CENTS_PER_PESO + BigInt(fraction.padEnd(2, '0').slice(0, 2));
+  return negative ? -cents : cents;
+}
+
+/** A Decimal(14,2) as text, for the database. */
+export function decimalFromCents(cents: Cents): string {
+  const sign = cents < 0n ? '-' : '';
+  const absolute = cents < 0n ? -cents : cents;
+  return `${sign}${absolute / CENTS_PER_PESO}.${(absolute % CENTS_PER_PESO).toString().padStart(2, '0')}`;
+}

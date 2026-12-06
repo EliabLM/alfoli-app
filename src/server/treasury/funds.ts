@@ -23,7 +23,7 @@ function fundSnapshot({ name, kind, active, restricted }: Fund) {
   return { name, kind, active, restricted };
 }
 
-async function loadFunds(tx: Tx): Promise<Fund[]> {
+export async function loadFunds(tx: Tx): Promise<Fund[]> {
   const funds = await tx.fund.findMany({ select: FUND_FIELDS });
   return funds.sort((a, b) => a.name.localeCompare(b.name, 'es'));
 }
@@ -82,16 +82,14 @@ export function setFundRestricted(db: Db, userId: string, fundId: string, restri
 }
 
 /**
- * Entries that use a fund. There is no ledger yet: the entries ticket replaces
- * this with a count, and its foreign key to funds (ON DELETE RESTRICT) backs
- * the rule in the database.
+ * Deletes a fund no entry uses; one with entries is only deactivated (story
+ * 18). The foreign key of the entries (ON DELETE RESTRICT) backs the rule in
+ * the database.
  */
-const ENTRIES_OF_ANY_FUND = 0;
-
-/** Deletes a fund no entry uses; one with entries is only deactivated (story 18). */
 export function deleteFund(db: Db, userId: string, fundId: string): Promise<void> {
   return asTreasurer(db, userId, async ({ tx, log }) => {
-    const { fund } = orThrow(planFundDeletion(await loadFunds(tx), fundId, { entryCount: ENTRIES_OF_ANY_FUND }));
+    const entryCount = await tx.entry.count({ where: { fundId } });
+    const { fund } = orThrow(planFundDeletion(await loadFunds(tx), fundId, { entryCount }));
     await tx.fund.delete({ where: { id: fund.id } });
     await log({ action: 'fund.deleted', entity: 'Fund', entityId: fund.id, before: fundSnapshot(fund) });
   });
