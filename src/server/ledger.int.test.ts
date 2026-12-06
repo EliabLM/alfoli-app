@@ -74,7 +74,7 @@ describe('recordIncome', () => {
       { concept: 'Grande', amount: '999999999999.00' },
       { concept: 'Pequeña', amount: '1234567.00' },
     ]);
-    expect((await getLedger(db, a.treasurerId)).total).toBe(100_000_001_234_566_700n);
+    expect((await getLedger(db, a.treasurerId)).total).toBe(100_000_123_456_600n);
   });
 
   it('records the income in the audit log, in the same transaction', async () => {
