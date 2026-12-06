@@ -19,6 +19,19 @@ describe('the role the app connects with', () => {
 
     expect(rows).toEqual([{ owned: 0, rolsuper: false, rolbypassrls: false }]);
   });
+
+  it('cannot read or change the migration history', async () => {
+    const { rows } = await appPool.query<{ privileges: string[] }>(`
+      SELECT array_remove(ARRAY[
+        CASE WHEN has_table_privilege('_prisma_migrations', 'SELECT') THEN 'SELECT' END,
+        CASE WHEN has_table_privilege('_prisma_migrations', 'INSERT') THEN 'INSERT' END,
+        CASE WHEN has_table_privilege('_prisma_migrations', 'UPDATE') THEN 'UPDATE' END,
+        CASE WHEN has_table_privilege('_prisma_migrations', 'DELETE') THEN 'DELETE' END,
+        CASE WHEN has_table_privilege('_prisma_migrations', 'TRUNCATE') THEN 'TRUNCATE' END
+      ], NULL) AS privileges`);
+
+    expect(rows).toEqual([{ privileges: [] }]);
+  });
 });
 
 describe('every church table', () => {
