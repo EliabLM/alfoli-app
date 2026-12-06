@@ -1,5 +1,14 @@
 import { randomUUID } from 'node:crypto';
-import { planNewFund, type Fund, type Rejection } from '@/domain/funds';
+import {
+  planFundActive,
+  planFundDeletion,
+  planFundRename,
+  planFundRestricted,
+  planNewFund,
+  type Fund,
+  type FundChangeResult,
+  type Rejection,
+} from '@/domain/funds';
 import type { MembershipRole } from '@/generated/prisma/client';
 import { writeAuditLog, type AuditEntry } from './audit';
 import type { Db } from './db';
@@ -96,5 +105,58 @@ export function createFund(db: Db, userId: string, input: { name: string; restri
     const fund = await tx.fund.create({ data: { id: randomUUID(), churchId, ...planned }, select: FUND_FIELDS });
     await log({ action: 'fund.created', entity: 'Fund', entityId: fund.id, after: fundSnapshot(fund) });
     return fund;
+  });
+}
+
+/** Saves a planned change to a fund and logs it; a change that changes nothing saves and logs nothing. */
+async function saveFundChange(
+  { tx, log }: WriteContext,
+  result: FundChangeResult,
+  action: (before: Fund, after: Fund) => string,
+): Promise<Fund> {
+  const { before, after } = orThrow(result);
+  const [was, is] = [fundSnapshot(before), fundSnapshot(after)];
+  if (JSON.stringify(was) === JSON.stringify(is)) return before;
+  const { id, ...data } = after;
+  const fund = await tx.fund.update({ where: { id }, data, select: FUND_FIELDS });
+  await log({ action: action(before, after), entity: 'Fund', entityId: id, before: was, after: is });
+  return fund;
+}
+
+export function renameFund(db: Db, userId: string, fundId: string, name: string): Promise<Fund> {
+  return asTreasurer(db, userId, async (context) =>
+    saveFundChange(context, planFundRename(await loadFunds(context.tx), fundId, name), () => 'fund.renamed'),
+  );
+}
+
+export function setFundActive(db: Db, userId: string, fundId: string, active: boolean): Promise<Fund> {
+  return asTreasurer(db, userId, async (context) =>
+    saveFundChange(context, planFundActive(await loadFunds(context.tx), fundId, active), (_, after) =>
+      after.active ? 'fund.activated' : 'fund.deactivated',
+    ),
+  );
+}
+
+export function setFundRestricted(db: Db, userId: string, fundId: string, restricted: boolean): Promise<Fund> {
+  return asTreasurer(db, userId, async (context) =>
+    saveFundChange(context, planFundRestricted(await loadFunds(context.tx), fundId, restricted), (_, after) =>
+      after.restricted ? 'fund.restricted' : 'fund.unrestricted',
+    ),
+  );
+}
+
+/**
+ * Entries that use a fund. There is no ledger yet: the entries ticket replaces
+ * this with a count, and its foreign key to funds (ON DELETE RESTRICT) backs
+ * the rule in the database.
+ */
+const ENTRIES_OF_ANY_FUND = 0;
+
+/** Deletes a fund no entry uses; one with entries is only deactivated (story 18). */
+export function deleteFund(db: Db, userId: string, fundId: string): Promise<void> {
+  return asTreasurer(db, userId, async ({ tx, log }) => {
+    const { fund } = orThrow(planFundDeletion(await loadFunds(tx), fundId, { entryCount: ENTRIES_OF_ANY_FUND }));
+    await tx.fund.delete({ where: { id: fund.id } });
+    await log({ action: 'fund.deleted', entity: 'Fund', entityId: fund.id, before: fundSnapshot(fund) });
   });
 }
