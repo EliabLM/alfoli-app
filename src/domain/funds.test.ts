@@ -1,5 +1,12 @@
 import { describe, expect, it } from 'vitest';
-import { planFundRename, planNewFund, type Fund } from './funds';
+import {
+  planFundActive,
+  planFundDeletion,
+  planFundRename,
+  planFundRestricted,
+  planNewFund,
+  type Fund,
+} from './funds';
 
 const titheOfTithes: Fund = {
   id: 'f-1',
@@ -78,5 +85,59 @@ describe('planFundRename', () => {
 
   it('rejects a fund that does not exist in the church', () => {
     expect(planFundRename(funds, 'otro', 'Nuevo')).toEqual({ ok: false, errors: ['El fondo no existe.'] });
+  });
+});
+
+describe('planFundActive', () => {
+  it('deactivates a fund and activates it again', () => {
+    expect(planFundActive(funds, protemplo.id, false)).toEqual({
+      ok: true,
+      before: protemplo,
+      after: { ...protemplo, active: false },
+    });
+    const inactive = { ...protemplo, active: false };
+    expect(planFundActive([inactive], inactive.id, true)).toMatchObject({ ok: true, after: { active: true } });
+  });
+
+  it('does not deactivate the Diezmo de diezmos: every reconciliation moves money into it', () => {
+    expect(planFundActive(funds, titheOfTithes.id, false)).toEqual({
+      ok: false,
+      errors: ['El fondo Diezmo de diezmos no se puede desactivar.'],
+    });
+  });
+});
+
+describe('planFundRestricted', () => {
+  it('marks and unmarks a fund as restricted', () => {
+    expect(planFundRestricted(funds, titheOfTithes.id, true)).toEqual({
+      ok: true,
+      before: titheOfTithes,
+      after: { ...titheOfTithes, restricted: true },
+    });
+    expect(planFundRestricted(funds, protemplo.id, false)).toMatchObject({ ok: true, after: { restricted: false } });
+  });
+
+  it('rejects a fund that does not exist in the church', () => {
+    expect(planFundRestricted(funds, 'otro', true)).toEqual({ ok: false, errors: ['El fondo no existe.'] });
+  });
+});
+
+describe('planFundDeletion', () => {
+  it('deletes a fund that no entry uses', () => {
+    expect(planFundDeletion(funds, protemplo.id, { entryCount: 0 })).toEqual({ ok: true, fund: protemplo });
+  });
+
+  it('does not delete a fund with entries, so the ledger keeps no gaps: it can be deactivated', () => {
+    expect(planFundDeletion(funds, protemplo.id, { entryCount: 3 })).toEqual({
+      ok: false,
+      errors: ['El fondo «Protemplo» tiene movimientos: no se puede borrar, solo desactivar.'],
+    });
+  });
+
+  it('never deletes the Diezmo de diezmos', () => {
+    expect(planFundDeletion(funds, titheOfTithes.id, { entryCount: 0 })).toEqual({
+      ok: false,
+      errors: ['El fondo Diezmo de diezmos no se puede borrar.'],
+    });
   });
 });
