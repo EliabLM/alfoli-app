@@ -119,7 +119,7 @@ describe('recordIncome', () => {
   });
 
   it('rejects an invalid income without saving it or logging it', async () => {
-    const attempt = recordIncome(db, a.treasurerId, offering(offerings.id, { amount: '150,5', concept: '' }));
+    const attempt = recordIncome(db, a.treasurerId, offering(building.id, { amount: '150,5', concept: '' }));
 
     await expect(attempt).rejects.toMatchObject({
       errors: ['Falta el concepto.', 'El monto debe ser en pesos enteros, como 150.000.'],
