@@ -1,0 +1,56 @@
+import { describe, expect, it } from 'vitest';
+import { planNewChurch } from './church';
+
+const validInput = {
+  churchName: '  Iglesia Monte de Prueba ',
+  treasurer: { name: ' Ana Prueba ', email: ' Tesoreria@Ejemplo.TEST ', password: 'clave-segura-123' },
+};
+
+describe('planNewChurch', () => {
+  it('plans the church, its treasurer and the initial catalogs', () => {
+    expect(planNewChurch(validInput)).toEqual({
+      ok: true,
+      plan: {
+        churchName: 'Iglesia Monte de Prueba',
+        treasurer: { name: 'Ana Prueba', email: 'tesoreria@ejemplo.test', password: 'clave-segura-123' },
+        funds: [{ name: 'Diezmo de diezmos' }],
+        ministries: [{ name: 'Administración' }],
+      },
+    });
+  });
+
+  it('rejects an empty church name, an invalid email and a short password', () => {
+    const result = planNewChurch({
+      churchName: '   ',
+      treasurer: { name: '', email: 'sin-arroba', password: 'corta' },
+    });
+
+    expect(result).toEqual({
+      ok: false,
+      errors: [
+        'Falta el nombre de la iglesia.',
+        'Falta el nombre del tesorero.',
+        'El correo del tesorero no es válido.',
+        'La clave debe tener al menos 8 caracteres.',
+      ],
+    });
+  });
+
+  it('rejects a password longer than Better Auth accepts at sign in', () => {
+    const result = planNewChurch({
+      ...validInput,
+      treasurer: { ...validInput.treasurer, password: 'x'.repeat(129) },
+    });
+
+    expect(result).toEqual({ ok: false, errors: ['La clave debe tener como máximo 128 caracteres.'] });
+  });
+
+  it('accepts a password of exactly 128 characters', () => {
+    const result = planNewChurch({
+      ...validInput,
+      treasurer: { ...validInput.treasurer, password: 'x'.repeat(128) },
+    });
+
+    expect(result.ok).toBe(true);
+  });
+});

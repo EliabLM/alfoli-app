@@ -1,2 +1,39 @@
 # alfoli-app
-Contabilidad simple para iglesias
+
+Contabilidad simple para iglesias. Antes de trabajar, lee [`AGENTS.md`](AGENTS.md) y [`GLOSSARY.md`](GLOSSARY.md).
+
+## Estructura
+
+```
+src/
+├── domain/      # reglas puras: sin Next, sin Prisma, sin BD (pruebas unitarias)
+├── server/      # servicio: Prisma, RLS por iglesia, Better Auth (pruebas de integración)
+├── app/         # páginas de Next: solo hablan con src/server
+└── lib/         # código del navegador (cliente de Better Auth)
+prisma/          # esquema y migraciones (RLS escrito a mano en cada migración)
+scripts/         # alta de iglesias y SQL de aprovisionamiento
+e2e/             # Playwright, en laptop y celular
+```
+
+## Base de datos
+
+Cada entorno tiene dos roles (ver `scripts/db/provision-roles.sql`):
+
+- `DATABASE_URL`: dueño de las tablas; aplica las migraciones.
+- `DATABASE_URL_APP`: rol con el que se conecta la app. No es dueño, así que el RLS forzado siempre lo filtra.
+
+Toda tabla de una iglesia lleva `church_id` y `FORCE ROW LEVEL SECURITY` en su migración. Cada transacción fija `app.church_id` (ver `src/server/tenancy.ts`); sin él no se ve ninguna fila. Una prueba de integración falla si una tabla nueva no cumple.
+
+## Comandos
+
+Copia `.env.example` a `.env` y pon tus valores; los comandos de Prisma y los scripts leen el entorno, así que cárgalo antes (`set -a; . ./.env; set +a`).
+
+| Comando | Qué hace |
+| --- | --- |
+| `pnpm dev` | App en desarrollo |
+| `pnpm lint` | ESLint y tipos |
+| `pnpm test` | Pruebas unitarias |
+| `pnpm db:migrate` | Aplica las migraciones |
+| `pnpm test:integration` | Migraciones y pruebas contra PostgreSQL 17 real (vacía la base) |
+| `pnpm build && pnpm test:e2e` | E2E con Playwright (vacía la base) |
+| `pnpm church:create --iglesia "<nombre>" --nombre "<tesorero>" --correo <correo>` | Da de alta una iglesia y su tesorero; pide la clave sin mostrarla |

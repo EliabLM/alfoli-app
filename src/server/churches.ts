@@ -1,0 +1,72 @@
+import { randomUUID } from 'node:crypto';
+import { hashPassword } from 'better-auth/crypto';
+import { planNewChurch, type NewChurchInput } from '@/domain/church';
+import type { Db } from './db';
+import { asUser, enterChurch } from './tenancy';
+
+export class NewChurchError extends Error {
+  constructor(readonly errors: string[]) {
+    super(errors.join(' '));
+    this.name = 'NewChurchError';
+  }
+}
+
+/**
+ * Registers a church with its treasurer and initial catalogs, all in one
+ * transaction (spec #1, story 1). The treasurer signs in with Better Auth's
+ * email and password, so the account is stored the way Better Auth reads it.
+ */
+export async function createChurch(db: Db, input: NewChurchInput): Promise<{ churchId: string; userId: string }> {
+  const result = planNewChurch(input);
+  if (!result.ok) throw new NewChurchError(result.errors);
+  const { plan } = result;
+
+  const churchId = randomUUID();
+  const userId = randomUUID();
+  const passwordHash = await hashPassword(plan.treasurer.password);
+
+  await db.$transaction(async (tx) => {
+    const existing = await tx.user.findUnique({ where: { email: plan.treasurer.email }, select: { id: true } });
+    if (existing) throw new NewChurchError([`Ya existe un usuario con el correo ${plan.treasurer.email}.`]);
+
+    await tx.user.create({
+      data: {
+        id: userId,
+        name: plan.treasurer.name,
+        email: plan.treasurer.email,
+        accounts: { create: { id: randomUUID(), accountId: userId, providerId: 'credential', password: passwordHash } },
+      },
+    });
+
+    await enterChurch(tx, churchId);
+    await tx.church.create({ data: { id: churchId, name: plan.churchName } });
+    await tx.membership.create({ data: { id: randomUUID(), churchId, userId, role: 'TREASURER' } });
+    await tx.fund.createMany({ data: plan.funds.map((fund) => ({ id: randomUUID(), churchId, name: fund.name })) });
+    await tx.ministry.createMany({
+      data: plan.ministries.map((ministry) => ({ id: randomUUID(), churchId, name: ministry.name })),
+    });
+  });
+
+  return { churchId, userId };
+}
+
+export type ChurchOfUser = { id: string; name: string; role: 'TREASURER' | 'PASTOR' };
+
+/** The church a signed-in user works in. v1 has one church per user. */
+export function findChurchOfUser(db: Db, userId: string): Promise<ChurchOfUser | null> {
+  return asUser(db, userId, async (tx) => {
+    const membership = await tx.membership.findFirst({
+      where: { userId },
+      orderBy: { createdAt: 'asc' },
+      select: { churchId: true, role: true },
+    });
+    if (!membership) return null;
+
+    await enterChurch(tx, membership.churchId);
+    const church = await tx.church.findUniqueOrThrow({
+      where: { id: membership.churchId },
+      select: { id: true, name: true },
+    });
+    return { ...church, role: membership.role };
+  });
+}
