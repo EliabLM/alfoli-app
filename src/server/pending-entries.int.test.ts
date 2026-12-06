@@ -13,6 +13,7 @@ import {
   listFunds,
   NotAllowedError,
   recordExpense,
+  recordFundTransfer,
   recordIncome,
 } from './treasury';
 
@@ -217,5 +218,37 @@ describe('getEntry', () => {
 
     expect(await getEntry(db, b.treasurerId, entry.id)).toBeNull();
     expect(await getEntry(db, a.treasurerId, 'no-es-un-id')).toBeNull();
+  });
+});
+
+describe('a transfer', () => {
+  const transfer = () =>
+    recordFundTransfer(db, a.treasurerId, {
+      date: '2026-12-06',
+      concept: 'A protemplo',
+      amount: '100.000',
+      fromFundId: offerings.id,
+      toFundId: building.id,
+      channel: 'CASH',
+    });
+
+  it('is deleted like any pending entry: both funds go back and the audit log keeps it', async () => {
+    await recordIncome(db, a.treasurerId, incomeInput(offerings.id));
+    const moved = await transfer();
+
+    await deleteEntry(db, a.treasurerId, moved.id);
+
+    const book = await getLedger(db, a.treasurerId);
+    expect(book.byFund.find((fund) => fund.fundId === building.id)?.balance).toBe(0n);
+    expect(book.byFund.find((fund) => fund.fundId === offerings.id)?.balance).toBe(50_000_000n);
+    expect((await entryLog(a.churchId)).at(-1)).toMatchObject({ action: 'entry.deleted', entityId: moved.id, before: { type: 'FUND_TRANSFER', toFundId: building.id } });
+  });
+
+  it('is not edited: it is deleted and recorded again', async () => {
+    const moved = await transfer();
+
+    await expect(editEntry(db, a.treasurerId, moved.id, form(offerings.id, { amount: '5.000' }))).rejects.toMatchObject({
+      errors: ['Un traslado no se edita: bórralo y regístralo de nuevo.'],
+    });
   });
 });

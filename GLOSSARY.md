@@ -46,6 +46,10 @@ _Avoid_: consignación, depósito, pago
 Cómo se movió la plata: efectivo, que lo custodian los pastores, o transferencia, que llega al Nequi del tesorero. Cada movimiento lleva uno y cada medio tiene su saldo, que se compara con la plata real en la conciliación.
 _Avoid_: forma de pago, método
 
+**Traslado entre fondos**:
+Movimiento que pasa plata de un fondo a otro por decisión de los pastores. Es un solo registro con fondo de origen y de destino; no es un ingreso ni un gasto, así que el total no cambia.
+_Avoid_: préstamo, transferencia, traslado entre medios
+
 **Traslado entre medios**:
 Movimiento que pasa plata de un medio a otro sin cambiar de fondo: un pastor consigna efectivo al Nequi, o el tesorero saca del Nequi para pagar en efectivo.
 _Avoid_: consignación, retiro, traslado entre fondos

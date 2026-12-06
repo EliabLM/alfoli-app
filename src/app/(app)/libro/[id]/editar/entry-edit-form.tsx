@@ -101,12 +101,38 @@ export function EntryEditForm({
   const fund = funds.find((candidate) => candidate.id === fundId);
   const asksMember = type === 'INCOME' && fund && incomeKind({ ...fund, active: true, restricted: false }) === 'TITHE';
   const back = () => router.push('/libro');
+  const isTransfer = type === 'FUND_TRANSFER' || type === 'CHANNEL_TRANSFER';
 
   useEffect(() => {
     if (state.done) back();
     // `back` is a fresh function each render; only a new `done` counts.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [state.done]);
+
+  if (isTransfer) {
+    // A transfer is deleted and recorded again, so the two ends always agree.
+    return (
+      <>
+        <section aria-labelledby="entry-edit-title" className="mt-6 space-y-4 rounded-xl border border-[#E2DFD6] bg-white p-4 sm:p-5">
+          <h2 id="entry-edit-title" className="text-lg font-semibold">
+            {type === 'FUND_TRANSFER' ? 'Traslado entre fondos' : 'Traslado entre medios'}
+          </h2>
+          <p className="text-sm text-[#605B52]">
+            «{initial.concept}» por $ {initial.amount}. Un traslado no se edita: si hay un error, bórralo y regístralo de nuevo.
+          </p>
+          <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-between">
+            <button type="button" onClick={() => setAsking(true)} className={`${OUTLINE} border-[#B42318] text-[#B42318] hover:bg-[#FDECEA]`}>
+              Borrar movimiento
+            </button>
+            <button type="button" onClick={back} className={OUTLINE}>
+              Volver al libro
+            </button>
+          </div>
+        </section>
+        {asking && <DeleteDialog entryId={entryId} onCancel={() => setAsking(false)} onDeleted={back} />}
+      </>
+    );
+  }
 
   return (
     <>

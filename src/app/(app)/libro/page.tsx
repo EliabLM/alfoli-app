@@ -10,6 +10,7 @@ import { getLedger, listFunds, listLineItems, listMembers, listMinistries } from
 import { AppHeader } from '../app-header';
 import { ExpenseForm } from './expense-form';
 import { IncomeForm } from './income-form';
+import { ChannelTransferForm, FundTransferForm } from './transfer-forms';
 
 export const metadata: Metadata = { title: 'Libro · Alfolí' };
 
@@ -41,8 +42,14 @@ function Balances({ id, title, items }: { id: string; title: string; items: { ke
   );
 }
 
-/** Under the concept: where the money is and, for an expense, who spent it. */
+/** Under the concept: where the money is and, for an expense, who spent it; for a transfer, where it goes. */
 function detail(row: LedgerRow): string {
+  if (row.transfer?.toFundName) {
+    return [`${row.fundName} → ${row.transfer.toFundName}`, CHANNEL_LABEL[row.channel]].join(' · ');
+  }
+  if (row.transfer?.toChannel) {
+    return [row.fundName, `${CHANNEL_LABEL[row.channel]} → ${CHANNEL_LABEL[row.transfer.toChannel]}`].join(' · ');
+  }
   return [
     row.fundName,
     CHANNEL_LABEL[row.channel],
@@ -92,6 +99,8 @@ export default async function LedgerPage() {
         </div>
 
         {canWrite && <IncomeForm funds={activeFunds} members={members} today={localDate(new Date())} />}
+        {canWrite && <FundTransferForm funds={activeFunds} today={localDate(new Date())} />}
+        {canWrite && <ChannelTransferForm funds={activeFunds} today={localDate(new Date())} />}
         {canWrite && (
           <ExpenseForm funds={activeFunds} ministries={options(ministries)} lineItems={options(lineItems)} today={localDate(new Date())} />
         )}
@@ -120,6 +129,7 @@ export default async function LedgerPage() {
                       <td className="px-2 py-2 whitespace-nowrap tabular-nums sm:px-3">{showDate(row.date)}</td>
                       <td className="px-2 py-2 break-words sm:px-3">
                         {row.concept}
+                        {row.transfer && <span className="ml-2 whitespace-nowrap font-medium tabular-nums">{formatPesos(row.amount)}</span>}
                         {row.memberName && <span className="font-medium"> · {row.memberName}</span>}
                         <span className="block text-xs text-stone-500">
                           {detail(row)}

@@ -1,7 +1,17 @@
 import { describe, expect, it } from 'vitest';
 import type { Fund } from './funds';
 import type { CatalogItem } from './catalog';
-import { entryInput, incomeKind, ledger, planEdit, planExpense, planIncome, type Entry } from './ledger';
+import {
+  entryInput,
+  incomeKind,
+  ledger,
+  planChannelTransfer,
+  planEdit,
+  planExpense,
+  planFundTransfer,
+  planIncome,
+  type Entry,
+} from './ledger';
 import type { Member } from './members';
 
 const fund = (id: string, name: string, extra: Partial<Fund> = {}): Fund => ({
@@ -38,6 +48,8 @@ describe('planIncome', () => {
         amount: 15_000_000n,
         fundId: 'f-of',
         channel: 'CASH',
+        toFundId: null,
+        toChannel: null,
         memberId: null,
         ministryId: null,
         lineItemId: null,
@@ -119,6 +131,8 @@ const income = (date: string, amount: bigint, fundId: string, channel: Entry['ch
   amount,
   fundId,
   channel,
+  toFundId: null,
+  toChannel: null,
   memberId,
   ministryId: null,
   lineItemId: null,
@@ -189,6 +203,9 @@ describe('ledger', () => {
     expect(ledger(funds, [late, first, forgotten]).rows).toEqual([
       {
         id: forgotten.id,
+        type: 'INCOME',
+        transfer: null,
+        amount: 15_000_000n,
         date: '2026-11-29',
         concept: 'Ofrenda olvidada',
         fundName: 'Ofrendas',
@@ -204,6 +221,9 @@ describe('ledger', () => {
       },
       {
         id: late.id,
+        type: 'INCOME',
+        transfer: null,
+        amount: 8_000_000n,
         date: '2026-12-07',
         concept: 'Transferencia ofrenda',
         fundName: 'Ofrendas',
@@ -219,6 +239,9 @@ describe('ledger', () => {
       },
       {
         id: first.id,
+        type: 'INCOME',
+        transfer: null,
+        amount: 1_000_000n,
         date: '2026-12-07',
         concept: 'Ofrenda protemplo',
         fundName: 'Protemplo',
@@ -277,6 +300,8 @@ describe('planExpense', () => {
         amount: 12_000_000n,
         fundId: 'f-of',
         channel: 'CASH',
+        toFundId: null,
+        toChannel: null,
         memberId: null,
         ministryId: 'm-adm',
         lineItemId: 'r-aseo',
@@ -435,6 +460,8 @@ describe('the rule of tithe and offering (story 23 and 24)', () => {
         amount: 15_000_000n,
         fundId: 'f-di',
         channel: 'CASH',
+        toFundId: null,
+        toChannel: null,
         memberId: 'm-1',
         ministryId: null,
         lineItemId: null,
@@ -516,6 +543,200 @@ describe('the ledger with members', () => {
   });
 });
 
+const validFundTransfer = {
+  date: '2026-12-09',
+  concept: 'Traslado a protemplo',
+  amount: '100.000',
+  fromFundId: 'f-of',
+  toFundId: 'f-pt',
+  channel: 'CASH',
+};
+
+describe('planFundTransfer', () => {
+  it('plans one entry with the fund of origin and the fund of destination', () => {
+    expect(planFundTransfer(funds, { ...validFundTransfer, concept: '  Traslado   a protemplo ' })).toEqual({
+      ok: true,
+      entry: {
+        type: 'FUND_TRANSFER',
+        date: '2026-12-09',
+        concept: 'Traslado a protemplo',
+        amount: 10_000_000n,
+        fundId: 'f-of',
+        toFundId: 'f-pt',
+        channel: 'CASH',
+        toChannel: null,
+        memberId: null,
+        ministryId: null,
+        lineItemId: null,
+        relatedParty: false,
+      },
+    });
+  });
+
+  it('rejects a transfer from a fund to itself', () => {
+    expect(planFundTransfer(funds, { ...validFundTransfer, toFundId: 'f-of' })).toEqual({
+      ok: false,
+      errors: ['El fondo de origen y el de destino deben ser distintos.'],
+    });
+  });
+
+  it('rejects a missing, unknown or inactive fund on either side', () => {
+    expect(planFundTransfer(funds, { ...validFundTransfer, fromFundId: '', toFundId: '' })).toEqual({
+      ok: false,
+      errors: ['Elige el fondo de origen.', 'Elige el fondo de destino.'],
+    });
+    expect(planFundTransfer(funds, { ...validFundTransfer, fromFundId: 'f-otra-iglesia' })).toEqual({
+      ok: false,
+      errors: ['El fondo de origen no existe.'],
+    });
+    expect(planFundTransfer(funds, { ...validFundTransfer, toFundId: 'f-cl' })).toEqual({
+      ok: false,
+      errors: ['El fondo «Fondo viejo» está inactivo: actívalo o elige otro.'],
+    });
+  });
+
+  it('applies the rules every movement shares and reports every problem at once', () => {
+    expect(planFundTransfer(funds, { date: '2026-02-30', concept: '', amount: '12,5', fromFundId: 'f-of', toFundId: 'f-pt', channel: '' })).toEqual({
+      ok: false,
+      errors: ['La fecha no es válida.', 'Falta el concepto.', 'El monto debe ser en pesos enteros, como 150.000.', 'Elige el medio: efectivo o transferencia.'],
+    });
+  });
+
+  it('does not refuse a transfer that leaves the fund below zero: warnings never block', () => {
+    expect(planFundTransfer(funds, { ...validFundTransfer, amount: '999.999.999' })).toMatchObject({ ok: true });
+  });
+});
+
+const validChannelTransfer = {
+  date: '2026-12-09',
+  concept: 'Consignación del efectivo',
+  amount: '300.000',
+  fundId: 'f-of',
+  fromChannel: 'CASH',
+  toChannel: 'TRANSFER',
+};
+
+describe('planChannelTransfer', () => {
+  it('plans one entry with the channel of origin and the channel of destination, in one fund', () => {
+    expect(planChannelTransfer(funds, validChannelTransfer)).toEqual({
+      ok: true,
+      entry: {
+        type: 'CHANNEL_TRANSFER',
+        date: '2026-12-09',
+        concept: 'Consignación del efectivo',
+        amount: 30_000_000n,
+        fundId: 'f-of',
+        toFundId: null,
+        channel: 'CASH',
+        toChannel: 'TRANSFER',
+        memberId: null,
+        ministryId: null,
+        lineItemId: null,
+        relatedParty: false,
+      },
+    });
+  });
+
+  it('rejects a transfer from a channel to itself', () => {
+    expect(planChannelTransfer(funds, { ...validChannelTransfer, toChannel: 'CASH' })).toEqual({
+      ok: false,
+      errors: ['El medio de origen y el de destino deben ser distintos.'],
+    });
+  });
+
+  it('rejects a missing or unknown channel and a missing, unknown or inactive fund', () => {
+    expect(planChannelTransfer(funds, { ...validChannelTransfer, fromChannel: '', toChannel: 'CHEQUE' })).toEqual({
+      ok: false,
+      errors: ['Elige el medio de origen.', 'El medio de destino no existe.'],
+    });
+    expect(planChannelTransfer(funds, { ...validChannelTransfer, fundId: '' })).toEqual({ ok: false, errors: ['Elige el fondo.'] });
+    expect(planChannelTransfer(funds, { ...validChannelTransfer, fundId: 'f-cl' })).toEqual({
+      ok: false,
+      errors: ['El fondo «Fondo viejo» está inactivo: actívalo o elige otro.'],
+    });
+  });
+});
+
+const fundTransfer = (date: string, amount: bigint, fundId: string, toFundId: string, channel: Entry['channel'] = 'CASH'): Entry => ({
+  ...income(date, amount, fundId, channel, 'Traslado entre fondos'),
+  type: 'FUND_TRANSFER',
+  toFundId,
+});
+
+const channelTransfer = (date: string, amount: bigint, fundId: string, channel: Entry['channel'], toChannel: Entry['channel']): Entry => ({
+  ...income(date, amount, fundId, channel, 'Traslado entre medios'),
+  type: 'CHANNEL_TRANSFER',
+  toChannel,
+});
+
+describe('ledger with transfers', () => {
+  const base = [income('2026-12-06', 50_000_000n, 'f-of', 'CASH'), income('2026-12-06', 10_000_000n, 'f-pt', 'TRANSFER')];
+
+  it('moves money between two funds: their balances change and the total and the channels do not', () => {
+    const before = ledger(funds, base);
+    const after = ledger(funds, [...base, fundTransfer('2026-12-09', 12_000_050n, 'f-of', 'f-pt', 'CASH')]);
+
+    expect(after.byFund).toContainEqual({ fundId: 'f-of', name: 'Ofrendas', balance: 37_999_950n });
+    expect(after.byFund).toContainEqual({ fundId: 'f-pt', name: 'Protemplo', balance: 22_000_050n });
+    expect(after.total).toBe(before.total);
+    expect(after.byChannel).toEqual(before.byChannel);
+  });
+
+  it('moves money between two channels: their balances change and the fund and the total do not', () => {
+    const before = ledger(funds, base);
+    const after = ledger(funds, [...base, channelTransfer('2026-12-09', 30_000_000n, 'f-of', 'CASH', 'TRANSFER')]);
+
+    expect(after.byChannel).toEqual([
+      { channel: 'CASH', balance: 20_000_000n },
+      { channel: 'TRANSFER', balance: 40_000_000n },
+    ]);
+    expect(after.byFund).toEqual(before.byFund);
+    expect(after.total).toBe(before.total);
+  });
+
+  it('shows a transfer as one row with no income or expense and the origin and destination', () => {
+    const { rows } = ledger(funds, [...base, fundTransfer('2026-12-09', 12_000_000n, 'f-of', 'f-pt'), channelTransfer('2026-12-10', 1_000_000n, 'f-pt', 'TRANSFER', 'CASH')]);
+
+    expect(rows).toHaveLength(4);
+    expect(rows[2]).toMatchObject({
+      type: 'FUND_TRANSFER',
+      amount: 12_000_000n,
+      income: null,
+      expense: null,
+      balance: 60_000_000n,
+      fundName: 'Ofrendas',
+      transfer: { toFundName: 'Protemplo', toChannel: null },
+    });
+    expect(rows[3]).toMatchObject({
+      type: 'CHANNEL_TRANSFER',
+      amount: 1_000_000n,
+      income: null,
+      expense: null,
+      channel: 'TRANSFER',
+      transfer: { toFundName: null, toChannel: 'CASH' },
+    });
+    expect(rows[0].transfer).toBeNull();
+    // The amount is on the row, positive, without being counted as income or expense.
+    expect(rows[0]).toMatchObject({ amount: 50_000_000n, income: 50_000_000n });
+  });
+
+  it('lets a fund or a channel go below zero: balances never block', () => {
+    const { byFund, byChannel } = ledger(funds, [fundTransfer('2026-12-09', 5_000_000n, 'f-of', 'f-pt', 'CASH')]);
+
+    expect(byFund).toContainEqual({ fundId: 'f-of', name: 'Ofrendas', balance: -5_000_000n });
+    expect(byChannel).toEqual([
+      { channel: 'CASH', balance: 0n },
+      { channel: 'TRANSFER', balance: 0n },
+    ]);
+  });
+
+  it('keeps an inactive fund that holds money after a transfer into it', () => {
+    const { byFund } = ledger(funds, [fundTransfer('2026-12-09', 5_000_000n, 'f-of', 'f-cl')]);
+
+    expect(byFund).toContainEqual({ fundId: 'f-cl', name: 'Fondo viejo', balance: 5_000_000n });
+  });
+});
+
 describe('editing a pending entry (story 35)', () => {
   const catalogs = {
     funds,
@@ -526,7 +747,7 @@ describe('editing a pending entry (story 35)', () => {
   const recordedAt = new Date('2026-12-06T15:00:00Z');
   const income: Entry = {
     id: 'e-1', type: 'INCOME', date: '2026-12-06', concept: 'Ofrenda culto dominical', amount: 15_000_000n,
-    fundId: 'f-of', channel: 'CASH', memberId: null, ministryId: null, lineItemId: null, relatedParty: false, recordedAt,
+    fundId: 'f-of', channel: 'CASH', toFundId: null, toChannel: null, memberId: null, ministryId: null, lineItemId: null, relatedParty: false, recordedAt,
   };
   const expense: Entry = {
     ...income, id: 'e-2', type: 'EXPENSE', concept: 'Resmas', amount: 4_500_000n, fundId: 'f-pt',
@@ -548,7 +769,7 @@ describe('editing a pending entry (story 35)', () => {
       ok: true,
       entry: {
         type: 'INCOME', date: '2026-12-06', concept: 'Ofrenda corregida', amount: 20_000_000n, fundId: 'f-of',
-        channel: 'TRANSFER', memberId: null, ministryId: null, lineItemId: null, relatedParty: false,
+        channel: 'TRANSFER', toFundId: null, toChannel: null, memberId: null, ministryId: null, lineItemId: null, relatedParty: false,
       },
     });
   });
@@ -580,5 +801,13 @@ describe('editing a pending entry (story 35)', () => {
     // Choosing it anew is still refused.
     expect(planEdit(catalogs, expense, { ...entryInput(expense), ministryId: 'mi-2' })).toMatchObject({ ok: false });
     expect(planEdit(catalogs, tithe, { ...entryInput(tithe), memberId: 'm-2' })).toMatchObject({ ok: false });
+  });
+
+  it('does not edit a transfer: it is deleted and recorded again', () => {
+    const transfer: Entry = { ...income, id: 'e-4', type: 'FUND_TRANSFER', toFundId: 'f-pt' };
+    expect(planEdit(catalogs, transfer, entryInput(transfer))).toEqual({
+      ok: false,
+      errors: ['Un traslado no se edita: bórralo y regístralo de nuevo.'],
+    });
   });
 });
