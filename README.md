@@ -24,6 +24,8 @@ Cada entorno tiene dos roles (ver `scripts/db/provision-roles.sql`):
 
 Toda tabla de una iglesia lleva `church_id` y `FORCE ROW LEVEL SECURITY` en su migración. Cada transacción fija `app.church_id` (ver `src/server/tenancy.ts`); sin él no se ve ninguna fila. Una prueba de integración falla si una tabla nueva no cumple.
 
+La bitácora (`audit_logs`) es solo de agregar: su migración le quita al rol de la app `UPDATE`, `DELETE` y `TRUNCATE`. Las escrituras pasan por el servicio de tesorería (`src/server/treasury.ts`), que resuelve la iglesia desde la membresía del usuario, comprueba que sea tesorero y escribe la bitácora en la misma transacción que el cambio.
+
 ## Comandos
 
 Copia `.env.example` a `.env` y pon tus valores; los comandos de Prisma y los scripts leen el entorno, así que cárgalo antes (`set -a; . ./.env; set +a`).
