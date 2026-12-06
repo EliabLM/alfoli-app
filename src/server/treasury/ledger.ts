@@ -114,6 +114,15 @@ export function getLedger(db: Db, userId: string): Promise<Ledger> {
   );
 }
 
+/** One entry of the user's church (null if there is none), to fill the edit form. */
+export function getEntry(db: Db, userId: string, entryId: string): Promise<Entry | null> {
+  return inChurchOf(db, userId, async ({ tx }) => {
+    if (!UUID.test(entryId)) return null;
+    const row = await tx.entry.findUnique({ where: { id: entryId }, select: ENTRY_FIELDS });
+    return row ? toEntry(row) : null;
+  });
+}
+
 /** Records an income (story 22): pending until a reconciliation takes it. */
 export function recordIncome(db: Db, userId: string, input: IncomeInput): Promise<Entry> {
   return asTreasurer(db, userId, async (context) => {
