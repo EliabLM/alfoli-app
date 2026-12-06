@@ -1,7 +1,7 @@
 import { betterAuth } from 'better-auth';
 import { prismaAdapter } from 'better-auth/adapters/prisma';
 import { nextCookies } from 'better-auth/next-js';
-import { MIN_PASSWORD_LENGTH } from '@/domain/church';
+import { MAX_PASSWORD_LENGTH, MIN_PASSWORD_LENGTH } from '@/domain/church';
 import { getDb } from './db';
 
 /**
@@ -19,7 +19,12 @@ function signInMaxAttempts(): number {
 
 export const auth = betterAuth({
   database: prismaAdapter(getDb(), { provider: 'postgresql' }),
-  emailAndPassword: { enabled: true, disableSignUp: true, minPasswordLength: MIN_PASSWORD_LENGTH },
+  emailAndPassword: {
+    enabled: true,
+    disableSignUp: true,
+    minPasswordLength: MIN_PASSWORD_LENGTH,
+    maxPasswordLength: MAX_PASSWORD_LENGTH,
+  },
   rateLimit: { customRules: { '/sign-in/email': { window: 60, max: signInMaxAttempts() } } },
   telemetry: { enabled: false },
   plugins: [nextCookies()],

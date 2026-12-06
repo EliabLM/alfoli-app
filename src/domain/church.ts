@@ -17,8 +17,9 @@ export type NewChurchPlan = {
 
 export type PlanResult = { ok: true; plan: NewChurchPlan } | { ok: false; errors: string[] };
 
-/** Same minimum Better Auth enforces on sign in. */
+/** Same limits Better Auth enforces on sign in (src/server/auth.ts). */
 export const MIN_PASSWORD_LENGTH = 8;
+export const MAX_PASSWORD_LENGTH = 128;
 
 /** Catalogs every church starts with (spec #1, stories 12 and 13). */
 const INITIAL_FUNDS = [{ name: 'Diezmo de diezmos' }];
@@ -38,6 +39,9 @@ export function planNewChurch(input: NewChurchInput): PlanResult {
   if (!EMAIL_PATTERN.test(email)) errors.push('El correo del tesorero no es válido.');
   if (password.length < MIN_PASSWORD_LENGTH) {
     errors.push(`La clave debe tener al menos ${MIN_PASSWORD_LENGTH} caracteres.`);
+  }
+  if (password.length > MAX_PASSWORD_LENGTH) {
+    errors.push(`La clave debe tener como máximo ${MAX_PASSWORD_LENGTH} caracteres.`);
   }
   if (errors.length > 0) return { ok: false, errors };
 
