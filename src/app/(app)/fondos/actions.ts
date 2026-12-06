@@ -1,7 +1,7 @@
 'use server';
 
 import { revalidatePath } from 'next/cache';
-import { getCurrentUser } from '@/server/current';
+import { requireAppAccess } from '@/server/current';
 import { getDb } from '@/server/db';
 import { createFund, deleteFund, renameFund, setFundActive, setFundRestricted, TreasuryError } from '@/server/treasury';
 
@@ -9,8 +9,9 @@ import { createFund, deleteFund, renameFund, setFundActive, setFundRestricted, T
 export type FormState = { error: string | null; done: number };
 
 async function run(operation: (userId: string) => Promise<unknown>): Promise<FormState> {
-  const user = await getCurrentUser();
-  if (!user) return { error: 'Tu sesión terminó. Vuelve a entrar.', done: 0 };
+  // A server action is not covered by the (app) layout: it checks the session
+  // and the privacy notice itself (spec #1, story 6).
+  const { user } = await requireAppAccess();
   try {
     await operation(user.id);
   } catch (error) {

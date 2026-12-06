@@ -3,12 +3,14 @@ import { prismaAdapter } from 'better-auth/adapters/prisma';
 import { nextCookies } from 'better-auth/next-js';
 import { MAX_PASSWORD_LENGTH, MIN_PASSWORD_LENGTH } from '@/domain/church';
 import { getDb } from './db';
+import { parseTrustedProxies } from './trusted-proxies';
 
 /**
  * Better Auth with email and password. There is no open sign up: users are
  * created by the onboarding script (scripts/create-church.ts).
  * Env: BETTER_AUTH_SECRET, BETTER_AUTH_URL and, only for E2E runs,
- * AUTH_SIGN_IN_MAX_ATTEMPTS (sign ins per minute and IP; default 5).
+ * AUTH_SIGN_IN_MAX_ATTEMPTS (sign ins per minute and IP; default 5), and
+ * AUTH_TRUSTED_PROXIES (see trusted-proxies.ts).
  */
 const DEFAULT_SIGN_IN_MAX_ATTEMPTS = 5;
 
@@ -26,6 +28,7 @@ export const auth = betterAuth({
     maxPasswordLength: MAX_PASSWORD_LENGTH,
   },
   rateLimit: { customRules: { '/sign-in/email': { window: 60, max: signInMaxAttempts() } } },
+  advanced: { ipAddress: { trustedProxies: parseTrustedProxies(process.env.AUTH_TRUSTED_PROXIES) } },
   telemetry: { enabled: false },
   plugins: [nextCookies()],
 });

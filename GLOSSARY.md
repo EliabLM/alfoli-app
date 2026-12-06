@@ -79,3 +79,7 @@ _Avoid_: abierto, borrador
 **Anulación**:
 Movimiento inverso, con motivo, que deja sin efecto otro movimiento ya conciliado. El original no se borra ni se edita.
 _Avoid_: borrado, reverso, corrección
+
+**Aviso de privacidad**:
+Texto que el tesorero debe aceptar al primer ingreso: la iglesia es la responsable de los datos de sus miembros. Su aceptación queda registrada con fecha y versión del texto. No es un **Aviso** del libro (advertencia de fondos o de diferencias).
+_Avoid_: términos y condiciones, política de datos

@@ -22,6 +22,7 @@ Antes de trabajar, lee `GLOSSARY.md`, los ADR de `docs/adr/` y `docs/agents/` (i
   - **UI:** páginas de Next que solo hablan con el servicio. Sin lógica de dinero.
 - **Libro:** un movimiento pendiente se edita y se borra. Uno conciliado solo se anula, con motivo, y la anulación nace pendiente. Una conciliación cerrada no se reabre (ADR 0002). Los saldos se calculan, no se guardan. Las diferencias y los avisos de fondos nunca bloquean.
 - **Bitácora:** append-only. El rol de la app no tiene `UPDATE` ni `DELETE` sobre ella.
+- **Aviso de privacidad:** toda página nueva va dentro de `src/app/(app)/`, cuyo `layout.tsx` exige el aviso aceptado; toda server action que escriba comprueba también el aviso, porque el layout no la protege.
 - **Pastores:** solo leen, con detalle.
 - **Datos:** el repo es público. Nada de nombres de miembros, montos ni datos reales de la iglesia piloto en código, pruebas, issues o PR. Los datos de prueba son inventados.
 - **TDD estricto** (skill `tdd`): commit `test` en RED antes del `feat`/`fix`, con la evidencia RED → GREEN en el PR.
@@ -63,5 +64,6 @@ Antes de trabajar, lee `GLOSSARY.md`, los ADR de `docs/adr/` y `docs/agents/` (i
 | Anulación | `Reversal` |
 | Aviso | `Warning` |
 | Bitácora | `AuditLog` |
+| Aviso de privacidad | `PrivacyNotice` |
 
 Si necesitas un término que no está en la tabla, agrégalo aquí y en `GLOSSARY.md` en el mismo PR.

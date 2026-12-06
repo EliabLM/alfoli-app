@@ -18,13 +18,14 @@ datasource db {
 // ---------------------------------------------------------------------------
 
 model Church {
-  id          String       @id @db.Uuid
-  name        String
-  createdAt   DateTime     @default(now()) @map("created_at") @db.Timestamptz(3)
-  memberships Membership[]
-  funds       Fund[]
-  ministries  Ministry[]
-  auditLogs   AuditLog[]
+  id                 String              @id @db.Uuid
+  name               String
+  createdAt          DateTime            @default(now()) @map("created_at") @db.Timestamptz(3)
+  memberships        Membership[]
+  funds              Fund[]
+  ministries         Ministry[]
+  auditLogs          AuditLog[]
+  privacyAcceptances PrivacyAcceptance[]
 
   @@map("churches")
 }
@@ -102,22 +103,39 @@ model AuditLog {
   @@map("audit_logs")
 }
 
+/// The treasurer's acceptance of the privacy notice (spec #1, story 6). It is a
+/// log: append-only (the app role has no UPDATE or DELETE), one row per user
+/// and notice version. Holds ids only, no personal data.
+model PrivacyAcceptance {
+  id            String   @id @db.Uuid
+  churchId      String   @map("church_id") @db.Uuid
+  userId        String   @map("user_id")
+  noticeVersion String   @map("notice_version")
+  acceptedAt    DateTime @default(now()) @map("accepted_at") @db.Timestamptz(3)
+  church        Church   @relation(fields: [churchId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  user          User     @relation(fields: [userId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+
+  @@unique([churchId, userId, noticeVersion])
+  @@map("privacy_acceptances")
+}
+
 // ---------------------------------------------------------------------------
 // Better Auth (global tables)
 // ---------------------------------------------------------------------------
 
 model User {
-  id            String       @id
-  name          String
-  email         String       @unique
-  emailVerified Boolean      @default(false) @map("email_verified")
-  image         String?
-  createdAt     DateTime     @default(now()) @map("created_at") @db.Timestamptz(3)
-  updatedAt     DateTime     @updatedAt @map("updated_at") @db.Timestamptz(3)
-  sessions      Session[]
-  accounts      Account[]
-  memberships   Membership[]
-  auditLogs     AuditLog[]
+  id                 String              @id
+  name               String
+  email              String              @unique
+  emailVerified      Boolean             @default(false) @map("email_verified")
+  image              String?
+  createdAt          DateTime            @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt          DateTime            @updatedAt @map("updated_at") @db.Timestamptz(3)
+  sessions           Session[]
+  accounts           Account[]
+  memberships        Membership[]
+  auditLogs          AuditLog[]
+  privacyAcceptances PrivacyAcceptance[]
 
   @@map("users")
 }

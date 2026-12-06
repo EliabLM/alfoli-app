@@ -1,6 +1,6 @@
 import type { Metadata } from 'next';
 import { redirect } from 'next/navigation';
-import { getCurrentChurch } from '@/server/current';
+import { requireAppAccess } from '@/server/current';
 import { getDb } from '@/server/db';
 import { listFunds } from '@/server/treasury';
 import { AppHeader } from '../app-header';
@@ -9,8 +9,7 @@ import { FundItem, NewFundForm } from './fund-forms';
 export const metadata: Metadata = { title: 'Fondos · Alfolí' };
 
 export default async function FundsPage() {
-  const current = await getCurrentChurch();
-  if (!current) redirect('/login');
+  const current = await requireAppAccess();
   if (!current.church) redirect('/');
   const canWrite = current.church.role === 'TREASURER';
   const funds = await listFunds(getDb(), current.user.id);
