@@ -520,8 +520,8 @@ describe('editing a pending entry (story 35)', () => {
   const catalogs = {
     funds,
     members,
-    ministries: [{ id: 'mi-1', name: 'Damas', active: true }, { id: 'mi-2', name: 'Caballeros', active: false }],
-    lineItems: [{ id: 'ru-1', name: 'Papelería', active: true }],
+    ministries: [{ id: 'mi-1', name: 'Damas', active: true, protected: false }, { id: 'mi-2', name: 'Caballeros', active: false, protected: false }],
+    lineItems: [{ id: 'ru-1', name: 'Papelería', active: true, protected: false }],
   };
   const recordedAt = new Date('2026-12-06T15:00:00Z');
   const income: Entry = {
