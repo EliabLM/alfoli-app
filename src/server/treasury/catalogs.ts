@@ -16,13 +16,6 @@ import { asTreasurer, inChurchOf, orNameTaken, orThrow, type WriteContext } from
 // Ministries and line items (rubros): two catalogs with the same rules
 // ---------------------------------------------------------------------------
 
-/**
- * Movements that use a catalog item. Only incomes exist so far, and they carry
- * no ministry or line item: the expenses ticket (#14) adds those columns and
- * replaces this with a count, backed by foreign keys ON DELETE RESTRICT.
- */
-const MOVEMENTS_OF_ANY_ITEM = 0;
-
 /** What differs between the two catalogs: the words, the table and the audit names. */
 type Catalog = {
   noun: CatalogNoun;
@@ -32,6 +25,8 @@ type Catalog = {
   create: (tx: Tx, data: { id: string; churchId: string; name: string; active: boolean }) => Promise<CatalogItem>;
   update: (tx: Tx, item: CatalogItem) => Promise<CatalogItem>;
   remove: (tx: Tx, id: string) => Promise<void>;
+  /** Entries that use the item; the foreign keys (ON DELETE RESTRICT) back the rule in the database. */
+  countEntries: (tx: Tx, id: string) => Promise<number>;
   /** What the audit log keeps of an item. */
   snapshot: (item: CatalogItem) => Record<string, string | boolean>;
 };
@@ -57,6 +52,7 @@ const ministries: Catalog = {
   remove: async (tx, id) => {
     await tx.ministry.delete({ where: { id } });
   },
+  countEntries: (tx, id) => tx.entry.count({ where: { ministryId: id } }),
   snapshot: ({ name, active, protected: isProtected }) => ({
     name,
     kind: isProtected ? 'ADMINISTRATION' : 'REGULAR',
@@ -79,6 +75,7 @@ const lineItems: Catalog = {
   remove: async (tx, id) => {
     await tx.lineItem.delete({ where: { id } });
   },
+  countEntries: (tx, id) => tx.entry.count({ where: { lineItemId: id } }),
   snapshot: ({ name, active }) => ({ name, active }),
 };
 
@@ -140,11 +137,16 @@ function setActive(catalog: Catalog, db: Db, userId: string, id: string, active:
 function remove(catalog: Catalog, db: Db, userId: string, id: string): Promise<void> {
   return asTreasurer(db, userId, async ({ tx, log }) => {
     const { item } = orThrow(
-      planItemDeletion(catalog.noun, await catalog.load(tx), id, { movementCount: MOVEMENTS_OF_ANY_ITEM }),
+      planItemDeletion(catalog.noun, await catalog.load(tx), id, { movementCount: await catalog.countEntries(tx, id) }),
     );
     await catalog.remove(tx, item.id);
     await log({ action: `${catalog.prefix}.deleted`, entity: catalog.entity, entityId: item.id, before: catalog.snapshot(item) });
   });
+}
+
+/** Both catalogs as the ledger reads them, to name the ministry and the line item of each entry. */
+export async function loadEntryCatalogs(tx: Tx) {
+  return { ministries: await ministries.load(tx), lineItems: await lineItems.load(tx) };
 }
 
 export const listMinistries = (db: Db, userId: string, options?: { activeOnly?: boolean }) =>

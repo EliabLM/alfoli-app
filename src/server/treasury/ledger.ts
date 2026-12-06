@@ -1,9 +1,19 @@
 import { randomUUID } from 'node:crypto';
-import { ledger, planIncome, type Entry, type IncomeInput, type Ledger, type NewEntry } from '@/domain/ledger';
+import {
+  ledger,
+  planExpense,
+  planIncome,
+  type Entry,
+  type ExpenseInput,
+  type IncomeInput,
+  type Ledger,
+  type NewEntry,
+} from '@/domain/ledger';
 import { centsFromDecimal, decimalFromCents } from '@/domain/money';
 import type { Db } from '../db';
 import type { Tx } from '../tenancy';
-import { asTreasurer, inChurchOf, orThrow } from './context';
+import { asTreasurer, inChurchOf, orThrow, type WriteContext } from './context';
+import { loadEntryCatalogs } from './catalogs';
 import { loadFunds } from './funds';
 
 // ---------------------------------------------------------------------------
@@ -19,6 +29,9 @@ const ENTRY_FIELDS = {
   amount: true,
   fundId: true,
   channel: true,
+  ministryId: true,
+  lineItemId: true,
+  relatedParty: true,
   recordedAt: true,
 } as const;
 
@@ -33,6 +46,9 @@ type EntryRow = {
   amount: { toFixed(digits: number): string };
   fundId: string;
   channel: Entry['channel'];
+  ministryId: string | null;
+  lineItemId: string | null;
+  relatedParty: boolean;
   recordedAt: Date;
 };
 
@@ -45,34 +61,56 @@ async function loadEntries(tx: Tx): Promise<Entry[]> {
 }
 
 /** What the audit log keeps of an entry: the amount as the database writes it. */
-function entrySnapshot({ type, date, concept, amount, fundId, channel }: NewEntry) {
-  return { type, date, concept, amount: decimalFromCents(amount), fundId, channel };
+function entrySnapshot({ type, date, concept, amount, fundId, channel, ministryId, lineItemId, relatedParty }: NewEntry) {
+  const base = { type, date, concept, amount: decimalFromCents(amount), fundId, channel };
+  return type === 'EXPENSE' ? { ...base, ministryId, lineItemId, relatedParty } : base;
+}
+
+async function saveEntry({ tx, churchId, log }: WriteContext, userId: string, planned: NewEntry): Promise<Entry> {
+  const row = await tx.entry.create({
+    data: {
+      id: randomUUID(),
+      churchId,
+      type: planned.type,
+      date: new Date(`${planned.date}T00:00:00Z`),
+      concept: planned.concept,
+      amount: decimalFromCents(planned.amount),
+      fundId: planned.fundId,
+      channel: planned.channel,
+      ministryId: planned.ministryId,
+      lineItemId: planned.lineItemId,
+      relatedParty: planned.relatedParty,
+      recordedBy: userId,
+    },
+    select: ENTRY_FIELDS,
+  });
+  await log({ action: 'entry.created', entity: 'Entry', entityId: row.id, after: entrySnapshot(planned) });
+  return toEntry(row);
 }
 
 /** The ledger of the user's church with its balances. Treasurer and pastors read it. */
 export function getLedger(db: Db, userId: string): Promise<Ledger> {
-  return inChurchOf(db, userId, async ({ tx }) => ledger(await loadFunds(tx), await loadEntries(tx)));
+  return inChurchOf(db, userId, async ({ tx }) => ledger(await loadFunds(tx), await loadEntries(tx), await loadEntryCatalogs(tx)));
 }
 
 /** Records an income (story 22): pending until a reconciliation takes it. */
 export function recordIncome(db: Db, userId: string, input: IncomeInput): Promise<Entry> {
-  return asTreasurer(db, userId, async ({ tx, churchId, log }) => {
-    const { entry: planned } = orThrow(planIncome(await loadFunds(tx), input));
-    const row = await tx.entry.create({
-      data: {
-        id: randomUUID(),
-        churchId,
-        type: planned.type,
-        date: new Date(`${planned.date}T00:00:00Z`),
-        concept: planned.concept,
-        amount: decimalFromCents(planned.amount),
-        fundId: planned.fundId,
-        channel: planned.channel,
-        recordedBy: userId,
-      },
-      select: ENTRY_FIELDS,
-    });
-    await log({ action: 'entry.created', entity: 'Entry', entityId: row.id, after: entrySnapshot(planned) });
-    return toEntry(row);
+  return asTreasurer(db, userId, async (context) => {
+    const { entry } = orThrow(planIncome(await loadFunds(context.tx), input));
+    return saveEntry(context, userId, entry);
+  });
+}
+
+/**
+ * Records an expense (story 26) with its ministry and, if any, its line item
+ * and related-party mark (story 27). Pending until a reconciliation takes it;
+ * a fund left below zero is not a reason to refuse it.
+ */
+export function recordExpense(db: Db, userId: string, input: ExpenseInput): Promise<Entry> {
+  return asTreasurer(db, userId, async (context) => {
+    const { entry } = orThrow(
+      planExpense({ funds: await loadFunds(context.tx), ...(await loadEntryCatalogs(context.tx)) }, input),
+    );
+    return saveEntry(context, userId, entry);
   });
 }
