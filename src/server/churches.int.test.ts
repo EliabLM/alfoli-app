@@ -33,11 +33,11 @@ describe('createChurch', () => {
     });
     const catalogs = await asApp({ churchId }, async (client) => ({
       funds: (await client.query('SELECT name, kind FROM funds')).rows,
-      ministries: (await client.query('SELECT name FROM ministries')).rows,
+      ministries: (await client.query('SELECT name, kind FROM ministries')).rows,
     }));
     expect(catalogs).toEqual({
       funds: [{ name: 'Diezmo de diezmos', kind: 'TITHE_OF_TITHES' }],
-      ministries: [{ name: 'Administración' }],
+      ministries: [{ name: 'Administración', kind: 'ADMINISTRATION' }],
     });
   });
 
