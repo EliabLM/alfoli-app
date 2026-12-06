@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import {
   ledger,
+  planEdit,
   planExpense,
   planIncome,
   type Entry,
@@ -12,7 +13,7 @@ import {
 import { centsFromDecimal, decimalFromCents } from '@/domain/money';
 import type { Db } from '../db';
 import type { Tx } from '../tenancy';
-import { asTreasurer, inChurchOf, orThrow, type WriteContext } from './context';
+import { asTreasurer, inChurchOf, orThrow, TreasuryError, type WriteContext } from './context';
 import { loadEntryCatalogs } from './catalogs';
 import { loadFunds } from './funds';
 import { loadMembers } from './members';
@@ -73,6 +74,16 @@ function entrySnapshot({ type, date, concept, amount, fundId, channel, memberId,
   return type === 'EXPENSE' ? { ...base, ministryId, lineItemId, relatedParty } : base;
 }
 
+/** The pending entry to correct or delete; one of another church is not visible, so it does not exist. */
+async function findEntry(tx: Tx, entryId: string): Promise<Entry> {
+  // Not a UUID: the same answer as one that is not there.
+  const row = UUID.test(entryId) ? await tx.entry.findUnique({ where: { id: entryId }, select: ENTRY_FIELDS }) : null;
+  if (!row) throw new TreasuryError(['El movimiento no existe.']);
+  return toEntry(row);
+}
+
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
 async function saveEntry({ tx, churchId, log }: WriteContext, userId: string, planned: NewEntry): Promise<Entry> {
   const row = await tx.entry.create({
     data: {
@@ -122,5 +133,55 @@ export function recordExpense(db: Db, userId: string, input: ExpenseInput): Prom
       planExpense({ funds: await loadFunds(context.tx), ...(await loadEntryCatalogs(context.tx)) }, input),
     );
     return saveEntry(context, userId, entry);
+  });
+}
+
+/**
+ * Corrects a pending entry (story 35): the same rules as a new one, the type
+ * stays. The audit log keeps how it was and how it is now. (A reconciled entry
+ * will only be reversed: that guard comes with the reconciliation, ALF-17.)
+ */
+export function editEntry(db: Db, userId: string, entryId: string, input: ExpenseInput): Promise<Entry> {
+  return asTreasurer(db, userId, async ({ tx, log }) => {
+    const current = await findEntry(tx, entryId);
+    const { entry } = orThrow(
+      planEdit(
+        { funds: await loadFunds(tx), members: await loadMembers(tx), ...(await loadEntryCatalogs(tx)) },
+        current,
+        input,
+      ),
+    );
+    const row = await tx.entry.update({
+      where: { id: entryId },
+      data: {
+        date: new Date(`${entry.date}T00:00:00Z`),
+        concept: entry.concept,
+        amount: decimalFromCents(entry.amount),
+        fundId: entry.fundId,
+        channel: entry.channel,
+        memberId: entry.memberId,
+        ministryId: entry.ministryId,
+        lineItemId: entry.lineItemId,
+        relatedParty: entry.relatedParty,
+      },
+      select: ENTRY_FIELDS,
+    });
+    await log({
+      action: 'entry.updated',
+      entity: 'Entry',
+      entityId: entryId,
+      before: entrySnapshot(current),
+      after: entrySnapshot(entry),
+    });
+    return toEntry(row);
+  });
+}
+
+/** Deletes a pending entry (story 35); the audit log keeps what it was. */
+export function deleteEntry(db: Db, userId: string, entryId: string): Promise<void> {
+  return asTreasurer(db, userId, async ({ tx, log }) => {
+    const current = await findEntry(tx, entryId);
+    await tx.entry.delete({ where: { id: entryId } });
+    await log({ action: 'entry.deleted', entity: 'Entry', entityId: entryId, before: entrySnapshot(current) });
   });
 }
