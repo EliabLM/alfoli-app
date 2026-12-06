@@ -34,6 +34,8 @@ describe('createFund', () => {
     expect(fund).toEqual({ id: expect.any(String), name: 'Protemplo', kind: 'REGULAR', active: true, restricted: true });
     expect(await listFunds(db, a.treasurerId)).toEqual([
       expect.objectContaining({ name: 'Diezmo de diezmos', kind: 'TITHE_OF_TITHES' }),
+      expect.objectContaining({ name: 'Diezmos', kind: 'TITHES' }),
+      expect.objectContaining({ name: 'Ofrendas', kind: 'OFFERINGS' }),
       fund,
     ]);
     expect(await auditLog(a.churchId)).toEqual([
@@ -52,7 +54,7 @@ describe('createFund', () => {
     const attempt = createFund(db, a.treasurerId, { name: 'diezmo de diezmos' });
 
     await expect(attempt).rejects.toMatchObject({ errors: ['Ya existe un fondo con el nombre «Diezmo de diezmos».'] });
-    expect(await listFunds(db, a.treasurerId)).toHaveLength(1);
+    expect(await listFunds(db, a.treasurerId)).toHaveLength(3);
     expect(await auditLog(a.churchId)).toEqual([]);
   });
 
@@ -61,7 +63,7 @@ describe('createFund', () => {
 
     await expect(attempt).rejects.toThrow(NotAllowedError);
     await expect(attempt).rejects.toMatchObject({ errors: ['Solo el tesorero puede hacer cambios.'] });
-    expect(await listFunds(db, a.pastorId)).toEqual([expect.objectContaining({ name: 'Diezmo de diezmos' })]);
+    expect(await listFunds(db, a.pastorId)).toHaveLength(3);
     expect(await auditLog(a.churchId)).toEqual([]);
   });
 
@@ -117,9 +119,7 @@ describe('changing a fund', () => {
 
     await renameFund(db, a.treasurerId, titheOfTithes.id, 'Diezmo de alabanzas');
 
-    expect(await listFunds(db, a.treasurerId)).toEqual([
-      { ...titheOfTithes, name: 'Diezmo de alabanzas', kind: 'TITHE_OF_TITHES' },
-    ]);
+    expect(await listFunds(db, a.treasurerId)).toContainEqual({ ...titheOfTithes, name: 'Diezmo de alabanzas', kind: 'TITHE_OF_TITHES' });
   });
 
   it('logs nothing when a change is rejected or changes nothing', async () => {
@@ -144,7 +144,8 @@ describe('changing a fund', () => {
     ]) {
       await expect(attempt()).rejects.toThrow(NotAllowedError);
     }
-    expect(await listFunds(db, a.pastorId)).toEqual([titheOfTithes]);
+    expect(await listFunds(db, a.pastorId)).toContainEqual(titheOfTithes);
+    expect(await listFunds(db, a.pastorId)).toHaveLength(3);
   });
 });
 
@@ -154,7 +155,7 @@ describe('deleteFund', () => {
 
     await deleteFund(db, a.treasurerId, id);
 
-    expect(await listFunds(db, a.treasurerId)).toEqual([expect.objectContaining({ name: 'Diezmo de diezmos' })]);
+    expect(await listFunds(db, a.treasurerId)).toHaveLength(3);
     expect((await auditLog(a.churchId)).slice(1)).toEqual([
       {
         userId: a.treasurerId,
@@ -167,13 +168,24 @@ describe('deleteFund', () => {
     ]);
   });
 
+  it('never deletes nor deactivates the funds of tithes and offerings, which every church has from the start', async () => {
+    const funds = await listFunds(db, a.treasurerId);
+    const tithes = funds.find((fund) => fund.kind === 'TITHES')!;
+    const offerings = funds.find((fund) => fund.kind === 'OFFERINGS')!;
+
+    await expect(deleteFund(db, a.treasurerId, tithes.id)).rejects.toMatchObject({ errors: ['El fondo Diezmos no se puede borrar.'] });
+    await expect(setFundActive(db, a.treasurerId, offerings.id, false)).rejects.toMatchObject({
+      errors: ['El fondo Ofrendas no se puede desactivar.'],
+    });
+  });
+
   it('never deletes the Diezmo de diezmos', async () => {
     const [titheOfTithes] = await listFunds(db, a.treasurerId);
 
     await expect(deleteFund(db, a.treasurerId, titheOfTithes.id)).rejects.toMatchObject({
       errors: ['El fondo Diezmo de diezmos no se puede borrar.'],
     });
-    expect(await listFunds(db, a.treasurerId)).toEqual([titheOfTithes]);
+    expect(await listFunds(db, a.treasurerId)).toContainEqual(titheOfTithes);
   });
 });
 
@@ -187,7 +199,7 @@ describe('a write that fails after logging', () => {
     });
 
     await expect(attempt).rejects.toThrow('falla después de escribir');
-    expect(await listFunds(db, a.treasurerId)).toHaveLength(1);
+    expect(await listFunds(db, a.treasurerId)).toHaveLength(3);
     expect(await auditLog(a.churchId)).toEqual([]);
   });
 });
@@ -202,8 +214,8 @@ describe('with two churches', () => {
   });
 
   it('each treasurer sees only the funds of their church', async () => {
-    expect((await listFunds(db, a.treasurerId)).map((fund) => fund.name)).toEqual(['Diezmo de diezmos']);
-    expect((await listFunds(db, b.pastorId)).map((fund) => fund.name)).toEqual(['Diezmo de diezmos', 'Protemplo']);
+    expect((await listFunds(db, a.treasurerId)).map((fund) => fund.name)).toEqual(['Diezmo de diezmos', 'Diezmos', 'Ofrendas']);
+    expect((await listFunds(db, b.pastorId)).map((fund) => fund.name)).toEqual(['Diezmo de diezmos', 'Diezmos', 'Ofrendas', 'Protemplo']);
   });
 
   it('a treasurer cannot change or delete a fund of another church, even with its id', async () => {
@@ -218,6 +230,8 @@ describe('with two churches', () => {
 
     expect(await listFunds(db, b.treasurerId)).toEqual([
       expect.objectContaining({ name: 'Diezmo de diezmos' }),
+      expect.objectContaining({ name: 'Diezmos' }),
+      expect.objectContaining({ name: 'Ofrendas' }),
       { ...fundOfB, name: 'Protemplo', active: true, restricted: false, kind: 'REGULAR' },
     ]);
     expect(await auditLog(a.churchId)).toEqual([]);
@@ -226,7 +240,7 @@ describe('with two churches', () => {
   it('creates a fund with a name the other church already uses, only in its own church', async () => {
     await createFund(db, a.treasurerId, { name: 'Protemplo' });
 
-    expect((await listFunds(db, a.treasurerId)).map((fund) => fund.name)).toEqual(['Diezmo de diezmos', 'Protemplo']);
+    expect((await listFunds(db, a.treasurerId)).map((fund) => fund.name)).toEqual(['Diezmo de diezmos', 'Diezmos', 'Ofrendas', 'Protemplo']);
     expect(await auditLog(b.churchId)).toHaveLength(1);
   });
 });

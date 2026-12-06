@@ -36,7 +36,11 @@ describe('createChurch', () => {
       ministries: (await client.query('SELECT name, kind FROM ministries')).rows,
     }));
     expect(catalogs).toEqual({
-      funds: [{ name: 'Diezmo de diezmos', kind: 'TITHE_OF_TITHES' }],
+      funds: [
+        { name: 'Diezmos', kind: 'TITHES' },
+        { name: 'Ofrendas', kind: 'OFFERINGS' },
+        { name: 'Diezmo de diezmos', kind: 'TITHE_OF_TITHES' },
+      ],
       ministries: [{ name: 'Administración', kind: 'ADMINISTRATION' }],
     });
   });
@@ -57,7 +61,7 @@ describe('createChurch', () => {
         after: {
           name: 'Iglesia Monte de Prueba',
           treasurer: 'ana@ejemplo.test',
-          funds: ['Diezmo de diezmos'],
+          funds: ['Diezmos', 'Ofrendas', 'Diezmo de diezmos'],
           ministries: ['Administración'],
         },
       },
