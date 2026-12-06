@@ -10,4 +10,7 @@ if [ -z "${DATABASE_URL:-}" ]; then
 fi
 
 ./node_modules/.bin/prisma migrate deploy
+# The server never uses the owner role (it bypasses the forced RLS): do not
+# hand its credentials to a process that could leak its environment.
+unset DATABASE_URL
 exec "$@"
