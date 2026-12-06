@@ -24,6 +24,7 @@ model Church {
   memberships        Membership[]
   funds              Fund[]
   ministries         Ministry[]
+  lineItems          LineItem[]
   auditLogs          AuditLog[]
   privacyAcceptances PrivacyAcceptance[]
 
@@ -71,7 +72,28 @@ model Fund {
   @@map("funds")
 }
 
+/// ADMINISTRATION marks the ministry for what belongs to no ministry, so it
+/// can be renamed. A partial unique index in the migration allows one per church.
+enum MinistryKind {
+  REGULAR
+  ADMINISTRATION
+}
+
 model Ministry {
+  id        String       @id @db.Uuid
+  churchId  String       @map("church_id") @db.Uuid
+  name      String
+  kind      MinistryKind @default(REGULAR)
+  active    Boolean      @default(true)
+  createdAt DateTime     @default(now()) @map("created_at") @db.Timestamptz(3)
+  church    Church       @relation(fields: [churchId], references: [id], onDelete: Restrict)
+
+  @@unique([churchId, name])
+  @@map("ministries")
+}
+
+/// Rubro: the optional line of a spending (spec #1, story 14).
+model LineItem {
   id        String   @id @db.Uuid
   churchId  String   @map("church_id") @db.Uuid
   name      String
@@ -80,7 +102,7 @@ model Ministry {
   church    Church   @relation(fields: [churchId], references: [id], onDelete: Restrict)
 
   @@unique([churchId, name])
-  @@map("ministries")
+  @@map("line_items")
 }
 
 /// Append-only: the app role has no UPDATE or DELETE on it (spec #1, story 59).

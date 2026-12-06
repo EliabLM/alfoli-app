@@ -45,7 +45,7 @@ export async function createChurch(db: Db, input: NewChurchInput): Promise<{ chu
     await tx.membership.create({ data: { id: randomUUID(), churchId, userId, role: 'TREASURER' } });
     await tx.fund.createMany({ data: plan.funds.map((fund) => ({ id: randomUUID(), churchId, ...fund })) });
     await tx.ministry.createMany({
-      data: plan.ministries.map((ministry) => ({ id: randomUUID(), churchId, name: ministry.name })),
+      data: plan.ministries.map((ministry) => ({ id: randomUUID(), churchId, ...ministry })),
     });
     await writeAuditLog(tx, {
       churchId,

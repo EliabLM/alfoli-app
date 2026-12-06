@@ -11,6 +11,9 @@ import type { Rejection } from './funds';
 /** What the catalog holds, as the user calls it. */
 export type CatalogNoun = 'ministerio' | 'rubro';
 
+/** ADMINISTRATION marks the ministry for what belongs to no ministry: it is found by kind, never by name. */
+export type MinistryKind = 'REGULAR' | 'ADMINISTRATION';
+
 export type CatalogItem = {
   id: string;
   name: string;
