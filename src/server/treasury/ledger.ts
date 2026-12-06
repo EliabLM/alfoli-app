@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto';
 import {
   ledger,
   planChannelTransfer,
+  planDelete,
   planEdit,
   planExpense,
   planFundTransfer,
@@ -43,6 +44,7 @@ const ENTRY_FIELDS = {
   lineItemId: true,
   relatedParty: true,
   recordedAt: true,
+  reconciliationId: true,
 } as const;
 
 /** A DATE column comes back as midnight UTC of that day. */
@@ -63,13 +65,14 @@ type EntryRow = {
   lineItemId: string | null;
   relatedParty: boolean;
   recordedAt: Date;
+  reconciliationId: string | null;
 };
 
 function toEntry(row: EntryRow): Entry {
   return { ...row, date: dateOnly(row.date), amount: centsFromDecimal(row.amount.toFixed(2)) };
 }
 
-async function loadEntries(tx: Tx): Promise<Entry[]> {
+export async function loadEntries(tx: Tx): Promise<Entry[]> {
   return (await tx.entry.findMany({ select: ENTRY_FIELDS })).map(toEntry);
 }
 
@@ -206,8 +209,8 @@ export function recordChannelTransfer(db: Db, userId: string, input: ChannelTran
 
 /**
  * Corrects a pending entry (story 35): the same rules as a new one, the type
- * stays. The audit log keeps how it was and how it is now. (A reconciled entry
- * will only be reversed: that guard comes with the reconciliation, ALF-17.)
+ * stays. The audit log keeps how it was and how it is now. A reconciled entry
+ * is refused: it is only reversed (story 36).
  */
 export function editEntry(db: Db, userId: string, entryId: string, input: ExpenseInput): Promise<Entry & { warnings: Warning[] }> {
   return asTreasurer(db, userId, async ({ tx, log }) => {
@@ -244,10 +247,11 @@ export function editEntry(db: Db, userId: string, entryId: string, input: Expens
   });
 }
 
-/** Deletes a pending entry (story 35); the audit log keeps what it was. */
+/** Deletes a pending entry (story 35); the audit log keeps what it was. A reconciled one is refused (story 36). */
 export function deleteEntry(db: Db, userId: string, entryId: string): Promise<void> {
   return asTreasurer(db, userId, async ({ tx, log }) => {
     const current = await findEntry(tx, entryId);
+    orThrow(planDelete(current));
     await tx.entry.delete({ where: { id: entryId } });
     await log({ action: 'entry.deleted', entity: 'Entry', entityId: entryId, before: entrySnapshot(current) });
   });
