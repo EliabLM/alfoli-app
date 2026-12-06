@@ -324,6 +324,8 @@ export type LedgerRow = {
   ministryName: string | null;
   lineItemName: string | null;
   relatedParty: boolean;
+  /** What the entry moves, always positive: the only figure of a transfer, which is neither income nor expense. */
+  amount: Cents;
   /** Where a transfer sends the money (the row's fund and channel are its origin); null for the rest. */
   transfer: { toFundName: string | null; toChannel: Channel | null } | null;
   /** A transfer is neither income nor expense. */
@@ -418,6 +420,7 @@ export function ledger(
     return {
       id: entry.id,
       type: entry.type,
+      amount: entry.amount,
       date: entry.date,
       concept: entry.concept,
       fundName: fundName.get(entry.fundId) ?? '',
