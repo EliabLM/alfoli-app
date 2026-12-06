@@ -4,7 +4,7 @@ import { appPool, asApp, insertChurch, ownerPool, resetDatabase } from '@/test/d
 
 /** Global tables of Better Auth: a user can belong to several churches. */
 const GLOBAL_TABLES = ['users', 'sessions', 'accounts', 'verifications', '_prisma_migrations'];
-const CHURCH_TABLES = ['churches', 'memberships', 'funds', 'ministries'];
+const CHURCH_TABLES = ['churches', 'memberships', 'funds', 'ministries', 'audit_logs'];
 
 afterAll(async () => {
   await Promise.all([ownerPool.end(), appPool.end()]);
@@ -68,6 +68,7 @@ describe('with two churches', () => {
       memberships: (await client.query('SELECT user_id FROM memberships')).rows,
       funds: (await client.query('SELECT name FROM funds')).rows,
       ministries: (await client.query('SELECT name FROM ministries')).rows,
+      auditLogs: (await client.query('SELECT action FROM audit_logs')).rows,
     }));
 
     expect(seen).toEqual({
@@ -75,6 +76,7 @@ describe('with two churches', () => {
       memberships: [{ user_id: a.userId }],
       funds: [{ name: 'Fondo A' }],
       ministries: [{ name: 'Ministerio A' }],
+      auditLogs: [{ action: 'test.A' }],
     });
   });
 
@@ -101,7 +103,8 @@ describe('with two churches', () => {
     const counts = await asApp({}, async (client) => {
       const result = await client.query<{ total: number }>(`
         SELECT (SELECT count(*) FROM churches) + (SELECT count(*) FROM memberships)
-             + (SELECT count(*) FROM funds) + (SELECT count(*) FROM ministries) AS total`);
+             + (SELECT count(*) FROM funds) + (SELECT count(*) FROM ministries)
+             + (SELECT count(*) FROM audit_logs) AS total`);
       return Number(result.rows[0].total);
     });
 
@@ -114,5 +117,53 @@ describe('with two churches', () => {
     );
 
     expect(memberships).toEqual([{ church_id: a.churchId }]);
+  });
+});
+
+describe('the audit log', () => {
+  let a: { churchId: string; userId: string };
+
+  beforeEach(async () => {
+    await resetDatabase();
+    a = await insertChurch('A');
+  });
+
+  it('only grows: the app role can add and read entries but not change or delete them', async () => {
+    const privileges = await appPool.query<{ privileges: string[] }>(`
+      SELECT array_remove(ARRAY[
+        CASE WHEN has_table_privilege('audit_logs', 'SELECT') THEN 'SELECT' END,
+        CASE WHEN has_table_privilege('audit_logs', 'INSERT') THEN 'INSERT' END,
+        CASE WHEN has_table_privilege('audit_logs', 'UPDATE') THEN 'UPDATE' END,
+        CASE WHEN has_table_privilege('audit_logs', 'DELETE') THEN 'DELETE' END,
+        CASE WHEN has_table_privilege('audit_logs', 'TRUNCATE') THEN 'TRUNCATE' END
+      ], NULL) AS privileges`);
+    expect(privileges.rows).toEqual([{ privileges: ['SELECT', 'INSERT'] }]);
+
+    const update = asApp({ churchId: a.churchId }, (client) => client.query(`UPDATE audit_logs SET action = 'otra'`));
+    await expect(update).rejects.toThrow(/permission denied/);
+    const remove = asApp({ churchId: a.churchId }, (client) => client.query('DELETE FROM audit_logs'));
+    await expect(remove).rejects.toThrow(/permission denied/);
+
+    const left = await asApp({ churchId: a.churchId }, async (client) => (await client.query('SELECT action FROM audit_logs')).rows);
+    expect(left).toEqual([{ action: 'test.A' }]);
+  });
+});
+
+describe('the Diezmo de diezmos', () => {
+  it('is at most one fund per church, recognised by its kind', async () => {
+    await resetDatabase();
+    const a = await insertChurch('A');
+    const insertTitheOfTithes = (name: string) =>
+      asApp({ churchId: a.churchId }, (client) =>
+        client.query(`INSERT INTO funds (id, church_id, name, kind) VALUES ($1, $2, $3, 'TITHE_OF_TITHES')`, [
+          randomUUID(),
+          a.churchId,
+          name,
+        ]),
+      );
+
+    await insertTitheOfTithes('Diezmo de diezmos');
+
+    await expect(insertTitheOfTithes('Otro diezmo de diezmos')).rejects.toThrow(/duplicate key/);
   });
 });
