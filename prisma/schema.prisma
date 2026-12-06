@@ -92,8 +92,10 @@ model Ministry {
   active    Boolean      @default(true)
   createdAt DateTime     @default(now()) @map("created_at") @db.Timestamptz(3)
   church    Church       @relation(fields: [churchId], references: [id], onDelete: Restrict)
+  entries   Entry[]
 
   @@unique([churchId, name])
+  @@unique([churchId, id])
   @@map("ministries")
 }
 
@@ -105,15 +107,18 @@ model LineItem {
   active    Boolean  @default(true)
   createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
   church    Church   @relation(fields: [churchId], references: [id], onDelete: Restrict)
+  entries   Entry[]
 
   @@unique([churchId, name])
+  @@unique([churchId, id])
   @@map("line_items")
 }
 
-/// Only incomes for now; expenses, transfers, opening balances and reversals
+/// Incomes and expenses so far; transfers, opening balances and reversals
 /// come with their tickets (spec #1, one table of entries).
 enum EntryType {
   INCOME
+  EXPENSE
 }
 
 /// Medio: cash, kept by the pastors, or a transfer to the treasurer's account.
@@ -127,24 +132,33 @@ enum Channel {
 /// church, so an entry cannot point to a fund of another church, and it is
 /// RESTRICT: a fund with entries is deactivated, never deleted (story 18).
 model Entry {
-  id         String    @id @db.Uuid
-  churchId   String    @map("church_id") @db.Uuid
-  type       EntryType
+  id           String    @id @db.Uuid
+  churchId     String    @map("church_id") @db.Uuid
+  type         EntryType
   /// The real date of the money, in the church's time zone.
-  date       DateTime  @db.Date
-  concept    String
+  date         DateTime  @db.Date
+  concept      String
   /// Always positive (CHECK in the migration): the type says which way it goes.
-  amount     Decimal   @db.Decimal(14, 2)
-  fundId     String    @map("fund_id") @db.Uuid
-  channel    Channel
-  recordedBy String    @map("recorded_by")
-  recordedAt DateTime  @default(now()) @map("recorded_at") @db.Timestamptz(3)
-  church     Church    @relation(fields: [churchId], references: [id], onDelete: Restrict, onUpdate: Restrict)
-  fund       Fund      @relation(fields: [churchId, fundId], references: [churchId, id], onDelete: Restrict, onUpdate: Restrict)
-  recorder   User      @relation(fields: [recordedBy], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  amount       Decimal   @db.Decimal(14, 2)
+  fundId       String    @map("fund_id") @db.Uuid
+  channel      Channel
+  /// Only an expense has a ministry (CHECK in the migration).
+  ministryId   String?   @map("ministry_id") @db.Uuid
+  lineItemId   String?   @map("line_item_id") @db.Uuid
+  /// Payment to a person tied to the treasury: listed apart.
+  relatedParty Boolean   @default(false) @map("related_party")
+  recordedBy   String    @map("recorded_by")
+  recordedAt   DateTime  @default(now()) @map("recorded_at") @db.Timestamptz(3)
+  church       Church    @relation(fields: [churchId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  fund         Fund      @relation(fields: [churchId, fundId], references: [churchId, id], onDelete: Restrict, onUpdate: Restrict)
+  ministry     Ministry? @relation(fields: [churchId, ministryId], references: [churchId, id], onDelete: Restrict, onUpdate: Restrict)
+  lineItem     LineItem? @relation(fields: [churchId, lineItemId], references: [churchId, id], onDelete: Restrict, onUpdate: Restrict)
+  recorder     User      @relation(fields: [recordedBy], references: [id], onDelete: Restrict, onUpdate: Restrict)
 
   @@index([churchId, date])
   @@index([churchId, fundId])
+  @@index([churchId, ministryId])
+  @@index([churchId, relatedParty])
   @@map("entries")
 }
 

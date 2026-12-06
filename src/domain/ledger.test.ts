@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { Fund } from './funds';
-import { ledger, planIncome, type Entry } from './ledger';
+import type { CatalogItem } from './catalog';
+import { ledger, planExpense, planIncome, type Entry } from './ledger';
 
 const fund = (id: string, name: string, extra: Partial<Fund> = {}): Fund => ({
   id,
@@ -30,6 +31,9 @@ describe('planIncome', () => {
         amount: 15_000_000n,
         fundId: 'f-of',
         channel: 'CASH',
+        ministryId: null,
+        lineItemId: null,
+        relatedParty: false,
       },
     });
   });
@@ -107,7 +111,23 @@ const income = (date: string, amount: bigint, fundId: string, channel: Entry['ch
   amount,
   fundId,
   channel,
+  ministryId: null,
+  lineItemId: null,
+  relatedParty: false,
   recordedAt: new Date(Date.UTC(2026, 11, 10, 0, 0, order)),
+});
+
+const expense = (
+  date: string,
+  amount: bigint,
+  fundId: string,
+  channel: Entry['channel'],
+  extra: Partial<Entry> = {},
+): Entry => ({
+  ...income(date, amount, fundId, channel, 'Gasto'),
+  type: 'EXPENSE',
+  ministryId: 'm-adm',
+  ...extra,
 });
 
 describe('ledger', () => {
@@ -124,6 +144,7 @@ describe('ledger', () => {
         { channel: 'TRANSFER', balance: 0n },
       ],
       total: 0n,
+      relatedParty: { rows: [], total: 0n },
     });
   });
 
@@ -161,6 +182,9 @@ describe('ledger', () => {
         concept: 'Ofrenda olvidada',
         fundName: 'Ofrendas',
         channel: 'CASH',
+        ministryName: null,
+        lineItemName: null,
+        relatedParty: false,
         income: 15_000_000n,
         expense: null,
         balance: 15_000_000n,
@@ -171,6 +195,9 @@ describe('ledger', () => {
         concept: 'Transferencia ofrenda',
         fundName: 'Ofrendas',
         channel: 'TRANSFER',
+        ministryName: null,
+        lineItemName: null,
+        relatedParty: false,
         income: 8_000_000n,
         expense: null,
         balance: 23_000_000n,
@@ -181,6 +208,9 @@ describe('ledger', () => {
         concept: 'Ofrenda protemplo',
         fundName: 'Protemplo',
         channel: 'CASH',
+        ministryName: null,
+        lineItemName: null,
+        relatedParty: false,
         income: 1_000_000n,
         expense: null,
         balance: 24_000_000n,
@@ -193,5 +223,175 @@ describe('ledger', () => {
 
     expect(byFund).toContainEqual({ fundId: 'f-cl', name: 'Fondo viejo', balance: 300_000n });
     expect(rows[0].fundName).toBe('Fondo viejo');
+  });
+});
+
+const item = (id: string, name: string, extra: Partial<CatalogItem> = {}): CatalogItem => ({
+  id,
+  name,
+  active: true,
+  protected: false,
+  ...extra,
+});
+
+const ministries = [item('m-adm', 'Administración', { protected: true }), item('m-inf', 'Infantil'), item('m-old', 'Ministerio viejo', { active: false })];
+const lineItems = [item('r-aseo', 'Aseo'), item('r-pap', 'Papelería'), item('r-old', 'Rubro viejo', { active: false })];
+const catalogs = { funds, ministries, lineItems };
+
+const validExpense = {
+  date: '2026-12-08',
+  concept: 'Pago del aseo del templo',
+  amount: '120.000',
+  fundId: 'f-of',
+  channel: 'CASH',
+  ministryId: 'm-adm',
+  lineItemId: 'r-aseo',
+  relatedParty: false,
+};
+
+describe('planExpense', () => {
+  it('plans an expense with its fund, ministry, channel and line item', () => {
+    expect(planExpense(catalogs, { ...validExpense, concept: '  Pago   del aseo del templo ' })).toEqual({
+      ok: true,
+      entry: {
+        type: 'EXPENSE',
+        date: '2026-12-08',
+        concept: 'Pago del aseo del templo',
+        amount: 12_000_000n,
+        fundId: 'f-of',
+        channel: 'CASH',
+        ministryId: 'm-adm',
+        lineItemId: 'r-aseo',
+        relatedParty: false,
+      },
+    });
+  });
+
+  it('takes the line item as optional', () => {
+    expect(planExpense(catalogs, { ...validExpense, lineItemId: '' })).toMatchObject({
+      ok: true,
+      entry: { lineItemId: null },
+    });
+  });
+
+  it('marks a payment to a related party', () => {
+    expect(planExpense(catalogs, { ...validExpense, relatedParty: true })).toMatchObject({
+      ok: true,
+      entry: { relatedParty: true },
+    });
+  });
+
+  it('requires the ministry', () => {
+    expect(planExpense(catalogs, { ...validExpense, ministryId: '' })).toEqual({ ok: false, errors: ['Elige el ministerio.'] });
+  });
+
+  it('rejects a ministry or a line item that does not exist, such as one of another church', () => {
+    expect(planExpense(catalogs, { ...validExpense, ministryId: 'm-otra' })).toEqual({
+      ok: false,
+      errors: ['El ministerio no existe.'],
+    });
+    expect(planExpense(catalogs, { ...validExpense, lineItemId: 'r-otra' })).toEqual({
+      ok: false,
+      errors: ['El rubro no existe.'],
+    });
+  });
+
+  it('rejects an inactive ministry or line item', () => {
+    expect(planExpense(catalogs, { ...validExpense, ministryId: 'm-old' })).toEqual({
+      ok: false,
+      errors: ['El ministerio «Ministerio viejo» está inactivo: actívalo o elige otro.'],
+    });
+    expect(planExpense(catalogs, { ...validExpense, lineItemId: 'r-old' })).toEqual({
+      ok: false,
+      errors: ['El rubro «Rubro viejo» está inactivo: actívalo o elige otro.'],
+    });
+  });
+
+  it('applies the same rules as an income to date, concept, amount, fund and channel', () => {
+    expect(planExpense(catalogs, { ...validExpense, date: '2026-02-30', amount: '12,5', fundId: 'f-cl', channel: 'CHEQUE', concept: '' })).toEqual({
+      ok: false,
+      errors: [
+        'La fecha no es válida.',
+        'Falta el concepto.',
+        'El monto debe ser en pesos enteros, como 150.000.',
+        'El fondo «Fondo viejo» está inactivo: actívalo o elige otro.',
+        'Elige el medio: efectivo o transferencia.',
+      ],
+    });
+  });
+
+  it('reports every problem at once, ministry included', () => {
+    expect(
+      planExpense(catalogs, { date: '', concept: '', amount: '', fundId: '', channel: '', ministryId: '', lineItemId: '', relatedParty: false }),
+    ).toEqual({
+      ok: false,
+      errors: [
+        'La fecha no es válida.',
+        'Falta el concepto.',
+        'Falta el monto.',
+        'Elige el fondo.',
+        'Elige el medio: efectivo o transferencia.',
+        'Elige el ministerio.',
+      ],
+    });
+  });
+});
+
+describe('ledger with expenses', () => {
+  it('subtracts each expense from its fund and its channel', () => {
+    const entries = [
+      income('2026-12-06', 15_000_000n, 'f-of', 'CASH'),
+      income('2026-12-06', 8_000_000n, 'f-of', 'TRANSFER'),
+      expense('2026-12-08', 12_000_000n, 'f-of', 'CASH'),
+      expense('2026-12-09', 1_000_050n, 'f-of', 'TRANSFER'),
+    ];
+
+    const { byFund, byChannel, total } = ledger(funds, entries, { ministries, lineItems });
+
+    expect(byFund).toContainEqual({ fundId: 'f-of', name: 'Ofrendas', balance: 9_999_950n });
+    expect(byChannel).toEqual([
+      { channel: 'CASH', balance: 3_000_000n },
+      { channel: 'TRANSFER', balance: 6_999_950n },
+    ]);
+    expect(total).toBe(9_999_950n);
+  });
+
+  it('shows an expense in the expense column with its ministry and line item, and lowers the running balance', () => {
+    const rows = ledger(
+      funds,
+      [
+        income('2026-12-06', 15_000_000n, 'f-of', 'CASH'),
+        expense('2026-12-08', 12_000_000n, 'f-of', 'CASH', { lineItemId: 'r-aseo', ministryId: 'm-inf' }),
+      ],
+      { ministries, lineItems },
+    ).rows;
+
+    expect(rows[1]).toMatchObject({
+      concept: 'Gasto',
+      income: null,
+      expense: 12_000_000n,
+      balance: 3_000_000n,
+      ministryName: 'Infantil',
+      lineItemName: 'Aseo',
+      relatedParty: false,
+    });
+  });
+
+  it('lets a fund go below zero: balances never block', () => {
+    const { byFund } = ledger(funds, [expense('2026-12-08', 500_000n, 'f-pt', 'CASH')], { ministries, lineItems });
+
+    expect(byFund).toContainEqual({ fundId: 'f-pt', name: 'Protemplo', balance: -500_000n });
+  });
+
+  it('lists apart the payments to related parties, with their total', () => {
+    const paid = expense('2026-12-08', 2_000_000n, 'f-of', 'CASH', { relatedParty: true });
+    const other = expense('2026-12-09', 700_000n, 'f-of', 'CASH');
+    const second = expense('2026-12-10', 300_000n, 'f-of', 'TRANSFER', { relatedParty: true });
+
+    const { relatedParty, rows } = ledger(funds, [paid, other, second], { ministries, lineItems });
+
+    expect(rows).toHaveLength(3);
+    expect(relatedParty.rows.map((row) => row.id)).toEqual([paid.id, second.id]);
+    expect(relatedParty.total).toBe(2_300_000n);
   });
 });

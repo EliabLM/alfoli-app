@@ -1,12 +1,13 @@
 import type { Metadata } from 'next';
 import { redirect } from 'next/navigation';
-import type { Channel } from '@/domain/ledger';
+import type { Channel, LedgerRow } from '@/domain/ledger';
 import { formatPesos } from '@/domain/money';
 import { localDate } from '@/domain/time';
 import { requireAppAccess } from '@/server/current';
 import { getDb } from '@/server/db';
-import { getLedger, listFunds } from '@/server/treasury';
+import { getLedger, listFunds, listLineItems, listMinistries } from '@/server/treasury';
 import { AppHeader } from '../app-header';
+import { ExpenseForm } from './expense-form';
 import { IncomeForm } from './income-form';
 
 export const metadata: Metadata = { title: 'Libro · Alfolí' };
@@ -39,12 +40,33 @@ function Balances({ id, title, items }: { id: string; title: string; items: { ke
   );
 }
 
+/** Under the concept: where the money is and, for an expense, who spent it. */
+function detail(row: LedgerRow): string {
+  return [
+    row.fundName,
+    CHANNEL_LABEL[row.channel],
+    row.ministryName,
+    row.lineItemName,
+    row.relatedParty ? 'Persona vinculada' : null,
+  ]
+    .filter(Boolean)
+    .join(' · ');
+}
+
 export default async function LedgerPage() {
   const current = await requireAppAccess();
   if (!current.church) redirect('/');
   const canWrite = current.church.role === 'TREASURER';
-  const [book, funds] = await Promise.all([getLedger(getDb(), current.user.id), listFunds(getDb(), current.user.id)]);
+  const db = getDb();
+  const userId = current.user.id;
+  const [book, funds, ministries, lineItems] = await Promise.all([
+    getLedger(db, userId),
+    listFunds(db, userId),
+    listMinistries(db, userId, { activeOnly: true }),
+    listLineItems(db, userId, { activeOnly: true }),
+  ]);
   const activeFunds = funds.filter((fund) => fund.active).map(({ id, name }) => ({ id, name }));
+  const options = (items: { id: string; name: string }[]) => items.map(({ id, name }) => ({ id, name }));
 
   return (
     <div className="min-h-dvh">
@@ -67,6 +89,9 @@ export default async function LedgerPage() {
         </div>
 
         {canWrite && <IncomeForm funds={activeFunds} today={localDate(new Date())} />}
+        {canWrite && (
+          <ExpenseForm funds={activeFunds} ministries={options(ministries)} lineItems={options(lineItems)} today={localDate(new Date())} />
+        )}
 
         <section aria-labelledby="ledger-title" className="mt-6">
           <h2 id="ledger-title" className="font-semibold">
@@ -93,7 +118,7 @@ export default async function LedgerPage() {
                       <td className="px-2 py-2 break-words sm:px-3">
                         {row.concept}
                         <span className="block text-xs text-stone-500">
-                          {row.fundName} · {CHANNEL_LABEL[row.channel]}
+                          {detail(row)}
                         </span>
                       </td>
                       <td className="px-2 py-2 text-right whitespace-nowrap tabular-nums sm:px-3">
@@ -108,6 +133,46 @@ export default async function LedgerPage() {
                     </tr>
                   ))}
                 </tbody>
+              </table>
+            </div>
+          )}
+        </section>
+
+        <section aria-labelledby="related-party-title" className="mt-6">
+          <h2 id="related-party-title" className="font-semibold">
+            Pagos a personas vinculadas
+          </h2>
+          <p className="mt-1 text-sm text-stone-600">Los gastos marcados como pago a una persona vinculada a la tesorería, para revisarlos aparte.</p>
+          {book.relatedParty.rows.length === 0 ? (
+            <p className="mt-2 text-stone-600">No hay pagos marcados.</p>
+          ) : (
+            <div className="mt-2 overflow-x-auto rounded-lg border border-stone-200 bg-white">
+              <table className="w-full text-sm">
+                <thead className="bg-stone-50 text-left text-xs text-stone-600">
+                  <tr>
+                    <th scope="col" className="px-2 py-2 sm:px-3">Fecha</th>
+                    <th scope="col" className="px-2 py-2 sm:px-3">Concepto</th>
+                    <th scope="col" className="px-2 py-2 text-right sm:px-3">Gasto</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-stone-100">
+                  {book.relatedParty.rows.map((row) => (
+                    <tr key={row.id} className="align-top">
+                      <td className="px-2 py-2 whitespace-nowrap tabular-nums sm:px-3">{showDate(row.date)}</td>
+                      <td className="px-2 py-2 break-words sm:px-3">
+                        {row.concept}
+                        <span className="block text-xs text-stone-500">{detail(row)}</span>
+                      </td>
+                      <td className="px-2 py-2 text-right whitespace-nowrap tabular-nums sm:px-3">{formatPesos(row.expense ?? 0n)}</td>
+                    </tr>
+                  ))}
+                </tbody>
+                <tfoot className="border-t border-stone-200 bg-stone-50 font-medium">
+                  <tr>
+                    <th scope="row" colSpan={2} className="px-2 py-2 text-left sm:px-3">Total</th>
+                    <td className="px-2 py-2 text-right whitespace-nowrap tabular-nums sm:px-3">{formatPesos(book.relatedParty.total)}</td>
+                  </tr>
+                </tfoot>
               </table>
             </div>
           )}
