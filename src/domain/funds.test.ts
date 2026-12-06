@@ -1,0 +1,143 @@
+import { describe, expect, it } from 'vitest';
+import {
+  planFundActive,
+  planFundDeletion,
+  planFundRename,
+  planFundRestricted,
+  planNewFund,
+  type Fund,
+} from './funds';
+
+const titheOfTithes: Fund = {
+  id: 'f-1',
+  name: 'Diezmo de diezmos',
+  kind: 'TITHE_OF_TITHES',
+  active: true,
+  restricted: false,
+};
+const protemplo: Fund = { id: 'f-2', name: 'Protemplo', kind: 'REGULAR', active: true, restricted: true };
+const funds = [titheOfTithes, protemplo];
+
+describe('planNewFund', () => {
+  it('plans an active, unrestricted fund with the name cleaned up', () => {
+    expect(planNewFund(funds, { name: '  Gabinete   infantil ' })).toEqual({
+      ok: true,
+      fund: { name: 'Gabinete infantil', kind: 'REGULAR', active: true, restricted: false },
+    });
+  });
+
+  it('can create the fund already restricted', () => {
+    expect(planNewFund(funds, { name: 'Misiones', restricted: true })).toMatchObject({
+      ok: true,
+      fund: { name: 'Misiones', restricted: true },
+    });
+  });
+
+  it('rejects an empty name', () => {
+    expect(planNewFund(funds, { name: '   ' })).toEqual({ ok: false, errors: ['Falta el nombre del fondo.'] });
+  });
+
+  it('rejects a name longer than 60 characters', () => {
+    expect(planNewFund(funds, { name: 'x'.repeat(61) })).toEqual({
+      ok: false,
+      errors: ['El nombre del fondo debe tener como máximo 60 caracteres.'],
+    });
+  });
+
+  it('rejects a name another fund already has, even with other capitals or an inactive fund', () => {
+    const withInactive = [...funds, { ...protemplo, id: 'f-3', name: 'Ofrendas', active: false }];
+
+    expect(planNewFund(withInactive, { name: 'PROTEMPLO' })).toEqual({
+      ok: false,
+      errors: ['Ya existe un fondo con el nombre «Protemplo».'],
+    });
+    expect(planNewFund(withInactive, { name: 'ofrendas' })).toMatchObject({ ok: false });
+  });
+});
+
+describe('planFundRename', () => {
+  it('gives the fund before and after the new name', () => {
+    expect(planFundRename(funds, protemplo.id, ' Pro templo ')).toEqual({
+      ok: true,
+      before: protemplo,
+      after: { ...protemplo, name: 'Pro templo' },
+    });
+  });
+
+  it('lets the Diezmo de diezmos be renamed: it is known by its kind, not its name', () => {
+    expect(planFundRename(funds, titheOfTithes.id, 'Diezmo de alabanzas')).toMatchObject({
+      ok: true,
+      after: { kind: 'TITHE_OF_TITHES', name: 'Diezmo de alabanzas' },
+    });
+  });
+
+  it('lets a fund change only the capitals of its own name', () => {
+    expect(planFundRename(funds, protemplo.id, 'PROTEMPLO')).toMatchObject({ ok: true, after: { name: 'PROTEMPLO' } });
+  });
+
+  it('rejects the name of another fund and an empty name', () => {
+    expect(planFundRename(funds, protemplo.id, 'diezmo de diezmos')).toEqual({
+      ok: false,
+      errors: ['Ya existe un fondo con el nombre «Diezmo de diezmos».'],
+    });
+    expect(planFundRename(funds, protemplo.id, '')).toEqual({ ok: false, errors: ['Falta el nombre del fondo.'] });
+  });
+
+  it('rejects a fund that does not exist in the church', () => {
+    expect(planFundRename(funds, 'otro', 'Nuevo')).toEqual({ ok: false, errors: ['El fondo no existe.'] });
+  });
+});
+
+describe('planFundActive', () => {
+  it('deactivates a fund and activates it again', () => {
+    expect(planFundActive(funds, protemplo.id, false)).toEqual({
+      ok: true,
+      before: protemplo,
+      after: { ...protemplo, active: false },
+    });
+    const inactive = { ...protemplo, active: false };
+    expect(planFundActive([inactive], inactive.id, true)).toMatchObject({ ok: true, after: { active: true } });
+  });
+
+  it('does not deactivate the Diezmo de diezmos: every reconciliation moves money into it', () => {
+    expect(planFundActive(funds, titheOfTithes.id, false)).toEqual({
+      ok: false,
+      errors: ['El fondo Diezmo de diezmos no se puede desactivar.'],
+    });
+  });
+});
+
+describe('planFundRestricted', () => {
+  it('marks and unmarks a fund as restricted', () => {
+    expect(planFundRestricted(funds, titheOfTithes.id, true)).toEqual({
+      ok: true,
+      before: titheOfTithes,
+      after: { ...titheOfTithes, restricted: true },
+    });
+    expect(planFundRestricted(funds, protemplo.id, false)).toMatchObject({ ok: true, after: { restricted: false } });
+  });
+
+  it('rejects a fund that does not exist in the church', () => {
+    expect(planFundRestricted(funds, 'otro', true)).toEqual({ ok: false, errors: ['El fondo no existe.'] });
+  });
+});
+
+describe('planFundDeletion', () => {
+  it('deletes a fund that no entry uses', () => {
+    expect(planFundDeletion(funds, protemplo.id, { entryCount: 0 })).toEqual({ ok: true, fund: protemplo });
+  });
+
+  it('does not delete a fund with entries, so the ledger keeps no gaps: it can be deactivated', () => {
+    expect(planFundDeletion(funds, protemplo.id, { entryCount: 3 })).toEqual({
+      ok: false,
+      errors: ['El fondo «Protemplo» tiene movimientos: no se puede borrar, solo desactivar.'],
+    });
+  });
+
+  it('never deletes the Diezmo de diezmos', () => {
+    expect(planFundDeletion(funds, titheOfTithes.id, { entryCount: 0 })).toEqual({
+      ok: false,
+      errors: ['El fondo Diezmo de diezmos no se puede borrar.'],
+    });
+  });
+});

@@ -44,6 +44,8 @@ test('the treasurer accepts the privacy notice before using the app and download
   await expectNoSidewaysScroll(page);
   await page.goto('/');
   await expect(page).toHaveURL(/\/privacidad$/);
+  await page.goto('/fondos');
+  await expect(page).toHaveURL(/\/privacidad$/);
 
   // The button stays off until the box is checked.
   const accept = page.getByRole('button', { name: 'Aceptar y continuar' });

@@ -24,6 +24,7 @@ model Church {
   memberships        Membership[]
   funds              Fund[]
   ministries         Ministry[]
+  auditLogs          AuditLog[]
   privacyAcceptances PrivacyAcceptance[]
 
   @@map("churches")
@@ -49,13 +50,22 @@ model Membership {
   @@map("memberships")
 }
 
+/// TITHE_OF_TITHES marks the Diezmo de diezmos, so it can be renamed. A
+/// partial unique index in the migration allows one per church.
+enum FundKind {
+  REGULAR
+  TITHE_OF_TITHES
+}
+
 model Fund {
-  id        String   @id @db.Uuid
-  churchId  String   @map("church_id") @db.Uuid
-  name      String
-  active    Boolean  @default(true)
-  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
-  church    Church   @relation(fields: [churchId], references: [id], onDelete: Restrict)
+  id         String   @id @db.Uuid
+  churchId   String   @map("church_id") @db.Uuid
+  name       String
+  kind       FundKind @default(REGULAR)
+  active     Boolean  @default(true)
+  restricted Boolean  @default(false)
+  createdAt  DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  church     Church   @relation(fields: [churchId], references: [id], onDelete: Restrict)
 
   @@unique([churchId, name])
   @@map("funds")
@@ -71,6 +81,26 @@ model Ministry {
 
   @@unique([churchId, name])
   @@map("ministries")
+}
+
+/// Append-only: the app role has no UPDATE or DELETE on it (spec #1, story 59).
+/// Written by the treasury service in the same transaction as the change.
+model AuditLog {
+  id        String   @id @db.Uuid
+  churchId  String   @map("church_id") @db.Uuid
+  userId    String   @map("user_id")
+  /// What happened, as `<entity>.<verb>` (fund.created, fund.renamed...).
+  action    String
+  entity    String
+  entityId  String   @map("entity_id") @db.Uuid
+  before    Json?
+  after     Json?
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  church    Church   @relation(fields: [churchId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  user      User     @relation(fields: [userId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+
+  @@index([churchId, createdAt])
+  @@map("audit_logs")
 }
 
 /// The treasurer's acceptance of the privacy notice (spec #1, story 6). It is a
@@ -104,6 +134,7 @@ model User {
   sessions           Session[]
   accounts           Account[]
   memberships        Membership[]
+  auditLogs          AuditLog[]
   privacyAcceptances PrivacyAcceptance[]
 
   @@map("users")

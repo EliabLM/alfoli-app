@@ -13,7 +13,7 @@ describe('planNewChurch', () => {
       plan: {
         churchName: 'Iglesia Monte de Prueba',
         treasurer: { name: 'Ana Prueba', email: 'tesoreria@ejemplo.test', password: 'clave-segura-123' },
-        funds: [{ name: 'Diezmo de diezmos' }],
+        funds: [{ name: 'Diezmo de diezmos', kind: 'TITHE_OF_TITHES' }],
         ministries: [{ name: 'Administración' }],
       },
     });
