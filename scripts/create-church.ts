@@ -22,11 +22,17 @@ function askHidden(question: string): Promise<string> {
     },
   });
   const rl = createInterface({ input: process.stdin, output, terminal: true });
-  return new Promise((resolve) => {
+  return new Promise((resolve, reject) => {
+    let answered = false;
     rl.question(question, (answer) => {
+      answered = true;
       rl.close();
       process.stdout.write('\n');
       resolve(answer);
+    });
+    // Input closed (Ctrl+D or EOF) before an answer: do not create anything.
+    rl.on('close', () => {
+      if (!answered) reject(new Error('No se recibió la clave del tesorero.'));
     });
     muted = true;
   });
@@ -61,4 +67,10 @@ async function main(): Promise<number> {
   }
 }
 
-main().then((code) => process.exit(code));
+main().then(
+  (code) => process.exit(code),
+  (error: unknown) => {
+    console.error(error instanceof Error ? error.message : error);
+    process.exit(1);
+  },
+);
