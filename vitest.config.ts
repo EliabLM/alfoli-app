@@ -26,6 +26,11 @@ export default defineConfig({
           fileParallelism: false,
           hookTimeout: 30_000,
           testTimeout: 30_000,
+          // Synthetic values for Better Auth; never used outside tests.
+          env: {
+            BETTER_AUTH_SECRET: 'integration-tests-only-secret-not-for-any-deployment',
+            BETTER_AUTH_URL: 'http://127.0.0.1:3000',
+          },
         },
       },
     ],
