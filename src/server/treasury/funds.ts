@@ -10,7 +10,7 @@ import {
 } from '@/domain/funds';
 import type { Db } from '../db';
 import type { Tx } from '../tenancy';
-import { asTreasurer, inChurchOf, orThrow, type WriteContext } from './context';
+import { asTreasurer, inChurchOf, orNameTaken, orThrow, type WriteContext } from './context';
 
 // ---------------------------------------------------------------------------
 // Funds
@@ -36,7 +36,9 @@ export function listFunds(db: Db, userId: string): Promise<Fund[]> {
 export function createFund(db: Db, userId: string, input: { name: string; restricted?: boolean }): Promise<Fund> {
   return asTreasurer(db, userId, async ({ tx, churchId, log }) => {
     const { fund: planned } = orThrow(planNewFund(await loadFunds(tx), input));
-    const fund = await tx.fund.create({ data: { id: randomUUID(), churchId, ...planned }, select: FUND_FIELDS });
+    const fund = await orNameTaken('fondo', planned.name, () =>
+      tx.fund.create({ data: { id: randomUUID(), churchId, ...planned }, select: FUND_FIELDS }),
+    );
     await log({ action: 'fund.created', entity: 'Fund', entityId: fund.id, after: fundSnapshot(fund) });
     return fund;
   });
@@ -52,7 +54,7 @@ async function saveFundChange(
   const [was, is] = [fundSnapshot(before), fundSnapshot(after)];
   if (JSON.stringify(was) === JSON.stringify(is)) return before;
   const { id, ...data } = after;
-  const fund = await tx.fund.update({ where: { id }, data, select: FUND_FIELDS });
+  const fund = await orNameTaken('fondo', after.name, () => tx.fund.update({ where: { id }, data, select: FUND_FIELDS }));
   await log({ action: action(before, after), entity: 'Fund', entityId: id, before: was, after: is });
   return fund;
 }

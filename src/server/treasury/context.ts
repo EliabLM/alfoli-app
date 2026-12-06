@@ -1,5 +1,5 @@
 import type { Rejection } from '@/domain/funds';
-import type { MembershipRole } from '@/generated/prisma/client';
+import { Prisma, type MembershipRole } from '@/generated/prisma/client';
 import { writeAuditLog, type AuditEntry } from '../audit';
 import type { Db } from '../db';
 import { enterChurch, type Tx } from '../tenancy';
@@ -66,4 +66,21 @@ export function asTreasurer<T>(db: Db, userId: string, fn: (context: WriteContex
 export function orThrow<T extends { ok: true }>(result: T | Rejection): T {
   if (!result.ok) throw new TreasuryError(result.errors);
   return result;
+}
+
+/**
+ * Runs a write that sets a name. If another transaction took the same name a
+ * moment before (the unique index of the church ignores capitals), the user
+ * gets the domain's message instead of a crash. `noun` is the word the
+ * domain uses for the catalog ('fondo', 'ministerio', 'rubro').
+ */
+export async function orNameTaken<T>(noun: string, name: string, write: () => Promise<T>): Promise<T> {
+  try {
+    return await write();
+  } catch (error) {
+    if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2002') {
+      throw new TreasuryError([`Ya existe un ${noun} con el nombre «${name}».`]);
+    }
+    throw error;
+  }
 }

@@ -10,7 +10,7 @@ import {
 } from '@/domain/catalog';
 import type { Db } from '../db';
 import type { Tx } from '../tenancy';
-import { asTreasurer, inChurchOf, orThrow, type WriteContext } from './context';
+import { asTreasurer, inChurchOf, orNameTaken, orThrow, type WriteContext } from './context';
 
 // ---------------------------------------------------------------------------
 // Ministries and line items (rubros): two catalogs with the same rules
@@ -93,7 +93,9 @@ function list(catalog: Catalog, db: Db, userId: string, options?: { activeOnly?:
 function create(catalog: Catalog, db: Db, userId: string, input: { name: string }): Promise<CatalogItem> {
   return asTreasurer(db, userId, async ({ tx, churchId, log }) => {
     const { item: planned } = orThrow(planNewItem(catalog.noun, await catalog.load(tx), input));
-    const item = await catalog.create(tx, { id: randomUUID(), churchId, ...planned });
+    const item = await orNameTaken(catalog.noun, planned.name, () =>
+      catalog.create(tx, { id: randomUUID(), churchId, ...planned }),
+    );
     await log({ action: `${catalog.prefix}.created`, entity: catalog.entity, entityId: item.id, after: catalog.snapshot(item) });
     return item;
   });
@@ -109,7 +111,7 @@ async function saveChange(
   const { before, after } = orThrow(result);
   const [was, is] = [catalog.snapshot(before), catalog.snapshot(after)];
   if (JSON.stringify(was) === JSON.stringify(is)) return before;
-  const item = await catalog.update(tx, after);
+  const item = await orNameTaken(catalog.noun, after.name, () => catalog.update(tx, after));
   await log({
     action: `${catalog.prefix}.${verb(after)}`,
     entity: catalog.entity,
