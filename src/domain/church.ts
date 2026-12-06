@@ -1,0 +1,53 @@
+/**
+ * Rules for registering a church (the onboarding script). Pure: no database
+ * or framework, so it is tested without a database.
+ */
+
+export type NewChurchInput = {
+  churchName: string;
+  treasurer: { name: string; email: string; password: string };
+};
+
+export type NewChurchPlan = {
+  churchName: string;
+  treasurer: { name: string; email: string; password: string };
+  funds: { name: string }[];
+  ministries: { name: string }[];
+};
+
+export type PlanResult = { ok: true; plan: NewChurchPlan } | { ok: false; errors: string[] };
+
+/** Same minimum Better Auth enforces on sign in. */
+export const MIN_PASSWORD_LENGTH = 8;
+
+/** Catalogs every church starts with (spec #1, stories 12 and 13). */
+const INITIAL_FUNDS = [{ name: 'Diezmo de diezmos' }];
+const INITIAL_MINISTRIES = [{ name: 'Administración' }];
+
+const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
+export function planNewChurch(input: NewChurchInput): PlanResult {
+  const churchName = input.churchName.trim();
+  const name = input.treasurer.name.trim();
+  const email = input.treasurer.email.trim().toLowerCase();
+  const { password } = input.treasurer;
+
+  const errors: string[] = [];
+  if (!churchName) errors.push('Falta el nombre de la iglesia.');
+  if (!name) errors.push('Falta el nombre del tesorero.');
+  if (!EMAIL_PATTERN.test(email)) errors.push('El correo del tesorero no es válido.');
+  if (password.length < MIN_PASSWORD_LENGTH) {
+    errors.push(`La clave debe tener al menos ${MIN_PASSWORD_LENGTH} caracteres.`);
+  }
+  if (errors.length > 0) return { ok: false, errors };
+
+  return {
+    ok: true,
+    plan: {
+      churchName,
+      treasurer: { name, email, password },
+      funds: INITIAL_FUNDS.map((fund) => ({ ...fund })),
+      ministries: INITIAL_MINISTRIES.map((ministry) => ({ ...ministry })),
+    },
+  };
+}
