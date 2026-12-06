@@ -28,6 +28,7 @@ model Church {
   entries            Entry[]
   auditLogs          AuditLog[]
   privacyAcceptances PrivacyAcceptance[]
+  members            Member[]
 
   @@map("churches")
 }
@@ -250,4 +251,23 @@ model Verification {
 
   @@index([identifier])
   @@map("verifications")
+}
+
+enum MemberType {
+  PERSON
+  FAMILY
+}
+
+/// Miembro: the person or family a tithe is recorded under (spec #1, stories 15 to 17). Deactivated, never deleted.
+model Member {
+  id        String     @id @db.Uuid
+  churchId  String     @map("church_id") @db.Uuid
+  name      String
+  type      MemberType
+  active    Boolean    @default(true)
+  createdAt DateTime   @default(now()) @map("created_at") @db.Timestamptz(3)
+  church    Church     @relation(fields: [churchId], references: [id], onDelete: Restrict)
+
+  @@index([churchId])
+  @@map("members")
 }

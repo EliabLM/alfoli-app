@@ -7,6 +7,7 @@ const LINKS = [
   { href: '/fondos', label: 'Fondos' },
   { href: '/ministerios', label: 'Ministerios' },
   { href: '/rubros', label: 'Rubros' },
+  { href: '/miembros', label: 'Miembros' },
 ];
 
 export function AppHeader() {
