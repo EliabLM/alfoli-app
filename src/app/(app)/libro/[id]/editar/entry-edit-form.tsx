@@ -92,7 +92,8 @@ export function EntryEditForm({
   const [amount, setAmount] = useState(initial.amount);
   const [fundId, setFundId] = useState(initial.fundId);
   const [channel, setChannel] = useState(initial.channel);
-  const [member, setMember] = useState<Member | null>(members.find((candidate) => candidate.id === initial.memberId) ?? null);
+  const ownMember = members.find((candidate) => candidate.id === initial.memberId) ?? null;
+  const [member, setMember] = useState<Member | null>(ownMember);
   const [ministryId, setMinistryId] = useState(initial.ministryId);
   const [lineItemId, setLineItemId] = useState(initial.lineItemId);
   const [relatedParty, setRelatedParty] = useState(initial.relatedParty);
@@ -178,7 +179,8 @@ export function EntryEditForm({
                   checked={fundId === option.id}
                   onChange={() => {
                     setFundId(option.id);
-                    if (option.id !== initial.fundId) setMember(null);
+                    // Going back to the fund it had brings its member back.
+                    setMember(option.id === initial.fundId ? ownMember : null);
                   }}
                   className="sr-only"
                 />
