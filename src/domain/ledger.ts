@@ -63,7 +63,8 @@ export function planIncome(funds: readonly Fund[], input: IncomeInput): { ok: tr
 
   // The funds come from the church of the user: one of another church is not there.
   const fund = funds.find((candidate) => candidate.id === input.fundId);
-  if (!fund) errors.push('El fondo no existe.');
+  if (!input.fundId) errors.push('Elige el fondo.');
+  else if (!fund) errors.push('El fondo no existe.');
   else if (!fund.active) errors.push(`El fondo «${fund.name}» está inactivo: actívalo o elige otro.`);
 
   if (!isChannel(input.channel)) errors.push('Elige el medio: efectivo o transferencia.');
