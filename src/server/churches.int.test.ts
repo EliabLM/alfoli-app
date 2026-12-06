@@ -1,0 +1,69 @@
+import { afterAll, beforeEach, describe, expect, it } from 'vitest';
+import { appPool, asApp, ownerPool, resetDatabase } from '@/test/db';
+import { createDb } from './db';
+import { createChurch, findChurchOfUser, NewChurchError } from './churches';
+
+const db = createDb(process.env.DATABASE_URL_APP!);
+
+const input = {
+  churchName: 'Iglesia Monte de Prueba',
+  treasurer: { name: 'Ana Prueba', email: 'ana@ejemplo.test', password: 'clave-segura-123' },
+};
+
+/** Users are global (no RLS), so the owner counts them without a church in context. */
+async function countUsers(): Promise<number> {
+  const { rows } = await ownerPool.query<{ total: number }>(`SELECT count(*)::int AS total FROM users`);
+  return rows[0].total;
+}
+
+beforeEach(resetDatabase);
+
+afterAll(async () => {
+  await Promise.all([db.$disconnect(), ownerPool.end(), appPool.end()]);
+});
+
+describe('createChurch', () => {
+  it('creates the church with its treasurer and the initial catalogs', async () => {
+    const { churchId, userId } = await createChurch(db, input);
+
+    expect(await findChurchOfUser(db, userId)).toEqual({
+      id: churchId,
+      name: 'Iglesia Monte de Prueba',
+      role: 'TREASURER',
+    });
+    const catalogs = await asApp({ churchId }, async (client) => ({
+      funds: (await client.query('SELECT name FROM funds')).rows,
+      ministries: (await client.query('SELECT name FROM ministries')).rows,
+    }));
+    expect(catalogs).toEqual({
+      funds: [{ name: 'Diezmo de diezmos' }],
+      ministries: [{ name: 'Administración' }],
+    });
+  });
+
+  it('rejects invalid data without saving anything', async () => {
+    const attempt = createChurch(db, { ...input, treasurer: { ...input.treasurer, password: 'corta' } });
+
+    await expect(attempt).rejects.toThrow(NewChurchError);
+    await expect(attempt).rejects.toMatchObject({ errors: ['La clave debe tener al menos 8 caracteres.'] });
+    expect(await countUsers()).toBe(0);
+  });
+
+  it('rejects an email that already has a user', async () => {
+    await createChurch(db, input);
+
+    const attempt = createChurch(db, {
+      churchName: 'Otra Iglesia de Prueba',
+      treasurer: { ...input.treasurer, email: 'ANA@ejemplo.test' },
+    });
+
+    await expect(attempt).rejects.toMatchObject({ errors: ['Ya existe un usuario con el correo ana@ejemplo.test.'] });
+    expect(await countUsers()).toBe(1);
+  });
+});
+
+describe('findChurchOfUser', () => {
+  it('finds nothing for a user without a church', async () => {
+    expect(await findChurchOfUser(db, 'usuario-sin-iglesia')).toBeNull();
+  });
+});
