@@ -1,0 +1,81 @@
+# Contabilidad para iglesias
+
+Vocabulario del dominio de Alfolí, la webapp de contabilidad para iglesias. El código usa los equivalentes en inglés de la tabla de `AGENTS.md`.
+
+## Iglesia y personas
+
+**Iglesia**:
+Una congregación que lleva su propia contabilidad y es cliente del producto. Una denominación con varias congregaciones se maneja como varias iglesias.
+_Avoid_: cliente, organización, tenant, empresa
+
+**Tesorero**:
+La persona que lleva los libros de la iglesia y registra los movimientos. En v1 es el único rol que escribe; normalmente es un voluntario, no un contador.
+_Avoid_: administrador, contador, usuario
+
+**Miembro**:
+Persona o familia de la iglesia que aparece en el catálogo para registrar sus diezmos. Se anota tal como va en el libro: «García Pérez» si es familia, «Ana Gómez» si es persona.
+_Avoid_: donante, feligrés, usuario
+
+## Dinero
+
+**Libro**:
+El registro único de movimientos de la iglesia, con Fecha | Concepto | Ingreso | Gasto | Saldo. Cada movimiento lleva fondo, ministerio y medio.
+_Avoid_: cuenta, diario, libro mayor
+
+**Fondo**:
+El destino o el origen de la plata. Hoy existen cuatro: diezmos, ofrendas, protemplo y gabinete infantil. Cada movimiento pertenece a un fondo y cada fondo tiene su saldo.
+_Avoid_: cuenta, categoría, rubro
+
+**Ministerio**:
+El área de la iglesia que gasta. Hoy: junta ministerial, evangelístico, infantil (gabinete infantil), caballeros, damas, alabanzas, ujieres o diáconos, eventos. Cada gasto pertenece a un ministerio y el presupuesto es anual por ministerio.
+_Avoid_: departamento, área, proyecto
+
+**Diezmo**:
+Ingreso que se identifica con la persona o familia que lo dio. En la quincena es la suma de los sobres y de las transferencias identificadas.
+_Avoid_: ofrenda, donación
+
+**Ofrenda**:
+Ingreso sin identificar: el efectivo suelto (sin sobre) más las ofrendas en transferencia. Se cuenta aparte; ya no es el residuo del total menos los diezmos.
+_Avoid_: diezmo, donación
+
+**Transferencia**:
+Plata que llega al Nequi del tesorero. Se entra una a una, con la persona cuando es diezmo.
+_Avoid_: consignación, depósito, pago
+
+**Medio**:
+Cómo se movió la plata: efectivo, que lo custodian los pastores, o transferencia, que llega al Nequi del tesorero. Cada movimiento lleva uno y cada medio tiene su saldo, que se compara con la plata real en la conciliación.
+_Avoid_: forma de pago, método
+
+**Traslado entre medios**:
+Movimiento que pasa plata de un medio a otro sin cambiar de fondo: un pastor consigna efectivo al Nequi, o el tesorero saca del Nequi para pagar en efectivo.
+_Avoid_: consignación, retiro, traslado entre fondos
+
+**Rubro**:
+La partida del reparto de la plata: pastor principal, pastora, pastor de jóvenes, tesorero, aseo, servicios públicos, mantenimiento, papelería, ayuda a necesitados, santa cena, etc. Es una dimensión opcional del gasto, además de fondo y ministerio, y sirve para reportes.
+_Avoid_: categoría, partida, fondo
+
+**Diezmo de diezmos**:
+Fondo propio que recibe el 10 % de los diezmos en cada conciliación. Con él se pagan los gastos del ministerio de alabanzas.
+_Avoid_: ofrenda de alabanzas, diezmo del diezmo
+
+## Control
+
+**Conteo**:
+El acto de contar la plata dentro de una conciliación: los sobres (cada diezmo), el efectivo suelto y las transferencias, por separado. Junta varios cultos y no se segmenta por culto.
+_Avoid_: arqueo, cierre de caja, culto
+
+**Conciliación**:
+La reunión con los pastores que cierra una quincena. Se lleva todos los movimientos pendientes hasta ese momento, sin importar su fecha; contiene el conteo, compara el saldo del libro con la plata real (efectivo de los pastores y saldo del Nequi), deja constancia de las diferencias en su acta y hace el traslado del diezmo de diezmos. Una vez cerrada, sus movimientos no se editan; solo se anulan.
+_Avoid_: cierre, arqueo, auditoría
+
+**Quincena**:
+El nombre de una conciliación: el último 15 o fin de mes ya pasado el día de la reunión. La reunión del 6 de diciembre es la «quincena del 30 de noviembre» aunque incluya plata del 4 de diciembre. No es un rango de fechas.
+_Avoid_: corte, periodo
+
+**Pendiente**:
+Movimiento registrado que aún no ha tomado ninguna conciliación. Se puede editar.
+_Avoid_: abierto, borrador
+
+**Anulación**:
+Movimiento inverso, con motivo, que deja sin efecto otro movimiento ya conciliado. El original no se borra ni se edita.
+_Avoid_: borrado, reverso, corrección
