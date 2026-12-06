@@ -35,4 +35,22 @@ describe('planNewChurch', () => {
       ],
     });
   });
+
+  it('rejects a password longer than Better Auth accepts at sign in', () => {
+    const result = planNewChurch({
+      ...validInput,
+      treasurer: { ...validInput.treasurer, password: 'x'.repeat(129) },
+    });
+
+    expect(result).toEqual({ ok: false, errors: ['La clave debe tener como máximo 128 caracteres.'] });
+  });
+
+  it('accepts a password of exactly 128 characters', () => {
+    const result = planNewChurch({
+      ...validInput,
+      treasurer: { ...validInput.treasurer, password: 'x'.repeat(128) },
+    });
+
+    expect(result.ok).toBe(true);
+  });
 });
