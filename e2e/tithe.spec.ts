@@ -51,7 +51,7 @@ test('diezmo con miembro: the treasurer records a tithe under the member who gav
   await expect(tithe).toContainText('Diezmo');
   await expect(tithe).toContainText('Diezmos');
   await expect(tithe).toContainText('Transferencia');
-  await expect(tithe.getByRole('cell').nth(2)).toHaveText('$ 350.000');
+  await expect(tithe.getByRole('cell').nth(2)).toHaveText('$350.000');
 
   // An offering carries nobody, even if it came in an envelope: no member field.
   await fund('Ofrendas').click();

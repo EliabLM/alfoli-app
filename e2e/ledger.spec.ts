@@ -52,13 +52,13 @@ test('registrar un movimiento: the treasurer records a cash offering and a trans
   await expect(offering).toContainText('6/12/2026');
   await expect(offering).toContainText(fund);
   await expect(offering).toContainText('Efectivo');
-  await expect(offering.getByRole('cell').nth(2)).toHaveText('$ 150.000');
+  await expect(offering.getByRole('cell').nth(2)).toHaveText('$150.000');
   const transfer = page.getByRole('row').filter({ hasText: `Transferencia ${tag}` });
   await expect(transfer).toContainText('Transferencia');
-  await expect(transfer.getByRole('cell').nth(2)).toHaveText('$ 80.000');
+  await expect(transfer.getByRole('cell').nth(2)).toHaveText('$80.000');
 
   const byFund = page.getByRole('region', { name: 'Saldo por fondo' });
-  await expect(byFund.getByRole('listitem').filter({ hasText: fund })).toContainText('$ 230.000');
+  await expect(byFund.getByRole('listitem').filter({ hasText: fund })).toContainText('$230.000');
   const byChannel = page.getByRole('region', { name: 'Saldo por medio' });
   await expect(byChannel.getByRole('listitem').filter({ hasText: 'Efectivo' })).toBeVisible();
   await expect(byChannel.getByRole('listitem').filter({ hasText: 'Transferencia' })).toBeVisible();

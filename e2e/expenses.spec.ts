@@ -58,7 +58,7 @@ test('registrar un gasto: the treasurer records expenses, sees the balances go d
   await expect(row).toContainText('Administración');
   await expect(row).toContainText(lineItem);
   await expect(row).toContainText('Persona vinculada');
-  await expect(row.getByRole('cell').nth(3)).toHaveText('$ 120.000');
+  await expect(row.getByRole('cell').nth(3)).toHaveText('$120.000');
 
   // A second expense that is not a related-party payment, by transfer.
   await form.getByLabel('Monto').pressSequentially('30000');
@@ -70,7 +70,7 @@ test('registrar un gasto: the treasurer records expenses, sees the balances go d
   await expect(page.getByRole('row').filter({ hasText: `Papelería ${tag}` })).toBeVisible();
 
   const byFund = page.getByRole('region', { name: 'Saldo por fondo' });
-  await expect(byFund.getByRole('listitem').filter({ hasText: fund })).toContainText('$ 350.000');
+  await expect(byFund.getByRole('listitem').filter({ hasText: fund })).toContainText('$350.000');
 
   // The related-party payments are listed apart: only the marked one.
   const apart = page.getByRole('region', { name: 'Pagos a personas vinculadas' });
