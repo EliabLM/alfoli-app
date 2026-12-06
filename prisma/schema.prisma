@@ -66,15 +66,16 @@ enum FundKind {
 }
 
 model Fund {
-  id         String   @id @db.Uuid
-  churchId   String   @map("church_id") @db.Uuid
-  name       String
-  kind       FundKind @default(REGULAR)
-  active     Boolean  @default(true)
-  restricted Boolean  @default(false)
-  createdAt  DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
-  church     Church   @relation(fields: [churchId], references: [id], onDelete: Restrict)
-  entries    Entry[]
+  id          String   @id @db.Uuid
+  churchId    String   @map("church_id") @db.Uuid
+  name        String
+  kind        FundKind @default(REGULAR)
+  active      Boolean  @default(true)
+  restricted  Boolean  @default(false)
+  createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  church      Church   @relation(fields: [churchId], references: [id], onDelete: Restrict)
+  entries     Entry[]  @relation("EntryFund")
+  transfersIn Entry[]  @relation("EntryToFund")
 
   @@unique([churchId, name])
   /// Target of the entries' foreign key, so an entry cannot point to a fund of another church.
@@ -119,11 +120,14 @@ model LineItem {
   @@map("line_items")
 }
 
-/// Incomes and expenses so far; transfers, opening balances and reversals
-/// come with their tickets (spec #1, one table of entries).
+/// Incomes, expenses and the two transfers; opening balances and reversals
+/// come with their tickets (spec #1, one table of entries). A transfer is one
+/// entry that moves money inside the books, never an income or an expense.
 enum EntryType {
   INCOME
   EXPENSE
+  FUND_TRANSFER
+  CHANNEL_TRANSFER
 }
 
 /// Medio: cash, kept by the pastors, or a transfer to the treasurer's account.
@@ -145,8 +149,14 @@ model Entry {
   concept      String
   /// Always positive (CHECK in the migration): the type says which way it goes.
   amount       Decimal   @db.Decimal(14, 2)
+  /// The fund of the entry; the fund of origin of a fund transfer.
   fundId       String    @map("fund_id") @db.Uuid
+  /// The channel of the entry; the channel of origin of a channel transfer.
   channel      Channel
+  /// Fund of destination: only a fund transfer has one (CHECK in the migration).
+  toFundId     String?   @map("to_fund_id") @db.Uuid
+  /// Channel of destination: only a channel transfer has one (CHECK in the migration).
+  toChannel    Channel?  @map("to_channel")
   /// Only an expense has a ministry (CHECK in the migration).
   ministryId   String?   @map("ministry_id") @db.Uuid
   lineItemId   String?   @map("line_item_id") @db.Uuid
@@ -157,7 +167,8 @@ model Entry {
   recordedBy   String    @map("recorded_by")
   recordedAt   DateTime  @default(now()) @map("recorded_at") @db.Timestamptz(3)
   church       Church    @relation(fields: [churchId], references: [id], onDelete: Restrict, onUpdate: Restrict)
-  fund         Fund      @relation(fields: [churchId, fundId], references: [churchId, id], onDelete: Restrict, onUpdate: Restrict)
+  fund         Fund      @relation("EntryFund", fields: [churchId, fundId], references: [churchId, id], onDelete: Restrict, onUpdate: Restrict)
+  toFund       Fund?     @relation("EntryToFund", fields: [churchId, toFundId], references: [churchId, id], onDelete: Restrict, onUpdate: Restrict)
   ministry     Ministry? @relation(fields: [churchId, ministryId], references: [churchId, id], onDelete: Restrict, onUpdate: Restrict)
   lineItem     LineItem? @relation(fields: [churchId, lineItemId], references: [churchId, id], onDelete: Restrict, onUpdate: Restrict)
   member       Member?   @relation(fields: [churchId, memberId], references: [churchId, id], onDelete: Restrict, onUpdate: Restrict)
@@ -165,6 +176,7 @@ model Entry {
 
   @@index([churchId, date])
   @@index([churchId, fundId])
+  @@index([churchId, toFundId])
   @@index([churchId, ministryId])
   @@index([churchId, relatedParty])
   @@index([churchId, memberId])
