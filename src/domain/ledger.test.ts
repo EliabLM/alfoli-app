@@ -203,6 +203,7 @@ describe('ledger', () => {
         id: forgotten.id,
         type: 'INCOME',
         transfer: null,
+        amount: 15_000_000n,
         date: '2026-11-29',
         concept: 'Ofrenda olvidada',
         fundName: 'Ofrendas',
@@ -220,6 +221,7 @@ describe('ledger', () => {
         id: late.id,
         type: 'INCOME',
         transfer: null,
+        amount: 8_000_000n,
         date: '2026-12-07',
         concept: 'Transferencia ofrenda',
         fundName: 'Ofrendas',
@@ -237,6 +239,7 @@ describe('ledger', () => {
         id: first.id,
         type: 'INCOME',
         transfer: null,
+        amount: 1_000_000n,
         date: '2026-12-07',
         concept: 'Ofrenda protemplo',
         fundName: 'Protemplo',
@@ -695,6 +698,7 @@ describe('ledger with transfers', () => {
     expect(rows).toHaveLength(4);
     expect(rows[2]).toMatchObject({
       type: 'FUND_TRANSFER',
+      amount: 12_000_000n,
       income: null,
       expense: null,
       balance: 60_000_000n,
@@ -703,12 +707,15 @@ describe('ledger with transfers', () => {
     });
     expect(rows[3]).toMatchObject({
       type: 'CHANNEL_TRANSFER',
+      amount: 1_000_000n,
       income: null,
       expense: null,
       channel: 'TRANSFER',
       transfer: { toFundName: null, toChannel: 'CASH' },
     });
     expect(rows[0].transfer).toBeNull();
+    // The amount is on the row, positive, without being counted as income or expense.
+    expect(rows[0]).toMatchObject({ amount: 50_000_000n, income: 50_000_000n });
   });
 
   it('lets a fund or a channel go below zero: balances never block', () => {

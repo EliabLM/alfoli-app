@@ -76,6 +76,7 @@ describe('recordFundTransfer', () => {
     expect(rows).toHaveLength(3);
     expect(rows[2]).toMatchObject({
       type: 'FUND_TRANSFER',
+      amount: 10_000_000n,
       date: '2026-12-09',
       concept: 'Traslado a protemplo',
       fundName: 'Origen',
@@ -175,6 +176,7 @@ describe('recordChannelTransfer', () => {
 
     expect(rows[2]).toMatchObject({
       type: 'CHANNEL_TRANSFER',
+      amount: 5_000_000n,
       fundName: 'Origen',
       channel: 'TRANSFER',
       income: null,
