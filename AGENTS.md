@@ -1,0 +1,67 @@
+# Alfolí
+
+Webapp de contabilidad simple para iglesias. El tesorero lleva el libro (ingresos, gastos y traslados por fondo, ministerio, rubro y medio), concilia con los pastores en cada reunión y los pastores consultan sin poder cambiar nada. El alcance de v1 está en el issue «Spec: Alfolí v1, arranque de la iglesia piloto».
+
+Antes de trabajar, lee `GLOSSARY.md`, los ADR de `docs/adr/` y `docs/agents/` (issue tracker, etiquetas de triage y documentación de dominio).
+
+## Stack
+
+- Monolito **Next.js 15** (App Router) + **Prisma** + **PostgreSQL 17** + **Better Auth** (correo y clave).
+- Pruebas: **Vitest** (dominio y servicio contra PostgreSQL 17 real) y **Playwright** (E2E).
+- CI en GitHub Actions como check obligatorio: lint, build, unitarias, integración y E2E. La imagen se construye para **arm64** y se publica en GHCR; Coolify despliega en el VPS y las migraciones se aplican al arrancar.
+- Sin feature flags en v1.
+
+## Reglas
+
+- **Código en inglés, UI en español.** Identificadores, tablas, columnas, rutas de código y mensajes de log en inglés; todo lo que ve el usuario en español. Los términos del dominio siguen la tabla de abajo.
+- **Dinero:** montos `Decimal(14,2)`. Nunca se opera con números de punto flotante. La UI captura pesos enteros con separador de miles. Zona horaria `America/Bogota`.
+- **Multi-iglesia:** toda tabla lleva `churchId`, con RLS **forzado** desde la primera migración. La app se conecta con un rol que no es dueño de las tablas.
+- **Capas:**
+  - **Dominio:** módulo puro, sin BD ni framework. Saldos, validación y avisos, propuesta de conciliación y anulación.
+  - **Servicio de tesorería:** la única capa que llaman las server actions. Carga el estado, llama al dominio y guarda en una transacción que también escribe la bitácora. Comprueba el rol antes de escribir.
+  - **UI:** páginas de Next que solo hablan con el servicio. Sin lógica de dinero.
+- **Libro:** un movimiento pendiente se edita y se borra. Uno conciliado solo se anula, con motivo, y la anulación nace pendiente. Una conciliación cerrada no se reabre (ADR 0002). Los saldos se calculan, no se guardan. Las diferencias y los avisos de fondos nunca bloquean.
+- **Bitácora:** append-only. El rol de la app no tiene `UPDATE` ni `DELETE` sobre ella.
+- **Pastores:** solo leen, con detalle.
+- **Datos:** el repo es público. Nada de nombres de miembros, montos ni datos reales de la iglesia piloto en código, pruebas, issues o PR. Los datos de prueba son inventados.
+- **TDD estricto** (skill `tdd`): commit `test` en RED antes del `feat`/`fix`, con la evidencia RED → GREEN en el PR.
+- **Git:** ramas `<tipo>/<n>-<tema>` desde `main`, commits en Conventional Commits en español, PR con `Closes #n`. Los agentes nunca fusionan PR ni hacen push a `main`.
+
+## Términos del dominio
+
+| Español (UI y documentos) | Inglés (código) |
+| --- | --- |
+| Iglesia | `Church` |
+| Tesorero | `Treasurer` |
+| Pastor | `Pastor` |
+| Miembro | `Member` |
+| Libro | `Ledger` |
+| Movimiento | `Entry` |
+| Ingreso | `Income` |
+| Gasto | `Expense` |
+| Saldo inicial | `OpeningBalance` |
+| Fondo | `Fund` |
+| Fondo restringido | `restricted` (atributo de `Fund`) |
+| Ministerio | `Ministry` |
+| Rubro | `LineItem` |
+| Medio | `Channel` |
+| Efectivo | `CASH` (valor de `Channel`) |
+| Transferencia | `TRANSFER` (valor de `Channel`) |
+| Diezmo | `Tithe` |
+| Ofrenda | `Offering` |
+| Diezmo de diezmos | `TitheOfTithes` |
+| Persona vinculada | `relatedParty` (marca del gasto) |
+| Traslado entre fondos | `FundTransfer` |
+| Traslado entre medios | `ChannelTransfer` |
+| Conciliación | `Reconciliation` |
+| Conteo | `Count` |
+| Quincena | `Fortnight` |
+| Acta | `Minutes` |
+| Presentes | `attendees` |
+| Pendiente | `Pending` |
+| Conciliado | `Reconciled` |
+| Anulación | `Reversal` |
+| Aviso | `Warning` |
+| Bitácora | `AuditLog` |
+
+Si necesitas un término que no está en la tabla, agrégalo aquí y en `GLOSSARY.md` en el mismo PR.
