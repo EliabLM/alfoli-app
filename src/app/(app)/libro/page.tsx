@@ -29,7 +29,7 @@ function Balances({ id, title, items }: { id: string; title: string; items: { ke
         {items.map((item) => (
           <li key={item.key} className="flex items-baseline justify-between gap-3 py-1.5 text-sm">
             <span className="min-w-0 break-words">{item.label}</span>
-            <span className={`shrink-0 tabular-nums font-medium ${item.balance < 0n ? 'text-red-700' : ''}`}>
+            <span className="shrink-0 tabular-nums font-medium">
               {formatPesos(item.balance)}
             </span>
           </li>
