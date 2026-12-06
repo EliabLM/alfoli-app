@@ -10,7 +10,8 @@ ARG NODE_VERSION=22
 FROM node:${NODE_VERSION}-bookworm-slim AS base
 ENV PNPM_HOME=/pnpm \
     PATH=/pnpm:$PATH \
-    NEXT_TELEMETRY_DISABLED=1
+    NEXT_TELEMETRY_DISABLED=1 \
+    CHECKPOINT_DISABLE=1
 RUN corepack enable && corepack prepare pnpm@10.7.1 --activate
 # Prisma necesita openssl; el chequeo de salud y Coolify, ca-certificates.
 RUN apt-get update \
