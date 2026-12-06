@@ -67,7 +67,7 @@ describe('editEntry hands back the same warnings as recordExpense', () => {
     const edited = await editEntry(db, a.treasurerId, saved.id, expense(protemplo.id, infantil.id, '130.000'));
 
     expect(edited.warnings).toEqual([
-      { code: 'RESTRICTED_FUND_NEGATIVE', message: 'El fondo restringido «Protemplo» queda en negativo: -$ 30.000.' },
+      { code: 'RESTRICTED_FUND_NEGATIVE', message: 'El fondo restringido «Protemplo» queda en negativo: \u2212$30.000.' },
     ]);
     expect((await getLedger(db, a.treasurerId)).overdrawn).toEqual([protemplo.id]);
   });
@@ -123,6 +123,6 @@ describe('editEntry hands back the same warnings as recordExpense', () => {
     const edited = await editEntry(db, a.treasurerId, saved.id, expense(protemplo.id, infantil.id, '2.000'));
 
     expect(editedIncome.warnings).toEqual([]);
-    expect(edited.warnings[0]?.message).toBe('El fondo restringido «Protemplo» queda en negativo: -$ 2.000.');
+    expect(edited.warnings[0]?.message).toBe('El fondo restringido «Protemplo» queda en negativo: \u2212$2.000.');
   });
 });

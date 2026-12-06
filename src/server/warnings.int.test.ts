@@ -65,7 +65,7 @@ describe('the warnings of recordExpense never block', () => {
     const saved = await recordExpense(db, a.treasurerId, expense(protemplo.id, infantil.id, '130.000'));
 
     expect(saved.warnings).toEqual([
-      { code: 'RESTRICTED_FUND_NEGATIVE', message: 'El fondo restringido «Protemplo» queda en negativo: -$ 30.000.' },
+      { code: 'RESTRICTED_FUND_NEGATIVE', message: 'El fondo restringido «Protemplo» queda en negativo: \u2212$30.000.' },
     ]);
     const book = await getLedger(db, a.treasurerId);
     expect(book.rows.map((row) => row.expense)).toEqual([null, 13_000_000n]);
@@ -129,7 +129,7 @@ describe('with two churches', () => {
 
     // A's fund of the same name is empty: only A's own expense counts.
     const saved = await recordExpense(db, a.treasurerId, expense(protemplo.id, infantil.id, '1.000'));
-    expect(saved.warnings[0]?.message).toBe('El fondo restringido «Protemplo» queda en negativo: -$ 1.000.');
+    expect(saved.warnings[0]?.message).toBe('El fondo restringido «Protemplo» queda en negativo: \u2212$1.000.');
   });
 
   it('a fund of another church is not found, so no warning leaks about it', async () => {
