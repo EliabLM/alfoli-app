@@ -13,6 +13,7 @@ import {
   type RealMoney,
   type Reconciliation,
 } from '@/domain/reconciliation';
+import { planTitheAdjustment, planTitheTransfer, titheTransferSummary, type TitheTransfer } from '@/domain/tithe-of-tithes';
 import { Prisma } from '@/generated/prisma/client';
 import type { Channel, Entry } from '@/domain/ledger';
 import { centsFromDecimal, decimalFromCents } from '@/domain/money';
@@ -20,7 +21,7 @@ import type { Db } from '../db';
 import type { Tx } from '../tenancy';
 import { asTreasurer, inChurchOf, orThrow, TreasuryError } from './context';
 import { loadFunds } from './funds';
-import { loadEntries } from './ledger';
+import { loadEntries, saveEntry } from './ledger';
 import { loadMembers } from './members';
 
 // ---------------------------------------------------------------------------
@@ -61,6 +62,9 @@ const notedMoney = (row: RealMoneyRow): NotedMoney => ({
   CASH: toRealMoney(row, 'CASH'),
   TRANSFER: toRealMoney(row, 'TRANSFER'),
 });
+
+/** The amount of the transfer to the Diezmo de diezmos as the column keeps it. */
+const toCents = (amount: Prisma.Decimal | null) => (amount ? centsFromDecimal(amount.toFixed(2)) : null);
 
 type ReconciliationRow = {
   id: string;
@@ -107,11 +111,13 @@ export type ClosedReconciliation = Reconciliation & {
   entryCount: number;
   /** Each channel against the book as it was at the closing (story 48). */
   differences: ChannelDifference[];
+  /** What was moved to the Diezmo de diezmos; null in one closed before the app did it. */
+  titheTransfer: bigint | null;
 };
 
 export type Reconciliations = {
-  /** The one being held, if any, with the pending entries it will take when it closes, its count and its differences. */
-  open: (Reconciliation & { pending: Entry[]; count: CountSheet; differences: ChannelDifference[] }) | null;
+  /** The one being held, if any, with the pending entries it will take when it closes, its count, differences and transfer. */
+  open: (Reconciliation & { pending: Entry[]; count: CountSheet; differences: ChannelDifference[]; titheTransfer: TitheTransfer }) | null;
   /** The closed ones, the most recent first (story 57). */
   closed: ClosedReconciliation[];
   /** Who can be marked present. */
@@ -126,6 +132,7 @@ export function getReconciliations(db: Db, userId: string): Promise<Reconciliati
       select: {
         ...RECONCILIATION_FIELDS,
         ...REAL_MONEY_FIELDS,
+        titheTransfer: true,
         attendees: { select: { userId: true } },
         _count: { select: { entries: true } },
       },
@@ -137,6 +144,7 @@ export function getReconciliations(db: Db, userId: string): Promise<Reconciliati
       ? {
           ...(await withCount(tx, toReconciliation(openRow), entries)),
           differences: channelDifferences(entries, notedMoney(openRow)),
+          titheTransfer: titheTransferSummary(await loadFunds(tx), entries, toCents(openRow.titheTransfer)),
         }
       : null;
     const closedRows = rows.filter((row) => row.status === 'CLOSED');
@@ -147,6 +155,7 @@ export function getReconciliations(db: Db, userId: string): Promise<Reconciliati
           attendees: people.filter((person) => attendeeIds.has(person.userId)),
           entryCount: row._count.entries,
           differences: channelDifferences(entriesAtClosing(entries, closedRows, row.id), notedMoney(row)),
+          titheTransfer: toCents(row.titheTransfer),
         };
     });
     return { open, closed, people };
@@ -194,20 +203,31 @@ export async function openReconciliation(db: Db, userId: string, now: Date = new
 
 /**
  * Closes the open reconciliation (story 54): it takes every pending entry,
- * whatever its date (story 41), and keeps who was present (story 53). From
- * then on its entries are not edited or deleted, and it is never reopened.
+ * whatever its date (story 41), and keeps who was present (story 53). It also
+ * records the transfer to the Diezmo de diezmos for the final amount (stories
+ * 50 and 51). From then on its entries are not edited or deleted, and it is
+ * never reopened.
  */
 export function closeReconciliation(
   db: Db,
   userId: string,
   input: { reconciliationId: string; attendeeIds: string[] },
 ): Promise<void> {
-  return asTreasurer(db, userId, async ({ tx, churchId, log }) => {
+  return asTreasurer(db, userId, async (context) => {
+    const { tx, churchId, log } = context;
     // The lock makes a second close of the same one wait and then see it closed.
     const row = await lockReconciliation(tx, input.reconciliationId);
     const people = await loadPeople(tx);
-    const { entryIds, attendeeIds } = orThrow(planClose(row, await loadEntries(tx), people, input.attendeeIds));
+    const entries = await loadEntries(tx);
+    const { entryIds, attendeeIds } = orThrow(planClose(row, entries, people, input.attendeeIds));
     const reconciliationId = row!.id;
+    // Added up from the same entries the closing takes.
+    const { titheTransfer } = await tx.reconciliation.findUniqueOrThrow({
+      where: { id: reconciliationId },
+      select: { titheTransfer: true },
+    });
+    const transfer = orThrow(planTitheTransfer(await loadFunds(tx), entries, row!, toCents(titheTransfer)));
+    if (transfer.entry) entryIds.push((await saveEntry(context, userId, transfer.entry)).id);
 
     await tx.reconciliationAttendee.createMany({
       data: attendeeIds.map((attendee) => ({ churchId, reconciliationId, userId: attendee })),
@@ -216,7 +236,7 @@ export function closeReconciliation(
     // Only an open one is closed: if another request closed it first, nothing changes here.
     const closed = await tx.reconciliation.updateMany({
       where: { id: reconciliationId, status: 'OPEN' },
-      data: { status: 'CLOSED', closedAt: new Date(), closedBy: userId },
+      data: { status: 'CLOSED', closedAt: new Date(), closedBy: userId, titheTransfer: decimalFromCents(transfer.amount) },
     });
     if (closed.count !== 1) throw new TreasuryError(['La conciliación ya está cerrada: no se reabre.']);
 
@@ -225,7 +245,13 @@ export function closeReconciliation(
       entity: 'Reconciliation',
       entityId: reconciliationId,
       before: { status: 'OPEN' },
-      after: { status: 'CLOSED', attendeeIds, entryIds },
+      after: {
+        status: 'CLOSED',
+        attendeeIds,
+        entryIds,
+        titheTransfer: decimalFromCents(transfer.amount),
+        titheProposal: decimalFromCents(transfer.proposal),
+      },
     });
   });
 }
@@ -262,6 +288,38 @@ export function noteRealMoney(
       entityId: reconciliationId,
       before: snapshot(before),
       after,
+    });
+  });
+}
+
+/**
+ * Changes what the open reconciliation will move to the Diezmo de diezmos
+ * (story 51). Nothing is recorded in the book until it closes.
+ */
+export function adjustTitheTransfer(db: Db, userId: string, input: { reconciliationId: string; amount: string }): Promise<void> {
+  return asTreasurer(db, userId, async ({ tx, log }) => {
+    const meeting = await lockReconciliation(tx, input.reconciliationId);
+    const row = meeting
+      ? await tx.reconciliation.findUniqueOrThrow({ where: { id: meeting.id }, select: { titheTransfer: true } })
+      : null;
+    const current = toCents(row?.titheTransfer ?? null);
+    const { stored, before, after, proposal } = orThrow(
+      planTitheAdjustment(meeting, await loadFunds(tx), await loadEntries(tx), current, input.amount),
+    );
+    // Nothing to write, nothing to log.
+    if (stored === current) return;
+    const reconciliationId = meeting!.id;
+
+    await tx.reconciliation.update({
+      where: { id: reconciliationId },
+      data: { titheTransfer: stored === null ? null : decimalFromCents(stored) },
+    });
+    await log({
+      action: 'reconciliation.titheTransferAdjusted',
+      entity: 'Reconciliation',
+      entityId: reconciliationId,
+      before: { titheTransfer: decimalFromCents(before) },
+      after: { titheTransfer: decimalFromCents(after), titheProposal: decimalFromCents(proposal) },
     });
   });
 }

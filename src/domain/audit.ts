@@ -127,6 +127,8 @@ export function describeAction(entry: { action: string; before?: AuditSnapshot; 
       return label('abrió una conciliación', 'Conciliación abierta', 'create', 'check');
     case 'reconciliation.realMoneyNoted':
       return label('anotó la plata real', 'Plata real anotada', 'edit', 'money');
+    case 'reconciliation.titheTransferAdjusted':
+      return label('ajustó el traslado al Diezmo de diezmos', 'Traslado al Diezmo de diezmos ajustado', 'edit', 'money');
     case 'reconciliation.closed':
       return label('cerró una conciliación', 'Conciliación cerrada', 'create', 'check');
   }
@@ -195,6 +197,8 @@ const FIELDS: Record<string, Field> = {
   cashNote: plain('Nota del efectivo'),
   realTransfer: pesos('Plata real en transferencia'),
   transferNote: plain('Nota de la transferencia'),
+  titheTransfer: pesos('Traslado al Diezmo de diezmos'),
+  titheProposal: pesos('Propuesta del 10 %'),
   funds: { label: 'Fondos', text: (value) => (Array.isArray(value) ? value.join(', ') : String(value)) },
   ministries: { label: 'Ministerios', text: (value) => (Array.isArray(value) ? value.join(', ') : String(value)) },
 };

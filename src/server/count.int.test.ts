@@ -152,7 +152,8 @@ describe('closing after the count', () => {
     await close();
 
     const { closed } = await getReconciliations(db, a.treasurerId);
-    expect(closed[0]).toMatchObject({ id: meeting.id, entryCount: 3 });
+    // The three counted and the transfer to the Diezmo de diezmos the closing records.
+    expect(closed[0]).toMatchObject({ id: meeting.id, entryCount: 4 });
     expect((await getLedger(db, a.treasurerId)).rows.every((row) => row.reconciled)).toBe(true);
     await expect(looseCash('1.000')).rejects.toThrow('La conciliación ya está cerrada');
   });

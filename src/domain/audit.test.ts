@@ -32,6 +32,7 @@ describe('describeAction', () => {
       'member.created', 'member.updated', 'member.activated', 'member.deactivated',
       'invitation.created', 'invitation.resent', 'invitation.accepted',
       'reconciliation.opened', 'reconciliation.closed', 'reconciliation.realMoneyNoted',
+      'reconciliation.titheTransferAdjusted',
     ];
     for (const action of written) {
       const label = describeAction({ action });
@@ -150,6 +151,19 @@ describe('the real money of a reconciliation', () => {
     ]);
     expect(describeChanges(null, { realTransfer: '200000.00', transferNote: null }, {})).toEqual([
       { field: 'Plata real en transferencia', before: null, after: '$200.000' },
+    ]);
+  });
+});
+
+describe('the transfer to the Diezmo de diezmos', () => {
+  it('reads as adjusting it, with the proposal and what was chosen in pesos', () => {
+    expect(describeAction({ action: 'reconciliation.titheTransferAdjusted' })).toMatchObject({
+      sentence: 'ajustó el traslado al Diezmo de diezmos',
+      title: 'Traslado al Diezmo de diezmos ajustado',
+    });
+    expect(describeChanges({ titheTransfer: '12345.00' }, { titheTransfer: '0.00', titheProposal: '12345.00' }, {})).toEqual([
+      { field: 'Traslado al Diezmo de diezmos', before: '$12.345', after: '$0' },
+      { field: 'Propuesta del 10 %', before: null, after: '$12.345' },
     ]);
   });
 });

@@ -222,6 +222,8 @@ model Reconciliation {
   cashNote     String?  @map("cash_note")
   realTransfer Decimal? @map("real_transfer") @db.Decimal(14, 2)
   transferNote String?  @map("transfer_note")
+  /// Traslado al Diezmo de diezmos: while open, the amount the treasurer chose (null: the proposed 10 %); once closed, what was moved.
+  titheTransfer Decimal? @map("tithe_transfer") @db.Decimal(14, 2)
   church      Church                   @relation(fields: [churchId], references: [id], onDelete: Restrict, onUpdate: Restrict)
   opener      User                     @relation("ReconciliationOpener", fields: [openedBy], references: [id], onDelete: Restrict, onUpdate: Restrict)
   closer      User?                    @relation("ReconciliationCloser", fields: [closedBy], references: [id], onDelete: Restrict, onUpdate: Restrict)

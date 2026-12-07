@@ -11,6 +11,7 @@ import { RecordEntryProvider } from '../libro/record-entry';
 import { CountSection } from './count-section';
 import { CHANNEL_LABEL, DifferenceBadge, RealMoneySection } from './real-money-section';
 import { CloseReconciliationForm, OpenReconciliationForm } from './reconciliation-forms';
+import { TitheSection } from './tithe-section';
 
 type Option = { id: string; name: string };
 
@@ -87,6 +88,14 @@ export function ReconciliationView({
               onSaved={reload}
             />
 
+            <TitheSection
+              key={`tithe-${open.id}`}
+              reconciliationId={open.id}
+              transfer={open.titheTransfer}
+              canWrite={canWrite}
+              onSaved={reload}
+            />
+
             <div className="border-t border-border pt-4">
               <h3 className="text-base font-semibold">
                 {open.pending.length === 1 ? '1 movimiento pendiente' : `${open.pending.length} movimientos pendientes`}
@@ -128,6 +137,7 @@ export function ReconciliationView({
                 people={people}
                 pendingCount={open.pending.length}
                 differences={open.differences}
+                titheTransfer={open.titheTransfer.amount}
               />
             ) : (
               <p className="text-sm text-muted-foreground">El tesorero la cierra al terminar la reunión.</p>
@@ -170,6 +180,11 @@ export function ReconciliationView({
                   <p className="text-sm break-words">
                     <span className="font-medium">Presentes:</span> {reconciliation.attendees.map((person) => person.name).join(', ')}
                   </p>
+                  {reconciliation.titheTransfer !== null && (
+                    <p className="text-sm tabular-nums">
+                      <span className="font-medium">Traslado al Diezmo de diezmos:</span> {formatPesos(reconciliation.titheTransfer)}
+                    </p>
+                  )}
                   <dl className="space-y-1 pt-1 text-sm">
                     {reconciliation.differences.map((line) => (
                       <div key={line.channel}>

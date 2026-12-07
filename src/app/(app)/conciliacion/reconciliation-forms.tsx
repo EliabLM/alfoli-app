@@ -1,6 +1,7 @@
 'use client';
 
 import { useActionState, useEffect, useState } from 'react';
+import { formatPesos } from '@/domain/money';
 import { differenceLabel, type ChannelDifference } from '@/domain/reconciliation';
 import { INITIAL_FORM_STATE } from '../form-state';
 import { closeReconciliationAction, openReconciliationAction } from './actions';
@@ -38,11 +39,14 @@ export function CloseReconciliationForm({
   people,
   pendingCount,
   differences,
+  titheTransfer,
 }: {
   reconciliationId: string;
   people: Person[];
   pendingCount: number;
   differences: ChannelDifference[];
+  /** What closing will move to the Diezmo de diezmos. */
+  titheTransfer: bigint;
 }) {
   const [state, action, pending] = useActionState(closeReconciliationAction, INITIAL_FORM_STATE);
   // Controlled, so a rejected close keeps what was marked.
@@ -93,6 +97,11 @@ export function CloseReconciliationForm({
             <p className="text-sm text-muted-foreground">
               {pendingCount === 1 ? 'El movimiento pendiente queda conciliado' : `Los ${pendingCount} movimientos pendientes quedan conciliados`}: ya no
               se editan ni se borran, solo se anulan. Una conciliación cerrada no se reabre.
+            </p>
+            <p className="text-sm font-medium">
+              {titheTransfer === 0n
+                ? 'No se traslada nada al Diezmo de diezmos.'
+                : `Se trasladan ${formatPesos(titheTransfer)} al Diezmo de diezmos.`}
             </p>
             {unsquared.length > 0 && (
               <Alert variant="warning">

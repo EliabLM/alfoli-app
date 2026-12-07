@@ -34,8 +34,8 @@ export function DifferenceBadge({ difference }: { difference: bigint | null }) {
   );
 }
 
-/** What was typed for a channel, as the amount field writes it: 480.000. */
-const typed = (real: bigint | null) => (real === null ? '' : formatPesos(real).replace('$', ''));
+/** An amount as the amount field writes it: 480.000; empty when there is none. */
+export const typed = (real: bigint | null) => (real === null ? '' : formatPesos(real).replace('$', ''));
 
 function RealMoneyForm({ reconciliationId, line, onSaved }: { reconciliationId: string; line: ChannelDifference; onSaved: () => void }) {
   const id = useId();
