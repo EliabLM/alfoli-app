@@ -102,6 +102,24 @@ describe('opening balances', () => {
     expect((await auditLog(a.churchId)).map((entry) => entry.action)).toEqual(['reconciliation.opened']);
   });
 
+  it('take the fortnight of the date of the balances when they close, and the skipped ones count from it', async () => {
+    const meeting = await open();
+    await saveOpeningBalances(db, a.treasurerId, {
+      reconciliationId: meeting.id,
+      date: '2026-11-10',
+      balances: [line(tithesId, 'CASH', '500.000')],
+    });
+    await note(meeting.id, 'CASH', '500.000');
+    await note(meeting.id, 'TRANSFER', '0');
+    await close(meeting.id);
+
+    const { closed, skipped } = await getReconciliations(db, a.treasurerId, NOW);
+    expect(closed[0]).toMatchObject({ opening: true, fortnight: '2026-10-31', meetingDate: '2027-01-03' });
+    expect(skipped).toEqual(['2026-11-15', '2026-11-30', '2026-12-15']);
+    const logged = (await auditLog(a.churchId)).find((entry) => entry.action === 'reconciliation.closed')!;
+    expect(logged.after).toMatchObject({ fortnight: '2026-10-31', balancesDate: '2026-11-10' });
+  });
+
   it('close as the first reconciliation, with the difference and its note, and nothing changes them', async () => {
     const meeting = await closedOpening();
 
