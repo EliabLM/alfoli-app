@@ -18,7 +18,10 @@ async function openReconciliation(page: Page) {
   return page.getByRole('region', { name: /conciliación abierta/i });
 }
 
-async function noSidewaysScroll(page: Page) {
+async function noSidewaysScroll(page: Page, shot?: string) {
+  if (shot && process.env.SHOTS_DIR) {
+    await page.screenshot({ path: `${process.env.SHOTS_DIR}/${shot}-${isPhone(page) ? 'celular' : 'laptop'}.png`, fullPage: true });
+  }
   expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0);
 }
 
@@ -49,6 +52,7 @@ test('anular un movimiento conciliado: with its reason, the original stays and t
   await page.getByRole('button', { name: 'Anular movimiento' }).click();
   await expect(page.getByText('Escriba el motivo de la anulación.')).toBeVisible();
   await page.getByLabel('Motivo').fill(reason);
+  await noSidewaysScroll(page, 'anular');
   await page.getByRole('button', { name: 'Anular movimiento' }).click();
 
   // The original stays, marked; the inverse movement is pending and the balances are as if it never was.
@@ -61,7 +65,7 @@ test('anular un movimiento conciliado: with its reason, the original stays and t
   await expect(reversal).toContainText('$250.000');
   // The balance of the book after the reversal.
   await expect(reversal).toContainText(isPhone(page) ? 'Saldo $0' : '$0');
-  await noSidewaysScroll(page);
+  await noSidewaysScroll(page, 'libro');
 
   // A forgotten movement keeps its real date, of a fortnight already reconciled (story 39).
   const forgotten = 'Ofrenda olvidada';
@@ -73,7 +77,7 @@ test('anular un movimiento conciliado: with its reason, the original stays and t
   await noSidewaysScroll(page);
 
   await page.goto('/bitacora');
-  await expect(page.getByText(/anuló un ingreso/i).first()).toBeVisible();
+  await expect(page.getByText(/anuló un ingreso/i).filter({ visible: true })).toBeVisible();
 });
 
 test('an entry that cannot be reversed sends back to the book', async ({ page }, testInfo) => {
