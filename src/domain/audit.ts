@@ -222,3 +222,16 @@ export function describeChanges(
   }
   return changes;
 }
+
+/** One line for what changed, to read before opening the detail: «2 datos cambiaron: monto, medio». */
+export function summarizeChanges(changes: readonly Change[]): string {
+  if (changes.length === 0) return 'Sin datos que mostrar';
+  if (changes.every((change) => change.before === null)) {
+    return `Nuevo: ${changes.slice(0, 2).map((change) => change.after).join(' · ')}`;
+  }
+  if (changes.every((change) => change.after === null)) {
+    return `Se borró: ${changes.slice(0, 2).map((change) => change.before).join(' · ')}`;
+  }
+  const fields = changes.map((change) => change.field.toLocaleLowerCase('es')).join(', ');
+  return changes.length === 1 ? `1 dato cambió: ${fields}` : `${changes.length} datos cambiaron: ${fields}`;
+}
