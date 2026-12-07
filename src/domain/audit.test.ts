@@ -26,6 +26,7 @@ describe('describeAction', () => {
   it('gives a label in Spanish to every action the treasury service writes', () => {
     const written = [
       'church.created',
+      'privacy.accepted',
       'fund.created', 'fund.renamed', 'fund.activated', 'fund.deactivated', 'fund.restricted', 'fund.unrestricted', 'fund.deleted',
       'ministry.created', 'ministry.renamed', 'ministry.activated', 'ministry.deactivated', 'ministry.deleted',
       'lineItem.created', 'lineItem.renamed', 'lineItem.activated', 'lineItem.deactivated', 'lineItem.deleted',
@@ -197,6 +198,21 @@ describe('a reversal in the log', () => {
       ['Tipo', 'Anulación'],
       ['Concepto', 'Anulación: Compra de sillas'],
       ['Motivo', 'Se registró dos veces.'],
+    ]);
+  });
+});
+
+describe('accepting the privacy notice', () => {
+  it('reads as accepting it, with the version of the text', () => {
+    expect(describeAction({ action: 'privacy.accepted' })).toMatchObject({
+      sentence: 'aceptó el aviso de privacidad',
+      badge: 'Aceptó el aviso de privacidad',
+      title: 'Aviso de privacidad aceptado',
+      tone: 'create',
+      icon: 'check',
+    });
+    expect(describeChanges(null, { noticeVersion: '2026-12-provisional' }, {})).toEqual([
+      { field: 'Versión del aviso', before: null, after: '2026-12-provisional' },
     ]);
   });
 });

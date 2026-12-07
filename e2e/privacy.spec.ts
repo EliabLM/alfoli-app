@@ -2,7 +2,7 @@ import { execFileSync } from 'node:child_process';
 import { readFile } from 'node:fs/promises';
 import { expect, test, type Page } from '@playwright/test';
 import { TEST_CHURCH } from './fixtures';
-import { signOut } from './navigation';
+import { goTo, signOut } from './navigation';
 
 /**
  * The acceptance is saved for good (append-only), so each project (laptop,
@@ -64,6 +64,18 @@ test('the treasurer accepts the privacy notice before using the app and download
   expect(download.suggestedFilename()).toBe('autorizacion-tratamiento-datos.txt');
   const content = await readFile((await download.path())!, 'utf8');
   expect(content).toContain(church.name);
+
+  // The acceptance is in the log, once, with the version of the text.
+  await goTo(page, 'Bitácora');
+  const noted = page
+    .getByRole('main')
+    .getByRole('listitem')
+    .or(page.getByRole('row'))
+    .filter({ hasText: /aceptó el aviso de privacidad/i });
+  await expect(noted).toHaveCount(1);
+  await expect(noted).toContainText(TEST_CHURCH.treasurer.name);
+  await expect(noted).toContainText('Versión 2026-12-provisional');
+  await expectNoSidewaysScroll(page);
 
   // Accepted for good: signing in again goes straight to the app.
   await signOut(page);
