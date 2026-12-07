@@ -9,7 +9,7 @@ export async function GET() {
   if (!current?.church) return new Response('No autorizado', { status: 401 });
   const { user, church } = current;
   const accepted = await acceptedPrivacyVersion(getDb(), church.id, user.id);
-  if (mustAcceptPrivacyNotice(church.role, accepted)) return new Response('Acepta primero el aviso de privacidad', { status: 403 });
+  if (mustAcceptPrivacyNotice(church.role, accepted)) return new Response('Acepte primero el aviso de privacidad', { status: 403 });
 
   const { fileName, content } = authorizationTemplate(church.name);
   return new Response(content, {

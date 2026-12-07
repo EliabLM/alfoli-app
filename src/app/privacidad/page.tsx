@@ -1,5 +1,6 @@
 import type { Metadata } from 'next';
 import { redirect } from 'next/navigation';
+import { Alert } from '@/components/ui/alert';
 import { mustAcceptPrivacyNotice, PRIVACY_NOTICE } from '@/domain/privacy';
 import { getCurrentChurch } from '@/server/current';
 import { getDb } from '@/server/db';
@@ -18,16 +19,16 @@ export default async function PrivacyPage() {
 
   return (
     <main className="mx-auto w-full max-w-2xl px-4 py-8">
-      <h1 className="text-2xl font-semibold tracking-tight">{PRIVACY_NOTICE.title}</h1>
+      <h1 className="text-[28px] leading-[34px] font-semibold">{PRIVACY_NOTICE.title}</h1>
       {PRIVACY_NOTICE.provisional && (
-        <p className="mt-3 rounded-lg bg-warning-soft px-3 py-2 text-sm text-warning">
+        <Alert variant="warning" className="mt-3">
           Texto provisional: se reemplazará por el texto legal definitivo.
-        </p>
+        </Alert>
       )}
       {PRIVACY_NOTICE.sections.map((section) => (
         <section key={section.title} className="mt-6">
-          <h2 className="text-lg font-semibold">{section.title}</h2>
-          <p className="mt-1 text-muted-foreground">{section.body}</p>
+          <h2 className="text-xl leading-[26px] font-semibold">{section.title}</h2>
+          <p className="mt-1 leading-6 text-muted-foreground">{section.body}</p>
         </section>
       ))}
       <AcceptForm />

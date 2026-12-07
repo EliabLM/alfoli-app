@@ -1,6 +1,8 @@
 'use client';
 
 import { useState } from 'react';
+import { Button } from '@/components/ui/button';
+import { Checkbox } from '@/components/ui/checkbox';
 import { acceptPrivacyNoticeAction } from './actions';
 
 export function AcceptForm() {
@@ -8,22 +10,13 @@ export function AcceptForm() {
 
   return (
     <form action={acceptPrivacyNoticeAction} className="mt-8 space-y-4">
-      <label className="flex items-start gap-3 text-base">
-        <input
-          type="checkbox"
-          checked={checked}
-          onChange={(event) => setChecked(event.target.checked)}
-          className="mt-1 size-5 shrink-0 accent-primary"
-        />
+      <label className="flex min-h-11 items-start gap-3 text-base">
+        <Checkbox checked={checked} onChange={(event) => setChecked(event.target.checked)} className="mt-0.5" />
         <span>Entiendo y acepto que la iglesia es la responsable de los datos de sus miembros.</span>
       </label>
-      <button
-        type="submit"
-        disabled={!checked}
-        className="w-full rounded-lg bg-primary px-4 py-2.5 text-base font-medium text-primary-foreground hover:bg-primary/90 disabled:opacity-60 sm:w-auto"
-      >
+      <Button type="submit" size="lg" disabled={!checked} className="w-full sm:w-auto">
         Aceptar y continuar
-      </button>
+      </Button>
     </form>
   );
 }
