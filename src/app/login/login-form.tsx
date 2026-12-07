@@ -28,7 +28,7 @@ export function LoginForm() {
       setError(
         error.status === 429
           ? 'Demasiados intentos. Espere un momento y vuelva a intentar.'
-          : 'Correo o clave incorrectos. Revíselos e intente de nuevo.',
+          : 'Correo o clave incorrectos.',
       );
       return;
     }
