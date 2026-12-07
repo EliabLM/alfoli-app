@@ -10,6 +10,8 @@ import {
   planClose,
   planOpen,
   planRealMoney,
+  skippedFortnights,
+  skippedFortnightWarning,
   type ChurchPerson,
   type Reconciliation,
 } from './reconciliation';
@@ -256,5 +258,53 @@ describe('differenceLabel', () => {
     expect(differenceLabel(0n)).toBe('Cuadra');
     expect(differenceLabel(-2_000_000n)).toBe('Falta $20.000');
     expect(differenceLabel(500_000n)).toBe('Sobra $5.000');
+  });
+});
+
+describe('skippedFortnights: a whole fortnight left without a reconciliation (story 43)', () => {
+  const closedOn = (...fortnights: string[]) => fortnights.map((fortnight) => ({ status: 'CLOSED' as const, fortnight }));
+
+  it('is the fortnights between the last one reconciled and the one a meeting held today would close', () => {
+    // Last closed: 31-oct. A meeting on 6-dic closes 30-nov: 15-nov was left out.
+    expect(skippedFortnights(closedOn('2026-10-31'), '2026-12-06')).toEqual(['2026-11-15']);
+    expect(skippedFortnights(closedOn('2026-10-15'), '2026-12-06')).toEqual(['2026-10-31', '2026-11-15']);
+  });
+
+  it('is none when the meeting comes in time, or twice in the same fortnight', () => {
+    expect(skippedFortnights(closedOn('2026-11-15'), '2026-12-06')).toEqual([]);
+    expect(skippedFortnights(closedOn('2026-11-30'), '2026-12-15')).toEqual([]);
+    // On the 15th the fortnight before is still the one being closed.
+    expect(skippedFortnights(closedOn('2026-11-15'), '2026-12-15')).toEqual([]);
+    expect(skippedFortnights(closedOn('2026-11-15'), '2026-12-16')).toEqual(['2026-11-30']);
+  });
+
+  it('walks ends of month of every length and the change of year', () => {
+    expect(skippedFortnights(closedOn('2027-02-15'), '2027-04-01')).toEqual(['2027-02-28', '2027-03-15']);
+    expect(skippedFortnights(closedOn('2026-12-15'), '2027-01-20')).toEqual(['2026-12-31']);
+  });
+
+  it('counts from the latest closed one, whatever the order, and ignores the open one', () => {
+    const reconciliations = [
+      ...closedOn('2026-10-31', '2026-09-15'),
+      { status: 'OPEN' as const, fortnight: '2026-11-30' },
+    ];
+
+    expect(skippedFortnights(reconciliations, '2026-12-06')).toEqual(['2026-11-15']);
+  });
+
+  it('is none before the first reconciliation', () => {
+    expect(skippedFortnights([], '2026-12-06')).toEqual([]);
+  });
+
+  it('says which ones in words, and nothing when none was skipped', () => {
+    expect(skippedFortnightWarning([])).toBeNull();
+    expect(skippedFortnightWarning(['2026-11-15'])).toBe('Quedó sin conciliación la quincena del 15 de noviembre.');
+    expect(skippedFortnightWarning(['2026-10-31', '2026-11-15'])).toBe(
+      'Quedaron sin conciliación 2 quincenas: la del 31 de octubre y la del 15 de noviembre.',
+    );
+    // A long gap names only its ends.
+    expect(skippedFortnightWarning(['2026-09-30', '2026-10-15', '2026-10-31'])).toBe(
+      'Quedaron sin conciliación 3 quincenas, desde la del 30 de septiembre hasta la del 31 de octubre.',
+    );
   });
 });

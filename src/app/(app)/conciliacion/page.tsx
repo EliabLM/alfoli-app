@@ -12,7 +12,8 @@ export const metadata: Metadata = { title: 'Conciliación · Alfolí' };
 /**
  * The reconciliation (Conciliación) with the pastors (ADR 0002): open it on
  * the day of the meeting, count the money, mark who was present and close it.
- * Below, the closed ones, the most recent first, with their minimal minutes.
+ * Below, the closed ones, the most recent first, each with a summary and the
+ * link to its minutes (./[id]/page.tsx).
  * Pastors read. The screen is ./reconciliation-view.tsx.
  */
 export default async function ReconciliationPage() {

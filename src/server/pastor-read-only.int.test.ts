@@ -86,6 +86,7 @@ const NOT_WRITES = new Set([
   'getLedger',
   'getEntry',
   'getReconciliations',
+  'getMinutes',
   'listAuditLog',
   'getAuditEntry',
   // The invited person has no user yet: they present the token of the link.

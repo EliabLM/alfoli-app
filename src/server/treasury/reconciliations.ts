@@ -7,19 +7,29 @@ import {
   planClose,
   planOpen,
   planRealMoney,
+  skippedFortnights,
   type ChannelDifference,
   type ChurchPerson,
   type NotedMoney,
   type RealMoney,
   type Reconciliation,
 } from '@/domain/reconciliation';
-import { planTitheAdjustment, planTitheTransfer, titheTransferSummary, type TitheTransfer } from '@/domain/tithe-of-tithes';
+import { isEarlierDated, minutesTotals, type MinutesTotals } from '@/domain/minutes';
+import {
+  planTitheAdjustment,
+  planTitheTransfer,
+  takenTithes,
+  titheTransferSummary,
+  type TitheTransfer,
+} from '@/domain/tithe-of-tithes';
 import { Prisma } from '@/generated/prisma/client';
-import type { Channel, Entry } from '@/domain/ledger';
+import { ledger, type Channel, type Entry, type LedgerRow } from '@/domain/ledger';
 import { centsFromDecimal, decimalFromCents } from '@/domain/money';
+import { localDate } from '@/domain/time';
 import type { Db } from '../db';
 import type { Tx } from '../tenancy';
 import { asTreasurer, inChurchOf, orThrow, TreasuryError } from './context';
+import { loadEntryCatalogs } from './catalogs';
 import { loadFunds } from './funds';
 import { loadEntries, saveEntry } from './ledger';
 import { loadMembers } from './members';
@@ -122,22 +132,40 @@ export type Reconciliations = {
   closed: ClosedReconciliation[];
   /** Who can be marked present. */
   people: ChurchPerson[];
+  /** The fortnights left without a reconciliation before the open one, or before one held today (story 43). */
+  skipped: string[];
 };
 
+/** What the list and the minutes read of each reconciliation. */
+const SUMMARY_FIELDS = {
+  ...RECONCILIATION_FIELDS,
+  ...REAL_MONEY_FIELDS,
+  titheTransfer: true,
+  attendees: { select: { userId: true } },
+  _count: { select: { entries: true } },
+} as const;
+
+const loadSummaries = (tx: Tx) =>
+  tx.reconciliation.findMany({ select: SUMMARY_FIELDS, orderBy: [{ closedAt: 'desc' }, { openedAt: 'desc' }] });
+
+type SummaryRow = Awaited<ReturnType<typeof loadSummaries>>[number];
+
+function toClosed(row: SummaryRow, closedRows: SummaryRow[], people: ChurchPerson[], entries: Entry[]): ClosedReconciliation {
+  const attendeeIds = new Set(row.attendees.map((attendee) => attendee.userId));
+  return {
+    ...toReconciliation(row),
+    attendees: people.filter((person) => attendeeIds.has(person.userId)),
+    entryCount: row._count.entries,
+    differences: channelDifferences(entriesAtClosing(entries, closedRows, row.id), notedMoney(row)),
+    titheTransfer: toCents(row.titheTransfer),
+  };
+}
+
 /** The reconciliations of the user's church. Treasurer and pastors read them. */
-export function getReconciliations(db: Db, userId: string): Promise<Reconciliations> {
+export function getReconciliations(db: Db, userId: string, now: Date = new Date()): Promise<Reconciliations> {
   return inChurchOf(db, userId, async ({ tx }) => {
     const people = await loadPeople(tx);
-    const rows = await tx.reconciliation.findMany({
-      select: {
-        ...RECONCILIATION_FIELDS,
-        ...REAL_MONEY_FIELDS,
-        titheTransfer: true,
-        attendees: { select: { userId: true } },
-        _count: { select: { entries: true } },
-      },
-      orderBy: [{ closedAt: 'desc' }, { openedAt: 'desc' }],
-    });
+    const rows = await loadSummaries(tx);
     const entries = await loadEntries(tx);
     const openRow = rows.find((row) => row.status === 'OPEN');
     const open = openRow
@@ -148,17 +176,42 @@ export function getReconciliations(db: Db, userId: string): Promise<Reconciliati
         }
       : null;
     const closedRows = rows.filter((row) => row.status === 'CLOSED');
-    const closed = closedRows.map((row) => {
-        const attendeeIds = new Set(row.attendees.map((attendee) => attendee.userId));
-        return {
-          ...toReconciliation(row),
-          attendees: people.filter((person) => attendeeIds.has(person.userId)),
-          entryCount: row._count.entries,
-          differences: channelDifferences(entriesAtClosing(entries, closedRows, row.id), notedMoney(row)),
-          titheTransfer: toCents(row.titheTransfer),
-        };
-    });
-    return { open, closed, people };
+    const closed = closedRows.map((row) => toClosed(row, closedRows, people, entries));
+    const skipped = skippedFortnights(rows.map(toReconciliation), open?.meetingDate ?? localDate(now));
+    return { open, closed, people, skipped };
+  });
+}
+
+export type Minutes = ClosedReconciliation & {
+  totals: MinutesTotals;
+  /** The tithes it took, the 10 % proposed on them and what was moved. */
+  tithe: { tithes: bigint; proposal: bigint; transferred: bigint | null };
+  /** What it took, by real date; `earlier` marks what is dated in a fortnight before (story 56). */
+  movements: (LedgerRow & { earlier: boolean })[];
+};
+
+/**
+ * The minutes (Acta) of one closed reconciliation of the user's church (story
+ * 55). Treasurer and pastors read them. Null for an open one, one that does
+ * not exist or one of another church, which is not visible.
+ */
+export function getMinutes(db: Db, userId: string, reconciliationId: string): Promise<Minutes | null> {
+  return inChurchOf(db, userId, async ({ tx }) => {
+    const closedRows = (await loadSummaries(tx)).filter((row) => row.status === 'CLOSED');
+    const row = closedRows.find((candidate) => candidate.id === reconciliationId);
+    if (!row) return null;
+
+    const entries = await loadEntries(tx);
+    const summary = toClosed(row, closedRows, await loadPeople(tx), entries);
+    const funds = (await loadFunds(tx)).sort((a, b) => a.name.localeCompare(b.name, 'es'));
+    const taken = entries.filter((entry) => entry.reconciliationId === row.id);
+    const book = ledger(funds, taken, { ...(await loadEntryCatalogs(tx)), members: await loadMembers(tx) });
+    return {
+      ...summary,
+      totals: minutesTotals(funds, taken, entriesAtClosing(entries, closedRows, row.id)),
+      tithe: { ...takenTithes(funds, taken), transferred: summary.titheTransfer },
+      movements: book.rows.map((line) => ({ ...line, earlier: isEarlierDated(line.date, summary.fortnight) })),
+    };
   });
 }
 

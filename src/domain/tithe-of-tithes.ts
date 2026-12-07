@@ -21,13 +21,16 @@ export function titheOfTithes(tithes: Cents): Cents {
   return (tithes / 1000n) * 100n;
 }
 
-/** The pending tithes, cash and transfer, and the pending reversals of tithes: what the open reconciliation will take. */
-function pendingTithes(funds: readonly Fund[], entries: readonly Entry[]): Entry[] {
+/** The tithes among some entries, cash and transfer, with the reversals of tithes. */
+function tithesAmong(funds: readonly Fund[], entries: readonly Entry[]): Entry[] {
   const titheFunds = new Set(funds.filter((fund) => incomeKind(fund) === 'TITHE').map((fund) => fund.id));
-  return pendingEntries(entries).filter(
+  return entries.filter(
     (entry) => (entry.type === 'INCOME' || entry.reversedType === 'INCOME') && titheFunds.has(entry.fundId),
   );
 }
+
+/** The pending tithes: what the open reconciliation will take. */
+const pendingTithes = (funds: readonly Fund[], entries: readonly Entry[]) => tithesAmong(funds, pendingEntries(entries));
 
 const sum = (entries: readonly Entry[]): Cents => entries.reduce((total, entry) => total + bookAmount(entry), 0n);
 
@@ -41,6 +44,12 @@ export type TitheTransfer = {
   /** The treasurer chose an amount other than the proposal. */
   adjusted: boolean;
 };
+
+/** The tithes a closed reconciliation took and the 10 % that was proposed on them, for its minutes. */
+export function takenTithes(funds: readonly Fund[], taken: readonly Entry[]): { tithes: Cents; proposal: Cents } {
+  const tithes = sum(tithesAmong(funds, taken));
+  return { tithes, proposal: titheOfTithes(tithes) };
+}
 
 /** `stored` is the amount the treasurer chose, or null while it follows the proposal. */
 export function titheTransferSummary(funds: readonly Fund[], entries: readonly Entry[], stored: Cents | null): TitheTransfer {

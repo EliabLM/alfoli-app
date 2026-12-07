@@ -7,13 +7,13 @@ import { Badge } from '@/components/ui/badge';
 import { Card } from '@/components/ui/card';
 import { cn } from '@/lib/utils';
 
-const CHANNEL_LABEL: Record<Channel, string> = { CASH: 'Efectivo', TRANSFER: 'Transferencia' };
+export const CHANNEL_LABEL: Record<Channel, string> = { CASH: 'Efectivo', TRANSFER: 'Transferencia' };
 
 /** The concept, with the member of a tithe. */
-const title = (row: LedgerRow) => (row.memberName ? `${row.concept} · ${row.memberName}` : row.concept);
+export const entryTitle = (row: LedgerRow) => (row.memberName ? `${row.concept} · ${row.memberName}` : row.concept);
 
 /** Where the money is and, for an expense, who spent it; for a transfer, where it goes. */
-function detail(row: LedgerRow): string {
+export function entryDetail(row: LedgerRow): string {
   if (row.transfer?.toFundName) {
     return [`${row.fundName} → ${row.transfer.toFundName}`, CHANNEL_LABEL[row.channel]].join(' · ');
   }
@@ -27,7 +27,7 @@ function detail(row: LedgerRow): string {
 
 /** Under the concept on a desktop, where fund and channel have their own columns. */
 function sub(row: LedgerRow): string {
-  if (row.transfer) return detail(row);
+  if (row.transfer) return entryDetail(row);
   return [row.ministryName, row.lineItemName, row.relatedParty ? 'Persona vinculada' : null].filter(Boolean).join(' · ');
 }
 
@@ -59,7 +59,7 @@ function Icon({ row }: { row: LedgerRow }) {
 }
 
 /** The amount on a phone: + for an income, − for an expense, plain for a transfer. */
-function signed(row: LedgerRow): string {
+export function signedAmount(row: LedgerRow): string {
   if (row.net > 0n) return `+${formatPesos(row.net)}`;
   return formatPesos(row.net < 0n ? row.net : row.amount);
 }
@@ -81,8 +81,8 @@ export function EntriesByDay({ days, today, canWrite }: { days: LedgerDay[]; tod
                   <>
                     <Icon row={row} />
                     <span className="flex min-w-0 flex-1 flex-col gap-0.5">
-                      <span className="truncate text-[15px] font-semibold">{title(row)}</span>
-                      <span className="truncate text-[13px] text-muted-foreground">{detail(row)}</span>
+                      <span className="truncate text-[15px] font-semibold">{entryTitle(row)}</span>
+                      <span className="truncate text-[13px] text-muted-foreground">{entryDetail(row)}</span>
                       {row.reversal && <span className="text-[13px] break-words text-muted-foreground">Motivo: {row.reversal.reason}</span>}
                       <span className="self-start empty:hidden">
                         <ReversedBadge row={row} />
@@ -90,7 +90,7 @@ export function EntriesByDay({ days, today, canWrite }: { days: LedgerDay[]; tod
                       <span className="sr-only">{status(row)}</span>
                     </span>
                     <span className="flex shrink-0 flex-col items-end gap-0.5">
-                      <span className={cn('text-[15px] font-bold tabular-nums', row.income !== null && 'text-income')}>{signed(row)}</span>
+                      <span className={cn('text-[15px] font-bold tabular-nums', row.income !== null && 'text-income')}>{signedAmount(row)}</span>
                       <span className="text-xs text-muted-foreground tabular-nums">Saldo {formatPesos(row.balance)}</span>
                     </span>
                   </>
@@ -151,7 +151,7 @@ export function EntriesTable({ rows, canWrite }: { rows: LedgerRow[]; canWrite: 
                     <td className="px-3 py-3 whitespace-nowrap text-muted-foreground tabular-nums">{dayLabel(row.date)}</td>
                     <td className="px-3 py-3">
                       <span className="flex flex-col gap-0.5">
-                        <span className="font-semibold break-words">{title(row)}</span>
+                        <span className="font-semibold break-words">{entryTitle(row)}</span>
                         {sub(row) && <span className="text-xs text-muted-foreground">{sub(row)}</span>}
                         {row.reversal && <span className="text-xs break-words text-muted-foreground">Motivo: {row.reversal.reason}</span>}
                         {row.transfer && <span className="text-xs text-muted-foreground tabular-nums">Traslado de {formatPesos(row.amount)}</span>}

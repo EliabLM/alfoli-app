@@ -92,6 +92,18 @@ _Avoid_: cierre, arqueo, auditoría
 El nombre de una conciliación: el último 15 o fin de mes ya pasado el día de la reunión. La reunión del 6 de diciembre es la «quincena del 30 de noviembre» aunque incluya plata del 4 de diciembre. No es un rango de fechas. Una reunión el mismo día 15 o el último día del mes nombra la quincena anterior, porque ese día aún no ha pasado: la del 15 de diciembre es la «quincena del 30 de noviembre» y la del 31 de diciembre, la «quincena del 15 de diciembre».
 _Avoid_: corte, periodo
 
+**Quincena saltada**:
+Una quincena que quedó sin conciliación: las que hay entre la última conciliada y la que cerraría una reunión hecha hoy (o la conciliación abierta). La app se lo avisa al tesorero y no bloquea nada.
+_Avoid_: quincena vencida, atraso
+
+**Acta**:
+Lo que queda de una conciliación cerrada y leen el tesorero y los pastores: quincena, fecha de la reunión, presentes, totales por fondo y medio, diferencias con sus notas, traslado del diezmo de diezmos y movimientos. No se guarda aparte: se arma con los movimientos que tomó.
+_Avoid_: informe, reporte
+
+**Movimiento de fecha anterior**:
+Movimiento con fecha de una quincena anterior a la de la conciliación que lo tomó, es decir, que entró tarde. Para la quincena del 30 son los fechados hasta el 15; para la del 15, hasta el fin del mes anterior. El acta lo marca.
+_Avoid_: atrasado, extemporáneo
+
 **Pendiente**:
 Movimiento registrado que aún no ha tomado ninguna conciliación. Se puede editar.
 _Avoid_: abierto, borrador
