@@ -84,7 +84,8 @@ test('avisos al editar: correcting an expense so a restricted fund goes below ze
   await page.goto('/libro');
   await recordIncome(page, fund, `Ingreso para corregir ${tag}`, '100000');
   await recordExpense(page, { fund, ministry: 'Administración', concept, amount: '40000' });
-  await expect(page.getByRole('status')).toHaveText(/Gasto guardado\.$/);
+  await expect(page.getByRole('status')).toContainText('Gasto guardado.');
+  await expect(page.getByRole('status')).not.toContainText('con avisos');
 
   await entryLine(page, concept).getByRole('link', { name: 'Editar' }).click();
   const edit = page.getByRole('form', { name: 'Editar movimiento' });

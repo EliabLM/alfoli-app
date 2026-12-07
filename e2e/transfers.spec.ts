@@ -55,7 +55,7 @@ test('traslados: moving money between funds and between channels changes those b
 
   const fundRow = entryLine(page, `Traslado de fondos ${tag}`);
   await expect(fundRow).toBeVisible();
-  await expect(page.getByText('9-dic-2026').first()).toBeVisible();
+  await expect(page.getByText('9-dic-2026').filter({ visible: true }).first()).toBeVisible();
   await expect(fundRow).toContainText(`${origin} → ${destination}`);
   // The amount shows on the row, but not as income or expense.
   await expect(fundRow).toContainText('$150.000');

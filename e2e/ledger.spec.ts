@@ -60,7 +60,7 @@ test('registrar un movimiento: the treasurer records a cash offering and a trans
   const transfer = entryLine(page, `Transferencia ${tag}`);
   await expect(transfer).toContainText('Transferencia');
   await expect(transfer).toContainText('$80.000');
-  await expect(page.getByText('6-dic-2026').first()).toBeVisible();
+  await expect(page.getByText('6-dic-2026').filter({ visible: true }).first()).toBeVisible();
 
   // The most recent first: the transfer of the 7th is above the offering of the 6th.
   const lines = await page.getByRole('row').or(page.getByRole('listitem')).allTextContents();

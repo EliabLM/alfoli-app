@@ -59,7 +59,7 @@ test('registrar un gasto: the treasurer records expenses, sees the balances go d
   await expect(row).toContainText(lineItem);
   await expect(row).toContainText('Persona vinculada');
   await expect(row).toContainText('$120.000');
-  await expect(page.getByText('8-dic-2026').first()).toBeVisible();
+  await expect(page.getByText('8-dic-2026').filter({ visible: true }).first()).toBeVisible();
 
   // A second expense that is not a related-party payment, by transfer.
   form = await openRecord(page, 'Gasto');

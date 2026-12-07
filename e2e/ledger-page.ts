@@ -15,8 +15,14 @@ export function isPhone(page: Page): boolean {
  * its own button, on a phone with the Registrar button and the kind's tab.
  */
 export async function openRecord(page: Page, kind: 'Ingreso' | 'Gasto'): Promise<Locator> {
+  await expect(page.getByRole('heading', { name: 'Libro', exact: true })).toBeVisible();
   if (isPhone(page)) {
-    await page.getByRole('button', { name: 'Registrar', exact: true }).click();
+    // The empty book has no Registrar button: its card offers "Registrar un movimiento".
+    const button = page.getByRole('button', { name: 'Registrar', exact: true });
+    const first = page.getByRole('button', { name: 'Registrar un movimiento' });
+    await expect(button.or(first)).toBeVisible();
+    if (await button.isVisible()) await button.click();
+    else await first.click();
     const dialog = page.getByRole('dialog', { name: 'Registrar movimiento' });
     await dialog.getByRole('tab', { name: kind }).click();
     return dialog;
