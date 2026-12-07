@@ -9,7 +9,7 @@
 import type { Fund, Rejection } from './funds';
 import { CHANNELS, isCalendarDate, type Channel, type Entry, type NewEntry } from './ledger';
 import { parsePesos, type Cents } from './money';
-import { openRejection, planOpen, type Reconciliation } from './reconciliation';
+import { balancesDate, openRejection, planOpen, type Reconciliation } from './reconciliation';
 
 const OPENING_CONCEPT = 'Saldo inicial';
 
@@ -135,7 +135,7 @@ export function openingBalanceSheet(funds: readonly Fund[], entries: readonly En
     });
   const sum = (key: Channel | 'total') => lines.reduce((total, line) => total + line[key], 0n);
   return {
-    date: balances.map((entry) => entry.date).sort().at(-1) ?? null,
+    date: balancesDate(balances),
     lines,
     totals: { CASH: sum('CASH'), TRANSFER: sum('TRANSFER'), total: sum('total') },
   };

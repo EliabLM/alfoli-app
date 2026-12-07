@@ -41,7 +41,7 @@ const opening = (fundId: string, channel: Entry['channel'], amount: bigint, extr
   ...extra,
 });
 
-const meeting = { id: 'r-1', status: 'OPEN' as const, meetingDate: '2027-01-03', opening: true };
+const meeting = { id: 'r-1', status: 'OPEN' as const, meetingDate: '2027-01-03', fortnight: '2026-12-31', opening: true };
 const line = (fundId: string, channel: string, amount: string) => ({ fundId, channel, amount });
 const plan = (balances: ReturnType<typeof line>[], entries: Entry[] = [], date = '2026-12-27', on = meeting) =>
   planOpeningBalances(funds, on, entries, { date, balances });
@@ -245,7 +245,7 @@ describe('closing the opening reconciliation', () => {
   });
 
   it('leaves the other reconciliations as they were: the real money is optional', () => {
-    expect(planClose({ status: 'OPEN' }, entries, people, ['u-1'], { CASH: null, TRANSFER: null })).toMatchObject({ ok: true });
+    expect(planClose({ status: 'OPEN', fortnight: '2026-12-31' }, entries, people, ['u-1'], { CASH: null, TRANSFER: null })).toMatchObject({ ok: true });
   });
 
   it('is named «saldos iniciales»; the others, by their fortnight', () => {

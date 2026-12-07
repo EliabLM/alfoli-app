@@ -107,6 +107,8 @@ describe('closing a reconciliation (stories 41, 53 and 54)', () => {
       ok: true,
       entryIds: [forgotten.id, late.id],
       attendeeIds: ['u-tes', 'u-pas'],
+      fortnight: open.fortnight,
+      balancesDate: null,
     });
   });
 
@@ -123,7 +125,7 @@ describe('closing a reconciliation (stories 41, 53 and 54)', () => {
   });
 
   it('closes a meeting with no pending entries: nothing blocks it', () => {
-    expect(planClose(open, [], people, ['u-tes'])).toEqual({ ok: true, entryIds: [], attendeeIds: ['u-tes'] });
+    expect(planClose(open, [], people, ['u-tes'])).toMatchObject({ ok: true, entryIds: [], attendeeIds: ['u-tes'] });
   });
 
   it('does not close one that is not open, and a closed one is never reopened', () => {
