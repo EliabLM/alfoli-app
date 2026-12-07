@@ -124,14 +124,16 @@ model LineItem {
   @@map("line_items")
 }
 
-/// Incomes, expenses and the two transfers; opening balances and reversals
-/// come with their tickets (spec #1, one table of entries). A transfer is one
-/// entry that moves money inside the books, never an income or an expense.
+/// Incomes, expenses, the two transfers and reversals; opening balances come
+/// with their ticket (spec #1, one table of entries). A transfer is one entry
+/// that moves money inside the books, never an income or an expense.
 enum EntryType {
   INCOME
   EXPENSE
   FUND_TRANSFER
   CHANNEL_TRANSFER
+  /// Anulación: the inverse of a reconciled entry (stories 37 and 38).
+  REVERSAL
 }
 
 /// Medio: cash, kept by the pastors, or a transfer to the treasurer's account.
@@ -174,6 +176,10 @@ model Entry {
   /// Only on the loose cash of a count: the reconciliation it was counted in.
   /// One per reconciliation (partial unique index in the migration).
   looseCashOfId    String?         @map("loose_cash_of_id") @db.Uuid
+  /// Only on a reversal: the entry it undoes and why. The rest of the columns
+  /// copy the original (a trigger in the migration checks it).
+  reversesId       String?         @map("reverses_id") @db.Uuid
+  reversalReason   String?         @map("reversal_reason")
   recordedBy       String          @map("recorded_by")
   recordedAt       DateTime        @default(now()) @map("recorded_at") @db.Timestamptz(3)
   church           Church          @relation(fields: [churchId], references: [id], onDelete: Restrict, onUpdate: Restrict)
@@ -185,6 +191,13 @@ model Entry {
   reconciliation   Reconciliation? @relation("ReconciliationEntries", fields: [churchId, reconciliationId], references: [churchId, id], onDelete: Restrict, onUpdate: Restrict)
   looseCashOf      Reconciliation? @relation("ReconciliationLooseCash", fields: [churchId, looseCashOfId], references: [churchId, id], onDelete: Restrict, onUpdate: Restrict)
   recorder         User            @relation(fields: [recordedBy], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  reverses         Entry?          @relation("EntryReversal", fields: [churchId, reversesId], references: [churchId, id], onDelete: Restrict, onUpdate: Restrict)
+  reversal         Entry?          @relation("EntryReversal")
+
+  /// Target of the reversals' foreign key, so a reversal cannot point to an entry of another church.
+  @@unique([churchId, id])
+  /// An entry is reversed once.
+  @@unique([churchId, reversesId])
 
   @@index([churchId, date])
   @@index([churchId, fundId])

@@ -49,6 +49,7 @@ const WRITES: Record<string, (userId: string) => Promise<unknown>> = {
   recordChannelTransfer: (u) => treasury.recordChannelTransfer(db, u, {} as never),
   editEntry: (u) => treasury.editEntry(db, u, ID, {} as never),
   deleteEntry: (u) => treasury.deleteEntry(db, u, ID),
+  reverseEntry: (u) => treasury.reverseEntry(db, u, ID, { reason: 'x' }),
   openReconciliation: (u) => treasury.openReconciliation(db, u),
   closeReconciliation: (u) => treasury.closeReconciliation(db, u, { reconciliationId: ID, attendeeIds: [] }),
   recordEnvelope: (u) => treasury.recordEnvelope(db, u, { reconciliationId: ID, memberId: ID, amount: '1.000' }),

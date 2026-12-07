@@ -8,6 +8,7 @@ import {
   planExpense,
   planFundTransfer,
   planIncome,
+  planReversal,
   type ChannelTransferInput,
   type Entry,
   type ExpenseInput,
@@ -15,12 +16,14 @@ import {
   type IncomeInput,
   type Ledger,
   type NewEntry,
+  type ReversibleType,
 } from '@/domain/ledger';
 import { centsFromDecimal, decimalFromCents } from '@/domain/money';
+import { localDate } from '@/domain/time';
 import { expenseWarnings, restrictedOverdrawn, type Warning } from '@/domain/warnings';
 import type { Db } from '../db';
 import type { Tx } from '../tenancy';
-import { asTreasurer, inChurchOf, orThrow, TreasuryError, type WriteContext } from './context';
+import { asTreasurer, inChurchOf, orTaken, orThrow, TreasuryError, type WriteContext } from './context';
 import { loadEntryCatalogs } from './catalogs';
 import { loadFunds } from './funds';
 import { loadMembers } from './members';
@@ -47,6 +50,9 @@ const ENTRY_FIELDS = {
   recordedAt: true,
   reconciliationId: true,
   looseCashOfId: true,
+  reversesId: true,
+  reversalReason: true,
+  reverses: { select: { type: true } },
 } as const;
 
 /** A DATE column comes back as midnight UTC of that day. */
@@ -69,10 +75,19 @@ type EntryRow = {
   recordedAt: Date;
   reconciliationId: string | null;
   looseCashOfId: string | null;
+  reversesId: string | null;
+  reversalReason: string | null;
+  reverses: { type: Entry['type'] } | null;
 };
 
-function toEntry(row: EntryRow): Entry {
-  return { ...row, date: dateOnly(row.date), amount: centsFromDecimal(row.amount.toFixed(2)) };
+function toEntry({ reverses, ...row }: EntryRow): Entry {
+  return {
+    ...row,
+    date: dateOnly(row.date),
+    amount: centsFromDecimal(row.amount.toFixed(2)),
+    // The database keeps a reversal from pointing to another reversal.
+    reversedType: (reverses?.type as ReversibleType | undefined) ?? null,
+  };
 }
 
 export async function loadEntries(tx: Tx): Promise<Entry[]> {
@@ -97,6 +112,8 @@ export function entrySnapshot({
   ministryId,
   lineItemId,
   relatedParty,
+  reversesId,
+  reversalReason,
 }: NewEntry) {
   const base = { type, date, concept, amount: decimalFromCents(amount), fundId };
   switch (type) {
@@ -108,6 +125,8 @@ export function entrySnapshot({
       return { ...base, channel, toChannel };
     case 'INCOME':
       return { ...base, channel, memberId };
+    case 'REVERSAL':
+      return { ...base, channel, reversesId, reversalReason };
   }
 }
 
@@ -121,7 +140,7 @@ async function findEntry(tx: Tx, entryId: string): Promise<Entry> {
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
-export async function saveEntry({ tx, churchId, log }: WriteContext, userId: string, planned: NewEntry): Promise<Entry> {
+async function insertEntry({ tx, churchId }: WriteContext, userId: string, planned: NewEntry): Promise<Entry> {
   const row = await tx.entry.create({
     data: {
       id: randomUUID(),
@@ -139,12 +158,19 @@ export async function saveEntry({ tx, churchId, log }: WriteContext, userId: str
       lineItemId: planned.lineItemId,
       relatedParty: planned.relatedParty,
       looseCashOfId: planned.looseCashOfId,
+      reversesId: planned.reversesId,
+      reversalReason: planned.reversalReason,
       recordedBy: userId,
     },
     select: ENTRY_FIELDS,
   });
-  await log({ action: 'entry.created', entity: 'Entry', entityId: row.id, after: entrySnapshot(planned) });
   return toEntry(row);
+}
+
+export async function saveEntry(context: WriteContext, userId: string, planned: NewEntry): Promise<Entry> {
+  const entry = await insertEntry(context, userId, planned);
+  await context.log({ action: 'entry.created', entity: 'Entry', entityId: entry.id, after: entrySnapshot(planned) });
+  return entry;
 }
 
 /** The ledger of the user's church with its balances. Treasurer and pastors read it. */
@@ -260,5 +286,36 @@ export function deleteEntry(db: Db, userId: string, entryId: string): Promise<vo
     orThrow(planDelete(current));
     await tx.entry.delete({ where: { id: entryId } });
     await log({ action: 'entry.deleted', entity: 'Entry', entityId: entryId, before: entrySnapshot(current) });
+  });
+}
+
+/**
+ * Reverses a reconciled entry with a reason (stories 37 and 38): records its
+ * inverse, dated today and pending until the next reconciliation takes it. The
+ * original is not touched. The log says who reversed which entry and why.
+ */
+export function reverseEntry(
+  db: Db,
+  userId: string,
+  entryId: string,
+  input: { reason: string },
+  now: Date = new Date(),
+): Promise<Entry> {
+  return asTreasurer(db, userId, async (context) => {
+    const original = await findEntry(context.tx, entryId);
+    const planned = orThrow(planReversal(await loadEntries(context.tx), original, { reason: input.reason, date: localDate(now) }));
+    // Two requests at once: the unique index lets only one through.
+    const reversal = await orTaken('El movimiento ya está anulado.', () => insertEntry(context, userId, planned.entry));
+    const { type, concept, amount, memberId } = original;
+    // The member by id, as in every snapshot: the log shows it next to the concept.
+    const before = { type, concept, amount: decimalFromCents(amount), ...(memberId && { memberId }), voided: false };
+    await context.log({
+      action: 'entry.reversed',
+      entity: 'Entry',
+      entityId: original.id,
+      before,
+      after: { ...before, voided: true, reversalReason: planned.entry.reversalReason, reversalId: reversal.id },
+    });
+    return reversal;
   });
 }
