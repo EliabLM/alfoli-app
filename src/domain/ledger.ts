@@ -19,8 +19,10 @@ export const CHANNELS: readonly Channel[] = ['CASH', 'TRANSFER'];
  * Income, expense and the two transfers (traslados). A transfer is one entry
  * that moves money inside the books: it never counts as income or expense.
  * A reversal (anulación) is the inverse of one of them (stories 37 and 38).
+ * An opening balance (saldo inicial) is the money the book starts with (story
+ * 19): it adds to its fund and channel without being an income of any day.
  */
-export type EntryType = 'INCOME' | 'EXPENSE' | 'FUND_TRANSFER' | 'CHANNEL_TRANSFER' | 'REVERSAL';
+export type EntryType = 'INCOME' | 'EXPENSE' | 'FUND_TRANSFER' | 'CHANNEL_TRANSFER' | 'OPENING_BALANCE' | 'REVERSAL';
 
 /** What can be reversed: anything but a reversal. */
 export type ReversibleType = Exclude<EntryType, 'REVERSAL'>;
@@ -117,7 +119,7 @@ export type ExpenseInput = IncomeInput & { ministryId: string; lineItemId: strin
 
 export const MAX_CONCEPT_LENGTH = 200;
 
-function isCalendarDate(date: string): boolean {
+export function isCalendarDate(date: string): boolean {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) return false;
   const parsed = new Date(`${date}T00:00:00Z`);
   return !Number.isNaN(parsed.getTime()) && parsed.toISOString().slice(0, 10) === date;
@@ -381,6 +383,9 @@ export function planEdit(
   const reconciled = reconciledRejection(entry);
   if (reconciled) return reconciled;
   if (entry.type === 'REVERSAL') return { ok: false, errors: ['Una anulación no se edita: si hay un error, bórrela y anule de nuevo.'] };
+  if (entry.type === 'OPENING_BALANCE') {
+    return { ok: false, errors: ['Un saldo inicial no se edita aquí: corríjalo en la conciliación.'] };
+  }
   // What the entry already points to stays valid even if it was deactivated since: only a new choice must be active.
   const keep = <T extends { id: string; active: boolean }>(items: readonly T[], id: string | null): T[] =>
     items.map((item) => (item.id === id && id !== null ? { ...item, active: true } : item));
@@ -466,7 +471,7 @@ export type LedgerRow = {
   amount: Cents;
   /** Where a transfer sends the money (the row's fund and channel are its origin); null for the rest. */
   transfer: { toFundName: string | null; toChannel: Channel | null } | null;
-  /** A transfer is neither income nor expense. The reversal of an income is money going out, and the other way round. */
+  /** A transfer or an opening balance is neither income nor expense. The reversal of an income is money going out, and the other way round. */
   income: Cents | null;
   expense: Cents | null;
   /** What the row adds to the whole book, with its sign: zero for a transfer. */
@@ -512,6 +517,7 @@ function effects(entry: Entry): Effect[] {
   const { type, amount } = direction(entry);
   switch (type) {
     case 'INCOME':
+    case 'OPENING_BALANCE':
       return [{ fundId, channel, amount }];
     case 'EXPENSE':
       return [{ fundId, channel, amount: -amount }];
@@ -555,6 +561,7 @@ export function bookAmount(entry: Pick<Entry, 'type' | 'reversedType' | 'amount'
   const { type, amount } = direction(entry);
   switch (type) {
     case 'INCOME':
+    case 'OPENING_BALANCE':
       return amount;
     case 'EXPENSE':
       return -amount;
@@ -620,8 +627,8 @@ export function ledger(
       transfer: isTransfer
         ? { toFundName: (toFundId && fundName.get(toFundId)) || null, toChannel }
         : null,
-      income: amount > 0n ? amount : null,
-      expense: amount < 0n ? -amount : null,
+      income: amount > 0n && type !== 'OPENING_BALANCE' ? amount : null,
+      expense: amount < 0n && type !== 'OPENING_BALANCE' ? -amount : null,
       net: amount,
       memberId: entry.memberId,
       memberName: (entry.memberId && memberName.get(entry.memberId)) || null,

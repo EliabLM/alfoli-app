@@ -28,6 +28,7 @@ const ENTRY_NOUN: Record<string, string> = {
   EXPENSE: 'un gasto',
   FUND_TRANSFER: 'un traslado entre fondos',
   CHANNEL_TRANSFER: 'un traslado entre medios',
+  OPENING_BALANCE: 'un saldo inicial',
   REVERSAL: 'una anulación',
 };
 
@@ -145,6 +146,7 @@ const TYPE = {
   EXPENSE: 'Gasto',
   FUND_TRANSFER: 'Traslado entre fondos',
   CHANNEL_TRANSFER: 'Traslado entre medios',
+  OPENING_BALANCE: 'Saldo inicial',
   REVERSAL: 'Anulación',
   PERSON: 'Persona',
   FAMILY: 'Familia',
@@ -195,6 +197,7 @@ const FIELDS: Record<string, Field> = {
   status: mapped('Estado', STATUS),
   fortnight: { label: 'Quincena', text: (value) => dayLabel(String(value).slice(0, 10)) },
   meetingDate: { label: 'Reunión', text: (value) => dayLabel(String(value).slice(0, 10)) },
+  opening: { label: 'Saldos iniciales', text: YES_NO },
   attendeeIds: count('Presentes'),
   entryIds: count('Movimientos'),
   realCash: pesos('Efectivo real'),
