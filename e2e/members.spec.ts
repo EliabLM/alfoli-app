@@ -18,10 +18,12 @@ async function addMember(page: Page, name: string, type: 'Persona' | 'Familia') 
   await dialog.getByRole('radio', { name: type }).check({ force: true });
   await dialog.getByRole('button', { name: 'Agregar miembro' }).click();
   await expect(page.getByRole('status')).toHaveText(/Miembro agregado/);
-  await expect(page.getByRole('listitem').filter({ hasText: name })).toBeVisible();
+  await expect(rowOf(page, name)).toBeVisible();
 }
 
-const rowOf = (page: Page, name: string) => page.getByRole('listitem').filter({ hasText: name });
+/** A member's row: an item of the list on a phone, a row of the table on a laptop. */
+const rowOf = (page: Page, name: string) =>
+  page.getByRole('listitem').or(page.getByRole('row')).filter({ hasText: name });
 
 test('the treasurer creates, searches while typing, edits and deactivates a member', async ({ page }, testInfo) => {
   // Both projects (laptop and celular) share one database: one name each.
@@ -94,5 +96,71 @@ test('a search with no match offers to add what was typed', async ({ page }, tes
   await expect(dialog.getByLabel('Nombre como va en el libro')).toHaveValue(name);
   await dialog.getByRole('button', { name: 'Agregar miembro' }).click();
   await expect(page.getByRole('status')).toHaveText(/Miembro agregado/);
-  await expect(page.getByRole('listitem').filter({ hasText: name })).toBeVisible();
+  await expect(rowOf(page, name)).toBeVisible();
+});
+
+test('a repeated name is rejected, and a deactivated one is offered to be activated instead', async ({ page }, testInfo) => {
+  const tag = testInfo.project.name.replace(/\W+/g, '');
+  const name = `Duplicado${tag} Rios`;
+  const other = `Otro${tag} Mora`;
+  await signIn(page);
+  await page.goto('/miembros');
+  await addMember(page, name, 'Persona');
+  await addMember(page, other, 'Familia');
+
+  // Same name with other capitals, accents and spaces: rejected, nothing is created.
+  await page.getByRole('button', { name: 'Agregar miembro' }).first().click();
+  let dialog = page.getByRole('dialog', { name: 'Agregar miembro' });
+  await dialog.getByLabel('Nombre como va en el libro').fill(`  ${name.toUpperCase().replace('RIOS', 'RÍOS')} `);
+  await dialog.getByRole('button', { name: 'Agregar miembro' }).click();
+  await expect(dialog.getByRole('alert')).toHaveText('Ya hay un miembro con ese nombre.');
+  await expect(dialog.getByRole('button', { name: 'Volver a activarlo' })).toHaveCount(0);
+  await dialog.getByRole('button', { name: 'Cancelar' }).click();
+  await expect(rowOf(page, name)).toHaveCount(1);
+
+  // Renaming one member to another's name is rejected too.
+  await rowOf(page, other).getByRole('button', { name: 'Editar' }).click();
+  dialog = page.getByRole('dialog', { name: 'Editar miembro' });
+  await dialog.getByLabel('Nombre como va en el libro').fill(name);
+  await dialog.getByRole('button', { name: 'Guardar cambios' }).click();
+  await expect(dialog.getByRole('alert')).toHaveText('Ya hay un miembro con ese nombre.');
+  await dialog.getByRole('button', { name: 'Cancelar' }).click();
+
+  // Deactivate it: now the screen offers to activate it instead of creating another.
+  await rowOf(page, name).getByRole('button', { name: 'Editar' }).click();
+  await page.getByRole('button', { name: 'Desactivar miembro' }).click();
+  await page.getByRole('alertdialog').getByRole('button', { name: 'Desactivar' }).click();
+  await expect(rowOf(page, name)).toHaveCount(0);
+
+  await page.getByRole('button', { name: 'Agregar miembro' }).first().click();
+  dialog = page.getByRole('dialog', { name: 'Agregar miembro' });
+  await dialog.getByLabel('Nombre como va en el libro').fill(name);
+  await dialog.getByRole('button', { name: 'Agregar miembro' }).click();
+  await expect(dialog.getByRole('alert')).toContainText('desactivado');
+  await expect(dialog.getByText('Desactivado · 0 diezmos')).toBeVisible();
+  await dialog.getByRole('button', { name: 'Volver a activarlo' }).click();
+
+  await expect(page.getByRole('status')).toHaveText(/Miembro activado de nuevo/);
+  await expect(dialog).toHaveCount(0);
+  await expect(rowOf(page, name)).toHaveCount(1);
+  await page.getByRole('tab', { name: /Desactivados/ }).click();
+  await expect(rowOf(page, name)).toHaveCount(0);
+});
+
+test('the list shows how many tithes each member has: a table on a laptop, rows on a phone', async ({ page }, testInfo) => {
+  const tag = testInfo.project.name.replace(/\W+/g, '');
+  const name = `Resumen${tag} Vega`;
+  await signIn(page);
+  await page.goto('/miembros');
+  await addMember(page, name, 'Familia');
+
+  if (testInfo.project.name === 'laptop') {
+    for (const heading of ['Nombre', 'Tipo', 'Diezmos', 'Último diezmo', 'Estado', 'Acciones']) {
+      await expect(page.getByRole('columnheader', { name: heading })).toBeVisible();
+    }
+    await expect(rowOf(page, name)).toContainText('Activo');
+    await expect(page.getByText(/^\d+ miembros?$/)).toBeVisible();
+  } else {
+    await expect(rowOf(page, name)).toContainText('Familia · 0 diezmos');
+  }
 });
