@@ -22,4 +22,7 @@ export async function signOut(page: Page) {
     await expect(page.getByRole('heading', { name: 'Más' })).toBeVisible();
   }
   await button.click();
+  // The click returns before the session is closed: navigating away right then
+  // cuts the request short and the next step finds the user still signed in.
+  await expect(page).toHaveURL(/\/login$/);
 }
