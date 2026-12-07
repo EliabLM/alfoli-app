@@ -3,7 +3,19 @@ import { afterAll, beforeEach, describe, expect, it } from 'vitest';
 import { appPool, asApp, ownerPool, resetDatabase } from '@/test/db';
 import { auditLog, church, type Church } from '@/test/church';
 import { createDb } from './db';
-import { createMember, listMembers, NotAllowedError, setMemberActive, updateMember } from './treasury';
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import {
+  createMember,
+  listFunds,
+  listMemberSummaries,
+  listMembers,
+  NotAllowedError,
+  recordIncome,
+  setMemberActive,
+  TreasuryError,
+  updateMember,
+} from './treasury';
 
 const db = createDb(process.env.DATABASE_URL_APP!);
 
@@ -71,14 +83,52 @@ describe('members', () => {
     expect(await names(a.treasurerId, { query: 'gomez' })).toEqual(['Gómez Díaz']);
   });
 
-  it('allows two members with the same name, each with its own id and log', async () => {
-    const first = await createMember(db, a.treasurerId, { name: 'Ana Gómez', type: 'PERSON' });
-    const second = await createMember(db, a.treasurerId, { name: 'ana gómez', type: 'PERSON' });
-    await updateMember(db, a.treasurerId, second.id, { name: 'Ana Gómez', type: 'FAMILY' });
+  it('rejects a repeated name, ignoring capitals, accents and spaces, and logs nothing for it', async () => {
+    const { id } = await createMember(db, a.treasurerId, { name: 'Ana Gómez', type: 'PERSON' });
+    const other = await createMember(db, a.treasurerId, { name: 'Caleb Ríos', type: 'PERSON' });
 
-    expect(first.id).not.toBe(second.id);
-    expect(await names(a.treasurerId)).toEqual(['Ana Gómez', 'Ana Gómez']);
-    expect((await log(a.churchId)).map((entry) => entry.action)).toEqual(['member.created', 'member.created', 'member.updated']);
+    await expect(createMember(db, a.treasurerId, { name: '  ana   GOMEZ ', type: 'FAMILY' })).rejects.toMatchObject({
+      errors: ['Ya hay un miembro con ese nombre.'],
+    });
+    await expect(updateMember(db, a.treasurerId, other.id, { name: 'ana gomez', type: 'PERSON' })).rejects.toBeInstanceOf(
+      TreasuryError,
+    );
+    expect(await names(a.treasurerId)).toEqual(['Ana Gómez', 'Caleb Ríos']);
+    expect((await log(a.churchId)).map((entry) => entry.action)).toEqual(['member.created', 'member.created']);
+    // Another church may use the same name.
+    await expect(createMember(db, b.treasurerId, { name: 'Ana Gómez', type: 'PERSON' })).resolves.toBeDefined();
+    expect(id).toBeDefined();
+  });
+
+  it('says the repeated member is deactivated, and activating it leaves one member, logged', async () => {
+    const old = await createMember(db, a.treasurerId, { name: 'Gómez Díaz', type: 'FAMILY' });
+    await setMemberActive(db, a.treasurerId, old.id, false);
+
+    await expect(createMember(db, a.treasurerId, { name: 'gomez diaz', type: 'FAMILY' })).rejects.toMatchObject({
+      errors: ['Ya hay un miembro con ese nombre, desactivado. Actívelo en vez de crearlo de nuevo.'],
+    });
+    await setMemberActive(db, a.treasurerId, old.id, true);
+
+    expect(await listMembers(db, a.treasurerId)).toEqual([{ ...old, active: true }]);
+    expect((await log(a.churchId)).map((entry) => entry.action)).toEqual([
+      'member.created',
+      'member.deactivated',
+      'member.activated',
+    ]);
+  });
+
+  it('gives a clear error, not a crash, when two tabs create the same name at once', async () => {
+    const attempts = await Promise.allSettled([
+      createMember(db, a.treasurerId, { name: 'Ana Gómez', type: 'PERSON' }),
+      createMember(db, a.treasurerId, { name: 'ana gómez', type: 'PERSON' }),
+    ]);
+
+    const rejected = attempts.filter((attempt): attempt is PromiseRejectedResult => attempt.status === 'rejected');
+    expect(attempts.filter((attempt) => attempt.status === 'fulfilled')).toHaveLength(1);
+    expect(rejected).toHaveLength(1);
+    expect(rejected[0].reason).toBeInstanceOf(TreasuryError);
+    expect((rejected[0].reason as TreasuryError).errors).toEqual(['Ya hay un miembro con ese nombre.']);
+    expect(await names(a.treasurerId)).toHaveLength(1);
   });
 
   it('does not let a pastor write, though the pastor reads', async () => {
@@ -137,5 +187,92 @@ describe('the members table (row level security)', () => {
       client.query(`UPDATE members SET name = 'Robado' WHERE id = $1`, [theirs.id]),
     );
     expect(rowCount).toBe(0);
+  });
+});
+
+describe('the names of members in the database itself', () => {
+  const insert = (churchId: string, name: string) =>
+    asApp({ churchId }, (client) =>
+      client.query(`INSERT INTO members (id, church_id, name, type) VALUES (gen_random_uuid(), $1, $2, 'PERSON')`, [
+        churchId,
+        name,
+      ]),
+    );
+
+  it('are unique per church whatever the capitals, accents and spaces', async () => {
+    await insert(a.churchId, 'Ana Gómez');
+
+    for (const repeated of ['ana gómez', 'Ana Gomez', ' ANA   GÓMEZ ']) {
+      await expect(insert(a.churchId, repeated)).rejects.toMatchObject({ code: '23505' });
+    }
+    await expect(insert(a.churchId, 'Ana Gómez Ruiz')).resolves.toBeDefined();
+    await expect(insert(b.churchId, 'ana gómez')).resolves.toBeDefined();
+  });
+});
+
+describe('the migration that makes member names unique', () => {
+  it('does not fail with repeated names already saved: it renames the later ones and keeps every member', async () => {
+    const sql = readFileSync(
+      join(process.cwd(), 'prisma/migrations/20261207100000_unique_member_names/migration.sql'),
+      'utf8',
+    );
+    const client = await ownerPool.connect();
+    try {
+      await client.query('BEGIN');
+      await client.query('DROP INDEX members_church_id_normalized_name_key');
+      // The owner is also subject to the forced policy: the test opens it like the migration does.
+      await client.query('ALTER TABLE members NO FORCE ROW LEVEL SECURITY');
+      const old = `INSERT INTO members (id, church_id, name, type, active, created_at) VALUES (gen_random_uuid(), $1, $2, 'PERSON', $3, $4)`;
+      await client.query(old, [a.churchId, 'Ana Gómez', true, '2026-01-01']);
+      await client.query(old, [a.churchId, 'ana gomez', false, '2026-02-01']);
+      await client.query(old, [a.churchId, ' ANA  GÓMEZ', true, '2026-03-01']);
+      await client.query(old, [a.churchId, 'Caleb Ríos', true, '2026-01-01']);
+      await client.query(old, [b.churchId, 'Ana Gómez', true, '2026-01-01']);
+
+      await client.query(sql);
+
+      // The forced policy is back on after the migration.
+      expect((await client.query(`SELECT relforcerowsecurity FROM pg_class WHERE relname = 'members'`)).rows[0]).toEqual({
+        relforcerowsecurity: true,
+      });
+      // The owner needs the policy off to read every church's rows.
+      await client.query('ALTER TABLE members NO FORCE ROW LEVEL SECURITY');
+      const namesOf = async (churchId: string) =>
+        (await client.query(`SELECT name, active FROM members WHERE church_id = $1 ORDER BY created_at, name`, [churchId])).rows.map(
+          (row) => [row.name, row.active],
+        );
+      expect(await namesOf(a.churchId)).toEqual([
+        ['Ana Gómez', true],
+        ['Caleb Ríos', true],
+        ['ana gomez (2)', false],
+        ['ANA GÓMEZ (3)', true],
+      ]);
+      expect(await namesOf(b.churchId)).toEqual([['Ana Gómez', true]]);
+      await client.query('ROLLBACK');
+    } catch (error) {
+      await client.query('ROLLBACK');
+      throw error;
+    } finally {
+      client.release();
+    }
+  });
+});
+
+describe('listMemberSummaries', () => {
+  it('adds how many tithes each member has and the date of the last one', async () => {
+    const tithes = (await listFunds(db, a.treasurerId)).find((fund) => fund.kind === 'TITHES')!;
+    const ana = await createMember(db, a.treasurerId, { name: 'Ana Gómez', type: 'PERSON' });
+    const caleb = await createMember(db, a.treasurerId, { name: 'Caleb Ríos', type: 'PERSON' });
+    const tithe = (memberId: string, date: string) =>
+      recordIncome(db, a.treasurerId, { date, concept: '', amount: '50.000', fundId: tithes.id, channel: 'CASH', memberId });
+    await tithe(ana.id, '2026-11-15');
+    await tithe(ana.id, '2026-12-06');
+    await tithe(ana.id, '2026-11-29');
+
+    expect(await listMemberSummaries(db, a.pastorId)).toEqual([
+      { ...ana, titheCount: 3, lastTitheOn: '2026-12-06' },
+      { ...caleb, titheCount: 0, lastTitheOn: null },
+    ]);
+    expect(await listMemberSummaries(db, b.treasurerId)).toEqual([]);
   });
 });

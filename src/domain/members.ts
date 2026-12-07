@@ -35,23 +35,47 @@ const findMember = (members: readonly Member[], id: string) => members.find((mem
 
 const isMemberType = (type: string): type is MemberType => type === 'PERSON' || type === 'FAMILY';
 
+/** Lower case without accents, to compare what the treasurer types with the ledger name. */
+function fold(text: string): string {
+  return text.normalize('NFD').replace(/\p{M}/gu, '').toLocaleLowerCase('es');
+}
+
+/** The comparison of two names: no capitals, accents or extra spaces. */
+const sameKey = (name: string) => fold(cleanName(name));
+
 /**
- * Error for a name and type, or null if they can be used. Two members may
- * share a name, as in the paper book: the pending decision on repeated names
- * (and on warning about a deactivated match) is Eliab's.
+ * The member that already has this name (ignoring capitals, accents and extra
+ * spaces), deactivated or not. `exceptId` leaves out the member being edited.
  */
-function inputError(name: string, type: string): string | null {
+export function findSameName<T extends Member>(members: readonly T[], name: string, exceptId?: string): T | null {
+  const key = sameKey(name);
+  if (!key) return null;
+  return members.find((member) => member.id !== exceptId && sameKey(member.name) === key) ?? null;
+}
+
+/**
+ * Error for a name and type, or null if they can be used. Two members of the
+ * church never share a name; if the other one is deactivated, the message says
+ * to activate it instead of creating it again (decision of 6 Dec 2026, #46).
+ */
+function inputError(members: readonly Member[], name: string, type: string, exceptId?: string): string | null {
   if (!name) return 'Falta el nombre del miembro.';
   if (name.length > MAX_MEMBER_NAME_LENGTH) {
     return `El nombre del miembro debe tener como máximo ${MAX_MEMBER_NAME_LENGTH} caracteres.`;
   }
   if (!isMemberType(type)) return 'El tipo del miembro debe ser persona o familia.';
+  const same = findSameName(members, name, exceptId);
+  if (same) {
+    return same.active
+      ? 'Ya hay un miembro con ese nombre.'
+      : 'Ya hay un miembro con ese nombre, desactivado. Actívelo en vez de crearlo de nuevo.';
+  }
   return null;
 }
 
-export function planNewMember(input: { name: string; type: string }): NewMemberResult {
+export function planNewMember(members: readonly Member[], input: { name: string; type: string }): NewMemberResult {
   const name = cleanName(input.name);
-  const error = inputError(name, input.type);
+  const error = inputError(members, name, input.type);
   if (error) return reject(error);
   return { ok: true, member: { name, type: input.type as MemberType, active: true } };
 }
@@ -64,7 +88,7 @@ export function planMemberUpdate(
   const member = findMember(members, id);
   if (!member) return reject('El miembro no existe.');
   const name = cleanName(input.name);
-  const error = inputError(name, input.type);
+  const error = inputError(members, name, input.type, id);
   if (error) return reject(error);
   return { ok: true, before: member, after: { ...member, name, type: input.type as MemberType } };
 }
@@ -73,11 +97,6 @@ export function planMemberActive(members: readonly Member[], id: string, active:
   const member = findMember(members, id);
   if (!member) return reject('El miembro no existe.');
   return { ok: true, before: member, after: { ...member, active } };
-}
-
-/** Lower case without accents, to compare what the treasurer types with the ledger name. */
-function fold(text: string): string {
-  return text.normalize('NFD').replace(/\p{M}/gu, '').toLocaleLowerCase('es');
 }
 
 const byName = (a: Member, b: Member) => a.name.localeCompare(b.name, 'es');

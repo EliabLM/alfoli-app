@@ -74,12 +74,17 @@ export function orThrow<T extends { ok: true }>(result: T | Rejection): T {
  * gets the domain's message instead of a crash. `noun` is the word the
  * domain uses for the catalog ('fondo', 'ministerio', 'rubro').
  */
-export async function orNameTaken<T>(noun: string, name: string, write: () => Promise<T>): Promise<T> {
+export function orNameTaken<T>(noun: string, name: string, write: () => Promise<T>): Promise<T> {
+  return orTaken(`Ya existe un ${noun} con el nombre «${name}».`, write);
+}
+
+/** Runs a write; if a unique index refuses it, the user gets `message` instead of a crash. */
+export async function orTaken<T>(message: string, write: () => Promise<T>): Promise<T> {
   try {
     return await write();
   } catch (error) {
     if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2002') {
-      throw new TreasuryError([`Ya existe un ${noun} con el nombre «${name}».`]);
+      throw new TreasuryError([message]);
     }
     throw error;
   }
