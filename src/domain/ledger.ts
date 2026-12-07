@@ -462,9 +462,15 @@ export type LedgerRow = {
   type: EntryType;
   date: string;
   concept: string;
+  /** The ids are what the filters of the book compare; the names, what it shows. */
+  fundId: string;
   fundName: string;
+  /** The fund of destination of a fund transfer; null for the rest. */
+  toFundId: string | null;
   channel: Channel;
+  ministryId: string | null;
   ministryName: string | null;
+  lineItemId: string | null;
   lineItemName: string | null;
   relatedParty: boolean;
   /** What the entry moves, always positive: the only figure of a transfer, which is neither income nor expense. */
@@ -619,9 +625,13 @@ export function ledger(
       amount: entry.amount,
       date: entry.date,
       concept: entry.concept,
+      fundId,
       fundName: fundName.get(fundId) ?? '',
+      toFundId,
       channel,
+      ministryId: entry.ministryId,
       ministryName: (entry.ministryId && ministryName.get(entry.ministryId)) || null,
+      lineItemId: entry.lineItemId,
       lineItemName: (entry.lineItemId && lineItemName.get(entry.lineItemId)) || null,
       relatedParty: entry.relatedParty,
       transfer: isTransfer
