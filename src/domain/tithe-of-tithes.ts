@@ -3,11 +3,12 @@
  * 50 and 51). Pure: no database or framework. The app proposes 10 % of the
  * tithes the reconciliation takes, truncated to the peso; the treasurer can
  * change it or leave it at zero. What is not moved is lost: the next
- * reconciliation only looks at its own tithes.
+ * reconciliation only looks at its own tithes. A tithe reversed after it was
+ * reconciled counts against the tithes of the one that takes the reversal.
  */
 
 import type { Fund, Rejection } from './funds';
-import { incomeKind, planFundTransfer, type Channel, type Entry, type NewEntry } from './ledger';
+import { bookAmount, incomeKind, planFundTransfer, type Channel, type Entry, type NewEntry } from './ledger';
 import { parsePesos, type Cents } from './money';
 import { openRejection, pendingEntries, type Reconciliation } from './reconciliation';
 
@@ -15,16 +16,20 @@ const TRANSFER_CONCEPT = 'Traslado al Diezmo de diezmos';
 
 /** 10 % of the total, truncated to the peso (a tenth of the centavos, in whole pesos). */
 export function titheOfTithes(tithes: Cents): Cents {
+  // More reversed than given: there is nothing to move.
+  if (tithes < 0n) return 0n;
   return (tithes / 1000n) * 100n;
 }
 
-/** The pending tithes, cash and transfer: what the open reconciliation will take. */
+/** The pending tithes, cash and transfer, and the pending reversals of tithes: what the open reconciliation will take. */
 function pendingTithes(funds: readonly Fund[], entries: readonly Entry[]): Entry[] {
   const titheFunds = new Set(funds.filter((fund) => incomeKind(fund) === 'TITHE').map((fund) => fund.id));
-  return pendingEntries(entries).filter((entry) => entry.type === 'INCOME' && titheFunds.has(entry.fundId));
+  return pendingEntries(entries).filter(
+    (entry) => (entry.type === 'INCOME' || entry.reversedType === 'INCOME') && titheFunds.has(entry.fundId),
+  );
 }
 
-const sum = (entries: readonly Entry[]): Cents => entries.reduce((total, entry) => total + entry.amount, 0n);
+const sum = (entries: readonly Entry[]): Cents => entries.reduce((total, entry) => total + bookAmount(entry), 0n);
 
 export type TitheTransfer = {
   /** The tithes of the reconciliation. */
