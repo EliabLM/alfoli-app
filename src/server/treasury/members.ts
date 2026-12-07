@@ -45,7 +45,7 @@ export function listMembers(
 
 export function createMember(db: Db, userId: string, input: { name: string; type: string }): Promise<Member> {
   return asTreasurer(db, userId, async ({ tx, churchId, log }) => {
-    const { member: planned } = orThrow(planNewMember(input));
+    const { member: planned } = orThrow(planNewMember(await loadMembers(tx), input));
     const member = await tx.member.create({ data: { id: randomUUID(), churchId, ...planned }, select: MEMBER_FIELDS });
     await log({ action: 'member.created', entity: 'Member', entityId: member.id, after: memberSnapshot(member) });
     return member;
