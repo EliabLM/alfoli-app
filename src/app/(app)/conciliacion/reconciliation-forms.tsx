@@ -107,8 +107,10 @@ export function CloseReconciliationForm({
           <div role="alertdialog" aria-label="Cerrar conciliación" className="w-full max-w-sm space-y-3 rounded-2xl bg-card p-5 shadow-xl">
             <h2 className="text-lg font-semibold">¿Cerrar la conciliación?</h2>
             <p className="text-sm text-muted-foreground">
-              {pendingCount === 1 ? 'El movimiento pendiente queda conciliado' : `Los ${pendingCount} movimientos pendientes quedan conciliados`}: ya no
-              se editan ni se borran, solo se anulan. Una conciliación cerrada no se reabre.
+              {pendingCount === 1
+                ? 'El movimiento pendiente queda conciliado: ya no se edita ni se borra, solo se anula.'
+                : `Los ${pendingCount} movimientos pendientes quedan conciliados: ya no se editan ni se borran, solo se anulan.`}{' '}
+              Una conciliación cerrada no se reabre.
             </p>
             {opening && (
               <p className="text-sm font-medium">Los saldos iniciales quedan como la primera conciliación y no se cargan otra vez.</p>
