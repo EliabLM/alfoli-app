@@ -1,40 +1,8 @@
-import { execFileSync } from 'node:child_process';
 import { expect, test, type Locator, type Page } from '@playwright/test';
-import { TEST_CHURCH } from './fixtures';
 import { expectNoSidewaysScroll } from './layout';
 import { goTo } from './navigation';
+import { registerChurch, signInAndAccept } from './own-church';
 import { openRecord, pickFund, save } from './ledger-page';
-
-/**
- * The count inside an open reconciliation. Closing takes every pending entry
- * of the church, so each project and each retry registers a church of its own.
- */
-function registerChurch(tag: string) {
-  const { password } = TEST_CHURCH.treasurer;
-  const church = {
-    name: `Iglesia Conteo ${tag}`,
-    email: `tesorero-conteo-${tag.replace(/\W+/g, '-')}@ejemplo.test`,
-    password,
-    treasurer: 'Rosa Conteo',
-  };
-  execFileSync(
-    'pnpm',
-    ['-s', 'church:create', '--iglesia', church.name, '--nombre', church.treasurer, '--correo', church.email],
-    { env: { ...process.env, TREASURER_PASSWORD: password }, stdio: 'inherit' },
-  );
-  return church;
-}
-
-async function signInAndAccept(page: Page, church: ReturnType<typeof registerChurch>) {
-  await page.goto('/login');
-  await page.getByLabel('Correo').fill(church.email);
-  await page.getByLabel('Clave').fill(church.password);
-  await page.getByRole('button', { name: 'Entrar' }).click();
-  await expect(page).toHaveURL(/\/privacidad$/);
-  await page.getByLabel(/la iglesia es la responsable/i).check();
-  await page.getByRole('button', { name: 'Aceptar y continuar' }).click();
-  await expect(page.getByRole('heading', { name: church.name })).toBeVisible();
-}
 
 async function addMember(page: Page, name: string) {
   await page.goto('/miembros');
@@ -57,7 +25,7 @@ async function countEnvelope(envelopes: Locator, member: string, amount: string)
 }
 
 test('conteo: envelopes, loose cash, transfers and distribution go into the open reconciliation', async ({ page }, testInfo) => {
-  const church = registerChurch(`${testInfo.project.name} ${testInfo.retry} ${Date.now()}`);
+  const church = registerChurch('Conteo', 'Rosa Conteo', `${testInfo.project.name} ${testInfo.retry} ${Date.now()}`);
   await signInAndAccept(page, church);
   await addMember(page, 'Familia Ríos Prueba');
   await addMember(page, 'Marta Inventada');

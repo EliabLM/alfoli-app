@@ -3,6 +3,7 @@ import type { Fund } from './funds';
 import { ledger, planDelete, planEdit, entryInput, type Entry } from './ledger';
 import {
   channelDifferences,
+  differenceLabel,
   entriesAtClosing,
   fortnightName,
   fortnightOf,
@@ -246,5 +247,14 @@ describe('planRealMoney (stories 47 and 49)', () => {
   it('rejects a closed reconciliation and none at all', () => {
     expect(planRealMoney({ status: 'CLOSED' }, input)).toEqual({ ok: false, errors: ['La conciliación ya está cerrada: no se reabre.'] });
     expect(planRealMoney(null, input)).toEqual({ ok: false, errors: ['No hay una conciliación abierta.'] });
+  });
+});
+
+describe('differenceLabel', () => {
+  it('says in words whether money is missing, is extra or squares', () => {
+    expect(differenceLabel(null)).toBe('Sin anotar');
+    expect(differenceLabel(0n)).toBe('Cuadra');
+    expect(differenceLabel(-2_000_000n)).toBe('Falta $20.000');
+    expect(differenceLabel(500_000n)).toBe('Sobra $5.000');
   });
 });
