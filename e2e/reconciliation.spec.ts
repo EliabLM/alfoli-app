@@ -48,6 +48,8 @@ test('cerrar una conciliación: the treasurer opens it, marks who was present an
   await open.getByRole('checkbox', { name: church.treasurer }).check();
   await open.getByRole('button', { name: 'Cerrar conciliación' }).click();
   dialog = page.getByRole('alertdialog', { name: 'Cerrar conciliación' });
+  // One pending entry: the whole sentence in singular (issue #74).
+  await expect(dialog).toContainText('El movimiento pendiente queda conciliado: ya no se edita ni se borra, solo se anula.');
   await dialog.getByRole('button', { name: 'Cerrar', exact: true }).click();
 
   // The closed one is listed with its minutes; a new one can be opened.

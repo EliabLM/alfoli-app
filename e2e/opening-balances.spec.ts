@@ -50,6 +50,7 @@ test('saldos iniciales: se cargan por fondo y medio, se anota la diferencia y qu
   await open.getByRole('checkbox', { name: church.treasurer }).check();
   await open.getByRole('button', { name: 'Cerrar conciliación' }).click();
   await expect(dialog).toContainText('Efectivo: falta $20.000');
+  await expect(dialog).toContainText('Los 2 movimientos pendientes quedan conciliados: ya no se editan ni se borran, solo se anulan.');
   await dialog.getByRole('button', { name: 'Cerrar', exact: true }).click();
 
   const first = page.getByRole('region', { name: 'Conciliaciones cerradas' }).getByRole('listitem').first();
