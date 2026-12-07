@@ -30,7 +30,10 @@ const INITIAL_FUNDS: { name: string; kind: FundKind }[] = [
   { name: 'Ofrendas', kind: 'OFFERINGS' },
   { name: 'Diezmo de diezmos', kind: 'TITHE_OF_TITHES' },
 ];
-const INITIAL_MINISTRIES: { name: string; kind: MinistryKind }[] = [{ name: 'Administración', kind: 'ADMINISTRATION' }];
+const INITIAL_MINISTRIES: { name: string; kind: MinistryKind }[] = [
+  { name: 'Administración', kind: 'ADMINISTRATION' },
+  { name: 'Alabanzas', kind: 'PRAISE' },
+];
 
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 

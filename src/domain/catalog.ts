@@ -11,15 +11,20 @@ import type { Rejection } from './funds';
 /** What the catalog holds, as the user calls it. */
 export type CatalogNoun = 'ministerio' | 'rubro';
 
-/** ADMINISTRATION marks the ministry for what belongs to no ministry: it is found by kind, never by name. */
-export type MinistryKind = 'REGULAR' | 'ADMINISTRATION';
+/**
+ * ADMINISTRATION marks the ministry for what belongs to no ministry and PRAISE
+ * the one the Diezmo de diezmos pays: both are found by kind, never by name.
+ */
+export type MinistryKind = 'REGULAR' | 'ADMINISTRATION' | 'PRAISE';
 
 export type CatalogItem = {
   id: string;
   name: string;
   active: boolean;
-  /** The item the church cannot do without (the ministry Administración): found by kind, never by name. */
+  /** An item the church cannot do without (the ministries Administración and Alabanzas). */
   protected: boolean;
+  /** Only ministries have a kind. */
+  kind?: MinistryKind;
 };
 
 export type NewItem = { name: string; active: true };

@@ -16,18 +16,7 @@ export type WarningCode =
 
 export type Warning = { code: WarningCode; message: string };
 
-/** The ministry of the praise team is told by its name: the catalog has no kind for it. */
-const PRAISE_MINISTRY = 'alabanzas';
-
-const normalize = (name: string) =>
-  name
-    .normalize('NFD')
-    .replace(/\p{Diacritic}/gu, '')
-    .trim()
-    .replace(/\s+/g, ' ')
-    .toLocaleLowerCase('es');
-
-const isPraise = (ministry: CatalogItem) => normalize(ministry.name) === PRAISE_MINISTRY;
+const isPraise = (ministry: CatalogItem) => ministry.kind === 'PRAISE';
 
 /** The warnings of an expense about to be saved; any other entry has none. */
 export function expenseWarnings(
@@ -60,7 +49,7 @@ export function expenseWarnings(
     } else if (paidByTitheOfTithes && !isPraise(ministry)) {
       warnings.push({
         code: 'TITHE_OF_TITHES_NOT_FOR_PRAISE',
-        message: `El Diezmo de diezmos se usa para el ministerio «Alabanzas» y este gasto es de «${ministry.name}».`,
+        message: `El Diezmo de diezmos se usa para el ministerio «${book.ministries.find(isPraise)?.name ?? 'Alabanzas'}» y este gasto es de «${ministry.name}».`,
       });
     }
   }
