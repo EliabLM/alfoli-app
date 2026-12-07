@@ -1,5 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 import { TEST_CHURCH } from './fixtures';
+import { goTo } from './navigation';
 
 async function signIn(page: Page) {
   await page.goto('/login');
@@ -14,7 +15,7 @@ test('the treasurer creates, renames, restricts and deactivates a fund', async (
   const name = `Protemplo ${testInfo.project.name}`;
   await signIn(page);
 
-  await page.getByRole('link', { name: 'Fondos' }).click();
+  await goTo(page, 'Fondos');
   await expect(page.getByRole('heading', { name: 'Fondos' })).toBeVisible();
   await expect(page.getByRole('listitem').filter({ hasText: 'Diezmo de diezmos' })).toBeVisible();
 

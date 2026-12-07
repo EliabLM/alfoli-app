@@ -6,7 +6,6 @@ import { formatPesos } from '@/domain/money';
 import { requireAppAccess } from '@/server/current';
 import { getDb } from '@/server/db';
 import { getReconciliations } from '@/server/treasury';
-import { AppHeader } from '../app-header';
 import { CloseReconciliationForm, OpenReconciliationForm } from './reconciliation-forms';
 
 export const metadata: Metadata = { title: 'Conciliación · Alfolí' };
@@ -33,8 +32,7 @@ export default async function ReconciliationPage() {
   const { open, closed, people } = await getReconciliations(getDb(), current.user.id);
 
   return (
-    <div className="min-h-dvh">
-      <AppHeader />
+    <div>
       <main className="mx-auto max-w-3xl px-4 py-8">
         <h1 className="text-2xl font-semibold tracking-tight">Conciliación</h1>
         <p className="mt-1 text-muted-foreground">

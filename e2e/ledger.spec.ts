@@ -1,5 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 import { TEST_CHURCH } from './fixtures';
+import { goTo } from './navigation';
 
 async function signIn(page: Page) {
   await page.goto('/login');
@@ -36,7 +37,7 @@ test('registrar un movimiento: the treasurer records a cash offering and a trans
   await page.getByRole('button', { name: 'Crear fondo' }).click();
   await expect(page.getByRole('listitem').filter({ hasText: fund })).toBeVisible();
 
-  await page.getByRole('link', { name: 'Libro' }).click();
+  await goTo(page, 'Libro');
   await expect(page.getByRole('heading', { name: 'Libro', exact: true })).toBeVisible();
 
   // The amount is written with thousands separators while typing.

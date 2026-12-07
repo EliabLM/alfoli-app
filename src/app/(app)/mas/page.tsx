@@ -1,0 +1,55 @@
+import type { Metadata } from 'next';
+import Link from 'next/link';
+import { ChevronRight, FileText } from 'lucide-react';
+import { requireAppAccess } from '@/server/current';
+import { NavIconOf } from '../app-nav';
+import { navigationFor } from '../navigation';
+import { SignOutButton } from '../sign-out-button';
+
+export const metadata: Metadata = { title: 'Más · Alfolí' };
+
+const ROW =
+  'flex min-h-14 items-center gap-3 px-4 py-3 text-[15px] outline-none hover:bg-secondary focus-visible:ring-[3px] focus-visible:ring-ring/40';
+
+/** What does not fit in the bottom bar. On a desktop the side menu already shows all of it. */
+export default async function MorePage() {
+  const { user, church } = await requireAppAccess();
+  const { more } = navigationFor(church?.role ?? null);
+
+  return (
+    <main className="mx-auto max-w-3xl px-4 py-6 sm:py-8">
+      <h1 className="text-2xl font-semibold tracking-tight">Más</h1>
+      <p className="mt-1 text-muted-foreground">{church ? `${church.name} · ${user.name}` : user.name}</p>
+
+      {more.length > 0 && (
+        <ul className="mt-6 divide-y divide-border overflow-hidden rounded-xl border border-border bg-card">
+          {more.map((item) => (
+            <li key={item.href}>
+              <Link href={item.href} className={ROW}>
+                <NavIconOf icon={item.icon} className="size-5 text-muted-foreground" />
+                <span className="flex-1">{item.label}</span>
+                <ChevronRight aria-hidden="true" className="size-5 text-muted-foreground" />
+              </Link>
+            </li>
+          ))}
+        </ul>
+      )}
+
+      {church?.role === 'TREASURER' && (
+        <ul className="mt-4 divide-y divide-border overflow-hidden rounded-xl border border-border bg-card">
+          <li>
+            <a href="/privacidad/plantilla" className={ROW}>
+              <FileText aria-hidden="true" className="size-5 text-muted-foreground" />
+              <span className="flex-1">Plantilla de autorización de datos</span>
+              <ChevronRight aria-hidden="true" className="size-5 text-muted-foreground" />
+            </a>
+          </li>
+        </ul>
+      )}
+
+      <div className="mt-6">
+        <SignOutButton />
+      </div>
+    </main>
+  );
+}

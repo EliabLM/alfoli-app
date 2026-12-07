@@ -1,0 +1,25 @@
+import { expect, type Page } from '@playwright/test';
+
+/**
+ * Opens a section the way the user does: from the side menu on a laptop, from
+ * the bottom bar on a phone, and through Más when the section is not in the bar.
+ */
+export async function goTo(page: Page, section: string) {
+  const link = page.getByRole('navigation', { name: 'Principal' }).getByRole('link', { name: section, exact: true });
+  if ((await link.count()) === 0) {
+    await page.getByRole('link', { name: 'Más', exact: true }).click();
+    await page.getByRole('main').getByRole('link', { name: section, exact: true }).click();
+    return;
+  }
+  await link.click();
+}
+
+/** Signs out: the button is in the side menu on a laptop and in Más on a phone. */
+export async function signOut(page: Page) {
+  const button = page.getByRole('button', { name: 'Salir' });
+  if ((await button.count()) === 0) {
+    await page.getByRole('link', { name: 'Más', exact: true }).click();
+    await expect(page.getByRole('heading', { name: 'Más' })).toBeVisible();
+  }
+  await button.click();
+}

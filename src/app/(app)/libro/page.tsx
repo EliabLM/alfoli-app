@@ -9,7 +9,6 @@ import { localDate } from '@/domain/time';
 import { requireAppAccess } from '@/server/current';
 import { getDb } from '@/server/db';
 import { getLedger, listFunds, listLineItems, listMembers, listMinistries } from '@/server/treasury';
-import { AppHeader } from '../app-header';
 import { ExpenseForm } from './expense-form';
 import { IncomeForm } from './income-form';
 import { ChannelTransferForm, FundTransferForm } from './transfer-forms';
@@ -95,8 +94,7 @@ export default async function LedgerPage() {
   const options = (items: { id: string; name: string }[]) => items.map(({ id, name }) => ({ id, name }));
 
   return (
-    <div className="min-h-dvh">
-      <AppHeader />
+    <div>
       <main className="mx-auto max-w-5xl px-4 py-8">
         <h1 className="text-2xl font-semibold tracking-tight">Libro</h1>
         <p className="mt-1 text-muted-foreground">Cada movimiento con su fecha real. Los saldos se calculan con todos los movimientos.</p>

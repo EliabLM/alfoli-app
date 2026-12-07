@@ -1,5 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 import { TEST_CHURCH } from './fixtures';
+import { goTo } from './navigation';
 
 async function signIn(page: Page) {
   await page.goto('/login');
@@ -27,7 +28,7 @@ test('traslados: moving money between funds and between channels changes those b
   await createFund(page, origin);
   await createFund(page, destination);
 
-  await page.getByRole('link', { name: 'Libro' }).click();
+  await goTo(page, 'Libro');
   const income = page.getByRole('form', { name: 'Registrar un ingreso' });
   await income.getByLabel('Concepto').fill(`Ofrenda de ${tag}`);
   await income.getByLabel('Monto').pressSequentially('400000');

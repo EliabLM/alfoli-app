@@ -1,5 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 import { TEST_CHURCH } from './fixtures';
+import { goTo } from './navigation';
 
 async function signIn(page: Page) {
   await page.goto('/login');
@@ -29,7 +30,7 @@ test('the treasurer creates, searches while typing, edits and deactivates a memb
   const person = `Quintero${tag} Ana`;
   await signIn(page);
 
-  await page.getByRole('link', { name: 'Miembros' }).click();
+  await goTo(page, 'Miembros');
   await expect(page.getByRole('heading', { name: 'Miembros', level: 1 })).toBeVisible();
 
   await addMember(page, family, 'Familia');
