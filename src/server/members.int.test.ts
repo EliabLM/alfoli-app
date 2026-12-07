@@ -231,6 +231,12 @@ describe('the migration that makes member names unique', () => {
 
       await client.query(sql);
 
+      // The forced policy is back on after the migration.
+      expect((await client.query(`SELECT relforcerowsecurity FROM pg_class WHERE relname = 'members'`)).rows[0]).toEqual({
+        relforcerowsecurity: true,
+      });
+      // The owner needs the policy off to read every church's rows.
+      await client.query('ALTER TABLE members NO FORCE ROW LEVEL SECURITY');
       const namesOf = async (churchId: string) =>
         (await client.query(`SELECT name, active FROM members WHERE church_id = $1 ORDER BY created_at, name`, [churchId])).rows.map(
           (row) => [row.name, row.active],
@@ -242,10 +248,6 @@ describe('the migration that makes member names unique', () => {
         ['ANA GÓMEZ (3)', true],
       ]);
       expect(await namesOf(b.churchId)).toEqual([['Ana Gómez', true]]);
-      // The forced policy is back on after the migration.
-      expect((await client.query(`SELECT relforcerowsecurity FROM pg_class WHERE relname = 'members'`)).rows[0]).toEqual({
-        relforcerowsecurity: true,
-      });
       await client.query('ROLLBACK');
     } catch (error) {
       await client.query('ROLLBACK');
