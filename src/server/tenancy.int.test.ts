@@ -14,6 +14,7 @@ const CHURCH_TABLES = [
   'audit_logs',
   'reconciliations',
   'reconciliation_attendees',
+  'invitations',
 ];
 
 afterAll(async () => {

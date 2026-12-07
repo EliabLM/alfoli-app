@@ -1,0 +1,116 @@
+import { afterAll, beforeEach, describe, expect, it } from 'vitest';
+import { appPool, ownerPool, resetDatabase } from '@/test/db';
+import { auditLog, church, type Church } from '@/test/church';
+import { createDb } from './db';
+import * as treasury from './treasury';
+import { NotAllowedError } from './treasury';
+
+/**
+ * The pastor only reads (spec #1, story 5). Every write of the treasury
+ * service must refuse them, and a new export cannot slip in unclassified:
+ * the test below fails until it is listed as a read or as a write.
+ */
+const db = createDb(process.env.DATABASE_URL_APP!);
+
+afterAll(async () => {
+  await Promise.all([db.$disconnect(), ownerPool.end(), appPool.end()]);
+});
+
+let a: Church;
+
+beforeEach(async () => {
+  await resetDatabase();
+  a = await church(db, 'Iglesia A');
+});
+
+const ID = '00000000-0000-4000-8000-000000000001';
+
+/** Each write called as the pastor; the arguments do not matter, the role is checked first. */
+const WRITES: Record<string, (userId: string) => Promise<unknown>> = {
+  createFund: (u) => treasury.createFund(db, u, { name: 'Otro' }),
+  renameFund: (u) => treasury.renameFund(db, u, ID, 'Otro'),
+  setFundActive: (u) => treasury.setFundActive(db, u, ID, false),
+  setFundRestricted: (u) => treasury.setFundRestricted(db, u, ID, true),
+  deleteFund: (u) => treasury.deleteFund(db, u, ID),
+  createMinistry: (u) => treasury.createMinistry(db, u, { name: 'Otro' }),
+  renameMinistry: (u) => treasury.renameMinistry(db, u, ID, 'Otro'),
+  setMinistryActive: (u) => treasury.setMinistryActive(db, u, ID, false),
+  deleteMinistry: (u) => treasury.deleteMinistry(db, u, ID),
+  createLineItem: (u) => treasury.createLineItem(db, u, { name: 'Otro' }),
+  renameLineItem: (u) => treasury.renameLineItem(db, u, ID, 'Otro'),
+  setLineItemActive: (u) => treasury.setLineItemActive(db, u, ID, false),
+  deleteLineItem: (u) => treasury.deleteLineItem(db, u, ID),
+  createMember: (u) => treasury.createMember(db, u, { name: 'Otro', type: 'PERSON' }),
+  updateMember: (u) => treasury.updateMember(db, u, ID, { name: 'Otro', type: 'PERSON' }),
+  setMemberActive: (u) => treasury.setMemberActive(db, u, ID, false),
+  recordIncome: (u) => treasury.recordIncome(db, u, {} as never),
+  recordExpense: (u) => treasury.recordExpense(db, u, {} as never),
+  recordFundTransfer: (u) => treasury.recordFundTransfer(db, u, {} as never),
+  recordChannelTransfer: (u) => treasury.recordChannelTransfer(db, u, {} as never),
+  editEntry: (u) => treasury.editEntry(db, u, ID, {} as never),
+  deleteEntry: (u) => treasury.deleteEntry(db, u, ID),
+  openReconciliation: (u) => treasury.openReconciliation(db, u),
+  closeReconciliation: (u) => treasury.closeReconciliation(db, u, { reconciliationId: ID, attendeeIds: [] }),
+  invitePastor: (u) => treasury.invitePastor(db, u, { email: 'otro@ejemplo.test' }),
+  resendInvitation: (u) => treasury.resendInvitation(db, u, ID),
+};
+
+/** What reads, and what is not a service operation of a user (helpers, errors, the public link). */
+const NOT_WRITES = new Set([
+  'asTreasurer',
+  'inChurchOf',
+  'orThrow',
+  'orNameTaken',
+  'orTaken',
+  'NotAllowedError',
+  'TreasuryError',
+  'loadEntries',
+  'loadEntryCatalogs',
+  'loadFunds',
+  'loadMembers',
+  'listFunds',
+  'listMinistries',
+  'listLineItems',
+  'listMembers',
+  'listMemberSummaries',
+  'listTeam',
+  'getLedger',
+  'getEntry',
+  'getReconciliations',
+  // The invited person has no user yet: they present the token of the link.
+  'findInvitation',
+  'acceptInvitation',
+]);
+
+describe('the pastor only reads', () => {
+  it('has every export of the treasury service classified as a read or as a write', () => {
+    const exported = Object.keys(treasury).filter((name) => typeof (treasury as Record<string, unknown>)[name] === 'function');
+
+    const unclassified = exported.filter((name) => !(name in WRITES) && !NOT_WRITES.has(name));
+
+    expect(unclassified).toEqual([]);
+  });
+
+  it.each(Object.keys(WRITES))('%s refuses the pastor and leaves no trace', async (name) => {
+    const entriesBefore = (await ownerPool.query('SELECT count(*)::int AS n FROM entries')).rows[0].n;
+
+    await expect(WRITES[name](a.pastorId)).rejects.toBeInstanceOf(NotAllowedError);
+
+    expect((await ownerPool.query('SELECT count(*)::int AS n FROM entries')).rows[0].n).toBe(entriesBefore);
+    expect(await auditLog(a.churchId)).toEqual([]);
+  });
+
+  it('lets the pastor read what the treasurer reads', async () => {
+    const [funds, members, ledger, team] = await Promise.all([
+      treasury.listFunds(db, a.pastorId),
+      treasury.listMembers(db, a.pastorId),
+      treasury.getLedger(db, a.pastorId),
+      treasury.listTeam(db, a.pastorId),
+    ]);
+
+    expect(funds).toEqual(await treasury.listFunds(db, a.treasurerId));
+    expect(members).toEqual(await treasury.listMembers(db, a.treasurerId));
+    expect(ledger).toEqual(await treasury.getLedger(db, a.treasurerId));
+    expect(team.people).toHaveLength(2);
+  });
+});
