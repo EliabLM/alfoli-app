@@ -140,6 +140,11 @@ test('filtros del libro: the treasurer and the pastor combine them, and the addr
   const { ministry } = await seed(church.email, pastorEmail);
 
   await page.goto('/libro');
+  // On a phone the balances take only their own height, as in the Design, so the list stays near.
+  if (isPhone(page)) {
+    const funds = await page.getByRole('region', { name: 'Saldos por fondo' }).boundingBox();
+    expect(funds!.height).toBeLessThan(250);
+  }
   await filterTheBook(page, ministry, 4);
   await page.screenshot({ path: testInfo.outputPath('filtros-tesorero.png'), fullPage: true });
   const shared = page.url();
