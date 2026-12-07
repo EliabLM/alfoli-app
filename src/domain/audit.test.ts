@@ -94,6 +94,30 @@ describe('describeChanges', () => {
     ]);
   });
 
+  it('reads the kind of a ministry with its own words, never with those of a fund', () => {
+    const kindOf = (kind: string) =>
+      describeChanges(null, { name: 'Música', kind, active: true }, names, 'Ministry').filter((change) => change.field === 'Tipo');
+    expect(kindOf('ADMINISTRATION')).toEqual([{ field: 'Tipo', before: null, after: 'Administración' }]);
+    expect(kindOf('PRAISE')).toEqual([{ field: 'Tipo', before: null, after: 'Alabanzas' }]);
+  });
+
+  it('leaves out the kind of a regular ministry, which says nothing', () => {
+    const snapshot = { name: 'Eventos', kind: 'REGULAR', active: true };
+    expect(describeChanges(null, snapshot, names, 'Ministry')).toEqual([
+      { field: 'Nombre', before: null, after: 'Eventos' },
+      { field: 'Estado', before: null, after: 'Activo' },
+    ]);
+    expect(describeChanges(snapshot, null, names, 'Ministry')).toEqual([
+      { field: 'Nombre', before: 'Eventos', after: null },
+      { field: 'Estado', before: 'Activo', after: null },
+    ]);
+  });
+
+  it('keeps the kind of a fund as it was', () => {
+    expect(describeChanges(null, { kind: 'REGULAR' }, names, 'Fund')).toEqual([{ field: 'Tipo', before: null, after: 'Fondo' }]);
+    expect(describeChanges(null, { kind: 'TITHES' }, names, 'Fund')).toEqual([{ field: 'Tipo', before: null, after: 'Fondo de diezmos' }]);
+  });
+
   it('writes states, roles and counts in words', () => {
     expect(describeChanges({ type: 'FAMILY', active: true }, { type: 'FAMILY', active: false }, names)).toEqual([
       { field: 'Estado', before: 'Activo', after: 'Desactivado' },

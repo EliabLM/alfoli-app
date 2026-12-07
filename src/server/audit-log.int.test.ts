@@ -6,6 +6,7 @@ import { createDb } from './db';
 import {
   createFund,
   createMember,
+  createMinistry,
   editEntry,
   getAuditEntry,
   listAuditLog,
@@ -84,6 +85,17 @@ describe('listAuditLog', () => {
       changes: [{ field: 'Estado', before: 'Activo', after: 'Desactivado' }],
     });
     expect(created).toMatchObject({ what: 'Rincón Ortega', changes: [{ field: 'Tipo', before: null, after: 'Familia' }, { field: 'Estado', before: null, after: 'Activo' }] });
+  });
+
+  it('does not call a new ministry a fund', async () => {
+    await createMinistry(db, a.treasurerId, { name: 'Intercesión' });
+
+    const [created] = await rows(a.treasurerId);
+
+    expect(created.changes).toEqual([
+      { field: 'Nombre', before: null, after: 'Intercesión' },
+      { field: 'Estado', before: null, after: 'Activo' },
+    ]);
   });
 
   it('keeps the real order of entries written in one transaction, even with the same instant', async () => {
