@@ -1,7 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import type { Fund } from './funds';
 import { ledger, type Entry } from './ledger';
-import { filterRows, type LedgerFilters } from './ledger-filters';
+import {
+  filterOptions,
+  filterRows,
+  filtersFromQuery,
+  filtersToQuery,
+  type LedgerFilters,
+} from './ledger-filters';
 
 const fund = (id: string, name: string): Fund => ({ id, name, kind: 'REGULAR', active: true, restricted: false });
 const funds = [fund('f-of', 'Ofrendas'), fund('f-di', 'Diezmos'), fund('f-pt', 'Protemplo')];
@@ -42,7 +48,12 @@ const entries = [
     ministryId: 'mi-ala',
   }),
 ];
-const { rows } = ledger(funds, entries);
+const catalog = (id: string, name: string) => ({ id, name, active: false, protected: false });
+const { rows } = ledger(funds, entries, {
+  ministries: [catalog('mi-ala', 'Alabanzas'), catalog('mi-adm', 'Administración'), catalog('mi-uj', 'Ujieres')],
+  lineItems: [catalog('li-aseo', 'Aseo')],
+  members: [{ id: 'm-1', name: 'Rincón Ortega', type: 'FAMILY', active: false }],
+});
 
 const passing = (filters: LedgerFilters) => filterRows(rows, filters).map((row) => row.concept);
 
@@ -86,5 +97,55 @@ describe('filterRows', () => {
 
   it('keeps on each line the balance of the whole book', () => {
     expect(filterRows(rows, { fundId: 'f-di' }).map((row) => row.balance)).toEqual([rows[1].balance]);
+  });
+});
+
+describe('filterOptions', () => {
+  it('offers what the book has, by name, even if it was deactivated since', () => {
+    expect(filterOptions(rows)).toEqual({
+      funds: [
+        { id: 'f-di', name: 'Diezmos' },
+        { id: 'f-of', name: 'Ofrendas' },
+        { id: 'f-pt', name: 'Protemplo' },
+      ],
+      ministries: [
+        { id: 'mi-adm', name: 'Administración' },
+        { id: 'mi-ala', name: 'Alabanzas' },
+      ],
+      lineItems: [{ id: 'li-aseo', name: 'Aseo' }],
+      members: [{ id: 'm-1', name: 'Rincón Ortega' }],
+    });
+  });
+
+  it('offers a fund that only received a transfer', () => {
+    const moved = ledger(funds, [entry('move', { type: 'FUND_TRANSFER', toFundId: 'f-pt' })]).rows;
+    expect(filterOptions(moved).funds.map((item) => item.name)).toEqual(['Ofrendas', 'Protemplo']);
+  });
+});
+
+describe('the filters in the address', () => {
+  const all: LedgerFilters = {
+    fundId: 'f-of',
+    ministryId: 'mi-adm',
+    lineItemId: 'li-aseo',
+    channel: 'CASH',
+    memberId: 'm-1',
+    status: 'PENDING',
+  };
+  const read = (query: string) => filtersFromQuery(new URLSearchParams(query), filterOptions(rows));
+
+  it('writes them with words in Spanish and reads them back', () => {
+    const query = filtersToQuery(all);
+    expect(query).toBe('fondo=f-of&ministerio=mi-adm&rubro=li-aseo&medio=efectivo&miembro=m-1&estado=pendiente');
+    expect(read(query)).toEqual(all);
+    expect(read('medio=transferencia&estado=conciliado')).toEqual({ channel: 'TRANSFER', status: 'RECONCILED' });
+  });
+
+  it('writes nothing without filters', () => {
+    expect(filtersToQuery({})).toBe('');
+  });
+
+  it('ignores what the book does not have: another church, an old link or a typo', () => {
+    expect(read('fondo=f-otra&ministerio=x&rubro=x&medio=cheque&miembro=x&estado=anulado&otro=1')).toEqual({});
   });
 });
