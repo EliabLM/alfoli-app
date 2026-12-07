@@ -59,7 +59,7 @@ La partida del reparto de la plata: pastor principal, pastora, pastor de jóvene
 _Avoid_: categoría, partida, fondo
 
 **Diezmo de diezmos**:
-Fondo propio que recibe el 10 % de los diezmos en cada conciliación. Con él se pagan los gastos del ministerio de alabanzas.
+Fondo propio que recibe el 10 % de los diezmos en cada conciliación. Con él se pagan los gastos del ministerio de alabanzas. La app propone el 10 % del total de diezmos de la conciliación, truncado al peso; el tesorero puede cambiarlo o dejarlo en cero, y al cerrar queda como un traslado entre fondos. Lo no trasladado no queda pendiente.
 _Avoid_: ofrenda de alabanzas, diezmo del diezmo
 
 ## Control

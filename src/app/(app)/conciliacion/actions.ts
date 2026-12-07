@@ -3,6 +3,7 @@
 import { requireAppAccess } from '@/server/current';
 import { getDb } from '@/server/db';
 import {
+  adjustTitheTransfer,
   closeReconciliation,
   getReconciliations,
   noteRealMoney,
@@ -31,7 +32,7 @@ export async function closeReconciliationAction(_state: FormState, form: FormDat
   );
 }
 
-// The count and the real money do not revalidate: the screen asks for the
+// The count, the real money and the transfer do not revalidate: the screen asks for the
 // reconciliation again with loadReconciliationAction, as the book does (see
 // ../libro/actions.ts).
 const inPlace = (operation: (userId: string) => Promise<unknown>) =>
@@ -63,6 +64,12 @@ export async function noteRealMoneyAction(_state: FormState, form: FormData): Pr
       amount: text(form, 'amount'),
       note: text(form, 'note'),
     }),
+  );
+}
+
+export async function adjustTitheTransferAction(_state: FormState, form: FormData): Promise<FormState> {
+  return inPlace((userId) =>
+    adjustTitheTransfer(getDb(), userId, { reconciliationId: text(form, 'reconciliationId'), amount: text(form, 'amount') }),
   );
 }
 
