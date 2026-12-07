@@ -6,6 +6,9 @@ import { registerChurch, signInAndAccept } from './own-church';
 import { openRecord, pickFund, save } from './ledger-page';
 
 test('conteo: envelopes, loose cash, transfers and distribution go into the open reconciliation', async ({ page }, testInfo) => {
+  // A long journey in one test: on a loaded machine the whole of it does not fit
+  // in the default 30 s. Each expect keeps its own 5 s.
+  test.slow();
   const church = registerChurch('Conteo', 'Rosa Conteo', `${testInfo.project.name} ${testInfo.retry} ${Date.now()}`);
   await signInAndAccept(page, church);
   await addMember(page, 'Familia Ríos Prueba');
@@ -73,4 +76,27 @@ test('conteo: envelopes, loose cash, transfers and distribution go into the open
   const closed = page.getByRole('region', { name: 'Conciliaciones cerradas' });
   // The five counted and the transfer to the Diezmo de diezmos the closing records.
   await expect(closed.getByRole('listitem').first()).toContainText('6 movimientos');
+});
+
+test('back in the meeting, the count shows what was counted even if the menu preloaded the screen', async ({ page }, testInfo) => {
+  const church = registerChurch('Precarga', 'Rosa Precarga', `${testInfo.project.name} ${testInfo.retry} ${Date.now()}`);
+  await signInAndAccept(page, church);
+  await addMember(page, 'Marta Inventada');
+  await goTo(page, 'Conciliar');
+  await page.getByRole('button', { name: 'Abrir conciliación' }).click();
+  const envelopes = page.getByRole('region', { name: 'Sobres' });
+  await countEnvelope(envelopes, 'Marta Inventada', '50000');
+  await expect(envelopes.getByTestId('envelopes-total')).toHaveText('$50.000');
+
+  // Next preloads a link of the menu when the pointer or the finger gets near it.
+  const preloaded = page.waitForResponse(
+    (response) => response.url().includes('/conciliacion?') && response.request().headers()['next-router-prefetch'] === '1',
+  );
+  await page.getByRole('navigation', { name: 'Principal' }).getByRole('link', { name: 'Conciliar', exact: true }).hover();
+  await preloaded;
+
+  await envelopes.getByRole('link', { name: 'Corregir el sobre de Marta Inventada' }).click();
+  await page.getByRole('button', { name: 'Cancelar' }).click();
+  await expect(page).toHaveURL(/\/conciliacion$/);
+  await expect(envelopes.getByTestId('envelopes-total')).toHaveText('$50.000');
 });

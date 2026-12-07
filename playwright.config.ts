@@ -25,8 +25,9 @@ export default defineConfig({
     url: baseURL,
     reuseExistingServer: !process.env.CI,
     timeout: 120_000,
-    // Several sign ins from one IP in a few seconds; the limit itself is
-    // Better Auth's (src/server/auth.ts).
-    env: { AUTH_SIGN_IN_MAX_ATTEMPTS: '100' },
+    // Every sign in of the run comes from one IP, and Better Auth only forgets
+    // them after 60 s without any (src/server/auth.ts): high enough for the
+    // whole suite and for --repeat-each.
+    env: { AUTH_SIGN_IN_MAX_ATTEMPTS: '1000' },
   },
 });

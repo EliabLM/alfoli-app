@@ -35,3 +35,19 @@ test('the treasurer signs out', async ({ page }) => {
 
   await expect(page).toHaveURL(/\/login$/);
 });
+
+test('after signing out the session is closed, even when the server takes a while', async ({ page }) => {
+  await signIn(page, TEST_CHURCH.treasurer.password);
+  await expect(page.getByRole('heading', { name: TEST_CHURCH.name })).toBeVisible();
+  // A slow server, as in a busy CI runner.
+  await page.route('**/api/auth/sign-out', async (route) => {
+    await new Promise((resolve) => setTimeout(resolve, 1_000));
+    await route.continue();
+  });
+
+  await signOut(page);
+  // What a spec does next: it must not cut the sign out short.
+  await page.goto('/');
+
+  await expect(page).toHaveURL(/\/login$/);
+});

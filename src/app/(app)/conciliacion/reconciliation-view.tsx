@@ -35,6 +35,7 @@ const capitalize = (text: string) => text.charAt(0).toUpperCase() + text.slice(1
  * The screen of the reconciliation. What it shows is its own state: after a
  * count it asks for it again with `load` instead of refreshing the route (as
  * the book does). Opening and closing do refresh it, and the state follows.
+ * It also asks when it appears: see the effect below.
  */
 export function ReconciliationView({
   initial,
@@ -57,6 +58,10 @@ export function ReconciliationView({
 }) {
   const [data, setData] = useState(initial);
   useEffect(() => setData(initial), [initial]);
+  // Coming back from another screen, Next may paint what this route rendered
+  // the last time and not ask the server (a preload of the menu keeps it, as
+  // the route has no loading state). Ask again, so no old figure stays.
+  useEffect(() => void load().then(setData), [load]);
   const reload = () => void load().then(setData);
   const [unsaved, setUnsaved] = useState(false);
   const { open, closed, people, skipped, canLoadOpening } = data;
