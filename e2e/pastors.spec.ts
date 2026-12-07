@@ -18,6 +18,9 @@ const WRITE_BUTTONS = /Registrar|Trasladar|Agregar|Crear|Editar|Anular|Borrar|De
 
 // One test: the invitation is used once, so the steps depend on each other.
 test('the treasurer invites a pastor, who creates a clave, signs in and only reads', async ({ page, context }, testInfo) => {
+  // A long journey in one test: on a loaded machine the whole of it does not fit
+  // in the default 30 s. Each expect keeps its own 5 s.
+  test.slow();
   // All runs share one database and the invitation is used up: a pastor of its
   // own for each project (laptop, celular), retry and --repeat-each run.
   const tag = `${testInfo.project.name.replace(/\W+/g, '')}${testInfo.retry}${testInfo.repeatEachIndex}${Date.now()}`;

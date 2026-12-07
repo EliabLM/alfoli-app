@@ -6,6 +6,9 @@ import { registerChurch, signInAndAccept } from './own-church';
 import { openRecord, pickFund, save } from './ledger-page';
 
 test('conteo: envelopes, loose cash, transfers and distribution go into the open reconciliation', async ({ page }, testInfo) => {
+  // A long journey in one test: on a loaded machine the whole of it does not fit
+  // in the default 30 s. Each expect keeps its own 5 s.
+  test.slow();
   const church = registerChurch('Conteo', 'Rosa Conteo', `${testInfo.project.name} ${testInfo.retry} ${Date.now()}`);
   await signInAndAccept(page, church);
   await addMember(page, 'Familia Ríos Prueba');
