@@ -63,7 +63,9 @@ Antes de trabajar, lee `GLOSSARY.md`, los ADR de `docs/adr/` y `docs/agents/` (i
 | Plata real | `RealMoney` |
 | Diferencia | `difference` |
 | Quincena | `Fortnight` |
+| Quincena saltada | `skippedFortnights` |
 | Acta | `Minutes` |
+| Movimiento de fecha anterior | `earlier` (marca del movimiento en el acta) |
 | Presentes | `attendees` |
 | Pendiente | `Pending` |
 | Conciliado | `Reconciled` |
