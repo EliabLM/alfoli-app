@@ -1,5 +1,5 @@
 import Link from 'next/link';
-import { ArrowDown, ArrowLeftRight, ArrowUp, Pencil } from 'lucide-react';
+import { ArrowDown, ArrowLeftRight, ArrowUp, Pencil, Undo2 } from 'lucide-react';
 import type { Channel, LedgerDay, LedgerRow } from '@/domain/ledger';
 import { formatPesos } from '@/domain/money';
 import { dayLabel } from '@/domain/time';
@@ -31,11 +31,21 @@ function sub(row: LedgerRow): string {
   return [row.ministryName, row.lineItemName, row.relatedParty ? 'Persona vinculada' : null].filter(Boolean).join(' · ');
 }
 
-const editable = (row: LedgerRow, canWrite: boolean) => canWrite && !row.reconciled;
+/** What the treasurer can do with the row: correct a pending one, reverse a reconciled one. */
+function rowAction(row: LedgerRow, canWrite: boolean) {
+  if (!canWrite) return null;
+  if (!row.reconciled) return { href: `/libro/${row.id}/editar`, label: `Editar ${row.concept}`, title: 'Editar', Icon: Pencil };
+  if (row.reversible) return { href: `/libro/${row.id}/anular`, label: `Anular ${row.concept}`, title: 'Anular', Icon: Undo2 };
+  return null;
+}
+
+/** A reconciled entry that was reversed stays in the book, marked. */
+const ReversedBadge = ({ row }: { row: LedgerRow }) => (row.reversed ? <Badge variant="negative">Anulado</Badge> : null);
+
 const status = (row: LedgerRow) => (row.reconciled ? 'Conciliado' : 'Pendiente');
 
 function Icon({ row }: { row: LedgerRow }) {
-  const Arrow = row.income !== null ? ArrowUp : row.expense !== null ? ArrowDown : ArrowLeftRight;
+  const Arrow = row.reversal ? Undo2 : row.income !== null ? ArrowUp : row.expense !== null ? ArrowDown : ArrowLeftRight;
   return (
     <span
       className={cn(
@@ -50,12 +60,11 @@ function Icon({ row }: { row: LedgerRow }) {
 
 /** The amount on a phone: + for an income, − for an expense, plain for a transfer. */
 function signed(row: LedgerRow): string {
-  if (row.income !== null) return `+${formatPesos(row.income)}`;
-  if (row.expense !== null) return formatPesos(-row.expense);
-  return formatPesos(row.amount);
+  if (row.net > 0n) return `+${formatPesos(row.net)}`;
+  return formatPesos(row.net < 0n ? row.net : row.amount);
 }
 
-/** Phone: the book by day, the most recent first; a pending entry opens to be edited. */
+/** Phone: the book by day, the most recent first; a pending entry opens to be edited, a reconciled one to be reversed. */
 export function EntriesByDay({ days, today, canWrite }: { days: LedgerDay[]; today: string; canWrite: boolean }) {
   return (
     <div className="flex flex-col gap-4 md:hidden">
@@ -67,12 +76,17 @@ export function EntriesByDay({ days, today, canWrite }: { days: LedgerDay[]; tod
           <Card asChild>
             <ul className="px-3.5">
               {day.rows.map((row) => {
+                const action = rowAction(row, canWrite);
                 const content = (
                   <>
                     <Icon row={row} />
                     <span className="flex min-w-0 flex-1 flex-col gap-0.5">
                       <span className="truncate text-[15px] font-semibold">{title(row)}</span>
                       <span className="truncate text-[13px] text-muted-foreground">{detail(row)}</span>
+                      {row.reversal && <span className="text-[13px] break-words text-muted-foreground">Motivo: {row.reversal.reason}</span>}
+                      <span className="self-start empty:hidden">
+                        <ReversedBadge row={row} />
+                      </span>
                       <span className="sr-only">{status(row)}</span>
                     </span>
                     <span className="flex shrink-0 flex-col items-end gap-0.5">
@@ -83,10 +97,10 @@ export function EntriesByDay({ days, today, canWrite }: { days: LedgerDay[]; tod
                 );
                 return (
                   <li key={row.id} className="border-t border-secondary first:border-t-0">
-                    {editable(row, canWrite) ? (
+                    {action ? (
                       <Link
-                        href={`/libro/${row.id}/editar`}
-                        aria-label={`Editar ${row.concept}`}
+                        href={action.href}
+                        aria-label={action.label}
                         className="flex items-center gap-3 py-3 outline-none focus-visible:ring-[3px] focus-visible:ring-ring/40"
                       >
                         {content}
@@ -130,46 +144,51 @@ export function EntriesTable({ rows, canWrite }: { rows: LedgerRow[]; canWrite: 
               </tr>
             </thead>
             <tbody>
-              {rows.map((row) => (
-                <tr key={row.id} className="border-b border-secondary last:border-b-0">
-                  <td className="px-3 py-3 whitespace-nowrap text-muted-foreground tabular-nums">{dayLabel(row.date)}</td>
-                  <td className="px-3 py-3">
-                    <span className="flex flex-col gap-0.5">
-                      <span className="font-semibold break-words">{title(row)}</span>
-                      {sub(row) && <span className="text-xs text-muted-foreground">{sub(row)}</span>}
-                      {row.transfer && <span className="text-xs text-muted-foreground tabular-nums">Traslado de {formatPesos(row.amount)}</span>}
-                    </span>
-                  </td>
-                  <td className="px-3 py-3">{row.transfer?.toFundName ? `${row.fundName} → ${row.transfer.toFundName}` : row.fundName}</td>
-                  <td className="px-3 py-3 whitespace-nowrap">
-                    {row.transfer?.toChannel
-                      ? `${CHANNEL_LABEL[row.channel]} → ${CHANNEL_LABEL[row.transfer.toChannel]}`
-                      : CHANNEL_LABEL[row.channel]}
-                  </td>
-                  <td className="px-3 py-3">
-                    <span className="flex items-center gap-1">
-                      <Badge variant={row.reconciled ? 'reconciled' : 'pending'}>{status(row)}</Badge>
-                      {editable(row, canWrite) && (
-                        <Link
-                          href={`/libro/${row.id}/editar`}
-                          aria-label={`Editar ${row.concept}`}
-                          title="Editar"
-                          className="inline-flex size-9 items-center justify-center rounded-lg text-primary outline-none hover:bg-accent focus-visible:ring-[3px] focus-visible:ring-ring/40"
-                        >
-                          <Pencil aria-hidden="true" className="size-4" />
-                        </Link>
-                      )}
-                    </span>
-                  </td>
-                  <td className="px-3 py-3 text-right font-bold whitespace-nowrap text-income tabular-nums">
-                    {row.income === null ? '' : formatPesos(row.income)}
-                  </td>
-                  <td className="px-3 py-3 text-right font-bold whitespace-nowrap tabular-nums">
-                    {row.expense === null ? '' : formatPesos(row.expense)}
-                  </td>
-                  <td className="px-3 py-3 text-right whitespace-nowrap tabular-nums">{formatPesos(row.balance)}</td>
-                </tr>
-              ))}
+              {rows.map((row) => {
+                const action = rowAction(row, canWrite);
+                return (
+                  <tr key={row.id} className="border-b border-secondary last:border-b-0">
+                    <td className="px-3 py-3 whitespace-nowrap text-muted-foreground tabular-nums">{dayLabel(row.date)}</td>
+                    <td className="px-3 py-3">
+                      <span className="flex flex-col gap-0.5">
+                        <span className="font-semibold break-words">{title(row)}</span>
+                        {sub(row) && <span className="text-xs text-muted-foreground">{sub(row)}</span>}
+                        {row.reversal && <span className="text-xs break-words text-muted-foreground">Motivo: {row.reversal.reason}</span>}
+                        {row.transfer && <span className="text-xs text-muted-foreground tabular-nums">Traslado de {formatPesos(row.amount)}</span>}
+                      </span>
+                    </td>
+                    <td className="px-3 py-3">{row.transfer?.toFundName ? `${row.fundName} → ${row.transfer.toFundName}` : row.fundName}</td>
+                    <td className="px-3 py-3 whitespace-nowrap">
+                      {row.transfer?.toChannel
+                        ? `${CHANNEL_LABEL[row.channel]} → ${CHANNEL_LABEL[row.transfer.toChannel]}`
+                        : CHANNEL_LABEL[row.channel]}
+                    </td>
+                    <td className="px-3 py-3">
+                      <span className="flex items-center gap-1">
+                        <Badge variant={row.reconciled ? 'reconciled' : 'pending'}>{status(row)}</Badge>
+                        <ReversedBadge row={row} />
+                        {action && (
+                          <Link
+                            href={action.href}
+                            aria-label={action.label}
+                            title={action.title}
+                            className="inline-flex size-9 items-center justify-center rounded-lg text-primary outline-none hover:bg-accent focus-visible:ring-[3px] focus-visible:ring-ring/40"
+                          >
+                            <action.Icon aria-hidden="true" className="size-4" />
+                          </Link>
+                        )}
+                      </span>
+                    </td>
+                    <td className="px-3 py-3 text-right font-bold whitespace-nowrap text-income tabular-nums">
+                      {row.income === null ? '' : formatPesos(row.income)}
+                    </td>
+                    <td className="px-3 py-3 text-right font-bold whitespace-nowrap tabular-nums">
+                      {row.expense === null ? '' : formatPesos(row.expense)}
+                    </td>
+                    <td className="px-3 py-3 text-right whitespace-nowrap tabular-nums">{formatPesos(row.balance)}</td>
+                  </tr>
+                );
+              })}
             </tbody>
           </table>
         </div>

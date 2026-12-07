@@ -23,6 +23,8 @@ export type AuditItem = {
   /** The thing still exists in the book, so «Ver en el libro» leads somewhere. */
   inLedger: boolean;
   changes: Change[];
+  /** Only on a reversal: amount and reason, as the phone shows it. */
+  reversal: Change[] | null;
   summary: string;
 };
 
@@ -57,6 +59,7 @@ export function toAuditItem(row: AuditRow, today: string): AuditItem {
     what: row.what,
     inLedger: row.entity === 'Entry' && row.action !== 'entry.deleted',
     changes: row.changes,
+    reversal: row.reversal,
     summary: summarizeChanges(row.changes),
   };
 }

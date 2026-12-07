@@ -10,6 +10,7 @@ import {
   recordExpense,
   recordFundTransfer,
   recordIncome,
+  reverseEntry,
 } from '@/server/treasury';
 import type { FormState } from '../form-state';
 import { runTreasuryAction } from '../run-treasury-action';
@@ -97,6 +98,10 @@ export async function editEntryAction(_state: FormState, form: FormData): Promis
 
 export async function deleteEntryAction(_state: FormState, form: FormData): Promise<FormState> {
   return run((userId) => deleteEntry(getDb(), userId, text(form, 'entryId')));
+}
+
+export async function reverseEntryAction(_state: FormState, form: FormData): Promise<FormState> {
+  return run((userId) => reverseEntry(getDb(), userId, text(form, 'entryId'), { reason: text(form, 'reason') }));
 }
 
 /** The book of the church, for the screen to load it again after a change. */
