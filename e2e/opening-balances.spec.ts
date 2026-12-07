@@ -72,4 +72,13 @@ test('saldos iniciales: se cargan por fondo y medio, se anota la diferencia y qu
   await expect(page.getByRole('link', { name: 'Anular Saldo inicial' }).filter({ visible: true })).toHaveCount(2);
   await expectNoSidewaysScroll(page);
   await page.screenshot({ path: testInfo.outputPath('libro.png'), fullPage: true });
+
+  // The log calls it by what it holds, not by a fortnight a real reconciliation will have (issue #74).
+  await goTo(page, 'Bitácora');
+  for (const sentence of ['abrió una conciliación', 'anotó la plata real', 'cerró una conciliación']) {
+    const lines = page.getByRole('main').getByRole('listitem').or(page.getByRole('row')).filter({ hasText: new RegExp(sentence, 'i') });
+    await expect(lines.filter({ visible: true }).first()).toContainText('Saldos iniciales');
+    await expect(lines.filter({ hasText: 'Quincena del' })).toHaveCount(0);
+  }
+  await page.screenshot({ path: testInfo.outputPath('bitacora-saldos.png'), fullPage: true });
 });
