@@ -18,8 +18,12 @@ export const CHANNELS: readonly Channel[] = ['CASH', 'TRANSFER'];
 /**
  * Income, expense and the two transfers (traslados). A transfer is one entry
  * that moves money inside the books: it never counts as income or expense.
+ * A reversal (anulación) is the inverse of one of them (stories 37 and 38).
  */
-export type EntryType = 'INCOME' | 'EXPENSE' | 'FUND_TRANSFER' | 'CHANNEL_TRANSFER';
+export type EntryType = 'INCOME' | 'EXPENSE' | 'FUND_TRANSFER' | 'CHANNEL_TRANSFER' | 'REVERSAL';
+
+/** What can be reversed: anything but a reversal. */
+export type ReversibleType = Exclude<EntryType, 'REVERSAL'>;
 
 export type Entry = {
   id: string;
@@ -51,6 +55,14 @@ export type Entry = {
   reconciliationId?: string | null;
   /** Set on the loose cash of a count: the reconciliation it was counted in (story 45). */
   looseCashOfId?: string | null;
+  /**
+   * The three only on a reversal: the entry it reverses, the type of that one
+   * (it says which way the money goes back) and why. The rest of the reversal
+   * copies the original, so each entry adds up on its own.
+   */
+  reversesId?: string | null;
+  reversedType?: ReversibleType | null;
+  reversalReason?: string | null;
 };
 
 export type NewEntry = Omit<Entry, 'id' | 'recordedAt'>;
@@ -368,6 +380,7 @@ export function planEdit(
 ): { ok: true; entry: NewEntry } | Rejection {
   const reconciled = reconciledRejection(entry);
   if (reconciled) return reconciled;
+  if (entry.type === 'REVERSAL') return { ok: false, errors: ['Una anulación no se edita: si hay un error, bórrela y anule de nuevo.'] };
   // What the entry already points to stays valid even if it was deactivated since: only a new choice must be active.
   const keep = <T extends { id: string; active: boolean }>(items: readonly T[], id: string | null): T[] =>
     items.map((item) => (item.id === id && id !== null ? { ...item, active: true } : item));
@@ -394,6 +407,50 @@ export function planDelete(entry: Entry): { ok: true } | Rejection {
   return reconciledRejection(entry) ?? { ok: true };
 }
 
+export const MAX_REASON_LENGTH = 500;
+
+/**
+ * The inverse movement of a reconciled one (stories 37 and 38): the same money
+ * going back, pointing to the original, with the reason. It is born pending
+ * and the next reconciliation takes it; the original is not touched. No fund
+ * or member has to be active: this undoes what is already in the book.
+ */
+export function planReversal(
+  entries: readonly Entry[],
+  original: Entry,
+  input: { reason: string; date: string },
+): { ok: true; entry: NewEntry } | Rejection {
+  const reject = (error: string): Rejection => ({ ok: false, errors: [error] });
+  if (original.type === 'REVERSAL') return reject('Una anulación no se anula: registre de nuevo el movimiento.');
+  if (!original.reconciliationId) return reject('El movimiento está pendiente: no se anula, se edita o se borra.');
+  if (entries.some((entry) => entry.reversesId === original.id)) return reject('El movimiento ya está anulado.');
+  const reason = input.reason.trim().replace(/\s+/g, ' ');
+  if (!reason) return reject('Escriba el motivo de la anulación.');
+  if (reason.length > MAX_REASON_LENGTH) return reject(`El motivo debe tener como máximo ${MAX_REASON_LENGTH} caracteres.`);
+
+  const { fundId, channel, toFundId, toChannel, memberId, ministryId, lineItemId, relatedParty, amount } = original;
+  return {
+    ok: true,
+    entry: {
+      type: 'REVERSAL',
+      date: input.date,
+      concept: `Anulación: ${original.concept}`.slice(0, MAX_CONCEPT_LENGTH),
+      amount,
+      fundId,
+      channel,
+      toFundId,
+      toChannel,
+      memberId,
+      ministryId,
+      lineItemId,
+      relatedParty,
+      reversesId: original.id,
+      reversedType: original.type,
+      reversalReason: reason,
+    },
+  };
+}
+
 /** One line of the ledger, as the paper book: Fecha | Concepto | Ingreso | Gasto | Saldo. */
 export type LedgerRow = {
   id: string;
@@ -409,9 +466,11 @@ export type LedgerRow = {
   amount: Cents;
   /** Where a transfer sends the money (the row's fund and channel are its origin); null for the rest. */
   transfer: { toFundName: string | null; toChannel: Channel | null } | null;
-  /** A transfer is neither income nor expense. */
+  /** A transfer is neither income nor expense. The reversal of an income is money going out, and the other way round. */
   income: Cents | null;
   expense: Cents | null;
+  /** What the row adds to the whole book, with its sign: zero for a transfer. */
+  net: Cents;
   /** The member of a tithe. The name is read from the catalog, so it is never copied into the entry. */
   memberId: string | null;
   memberName: string | null;
@@ -419,6 +478,12 @@ export type LedgerRow = {
   balance: Cents;
   /** Taken by a closed reconciliation: it is not edited or deleted any more. */
   reconciled: boolean;
+  /** Set on a reversal: why it was made. */
+  reversal: { reason: string } | null;
+  /** A reversal points to this one. It stays in the book. */
+  reversed: boolean;
+  /** Reconciled, not a reversal and not reversed yet. */
+  reversible: boolean;
 };
 
 export type Ledger = {
@@ -434,10 +499,18 @@ export type Ledger = {
 /** A change in the balance of one fund and one channel. */
 type Effect = { fundId: string; channel: Channel; amount: Cents };
 
+/** The type that says which way the money of an entry goes, and its sign: a reversal is its original backwards. */
+function direction(entry: Pick<Entry, 'type' | 'reversedType' | 'amount'>): { type: ReversibleType; amount: Cents } {
+  if (entry.type !== 'REVERSAL') return { type: entry.type, amount: entry.amount };
+  // The database keeps every reversal with its original, so the type is there.
+  return { type: entry.reversedType!, amount: -entry.amount };
+}
+
 /** What an entry adds to the funds and the channels; a transfer takes from one place and gives to another. */
 function effects(entry: Entry): Effect[] {
-  const { fundId, channel, amount } = entry;
-  switch (entry.type) {
+  const { fundId, channel } = entry;
+  const { type, amount } = direction(entry);
+  switch (type) {
     case 'INCOME':
       return [{ fundId, channel, amount }];
     case 'EXPENSE':
@@ -478,12 +551,13 @@ export function channelBalances(entries: readonly Entry[]): Map<Channel, Cents> 
 }
 
 /** What an entry adds to the whole book: nothing for a transfer. */
-function bookAmount(entry: Entry): Cents {
-  switch (entry.type) {
+export function bookAmount(entry: Pick<Entry, 'type' | 'reversedType' | 'amount'>): Cents {
+  const { type, amount } = direction(entry);
+  switch (type) {
     case 'INCOME':
-      return entry.amount;
+      return amount;
     case 'EXPENSE':
-      return -entry.amount;
+      return -amount;
     default:
       return 0n;
   }
@@ -513,6 +587,8 @@ export function ledger(
   const lineItemName = new Map((names.lineItems ?? []).map((item) => [item.id, item.name]));
   const memberName = new Map((names.members ?? []).map((member) => [member.id, member.name]));
 
+  const reversed = new Set(entries.map((entry) => entry.reversesId).filter(Boolean));
+
   let total = 0n;
   const rows = [...entries].sort(byRealDate).map((entry): LedgerRow => {
     const amount = bookAmount(entry);
@@ -520,27 +596,40 @@ export function ledger(
     for (const effect of effects(entry)) {
       fundBalance.set(effect.fundId, (fundBalance.get(effect.fundId) ?? 0n) + effect.amount);
     }
-    const isTransfer = entry.type === 'FUND_TRANSFER' || entry.type === 'CHANNEL_TRANSFER';
+    const { type } = direction(entry);
+    const isTransfer = type === 'FUND_TRANSFER' || type === 'CHANNEL_TRANSFER';
+    const isReversal = entry.type === 'REVERSAL';
+    // A reversed transfer goes back: its row reads from the destination to the origin.
+    const back = isReversal && isTransfer;
+    const fundId = (back && entry.toFundId) || entry.fundId;
+    const toFundId = back && entry.toFundId ? entry.fundId : entry.toFundId;
+    const channel = (back && entry.toChannel) || entry.channel;
+    const toChannel = back && entry.toChannel ? entry.channel : entry.toChannel;
+    const reconciled = Boolean(entry.reconciliationId);
     return {
       id: entry.id,
       type: entry.type,
       amount: entry.amount,
       date: entry.date,
       concept: entry.concept,
-      fundName: fundName.get(entry.fundId) ?? '',
-      channel: entry.channel,
+      fundName: fundName.get(fundId) ?? '',
+      channel,
       ministryName: (entry.ministryId && ministryName.get(entry.ministryId)) || null,
       lineItemName: (entry.lineItemId && lineItemName.get(entry.lineItemId)) || null,
       relatedParty: entry.relatedParty,
       transfer: isTransfer
-        ? { toFundName: (entry.toFundId && fundName.get(entry.toFundId)) || null, toChannel: entry.toChannel }
+        ? { toFundName: (toFundId && fundName.get(toFundId)) || null, toChannel }
         : null,
-      income: entry.type === 'INCOME' ? amount : null,
-      expense: entry.type === 'EXPENSE' ? -amount : null,
+      income: amount > 0n ? amount : null,
+      expense: amount < 0n ? -amount : null,
+      net: amount,
       memberId: entry.memberId,
       memberName: (entry.memberId && memberName.get(entry.memberId)) || null,
       balance: total,
-      reconciled: Boolean(entry.reconciliationId),
+      reconciled,
+      reversal: isReversal ? { reason: entry.reversalReason ?? '' } : null,
+      reversed: reversed.has(entry.id),
+      reversible: reconciled && !isReversal && !reversed.has(entry.id),
     };
   });
 
@@ -556,7 +645,7 @@ export function ledger(
     byFund,
     byChannel: CHANNELS.map((channel) => ({ channel, balance: channelBalance.get(channel) ?? 0n })),
     total,
-    relatedParty: { rows: relatedRows, total: relatedRows.reduce((sum, row) => sum + (row.expense ?? 0n), 0n) },
+    relatedParty: { rows: relatedRows, total: relatedRows.reduce((sum, row) => sum - row.net, 0n) },
   };
 }
 
