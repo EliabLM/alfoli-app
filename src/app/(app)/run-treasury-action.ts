@@ -10,10 +10,14 @@ function warningsOf(result: unknown): string[] {
   return warnings.map((warning) => String((warning as { message?: unknown }).message ?? '')).filter(Boolean);
 }
 
-/** Runs a treasury operation for a form and refreshes the page; a rejection becomes the form's error. */
+/**
+ * Runs a treasury operation for a form and refreshes the page; a rejection becomes the form's error.
+ * A page with its own loading state refreshes itself (`revalidate: false`): see miembros/members-view.tsx.
+ */
 export async function runTreasuryAction(
   path: string,
   operation: (userId: string) => Promise<unknown>,
+  options?: { revalidate?: boolean },
 ): Promise<FormState> {
   // A server action is not covered by the (app) layout: it checks the session
   // and the privacy notice itself (spec #1, story 6).
@@ -25,6 +29,6 @@ export async function runTreasuryAction(
     if (error instanceof TreasuryError) return { error: error.errors.join(' '), done: 0 };
     throw error;
   }
-  revalidatePath(path);
+  if (options?.revalidate !== false) revalidatePath(path);
   return { error: null, done: Date.now(), warnings: warningsOf(result) };
 }

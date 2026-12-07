@@ -47,7 +47,7 @@ const sameKey = (name: string) => fold(cleanName(name));
  * The member that already has this name (ignoring capitals, accents and extra
  * spaces), deactivated or not. `exceptId` leaves out the member being edited.
  */
-export function findSameName(members: readonly Member[], name: string, exceptId?: string): Member | null {
+export function findSameName<T extends Member>(members: readonly T[], name: string, exceptId?: string): T | null {
   const key = sameKey(name);
   if (!key) return null;
   return members.find((member) => member.id !== exceptId && sameKey(member.name) === key) ?? null;

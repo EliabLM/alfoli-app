@@ -37,7 +37,7 @@ test('the treasurer creates, searches while typing, edits and deactivates a memb
 
   await addMember(page, family, 'Familia');
   await addMember(page, person, 'Persona');
-  await expect(rowOf(page, family).getByText('Familia', { exact: true })).toBeVisible();
+  await expect(rowOf(page, family)).toContainText('Familia');
 
   // The list narrows with each letter, whatever the capitals and accents.
   const search = page.getByLabel('Buscar miembro');
@@ -58,7 +58,7 @@ test('the treasurer creates, searches while typing, edits and deactivates a memb
   await dialog.getByRole('radio', { name: 'Familia' }).check({ force: true });
   await dialog.getByRole('button', { name: 'Guardar cambios' }).click();
   await expect(page.getByRole('status')).toHaveText(/Cambios guardados/);
-  await expect(rowOf(page, `${person} Mora`).getByText('Familia', { exact: true })).toBeVisible();
+  await expect(rowOf(page, `${person} Mora`)).toContainText('Familia');
 
   // Deactivate asks first; the member leaves Activos and shows in Desactivados.
   await rowOf(page, `${person} Mora`).getByRole('button', { name: 'Editar' }).click();
@@ -115,7 +115,7 @@ test('a repeated name is rejected, and a deactivated one is offered to be activa
   await dialog.getByRole('button', { name: 'Agregar miembro' }).click();
   await expect(dialog.getByRole('alert')).toHaveText('Ya hay un miembro con ese nombre.');
   await expect(dialog.getByRole('button', { name: 'Volver a activarlo' })).toHaveCount(0);
-  await dialog.getByRole('button', { name: 'Cancelar' }).click();
+  await dialog.getByRole('button', { name: 'Cerrar sin guardar' }).click();
   await expect(rowOf(page, name)).toHaveCount(1);
 
   // Renaming one member to another's name is rejected too.
@@ -124,7 +124,7 @@ test('a repeated name is rejected, and a deactivated one is offered to be activa
   await dialog.getByLabel('Nombre como va en el libro').fill(name);
   await dialog.getByRole('button', { name: 'Guardar cambios' }).click();
   await expect(dialog.getByRole('alert')).toHaveText('Ya hay un miembro con ese nombre.');
-  await dialog.getByRole('button', { name: 'Cancelar' }).click();
+  await dialog.getByRole('button', { name: 'Cerrar sin guardar' }).click();
 
   // Deactivate it: now the screen offers to activate it instead of creating another.
   await rowOf(page, name).getByRole('button', { name: 'Editar' }).click();

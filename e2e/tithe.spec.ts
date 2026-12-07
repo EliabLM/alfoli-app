@@ -81,7 +81,7 @@ test('the member field of a tithe does not offer a deactivated member and says w
   const member = `Baja${tag} Mora`;
   await signIn(page);
   await addMember(page, member);
-  await page.getByRole('listitem').filter({ hasText: member }).getByRole('button', { name: 'Editar' }).click();
+  await page.getByRole('listitem').or(page.getByRole('row')).filter({ hasText: member }).getByRole('button', { name: 'Editar' }).click();
   await page.getByRole('button', { name: 'Desactivar miembro' }).click();
   await page.getByRole('alertdialog', { name: 'Desactivar miembro' }).getByRole('button', { name: 'Desactivar' }).click();
   await expect(page.getByRole('status')).toHaveText(/Miembro desactivado/);
