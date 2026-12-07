@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react';
 import Link from 'next/link';
 import { ArrowDown, ArrowLeftRight, ArrowUp, Pencil, Undo2, Wallet } from 'lucide-react';
 import type { Channel, LedgerDay, LedgerRow } from '@/domain/ledger';
@@ -133,15 +134,19 @@ export function EntriesByDay({ days, today, canWrite }: { days: LedgerDay[]; tod
   );
 }
 
-/** Desktop: the book as a table, the most recent first, with each entry's state. */
-export function EntriesTable({ rows, canWrite }: { rows: LedgerRow[]; canWrite: boolean }) {
+/** What the list says when the filters leave nothing of the book. */
+export const NO_MATCH = 'Ningún movimiento coincide con los filtros.';
+
+/** Desktop: the book as a table, the most recent first, with each entry's state and the filters on top. */
+export function EntriesTable({ rows, canWrite, filters }: { rows: LedgerRow[]; canWrite: boolean; filters: ReactNode }) {
   return (
     <Card asChild>
       <section aria-labelledby="ledger-title" className="hidden flex-col md:flex">
-        <div className="flex items-center gap-2 border-b border-border px-4 py-3">
-          <h2 id="ledger-title" className="text-lg font-semibold">
+        <div className="flex flex-wrap items-center gap-2 border-b border-border px-4 py-3">
+          <h2 id="ledger-title" className="mr-3 text-lg font-semibold">
             Movimientos
           </h2>
+          {filters}
         </div>
         <div className="overflow-x-auto">
           <table className="w-full min-w-[860px] border-collapse text-sm">
@@ -207,6 +212,7 @@ export function EntriesTable({ rows, canWrite }: { rows: LedgerRow[]; canWrite: 
             </tbody>
           </table>
         </div>
+        {rows.length === 0 && <p className="px-4 py-8 text-center text-[15px] text-muted-foreground">{NO_MATCH}</p>}
       </section>
     </Card>
   );

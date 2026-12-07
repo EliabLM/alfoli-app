@@ -30,7 +30,12 @@ export function SheetContent({ className, children, ...props }: React.ComponentP
   );
 }
 
-export function SheetHeader({ className, children, ...props }: React.ComponentProps<'header'>) {
+export function SheetHeader({
+  className,
+  children,
+  closeLabel = 'Cerrar sin guardar',
+  ...props
+}: React.ComponentProps<'header'> & { closeLabel?: string }) {
   return (
     <header
       data-slot="sheet-header"
@@ -38,7 +43,7 @@ export function SheetHeader({ className, children, ...props }: React.ComponentPr
       {...props}
     >
       <DialogPrimitive.Close
-        aria-label="Cerrar sin guardar"
+        aria-label={closeLabel}
         className="inline-flex size-11 shrink-0 items-center justify-center rounded-lg outline-none hover:bg-secondary focus-visible:ring-[3px] focus-visible:ring-ring/40"
       >
         <X aria-hidden="true" className="size-[22px]" />
