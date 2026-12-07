@@ -217,6 +217,11 @@ model Reconciliation {
   openedAt    DateTime                 @default(now()) @map("opened_at") @db.Timestamptz(3)
   closedBy    String?                  @map("closed_by")
   closedAt    DateTime?                @map("closed_at") @db.Timestamptz(3)
+  /// Plata real by channel, and the note that explains its difference with the book. Null until noted.
+  realCash     Decimal? @map("real_cash") @db.Decimal(14, 2)
+  cashNote     String?  @map("cash_note")
+  realTransfer Decimal? @map("real_transfer") @db.Decimal(14, 2)
+  transferNote String?  @map("transfer_note")
   church      Church                   @relation(fields: [churchId], references: [id], onDelete: Restrict, onUpdate: Restrict)
   opener      User                     @relation("ReconciliationOpener", fields: [openedBy], references: [id], onDelete: Restrict, onUpdate: Restrict)
   closer      User?                    @relation("ReconciliationCloser", fields: [closedBy], references: [id], onDelete: Restrict, onUpdate: Restrict)

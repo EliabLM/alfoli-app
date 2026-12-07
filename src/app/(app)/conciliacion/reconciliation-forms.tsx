@@ -1,8 +1,11 @@
 'use client';
 
 import { useActionState, useEffect, useState } from 'react';
+import { differenceLabel, type ChannelDifference } from '@/domain/reconciliation';
 import { INITIAL_FORM_STATE } from '../form-state';
 import { closeReconciliationAction, openReconciliationAction } from './actions';
+import { CHANNEL_LABEL } from './real-money-section';
+import { Alert } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
 import { FormError } from '@/components/ui/form-error';
@@ -34,10 +37,12 @@ export function CloseReconciliationForm({
   reconciliationId,
   people,
   pendingCount,
+  differences,
 }: {
   reconciliationId: string;
   people: Person[];
   pendingCount: number;
+  differences: ChannelDifference[];
 }) {
   const [state, action, pending] = useActionState(closeReconciliationAction, INITIAL_FORM_STATE);
   // Controlled, so a rejected close keeps what was marked.
@@ -46,6 +51,9 @@ export function CloseReconciliationForm({
   useEffect(() => {
     if (state.done) setAsking(false);
   }, [state.done]);
+
+  // What does not square or was not noted is said before closing; it never blocks.
+  const unsquared = differences.filter((line) => line.difference !== 0n);
 
   const toggle = (userId: string, checked: boolean) =>
     setPresent((current) => (checked ? [...current, userId] : current.filter((id) => id !== userId)));
@@ -86,6 +94,18 @@ export function CloseReconciliationForm({
               {pendingCount === 1 ? 'El movimiento pendiente queda conciliado' : `Los ${pendingCount} movimientos pendientes quedan conciliados`}: ya no
               se editan ni se borran, solo se anulan. Una conciliación cerrada no se reabre.
             </p>
+            {unsquared.length > 0 && (
+              <Alert variant="warning">
+                <ul>
+                  {unsquared.map((line) => (
+                    <li key={line.channel}>
+                      {CHANNEL_LABEL[line.channel]}: {differenceLabel(line.difference).toLowerCase()}
+                    </li>
+                  ))}
+                </ul>
+                <p className="mt-1">Se puede cerrar así.</p>
+              </Alert>
+            )}
             <FormError error={state.error} />
             <div className="flex flex-wrap justify-end gap-2">
               <Button variant="outline" size="lg" type="button" onClick={() => setAsking(false)}>

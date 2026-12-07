@@ -78,3 +78,18 @@ describe('the database Decimal(14,2) as text', () => {
     expect(decimalFromCents(5n)).toBe('0.05');
   });
 });
+
+describe('real money can be zero', () => {
+  it('parses zero only when asked', () => {
+    expect(parsePesos('0', { allowZero: true })).toEqual({ ok: true, cents: 0n });
+    expect(parsePesos('0')).toEqual({ ok: false, errors: ['El monto debe ser mayor que cero.'] });
+  });
+
+  it('keeps a typed zero only when asked', () => {
+    expect(groupPesos('0', { allowZero: true })).toBe('0');
+    expect(groupPesos('00', { allowZero: true })).toBe('0');
+    expect(groupPesos('05000', { allowZero: true })).toBe('5.000');
+    expect(groupPesos('', { allowZero: true })).toBe('');
+    expect(groupPesos('0')).toBe('');
+  });
+});

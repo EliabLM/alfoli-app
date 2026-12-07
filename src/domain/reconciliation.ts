@@ -1,13 +1,14 @@
 /**
  * The reconciliation (Conciliación) of a church (spec #1, stories 36, 41, 42,
- * 53, 54 and 57; ADR 0002). Pure: no database or framework. The cut is the
+ * 47 to 49, 53, 54 and 57; ADR 0002). Pure: no database or framework. The cut is the
  * meeting, not a date: closing takes every pending entry, whatever its date,
  * and the reconciliation is named after the last 15th or end of month already
  * passed on the day of the meeting. A closed one is never reopened.
  */
 
 import type { Rejection } from './funds';
-import type { Entry } from './ledger';
+import { channelBalances, CHANNELS, type Channel, type Entry } from './ledger';
+import { formatPesos, parsePesos, type Cents } from './money';
 import { localDate } from './time';
 
 export type ReconciliationStatus = 'OPEN' | 'CLOSED';
@@ -110,4 +111,87 @@ export function planClose(
   }
 
   return { ok: true, entryIds: pendingEntries(entries).map((entry) => entry.id), attendeeIds: attendees };
+}
+
+/** The real money (plata real) of one channel, as counted at the meeting, and why it differs from the book. */
+export type RealMoney = { amount: Cents; note: string | null };
+
+/** What has been noted in a reconciliation; a channel not noted yet is null. */
+export type NotedMoney = Record<Channel, RealMoney | null>;
+
+export type ChannelDifference = {
+  channel: Channel;
+  /** What the book says there is in the channel. */
+  expected: Cents;
+  real: Cents | null;
+  /** Real money minus book: negative is missing, positive is extra. Null while nothing is noted. */
+  difference: Cents | null;
+  note: string | null;
+};
+
+/**
+ * Compares, channel by channel, the book with the real money (stories 47 and
+ * 48). The book counts every entry given: reconciled ones and pending ones, as
+ * that money is already where the pastors or the account hold it.
+ */
+export function channelDifferences(entries: readonly Entry[], noted: NotedMoney): ChannelDifference[] {
+  const book = channelBalances(entries);
+  return CHANNELS.map((channel) => {
+    const expected = book.get(channel) ?? 0n;
+    const money = noted[channel];
+    return {
+      channel,
+      expected,
+      real: money?.amount ?? null,
+      difference: money ? money.amount - expected : null,
+      note: money?.note ?? null,
+    };
+  });
+}
+
+/** A difference in words: whether money is missing, is extra or squares. */
+export function differenceLabel(difference: Cents | null): string {
+  if (difference === null) return 'Sin anotar';
+  if (difference === 0n) return 'Cuadra';
+  return difference < 0n ? `Falta ${formatPesos(-difference)}` : `Sobra ${formatPesos(difference)}`;
+}
+
+/**
+ * The book as it stood when a closed reconciliation closed: the entries taken
+ * by it and by the ones closed before. Each closing takes everything pending
+ * and what it takes never changes, so the balance of then is added up again
+ * instead of stored.
+ */
+export function entriesAtClosing(
+  entries: readonly Entry[],
+  closed: readonly { id: string; closedAt: Date | null }[],
+  reconciliationId: string,
+): Entry[] {
+  const closedAt = new Map(closed.map(({ id, closedAt }) => [id, closedAt?.getTime() ?? Infinity]));
+  const until = closedAt.get(reconciliationId) ?? -Infinity;
+  return entries.filter((entry) => (closedAt.get(entry.reconciliationId ?? '') ?? Infinity) <= until);
+}
+
+export const MAX_NOTE_LENGTH = 500;
+
+/**
+ * The real money of one channel of the open reconciliation, with the note that
+ * explains its difference (story 49). The note is optional: a difference never
+ * keeps the reconciliation from closing.
+ */
+export function planRealMoney(
+  reconciliation: Pick<Reconciliation, 'status'> | null,
+  input: { channel: string; amount: string; note: string },
+): { ok: true; channel: Channel; realMoney: RealMoney } | Rejection {
+  const rejection = openRejection(reconciliation);
+  if (rejection) return rejection;
+
+  const channel = CHANNELS.find((candidate) => candidate === input.channel);
+  if (!channel) return reject('Elija el medio: efectivo o transferencia.');
+  const amount = parsePesos(input.amount, { allowZero: true });
+  if (!amount.ok) return amount;
+  const note = input.note.trim().replace(/\s+/g, ' ');
+  if (note.length > MAX_NOTE_LENGTH) return reject(`La nota debe tener como máximo ${MAX_NOTE_LENGTH} caracteres.`);
+
+  return { ok: true, channel, realMoney: { amount: amount.cents, note: note || null } };
 }

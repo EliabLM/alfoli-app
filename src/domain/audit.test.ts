@@ -31,7 +31,7 @@ describe('describeAction', () => {
       'lineItem.created', 'lineItem.renamed', 'lineItem.activated', 'lineItem.deactivated', 'lineItem.deleted',
       'member.created', 'member.updated', 'member.activated', 'member.deactivated',
       'invitation.created', 'invitation.resent', 'invitation.accepted',
-      'reconciliation.opened', 'reconciliation.closed',
+      'reconciliation.opened', 'reconciliation.closed', 'reconciliation.realMoneyNoted',
     ];
     for (const action of written) {
       const label = describeAction({ action });
@@ -135,5 +135,21 @@ describe('summarizeChanges', () => {
   it('says what a deleted thing was, and has a line for an entry with nothing to show', () => {
     expect(summarizeChanges([{ field: 'Nombre', before: 'Protemplo', after: null }])).toBe('Se borró: Protemplo');
     expect(summarizeChanges([])).toBe('Sin datos que mostrar');
+  });
+});
+
+describe('the real money of a reconciliation', () => {
+  it('reads as noting the real money, with pesos and the note, zero included', () => {
+    expect(describeAction({ action: 'reconciliation.realMoneyNoted' })).toMatchObject({
+      sentence: 'anotó la plata real',
+      title: 'Plata real anotada',
+    });
+    expect(describeChanges({ realCash: '5000.00', cashNote: null }, { realCash: '0.00', cashNote: 'Se consignó todo' }, {})).toEqual([
+      { field: 'Efectivo real', before: '$5.000', after: '$0' },
+      { field: 'Nota del efectivo', before: null, after: 'Se consignó todo' },
+    ]);
+    expect(describeChanges(null, { realTransfer: '200000.00', transferNote: null }, {})).toEqual([
+      { field: 'Plata real en transferencia', before: null, after: '$200.000' },
+    ]);
   });
 });

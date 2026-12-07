@@ -18,7 +18,7 @@ import { recordEnvelopeAction, saveLooseCashAction } from './actions';
 // distribution. The Design has no screen for it: it uses its amount field and
 // its member search, in one column so it reads the same on a phone.
 
-function Block({ title, hint, children }: { title: string; hint: string; children: ReactNode }) {
+export function Block({ title, hint, children }: { title: string; hint: string; children: ReactNode }) {
   const id = useId();
   return (
     <section aria-labelledby={id} className="space-y-3 border-t border-border pt-4">

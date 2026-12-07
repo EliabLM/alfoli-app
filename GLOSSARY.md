@@ -76,6 +76,14 @@ _Avoid_: ofrenda, comprobante
 El efectivo que llegó sin sobre. En el conteo se anota como un solo monto de ofrenda en efectivo por conciliación; si se vuelve a contar, se corrige ese mismo monto.
 _Avoid_: caja menor, sobrante
 
+**Plata real**:
+La plata que de verdad hay en cada medio el día de la reunión: el efectivo que tienen los pastores y el saldo del Nequi. Se anota en la conciliación, un monto por medio, y puede ser cero.
+_Avoid_: saldo real, arqueo, conteo
+
+**Diferencia**:
+Plata real menos lo que dice el libro, por medio. Si es negativa, falta; si es positiva, sobra. Puede llevar una nota que la explique y nunca impide cerrar la conciliación.
+_Avoid_: descuadre, ajuste, faltante (como nombre del campo)
+
 **Conciliación**:
 La reunión con los pastores que cierra una quincena. Se lleva todos los movimientos pendientes hasta ese momento, sin importar su fecha; contiene el conteo, compara el saldo del libro con la plata real (efectivo de los pastores y saldo del Nequi), deja constancia de las diferencias en su acta y hace el traslado del diezmo de diezmos. Una vez cerrada, sus movimientos no se editan; solo se anulan.
 _Avoid_: cierre, arqueo, auditoría

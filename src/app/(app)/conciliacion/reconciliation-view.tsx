@@ -9,6 +9,7 @@ import type { Reconciliations } from '@/server/treasury';
 import type { FundOption } from '../libro/entry-form';
 import { RecordEntryProvider } from '../libro/record-entry';
 import { CountSection } from './count-section';
+import { CHANNEL_LABEL, DifferenceBadge, RealMoneySection } from './real-money-section';
 import { CloseReconciliationForm, OpenReconciliationForm } from './reconciliation-forms';
 
 type Option = { id: string; name: string };
@@ -78,6 +79,14 @@ export function ReconciliationView({
               onSaved={reload}
             />
 
+            <RealMoneySection
+              key={open.id}
+              reconciliationId={open.id}
+              differences={open.differences}
+              canWrite={canWrite}
+              onSaved={reload}
+            />
+
             <div className="border-t border-border pt-4">
               <h3 className="text-base font-semibold">
                 {open.pending.length === 1 ? '1 movimiento pendiente' : `${open.pending.length} movimientos pendientes`}
@@ -114,7 +123,12 @@ export function ReconciliationView({
             </div>
 
             {canWrite ? (
-              <CloseReconciliationForm reconciliationId={open.id} people={people} pendingCount={open.pending.length} />
+              <CloseReconciliationForm
+                reconciliationId={open.id}
+                people={people}
+                pendingCount={open.pending.length}
+                differences={open.differences}
+              />
             ) : (
               <p className="text-sm text-muted-foreground">El tesorero la cierra al terminar la reunión.</p>
             )}
@@ -156,6 +170,24 @@ export function ReconciliationView({
                   <p className="text-sm break-words">
                     <span className="font-medium">Presentes:</span> {reconciliation.attendees.map((person) => person.name).join(', ')}
                   </p>
+                  <dl className="space-y-1 pt-1 text-sm">
+                    {reconciliation.differences.map((line) => (
+                      <div key={line.channel}>
+                        <div className="flex items-center justify-between gap-3">
+                          <dt>
+                            {CHANNEL_LABEL[line.channel]}
+                            {line.real !== null && (
+                              <span className="ml-2 text-muted-foreground tabular-nums">{formatPesos(line.real)}</span>
+                            )}
+                          </dt>
+                          <dd>
+                            <DifferenceBadge difference={line.difference} />
+                          </dd>
+                        </div>
+                        {line.note && <dd className="break-words text-muted-foreground">{line.note}</dd>}
+                      </div>
+                    ))}
+                  </dl>
                 </li>
               ))}
             </ul>

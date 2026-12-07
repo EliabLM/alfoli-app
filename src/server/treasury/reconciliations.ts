@@ -1,14 +1,21 @@
 import { randomUUID } from 'node:crypto';
 import { countSheet, type CountSheet } from '@/domain/count';
 import {
+  channelDifferences,
+  entriesAtClosing,
   pendingEntries,
   planClose,
   planOpen,
+  planRealMoney,
+  type ChannelDifference,
   type ChurchPerson,
+  type NotedMoney,
+  type RealMoney,
   type Reconciliation,
 } from '@/domain/reconciliation';
 import { Prisma } from '@/generated/prisma/client';
-import type { Entry } from '@/domain/ledger';
+import type { Channel, Entry } from '@/domain/ledger';
+import { centsFromDecimal, decimalFromCents } from '@/domain/money';
 import type { Db } from '../db';
 import type { Tx } from '../tenancy';
 import { asTreasurer, inChurchOf, orThrow, TreasuryError } from './context';
@@ -29,6 +36,32 @@ const RECONCILIATION_FIELDS = {
   closedAt: true,
 } as const;
 
+/** The columns of the real money of each channel; their names are also those of the audit snapshot. */
+const REAL_MONEY_COLUMNS = {
+  CASH: { amount: 'realCash', note: 'cashNote' },
+  TRANSFER: { amount: 'realTransfer', note: 'transferNote' },
+} as const;
+
+const REAL_MONEY_FIELDS = { realCash: true, cashNote: true, realTransfer: true, transferNote: true } as const;
+
+type RealMoneyRow = {
+  realCash: Prisma.Decimal | null;
+  cashNote: string | null;
+  realTransfer: Prisma.Decimal | null;
+  transferNote: string | null;
+};
+
+function toRealMoney(row: RealMoneyRow, channel: Channel): RealMoney | null {
+  const columns = REAL_MONEY_COLUMNS[channel];
+  const amount = row[columns.amount];
+  return amount ? { amount: centsFromDecimal(amount.toFixed(2)), note: row[columns.note] } : null;
+}
+
+const notedMoney = (row: RealMoneyRow): NotedMoney => ({
+  CASH: toRealMoney(row, 'CASH'),
+  TRANSFER: toRealMoney(row, 'TRANSFER'),
+});
+
 type ReconciliationRow = {
   id: string;
   status: Reconciliation['status'];
@@ -43,7 +76,8 @@ const dateOnly = (date: Date) => date.toISOString().slice(0, 10);
 const dateColumn = (date: string) => new Date(`${date}T00:00:00Z`);
 
 function toReconciliation(row: ReconciliationRow): Reconciliation {
-  return { ...row, fortnight: dateOnly(row.fortnight), meetingDate: dateOnly(row.meetingDate) };
+  const { id, status, openedAt, closedAt, fortnight, meetingDate } = row;
+  return { id, status, openedAt, closedAt, fortnight: dateOnly(fortnight), meetingDate: dateOnly(meetingDate) };
 }
 
 const byName = (a: ChurchPerson, b: ChurchPerson) => a.name.localeCompare(b.name, 'es');
@@ -68,11 +102,16 @@ export async function lockReconciliation(tx: Tx, reconciliationId: string): Prom
   return row ? toReconciliation(row) : null;
 }
 
-export type ClosedReconciliation = Reconciliation & { attendees: ChurchPerson[]; entryCount: number };
+export type ClosedReconciliation = Reconciliation & {
+  attendees: ChurchPerson[];
+  entryCount: number;
+  /** Each channel against the book as it was at the closing (story 48). */
+  differences: ChannelDifference[];
+};
 
 export type Reconciliations = {
-  /** The one being held, if any, with the pending entries it will take when it closes and its count. */
-  open: (Reconciliation & { pending: Entry[]; count: CountSheet }) | null;
+  /** The one being held, if any, with the pending entries it will take when it closes, its count and its differences. */
+  open: (Reconciliation & { pending: Entry[]; count: CountSheet; differences: ChannelDifference[] }) | null;
   /** The closed ones, the most recent first (story 57). */
   closed: ClosedReconciliation[];
   /** Who can be marked present. */
@@ -86,29 +125,35 @@ export function getReconciliations(db: Db, userId: string): Promise<Reconciliati
     const rows = await tx.reconciliation.findMany({
       select: {
         ...RECONCILIATION_FIELDS,
+        ...REAL_MONEY_FIELDS,
         attendees: { select: { userId: true } },
         _count: { select: { entries: true } },
       },
       orderBy: [{ closedAt: 'desc' }, { openedAt: 'desc' }],
     });
+    const entries = await loadEntries(tx);
     const openRow = rows.find((row) => row.status === 'OPEN');
-    const open = openRow ? await withCount(tx, toReconciliation(openRow)) : null;
-    const closed = rows
-      .filter((row) => row.status === 'CLOSED')
-      .map((row) => {
+    const open = openRow
+      ? {
+          ...(await withCount(tx, toReconciliation(openRow), entries)),
+          differences: channelDifferences(entries, notedMoney(openRow)),
+        }
+      : null;
+    const closedRows = rows.filter((row) => row.status === 'CLOSED');
+    const closed = closedRows.map((row) => {
         const attendeeIds = new Set(row.attendees.map((attendee) => attendee.userId));
         return {
           ...toReconciliation(row),
           attendees: people.filter((person) => attendeeIds.has(person.userId)),
           entryCount: row._count.entries,
+          differences: channelDifferences(entriesAtClosing(entries, closedRows, row.id), notedMoney(row)),
         };
-      });
+    });
     return { open, closed, people };
   });
 }
 
-async function withCount(tx: Tx, reconciliation: Reconciliation) {
-  const entries = await loadEntries(tx);
+async function withCount(tx: Tx, reconciliation: Reconciliation, entries: Entry[]) {
   const count = countSheet(await loadFunds(tx), await loadMembers(tx), entries, reconciliation.id);
   return { ...reconciliation, pending: pendingEntries(entries), count };
 }
@@ -181,6 +226,42 @@ export function closeReconciliation(
       entityId: reconciliationId,
       before: { status: 'OPEN' },
       after: { status: 'CLOSED', attendeeIds, entryIds },
+    });
+  });
+}
+
+/**
+ * Notes the real money of one channel in the open reconciliation (story 47),
+ * with the note that explains its difference (story 49). Saving it again
+ * corrects it. The lock keeps it from slipping into one that is closing.
+ */
+export function noteRealMoney(
+  db: Db,
+  userId: string,
+  input: { reconciliationId: string; channel: string; amount: string; note: string },
+): Promise<void> {
+  return asTreasurer(db, userId, async ({ tx, log }) => {
+    const meeting = await lockReconciliation(tx, input.reconciliationId);
+    const { channel, realMoney } = orThrow(planRealMoney(meeting, input));
+    const reconciliationId = meeting!.id;
+
+    const columns = REAL_MONEY_COLUMNS[channel];
+    const row = await tx.reconciliation.findUniqueOrThrow({ where: { id: reconciliationId }, select: REAL_MONEY_FIELDS });
+    const before = toRealMoney(row, channel);
+    if (before && before.amount === realMoney.amount && before.note === realMoney.note) return;
+
+    const snapshot = (money: RealMoney | null) => ({
+      [columns.amount]: money ? decimalFromCents(money.amount) : null,
+      [columns.note]: money?.note ?? null,
+    });
+    const after = snapshot(realMoney);
+    await tx.reconciliation.update({ where: { id: reconciliationId }, data: after });
+    await log({
+      action: 'reconciliation.realMoneyNoted',
+      entity: 'Reconciliation',
+      entityId: reconciliationId,
+      before: snapshot(before),
+      after,
     });
   });
 }

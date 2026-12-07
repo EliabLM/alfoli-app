@@ -125,6 +125,8 @@ export function describeAction(entry: { action: string; before?: AuditSnapshot; 
       return label('aceptó la invitación', 'Invitación aceptada', 'create', 'check');
     case 'reconciliation.opened':
       return label('abrió una conciliación', 'Conciliación abierta', 'create', 'check');
+    case 'reconciliation.realMoneyNoted':
+      return label('anotó la plata real', 'Plata real anotada', 'edit', 'money');
     case 'reconciliation.closed':
       return label('cerró una conciliación', 'Conciliación cerrada', 'create', 'check');
   }
@@ -160,6 +162,7 @@ const mapped = (label: string, words: Record<string, string>): Field => ({
   label,
   text: (value) => words[String(value)] ?? String(value),
 });
+const pesos = (label: string): Field => ({ label, text: (value) => formatPesos(centsFromDecimal(String(value))) });
 const count = (label: string): Field => ({
   label,
   text: (value) => String(Array.isArray(value) ? value.length : value),
@@ -170,7 +173,7 @@ const FIELDS: Record<string, Field> = {
   kind: mapped('Tipo', TYPE),
   date: { label: 'Fecha', text: (value) => dayLabel(String(value).slice(0, 10)) },
   concept: plain('Concepto'),
-  amount: { label: 'Monto', text: (value) => formatPesos(centsFromDecimal(String(value))) },
+  amount: pesos('Monto'),
   fundId: named('Fondo'),
   toFundId: named('Fondo de destino'),
   channel: mapped('Medio', CHANNEL),
@@ -188,6 +191,10 @@ const FIELDS: Record<string, Field> = {
   meetingDate: { label: 'Reunión', text: (value) => dayLabel(String(value).slice(0, 10)) },
   attendeeIds: count('Presentes'),
   entryIds: count('Movimientos'),
+  realCash: pesos('Efectivo real'),
+  cashNote: plain('Nota del efectivo'),
+  realTransfer: pesos('Plata real en transferencia'),
+  transferNote: plain('Nota de la transferencia'),
   funds: { label: 'Fondos', text: (value) => (Array.isArray(value) ? value.join(', ') : String(value)) },
   ministries: { label: 'Ministerios', text: (value) => (Array.isArray(value) ? value.join(', ') : String(value)) },
 };

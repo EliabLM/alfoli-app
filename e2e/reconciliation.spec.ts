@@ -1,47 +1,14 @@
-import { execFileSync } from 'node:child_process';
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test } from '@playwright/test';
 import { fortnightName, fortnightOf } from '../src/domain/reconciliation';
 import { localDate } from '../src/domain/time';
-import { TEST_CHURCH } from './fixtures';
 import { goTo } from './navigation';
+import { registerChurch, signInAndAccept } from './own-church';
 import { entryLine, pickFund, save } from './ledger-page';
-
-/**
- * Closing takes every pending entry of the church, so each project (laptop,
- * celular) and each retry registers a church of its own with the onboarding
- * script: the other specs keep their pending entries.
- */
-function registerChurch(tag: string) {
-  const { password } = TEST_CHURCH.treasurer;
-  const church = {
-    name: `Iglesia Conciliación ${tag}`,
-    email: `tesorero-conciliacion-${tag.replace(/\W+/g, '-')}@ejemplo.test`,
-    password,
-    treasurer: 'Rosa Conciliación',
-  };
-  execFileSync(
-    'pnpm',
-    ['-s', 'church:create', '--iglesia', church.name, '--nombre', church.treasurer, '--correo', church.email],
-    { env: { ...process.env, TREASURER_PASSWORD: password }, stdio: 'inherit' },
-  );
-  return church;
-}
-
-async function signInAndAccept(page: Page, church: ReturnType<typeof registerChurch>) {
-  await page.goto('/login');
-  await page.getByLabel('Correo').fill(church.email);
-  await page.getByLabel('Clave').fill(church.password);
-  await page.getByRole('button', { name: 'Entrar' }).click();
-  await expect(page).toHaveURL(/\/privacidad$/);
-  await page.getByLabel(/la iglesia es la responsable/i).check();
-  await page.getByRole('button', { name: 'Aceptar y continuar' }).click();
-  await expect(page.getByRole('heading', { name: church.name })).toBeVisible();
-}
 
 test('cerrar una conciliación: the treasurer opens it, marks who was present and closes it; its entries are no longer edited', async ({
   page,
 }, testInfo) => {
-  const church = registerChurch(`${testInfo.project.name} ${testInfo.retry} ${Date.now()}`);
+  const church = registerChurch('Conciliación', 'Rosa Conciliación', `${testInfo.project.name} ${testInfo.retry} ${Date.now()}`);
   const concept = 'Ofrenda del culto del jueves';
   await signInAndAccept(page, church);
 

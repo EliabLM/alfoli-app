@@ -2,10 +2,14 @@ import { describe, expect, it } from 'vitest';
 import type { Fund } from './funds';
 import { ledger, planDelete, planEdit, entryInput, type Entry } from './ledger';
 import {
+  channelDifferences,
+  differenceLabel,
+  entriesAtClosing,
   fortnightName,
   fortnightOf,
   planClose,
   planOpen,
+  planRealMoney,
   type ChurchPerson,
   type Reconciliation,
 } from './reconciliation';
@@ -151,5 +155,106 @@ describe('a reconciled entry (story 36)', () => {
       [reconciled.id, true],
       [pending.id, false],
     ]);
+  });
+});
+
+const NOTHING_NOTED = { CASH: null, TRANSFER: null };
+
+describe('channelDifferences (stories 47 and 48)', () => {
+  const book = [
+    entry('2026-12-04', { amount: 50_000_000n }),
+    entry('2026-12-05', { type: 'EXPENSE', amount: 8_000_000n }),
+    entry('2026-12-05', { amount: 20_000_000n, channel: 'TRANSFER' }),
+    entry('2026-12-06', { type: 'CHANNEL_TRANSFER', amount: 10_000_000n, toChannel: 'TRANSFER' }),
+    entry('2026-11-20', { amount: 3_000_000n, reconciliationId: 'c-1' }),
+  ];
+
+  it('expects in each channel what the whole book says, reconciled and pending', () => {
+    expect(channelDifferences(book, NOTHING_NOTED)).toEqual([
+      { channel: 'CASH', expected: 35_000_000n, real: null, difference: null, note: null },
+      { channel: 'TRANSFER', expected: 30_000_000n, real: null, difference: null, note: null },
+    ]);
+  });
+
+  it('gives real money minus book for each channel: negative is missing, positive is extra', () => {
+    const noted = {
+      CASH: { amount: 33_000_000n, note: 'Falta un recibo del aseo' },
+      TRANSFER: { amount: 30_500_000n, note: null },
+    };
+
+    expect(channelDifferences(book, noted)).toEqual([
+      { channel: 'CASH', expected: 35_000_000n, real: 33_000_000n, difference: -2_000_000n, note: 'Falta un recibo del aseo' },
+      { channel: 'TRANSFER', expected: 30_000_000n, real: 30_500_000n, difference: 500_000n, note: null },
+    ]);
+  });
+
+  it('is zero when it squares, also with nothing in a channel and a book in the red', () => {
+    const red = [entry('2026-12-05', { type: 'EXPENSE', amount: 1_000_000n })];
+    const noted = { CASH: { amount: 0n, note: null }, TRANSFER: { amount: 0n, note: null } };
+
+    expect(channelDifferences(red, noted).map(({ difference }) => difference)).toEqual([1_000_000n, 0n]);
+  });
+});
+
+describe('entriesAtClosing', () => {
+  const closed = [
+    { id: 'c-2', closedAt: new Date('2026-12-06T20:00:00Z') },
+    { id: 'c-1', closedAt: new Date('2026-11-22T20:00:00Z') },
+    { id: 'c-3', closedAt: new Date('2026-12-20T20:00:00Z') },
+  ];
+
+  it('is the book as it was when that one closed, whatever was recorded later', () => {
+    const entries = [
+      entry('2026-11-20', { id: 'first', reconciliationId: 'c-1' }),
+      entry('2026-12-04', { id: 'second', reconciliationId: 'c-2' }),
+      // Forgotten from November, taken later.
+      entry('2026-11-18', { id: 'later', reconciliationId: 'c-3' }),
+      entry('2026-12-01', { id: 'pending' }),
+    ];
+
+    expect(entriesAtClosing(entries, closed, 'c-2').map(({ id }) => id)).toEqual(['first', 'second']);
+  });
+});
+
+describe('planRealMoney (stories 47 and 49)', () => {
+  const input = { channel: 'CASH', amount: '330.000', note: '  Falta un recibo \n del aseo ' };
+
+  it('takes whole pesos and a note for one channel of the open reconciliation', () => {
+    expect(planRealMoney(open, input)).toEqual({
+      ok: true,
+      channel: 'CASH',
+      realMoney: { amount: 33_000_000n, note: 'Falta un recibo del aseo' },
+    });
+  });
+
+  it('takes zero, since a channel can be empty, and an empty note', () => {
+    expect(planRealMoney(open, { channel: 'TRANSFER', amount: '0', note: '   ' })).toEqual({
+      ok: true,
+      channel: 'TRANSFER',
+      realMoney: { amount: 0n, note: null },
+    });
+  });
+
+  it.each([
+    [{ amount: '' }, 'Falta el monto.'],
+    [{ amount: '-5' }, 'El monto debe ser en pesos enteros, como 150.000.'],
+    [{ channel: 'CHEQUE' }, 'Elija el medio: efectivo o transferencia.'],
+    [{ note: 'a'.repeat(501) }, 'La nota debe tener como máximo 500 caracteres.'],
+  ])('rejects %o', (change, error) => {
+    expect(planRealMoney(open, { ...input, ...change })).toEqual({ ok: false, errors: [error] });
+  });
+
+  it('rejects a closed reconciliation and none at all', () => {
+    expect(planRealMoney({ status: 'CLOSED' }, input)).toEqual({ ok: false, errors: ['La conciliación ya está cerrada: no se reabre.'] });
+    expect(planRealMoney(null, input)).toEqual({ ok: false, errors: ['No hay una conciliación abierta.'] });
+  });
+});
+
+describe('differenceLabel', () => {
+  it('says in words whether money is missing, is extra or squares', () => {
+    expect(differenceLabel(null)).toBe('Sin anotar');
+    expect(differenceLabel(0n)).toBe('Cuadra');
+    expect(differenceLabel(-2_000_000n)).toBe('Falta $20.000');
+    expect(differenceLabel(500_000n)).toBe('Sobra $5.000');
   });
 });

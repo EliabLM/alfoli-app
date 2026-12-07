@@ -17,13 +17,16 @@ export const MAX_PESOS = 999_999_999_999n;
 /** Digits, optionally grouped in threes with dots: 150000 or 150.000. */
 const WHOLE_PESOS = /^(\d+|\d{1,3}(\.\d{3})+)$/;
 
-/** Reads what the treasurer typed: whole pesos, with or without thousands separators. */
-export function parsePesos(text: string): { ok: true; cents: Cents } | Rejection {
+/**
+ * Reads what the treasurer typed: whole pesos, with or without thousands separators.
+ * A movement is never zero; the real money of a channel can be (`allowZero`).
+ */
+export function parsePesos(text: string, options: { allowZero?: boolean } = {}): { ok: true; cents: Cents } | Rejection {
   const cleaned = text.replace(/[\s$]/g, '');
   if (!cleaned) return { ok: false, errors: ['Falta el monto.'] };
   if (!WHOLE_PESOS.test(cleaned)) return { ok: false, errors: ['El monto debe ser en pesos enteros, como 150.000.'] };
   const pesos = BigInt(cleaned.replace(/\./g, ''));
-  if (pesos === 0n) return { ok: false, errors: ['El monto debe ser mayor que cero.'] };
+  if (pesos === 0n && !options.allowZero) return { ok: false, errors: ['El monto debe ser mayor que cero.'] };
   if (pesos > MAX_PESOS) return { ok: false, errors: [`El monto no puede pasar de ${formatPesos(MAX_PESOS * CENTS_PER_PESO)}.`] };
   return { ok: true, cents: pesos * CENTS_PER_PESO };
 }
@@ -44,8 +47,10 @@ export function formatPesos(cents: Cents): string {
 }
 
 /** Regroups an amount while the treasurer types it, keeping only the digits. */
-export function groupPesos(text: string): string {
-  const digits = text.replace(/\D/g, '').replace(/^0+/, '');
+export function groupPesos(text: string, options: { allowZero?: boolean } = {}): string {
+  const typed = text.replace(/\D/g, '');
+  const digits = typed.replace(/^0+/, '');
+  if (options.allowZero && typed && !digits) return '0';
   return group(digits);
 }
 
