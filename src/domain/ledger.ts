@@ -80,6 +80,18 @@ export function incomeKind(fund: Fund): IncomeKind {
 
 const DEFAULT_CONCEPT: Record<IncomeKind, string> = { TITHE: 'Diezmo', OFFERING: 'Ofrenda', OTHER: '' };
 
+/**
+ * The concept after the treasurer picks a fund in the income form: an empty
+ * concept, or one the form wrote itself, becomes «Diezmo» or «Ofrenda» (or
+ * empty again for another fund). One the treasurer typed is kept.
+ */
+export function conceptForFund(concept: string, previous: Fund | null, next: Fund): string {
+  const written = concept.trim();
+  const auto = previous ? DEFAULT_CONCEPT[incomeKind(previous)] : '';
+  if (written && written !== auto) return concept;
+  return DEFAULT_CONCEPT[incomeKind(next)];
+}
+
 /** What the treasurer typed in the expense form; `lineItemId` is empty when there is none. */
 export type ExpenseInput = IncomeInput & { ministryId: string; lineItemId: string; relatedParty: boolean };
 
@@ -528,4 +540,54 @@ export function ledger(
     total,
     relatedParty: { rows: relatedRows, total: relatedRows.reduce((sum, row) => sum + (row.expense ?? 0n), 0n) },
   };
+}
+
+/** A field of the income or expense form that can be marked in red. */
+export type FormField = 'amount' | 'fund' | 'member' | 'ministry' | 'channel' | 'concept';
+
+/**
+ * What the income or expense form marks in red when the treasurer taps Save,
+ * before going to the server, with the words of the Design. The service checks
+ * everything again; this only spares a round trip for what is plainly missing.
+ */
+export function formProblems(
+  type: 'INCOME' | 'EXPENSE',
+  input: ExpenseInput,
+  funds: readonly Fund[],
+): Partial<Record<FormField, string>> {
+  const problems: Partial<Record<FormField, string>> = {};
+  const amount = parsePesos(input.amount);
+  if (!amount.ok) {
+    const [error] = amount.errors;
+    problems.amount = error.startsWith('El monto no puede pasar') ? error : 'Escriba un monto mayor que cero.';
+  }
+
+  const fund = funds.find((candidate) => candidate.id === input.fundId);
+  if (!fund) problems.fund = 'Elija el fondo.';
+  const kind = type === 'INCOME' && fund ? incomeKind(fund) : 'OTHER';
+  if (kind === 'TITHE' && !input.memberId?.trim()) {
+    problems.member = 'El diezmo lleva el miembro que lo dio. Si no se sabe quién fue, regístrelo en Ofrendas.';
+  }
+  if (type === 'EXPENSE' && !input.ministryId) problems.ministry = 'Elija el ministerio que gasta.';
+  if (!isChannel(input.channel)) problems.channel = NO_CHANNEL_ERROR;
+  if (!input.concept.trim() && kind === 'OTHER') problems.concept = 'Escriba el concepto.';
+  return problems;
+}
+
+/** One day of the ledger, as the phone shows it. */
+export type LedgerDay = { date: string; rows: LedgerRow[] };
+
+/**
+ * The ledger the most recent first (ALF-29): by real date, the last day on
+ * top and, within a day, the last recorded first. Each row keeps its running
+ * balance, which is added up in date order.
+ */
+export function ledgerByDay(rows: readonly LedgerRow[]): LedgerDay[] {
+  const days: LedgerDay[] = [];
+  for (const row of [...rows].reverse()) {
+    const last = days.at(-1);
+    if (last && last.date === row.date) last.rows.push(row);
+    else days.push({ date: row.date, rows: [row] });
+  }
+  return days;
 }
