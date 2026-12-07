@@ -30,22 +30,23 @@ export default async function EditEntryPage({ params }: { params: Promise<{ id: 
     items.filter((item) => item.active || item.id === own).map(({ id: itemId, name }) => ({ id: itemId, name }));
 
   return (
-    <div>
-      <main className="mx-auto max-w-2xl px-4 py-8">
-        <h1 className="text-2xl font-semibold tracking-tight">Editar movimiento</h1>
-        <p className="mt-1 text-muted-foreground">
+    <main className="mx-auto flex max-w-2xl flex-col gap-4 px-4 pt-4 pb-12 md:px-8 md:pt-7">
+      <div className="flex flex-col gap-1">
+        <h1 className="text-[28px] leading-[34px] font-semibold md:text-[32px] md:leading-10">Editar movimiento</h1>
+        <p className="text-sm text-muted-foreground">
           Un movimiento pendiente se puede corregir o borrar antes de la conciliación. Queda en la bitácora cómo estaba y cómo quedó.
         </p>
-        <EntryEditForm
-          entryId={entry.id}
-          type={entry.type}
-          initial={entryInput(entry)}
-          funds={funds.filter((fund) => fund.active || fund.id === entry.fundId).map(({ id: fundId, name, kind }) => ({ id: fundId, name, kind }))}
-          ministries={options(ministries, entry.ministryId)}
-          lineItems={options(lineItems, entry.lineItemId)}
-          members={members.filter((member) => member.active || member.id === entry.memberId)}
-        />
-      </main>
-    </div>
+      </div>
+      <EntryEditForm
+        entryId={entry.id}
+        type={entry.type}
+        initial={entryInput(entry)}
+        funds={funds.filter((fund) => fund.active || fund.id === entry.fundId).map(({ id: fundId, name, kind }) => ({ id: fundId, name, kind }))}
+        ministries={options(ministries, entry.ministryId)}
+        lineItems={options(lineItems, entry.lineItemId)}
+        // All of them: a deactivated one is not offered, but the form says it is deactivated; the entry keeps its own.
+        members={members}
+      />
+    </main>
   );
 }
