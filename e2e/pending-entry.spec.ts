@@ -1,5 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 import { TEST_CHURCH } from './fixtures';
+import { entryLine, fundBalances, openRecord, pickFund, save } from './ledger-page';
 
 async function signIn(page: Page) {
   await page.goto('/login');
@@ -24,16 +25,15 @@ test('editar y borrar un pendiente: the treasurer corrects an income and then de
   await expect(page.getByRole('listitem').filter({ hasText: fund })).toBeVisible();
 
   await page.goto('/libro');
-  const form = page.getByRole('form', { name: 'Registrar un ingreso' });
-  await form.getByLabel('Concepto').fill(concept);
+  const form = await openRecord(page, 'Ingreso');
   await form.getByLabel('Monto').pressSequentially('120000');
-  await form.getByRole('radio', { name: fund, exact: true }).check({ force: true });
-  await form.getByLabel('Efectivo').check({ force: true });
-  await form.getByRole('button', { name: 'Registrar ingreso' }).click();
-  const row = page.getByRole('row').filter({ hasText: concept });
-  await expect(row.getByRole('cell').nth(2)).toHaveText('$120.000');
-  const byFund = page.getByRole('region', { name: 'Saldo por fondo' });
-  await expect(byFund.getByRole('listitem').filter({ hasText: fund })).toContainText('$120.000');
+  await pickFund(form, fund);
+  await form.getByLabel('Concepto').fill(concept);
+  await save(form, 'Ingreso');
+  const row = entryLine(page, concept);
+  await expect(row).toContainText('$120.000');
+  await expect(row).toContainText('Pendiente');
+  await expect((await fundBalances(page)).getByRole('listitem').filter({ hasText: fund })).toContainText('$120.000');
 
   // Edit: the form starts with what is saved.
   await row.getByRole('link', { name: 'Editar' }).click();
@@ -44,7 +44,7 @@ test('editar y borrar un pendiente: the treasurer corrects an income and then de
   // A rejected edit keeps what was typed and says why.
   await edit.getByLabel('Concepto').fill('');
   await edit.getByRole('button', { name: 'Guardar cambios' }).click();
-  await expect(edit.getByRole('alert')).toContainText('Falta el concepto');
+  await expect(edit.getByText('Escriba el concepto.')).toBeVisible();
 
   await edit.getByLabel('Concepto').fill(`${concept} corregida`);
   await edit.getByLabel('Monto').fill('');
@@ -53,10 +53,10 @@ test('editar y borrar un pendiente: the treasurer corrects an income and then de
   await edit.getByRole('button', { name: 'Guardar cambios' }).click();
 
   await expect(page.getByRole('heading', { name: 'Libro', exact: true })).toBeVisible();
-  const corrected = page.getByRole('row').filter({ hasText: `${concept} corregida` });
-  await expect(corrected.getByRole('cell').nth(2)).toHaveText('$95.000');
+  const corrected = entryLine(page, `${concept} corregida`);
+  await expect(corrected).toContainText('$95.000');
   await expect(corrected).toContainText('Transferencia');
-  await expect(byFund.getByRole('listitem').filter({ hasText: fund })).toContainText('$95.000');
+  await expect((await fundBalances(page)).getByRole('listitem').filter({ hasText: fund })).toContainText('$95.000');
 
   // Delete: asks first, and cancelling keeps it.
   await corrected.getByRole('link', { name: 'Editar' }).click();
@@ -68,8 +68,8 @@ test('editar y borrar un pendiente: the treasurer corrects an income and then de
   await page.getByRole('alertdialog', { name: 'Borrar movimiento' }).getByRole('button', { name: 'Borrar' }).click();
 
   await expect(page.getByRole('heading', { name: 'Libro', exact: true })).toBeVisible();
-  await expect(page.getByRole('row').filter({ hasText: concept })).toHaveCount(0);
-  await expect(byFund.getByRole('listitem').filter({ hasText: fund })).toContainText('$0');
+  await expect(entryLine(page, concept)).toHaveCount(0);
+  await expect((await fundBalances(page)).getByRole('listitem').filter({ hasText: fund })).toContainText('$0');
 
   // Fits the screen: no sideways scroll on a phone or a laptop.
   const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);

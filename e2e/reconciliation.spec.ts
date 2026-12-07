@@ -4,6 +4,7 @@ import { fortnightName, fortnightOf } from '../src/domain/reconciliation';
 import { localDate } from '../src/domain/time';
 import { TEST_CHURCH } from './fixtures';
 import { goTo } from './navigation';
+import { entryLine, pickFund, save } from './ledger-page';
 
 /**
  * Closing takes every pending entry of the church, so each project (laptop,
@@ -44,15 +45,19 @@ test('cerrar una conciliación: the treasurer opens it, marks who was present an
   const concept = 'Ofrenda del culto del jueves';
   await signInAndAccept(page, church);
 
-  // A pending entry with a date after the fortnight: the meeting takes it all the same (ADR 0002).
+  // A new church starts with an empty book.
   await page.goto('/libro');
-  const form = page.getByRole('form', { name: 'Registrar un ingreso' });
-  await form.getByLabel('Concepto').fill(concept);
+  await expect(page.getByRole('heading', { name: 'El libro está vacío' })).toBeVisible();
+  await expect(page.getByText('Todavía no hay conciliaciones.')).toBeVisible();
+
+  // A pending entry with a date after the fortnight: the meeting takes it all the same (ADR 0002).
+  await page.getByRole('button', { name: 'Registrar un movimiento' }).click();
+  const form = page.getByRole('dialog', { name: /^Registrar (movimiento|ingreso)$/ });
   await form.getByLabel('Monto').pressSequentially('250000');
-  await form.getByRole('radio', { name: 'Ofrendas', exact: true }).check({ force: true });
-  await form.getByLabel('Efectivo').check({ force: true });
-  await form.getByRole('button', { name: 'Registrar ingreso' }).click();
-  const row = page.getByRole('row').filter({ hasText: concept });
+  await pickFund(form, 'Ofrendas');
+  await form.getByLabel('Concepto').fill(concept);
+  await save(form, 'Ingreso');
+  const row = entryLine(page, concept);
   await expect(row).toContainText('Pendiente');
   await expect(row.getByRole('link', { name: 'Editar' })).toBeVisible();
 
@@ -93,7 +98,8 @@ test('cerrar una conciliación: the treasurer opens it, marks who was present an
 
   // In the book it is reconciled and cannot be edited any more.
   await page.goto('/libro');
-  const reconciled = page.getByRole('row').filter({ hasText: concept });
+  await expect(page.getByText(new RegExp(`Última conciliación: ${fortnight}, cerrada el `, 'i'))).toBeVisible();
+  const reconciled = entryLine(page, concept);
   await expect(reconciled).toContainText('Conciliado');
   await expect(reconciled.getByRole('link', { name: 'Editar' })).toHaveCount(0);
 });

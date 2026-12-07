@@ -1,6 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
 import { TEST_CHURCH } from './fixtures';
 import { goTo } from './navigation';
+import { channelBalances, entryLine, fundBalances, openRecord, pickFund, save } from './ledger-page';
 
 async function signIn(page: Page) {
   await page.goto('/login');
@@ -14,17 +15,18 @@ async function recordIncome(
   page: Page,
   income: { date: string; concept: string; amount: string; fund: string; channel: 'Efectivo' | 'Transferencia' },
 ) {
-  const form = page.getByRole('form', { name: 'Registrar un ingreso' });
-  await form.getByLabel('Fecha').fill(income.date);
-  await form.getByLabel('Concepto').fill(income.concept);
+  const form = await openRecord(page, 'Ingreso');
   await form.getByLabel('Monto').pressSequentially(income.amount);
-  await form.getByRole('radio', { name: income.fund, exact: true }).check({ force: true });
+  await pickFund(form, income.fund);
   await form.getByLabel(income.channel).check({ force: true });
-  await form.getByRole('button', { name: 'Registrar ingreso' }).click();
-  await expect(page.getByRole('row').filter({ hasText: income.concept })).toBeVisible();
+  await form.getByLabel('Concepto').fill(income.concept);
+  await form.getByLabel('Fecha').fill(income.date);
+  await save(form, 'Ingreso');
+  await expect(page.getByRole('status')).toContainText('Ingreso guardado.');
+  await expect(entryLine(page, income.concept)).toBeVisible();
 }
 
-test('registrar un movimiento: the treasurer records a cash offering and a transfer and sees them with their balance', async ({
+test('registrar un movimiento: the treasurer records a cash offering and a transfer and sees them, the most recent first, with their balance', async ({
   page,
 }, testInfo) => {
   // Both projects (laptop and celular) and a retry share one database: one fund each.
@@ -40,27 +42,36 @@ test('registrar un movimiento: the treasurer records a cash offering and a trans
   await goTo(page, 'Libro');
   await expect(page.getByRole('heading', { name: 'Libro', exact: true })).toBeVisible();
 
-  // The amount is written with thousands separators while typing.
-  const amount = page.getByRole('form', { name: 'Registrar un ingreso' }).getByLabel('Monto');
+  // The amount is written with thousands separators while typing; closing does not save.
+  const form = await openRecord(page, 'Ingreso');
+  const amount = form.getByLabel('Monto');
   await amount.pressSequentially('150000');
   await expect(amount).toHaveValue('150.000');
-  await amount.fill('');
+  await form.getByRole('button', { name: 'Cerrar sin guardar' }).click();
+  await expect(form).toHaveCount(0);
 
   await recordIncome(page, { date: '2026-12-06', concept: `Ofrenda culto ${tag}`, amount: '150000', fund, channel: 'Efectivo' });
   await recordIncome(page, { date: '2026-12-07', concept: `Transferencia ${tag}`, amount: '80000', fund, channel: 'Transferencia' });
 
-  const offering = page.getByRole('row').filter({ hasText: `Ofrenda culto ${tag}` });
-  await expect(offering).toContainText('6/12/2026');
+  const offering = entryLine(page, `Ofrenda culto ${tag}`);
   await expect(offering).toContainText(fund);
   await expect(offering).toContainText('Efectivo');
-  await expect(offering.getByRole('cell').nth(2)).toHaveText('$150.000');
-  const transfer = page.getByRole('row').filter({ hasText: `Transferencia ${tag}` });
+  await expect(offering).toContainText('$150.000');
+  const transfer = entryLine(page, `Transferencia ${tag}`);
   await expect(transfer).toContainText('Transferencia');
-  await expect(transfer.getByRole('cell').nth(2)).toHaveText('$80.000');
+  await expect(transfer).toContainText('$80.000');
+  await expect(page.getByText('6-dic-2026').first()).toBeVisible();
 
-  const byFund = page.getByRole('region', { name: 'Saldo por fondo' });
+  // The most recent first: the transfer of the 7th is above the offering of the 6th.
+  const lines = await page.getByRole('row').or(page.getByRole('listitem')).allTextContents();
+  const transferAt = lines.findIndex((text) => text.includes(`Transferencia ${tag}`));
+  const offeringAt = lines.findIndex((text) => text.includes(`Ofrenda culto ${tag}`));
+  expect(transferAt).toBeGreaterThanOrEqual(0);
+  expect(transferAt).toBeLessThan(offeringAt);
+
+  const byFund = await fundBalances(page);
   await expect(byFund.getByRole('listitem').filter({ hasText: fund })).toContainText('$230.000');
-  const byChannel = page.getByRole('region', { name: 'Saldo por medio' });
+  const byChannel = await channelBalances(page);
   await expect(byChannel.getByRole('listitem').filter({ hasText: 'Efectivo' })).toBeVisible();
   await expect(byChannel.getByRole('listitem').filter({ hasText: 'Transferencia' })).toBeVisible();
 
@@ -69,15 +80,16 @@ test('registrar un movimiento: the treasurer records a cash offering and a trans
   expect(overflow).toBeLessThanOrEqual(0);
 });
 
-test('an incomplete income shows everything that is missing at once', async ({ page }) => {
+test('an incomplete income marks in red everything that is missing at once, and saves nothing', async ({ page }) => {
   await signIn(page);
   await page.goto('/libro');
 
-  const form = page.getByRole('form', { name: 'Registrar un ingreso' });
-  await form.getByLabel('Concepto').fill('Sin monto');
-  await form.getByLabel('Efectivo').check({ force: true });
-  await form.getByRole('button', { name: 'Registrar ingreso' }).click();
+  const form = await openRecord(page, 'Ingreso');
+  await form.getByRole('button', { name: 'Guardar ingreso' }).click();
 
-  await expect(form.getByRole('alert')).toContainText('Falta el monto.');
-  await expect(form.getByRole('alert')).toContainText('Elija el fondo.');
+  await expect(form.getByRole('alert')).toHaveText('Revise los campos marcados en rojo.');
+  await expect(form.getByText('Escriba un monto mayor que cero.')).toBeVisible();
+  await expect(form.getByText('Elija el fondo.')).toBeVisible();
+  await expect(form.getByText('Escriba el concepto.')).toBeVisible();
+  await expect(form.getByLabel('Monto')).toHaveAttribute('aria-invalid', 'true');
 });

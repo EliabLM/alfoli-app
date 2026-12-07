@@ -1,6 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
 import { TEST_CHURCH } from './fixtures';
 import { goTo } from './navigation';
+import { entryLine, fundBalances, openRecord, pickFund, save } from './ledger-page';
 
 async function signIn(page: Page) {
   await page.goto('/login');
@@ -32,45 +33,45 @@ test('registrar un gasto: the treasurer records expenses, sees the balances go d
   await create(page, 'Rubros', 'rubro', lineItem);
 
   await goTo(page, 'Libro');
-  const incomeForm = page.getByRole('form', { name: 'Registrar un ingreso' });
-  await incomeForm.getByLabel('Concepto').fill(`Ingreso para gastos ${tag}`);
+  const incomeForm = await openRecord(page, 'Ingreso');
   await incomeForm.getByLabel('Monto').pressSequentially('500000');
-  await incomeForm.getByRole('radio', { name: fund, exact: true }).check({ force: true });
-  await incomeForm.getByLabel('Efectivo').check({ force: true });
-  await incomeForm.getByRole('button', { name: 'Registrar ingreso' }).click();
-  await expect(page.getByRole('row').filter({ hasText: `Ingreso para gastos ${tag}` })).toBeVisible();
+  await pickFund(incomeForm, fund);
+  await incomeForm.getByLabel('Concepto').fill(`Ingreso para gastos ${tag}`);
+  await save(incomeForm, 'Ingreso');
+  await expect(entryLine(page, `Ingreso para gastos ${tag}`)).toBeVisible();
 
-  const form = page.getByRole('form', { name: 'Registrar un gasto' });
+  let form = await openRecord(page, 'Gasto');
   const amount = form.getByLabel('Monto');
   await amount.pressSequentially('120000');
   await expect(amount).toHaveValue('120.000');
-  await form.getByLabel('Fecha').fill('2026-12-08');
-  await form.getByLabel('Concepto').fill(`Aseo del templo ${tag}`);
-  await form.getByLabel('Fondo').selectOption({ label: fund });
+  await pickFund(form, fund);
   await form.getByLabel('Ministerio').selectOption({ label: 'Administración' });
   await form.getByLabel('Rubro').selectOption({ label: lineItem });
-  await form.getByLabel('Efectivo').check();
+  await form.getByLabel('Concepto').fill(`Aseo del templo ${tag}`);
+  await form.getByLabel('Fecha').fill('2026-12-08');
   await form.getByLabel('Pago a una persona vinculada a la tesorería').check();
-  await form.getByRole('button', { name: 'Registrar gasto' }).click();
+  await save(form, 'Gasto');
+  await expect(page.getByRole('status')).toContainText('Gasto guardado.');
 
-  const row = page.getByRole('row').filter({ hasText: `Aseo del templo ${tag}` }).first();
+  const row = entryLine(page, `Aseo del templo ${tag}`).first();
   await expect(row).toBeVisible();
-  await expect(row).toContainText('8/12/2026');
   await expect(row).toContainText('Administración');
   await expect(row).toContainText(lineItem);
   await expect(row).toContainText('Persona vinculada');
-  await expect(row.getByRole('cell').nth(3)).toHaveText('$120.000');
+  await expect(row).toContainText('$120.000');
+  await expect(page.getByText('8-dic-2026').first()).toBeVisible();
 
   // A second expense that is not a related-party payment, by transfer.
+  form = await openRecord(page, 'Gasto');
   await form.getByLabel('Monto').pressSequentially('30000');
-  await form.getByLabel('Concepto').fill(`Papelería ${tag}`);
-  await form.getByLabel('Fondo').selectOption({ label: fund });
+  await pickFund(form, fund);
   await form.getByLabel('Ministerio').selectOption({ label: 'Administración' });
-  await form.getByLabel('Transferencia').check();
-  await form.getByRole('button', { name: 'Registrar gasto' }).click();
-  await expect(page.getByRole('row').filter({ hasText: `Papelería ${tag}` })).toBeVisible();
+  await form.getByLabel('Transferencia').check({ force: true });
+  await form.getByLabel('Concepto').fill(`Papelería ${tag}`);
+  await save(form, 'Gasto');
+  await expect(entryLine(page, `Papelería ${tag}`)).toBeVisible();
 
-  const byFund = page.getByRole('region', { name: 'Saldo por fondo' });
+  const byFund = await fundBalances(page);
   await expect(byFund.getByRole('listitem').filter({ hasText: fund })).toContainText('$350.000');
 
   // The related-party payments are listed apart: only the marked one.
@@ -83,16 +84,17 @@ test('registrar un gasto: the treasurer records expenses, sees the balances go d
   expect(overflow).toBeLessThanOrEqual(0);
 });
 
-test('an incomplete expense shows everything that is missing at once', async ({ page }) => {
+test('an incomplete expense marks in red everything that is missing at once', async ({ page }) => {
   await signIn(page);
   await page.goto('/libro');
 
-  const form = page.getByRole('form', { name: 'Registrar un gasto' });
+  const form = await openRecord(page, 'Gasto');
   await form.getByLabel('Concepto').fill('Sin monto');
-  await form.getByLabel('Efectivo').check();
-  await form.getByRole('button', { name: 'Registrar gasto' }).click();
+  await form.getByRole('button', { name: 'Guardar gasto' }).click();
 
-  await expect(form.getByRole('alert')).toContainText('Falta el monto.');
-  await expect(form.getByRole('alert')).toContainText('Elija el fondo.');
-  await expect(form.getByRole('alert')).toContainText('Elija el ministerio.');
+  await expect(form.getByRole('alert')).toHaveText('Revise los campos marcados en rojo.');
+  await expect(form.getByText('Escriba un monto mayor que cero.')).toBeVisible();
+  await expect(form.getByText('Elija el fondo.')).toBeVisible();
+  await expect(form.getByText('Elija el ministerio que gasta.')).toBeVisible();
+  await expect(form.getByLabel('Ministerio')).toHaveAttribute('aria-invalid', 'true');
 });
