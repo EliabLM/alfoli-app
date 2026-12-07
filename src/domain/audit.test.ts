@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { describeAction, describeChanges, summarizeChanges } from './audit';
+import { describeAction, describeChanges, describeReversal, summarizeChanges } from './audit';
 
 describe('describeAction', () => {
   it('names an entry by its type, so an income and an expense do not read the same', () => {
@@ -164,6 +164,39 @@ describe('the transfer to the Diezmo de diezmos', () => {
     expect(describeChanges({ titheTransfer: '12345.00' }, { titheTransfer: '0.00', titheProposal: '12345.00' }, {})).toEqual([
       { field: 'Traslado al Diezmo de diezmos', before: '$12.345', after: '$0' },
       { field: 'Propuesta del 10 %', before: null, after: '$12.345' },
+    ]);
+  });
+});
+
+// The Design shows a reversal as «Estado: Vigente → Anulado» and its reason on a laptop, and amount and reason on a phone.
+describe('a reversal in the log', () => {
+  const before = { type: 'EXPENSE', concept: 'Compra de sillas', amount: '640000.00', voided: false };
+  const after = { ...before, voided: true, reversalReason: 'Se registró dos veces.', reversalId: 'e2' };
+
+  it('says the entry went from live to reversed, and why, without showing ids', () => {
+    expect(describeChanges(before, after, {})).toEqual([
+      { field: 'Estado', before: 'Vigente', after: 'Anulado' },
+      { field: 'Motivo', before: null, after: 'Se registró dos veces.' },
+    ]);
+  });
+
+  it('sums it up with amount and reason', () => {
+    expect(describeReversal(after)).toEqual([
+      { field: 'Monto', before: null, after: '$640.000' },
+      { field: 'Motivo', before: null, after: 'Se registró dos veces.' },
+    ]);
+  });
+
+  it('names the deletion of a pending reversal, without the id of what it reversed', () => {
+    const snapshot = { type: 'REVERSAL', concept: 'Anulación: Compra de sillas', reversesId: 'e1', reversalReason: 'Se registró dos veces.' };
+    expect(describeAction({ action: 'entry.deleted', before: snapshot })).toMatchObject({
+      sentence: 'borró una anulación',
+      title: 'Anulación borrada',
+    });
+    expect(describeChanges(snapshot, null, {}).map((change) => [change.field, change.before])).toEqual([
+      ['Tipo', 'Anulación'],
+      ['Concepto', 'Anulación: Compra de sillas'],
+      ['Motivo', 'Se registró dos veces.'],
     ]);
   });
 });
