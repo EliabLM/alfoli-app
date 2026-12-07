@@ -77,10 +77,10 @@ test('the treasurer sees who did what, newest first, and what changed in each en
     await expect(edited).toContainText('1 dato cambió: tipo');
     await edited.getByRole('button', { name: 'Ver antes y después' }).click();
     await expect(edited.getByRole('button', { name: 'Ocultar' })).toHaveAttribute('aria-expanded', 'true');
-    await expect(edited.getByText('Persona')).toHaveCSS('text-decoration-line', 'line-through');
-    await expect(edited.getByText('Familia')).toBeVisible();
+    await expect(edited.getByText('Persona', { exact: true })).toHaveCSS('text-decoration-line', 'line-through');
+    await expect(edited.getByText('Familia', { exact: true })).toBeVisible();
     await added.getByRole('button', { name: 'Ver cómo quedó' }).click();
-    await expect(added.getByText('Persona')).toBeVisible();
+    await expect(added.getByText('Persona', { exact: true })).toBeVisible();
     await expectNoSidewaysScroll(page);
   }
 });
@@ -116,10 +116,11 @@ test('the log shows a page at a time and loads the older entries on request', as
   const lines = line(page, 'creó un fondo');
   await expect(lines).toHaveCount(30);
   await expect(line(page, `Fondo de ${tag} 35`)).toHaveCount(1);
-  await expect(line(page, `Fondo de ${tag} 1`).filter({ hasText: /Fondo de \w+ 1$/ })).toHaveCount(0);
+  const oldest = page.getByText(`Fondo de ${tag} 1`, { exact: true }).filter({ visible: true });
+  await expect(oldest).toHaveCount(0);
 
   await page.getByRole('button', { name: 'Ver días anteriores' }).click();
   await expect(lines.nth(34)).toBeVisible();
-  await expect(line(page, `Fondo de ${tag} 1`).filter({ hasText: /Fondo de \w+ 1$/ })).toHaveCount(1);
+  await expect(oldest).toHaveCount(1);
   await expectNoSidewaysScroll(page);
 });
