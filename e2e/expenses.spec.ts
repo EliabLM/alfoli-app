@@ -93,6 +93,6 @@ test('an incomplete expense shows everything that is missing at once', async ({ 
   await form.getByRole('button', { name: 'Registrar gasto' }).click();
 
   await expect(form.getByRole('alert')).toContainText('Falta el monto.');
-  await expect(form.getByRole('alert')).toContainText('Elige el fondo.');
-  await expect(form.getByRole('alert')).toContainText('Elige el ministerio.');
+  await expect(form.getByRole('alert')).toContainText('Elija el fondo.');
+  await expect(form.getByRole('alert')).toContainText('Elija el ministerio.');
 });

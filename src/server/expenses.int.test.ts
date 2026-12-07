@@ -175,7 +175,7 @@ describe('recordExpense', () => {
     const attempt = recordExpense(db, a.treasurerId, expense(offerings.id, '', { amount: '12,5', concept: '' }));
 
     await expect(attempt).rejects.toMatchObject({
-      errors: ['Falta el concepto.', 'El monto debe ser en pesos enteros, como 150.000.', 'Elige el ministerio.'],
+      errors: ['Falta el concepto.', 'El monto debe ser en pesos enteros, como 150.000.', 'Elija el ministerio.'],
     });
     expect((await getLedger(db, a.treasurerId)).rows).toEqual([]);
     expect(await entryLog(a.churchId)).toEqual([]);
@@ -185,7 +185,7 @@ describe('recordExpense', () => {
     await setMinistryActive(db, a.treasurerId, infantil.id, false);
 
     await expect(recordExpense(db, a.treasurerId, expense(offerings.id, infantil.id))).rejects.toMatchObject({
-      errors: ['El ministerio «Infantil» está inactivo: actívalo o elige otro.'],
+      errors: ['El ministerio «Infantil» está inactivo: actívelo o elija otro.'],
     });
   });
 

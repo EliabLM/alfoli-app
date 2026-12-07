@@ -79,5 +79,5 @@ test('an incomplete income shows everything that is missing at once', async ({ p
   await form.getByRole('button', { name: 'Registrar ingreso' }).click();
 
   await expect(form.getByRole('alert')).toContainText('Falta el monto.');
-  await expect(form.getByRole('alert')).toContainText('Elige el fondo.');
+  await expect(form.getByRole('alert')).toContainText('Elija el fondo.');
 });

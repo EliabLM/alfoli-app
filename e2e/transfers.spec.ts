@@ -96,8 +96,8 @@ test('an incomplete or pointless transfer shows everything that is wrong at once
   await funds.getByLabel('Concepto').fill('Sin monto');
   await funds.getByRole('button', { name: 'Registrar traslado entre fondos' }).click();
   await expect(funds.getByRole('alert')).toContainText('Falta el monto.');
-  await expect(funds.getByRole('alert')).toContainText('Elige el fondo de origen.');
-  await expect(funds.getByRole('alert')).toContainText('Elige el fondo de destino.');
+  await expect(funds.getByRole('alert')).toContainText('Elija el fondo de origen.');
+  await expect(funds.getByRole('alert')).toContainText('Elija el fondo de destino.');
 
   const channels = page.getByRole('form', { name: 'Trasladar entre medios' });
   await channels.getByLabel('Medio de origen').selectOption('CASH');

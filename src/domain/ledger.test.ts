@@ -97,14 +97,14 @@ describe('planIncome', () => {
   it('rejects an inactive fund', () => {
     expect(planIncome(funds, { ...valid, fundId: 'f-cl' })).toEqual({
       ok: false,
-      errors: ['El fondo «Fondo viejo» está inactivo: actívalo o elige otro.'],
+      errors: ['El fondo «Fondo viejo» está inactivo: actívelo o elija otro.'],
     });
   });
 
   it('rejects a channel other than cash or transfer', () => {
     expect(planIncome(funds, { ...valid, channel: 'CHEQUE' })).toEqual({
       ok: false,
-      errors: ['Elige el medio: efectivo o transferencia.'],
+      errors: ['Elija el medio: efectivo o transferencia.'],
     });
   });
 
@@ -115,8 +115,8 @@ describe('planIncome', () => {
         'La fecha no es válida.',
         'Falta el concepto.',
         'Falta el monto.',
-        'Elige el fondo.',
-        'Elige el medio: efectivo o transferencia.',
+        'Elija el fondo.',
+        'Elija el medio: efectivo o transferencia.',
       ],
     });
   });
@@ -328,7 +328,7 @@ describe('planExpense', () => {
   });
 
   it('requires the ministry', () => {
-    expect(planExpense(catalogs, { ...validExpense, ministryId: '' })).toEqual({ ok: false, errors: ['Elige el ministerio.'] });
+    expect(planExpense(catalogs, { ...validExpense, ministryId: '' })).toEqual({ ok: false, errors: ['Elija el ministerio.'] });
   });
 
   it('rejects a ministry or a line item that does not exist, such as one of another church', () => {
@@ -345,11 +345,11 @@ describe('planExpense', () => {
   it('rejects an inactive ministry or line item', () => {
     expect(planExpense(catalogs, { ...validExpense, ministryId: 'm-old' })).toEqual({
       ok: false,
-      errors: ['El ministerio «Ministerio viejo» está inactivo: actívalo o elige otro.'],
+      errors: ['El ministerio «Ministerio viejo» está inactivo: actívelo o elija otro.'],
     });
     expect(planExpense(catalogs, { ...validExpense, lineItemId: 'r-old' })).toEqual({
       ok: false,
-      errors: ['El rubro «Rubro viejo» está inactivo: actívalo o elige otro.'],
+      errors: ['El rubro «Rubro viejo» está inactivo: actívelo o elija otro.'],
     });
   });
 
@@ -360,8 +360,8 @@ describe('planExpense', () => {
         'La fecha no es válida.',
         'Falta el concepto.',
         'El monto debe ser en pesos enteros, como 150.000.',
-        'El fondo «Fondo viejo» está inactivo: actívalo o elige otro.',
-        'Elige el medio: efectivo o transferencia.',
+        'El fondo «Fondo viejo» está inactivo: actívelo o elija otro.',
+        'Elija el medio: efectivo o transferencia.',
       ],
     });
   });
@@ -375,9 +375,9 @@ describe('planExpense', () => {
         'La fecha no es válida.',
         'Falta el concepto.',
         'Falta el monto.',
-        'Elige el fondo.',
-        'Elige el medio: efectivo o transferencia.',
-        'Elige el ministerio.',
+        'Elija el fondo.',
+        'Elija el medio: efectivo o transferencia.',
+        'Elija el ministerio.',
       ],
     });
   });
@@ -488,7 +488,7 @@ describe('the rule of tithe and offering (story 23 and 24)', () => {
   });
 
   it('rejects a tithe without a member, and says where to record it if nobody knows who gave it', () => {
-    const message = 'El diezmo lleva el miembro que lo dio. Si no se sabe quién fue, regístralo en Ofrendas.';
+    const message = 'El diezmo lleva el miembro que lo dio. Si no se sabe quién fue, regístrelo en Ofrendas.';
     expect(planIncome(funds, { ...tithe, memberId: '' }, members)).toEqual({ ok: false, errors: [message] });
     expect(planIncome(funds, { ...tithe, memberId: undefined }, members)).toEqual({ ok: false, errors: [message] });
   });
@@ -503,14 +503,14 @@ describe('the rule of tithe and offering (story 23 and 24)', () => {
   it('rejects a deactivated member for a new tithe', () => {
     expect(planIncome(funds, { ...tithe, memberId: 'm-2' }, members)).toEqual({
       ok: false,
-      errors: ['El miembro «Galvis Mora» está inactivo: actívalo o elige otro.'],
+      errors: ['El miembro «Galvis Mora» está inactivo: actívelo o elija otro.'],
     });
   });
 
   it('rejects a member on an offering: the offering is not identified', () => {
     expect(planIncome(funds, { ...valid, memberId: 'm-1' }, members)).toEqual({
       ok: false,
-      errors: ['La ofrenda no se identifica con un miembro: déjala sin miembro.'],
+      errors: ['La ofrenda no se identifica con un miembro: déjela sin miembro.'],
     });
   });
 
@@ -586,7 +586,7 @@ describe('planFundTransfer', () => {
   it('rejects a missing, unknown or inactive fund on either side', () => {
     expect(planFundTransfer(funds, { ...validFundTransfer, fromFundId: '', toFundId: '' })).toEqual({
       ok: false,
-      errors: ['Elige el fondo de origen.', 'Elige el fondo de destino.'],
+      errors: ['Elija el fondo de origen.', 'Elija el fondo de destino.'],
     });
     expect(planFundTransfer(funds, { ...validFundTransfer, fromFundId: 'f-otra-iglesia' })).toEqual({
       ok: false,
@@ -594,14 +594,14 @@ describe('planFundTransfer', () => {
     });
     expect(planFundTransfer(funds, { ...validFundTransfer, toFundId: 'f-cl' })).toEqual({
       ok: false,
-      errors: ['El fondo «Fondo viejo» está inactivo: actívalo o elige otro.'],
+      errors: ['El fondo «Fondo viejo» está inactivo: actívelo o elija otro.'],
     });
   });
 
   it('applies the rules every movement shares and reports every problem at once', () => {
     expect(planFundTransfer(funds, { date: '2026-02-30', concept: '', amount: '12,5', fromFundId: 'f-of', toFundId: 'f-pt', channel: '' })).toEqual({
       ok: false,
-      errors: ['La fecha no es válida.', 'Falta el concepto.', 'El monto debe ser en pesos enteros, como 150.000.', 'Elige el medio: efectivo o transferencia.'],
+      errors: ['La fecha no es válida.', 'Falta el concepto.', 'El monto debe ser en pesos enteros, como 150.000.', 'Elija el medio: efectivo o transferencia.'],
     });
   });
 
@@ -650,12 +650,12 @@ describe('planChannelTransfer', () => {
   it('rejects a missing or unknown channel and a missing, unknown or inactive fund', () => {
     expect(planChannelTransfer(funds, { ...validChannelTransfer, fromChannel: '', toChannel: 'CHEQUE' })).toEqual({
       ok: false,
-      errors: ['Elige el medio de origen.', 'El medio de destino no existe.'],
+      errors: ['Elija el medio de origen.', 'El medio de destino no existe.'],
     });
-    expect(planChannelTransfer(funds, { ...validChannelTransfer, fundId: '' })).toEqual({ ok: false, errors: ['Elige el fondo.'] });
+    expect(planChannelTransfer(funds, { ...validChannelTransfer, fundId: '' })).toEqual({ ok: false, errors: ['Elija el fondo.'] });
     expect(planChannelTransfer(funds, { ...validChannelTransfer, fundId: 'f-cl' })).toEqual({
       ok: false,
-      errors: ['El fondo «Fondo viejo» está inactivo: actívalo o elige otro.'],
+      errors: ['El fondo «Fondo viejo» está inactivo: actívelo o elija otro.'],
     });
   });
 });
@@ -792,7 +792,7 @@ describe('editing a pending entry (story 35)', () => {
   it('reports every problem at once, as a new entry does', () => {
     expect(planEdit(catalogs, expense, { ...entryInput(expense), amount: '1,5', ministryId: 'mi-2', concept: '' })).toEqual({
       ok: false,
-      errors: ['Falta el concepto.', 'El monto debe ser en pesos enteros, como 150.000.', 'El ministerio «Caballeros» está inactivo: actívalo o elige otro.'],
+      errors: ['Falta el concepto.', 'El monto debe ser en pesos enteros, como 150.000.', 'El ministerio «Caballeros» está inactivo: actívelo o elija otro.'],
     });
   });
 
@@ -810,7 +810,7 @@ describe('editing a pending entry (story 35)', () => {
     const transfer: Entry = { ...income, id: 'e-4', type: 'FUND_TRANSFER', toFundId: 'f-pt' };
     expect(planEdit(catalogs, transfer, entryInput(transfer))).toEqual({
       ok: false,
-      errors: ['Un traslado no se edita: bórralo y regístralo de nuevo.'],
+      errors: ['Un traslado no se edita: bórrelo y regístrelo de nuevo.'],
     });
   });
 });
