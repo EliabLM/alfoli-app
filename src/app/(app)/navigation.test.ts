@@ -2,24 +2,33 @@ import { describe, expect, it } from 'vitest';
 import { isActive, MORE_HREF, navigationFor } from './navigation';
 
 describe('navigationFor', () => {
-  it('the treasurer gets Libro · Conciliar · Miembros in the bar and the rest in Más', () => {
+  it('the treasurer gets Libro · Conciliar · Miembros in the bar and the rest, with Equipo, in Más', () => {
     const { tabs, more } = navigationFor('TREASURER');
     expect(tabs.map((t) => t.label)).toEqual(['Libro', 'Conciliar', 'Miembros']);
     expect(tabs.map((t) => t.href)).toEqual(['/libro', '/conciliacion', '/miembros']);
-    expect(more.map((m) => m.label)).toEqual(['Fondos', 'Ministerios', 'Rubros']);
+    expect(more.map((m) => m.label)).toEqual(['Fondos', 'Ministerios', 'Rubros', 'Equipo']);
+    expect(more.map((m) => m.href)).toEqual(['/fondos', '/ministerios', '/rubros', '/equipo']);
   });
 
-  it('only lists screens that exist: Equipo and Bitácora wait for their issues', () => {
-    const { tabs, more } = navigationFor('TREASURER');
-    const labels = [...tabs, ...more].map((i) => i.label);
-    expect(labels).not.toContain('Equipo');
-    expect(labels).not.toContain('Bitácora');
+  it('only lists screens that exist: Bitácora waits for its issue', () => {
+    for (const role of ['TREASURER', 'PASTOR'] as const) {
+      const { tabs, more } = navigationFor(role);
+      expect([...tabs, ...more].map((i) => i.label)).not.toContain('Bitácora');
+    }
   });
 
-  it('the pastor bar is ready to receive its own tabs (#9): by now only Libro', () => {
+  it('the pastor gets Libro · Actas in the bar (and Más) and Miembros, Equipo and the catalogs in Más', () => {
     const { tabs, more } = navigationFor('PASTOR');
-    expect(tabs.map((t) => t.label)).toEqual(['Libro']);
-    expect(more).toEqual([]);
+    expect(tabs.map((t) => t.label)).toEqual(['Libro', 'Actas']);
+    expect(tabs.map((t) => t.href)).toEqual(['/libro', '/conciliacion']);
+    expect(more.map((m) => m.label)).toEqual(['Miembros', 'Fondos', 'Ministerios', 'Rubros', 'Equipo']);
+  });
+
+  it('the pastor is offered no screen that only writes', () => {
+    const { tabs, more } = navigationFor('PASTOR');
+    const hrefs = [...tabs, ...more].map((i) => i.href);
+    expect(hrefs).not.toContain('/libro/nuevo');
+    expect(hrefs.every((href) => !/editar|nuevo|invitar/.test(href))).toBe(true);
   });
 
   it('a user without a church has no sections', () => {
