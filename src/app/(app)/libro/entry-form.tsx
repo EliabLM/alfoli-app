@@ -35,8 +35,50 @@ function FieldError({ id, message }: { id: string; message?: string }) {
   );
 }
 
+/** The amount in whole pesos, large, grouped in thousands while typing. */
+export function AmountField({
+  value,
+  onChange,
+  error,
+}: {
+  value: string;
+  onChange: (value: string) => void;
+  error?: string;
+}) {
+  const id = useId();
+  return (
+    <div className="space-y-1.5">
+      <label htmlFor={`${id}-amount`} className="block text-sm font-medium">
+        Monto
+      </label>
+      <div
+        className={cn(
+          'flex h-16 items-center gap-1.5 rounded-xl border bg-card px-4 focus-within:border-primary focus-within:ring-[3px] focus-within:ring-ring/25',
+          error ? 'border-destructive' : 'border-input',
+        )}
+      >
+        <span aria-hidden="true" className="font-serif text-[28px] text-muted-foreground">
+          $
+        </span>
+        <input
+          id={`${id}-amount`}
+          name="amount"
+          inputMode="numeric"
+          autoComplete="off"
+          placeholder="0"
+          value={value}
+          onChange={(event) => onChange(groupPesos(event.target.value))}
+          {...(error ? { 'aria-invalid': true as const, 'aria-describedby': `${id}-amount-error` } : {})}
+          className="min-w-0 flex-1 bg-transparent font-serif text-[32px] font-bold tabular-nums outline-none placeholder:text-input"
+        />
+      </div>
+      <FieldError id={`${id}-amount-error`} message={error} />
+    </div>
+  );
+}
+
 /** The member who gave a tithe, found while typing (story 17); a deactivated one is not offered, and the form says why. */
-function MemberPicker({
+export function MemberPicker({
   members,
   member,
   onPick,
@@ -47,13 +89,14 @@ function MemberPicker({
   onPick: (member: Member | null) => void;
   error?: string;
 }) {
+  const id = useId();
   const [query, setQuery] = useState('');
   const { found, deactivated } = useMemo(() => searchTitheMembers(members, query), [members, query]);
   const shown = found.slice(0, MAX_RESULTS);
 
   return (
     <div className="space-y-1.5">
-      <label htmlFor="member-search" className="block text-sm font-medium">
+      <label htmlFor={`${id}-member`} className="block text-sm font-medium">
         Miembro que diezma
       </label>
       <input type="hidden" name="memberId" value={member?.id ?? ''} />
@@ -79,13 +122,13 @@ function MemberPicker({
           <div className="flex h-11 items-center gap-2 px-3">
             <Search aria-hidden="true" className="size-[18px] shrink-0 text-muted-foreground" />
             <input
-              id="member-search"
+              id={`${id}-member`}
               type="search"
               autoComplete="off"
               placeholder="Escriba el nombre o el apellido"
               value={query}
               aria-invalid={error ? true : undefined}
-              aria-describedby={error ? 'member-error' : undefined}
+              aria-describedby={error ? `${id}-member-error` : undefined}
               onChange={(event) => setQuery(event.target.value)}
               className="block h-full w-full min-w-0 bg-transparent text-base outline-none"
             />
@@ -121,7 +164,7 @@ function MemberPicker({
           )}
         </div>
       )}
-      <FieldError id="member-error" message={error} />
+      <FieldError id={`${id}-member-error`} message={error} />
     </div>
   );
 }
@@ -257,33 +300,7 @@ export function EntryForm({
           </Segmented>
         )}
 
-        <div className="space-y-1.5">
-          <label htmlFor={`${id}-amount`} className="block text-sm font-medium">
-            Monto
-          </label>
-          <div
-            className={cn(
-              'flex h-16 items-center gap-1.5 rounded-xl border bg-card px-4 focus-within:border-primary focus-within:ring-[3px] focus-within:ring-ring/25',
-              problems.amount ? 'border-destructive' : 'border-input',
-            )}
-          >
-            <span aria-hidden="true" className="font-serif text-[28px] text-muted-foreground">
-              $
-            </span>
-            <input
-              id={`${id}-amount`}
-              name="amount"
-              inputMode="numeric"
-              autoComplete="off"
-              placeholder="0"
-              value={amount}
-              onChange={(event) => setAmount(groupPesos(event.target.value))}
-              {...invalid('amount')}
-              className="min-w-0 flex-1 bg-transparent font-serif text-[32px] font-bold tabular-nums outline-none placeholder:text-input"
-            />
-          </div>
-          <FieldError id={errorId('amount')} message={problems.amount} />
-        </div>
+        <AmountField value={amount} onChange={setAmount} error={problems.amount} />
 
         <fieldset aria-describedby={problems.fund ? errorId('fund') : undefined}>
           <legend className="mb-2 text-sm font-medium">Fondo</legend>

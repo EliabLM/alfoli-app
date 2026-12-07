@@ -8,8 +8,16 @@ import { EntryEditForm } from './entry-edit-form';
 
 export const metadata: Metadata = { title: 'Editar movimiento · Alfolí' };
 
-export default async function EditEntryPage({ params }: { params: Promise<{ id: string }> }) {
+export default async function EditEntryPage({
+  params,
+  searchParams,
+}: {
+  params: Promise<{ id: string }>;
+  searchParams: Promise<{ volver?: string }>;
+}) {
   const { id } = await params;
+  // Opened from the count of a reconciliation, it goes back there. Only the two known places.
+  const returnTo = (await searchParams).volver === 'conciliacion' ? '/conciliacion' : '/libro';
   const current = await requireAppAccess();
   // Only the treasurer corrects the book; an entry that is not in the church is not found.
   if (!current.church || current.church.role !== 'TREASURER') redirect('/libro');
@@ -39,6 +47,7 @@ export default async function EditEntryPage({ params }: { params: Promise<{ id: 
       </div>
       <EntryEditForm
         entryId={entry.id}
+        returnTo={returnTo}
         type={entry.type}
         initial={entryInput(entry)}
         funds={funds.filter((fund) => fund.active || fund.id === entry.fundId).map(({ id: fundId, name, kind }) => ({ id: fundId, name, kind }))}

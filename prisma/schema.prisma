@@ -171,6 +171,9 @@ model Entry {
   /// The reconciliation that took it; empty while it is pending. Once set, a
   /// trigger refuses any UPDATE or DELETE of the entry: it is only reversed.
   reconciliationId String?         @map("reconciliation_id") @db.Uuid
+  /// Only on the loose cash of a count: the reconciliation it was counted in.
+  /// One per reconciliation (partial unique index in the migration).
+  looseCashOfId    String?         @map("loose_cash_of_id") @db.Uuid
   recordedBy       String          @map("recorded_by")
   recordedAt       DateTime        @default(now()) @map("recorded_at") @db.Timestamptz(3)
   church           Church          @relation(fields: [churchId], references: [id], onDelete: Restrict, onUpdate: Restrict)
@@ -179,7 +182,8 @@ model Entry {
   ministry         Ministry?       @relation(fields: [churchId, ministryId], references: [churchId, id], onDelete: Restrict, onUpdate: Restrict)
   lineItem         LineItem?       @relation(fields: [churchId, lineItemId], references: [churchId, id], onDelete: Restrict, onUpdate: Restrict)
   member           Member?         @relation(fields: [churchId, memberId], references: [churchId, id], onDelete: Restrict, onUpdate: Restrict)
-  reconciliation   Reconciliation? @relation(fields: [churchId, reconciliationId], references: [churchId, id], onDelete: Restrict, onUpdate: Restrict)
+  reconciliation   Reconciliation? @relation("ReconciliationEntries", fields: [churchId, reconciliationId], references: [churchId, id], onDelete: Restrict, onUpdate: Restrict)
+  looseCashOf      Reconciliation? @relation("ReconciliationLooseCash", fields: [churchId, looseCashOfId], references: [churchId, id], onDelete: Restrict, onUpdate: Restrict)
   recorder         User            @relation(fields: [recordedBy], references: [id], onDelete: Restrict, onUpdate: Restrict)
 
   @@index([churchId, date])
@@ -216,7 +220,8 @@ model Reconciliation {
   church      Church                   @relation(fields: [churchId], references: [id], onDelete: Restrict, onUpdate: Restrict)
   opener      User                     @relation("ReconciliationOpener", fields: [openedBy], references: [id], onDelete: Restrict, onUpdate: Restrict)
   closer      User?                    @relation("ReconciliationCloser", fields: [closedBy], references: [id], onDelete: Restrict, onUpdate: Restrict)
-  entries     Entry[]
+  entries     Entry[]                  @relation("ReconciliationEntries")
+  looseCash   Entry[]                  @relation("ReconciliationLooseCash")
   attendees   ReconciliationAttendee[]
 
   /// Target of the foreign keys, so nothing points to a reconciliation of another church.

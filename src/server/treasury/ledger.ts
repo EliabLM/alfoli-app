@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import {
+  isCashOffering,
   ledger,
   planChannelTransfer,
   planDelete,
@@ -45,6 +46,7 @@ const ENTRY_FIELDS = {
   relatedParty: true,
   recordedAt: true,
   reconciliationId: true,
+  looseCashOfId: true,
 } as const;
 
 /** A DATE column comes back as midnight UTC of that day. */
@@ -66,6 +68,7 @@ type EntryRow = {
   relatedParty: boolean;
   recordedAt: Date;
   reconciliationId: string | null;
+  looseCashOfId: string | null;
 };
 
 function toEntry(row: EntryRow): Entry {
@@ -81,7 +84,7 @@ export async function loadEntries(tx: Tx): Promise<Entry[]> {
  * and the member by id only. The log is append-only, so a name saved there
  * could never be removed.
  */
-function entrySnapshot({
+export function entrySnapshot({
   type,
   date,
   concept,
@@ -118,7 +121,7 @@ async function findEntry(tx: Tx, entryId: string): Promise<Entry> {
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
-async function saveEntry({ tx, churchId, log }: WriteContext, userId: string, planned: NewEntry): Promise<Entry> {
+export async function saveEntry({ tx, churchId, log }: WriteContext, userId: string, planned: NewEntry): Promise<Entry> {
   const row = await tx.entry.create({
     data: {
       id: randomUUID(),
@@ -135,6 +138,7 @@ async function saveEntry({ tx, churchId, log }: WriteContext, userId: string, pl
       ministryId: planned.ministryId,
       lineItemId: planned.lineItemId,
       relatedParty: planned.relatedParty,
+      looseCashOfId: planned.looseCashOfId,
       recordedBy: userId,
     },
     select: ENTRY_FIELDS,
@@ -233,6 +237,8 @@ export function editEntry(db: Db, userId: string, entryId: string, input: Expens
         ministryId: entry.ministryId,
         lineItemId: entry.lineItemId,
         relatedParty: entry.relatedParty,
+        // Moved to another fund or channel, it is no longer the loose cash of the meeting.
+        looseCashOfId: isCashOffering(funds, entry) ? current.looseCashOfId : null,
       },
       select: ENTRY_FIELDS,
     });

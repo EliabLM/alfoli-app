@@ -58,6 +58,8 @@ Antes de trabajar, lee `GLOSSARY.md`, los ADR de `docs/adr/` y `docs/agents/` (i
 | Traslado entre medios | `ChannelTransfer` |
 | Conciliación | `Reconciliation` |
 | Conteo | `Count` |
+| Sobre | `Envelope` |
+| Efectivo suelto | `LooseCash` |
 | Quincena | `Fortnight` |
 | Acta | `Minutes` |
 | Presentes | `attendees` |

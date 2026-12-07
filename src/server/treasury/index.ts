@@ -4,5 +4,6 @@ export * from './catalogs';
 export * from './ledger';
 export * from './members';
 export * from './reconciliations';
+export * from './count';
 export * from './team';
 export * from './audit';

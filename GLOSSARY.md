@@ -68,6 +68,14 @@ _Avoid_: ofrenda de alabanzas, diezmo del diezmo
 El acto de contar la plata dentro de una conciliación: los sobres (cada diezmo), el efectivo suelto y las transferencias, por separado. Junta varios cultos y no se segmenta por culto.
 _Avoid_: arqueo, cierre de caja, culto
 
+**Sobre**:
+El diezmo en efectivo de una persona o familia, que se abre y se anota uno por uno durante el conteo, con su miembro.
+_Avoid_: ofrenda, comprobante
+
+**Efectivo suelto**:
+El efectivo que llegó sin sobre. En el conteo se anota como un solo monto de ofrenda en efectivo por conciliación; si se vuelve a contar, se corrige ese mismo monto.
+_Avoid_: caja menor, sobrante
+
 **Conciliación**:
 La reunión con los pastores que cierra una quincena. Se lleva todos los movimientos pendientes hasta ese momento, sin importar su fecha; contiene el conteo, compara el saldo del libro con la plata real (efectivo de los pastores y saldo del Nequi), deja constancia de las diferencias en su acta y hace el traslado del diezmo de diezmos. Una vez cerrada, sus movimientos no se editan; solo se anulan.
 _Avoid_: cierre, arqueo, auditoría

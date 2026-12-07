@@ -1,0 +1,157 @@
+import { describe, expect, it } from 'vitest';
+import { countSheet, looseCashEntry, planEnvelope, planLooseCash } from './count';
+import type { Fund } from './funds';
+import type { Entry } from './ledger';
+import type { Member } from './members';
+
+const fund = (id: string, name: string, kind: Fund['kind']): Fund => ({ id, name, kind, active: true, restricted: false });
+const tithes = fund('f-ti', 'Diezmos', 'TITHES');
+const offerings = fund('f-of', 'Ofrendas', 'OFFERINGS');
+const temple = fund('f-te', 'Protemplo', 'REGULAR');
+const funds = [tithes, offerings, temple];
+
+const rios: Member = { id: 'm-1', name: 'Familia Ríos Prueba', type: 'FAMILY', active: true };
+const marta: Member = { id: 'm-2', name: 'Marta Inventada', type: 'PERSON', active: true };
+const members = [rios, marta];
+
+const meeting = { id: 'c-1', status: 'OPEN' as const, meetingDate: '2026-12-06' };
+
+let sequence = 0;
+const entry = (extra: Partial<Entry> = {}): Entry => ({
+  id: `e-${++sequence}`,
+  type: 'INCOME',
+  date: '2026-12-04',
+  concept: 'Movimiento de prueba',
+  amount: 1_000_000n,
+  fundId: offerings.id,
+  channel: 'CASH',
+  toFundId: null,
+  toChannel: null,
+  memberId: null,
+  ministryId: null,
+  lineItemId: null,
+  relatedParty: false,
+  recordedAt: new Date(Date.UTC(2026, 11, 4, 15, 0, sequence)),
+  reconciliationId: null,
+  looseCashOfId: null,
+  ...extra,
+});
+
+describe('planEnvelope (story 44)', () => {
+  it('is a cash tithe of the member, dated the day of the meeting', () => {
+    const planned = planEnvelope(funds, members, meeting, { memberId: rios.id, amount: '120.000' });
+
+    expect(planned).toMatchObject({
+      ok: true,
+      entry: {
+        type: 'INCOME',
+        fundId: tithes.id,
+        channel: 'CASH',
+        memberId: rios.id,
+        amount: 12_000_000n,
+        date: '2026-12-06',
+        concept: 'Diezmo',
+      },
+    });
+  });
+
+  it('needs the member and the amount', () => {
+    const planned = planEnvelope(funds, members, meeting, { memberId: '', amount: '' });
+
+    expect(planned.ok).toBe(false);
+    expect(!planned.ok && planned.errors.join(' ')).toContain('Falta el monto.');
+    expect(!planned.ok && planned.errors.join(' ')).toContain('El diezmo lleva el miembro');
+  });
+
+  it('is only counted inside an open reconciliation', () => {
+    const input = { memberId: rios.id, amount: '120.000' };
+
+    expect(planEnvelope(funds, members, null, input)).toEqual({ ok: false, errors: ['No hay una conciliación abierta.'] });
+    expect(planEnvelope(funds, members, { ...meeting, status: 'CLOSED' }, input)).toEqual({
+      ok: false,
+      errors: ['La conciliación ya está cerrada: no se reabre.'],
+    });
+  });
+});
+
+describe('planLooseCash (story 45)', () => {
+  it('is one cash offering without a member, marked as the loose cash of the meeting', () => {
+    const planned = planLooseCash(funds, meeting, '350.000');
+
+    expect(planned).toMatchObject({
+      ok: true,
+      entry: {
+        type: 'INCOME',
+        fundId: offerings.id,
+        channel: 'CASH',
+        memberId: null,
+        amount: 35_000_000n,
+        date: '2026-12-06',
+        concept: 'Ofrenda suelta',
+        looseCashOfId: meeting.id,
+      },
+    });
+  });
+
+  it('refuses no amount, and a meeting that is not open', () => {
+    expect(planLooseCash(funds, meeting, '0').ok).toBe(false);
+    expect(planLooseCash(funds, null, '350.000').ok).toBe(false);
+  });
+});
+
+describe('looseCashEntry', () => {
+  it('is the pending cash offering marked for the meeting, if it still is one', () => {
+    const marked = entry({ looseCashOfId: meeting.id });
+
+    expect(looseCashEntry(funds, [entry(), marked], meeting.id)).toEqual(marked);
+    expect(looseCashEntry(funds, [entry({ looseCashOfId: 'c-0' })], meeting.id)).toBeNull();
+    // Corrected in the book to another fund: it is no longer the loose cash.
+    expect(looseCashEntry(funds, [entry({ looseCashOfId: meeting.id, fundId: temple.id })], meeting.id)).toBeNull();
+    expect(looseCashEntry(funds, [entry({ looseCashOfId: meeting.id, reconciliationId: 'c-0' })], meeting.id)).toBeNull();
+  });
+});
+
+describe('countSheet', () => {
+  const envelope = entry({ fundId: tithes.id, memberId: rios.id, amount: 12_000_000n });
+  const second = entry({ fundId: tithes.id, memberId: marta.id, amount: 5_000_000n });
+  const loose = entry({ looseCashOfId: meeting.id, amount: 35_000_000n });
+  const offeringInBook = entry({ amount: 2_000_000n });
+  const titheTransfer = entry({ fundId: tithes.id, memberId: marta.id, channel: 'TRANSFER', amount: 20_000_000n });
+  const offeringTransfer = entry({ channel: 'TRANSFER', amount: 3_000_000n });
+  const templeTransfer = entry({ fundId: temple.id, channel: 'TRANSFER', amount: 1_000_000n });
+  const cashExpense = entry({ type: 'EXPENSE', ministryId: 'min', amount: 8_000_000n });
+  const transferExpense = entry({ type: 'EXPENSE', ministryId: 'min', channel: 'TRANSFER', amount: 4_000_000n });
+  const deposit = entry({ type: 'CHANNEL_TRANSFER', toChannel: 'TRANSFER', amount: 9_000_000n });
+  const reconciled = entry({ fundId: tithes.id, memberId: rios.id, channel: 'TRANSFER', reconciliationId: 'c-0' });
+
+  const sheet = countSheet(
+    funds,
+    members,
+    [envelope, second, loose, offeringInBook, titheTransfer, offeringTransfer, templeTransfer, cashExpense, transferExpense, deposit, reconciled],
+    meeting.id,
+  );
+
+  it('lists the envelopes, the last one first, with who gave each', () => {
+    expect(sheet.envelopes.lines.map((line) => [line.id, line.memberName])).toEqual([
+      [second.id, 'Marta Inventada'],
+      [envelope.id, 'Familia Ríos Prueba'],
+    ]);
+    expect(sheet.envelopes.total).toBe(17_000_000n);
+  });
+
+  it('keeps the loose cash apart from the cash offerings already in the book', () => {
+    expect(sheet.looseCash?.id).toBe(loose.id);
+    expect(sheet.otherCashOfferings.lines.map((line) => line.id)).toEqual([offeringInBook.id]);
+    expect(sheet.otherCashOfferings.total).toBe(2_000_000n);
+  });
+
+  it('adds up the pending incomes by transfer, never the expenses, the deposits or what is reconciled (story 46)', () => {
+    expect(sheet.transfers.lines.map((line) => line.id).sort()).toEqual([titheTransfer.id, offeringTransfer.id, templeTransfer.id].sort());
+    expect(sheet.transfers).toMatchObject({ total: 24_000_000n, tithes: 20_000_000n, offerings: 3_000_000n, others: 1_000_000n });
+  });
+
+  it('lists the pending expenses of both channels as the distribution (story 52)', () => {
+    expect(sheet.expenses.lines.map((line) => line.id).sort()).toEqual([cashExpense.id, transferExpense.id].sort());
+    expect(sheet.expenses.total).toBe(12_000_000n);
+  });
+});
