@@ -53,6 +53,7 @@ const WRITES: Record<string, (userId: string) => Promise<unknown>> = {
   closeReconciliation: (u) => treasury.closeReconciliation(db, u, { reconciliationId: ID, attendeeIds: [] }),
   recordEnvelope: (u) => treasury.recordEnvelope(db, u, { reconciliationId: ID, memberId: ID, amount: '1.000' }),
   saveLooseCash: (u) => treasury.saveLooseCash(db, u, { reconciliationId: ID, amount: '1.000' }),
+  noteRealMoney: (u) => treasury.noteRealMoney(db, u, { reconciliationId: ID, channel: 'CASH', amount: '1.000', note: '' }),
   invitePastor: (u) => treasury.invitePastor(db, u, { email: 'otro@ejemplo.test' }),
   resendInvitation: (u) => treasury.resendInvitation(db, u, ID),
 };
