@@ -10,6 +10,12 @@ function warningsOf(result: unknown): string[] {
   return warnings.map((warning) => String((warning as { message?: unknown }).message ?? '')).filter(Boolean);
 }
 
+/** The path of the invitation link an operation handed back, if any. */
+function linkOf(result: unknown): string | undefined {
+  const link = (result as { link?: unknown } | null)?.link;
+  return typeof link === 'string' ? link : undefined;
+}
+
 /**
  * Runs a treasury operation for a form and refreshes the page; a rejection becomes the form's error.
  * A page with its own loading state refreshes itself (`revalidate: false`): see miembros/members-view.tsx.
@@ -30,5 +36,5 @@ export async function runTreasuryAction(
     throw error;
   }
   if (options?.revalidate !== false) revalidatePath(path);
-  return { error: null, done: Date.now(), warnings: warningsOf(result) };
+  return { error: null, done: Date.now(), warnings: warningsOf(result), link: linkOf(result) };
 }
