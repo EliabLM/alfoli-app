@@ -1,0 +1,139 @@
+import { describe, expect, it } from 'vitest';
+import { describeAction, describeChanges, summarizeChanges } from './audit';
+
+describe('describeAction', () => {
+  it('names an entry by its type, so an income and an expense do not read the same', () => {
+    expect(describeAction({ action: 'entry.created', after: { type: 'INCOME' } })).toMatchObject({
+      sentence: 'registró un ingreso',
+      badge: 'Registró un ingreso',
+      title: 'Ingreso registrado',
+      tone: 'create',
+    });
+    expect(describeAction({ action: 'entry.updated', before: { type: 'EXPENSE' }, after: { type: 'EXPENSE' } })).toMatchObject({
+      sentence: 'editó un gasto',
+      title: 'Gasto editado',
+      tone: 'edit',
+    });
+    expect(describeAction({ action: 'entry.deleted', before: { type: 'FUND_TRANSFER' } })).toMatchObject({
+      sentence: 'borró un traslado entre fondos',
+      title: 'Traslado entre fondos borrado',
+    });
+    expect(describeAction({ action: 'entry.created', after: { type: 'CHANNEL_TRANSFER' } }).sentence).toBe(
+      'registró un traslado entre medios',
+    );
+  });
+
+  it('gives a label in Spanish to every action the treasury service writes', () => {
+    const written = [
+      'church.created',
+      'fund.created', 'fund.renamed', 'fund.activated', 'fund.deactivated', 'fund.restricted', 'fund.unrestricted', 'fund.deleted',
+      'ministry.created', 'ministry.renamed', 'ministry.activated', 'ministry.deactivated', 'ministry.deleted',
+      'lineItem.created', 'lineItem.renamed', 'lineItem.activated', 'lineItem.deactivated', 'lineItem.deleted',
+      'member.created', 'member.updated', 'member.activated', 'member.deactivated',
+      'invitation.created', 'invitation.resent', 'invitation.accepted',
+      'reconciliation.opened', 'reconciliation.closed',
+    ];
+    for (const action of written) {
+      const label = describeAction({ action });
+      expect(label.sentence, action).not.toMatch(/[._]|hizo un cambio/i);
+      expect(label.title, action).not.toBe('Cambio registrado');
+    }
+    expect(describeAction({ action: 'member.deactivated' }).sentence).toBe('desactivó un miembro');
+    expect(describeAction({ action: 'lineItem.renamed' }).sentence).toBe('renombró un rubro');
+    expect(describeAction({ action: 'invitation.created' }).sentence).toBe('invitó a un pastor');
+    expect(describeAction({ action: 'reconciliation.closed' }).sentence).toBe('cerró una conciliación');
+  });
+
+  it('marks a reversal as void, and an action it does not know as a plain change', () => {
+    expect(describeAction({ action: 'entry.reversed', after: { type: 'EXPENSE' } })).toMatchObject({
+      sentence: 'anuló un gasto',
+      tone: 'void',
+    });
+    expect(describeAction({ action: 'thing.exploded' })).toMatchObject({
+      sentence: 'hizo un cambio',
+      title: 'Cambio registrado',
+      tone: 'other',
+    });
+  });
+});
+
+describe('describeChanges', () => {
+  const names = { f1: 'Ofrendas', f2: 'Protemplo', m1: 'Familia Rincón Ortega', mi1: 'Administración' };
+
+  it('lists only what changed, with the Design words and the ids resolved to names', () => {
+    const before = { type: 'INCOME', date: '2026-12-13', concept: 'Diezmo', amount: '350000.00', fundId: 'f1', channel: 'CASH', memberId: 'm1' };
+    const after = { ...before, amount: '380000.00', channel: 'TRANSFER' };
+    expect(describeChanges(before, after, names)).toEqual([
+      { field: 'Monto', before: '$350.000', after: '$380.000' },
+      { field: 'Medio', before: 'Efectivo', after: 'Transferencia' },
+    ]);
+  });
+
+  it('shows how a new thing was left, with no "before"', () => {
+    const after = { type: 'EXPENSE', date: '2026-12-12', concept: 'Pago aseo', amount: '120000.00', fundId: 'f1', channel: 'CASH', ministryId: 'mi1', relatedParty: false };
+    expect(describeChanges(null, after, names)).toEqual([
+      { field: 'Tipo', before: null, after: 'Gasto' },
+      { field: 'Fecha', before: null, after: '12-dic-2026' },
+      { field: 'Concepto', before: null, after: 'Pago aseo' },
+      { field: 'Monto', before: null, after: '$120.000' },
+      { field: 'Fondo', before: null, after: 'Ofrendas' },
+      { field: 'Medio', before: null, after: 'Efectivo' },
+      { field: 'Ministerio', before: null, after: 'Administración' },
+      { field: 'Persona vinculada', before: null, after: 'No' },
+    ]);
+  });
+
+  it('shows what a deleted thing was, with no "after", and skips empty values', () => {
+    expect(describeChanges({ name: 'Protemplo', kind: 'REGULAR', active: true, restricted: false, note: null }, null, names)).toEqual([
+      { field: 'Nombre', before: 'Protemplo', after: null },
+      { field: 'Tipo', before: 'Fondo', after: null },
+      { field: 'Estado', before: 'Activo', after: null },
+      { field: 'Restringido', before: 'No', after: null },
+    ]);
+  });
+
+  it('writes states, roles and counts in words', () => {
+    expect(describeChanges({ type: 'FAMILY', active: true }, { type: 'FAMILY', active: false }, names)).toEqual([
+      { field: 'Estado', before: 'Activo', after: 'Desactivado' },
+    ]);
+    expect(describeChanges(null, { role: 'PASTOR' }, names)).toEqual([{ field: 'Rol', before: null, after: 'Pastor' }]);
+    expect(describeChanges({ status: 'OPEN' }, { status: 'CLOSED', attendeeIds: ['u1', 'u2'], entryIds: ['e1'] }, names)).toEqual([
+      { field: 'Estado', before: 'Abierta', after: 'Cerrada' },
+      { field: 'Presentes', before: null, after: '2' },
+      { field: 'Movimientos', before: null, after: '1' },
+    ]);
+  });
+
+  it('says so when an id no longer resolves, and has nothing to show for an empty change', () => {
+    expect(describeChanges(null, { fundId: 'gone' }, names)).toEqual([{ field: 'Fondo', before: null, after: 'Ya no existe' }]);
+    expect(describeChanges(null, null, names)).toEqual([]);
+    expect(describeChanges({ amount: '1.00' }, { amount: '1.00' }, names)).toEqual([]);
+  });
+});
+
+describe('summarizeChanges', () => {
+  it('says which data changed, in singular and plural', () => {
+    expect(summarizeChanges([{ field: 'Monto', before: '$1', after: '$2' }])).toBe('1 dato cambió: monto');
+    expect(
+      summarizeChanges([
+        { field: 'Monto', before: '$1', after: '$2' },
+        { field: 'Medio', before: 'Efectivo', after: 'Transferencia' },
+      ]),
+    ).toBe('2 datos cambiaron: monto, medio');
+  });
+
+  it('says what a new thing is, with its first two data', () => {
+    expect(
+      summarizeChanges([
+        { field: 'Monto', before: null, after: '$486.000' },
+        { field: 'Fondo', before: null, after: 'Ofrendas' },
+        { field: 'Medio', before: null, after: 'Efectivo' },
+      ]),
+    ).toBe('Nuevo: $486.000 · Ofrendas');
+  });
+
+  it('says what a deleted thing was, and has a line for an entry with nothing to show', () => {
+    expect(summarizeChanges([{ field: 'Nombre', before: 'Protemplo', after: null }])).toBe('Se borró: Protemplo');
+    expect(summarizeChanges([])).toBe('Sin datos que mostrar');
+  });
+});

@@ -2,7 +2,7 @@
 
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { BookOpen, ClipboardCheck, FileText, Landmark, Menu, Tags, Users, UsersRound, Wallet, type LucideIcon } from 'lucide-react';
+import { BookOpen, ClipboardCheck, History, FileText, Landmark, Menu, Tags, Users, UsersRound, Wallet, type LucideIcon } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { isActive, MORE_HREF, type NavIcon, type NavItem } from './navigation';
 
@@ -15,6 +15,7 @@ export const ICONS: Record<NavIcon, LucideIcon> = {
   ministries: Landmark,
   'line-items': Tags,
   team: UsersRound,
+  audit: History,
 };
 
 export function NavIconOf({ icon, className }: { icon: NavIcon; className?: string }) {

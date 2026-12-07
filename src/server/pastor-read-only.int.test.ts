@@ -77,6 +77,8 @@ const NOT_WRITES = new Set([
   'getLedger',
   'getEntry',
   'getReconciliations',
+  'listAuditLog',
+  'getAuditEntry',
   // The invited person has no user yet: they present the token of the link.
   'findInvitation',
   'acceptInvitation',
@@ -101,16 +103,18 @@ describe('the pastor only reads', () => {
   });
 
   it('lets the pastor read what the treasurer reads', async () => {
-    const [funds, members, ledger, team] = await Promise.all([
+    const [funds, members, ledger, team, audit] = await Promise.all([
       treasury.listFunds(db, a.pastorId),
       treasury.listMembers(db, a.pastorId),
       treasury.getLedger(db, a.pastorId),
       treasury.listTeam(db, a.pastorId),
+      treasury.listAuditLog(db, a.pastorId),
     ]);
 
     expect(funds).toEqual(await treasury.listFunds(db, a.treasurerId));
     expect(members).toEqual(await treasury.listMembers(db, a.treasurerId));
     expect(ledger).toEqual(await treasury.getLedger(db, a.treasurerId));
     expect(team.people).toHaveLength(2);
+    expect(audit).toEqual(await treasury.listAuditLog(db, a.treasurerId));
   });
 });

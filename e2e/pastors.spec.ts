@@ -72,14 +72,14 @@ test('the treasurer invites a pastor, who creates a clave, signs in and only rea
     await expect(bar(page).getByRole('link')).toHaveText(['Libro', 'Actas', 'Más']);
     await bar(page).getByRole('link', { name: 'Más', exact: true }).click();
     await expect(page.getByText('Pastor · solo consulta')).toBeVisible();
-    await expect(page.getByRole('main').getByRole('link')).toHaveText(['Miembros', 'Fondos', 'Ministerios', 'Rubros', 'Equipo']);
+    await expect(page.getByRole('main').getByRole('link')).toHaveText(['Miembros', 'Fondos', 'Ministerios', 'Rubros', 'Equipo', 'Bitácora']);
     await expectNoSidewaysScroll(page);
   } else {
-    await expect(bar(page).getByRole('link')).toHaveText(['Libro', 'Actas', 'Miembros', 'Fondos', 'Ministerios', 'Rubros', 'Equipo']);
+    await expect(bar(page).getByRole('link')).toHaveText(['Libro', 'Actas', 'Miembros', 'Fondos', 'Ministerios', 'Rubros', 'Equipo', 'Bitácora']);
   }
 
   // Every screen reads, and none offers a button that writes.
-  for (const section of ['Libro', 'Actas', 'Miembros', 'Fondos', 'Ministerios', 'Rubros', 'Equipo']) {
+  for (const section of ['Libro', 'Actas', 'Miembros', 'Fondos', 'Ministerios', 'Rubros', 'Bitácora', 'Equipo']) {
     await goTo(page, section);
     await expect(page.getByRole('main').getByRole('heading', { level: 1 })).toBeVisible();
     await expect(page.getByRole('main').getByRole('button', { name: WRITE_BUTTONS })).toHaveCount(0);
@@ -89,6 +89,13 @@ test('the treasurer invites a pastor, who creates a clave, signs in and only rea
   // Equipo says it reads, and lists the pastor without any action.
   await expect(page.getByText('Usted consulta. Los cambios los hace el tesorero.')).toBeVisible();
   await expect(page.getByRole('listitem').or(page.getByRole('row')).filter({ hasText: `${pastor.name} (usted)` })).toBeVisible();
+
+  // Bitácora: the pastor reads who did what, with the invitation they just accepted.
+  await goTo(page, 'Bitácora');
+  await expect(page.getByRole('heading', { name: 'Bitácora', level: 1 })).toBeVisible();
+  await expect(page.getByRole('main')).toContainText('invitó a un pastor');
+  await expect(page.getByRole('main')).toContainText('aceptó la invitación');
+  await expect(page.getByRole('main').getByText(pastor.name).filter({ visible: true }).first()).toBeVisible();
 
   // A screen that only writes sends the pastor back to the book.
   await page.goto('/libro/00000000-0000-4000-8000-000000000001/editar');

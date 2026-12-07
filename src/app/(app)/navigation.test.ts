@@ -2,26 +2,19 @@ import { describe, expect, it } from 'vitest';
 import { isActive, MORE_HREF, navigationFor } from './navigation';
 
 describe('navigationFor', () => {
-  it('the treasurer gets Libro · Conciliar · Miembros in the bar and the rest, with Equipo, in Más', () => {
+  it('the treasurer gets Libro · Conciliar · Miembros in the bar and the rest, with Equipo and Bitácora, in Más', () => {
     const { tabs, more } = navigationFor('TREASURER');
     expect(tabs.map((t) => t.label)).toEqual(['Libro', 'Conciliar', 'Miembros']);
     expect(tabs.map((t) => t.href)).toEqual(['/libro', '/conciliacion', '/miembros']);
-    expect(more.map((m) => m.label)).toEqual(['Fondos', 'Ministerios', 'Rubros', 'Equipo']);
-    expect(more.map((m) => m.href)).toEqual(['/fondos', '/ministerios', '/rubros', '/equipo']);
+    expect(more.map((m) => m.label)).toEqual(['Fondos', 'Ministerios', 'Rubros', 'Equipo', 'Bitácora']);
+    expect(more.map((m) => m.href)).toEqual(['/fondos', '/ministerios', '/rubros', '/equipo', '/bitacora']);
   });
 
-  it('only lists screens that exist: Bitácora waits for its issue', () => {
-    for (const role of ['TREASURER', 'PASTOR'] as const) {
-      const { tabs, more } = navigationFor(role);
-      expect([...tabs, ...more].map((i) => i.label)).not.toContain('Bitácora');
-    }
-  });
-
-  it('the pastor gets Libro · Actas in the bar (and Más) and Miembros, Equipo and the catalogs in Más', () => {
+  it('the pastor gets Libro · Actas in the bar (and Más) and Miembros, Equipo, Bitácora and the catalogs in Más', () => {
     const { tabs, more } = navigationFor('PASTOR');
     expect(tabs.map((t) => t.label)).toEqual(['Libro', 'Actas']);
     expect(tabs.map((t) => t.href)).toEqual(['/libro', '/conciliacion']);
-    expect(more.map((m) => m.label)).toEqual(['Miembros', 'Fondos', 'Ministerios', 'Rubros', 'Equipo']);
+    expect(more.map((m) => m.label)).toEqual(['Miembros', 'Fondos', 'Ministerios', 'Rubros', 'Equipo', 'Bitácora']);
   });
 
   it('the pastor is offered no screen that only writes', () => {
