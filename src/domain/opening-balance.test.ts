@@ -1,0 +1,265 @@
+import { describe, expect, it } from 'vitest';
+import { describeAction, describeChanges } from './audit';
+import type { Fund } from './funds';
+import { entryInput, ledger, planDelete, planEdit, planReversal, type Entry } from './ledger';
+import { isLateEntry, minutesTotals } from './minutes';
+import { openingBalanceSheet, planOpeningBalances, planOpenOpening } from './opening-balance';
+import { channelDifferences, planClose, reconciliationName, type ChurchPerson, type NotedMoney } from './reconciliation';
+import { takenTithes } from './tithe-of-tithes';
+
+const fund = (id: string, name: string, extra: Partial<Fund> = {}): Fund => ({
+  id,
+  name,
+  kind: 'REGULAR',
+  active: true,
+  restricted: false,
+  ...extra,
+});
+const tithes = fund('f-di', 'Diezmos', { kind: 'TITHES' });
+const offerings = fund('f-of', 'Ofrendas', { kind: 'OFFERINGS' });
+const building = fund('f-pt', 'Protemplo', { restricted: true });
+const old = fund('f-old', 'Fondo viejo', { active: false });
+const funds = [tithes, offerings, building, old];
+
+let sequence = 0;
+const opening = (fundId: string, channel: Entry['channel'], amount: bigint, extra: Partial<Entry> = {}): Entry => ({
+  id: `e-${++sequence}`,
+  type: 'OPENING_BALANCE',
+  date: '2026-12-27',
+  concept: 'Saldo inicial',
+  amount,
+  fundId,
+  channel,
+  toFundId: null,
+  toChannel: null,
+  memberId: null,
+  ministryId: null,
+  lineItemId: null,
+  relatedParty: false,
+  recordedAt: new Date('2027-01-03T15:00:00Z'),
+  reconciliationId: null,
+  ...extra,
+});
+
+const meeting = { id: 'r-1', status: 'OPEN' as const, meetingDate: '2027-01-03', opening: true };
+const line = (fundId: string, channel: string, amount: string) => ({ fundId, channel, amount });
+const plan = (balances: ReturnType<typeof line>[], entries: Entry[] = [], date = '2026-12-27', on = meeting) =>
+  planOpeningBalances(funds, on, entries, { date, balances });
+
+describe('planOpenOpening', () => {
+  it('opens the first reconciliation of the church, named like any other', () => {
+    expect(planOpenOpening([], new Date('2027-01-03T20:00:00Z'))).toEqual({
+      ok: true,
+      reconciliation: { meetingDate: '2027-01-03', fortnight: '2026-12-31', opening: true },
+    });
+  });
+
+  it('refuses once the church has any reconciliation, open or closed', () => {
+    for (const status of ['OPEN', 'CLOSED'] as const) {
+      expect(planOpenOpening([{ status }], new Date('2027-01-03T20:00:00Z'))).toEqual({
+        ok: false,
+        errors: ['Los saldos iniciales son la primera conciliación: ya no se pueden cargar.'],
+      });
+    }
+  });
+});
+
+describe('planOpeningBalances', () => {
+  it('makes one entry per fund and channel with money, and none for what is empty or zero', () => {
+    const result = plan([
+      line(tithes.id, 'CASH', '1.200.000'),
+      line(tithes.id, 'TRANSFER', ''),
+      line(offerings.id, 'CASH', '0'),
+      line(building.id, 'TRANSFER', '350.000'),
+    ]);
+
+    expect(result).toMatchObject({ ok: true, update: [], remove: [] });
+    expect(result.ok && result.create).toEqual([
+      expect.objectContaining({
+        type: 'OPENING_BALANCE',
+        date: '2026-12-27',
+        concept: 'Saldo inicial',
+        amount: 120_000_000n,
+        fundId: tithes.id,
+        channel: 'CASH',
+        memberId: null,
+        ministryId: null,
+      }),
+      expect.objectContaining({ amount: 35_000_000n, fundId: building.id, channel: 'TRANSFER' }),
+    ]);
+  });
+
+  it('on saving again corrects what changed, removes what was emptied and leaves the rest', () => {
+    const cash = opening(tithes.id, 'CASH', 100_000n);
+    const transfer = opening(tithes.id, 'TRANSFER', 200_000n);
+    const same = opening(offerings.id, 'CASH', 300_000n);
+    const untouched = opening(old.id, 'CASH', 400_000n);
+
+    const result = plan(
+      [line(tithes.id, 'CASH', '1.500'), line(tithes.id, 'TRANSFER', ''), line(offerings.id, 'CASH', '3.000')],
+      [cash, transfer, same, untouched],
+    );
+
+    expect(result.ok && result.create).toEqual([]);
+    expect(result.ok && result.update).toEqual([{ current: cash, next: expect.objectContaining({ amount: 150_000n }) }]);
+    expect(result.ok && result.remove).toEqual([transfer]);
+  });
+
+  it('moves every balance to the new date of the saldos', () => {
+    const cash = opening(tithes.id, 'CASH', 100_000n);
+
+    const result = plan([line(tithes.id, 'CASH', '1.000')], [cash], '2027-01-03');
+
+    expect(result.ok && result.update).toEqual([{ current: cash, next: expect.objectContaining({ date: '2027-01-03' }) }]);
+  });
+
+  it('refuses a date after the meeting or that is not a date', () => {
+    expect(plan([], [], '2027-01-04')).toEqual({ ok: false, errors: ['La fecha de los saldos no puede ser posterior a la reunión.'] });
+    expect(plan([], [], '2026-02-30')).toEqual({ ok: false, errors: ['La fecha no es válida.'] });
+  });
+
+  it('refuses an amount that is not whole pesos, an unknown or inactive fund and a repeated line', () => {
+    expect(plan([line(tithes.id, 'CASH', '10,5')])).toEqual({
+      ok: false,
+      errors: ['Diezmos, efectivo: El monto debe ser en pesos enteros, como 150.000.'],
+    });
+    expect(plan([line('f-of-another-church', 'CASH', '10')])).toEqual({ ok: false, errors: ['El fondo no existe.'] });
+    expect(plan([line(old.id, 'CASH', '10')])).toEqual({
+      ok: false,
+      errors: ['El fondo «Fondo viejo» está inactivo: actívelo o elija otro.'],
+    });
+    expect(plan([line(tithes.id, 'CHEQUE', '10')])).toMatchObject({ ok: false });
+    expect(plan([line(tithes.id, 'CASH', '10'), line(tithes.id, 'CASH', '20')])).toMatchObject({ ok: false });
+  });
+
+  it('is only for the opening reconciliation while it is open', () => {
+    expect(plan([], [], '2026-12-27', { ...meeting, opening: false })).toEqual({
+      ok: false,
+      errors: ['Los saldos iniciales solo se cargan en la primera conciliación.'],
+    });
+    expect(planOpeningBalances(funds, { ...meeting, status: 'CLOSED' }, [], { date: '2026-12-27', balances: [] })).toEqual({
+      ok: false,
+      errors: ['La conciliación ya está cerrada: no se reabre.'],
+    });
+    expect(planOpeningBalances(funds, null, [], { date: '2026-12-27', balances: [] })).toMatchObject({ ok: false });
+  });
+});
+
+describe('openingBalanceSheet', () => {
+  it('adds up the balances by fund and channel, with a line for every active fund', () => {
+    const entries = [opening(tithes.id, 'CASH', 100n), opening(tithes.id, 'TRANSFER', 200n), opening(old.id, 'CASH', 400n)];
+
+    expect(openingBalanceSheet(funds, entries)).toEqual({
+      date: '2026-12-27',
+      lines: [
+        { fundId: tithes.id, name: 'Diezmos', CASH: 100n, TRANSFER: 200n, total: 300n },
+        { fundId: old.id, name: 'Fondo viejo', CASH: 400n, TRANSFER: 0n, total: 400n },
+        { fundId: offerings.id, name: 'Ofrendas', CASH: 0n, TRANSFER: 0n, total: 0n },
+        { fundId: building.id, name: 'Protemplo', CASH: 0n, TRANSFER: 0n, total: 0n },
+      ],
+      totals: { CASH: 500n, TRANSFER: 200n, total: 700n },
+    });
+  });
+
+  it('has no date while nothing is loaded', () => {
+    expect(openingBalanceSheet(funds, []).date).toBeNull();
+  });
+});
+
+describe('opening balances in the book', () => {
+  const entries = [opening(tithes.id, 'CASH', 100_000n), opening(building.id, 'TRANSFER', 50_000n)];
+
+  it('add to the balances of fund and channel without counting as income or expense', () => {
+    const book = ledger(funds, entries);
+
+    expect(book.total).toBe(150_000n);
+    expect(book.byChannel).toEqual([
+      { channel: 'CASH', balance: 100_000n },
+      { channel: 'TRANSFER', balance: 50_000n },
+    ]);
+    expect(book.rows[0]).toMatchObject({ income: null, expense: null, net: 100_000n, transfer: null });
+  });
+
+  it('are compared with the real money like any other balance', () => {
+    const noted: NotedMoney = { CASH: { amount: 90_000n, note: 'Faltó un billete' }, TRANSFER: null };
+
+    expect(channelDifferences(entries, noted)[0]).toMatchObject({ expected: 100_000n, difference: -10_000n });
+  });
+
+  it('are not tithes: nothing goes to the Diezmo de diezmos', () => {
+    expect(takenTithes(funds, entries)).toEqual({ tithes: 0n, proposal: 0n });
+  });
+
+  it('show in the minutes as the balance left, not as income of the fortnight', () => {
+    expect(minutesTotals(funds, entries, entries).total).toEqual({ income: 0n, expense: 0n, balance: 150_000n });
+  });
+
+  it('are never marked as late, whatever their date', () => {
+    expect(isLateEntry({ type: 'OPENING_BALANCE', date: '2026-11-01' }, '2026-12-31')).toBe(false);
+    expect(isLateEntry({ type: 'INCOME', date: '2026-11-01' }, '2026-12-31')).toBe(true);
+  });
+
+  it('are not edited from the book: they are corrected in their reconciliation', () => {
+    const catalogs = { funds, members: [], ministries: [], lineItems: [] };
+
+    expect(planEdit(catalogs, entries[0], entryInput(entries[0]))).toEqual({
+      ok: false,
+      errors: ['Un saldo inicial no se edita aquí: corríjalo en la conciliación.'],
+    });
+  });
+
+  it('once reconciled are not deleted, only reversed', () => {
+    const reconciled = { ...entries[0], reconciliationId: 'r-1' };
+
+    expect(planDelete(reconciled)).toMatchObject({ ok: false });
+    expect(planReversal([reconciled], reconciled, { reason: 'Se anotó de más', date: '2027-01-10' })).toMatchObject({
+      ok: true,
+      entry: { type: 'REVERSAL', reversedType: 'OPENING_BALANCE' },
+    });
+    const reversal = opening(tithes.id, 'CASH', 100_000n, { type: 'REVERSAL', reversedType: 'OPENING_BALANCE' });
+    const book = ledger(funds, [reconciled, reversal]);
+    expect(book.total).toBe(0n);
+    expect(book.rows[1]).toMatchObject({ income: null, expense: null, net: -100_000n });
+  });
+});
+
+describe('closing the opening reconciliation', () => {
+  const people: ChurchPerson[] = [{ userId: 'u-1', name: 'Tesorera de Prueba', role: 'TREASURER' }];
+  const entries = [opening(tithes.id, 'CASH', 100_000n)];
+  const money = { amount: 90_000n, note: null };
+
+  it('asks for the real money of both channels first: after it, the difference could not be noted', () => {
+    for (const noted of [{ CASH: null, TRANSFER: null }, { CASH: money, TRANSFER: null }]) {
+      expect(planClose(meeting, entries, people, ['u-1'], noted)).toEqual({
+        ok: false,
+        errors: ['Antes de cerrar los saldos iniciales, anote la plata real de efectivo y de transferencia.'],
+      });
+    }
+  });
+
+  it('closes with a difference, with or without a note', () => {
+    expect(planClose(meeting, entries, people, ['u-1'], { CASH: money, TRANSFER: { amount: 0n, note: null } })).toMatchObject({
+      ok: true,
+      entryIds: [entries[0].id],
+    });
+  });
+
+  it('leaves the other reconciliations as they were: the real money is optional', () => {
+    expect(planClose({ status: 'OPEN' }, entries, people, ['u-1'], { CASH: null, TRANSFER: null })).toMatchObject({ ok: true });
+  });
+
+  it('is named «saldos iniciales»; the others, by their fortnight', () => {
+    expect(reconciliationName({ opening: true, fortnight: '2026-12-31' })).toBe('saldos iniciales');
+    expect(reconciliationName({ opening: false, fortnight: '2026-12-31' })).toBe('quincena del 31 de diciembre');
+  });
+});
+
+describe('opening balances in the audit log', () => {
+  it('reads as a saldo inicial', () => {
+    expect(describeAction({ action: 'entry.created', after: { type: 'OPENING_BALANCE' } }).sentence).toBe('registró un saldo inicial');
+    expect(describeChanges(null, { type: 'OPENING_BALANCE', opening: true }, {})).toEqual([
+      { field: 'Tipo', before: null, after: 'Saldo inicial' },
+      { field: 'Saldos iniciales', before: null, after: 'Sí' },
+    ]);
+  });
+});
