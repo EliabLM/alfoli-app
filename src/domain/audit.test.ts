@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { describeAction, describeChanges } from './audit';
+import { describeAction, describeChanges, summarizeChanges } from './audit';
 
 describe('describeAction', () => {
   it('names an entry by its type, so an income and an expense do not read the same', () => {
@@ -108,5 +108,32 @@ describe('describeChanges', () => {
     expect(describeChanges(null, { fundId: 'gone' }, names)).toEqual([{ field: 'Fondo', before: null, after: 'Ya no existe' }]);
     expect(describeChanges(null, null, names)).toEqual([]);
     expect(describeChanges({ amount: '1.00' }, { amount: '1.00' }, names)).toEqual([]);
+  });
+});
+
+describe('summarizeChanges', () => {
+  it('says which data changed, in singular and plural', () => {
+    expect(summarizeChanges([{ field: 'Monto', before: '$1', after: '$2' }])).toBe('1 dato cambió: monto');
+    expect(
+      summarizeChanges([
+        { field: 'Monto', before: '$1', after: '$2' },
+        { field: 'Medio', before: 'Efectivo', after: 'Transferencia' },
+      ]),
+    ).toBe('2 datos cambiaron: monto, medio');
+  });
+
+  it('says what a new thing is, with its first two data', () => {
+    expect(
+      summarizeChanges([
+        { field: 'Monto', before: null, after: '$486.000' },
+        { field: 'Fondo', before: null, after: 'Ofrendas' },
+        { field: 'Medio', before: null, after: 'Efectivo' },
+      ]),
+    ).toBe('Nuevo: $486.000 · Ofrendas');
+  });
+
+  it('says what a deleted thing was, and has a line for an entry with nothing to show', () => {
+    expect(summarizeChanges([{ field: 'Nombre', before: 'Protemplo', after: null }])).toBe('Se borró: Protemplo');
+    expect(summarizeChanges([])).toBe('Sin datos que mostrar');
   });
 });

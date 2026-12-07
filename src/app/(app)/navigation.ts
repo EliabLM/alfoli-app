@@ -1,10 +1,10 @@
 /**
  * Sections of the app by role. The bottom bar (phone) and the side menu
  * (desktop) both read this list, so a new screen is added in one place.
- * Bitácora joins `more` when its screen exists. The pastor only reads: its bar
+ * The pastor only reads: its bar
  * is Libro · Actas · Más and none of these sections offers it a way to write.
  */
-export type NavIcon = 'ledger' | 'reconcile' | 'minutes' | 'members' | 'funds' | 'ministries' | 'line-items' | 'team';
+export type NavIcon = 'ledger' | 'reconcile' | 'minutes' | 'members' | 'funds' | 'ministries' | 'line-items' | 'team' | 'audit';
 export type NavItem = { href: string; label: string; icon: NavIcon };
 export type Role = 'TREASURER' | 'PASTOR';
 
@@ -17,16 +17,17 @@ const FUNDS: NavItem = { href: '/fondos', label: 'Fondos', icon: 'funds' };
 const MINISTRIES: NavItem = { href: '/ministerios', label: 'Ministerios', icon: 'ministries' };
 const LINE_ITEMS: NavItem = { href: '/rubros', label: 'Rubros', icon: 'line-items' };
 const TEAM: NavItem = { href: '/equipo', label: 'Equipo', icon: 'team' };
+const AUDIT: NavItem = { href: '/bitacora', label: 'Bitácora', icon: 'audit' };
 
 const TREASURER = {
   tabs: [LEDGER, { href: '/conciliacion', label: 'Conciliar', icon: 'reconcile' }, MEMBERS],
-  more: [FUNDS, MINISTRIES, LINE_ITEMS, TEAM],
+  more: [FUNDS, MINISTRIES, LINE_ITEMS, TEAM, AUDIT],
 } satisfies { tabs: NavItem[]; more: NavItem[] };
 
 /** The pastor reads the same screens; its bar shows the minutes of the reconciliations as Actas. */
 const PASTOR = {
   tabs: [LEDGER, { href: '/conciliacion', label: 'Actas', icon: 'minutes' }],
-  more: [MEMBERS, FUNDS, MINISTRIES, LINE_ITEMS, TEAM],
+  more: [MEMBERS, FUNDS, MINISTRIES, LINE_ITEMS, TEAM, AUDIT],
 } satisfies { tabs: NavItem[]; more: NavItem[] };
 
 /** `tabs` go in the bar (Más is always its last tab); `more` are listed in Más. */
