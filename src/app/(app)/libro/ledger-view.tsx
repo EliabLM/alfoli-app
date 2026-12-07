@@ -1,16 +1,19 @@
 'use client';
 
 import { useEffect, useState } from 'react';
+import { usePathname, useSearchParams } from 'next/navigation';
 import { BookOpen } from 'lucide-react';
 import { ledgerByDay, type Channel, type Ledger } from '@/domain/ledger';
+import { filterOptions, filterRows, filtersFromQuery, filtersToQuery, type LedgerFilters } from '@/domain/ledger-filters';
 import type { Member } from '@/domain/members';
 import { formatPesos } from '@/domain/money';
 import { dayLabel } from '@/domain/time';
 import { Alert } from '@/components/ui/alert';
 import { Card } from '@/components/ui/card';
 import { Balances } from './balances';
-import { EntriesByDay, EntriesTable } from './entries';
+import { EntriesByDay, EntriesTable, NO_MATCH } from './entries';
 import type { FundOption } from './entry-form';
+import { FilterPills, FilterSheet, FilterSummary } from './filters';
 import { RecordButtons, RecordEntryProvider, RecordFirstButton } from './record-entry';
 import { ChannelTransferForm, FundTransferForm } from './transfer-forms';
 
@@ -29,6 +32,9 @@ type Option = { id: string; name: string };
  * The book is state of the screen: after a write it asks for the book again
  * with `load`, instead of refreshing the route, which got stuck at the loading
  * state's boundary (see ./actions.ts).
+ *
+ * The filters live in the address, so a reload or a shared link keeps them.
+ * They narrow the list of entries; the balances are always the whole book's.
  */
 export function LedgerView({
   churchName,
@@ -59,14 +65,27 @@ export function LedgerView({
   const reload = () => void load().then(setBook);
   const empty = book.rows.length === 0;
 
+  const params = useSearchParams();
+  const pathname = usePathname();
+  const options = filterOptions(book.rows);
+  const filters = filtersFromQuery(params, options);
+  const filtering = Object.keys(filters).length > 0;
+  const shown = filterRows(book.rows, filters);
+  // The whole book is already here: only the address changes, without asking the server again.
+  const setFilters = (next: LedgerFilters) => {
+    const query = filtersToQuery(next);
+    window.history.replaceState(null, '', query ? `${pathname}?${query}` : pathname);
+  };
+
   const page = (
     <main className="mx-auto flex max-w-[1240px] flex-col gap-4 px-4 pt-4 pb-24 md:gap-5 md:px-8 md:pt-7 md:pb-12">
       <header className="flex flex-wrap items-end justify-between gap-4">
-        <div className="flex min-w-0 flex-col gap-0.5 md:gap-1">
+        <div className="flex min-w-0 flex-1 flex-col gap-0.5 md:flex-none md:gap-1">
           <span className="text-[13px] text-muted-foreground md:hidden">{churchName}</span>
           <h1 className="text-[28px] leading-[34px] font-semibold md:text-[32px] md:leading-10">Libro</h1>
           <p className="text-sm text-muted-foreground">{lastReconciliation}</p>
         </div>
+        {!empty && <FilterSheet options={options} filters={filters} onChange={setFilters} shown={shown.length} />}
         {canWrite && <RecordButtons bookEmpty={empty} />}
       </header>
 
@@ -98,8 +117,14 @@ export function LedgerView({
             }))}
             byChannel={book.byChannel.map((item) => ({ key: item.channel, label: CHANNEL_LABEL[item.channel], amount: formatPesos(item.balance) }))}
           />
-          <EntriesByDay days={ledgerByDay(book.rows)} today={today} canWrite={canWrite} />
-          <EntriesTable rows={[...book.rows].reverse()} canWrite={canWrite} />
+          {filtering && <FilterSummary shown={shown.length} total={book.rows.length} onClear={() => setFilters({})} />}
+          {shown.length === 0 && <Card className="border-dashed px-5 py-8 text-center text-[15px] text-muted-foreground md:hidden">{NO_MATCH}</Card>}
+          <EntriesByDay days={ledgerByDay(shown)} today={today} canWrite={canWrite} />
+          <EntriesTable
+            rows={[...shown].reverse()}
+            canWrite={canWrite}
+            filters={<FilterPills options={options} filters={filters} onChange={setFilters} />}
+          />
         </>
       )}
 
