@@ -49,6 +49,8 @@ export type Entry = {
   recordedAt: Date;
   /** The reconciliation that took it; empty while it is pending (story 36). */
   reconciliationId?: string | null;
+  /** Set on the loose cash of a count: the reconciliation it was counted in (story 45). */
+  looseCashOfId?: string | null;
 };
 
 export type NewEntry = Omit<Entry, 'id' | 'recordedAt'>;
@@ -76,6 +78,12 @@ export function incomeKind(fund: Fund): IncomeKind {
   if (fund.kind === 'TITHES') return 'TITHE';
   if (fund.kind === 'OFFERINGS') return 'OFFERING';
   return 'OTHER';
+}
+
+/** A cash offering: an income without a member, in cash, of the fund of offerings. */
+export function isCashOffering(funds: readonly Fund[], entry: Pick<Entry, 'type' | 'channel' | 'fundId'>): boolean {
+  const fund = funds.find((candidate) => candidate.id === entry.fundId);
+  return entry.type === 'INCOME' && entry.channel === 'CASH' && fund?.kind === 'OFFERINGS';
 }
 
 const DEFAULT_CONCEPT: Record<IncomeKind, string> = { TITHE: 'Diezmo', OFFERING: 'Ofrenda', OTHER: '' };

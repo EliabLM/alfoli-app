@@ -64,6 +64,13 @@ export function fortnightName(fortnight: string): string {
 
 const reject = (error: string): Rejection => ({ ok: false, errors: [error] });
 
+/** Why nothing can be done on this reconciliation, or null if it is open. */
+export function openRejection(reconciliation: Pick<Reconciliation, 'status'> | null): Rejection | null {
+  if (!reconciliation) return reject('No hay una conciliación abierta.');
+  if (reconciliation.status !== 'OPEN') return reject('La conciliación ya está cerrada: no se reabre.');
+  return null;
+}
+
 /** Opens the reconciliation of the meeting held now. Only one is open at a time. */
 export function planOpen(
   reconciliations: readonly Pick<Reconciliation, 'status'>[],
@@ -93,8 +100,8 @@ export function planClose(
   people: readonly ChurchPerson[],
   attendeeIds: readonly string[],
 ): { ok: true; entryIds: string[]; attendeeIds: string[] } | Rejection {
-  if (!reconciliation) return reject('No hay una conciliación abierta.');
-  if (reconciliation.status !== 'OPEN') return reject('La conciliación ya está cerrada: no se reabre.');
+  const rejection = openRejection(reconciliation);
+  if (rejection) return rejection;
 
   const attendees = [...new Set(attendeeIds.map((id) => id.trim()).filter(Boolean))];
   if (attendees.length === 0) return reject('Falta marcar quiénes estuvieron presentes en la reunión.');
