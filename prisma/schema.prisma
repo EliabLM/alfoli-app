@@ -252,10 +252,15 @@ model AuditLog {
   before    Json?
   after     Json?
   createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  /// Real order of writing: the entries of one transaction share `created_at`
+  /// and the id is a random UUID, so neither orders them. An identity column in
+  /// the migration (GENERATED ALWAYS); the database fills it.
+  seq       BigInt   @default(autoincrement())
   church    Church   @relation(fields: [churchId], references: [id], onDelete: Restrict, onUpdate: Restrict)
   user      User     @relation(fields: [userId], references: [id], onDelete: Restrict, onUpdate: Restrict)
 
   @@index([churchId, createdAt])
+  @@index([churchId, seq])
   @@map("audit_logs")
 }
 
