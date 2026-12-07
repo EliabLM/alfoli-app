@@ -18,7 +18,10 @@ describe('planNewChurch', () => {
           { name: 'Ofrendas', kind: 'OFFERINGS' },
           { name: 'Diezmo de diezmos', kind: 'TITHE_OF_TITHES' },
         ],
-        ministries: [{ name: 'Administración', kind: 'ADMINISTRATION' }],
+        ministries: [
+          { name: 'Administración', kind: 'ADMINISTRATION' },
+          { name: 'Alabanzas', kind: 'PRAISE' },
+        ],
       },
     });
   });

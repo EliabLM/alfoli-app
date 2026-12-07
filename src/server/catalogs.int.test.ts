@@ -1,5 +1,6 @@
+import { randomUUID } from 'node:crypto';
 import { afterAll, beforeEach, describe, expect, it } from 'vitest';
-import { appPool, ownerPool, resetDatabase } from '@/test/db';
+import { appPool, asApp, ownerPool, resetDatabase } from '@/test/db';
 import { auditLog, church, type Church } from '@/test/church';
 import { createDb } from './db';
 import {
@@ -161,13 +162,43 @@ describe('the ministry Administración', () => {
     await expect(deleteMinistry(db, a.treasurerId, administration.id)).rejects.toMatchObject({
       errors: ['El ministerio Gastos generales no se puede borrar.'],
     });
-    expect(await listMinistries(db, a.treasurerId)).toEqual([
-      { ...administration, name: 'Gastos generales' },
-    ]);
+    expect(await listMinistries(db, a.treasurerId)).toContainEqual({ ...administration, name: 'Gastos generales' });
   });
 
   it('a new ministry is not protected', async () => {
     expect(await createMinistry(db, a.treasurerId, { name: 'Damas' })).toMatchObject({ protected: false });
+  });
+});
+
+describe('the ministry of praise', () => {
+  const praiseOf = async (church: Church) =>
+    (await listMinistries(db, church.treasurerId)).find((ministry) => ministry.kind === 'PRAISE')!;
+
+  it('exists from the start: it can be renamed but never deactivated or deleted', async () => {
+    const praise = await praiseOf(a);
+    expect(praise).toMatchObject({ name: 'Alabanzas', active: true, protected: true });
+
+    await renameMinistry(db, a.treasurerId, praise.id, 'Música');
+
+    await expect(setMinistryActive(db, a.treasurerId, praise.id, false)).rejects.toMatchObject({
+      errors: ['El ministerio Música no se puede desactivar.'],
+    });
+    await expect(deleteMinistry(db, a.treasurerId, praise.id)).rejects.toMatchObject({
+      errors: ['El ministerio Música no se puede borrar.'],
+    });
+    expect(await praiseOf(a)).toEqual({ ...praise, name: 'Música' });
+  });
+
+  it('is only one per church, even for the database', async () => {
+    const insert = asApp({ churchId: a.churchId }, (client) =>
+      client.query(`INSERT INTO ministries (id, church_id, name, kind) VALUES ($1, $2, 'Coro', 'PRAISE')`, [
+        randomUUID(),
+        a.churchId,
+      ]),
+    );
+
+    await expect(insert).rejects.toThrow('ministries_one_praise_per_church');
+    expect(await praiseOf(b)).toMatchObject({ name: 'Alabanzas' });
   });
 });
 

@@ -33,7 +33,7 @@ describe('createChurch', () => {
     });
     const catalogs = await asApp({ churchId }, async (client) => ({
       funds: (await client.query('SELECT name, kind FROM funds ORDER BY name')).rows,
-      ministries: (await client.query('SELECT name, kind FROM ministries')).rows,
+      ministries: (await client.query('SELECT name, kind FROM ministries ORDER BY name')).rows,
     }));
     expect(catalogs).toEqual({
       funds: [
@@ -41,7 +41,10 @@ describe('createChurch', () => {
         { name: 'Diezmos', kind: 'TITHES' },
         { name: 'Ofrendas', kind: 'OFFERINGS' },
       ],
-      ministries: [{ name: 'Administración', kind: 'ADMINISTRATION' }],
+      ministries: [
+        { name: 'Administración', kind: 'ADMINISTRATION' },
+        { name: 'Alabanzas', kind: 'PRAISE' },
+      ],
     });
   });
 
@@ -62,7 +65,7 @@ describe('createChurch', () => {
           name: 'Iglesia Monte de Prueba',
           treasurer: 'ana@ejemplo.test',
           funds: ['Diezmos', 'Ofrendas', 'Diezmo de diezmos'],
-          ministries: ['Administración'],
+          ministries: ['Administración', 'Alabanzas'],
         },
       },
     ]);

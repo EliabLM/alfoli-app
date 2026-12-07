@@ -7,6 +7,7 @@ import {
   type CatalogItem,
   type CatalogNoun,
   type ItemChangeResult,
+  type MinistryKind,
 } from '@/domain/catalog';
 import type { Db } from '../db';
 import type { Tx } from '../tenancy';
@@ -35,9 +36,9 @@ const byName = (a: CatalogItem, b: CatalogItem) => a.name.localeCompare(b.name, 
 
 const MINISTRY_FIELDS = { id: true, name: true, kind: true, active: true } as const;
 
-const toMinistry = ({ kind, ...rest }: { id: string; name: string; kind: string; active: boolean }): CatalogItem => ({
-  ...rest,
-  protected: kind === 'ADMINISTRATION',
+const toMinistry = (row: { id: string; name: string; kind: MinistryKind; active: boolean }): CatalogItem => ({
+  ...row,
+  protected: row.kind !== 'REGULAR',
 });
 
 const ministries: Catalog = {
@@ -53,11 +54,7 @@ const ministries: Catalog = {
     await tx.ministry.delete({ where: { id } });
   },
   countEntries: (tx, id) => tx.entry.count({ where: { ministryId: id } }),
-  snapshot: ({ name, active, protected: isProtected }) => ({
-    name,
-    kind: isProtected ? 'ADMINISTRATION' : 'REGULAR',
-    active,
-  }),
+  snapshot: ({ name, active, kind = 'REGULAR' }) => ({ name, kind, active }),
 };
 
 const LINE_ITEM_FIELDS = { id: true, name: true, active: true } as const;

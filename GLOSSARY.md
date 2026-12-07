@@ -31,8 +31,12 @@ El destino o el origen de la plata. Hoy existen cuatro: diezmos, ofrendas, prote
 _Avoid_: cuenta, categoría, rubro
 
 **Ministerio**:
-El área de la iglesia que gasta. Hoy: junta ministerial, evangelístico, infantil (gabinete infantil), caballeros, damas, alabanzas, ujieres o diáconos, eventos. Cada gasto pertenece a un ministerio y el presupuesto es anual por ministerio.
+El área de la iglesia que gasta. Hoy: junta ministerial, evangelístico, infantil (gabinete infantil), caballeros, damas, alabanzas, ujieres o diáconos, eventos. Cada gasto pertenece a un ministerio y el presupuesto es anual por ministerio. Los ministerios de Administración y de alabanzas existen en toda iglesia, se reconocen por su tipo (se pueden renombrar) y no se desactivan ni se borran.
 _Avoid_: departamento, área, proyecto
+
+**Ministerio de alabanzas**:
+El ministerio que se paga con el diezmo de diezmos. Hay uno por iglesia y se reconoce por su tipo, no por su nombre: renombrarlo no cambia los avisos, y otro ministerio llamado «Alabanzas» no lo reemplaza.
+_Avoid_: ministerio de música, de adoración
 
 **Diezmo**:
 Ingreso que se identifica con la persona o familia que lo dio. Regla del sistema: es un ingreso del fondo de diezmos (que se reconoce por su tipo, no por su nombre) y siempre lleva su miembro. En la quincena es la suma de los sobres y de las transferencias identificadas.

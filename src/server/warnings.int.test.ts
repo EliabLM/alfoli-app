@@ -5,6 +5,8 @@ import { createDb } from './db';
 import {
   createFund,
   createMinistry,
+  listMinistries,
+  renameMinistry,
   getLedger,
   listFunds,
   recordExpense,
@@ -31,7 +33,8 @@ beforeEach(async () => {
   protemplo = await createFund(db, a.treasurerId, { name: 'Protemplo', restricted: true });
   offerings = await kindOf(a, 'OFFERINGS');
   titheOfTithes = await kindOf(a, 'TITHE_OF_TITHES');
-  alabanzas = await createMinistry(db, a.treasurerId, { name: 'Alabanzas' });
+  // The ministry of praise comes with the church.
+  alabanzas = (await listMinistries(db, a.treasurerId)).find((ministry) => ministry.name === 'Alabanzas')!;
   infantil = await createMinistry(db, a.treasurerId, { name: 'Infantil' });
 });
 
@@ -79,6 +82,21 @@ describe('the warnings of recordExpense never block', () => {
 
     expect(saved.warnings).toEqual([]);
     expect((await getLedger(db, a.treasurerId)).overdrawn).toEqual([]);
+  });
+
+  it('keeps warning the same after the ministry of praise is renamed, and ignores a new one called Alabanzas', async () => {
+    await renameMinistry(db, a.treasurerId, alabanzas.id, 'Música');
+    const impostor = await createMinistry(db, a.treasurerId, { name: 'Alabanzas' });
+
+    const praise = await recordExpense(db, a.treasurerId, expense(offerings.id, alabanzas.id, '10.000'));
+    const right = await recordExpense(db, a.treasurerId, expense(titheOfTithes.id, alabanzas.id, '10.000'));
+    const other = await recordExpense(db, a.treasurerId, expense(titheOfTithes.id, impostor.id, '10.000'));
+    const plain = await recordExpense(db, a.treasurerId, expense(offerings.id, impostor.id, '10.000'));
+
+    expect(praise.warnings.map((warning) => warning.code)).toEqual(['PRAISE_NOT_FROM_TITHE_OF_TITHES']);
+    expect(right.warnings).toEqual([]);
+    expect(other.warnings.map((warning) => warning.code)).toEqual(['TITHE_OF_TITHES_NOT_FOR_PRAISE']);
+    expect(plain.warnings).toEqual([]);
   });
 
   it('warns about Alabanzas paid from another fund and about the Diezmo de diezmos paying another ministry', async () => {

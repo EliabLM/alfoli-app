@@ -44,6 +44,7 @@ Antes de trabajar, lee `GLOSSARY.md`, los ADR de `docs/adr/` y `docs/agents/` (i
 | Fondo | `Fund` |
 | Fondo restringido | `restricted` (atributo de `Fund`) |
 | Ministerio | `Ministry` |
+| Ministerio de alabanzas | `PRAISE` (tipo de `Ministry`) |
 | Rubro | `LineItem` |
 | Medio | `Channel` |
 | Efectivo | `CASH` (valor de `Channel`) |
