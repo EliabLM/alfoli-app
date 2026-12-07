@@ -39,6 +39,7 @@ const SUBJECT: Record<string, string> = {
   Membership: 'Persona',
   Reconciliation: 'Conciliación',
   Church: 'Iglesia',
+  PrivacyAcceptance: 'Aviso de privacidad',
 };
 
 export function toAuditItem(row: AuditRow, today: string): AuditItem {

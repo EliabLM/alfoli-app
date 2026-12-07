@@ -1,9 +1,11 @@
 import { randomUUID } from 'node:crypto';
 import { afterAll, beforeEach, describe, expect, it } from 'vitest';
 import { PRIVACY_NOTICE_VERSION } from '@/domain/privacy';
+import { auditLog } from '@/test/church';
 import { appPool, asApp, insertChurch, ownerPool, resetDatabase } from '@/test/db';
 import { createDb } from './db';
 import { acceptPrivacyNotice, acceptedPrivacyVersion, PrivacyNoticeError } from './privacy';
+import { listAuditLog } from './treasury';
 
 const db = createDb(process.env.DATABASE_URL_APP!);
 
@@ -65,6 +67,79 @@ describe('acceptPrivacyNotice', () => {
     await expect(acceptPrivacyNotice(db, { churchId: one.churchId, userId: two.userId })).rejects.toThrow(
       PrivacyNoticeError,
     );
+  });
+});
+
+/** The acceptances noted in the log of a church (insertChurch leaves an entry of its own). */
+const noted = async (churchId: string) => (await auditLog(churchId)).filter((entry) => entry.action === 'privacy.accepted');
+
+describe('the audit log', () => {
+  it('notes the acceptance with date, user, church and notice version, and nothing personal', async () => {
+    const { churchId, userId } = await insertChurch('Uno');
+
+    const before = Date.now();
+    await acceptPrivacyNotice(db, { churchId, userId });
+
+    const [acceptance] = await asApp({ churchId }, async (client) =>
+      (await client.query('SELECT id FROM privacy_acceptances')).rows,
+    );
+    expect(await noted(churchId)).toEqual([
+      {
+        userId,
+        action: 'privacy.accepted',
+        entity: 'PrivacyAcceptance',
+        entityId: acceptance.id,
+        before: null,
+        after: { noticeVersion: PRIVACY_NOTICE_VERSION },
+      },
+    ]);
+    const [row] = await asApp({ churchId }, async (client) =>
+      (await client.query(`SELECT church_id, created_at FROM audit_logs WHERE action = 'privacy.accepted'`)).rows,
+    );
+    expect(row.church_id).toBe(churchId);
+    expect(row.created_at.getTime()).toBeGreaterThanOrEqual(before - 1000);
+  });
+
+  it('keeps no acceptance when the entry cannot be written', async () => {
+    const { churchId, userId } = await insertChurch('Uno');
+    await ownerPool.query(`ALTER TABLE audit_logs ADD CONSTRAINT refuse_privacy CHECK (action <> 'privacy.accepted')`);
+
+    try {
+      await expect(acceptPrivacyNotice(db, { churchId, userId })).rejects.toThrow(/refuse_privacy/);
+    } finally {
+      await ownerPool.query('ALTER TABLE audit_logs DROP CONSTRAINT refuse_privacy');
+    }
+
+    expect(await acceptedPrivacyVersion(db, churchId, userId)).toBeNull();
+    expect(await noted(churchId)).toEqual([]);
+  });
+
+  it('notes it once when the same version is accepted twice, even at the same time', async () => {
+    const one = await insertChurch('Uno');
+    const two = await insertChurch('Dos');
+
+    await acceptPrivacyNotice(db, one);
+    await acceptPrivacyNotice(db, one);
+    await Promise.all([acceptPrivacyNotice(db, two), acceptPrivacyNotice(db, two)]);
+
+    expect(await noted(one.churchId)).toHaveLength(1);
+    expect(await noted(two.churchId)).toHaveLength(1);
+  });
+
+  it('reads in Spanish in the log of that church only', async () => {
+    const one = await insertChurch('Uno');
+    const two = await insertChurch('Dos');
+    await acceptPrivacyNotice(db, one);
+
+    const [row] = (await listAuditLog(db, one.userId)).rows;
+
+    expect(row).toMatchObject({
+      who: { name: 'Tesorero Uno', role: 'TREASURER' },
+      label: { sentence: 'aceptó el aviso de privacidad', title: 'Aviso de privacidad aceptado' },
+      what: `Versión ${PRIVACY_NOTICE_VERSION}`,
+      changes: [{ field: 'Versión del aviso', before: null, after: PRIVACY_NOTICE_VERSION }],
+    });
+    expect((await listAuditLog(db, two.userId)).rows.map((entry) => entry.action)).toEqual(['test.Dos']);
   });
 });
 
