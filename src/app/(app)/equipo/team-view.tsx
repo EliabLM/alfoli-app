@@ -208,9 +208,10 @@ export function TeamView({ rows, canWrite, actions }: { rows: TeamRow[]; canWrit
       </div>
 
       {/* Phone: a card with a row per person. */}
-      <Card className="divide-y divide-secondary px-3.5 md:hidden">
+      <Card asChild className="divide-y divide-secondary px-3.5 md:hidden">
+        <ul>
         {rows.map((row) => (
-          <div key={row.key} className="flex flex-col gap-2.5 py-3.5">
+          <li key={row.key} className="flex flex-col gap-2.5 py-3.5">
             <div className="flex items-center gap-3">
               <Avatar row={row} />
               <div className="flex min-w-0 flex-1 flex-col gap-0.5">
@@ -226,8 +227,9 @@ export function TeamView({ rows, canWrite, actions }: { rows: TeamRow[]; canWrit
             {canWrite && row.invitationId && (
               <ResendButton invitationId={row.invitationId} action={actions.resend} onDone={showLink} className="pl-[52px]" />
             )}
-          </div>
+          </li>
         ))}
+        </ul>
       </Card>
 
       {/* Laptop: a table. */}

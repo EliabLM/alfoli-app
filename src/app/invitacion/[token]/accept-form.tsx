@@ -17,16 +17,19 @@ export function AcceptForm({
 }) {
   const [state, submit, pending] = useActionState(action, INITIAL_FORM_STATE);
   const [shown, setShown] = useState(false);
+  // React empties an uncontrolled form after an action: a mistake would wipe what was typed.
+  const [name, setName] = useState('');
+  const [password, setPassword] = useState('');
 
   return (
-    <form action={submit} className="mt-6 space-y-4">
+    <form action={submit} noValidate className="mt-6 space-y-4">
       <div className="flex flex-col gap-1.5">
         <Label htmlFor="email">Correo</Label>
         <Input id="email" value={email} readOnly className="bg-muted text-muted-foreground" />
       </div>
       <div className="flex flex-col gap-1.5">
         <Label htmlFor="name">Su nombre</Label>
-        <Input id="name" name="name" autoComplete="name" required maxLength={80} />
+        <Input id="name" name="name" autoComplete="name" required maxLength={80} value={name} onChange={(event) => setName(event.target.value)} />
       </div>
       <div className="flex flex-col gap-1.5">
         <Label htmlFor="password">Cree una clave</Label>
@@ -37,7 +40,8 @@ export function AcceptForm({
             type={shown ? 'text' : 'password'}
             autoComplete="new-password"
             required
-            minLength={8}
+            value={password}
+            onChange={(event) => setPassword(event.target.value)}
             className="pr-12"
           />
           <button
