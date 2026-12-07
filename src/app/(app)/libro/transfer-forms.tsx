@@ -114,7 +114,7 @@ const CHANNEL_OPTIONS: Option[] = [
 ];
 
 /** The form to move money from one fund to another; the service checks everything and reports every problem at once. */
-export function FundTransferForm({ funds, today }: { funds: Option[]; today: string }) {
+export function FundTransferForm({ funds, today, onSaved }: { funds: Option[]; today: string; onSaved: () => void }) {
   const [state, action, pending] = useActionState(recordFundTransferAction, INITIAL_FORM_STATE);
   // Controlled, so a rejected transfer keeps what was typed (React resets the form after each action).
   const [date, setDate] = useState(today);
@@ -131,6 +131,9 @@ export function FundTransferForm({ funds, today }: { funds: Option[]; today: str
     setFromFundId('');
     setToFundId('');
     setChannel('');
+    onSaved();
+    // `onSaved` is a fresh function each render; only a new `done` counts.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [state.done]);
 
   return (
@@ -184,7 +187,7 @@ export function FundTransferForm({ funds, today }: { funds: Option[]; today: str
 }
 
 /** The form to move money from one channel to the other inside one fund. */
-export function ChannelTransferForm({ funds, today }: { funds: Option[]; today: string }) {
+export function ChannelTransferForm({ funds, today, onSaved }: { funds: Option[]; today: string; onSaved: () => void }) {
   const [state, action, pending] = useActionState(recordChannelTransferAction, INITIAL_FORM_STATE);
   const [date, setDate] = useState(today);
   const [concept, setConcept] = useState('');
@@ -200,6 +203,9 @@ export function ChannelTransferForm({ funds, today }: { funds: Option[]; today: 
     setFundId('');
     setFromChannel('');
     setToChannel('');
+    onSaved();
+    // `onSaved` is a fresh function each render; only a new `done` counts.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [state.done]);
 
   return (
