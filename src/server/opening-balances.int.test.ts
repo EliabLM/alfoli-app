@@ -10,6 +10,7 @@ import {
   getLedger,
   getMinutes,
   getReconciliations,
+  listAuditLog,
   listFunds,
   noteRealMoney,
   openOpeningBalances,
@@ -118,6 +119,28 @@ describe('opening balances', () => {
     expect(skipped).toEqual(['2026-11-15', '2026-11-30', '2026-12-15']);
     const logged = (await auditLog(a.churchId)).find((entry) => entry.action === 'reconciliation.closed')!;
     expect(logged.after).toMatchObject({ fortnight: '2026-10-31', balancesDate: '2026-11-10' });
+  });
+
+  it('are told in the audit log by their date and not by a fortnight, each church with its own', async () => {
+    const load = async (userId: string, date: string) => {
+      const meeting = await open(userId);
+      const fundId = (await listFunds(db, userId)).find((fund) => fund.kind === 'TITHES')!.id;
+      await saveOpeningBalances(db, userId, { reconciliationId: meeting.id, date, balances: [line(fundId, 'CASH', '1')] });
+    };
+    const openedBy = async (userId: string) =>
+      (await listAuditLog(db, userId)).rows.find((row) => row.action === 'reconciliation.opened')!.changes;
+    await load(a.treasurerId, '2026-11-10');
+    await load(b.treasurerId, '2026-12-20');
+
+    for (const [userId, date] of [
+      [a.treasurerId, '10-nov-2026'],
+      [a.pastorId, '10-nov-2026'],
+      [b.treasurerId, '20-dic-2026'],
+    ]) {
+      const changes = await openedBy(userId);
+      expect(changes).toContainEqual({ field: 'Fecha de los saldos', before: null, after: date });
+      expect(changes.map((change) => change.field)).not.toContain('Quincena');
+    }
   });
 
   it('close as the first reconciliation, with the difference and its note, and nothing changes them', async () => {
