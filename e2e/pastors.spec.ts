@@ -79,7 +79,7 @@ test('the treasurer invites a pastor, who creates a clave, signs in and only rea
   }
 
   // Every screen reads, and none offers a button that writes.
-  for (const section of ['Libro', 'Actas', 'Miembros', 'Fondos', 'Ministerios', 'Rubros', 'Equipo', 'Bitácora']) {
+  for (const section of ['Libro', 'Actas', 'Miembros', 'Fondos', 'Ministerios', 'Rubros', 'Bitácora', 'Equipo']) {
     await goTo(page, section);
     await expect(page.getByRole('main').getByRole('heading', { level: 1 })).toBeVisible();
     await expect(page.getByRole('main').getByRole('button', { name: WRITE_BUTTONS })).toHaveCount(0);
@@ -95,7 +95,7 @@ test('the treasurer invites a pastor, who creates a clave, signs in and only rea
   await expect(page.getByRole('heading', { name: 'Bitácora', level: 1 })).toBeVisible();
   await expect(page.getByRole('main')).toContainText('invitó a un pastor');
   await expect(page.getByRole('main')).toContainText('aceptó la invitación');
-  await expect(page.getByRole('main').getByText(pastor.name).first()).toBeVisible();
+  await expect(page.getByRole('main').getByText(pastor.name).filter({ visible: true }).first()).toBeVisible();
 
   // A screen that only writes sends the pastor back to the book.
   await page.goto('/libro/00000000-0000-4000-8000-000000000001/editar');
