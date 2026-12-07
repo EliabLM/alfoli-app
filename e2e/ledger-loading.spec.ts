@@ -33,7 +33,8 @@ test('esqueleto de carga del libro: entering the book shows its shape while it l
   // The skeleton has the shape of the page: the title and no spinner.
   await expect(skeleton(page).getByRole('heading', { name: 'Libro', exact: true })).toBeVisible();
 
-  await expect(page.getByRole('region', { name: 'Saldos por fondo' }).or(page.getByRole('tab', { name: 'Por fondo' }))).toBeVisible();
+  // The book follows: the treasurer can record (an empty book offers it in its card).
+  await expect(page.getByRole('button', { name: /^Registrar/ }).first()).toBeVisible();
   await expect(skeleton(page)).toHaveCount(0);
 });
 
