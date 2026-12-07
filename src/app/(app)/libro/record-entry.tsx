@@ -41,6 +41,7 @@ export function RecordEntryProvider({
   lineItems,
   members,
   today,
+  onSaved,
   children,
 }: {
   funds: FundOption[];
@@ -48,6 +49,8 @@ export function RecordEntryProvider({
   lineItems: Option[];
   members: Member[];
   today: string;
+  /** Called after an entry is saved, for the book to load again. */
+  onSaved: () => void;
   children: ReactNode;
 }) {
   const [open, setOpen] = useState(false);
@@ -61,6 +64,7 @@ export function RecordEntryProvider({
   }, []);
   const done = (state: FormState) => {
     setOpen(false);
+    onSaved();
     setNotice({ kind: type, warnings: state.warnings ?? [] });
   };
   const saved = notice?.kind === 'EXPENSE' ? 'Gasto guardado' : 'Ingreso guardado';

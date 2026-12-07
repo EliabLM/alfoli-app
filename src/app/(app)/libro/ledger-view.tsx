@@ -1,60 +1,71 @@
-import type { Metadata } from 'next';
-import { redirect } from 'next/navigation';
+'use client';
+
+import { useEffect, useState } from 'react';
 import { BookOpen } from 'lucide-react';
-import { ledgerByDay, type Channel } from '@/domain/ledger';
+import { ledgerByDay, type Channel, type Ledger } from '@/domain/ledger';
+import type { Member } from '@/domain/members';
 import { formatPesos } from '@/domain/money';
-import { fortnightName } from '@/domain/reconciliation';
-import { dayLabel, localDate } from '@/domain/time';
+import { dayLabel } from '@/domain/time';
 import { Alert } from '@/components/ui/alert';
 import { Card } from '@/components/ui/card';
-import { requireAppAccess } from '@/server/current';
-import { getDb } from '@/server/db';
-import { getLedger, getReconciliations, listFunds, listLineItems, listMembers, listMinistries } from '@/server/treasury';
 import { Balances } from './balances';
 import { EntriesByDay, EntriesTable } from './entries';
+import type { FundOption } from './entry-form';
 import { RecordButtons, RecordEntryProvider, RecordFirstButton } from './record-entry';
 import { ChannelTransferForm, FundTransferForm } from './transfer-forms';
 
-export const metadata: Metadata = { title: 'Libro · Alfolí' };
-
 const CHANNEL_LABEL: Record<Channel, string> = { CASH: 'Efectivo', TRANSFER: 'Transferencia' };
+
+/** The book with the restricted funds that are below zero. */
+export type LedgerBook = Ledger & { overdrawn: string[] };
+
+type Option = { id: string; name: string };
 
 /**
  * The book (Libro) of the Design: the balances, then the entries the most
  * recent first, as a list by day on a phone and a table on a desktop. The
  * treasurer records from here; a pastor only reads.
+ *
+ * The book is state of the screen: after a write it asks for the book again
+ * with `load`, instead of refreshing the route, which got stuck at the loading
+ * state's boundary (see ./actions.ts).
  */
-export default async function LedgerPage() {
-  const current = await requireAppAccess();
-  if (!current.church) redirect('/');
-  const canWrite = current.church.role === 'TREASURER';
-  const db = getDb();
-  const userId = current.user.id;
-  const [book, funds, reconciliations, ministries, lineItems, members] = await Promise.all([
-    getLedger(db, userId),
-    listFunds(db, userId),
-    getReconciliations(db, userId),
-    listMinistries(db, userId, { activeOnly: true }),
-    listLineItems(db, userId, { activeOnly: true }),
-    // Only the treasurer records. All of them: a deactivated member is not offered, but the form says it is deactivated.
-    canWrite ? listMembers(db, userId) : Promise.resolve([]),
-  ]);
-  const options = (items: { id: string; name: string }[]) => items.map(({ id, name }) => ({ id, name }));
-  const today = localDate(new Date());
-  const activeFunds = funds.filter((fund) => fund.active).map(({ id, name, kind }) => ({ id, name, kind }));
-  const last = reconciliations.closed[0];
+export function LedgerView({
+  churchName,
+  lastReconciliation,
+  canWrite,
+  initialBook,
+  funds,
+  ministries,
+  lineItems,
+  members,
+  today,
+  load,
+}: {
+  churchName: string;
+  /** What the header says about the last reconciliation. */
+  lastReconciliation: string;
+  canWrite: boolean;
+  initialBook: LedgerBook;
+  funds: FundOption[];
+  ministries: Option[];
+  lineItems: Option[];
+  members: Member[];
+  today: string;
+  load: () => Promise<LedgerBook>;
+}) {
+  const [book, setBook] = useState(initialBook);
+  useEffect(() => setBook(initialBook), [initialBook]);
+  const reload = () => void load().then(setBook);
   const empty = book.rows.length === 0;
+
   const page = (
     <main className="mx-auto flex max-w-[1240px] flex-col gap-4 px-4 pt-4 pb-24 md:gap-5 md:px-8 md:pt-7 md:pb-12">
       <header className="flex flex-wrap items-end justify-between gap-4">
         <div className="flex min-w-0 flex-col gap-0.5 md:gap-1">
-          <span className="text-[13px] text-muted-foreground md:hidden">{current.church.name}</span>
+          <span className="text-[13px] text-muted-foreground md:hidden">{churchName}</span>
           <h1 className="text-[28px] leading-[34px] font-semibold md:text-[32px] md:leading-10">Libro</h1>
-          <p className="text-sm text-muted-foreground">
-            {last
-              ? `Última conciliación: ${fortnightName(last.fortnight)}, cerrada el ${dayLabel(localDate(last.closedAt ?? last.openedAt))}.`
-              : 'Todavía no hay conciliaciones.'}
-          </p>
+          <p className="text-sm text-muted-foreground">{lastReconciliation}</p>
         </div>
         {canWrite && <RecordButtons bookEmpty={empty} />}
       </header>
@@ -133,18 +144,18 @@ export default async function LedgerPage() {
 
       {canWrite && !empty && (
         <section aria-label="Traslados">
-          <FundTransferForm funds={activeFunds} today={today} />
-          <ChannelTransferForm funds={activeFunds} today={today} />
+          <FundTransferForm funds={funds} today={today} onSaved={reload} />
+          <ChannelTransferForm funds={funds} today={today} onSaved={reload} />
         </section>
       )}
     </main>
   );
 
   // The provider holds the panel for the whole page, so it stays open while the
-  // page refreshes after saving, even when the empty book's card goes away.
+  // book loads again after saving, even when the empty book's card goes away.
   if (!canWrite) return page;
   return (
-    <RecordEntryProvider funds={activeFunds} ministries={options(ministries)} lineItems={options(lineItems)} members={members} today={today}>
+    <RecordEntryProvider funds={funds} ministries={ministries} lineItems={lineItems} members={members} today={today} onSaved={reload}>
       {page}
     </RecordEntryProvider>
   );

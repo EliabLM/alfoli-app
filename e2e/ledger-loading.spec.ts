@@ -1,0 +1,85 @@
+import { expect, test, type Page } from '@playwright/test';
+import { TEST_CHURCH } from './fixtures';
+import { goTo } from './navigation';
+import { entryLine, fundBalances, openRecord, pickFund, save } from './ledger-page';
+
+async function signIn(page: Page) {
+  await page.goto('/login');
+  await page.getByLabel('Correo').fill(TEST_CHURCH.treasurer.email);
+  await page.getByLabel('Clave').fill(TEST_CHURCH.treasurer.password);
+  await page.getByRole('button', { name: 'Entrar' }).click();
+  await expect(page.getByRole('heading', { name: TEST_CHURCH.name })).toBeVisible();
+}
+
+/** Slows down what the server answers to a navigation, so the loading state can be seen. */
+async function slowNavigations(page: Page, ms: number) {
+  await page.route(
+    (url) => url.searchParams.has('_rsc'),
+    async (route) => {
+      await new Promise((resolve) => setTimeout(resolve, ms));
+      await route.continue();
+    },
+  );
+}
+
+const skeleton = (page: Page) => page.getByLabel('Cargando el libro');
+
+test('esqueleto de carga del libro: entering the book shows its shape while it loads, and the book follows', async ({ page }) => {
+  await signIn(page);
+  await slowNavigations(page, 1500);
+
+  await goTo(page, 'Libro');
+  await expect(skeleton(page)).toBeVisible();
+  // The skeleton has the shape of the page: the title and no spinner.
+  await expect(skeleton(page).getByRole('heading', { name: 'Libro', exact: true })).toBeVisible();
+
+  // The book follows: the treasurer can record (an empty book offers it in its card).
+  await expect(page.getByRole('button', { name: /^Registrar/ }).first()).toBeVisible();
+  await expect(skeleton(page)).toHaveCount(0);
+});
+
+test('guardar no cuelga el libro: an income, an expense and an edit refresh the book without getting stuck', async ({ page }, testInfo) => {
+  // Both projects (laptop and celular) and a retry share one database: one fund each.
+  const tag = `${testInfo.project.name} ${testInfo.retry}`;
+  const fund = `Carga ${tag}`;
+  await signIn(page);
+  await page.goto('/fondos');
+  await page.getByLabel('Nombre del fondo nuevo').fill(fund);
+  await page.getByRole('button', { name: 'Crear fondo' }).click();
+  await expect(page.getByRole('listitem').filter({ hasText: fund })).toBeVisible();
+  await slowNavigations(page, 400);
+
+  await goTo(page, 'Libro');
+  await expect(page.getByRole('heading', { name: 'Libro', exact: true })).toBeVisible();
+  await expect(skeleton(page)).toHaveCount(0);
+
+  const income = await openRecord(page, 'Ingreso');
+  await income.getByLabel('Monto').pressSequentially('300000');
+  await pickFund(income, fund);
+  await income.getByLabel('Concepto').fill(`Ingreso ${tag}`);
+  await save(income, 'Ingreso');
+  await expect(entryLine(page, `Ingreso ${tag}`)).toContainText('$300.000');
+  await expect((await fundBalances(page)).getByRole('listitem').filter({ hasText: fund })).toContainText('$300.000');
+
+  const expense = await openRecord(page, 'Gasto');
+  await expense.getByLabel('Monto').pressSequentially('50000');
+  await pickFund(expense, fund);
+  await expense.getByLabel('Ministerio').selectOption({ label: 'Administración' });
+  await expense.getByLabel('Concepto').fill(`Gasto ${tag}`);
+  await save(expense, 'Gasto');
+  await expect(entryLine(page, `Gasto ${tag}`)).toContainText('$50.000');
+  await expect((await fundBalances(page)).getByRole('listitem').filter({ hasText: fund })).toContainText('$250.000');
+
+  // The edit screen is not the book: it does not borrow its skeleton.
+  await entryLine(page, `Ingreso ${tag}`).getByRole('link', { name: 'Editar' }).click();
+  await page.waitForTimeout(300);
+  await expect(skeleton(page)).toHaveCount(0);
+  const edit = page.getByRole('form', { name: 'Editar movimiento' });
+  await edit.getByLabel('Monto').fill('');
+  await edit.getByLabel('Monto').pressSequentially('400000');
+  await edit.getByRole('button', { name: 'Guardar cambios' }).click();
+
+  await expect(page.getByRole('heading', { name: 'Libro', exact: true })).toBeVisible();
+  await expect(entryLine(page, `Ingreso ${tag}`)).toContainText('$400.000');
+  await expect((await fundBalances(page)).getByRole('listitem').filter({ hasText: fund })).toContainText('$350.000');
+});
