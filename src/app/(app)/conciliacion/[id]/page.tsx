@@ -1,7 +1,7 @@
 import type { Metadata } from 'next';
 import { notFound, redirect } from 'next/navigation';
 import { formatPesos } from '@/domain/money';
-import { fortnightName } from '@/domain/reconciliation';
+import { reconciliationName } from '@/domain/reconciliation';
 import { dayLabel } from '@/domain/time';
 import { Badge } from '@/components/ui/badge';
 import { Card } from '@/components/ui/card';
@@ -60,7 +60,7 @@ export default async function MinutesPage({ params }: { params: Promise<{ id: st
         <div className="flex items-center gap-1">
           <BackLink href="/conciliacion" label="Volver a las actas" />
           <h1 className="text-[22px] leading-7 font-semibold md:text-[28px] md:leading-[34px]">
-            Acta · {fortnightName(minutes.fortnight)}
+            Acta · {reconciliationName(minutes)}
           </h1>
         </div>
         <p className="text-sm text-muted-foreground">
@@ -110,15 +110,18 @@ export default async function MinutesPage({ params }: { params: Promise<{ id: st
         </Card>
       </Section>
 
-      <Section id="tithe-title" title="Diezmo de diezmos">
-        <Card className="px-3.5 py-3 text-sm">
-          <dl className="space-y-1">
-            <Line label="Diezmos de la conciliación">{formatPesos(tithe.tithes)}</Line>
-            <Line label="10 % propuesto">{formatPesos(tithe.proposal)}</Line>
-            <Line label="Trasladado">{tithe.transferred === null ? 'No se registró' : formatPesos(tithe.transferred)}</Line>
-          </dl>
-        </Card>
-      </Section>
+      {/* The opening one only has this when it also took tithes. */}
+      {(!minutes.opening || tithe.tithes !== 0n || Boolean(tithe.transferred)) && (
+        <Section id="tithe-title" title="Diezmo de diezmos">
+          <Card className="px-3.5 py-3 text-sm">
+            <dl className="space-y-1">
+              <Line label="Diezmos de la conciliación">{formatPesos(tithe.tithes)}</Line>
+              <Line label="10 % propuesto">{formatPesos(tithe.proposal)}</Line>
+              <Line label="Trasladado">{tithe.transferred === null ? 'No se registró' : formatPesos(tithe.transferred)}</Line>
+            </dl>
+          </Card>
+        </Section>
+      )}
 
       <Section id="movements-title" title="Movimientos">
         {earlier > 0 && (

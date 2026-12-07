@@ -1,6 +1,6 @@
 import type { Metadata } from 'next';
 import { redirect } from 'next/navigation';
-import { fortnightName } from '@/domain/reconciliation';
+import { reconciliationName } from '@/domain/reconciliation';
 import { dayLabel, localDate } from '@/domain/time';
 import { requireAppAccess } from '@/server/current';
 import { getDb } from '@/server/db';
@@ -35,7 +35,7 @@ export default async function LedgerPage() {
       churchName={current.church.name}
       lastReconciliation={
         last
-          ? `Última conciliación: ${fortnightName(last.fortnight)}, cerrada el ${dayLabel(localDate(last.closedAt ?? last.openedAt))}.`
+          ? `Última conciliación: ${reconciliationName(last)}, cerrada el ${dayLabel(localDate(last.closedAt ?? last.openedAt))}.`
           : 'Todavía no hay conciliaciones.'
       }
       canWrite={canWrite}

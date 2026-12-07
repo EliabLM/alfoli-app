@@ -7,9 +7,11 @@ import {
   closeReconciliation,
   getReconciliations,
   noteRealMoney,
+  openOpeningBalances,
   openReconciliation,
   recordEnvelope,
   saveLooseCash,
+  saveOpeningBalances,
   type Reconciliations,
 } from '@/server/treasury';
 import type { FormState } from '../form-state';
@@ -22,6 +24,10 @@ export async function openReconciliationAction(): Promise<FormState> {
   return runTreasuryAction('/conciliacion', (userId) => openReconciliation(getDb(), userId));
 }
 
+export async function openOpeningBalancesAction(): Promise<FormState> {
+  return runTreasuryAction('/conciliacion', (userId) => openOpeningBalances(getDb(), userId));
+}
+
 /** The form carries the reconciliation in a hidden field; the service looks it up in the church of the user. */
 export async function closeReconciliationAction(_state: FormState, form: FormData): Promise<FormState> {
   return runTreasuryAction('/conciliacion', (userId) =>
@@ -32,7 +38,7 @@ export async function closeReconciliationAction(_state: FormState, form: FormDat
   );
 }
 
-// The count, the real money and the transfer do not revalidate: the screen asks for the
+// The count, the real money, the transfer and the opening balances do not revalidate: the screen asks for the
 // reconciliation again with loadReconciliationAction, as the book does (see
 // ../libro/actions.ts).
 const inPlace = (operation: (userId: string) => Promise<unknown>) =>
@@ -70,6 +76,19 @@ export async function noteRealMoneyAction(_state: FormState, form: FormData): Pr
 export async function adjustTitheTransferAction(_state: FormState, form: FormData): Promise<FormState> {
   return inPlace((userId) =>
     adjustTitheTransfer(getDb(), userId, { reconciliationId: text(form, 'reconciliationId'), amount: text(form, 'amount') }),
+  );
+}
+
+/** One field per fund and channel, named `balance:<fundId>:<channel>`. */
+export async function saveOpeningBalancesAction(_state: FormState, form: FormData): Promise<FormState> {
+  const balances = [...form.keys()]
+    .filter((name) => name.startsWith('balance:'))
+    .map((name) => {
+      const [, fundId = '', channel = ''] = name.split(':');
+      return { fundId, channel, amount: text(form, name) };
+    });
+  return inPlace((userId) =>
+    saveOpeningBalances(getDb(), userId, { reconciliationId: text(form, 'reconciliationId'), date: text(form, 'date'), balances }),
   );
 }
 
