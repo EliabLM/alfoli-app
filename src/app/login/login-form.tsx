@@ -2,17 +2,25 @@
 
 import { Loader2 } from 'lucide-react';
 import { useRouter } from 'next/navigation';
-import { useState, type FormEvent } from 'react';
+import { useState, useSyncExternalStore, type FormEvent } from 'react';
 import { authClient } from '@/lib/auth-client';
 import { Button } from '@/components/ui/button';
 import { FormError } from '@/components/ui/form-error';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 
+const subscribe = () => () => {};
+
+/** False in the HTML of the server and while it hydrates; true once the handlers are attached. */
+function useHydrated() {
+  return useSyncExternalStore(subscribe, () => true, () => false);
+}
+
 export function LoginForm() {
   const router = useRouter();
   const [error, setError] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
+  const hydrated = useHydrated();
 
   async function onSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -37,7 +45,9 @@ export function LoginForm() {
   }
 
   return (
-    <form onSubmit={onSubmit} className="mt-8 space-y-4">
+    // Until it hydrates the browser would submit it on its own, by GET and with the clave
+    // in the URL: the button stays off (Enter included) and the method is POST regardless.
+    <form method="post" onSubmit={onSubmit} className="mt-8 space-y-4">
       <div className="flex flex-col gap-1.5">
         <Label htmlFor="email">Correo</Label>
         <Input id="email" name="email" type="email" autoComplete="email" required />
@@ -47,7 +57,7 @@ export function LoginForm() {
         <Input id="password" name="password" type="password" autoComplete="current-password" required />
       </div>
       <FormError error={error} />
-      <Button type="submit" size="lg" disabled={pending} className="w-full">
+      <Button type="submit" size="lg" disabled={!hydrated || pending} className="w-full">
         {pending && <Loader2 aria-hidden="true" className="animate-spin" />}
         {pending ? 'Entrando…' : 'Entrar'}
       </Button>
