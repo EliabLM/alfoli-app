@@ -22,6 +22,8 @@ export type Reconciliation = {
   meetingDate: string;
   openedAt: Date;
   closedAt: Date | null;
+  /** The first one, of the opening balances (story 21). */
+  opening?: boolean;
 };
 
 /** Someone with an account in the church, who can be marked present at the meeting. */
@@ -61,6 +63,11 @@ export function fortnightOf(meetingDate: string): string {
 export function fortnightName(fortnight: string): string {
   const [, month, day] = fortnight.split('-').map(Number);
   return `quincena del ${day} de ${MONTHS[month - 1]}`;
+}
+
+/** How the screens call a reconciliation: the first one by what it holds, the rest by their fortnight. */
+export function reconciliationName({ opening, fortnight }: Pick<Reconciliation, 'opening' | 'fortnight'>): string {
+  return opening ? 'saldos iniciales' : fortnightName(fortnight);
 }
 
 /** The 15th or end of month that follows a fortnight: the first one a meeting after it can close. */
@@ -128,18 +135,24 @@ export function pendingEntries(entries: readonly Entry[]): Entry[] {
     .sort((a, b) => (a.date !== b.date ? (a.date < b.date ? -1 : 1) : a.recordedAt.getTime() - b.recordedAt.getTime()));
 }
 
+export const REAL_MONEY_MISSING = 'Antes de cerrar los saldos iniciales, anote la plata real de efectivo y de transferencia.';
+
 /**
  * Closes the open reconciliation: it takes every pending entry, whatever its
  * date, and keeps who was present. At least one person, each of the church.
+ * The opening one also needs the real money of both channels (story 20): it is
+ * the only moment to note how far the book starts from it.
  */
 export function planClose(
-  reconciliation: Pick<Reconciliation, 'status'> | null,
+  reconciliation: Pick<Reconciliation, 'status' | 'opening'> | null,
   entries: readonly Entry[],
   people: readonly ChurchPerson[],
   attendeeIds: readonly string[],
+  noted?: NotedMoney,
 ): { ok: true; entryIds: string[]; attendeeIds: string[] } | Rejection {
   const rejection = openRejection(reconciliation);
   if (rejection) return rejection;
+  if (reconciliation?.opening && CHANNELS.some((channel) => !noted?.[channel])) return reject(REAL_MONEY_MISSING);
 
   const attendees = [...new Set(attendeeIds.map((id) => id.trim()).filter(Boolean))];
   if (attendees.length === 0) return reject('Falta marcar quiénes estuvieron presentes en la reunión.');

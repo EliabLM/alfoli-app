@@ -2,9 +2,9 @@
 
 import { useActionState, useEffect, useState } from 'react';
 import { formatPesos } from '@/domain/money';
-import { differenceLabel, type ChannelDifference } from '@/domain/reconciliation';
+import { differenceLabel, REAL_MONEY_MISSING, type ChannelDifference } from '@/domain/reconciliation';
 import { INITIAL_FORM_STATE } from '../form-state';
-import { closeReconciliationAction, openReconciliationAction } from './actions';
+import { closeReconciliationAction, openOpeningBalancesAction, openReconciliationAction } from './actions';
 import { CHANNEL_LABEL } from './real-money-section';
 import { Alert } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
@@ -15,13 +15,20 @@ import { FormError } from '@/components/ui/form-error';
 // base components and tokens, as the edit and delete of an entry: 44 px touch
 // targets, 10 px radius, green primary, a dialog to confirm what cannot be undone.
 
-export function OpenReconciliationForm() {
-  const [state, action, pending] = useActionState(openReconciliationAction, INITIAL_FORM_STATE);
+const OPENINGS = {
+  meeting: { run: openReconciliationAction, label: 'Abrir conciliación' },
+  opening: { run: openOpeningBalancesAction, label: 'Cargar saldos iniciales' },
+} as const;
+
+/** The button that opens a reconciliation: that of a meeting, or the first one with the opening balances. */
+export function OpenReconciliationForm({ kind = 'meeting', secondary = false }: { kind?: keyof typeof OPENINGS; secondary?: boolean }) {
+  const { run, label } = OPENINGS[kind];
+  const [state, action, pending] = useActionState(run, INITIAL_FORM_STATE);
   return (
     <form action={action} className="space-y-3">
       <FormError error={state.error} />
-      <Button size="lg" type="submit" disabled={pending} className="w-full sm:w-auto">
-        {pending ? 'Abriendo…' : 'Abrir conciliación'}
+      <Button size="lg" type="submit" variant={secondary ? 'outline' : 'default'} disabled={pending} className="w-full sm:w-auto">
+        {pending ? 'Abriendo…' : label}
       </Button>
     </form>
   );
@@ -40,6 +47,7 @@ export function CloseReconciliationForm({
   pendingCount,
   differences,
   titheTransfer,
+  opening,
 }: {
   reconciliationId: string;
   people: Person[];
@@ -47,6 +55,8 @@ export function CloseReconciliationForm({
   differences: ChannelDifference[];
   /** What closing will move to the Diezmo de diezmos. */
   titheTransfer: bigint;
+  /** Only in the opening one: whether any balance is saved, and whether something typed is not. */
+  opening?: { loaded: boolean; unsaved: boolean };
 }) {
   const [state, action, pending] = useActionState(closeReconciliationAction, INITIAL_FORM_STATE);
   // Controlled, so a rejected close keeps what was marked.
@@ -58,6 +68,8 @@ export function CloseReconciliationForm({
 
   // What does not square or was not noted is said before closing; it never blocks.
   const unsquared = differences.filter((line) => line.difference !== 0n);
+  // The opening one is the only chance to note how far the book starts from the real money.
+  const moneyMissing = Boolean(opening) && differences.some((line) => line.real === null);
 
   const toggle = (userId: string, checked: boolean) =>
     setPresent((current) => (checked ? [...current, userId] : current.filter((id) => id !== userId)));
@@ -98,12 +110,22 @@ export function CloseReconciliationForm({
               {pendingCount === 1 ? 'El movimiento pendiente queda conciliado' : `Los ${pendingCount} movimientos pendientes quedan conciliados`}: ya no
               se editan ni se borran, solo se anulan. Una conciliación cerrada no se reabre.
             </p>
-            <p className="text-sm font-medium">
-              {titheTransfer === 0n
-                ? 'No se traslada nada al Diezmo de diezmos.'
-                : `Se trasladan ${formatPesos(titheTransfer)} al Diezmo de diezmos.`}
-            </p>
-            {unsquared.length > 0 && (
+            {opening && (
+              <p className="text-sm font-medium">Los saldos iniciales quedan como la primera conciliación y no se cargan otra vez.</p>
+            )}
+            {opening && !opening.loaded && (
+              <Alert variant="warning">No ha guardado ningún saldo inicial: si cierra así, ya no podrá cargarlos.</Alert>
+            )}
+            {opening?.unsaved && <Alert variant="warning">Hay saldos escritos sin guardar: no entran en la conciliación.</Alert>}
+            {(!opening || titheTransfer > 0n) && (
+              <p className="text-sm font-medium">
+                {titheTransfer === 0n
+                  ? 'No se traslada nada al Diezmo de diezmos.'
+                  : `Se trasladan ${formatPesos(titheTransfer)} al Diezmo de diezmos.`}
+              </p>
+            )}
+            {moneyMissing && <Alert variant="warning">{REAL_MONEY_MISSING}</Alert>}
+            {!moneyMissing && unsquared.length > 0 && (
               <Alert variant="warning">
                 <ul>
                   {unsquared.map((line) => (
@@ -120,7 +142,7 @@ export function CloseReconciliationForm({
               <Button variant="outline" size="lg" type="button" onClick={() => setAsking(false)}>
                 Cancelar
               </Button>
-              <Button size="lg" type="submit" disabled={pending}>
+              <Button size="lg" type="submit" disabled={pending || moneyMissing}>
                 {pending ? 'Cerrando…' : 'Cerrar'}
               </Button>
             </div>

@@ -1,5 +1,5 @@
 import Link from 'next/link';
-import { ArrowDown, ArrowLeftRight, ArrowUp, Pencil, Undo2 } from 'lucide-react';
+import { ArrowDown, ArrowLeftRight, ArrowUp, Pencil, Undo2, Wallet } from 'lucide-react';
 import type { Channel, LedgerDay, LedgerRow } from '@/domain/ledger';
 import { formatPesos } from '@/domain/money';
 import { dayLabel } from '@/domain/time';
@@ -39,13 +39,27 @@ function rowAction(row: LedgerRow, canWrite: boolean) {
   return null;
 }
 
+/** An opening balance (or its reversal) is neither income nor expense: the table has no column for its figure. */
+function balanceNote(row: LedgerRow): string | null {
+  if (row.transfer || row.income !== null || row.expense !== null) return null;
+  return row.net < 0n ? `Resta ${formatPesos(-row.net)} del saldo` : `Suma ${formatPesos(row.net)} al saldo`;
+}
+
 /** A reconciled entry that was reversed stays in the book, marked. */
 const ReversedBadge = ({ row }: { row: LedgerRow }) => (row.reversed ? <Badge variant="negative">Anulado</Badge> : null);
 
 const status = (row: LedgerRow) => (row.reconciled ? 'Conciliado' : 'Pendiente');
 
 function Icon({ row }: { row: LedgerRow }) {
-  const Arrow = row.reversal ? Undo2 : row.income !== null ? ArrowUp : row.expense !== null ? ArrowDown : ArrowLeftRight;
+  const Arrow = row.reversal
+    ? Undo2
+    : row.type === 'OPENING_BALANCE'
+      ? Wallet
+      : row.income !== null
+        ? ArrowUp
+        : row.expense !== null
+          ? ArrowDown
+          : ArrowLeftRight;
   return (
     <span
       className={cn(
@@ -155,6 +169,7 @@ export function EntriesTable({ rows, canWrite }: { rows: LedgerRow[]; canWrite: 
                         {sub(row) && <span className="text-xs text-muted-foreground">{sub(row)}</span>}
                         {row.reversal && <span className="text-xs break-words text-muted-foreground">Motivo: {row.reversal.reason}</span>}
                         {row.transfer && <span className="text-xs text-muted-foreground tabular-nums">Traslado de {formatPesos(row.amount)}</span>}
+                        {balanceNote(row) && <span className="text-xs text-muted-foreground tabular-nums">{balanceNote(row)}</span>}
                       </span>
                     </td>
                     <td className="px-3 py-3">{row.transfer?.toFundName ? `${row.fundName} → ${row.transfer.toFundName}` : row.fundName}</td>

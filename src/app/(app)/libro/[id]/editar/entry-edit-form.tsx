@@ -99,6 +99,7 @@ export function EntryEditForm({
     const [heading, advice] = {
       FUND_TRANSFER: ['Traslado entre fondos', 'Un traslado no se edita: si hay un error, bórrelo y regístrelo de nuevo.'],
       CHANNEL_TRANSFER: ['Traslado entre medios', 'Un traslado no se edita: si hay un error, bórrelo y regístrelo de nuevo.'],
+      OPENING_BALANCE: ['Saldo inicial', 'Un saldo inicial no se edita aquí: corríjalo en la conciliación.'],
       REVERSAL: ['Anulación', 'Una anulación no se edita: si hay un error, bórrela y anule de nuevo.'],
     }[type];
     return (

@@ -124,14 +124,18 @@ model LineItem {
   @@map("line_items")
 }
 
-/// Incomes, expenses, the two transfers and reversals; opening balances come
-/// with their ticket (spec #1, one table of entries). A transfer is one entry
-/// that moves money inside the books, never an income or an expense.
+/// Incomes, expenses, the two transfers, opening balances and reversals (spec
+/// #1, one table of entries). A transfer is one entry that moves money inside
+/// the books, never an income or an expense.
 enum EntryType {
   INCOME
   EXPENSE
   FUND_TRANSFER
   CHANNEL_TRANSFER
+  /// Saldo inicial: what a fund held in a channel when the book started (story
+  /// 19). One per fund and channel, written only while the opening
+  /// reconciliation is open (index and trigger in the migration).
+  OPENING_BALANCE
   /// Anulación: the inverse of a reconciled entry (stories 37 and 38).
   REVERSAL
 }
@@ -230,6 +234,8 @@ model Reconciliation {
   openedAt    DateTime                 @default(now()) @map("opened_at") @db.Timestamptz(3)
   closedBy    String?                  @map("closed_by")
   closedAt    DateTime?                @map("closed_at") @db.Timestamptz(3)
+  /// Saldos iniciales: the first one of the church (story 21). One per church (partial unique index).
+  opening     Boolean                  @default(false)
   /// Plata real by channel, and the note that explains its difference with the book. Null until noted.
   realCash     Decimal? @map("real_cash") @db.Decimal(14, 2)
   cashNote     String?  @map("cash_note")

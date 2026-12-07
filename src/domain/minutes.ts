@@ -20,6 +20,11 @@ export function isEarlierDated(date: string, fortnight: string): boolean {
   return date <= new Date(previous).toISOString().slice(0, 10);
 }
 
+/** Whether the minutes mark an entry as late: an opening balance never is, it dates from before the book. */
+export function isLateEntry({ type, date }: Pick<Entry, 'type' | 'date'>, fortnight: string): boolean {
+  return type !== 'OPENING_BALANCE' && isEarlierDated(date, fortnight);
+}
+
 export type TotalsLine<Id extends string = string> = {
   id: Id;
   /** Incomes and expenses of the reconciliation; a reversal takes back from the column of its original. */

@@ -14,7 +14,8 @@ import {
   type RealMoney,
   type Reconciliation,
 } from '@/domain/reconciliation';
-import { isEarlierDated, minutesTotals, type MinutesTotals } from '@/domain/minutes';
+import { isLateEntry, minutesTotals, type MinutesTotals } from '@/domain/minutes';
+import { openingBalanceSheet, planOpenOpening, type OpeningSheet } from '@/domain/opening-balance';
 import {
   planTitheAdjustment,
   planTitheTransfer,
@@ -25,6 +26,7 @@ import {
 import { Prisma } from '@/generated/prisma/client';
 import { ledger, type Channel, type Entry, type LedgerRow } from '@/domain/ledger';
 import { centsFromDecimal, decimalFromCents } from '@/domain/money';
+import type { Rejection } from '@/domain/funds';
 import { localDate } from '@/domain/time';
 import type { Db } from '../db';
 import type { Tx } from '../tenancy';
@@ -45,6 +47,7 @@ const RECONCILIATION_FIELDS = {
   meetingDate: true,
   openedAt: true,
   closedAt: true,
+  opening: true,
 } as const;
 
 /** The columns of the real money of each channel; their names are also those of the audit snapshot. */
@@ -83,6 +86,7 @@ type ReconciliationRow = {
   meetingDate: Date;
   openedAt: Date;
   closedAt: Date | null;
+  opening: boolean;
 };
 
 /** A DATE column comes back as midnight UTC of that day. */
@@ -90,8 +94,8 @@ const dateOnly = (date: Date) => date.toISOString().slice(0, 10);
 const dateColumn = (date: string) => new Date(`${date}T00:00:00Z`);
 
 function toReconciliation(row: ReconciliationRow): Reconciliation {
-  const { id, status, openedAt, closedAt, fortnight, meetingDate } = row;
-  return { id, status, openedAt, closedAt, fortnight: dateOnly(fortnight), meetingDate: dateOnly(meetingDate) };
+  const { id, status, openedAt, closedAt, fortnight, meetingDate, opening } = row;
+  return { id, status, openedAt, closedAt, opening, fortnight: dateOnly(fortnight), meetingDate: dateOnly(meetingDate) };
 }
 
 const byName = (a: ChurchPerson, b: ChurchPerson) => a.name.localeCompare(b.name, 'es');
@@ -127,7 +131,18 @@ export type ClosedReconciliation = Reconciliation & {
 
 export type Reconciliations = {
   /** The one being held, if any, with the pending entries it will take when it closes, its count, differences and transfer. */
-  open: (Reconciliation & { pending: Entry[]; count: CountSheet; differences: ChannelDifference[]; titheTransfer: TitheTransfer }) | null;
+  open:
+    | (Reconciliation & {
+        pending: Entry[];
+        count: CountSheet;
+        differences: ChannelDifference[];
+        titheTransfer: TitheTransfer;
+        /** The opening balances by fund and channel; only in the opening one. */
+        openingSheet: OpeningSheet | null;
+      })
+    | null;
+  /** The church has held none yet, so it can still load its opening balances (story 19). */
+  canLoadOpening: boolean;
   /** The closed ones, the most recent first (story 57). */
   closed: ClosedReconciliation[];
   /** Who can be marked present. */
@@ -173,12 +188,13 @@ export function getReconciliations(db: Db, userId: string, now: Date = new Date(
           ...(await withCount(tx, toReconciliation(openRow), entries)),
           differences: channelDifferences(entries, notedMoney(openRow)),
           titheTransfer: titheTransferSummary(await loadFunds(tx), entries, toCents(openRow.titheTransfer)),
+          openingSheet: openRow.opening ? openingBalanceSheet(await loadFunds(tx), entries) : null,
         }
       : null;
     const closedRows = rows.filter((row) => row.status === 'CLOSED');
     const closed = closedRows.map((row) => toClosed(row, closedRows, people, entries));
     const skipped = skippedFortnights(rows.map(toReconciliation), open?.meetingDate ?? localDate(now));
-    return { open, closed, people, skipped };
+    return { open, closed, people, skipped, canLoadOpening: rows.length === 0 };
   });
 }
 
@@ -210,7 +226,7 @@ export function getMinutes(db: Db, userId: string, reconciliationId: string): Pr
       ...summary,
       totals: minutesTotals(funds, taken, entriesAtClosing(entries, closedRows, row.id)),
       tithe: { ...takenTithes(funds, taken), transferred: summary.titheTransfer },
-      movements: book.rows.map((line) => ({ ...line, earlier: isEarlierDated(line.date, summary.fortnight) })),
+      movements: book.rows.map((line) => ({ ...line, earlier: isLateEntry(line, summary.fortnight) })),
     };
   });
 }
@@ -222,22 +238,30 @@ async function withCount(tx: Tx, reconciliation: Reconciliation, entries: Entry[
 
 const ALREADY_OPEN = 'Ya hay una conciliación abierta: hay que cerrarla antes de abrir otra.';
 
+type Planned = Pick<Reconciliation, 'meetingDate' | 'fortnight' | 'opening'>;
+
 /**
- * Opens the reconciliation of today's meeting (story 41), named after its
- * fortnight (story 42). Only one is open per church; the partial unique index
- * keeps it so even if two requests open one at the same moment.
+ * Records the reconciliation `plan` allows. Only one is open per church; the
+ * partial unique index keeps it so even if two requests open one at the same
+ * moment.
  */
-export async function openReconciliation(db: Db, userId: string, now: Date = new Date()): Promise<Reconciliation> {
+async function open(
+  db: Db,
+  userId: string,
+  now: Date,
+  plan: (existing: Pick<Reconciliation, 'status'>[]) => { ok: true; reconciliation: Planned } | Rejection,
+): Promise<Reconciliation> {
   try {
     return await asTreasurer(db, userId, async ({ tx, churchId, log }) => {
       const existing = await tx.reconciliation.findMany({ select: { status: true } });
-      const { reconciliation } = orThrow(planOpen(existing, now));
+      const { reconciliation } = orThrow(plan(existing));
       const row = await tx.reconciliation.create({
         data: {
           id: randomUUID(),
           churchId,
           fortnight: dateColumn(reconciliation.fortnight),
           meetingDate: dateColumn(reconciliation.meetingDate),
+          opening: reconciliation.opening ?? false,
           openedBy: userId,
           openedAt: now,
         },
@@ -252,6 +276,16 @@ export async function openReconciliation(db: Db, userId: string, now: Date = new
     }
     throw error;
   }
+}
+
+/** Opens the reconciliation of today's meeting (story 41), named after its fortnight (story 42). */
+export function openReconciliation(db: Db, userId: string, now: Date = new Date()): Promise<Reconciliation> {
+  return open(db, userId, now, (existing) => planOpen(existing, now));
+}
+
+/** Opens the first reconciliation of the church, to load its opening balances (stories 19 to 21). */
+export function openOpeningBalances(db: Db, userId: string, now: Date = new Date()): Promise<Reconciliation> {
+  return open(db, userId, now, (existing) => planOpenOpening(existing, now));
 }
 
 /**
@@ -272,13 +306,15 @@ export function closeReconciliation(
     const row = await lockReconciliation(tx, input.reconciliationId);
     const people = await loadPeople(tx);
     const entries = await loadEntries(tx);
-    const { entryIds, attendeeIds } = orThrow(planClose(row, entries, people, input.attendeeIds));
+    const noted = row
+      ? await tx.reconciliation.findUniqueOrThrow({ where: { id: row.id }, select: { ...REAL_MONEY_FIELDS, titheTransfer: true } })
+      : null;
+    const { entryIds, attendeeIds } = orThrow(
+      planClose(row, entries, people, input.attendeeIds, noted ? notedMoney(noted) : undefined),
+    );
     const reconciliationId = row!.id;
     // Added up from the same entries the closing takes.
-    const { titheTransfer } = await tx.reconciliation.findUniqueOrThrow({
-      where: { id: reconciliationId },
-      select: { titheTransfer: true },
-    });
+    const { titheTransfer } = noted!;
     const transfer = orThrow(planTitheTransfer(await loadFunds(tx), entries, row!, toCents(titheTransfer)));
     if (transfer.entry) entryIds.push((await saveEntry(context, userId, transfer.entry)).id);
 

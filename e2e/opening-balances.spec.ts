@@ -1,0 +1,75 @@
+import { expect, test } from '@playwright/test';
+import { expectNoSidewaysScroll } from './layout';
+import { goTo } from './navigation';
+import { registerChurch, signInAndAccept } from './own-church';
+
+test('saldos iniciales: se cargan por fondo y medio, se anota la diferencia y quedan cerrados', async ({ page }, testInfo) => {
+  const church = registerChurch('Arranque', 'Marta Arranque', `${testInfo.project.name} ${testInfo.retry} ${Date.now()}`);
+  await signInAndAccept(page, church);
+  await page.goto('/conciliacion');
+  await page.getByRole('button', { name: 'Cargar saldos iniciales' }).click();
+
+  const open = page.getByRole('region', { name: /conciliación abierta/i });
+  await expect(open.getByRole('heading', { name: 'Saldos iniciales', level: 2 })).toBeVisible();
+  const balances = open.getByRole('region', { name: 'Saldos por fondo' });
+  const tithes = balances.getByRole('group', { name: 'Diezmos', exact: true });
+  const offerings = balances.getByRole('group', { name: 'Ofrendas' });
+  await tithes.getByLabel('Efectivo').pressSequentially('500000');
+  await offerings.getByLabel('Transferencia').pressSequentially('200000');
+  await expect(balances.getByText('Hay cambios sin guardar')).toBeVisible();
+  await balances.getByRole('button', { name: 'Guardar saldos iniciales' }).click();
+  await expect(balances.getByRole('status')).toHaveText('Guardado');
+  await expect(balances.getByTestId('opening-total')).toHaveText('$700.000');
+
+  // Without the real money there is nothing to compare with: it is not closed yet.
+  const dialog = page.getByRole('alertdialog', { name: 'Cerrar conciliación' });
+  await open.getByRole('checkbox', { name: church.treasurer }).check();
+  await open.getByRole('button', { name: 'Cerrar conciliación' }).click();
+  await expect(dialog).toContainText('anote la plata real');
+  await expect(dialog.getByRole('button', { name: 'Cerrar', exact: true })).toBeDisabled();
+  await dialog.getByRole('button', { name: 'Cancelar' }).click();
+
+  const money = open.getByRole('region', { name: 'Plata real' });
+  const cash = money.getByRole('group', { name: 'Efectivo' });
+  const transfer = money.getByRole('group', { name: 'Transferencia' });
+  await expect(cash.getByTestId('book-balance')).toHaveText('$500.000');
+  await cash.getByLabel('Efectivo que tienen los pastores').pressSequentially('480000');
+  await cash.getByLabel('Nota de la diferencia').fill('Faltan dos billetes');
+  await cash.getByRole('button', { name: 'Guardar efectivo real' }).click();
+  await expect(cash.getByTestId('difference')).toHaveText('Falta $20.000');
+  await transfer.getByLabel('Saldo de la cuenta digital').pressSequentially('200000');
+  await transfer.getByRole('button', { name: 'Guardar saldo de la cuenta' }).click();
+  await expect(transfer.getByTestId('difference')).toHaveText('Cuadra');
+
+  // What was saved is still there on coming back, and it can be corrected until it closes.
+  await page.reload();
+  await expect(tithes.getByLabel('Efectivo')).toHaveValue('500.000');
+  await expectNoSidewaysScroll(page);
+  await page.screenshot({ path: testInfo.outputPath('saldos-abiertos.png'), fullPage: true });
+
+  await open.getByRole('checkbox', { name: church.treasurer }).check();
+  await open.getByRole('button', { name: 'Cerrar conciliación' }).click();
+  await expect(dialog).toContainText('Efectivo: falta $20.000');
+  await dialog.getByRole('button', { name: 'Cerrar', exact: true }).click();
+
+  const first = page.getByRole('region', { name: 'Conciliaciones cerradas' }).getByRole('listitem').first();
+  await expect(first.getByRole('heading', { name: 'Saldos iniciales' })).toBeVisible();
+  await expect(first).toContainText('Faltan dos billetes');
+  await expect(page.getByRole('button', { name: 'Cargar saldos iniciales' })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Guardar saldos iniciales' })).toHaveCount(0);
+  await expectNoSidewaysScroll(page);
+
+  await first.getByRole('link', { name: /ver acta/i }).click();
+  await expect(page.getByRole('heading', { name: 'Acta · saldos iniciales' })).toBeVisible();
+  await expect(page.getByRole('region', { name: 'Totales por fondo' })).toContainText('$700.000');
+  await expectNoSidewaysScroll(page);
+  await page.screenshot({ path: testInfo.outputPath('acta-saldos.png'), fullPage: true });
+
+  // In the book they are reconciled: nothing to edit, only to reverse.
+  await goTo(page, 'Libro');
+  await expect(page.getByText('Última conciliación: saldos iniciales')).toBeVisible();
+  await expect(page.getByRole('link', { name: 'Editar Saldo inicial' })).toHaveCount(0);
+  await expect(page.getByRole('link', { name: 'Anular Saldo inicial' }).filter({ visible: true })).toHaveCount(2);
+  await expectNoSidewaysScroll(page);
+  await page.screenshot({ path: testInfo.outputPath('libro.png'), fullPage: true });
+});

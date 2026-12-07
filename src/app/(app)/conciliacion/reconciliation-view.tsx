@@ -9,11 +9,12 @@ import { Button } from '@/components/ui/button';
 import { bookAmount } from '@/domain/ledger';
 import type { Member } from '@/domain/members';
 import { formatPesos } from '@/domain/money';
-import { fortnightName, skippedFortnightWarning } from '@/domain/reconciliation';
+import { reconciliationName, skippedFortnightWarning } from '@/domain/reconciliation';
 import type { Reconciliations } from '@/server/treasury';
 import type { FundOption } from '../libro/entry-form';
 import { RecordEntryProvider } from '../libro/record-entry';
 import { CountSection } from './count-section';
+import { OpeningSection } from './opening-section';
 import { CHANNEL_LABEL, DifferenceBadge, RealMoneySection } from './real-money-section';
 import { CloseReconciliationForm, OpenReconciliationForm } from './reconciliation-forms';
 import { TitheSection } from './tithe-section';
@@ -57,7 +58,10 @@ export function ReconciliationView({
   const [data, setData] = useState(initial);
   useEffect(() => setData(initial), [initial]);
   const reload = () => void load().then(setData);
-  const { open, closed, people, skipped } = data;
+  const [unsaved, setUnsaved] = useState(false);
+  const { open, closed, people, skipped, canLoadOpening } = data;
+  // In the opening one the balances have their own block: the list is only of what else it takes.
+  const listed = open?.openingSheet ? open.pending.filter((entry) => entry.type !== 'OPENING_BALANCE') : (open?.pending ?? []);
   // Only the treasurer opens meetings, so the warning is theirs (story 43). It never blocks.
   const warning = canWrite ? skippedFortnightWarning(skipped) : null;
 
@@ -82,17 +86,31 @@ export function ReconciliationView({
               <p id="open-title" className="text-sm font-medium text-primary">
                 Conciliación abierta
               </p>
-              <h2 className="text-lg font-semibold">{capitalize(fortnightName(open.fortnight))}</h2>
-              <p className="text-sm text-muted-foreground">Reunión del {showDate(open.meetingDate)}</p>
+              <h2 className="text-lg font-semibold">{capitalize(reconciliationName(open))}</h2>
+              <p className="text-sm text-muted-foreground">
+                {open.opening && 'Primera conciliación · '}Reunión del {showDate(open.meetingDate)}
+              </p>
             </div>
 
-            <CountSection
-              reconciliationId={open.id}
-              count={open.count}
-              members={members}
-              canWrite={canWrite}
-              onSaved={reload}
-            />
+            {open.openingSheet ? (
+              <OpeningSection
+                key={`opening-${open.id}`}
+                reconciliationId={open.id}
+                meetingDate={open.meetingDate}
+                sheet={open.openingSheet}
+                canWrite={canWrite}
+                onSaved={reload}
+                onUnsaved={setUnsaved}
+              />
+            ) : (
+              <CountSection
+                reconciliationId={open.id}
+                count={open.count}
+                members={members}
+                canWrite={canWrite}
+                onSaved={reload}
+              />
+            )}
 
             <RealMoneySection
               key={open.id}
@@ -102,50 +120,55 @@ export function ReconciliationView({
               onSaved={reload}
             />
 
-            <TitheSection
-              key={`tithe-${open.id}`}
-              reconciliationId={open.id}
-              transfer={open.titheTransfer}
-              canWrite={canWrite}
-              onSaved={reload}
-            />
+            {/* The opening balances are not tithes: the transfer shows only if the opening one also takes some. */}
+            {(!open.opening || open.titheTransfer.tithes !== 0n || open.titheTransfer.adjusted) && (
+              <TitheSection
+                key={`tithe-${open.id}`}
+                reconciliationId={open.id}
+                transfer={open.titheTransfer}
+                canWrite={canWrite}
+                onSaved={reload}
+              />
+            )}
 
-            <div className="border-t border-border pt-4">
-              <h3 className="text-base font-semibold">
-                {open.pending.length === 1 ? '1 movimiento pendiente' : `${open.pending.length} movimientos pendientes`}
-              </h3>
-              {open.pending.length === 0 ? (
-                <p className="mt-1 text-sm text-muted-foreground">No hay movimientos pendientes. La conciliación se puede cerrar igual.</p>
-              ) : (
-                <div className="mt-2 overflow-x-auto rounded-lg border border-border">
-                  <table className="w-full text-sm">
-                    <thead className="bg-muted text-left text-xs text-muted-foreground">
-                      <tr>
-                        <th scope="col" className="px-2 py-2 sm:px-3">Fecha</th>
-                        <th scope="col" className="px-2 py-2 sm:px-3">Concepto</th>
-                        <th scope="col" className="px-2 py-2 text-right sm:px-3">Monto</th>
-                      </tr>
-                    </thead>
-                    <tbody className="divide-y divide-secondary">
-                      {open.pending.map((entry) => {
-                        // Money going out: an expense, or the reversal of an income.
-                        const out = bookAmount(entry) < 0n;
-                        return (
-                          <tr key={entry.id} className="align-top">
-                            <td className="px-2 py-2 whitespace-nowrap tabular-nums sm:px-3">{showDate(entry.date)}</td>
-                            <td className="px-2 py-2 break-words sm:px-3">{entry.concept}</td>
-                            <td className={`px-2 py-2 text-right whitespace-nowrap tabular-nums sm:px-3 ${out ? 'text-destructive' : ''}`}>
-                              {out ? '-' : ''}
-                              {formatPesos(entry.amount)}
-                            </td>
-                          </tr>
-                        );
-                      })}
-                    </tbody>
-                  </table>
-                </div>
-              )}
-            </div>
+            {(!open.opening || listed.length > 0) && (
+              <div className="border-t border-border pt-4">
+                <h3 className="text-base font-semibold">
+                  {listed.length === 1 ? '1 movimiento pendiente' : `${listed.length} movimientos pendientes`}
+                </h3>
+                {listed.length === 0 ? (
+                  <p className="mt-1 text-sm text-muted-foreground">No hay movimientos pendientes. La conciliación se puede cerrar igual.</p>
+                ) : (
+                  <div className="mt-2 overflow-x-auto rounded-lg border border-border">
+                    <table className="w-full text-sm">
+                      <thead className="bg-muted text-left text-xs text-muted-foreground">
+                        <tr>
+                          <th scope="col" className="px-2 py-2 sm:px-3">Fecha</th>
+                          <th scope="col" className="px-2 py-2 sm:px-3">Concepto</th>
+                          <th scope="col" className="px-2 py-2 text-right sm:px-3">Monto</th>
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y divide-secondary">
+                        {listed.map((entry) => {
+                          // Money going out: an expense, or the reversal of an income.
+                          const out = bookAmount(entry) < 0n;
+                          return (
+                            <tr key={entry.id} className="align-top">
+                              <td className="px-2 py-2 whitespace-nowrap tabular-nums sm:px-3">{showDate(entry.date)}</td>
+                              <td className="px-2 py-2 break-words sm:px-3">{entry.concept}</td>
+                              <td className={`px-2 py-2 text-right whitespace-nowrap tabular-nums sm:px-3 ${out ? 'text-destructive' : ''}`}>
+                                {out ? '-' : ''}
+                                {formatPesos(entry.amount)}
+                              </td>
+                            </tr>
+                          );
+                        })}
+                      </tbody>
+                    </table>
+                  </div>
+                )}
+              </div>
+            )}
 
             {canWrite ? (
               <CloseReconciliationForm
@@ -154,6 +177,7 @@ export function ReconciliationView({
                 pendingCount={open.pending.length}
                 differences={open.differences}
                 titheTransfer={open.titheTransfer.amount}
+                opening={open.openingSheet ? { loaded: open.openingSheet.totals.total > 0n, unsaved } : undefined}
               />
             ) : (
               <p className="text-sm text-muted-foreground">El tesorero la cierra al terminar la reunión.</p>
@@ -164,10 +188,19 @@ export function ReconciliationView({
             <h2 id="no-open-title" className="text-lg font-semibold">
               Sin conciliación en curso
             </h2>
+            {canWrite && canLoadOpening && (
+              <div className="space-y-3 border-b border-border pb-4">
+                <p className="text-sm text-muted-foreground">
+                  ¿Va a empezar a usar Alfolí? Cargue primero los saldos que dejó la última reunión en papel: quedan cerrados como la
+                  primera conciliación. Si cierra otra antes, ya no podrá cargarlos.
+                </p>
+                <OpenReconciliationForm kind="opening" />
+              </div>
+            )}
             {canWrite ? (
               <>
                 <p className="text-sm text-muted-foreground">Ábrala el día de la reunión con los pastores; la app le pone el nombre de la quincena.</p>
-                <OpenReconciliationForm />
+                <OpenReconciliationForm secondary={canLoadOpening} />
               </>
             ) : (
               <p className="text-sm text-muted-foreground">El tesorero la abre el día de la reunión.</p>
@@ -186,17 +219,17 @@ export function ReconciliationView({
               {closed.map((reconciliation) => (
                 <li key={reconciliation.id} className="space-y-1 p-4">
                   <div className="flex flex-wrap items-baseline justify-between gap-x-3">
-                    <h3 className="font-semibold">{capitalize(fortnightName(reconciliation.fortnight))}</h3>
+                    <h3 className="font-semibold">{capitalize(reconciliationName(reconciliation))}</h3>
                     <Badge variant="reconciled">Cerrada</Badge>
                   </div>
                   <p className="text-sm text-muted-foreground">
-                    Reunión del {showDate(reconciliation.meetingDate)} ·{' '}
+                    {reconciliation.opening && 'Primera conciliación · '}Reunión del {showDate(reconciliation.meetingDate)} ·{' '}
                     {reconciliation.entryCount === 1 ? '1 movimiento' : `${reconciliation.entryCount} movimientos`}
                   </p>
                   <p className="text-sm break-words">
                     <span className="font-medium">Presentes:</span> {reconciliation.attendees.map((person) => person.name).join(', ')}
                   </p>
-                  {reconciliation.titheTransfer !== null && (
+                  {reconciliation.titheTransfer !== null && !(reconciliation.opening && reconciliation.titheTransfer === 0n) && (
                     <p className="text-sm tabular-nums">
                       <span className="font-medium">Traslado al Diezmo de diezmos:</span> {formatPesos(reconciliation.titheTransfer)}
                     </p>
@@ -222,7 +255,11 @@ export function ReconciliationView({
                   <div className="pt-2">
                     <Button asChild variant="outline" className="w-full sm:w-auto">
                       <Link href={`/conciliacion/${reconciliation.id}`}>
-                        Ver acta<span className="sr-only"> de la {fortnightName(reconciliation.fortnight)}</span>
+                        Ver acta
+                        <span className="sr-only">
+                          {' '}
+                          {reconciliation.opening ? 'de los' : 'de la'} {reconciliationName(reconciliation)}
+                        </span>
                         <ChevronRight aria-hidden="true" />
                       </Link>
                     </Button>
