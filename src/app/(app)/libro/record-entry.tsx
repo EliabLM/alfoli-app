@@ -21,7 +21,7 @@ const RecordContext = createContext<Start | null>(null);
 
 function useStart(): Start {
   const start = useContext(RecordContext);
-  if (!start) throw new Error('RecordButtons and RecordFirstButton go inside RecordEntryProvider.');
+  if (!start) throw new Error('The record buttons go inside RecordEntryProvider.');
   return start;
 }
 
@@ -150,6 +150,17 @@ export function RecordButtons({ bookEmpty }: { bookEmpty: boolean }) {
         </Button>
       )}
     </>
+  );
+}
+
+/** The button of the distribution in the count of a reconciliation: it opens the expense. */
+export function RecordExpenseButton() {
+  const start = useStart();
+  return (
+    <Button variant="outline" size="lg" className="w-full sm:w-auto" onClick={() => start('EXPENSE')}>
+      <ArrowDown aria-hidden="true" />
+      Registrar gasto
+    </Button>
   );
 }
 

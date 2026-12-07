@@ -69,6 +69,7 @@ function formatInitialAmount(text: string): string {
  */
 export function EntryEditForm({
   entryId,
+  returnTo,
   type,
   initial,
   funds,
@@ -77,6 +78,8 @@ export function EntryEditForm({
   members,
 }: {
   entryId: string;
+  /** Where saving, deleting or cancelling goes back to. */
+  returnTo: '/libro' | '/conciliacion';
   type: EntryType;
   initial: ExpenseInput;
   funds: FundOption[];
@@ -87,7 +90,8 @@ export function EntryEditForm({
   const router = useRouter();
   const [asking, setAsking] = useState(false);
   const [warnings, setWarnings] = useState<string[] | null>(null);
-  const back = () => router.push('/libro');
+  const back = () => router.push(returnTo);
+  const backLabel = returnTo === '/libro' ? 'Volver al libro' : 'Volver a la conciliación';
 
   if (type === 'FUND_TRANSFER' || type === 'CHANNEL_TRANSFER') {
     // A transfer is deleted and recorded again, so the two ends always agree.
@@ -106,7 +110,7 @@ export function EntryEditForm({
                 Borrar movimiento
               </Button>
               <Button variant="outline" size="lg" type="button" onClick={back}>
-                Volver al libro
+                {backLabel}
               </Button>
             </div>
           </section>
@@ -126,7 +130,7 @@ export function EntryEditForm({
           ))}
         </ul>
         <Button asChild className="mt-3">
-          <Link href="/libro">Volver al libro</Link>
+          <Link href={returnTo}>{backLabel}</Link>
         </Button>
       </Alert>
     );

@@ -1,0 +1,203 @@
+'use client';
+
+import Link from 'next/link';
+import { useActionState, useEffect, useId, useRef, useState, type ReactNode } from 'react';
+import { Pencil } from 'lucide-react';
+import type { CountLine, CountSheet } from '@/domain/count';
+import type { Member } from '@/domain/members';
+import { formatPesos } from '@/domain/money';
+import { dayLabel } from '@/domain/time';
+import { Alert } from '@/components/ui/alert';
+import { Button } from '@/components/ui/button';
+import { INITIAL_FORM_STATE } from '../form-state';
+import { AmountField, MemberPicker } from '../libro/entry-form';
+import { RecordExpenseButton } from '../libro/record-entry';
+import { recordEnvelopeAction, saveLooseCashAction } from './actions';
+
+// The count (Conteo) of the meeting: envelopes, loose cash, transfers and
+// distribution. The Design has no screen for it: it uses its amount field and
+// its member search, in one column so it reads the same on a phone.
+
+function Block({ title, hint, children }: { title: string; hint: string; children: ReactNode }) {
+  const id = useId();
+  return (
+    <section aria-labelledby={id} className="space-y-3 border-t border-border pt-4">
+      <div>
+        <h3 id={id} className="text-base font-semibold">
+          {title}
+        </h3>
+        <p className="text-sm text-muted-foreground">{hint}</p>
+      </div>
+      {children}
+    </section>
+  );
+}
+
+function Total({ label, amount, testId }: { label: string; amount: bigint; testId: string }) {
+  return (
+    <p className="flex items-baseline justify-between gap-3 border-t border-border pt-3">
+      <span className="text-sm font-medium">{label}</span>
+      <span data-testid={testId} className="font-serif text-2xl font-bold tabular-nums">
+        {formatPesos(amount)}
+      </span>
+    </p>
+  );
+}
+
+/** The entries of a block; with `editLabel`, each one can be corrected and comes back here. */
+function Lines({ lines, editLabel }: { lines: CountLine[]; editLabel?: (line: CountLine) => string }) {
+  if (lines.length === 0) return null;
+  return (
+    <ul className="divide-y divide-secondary">
+      {lines.map((line) => (
+        <li key={line.id} className="flex min-h-11 items-center gap-3 py-1.5">
+          <span className="min-w-0 flex-1">
+            <span className="block text-[15px] break-words">{line.memberName ?? line.concept}</span>
+            <span className="block text-[13px] text-muted-foreground">{dayLabel(line.date)}</span>
+          </span>
+          <span className="font-bold whitespace-nowrap tabular-nums">{formatPesos(line.amount)}</span>
+          {editLabel && (
+            <Button asChild variant="ghost" size="icon">
+              <Link href={`/libro/${line.id}/editar?volver=conciliacion`} aria-label={editLabel(line)}>
+                <Pencil aria-hidden="true" />
+              </Link>
+            </Button>
+          )}
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+/** One envelope after another: saving leaves the form empty, ready for the next one. */
+function EnvelopeForm({ reconciliationId, members, onSaved }: { reconciliationId: string; members: Member[]; onSaved: () => void }) {
+  const [state, action, pending] = useActionState(recordEnvelopeAction, INITIAL_FORM_STATE);
+  const [member, setMember] = useState<Member | null>(null);
+  const [amount, setAmount] = useState('');
+  const form = useRef<HTMLFormElement>(null);
+
+  useEffect(() => {
+    if (!state.done) return;
+    setMember(null);
+    setAmount('');
+    onSaved();
+    // The search of the next envelope, once it is back on the screen.
+    requestAnimationFrame(() => form.current?.querySelector<HTMLInputElement>('input[type="search"]')?.focus());
+    // `onSaved` is a fresh function each render; only a new `done` counts.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [state.done]);
+
+  return (
+    <form ref={form} action={action} noValidate aria-label="Sobre de diezmo" className="space-y-3">
+      <input type="hidden" name="reconciliationId" value={reconciliationId} />
+      {/* The key empties the search after each envelope. */}
+      <MemberPicker key={state.done} members={members} member={member} onPick={setMember} />
+      <AmountField value={amount} onChange={setAmount} />
+      {state.error && (
+        <Alert variant="destructive" role="alert">
+          {state.error}
+        </Alert>
+      )}
+      <Button size="lg" type="submit" disabled={pending} className="w-full sm:w-auto">
+        {pending ? 'Guardando…' : 'Guardar sobre'}
+      </Button>
+    </form>
+  );
+}
+
+function LooseCashForm({ reconciliationId, saved, onSaved }: { reconciliationId: string; saved: boolean; onSaved: () => void }) {
+  const [state, action, pending] = useActionState(saveLooseCashAction, INITIAL_FORM_STATE);
+  const [amount, setAmount] = useState('');
+
+  useEffect(() => {
+    if (!state.done) return;
+    setAmount('');
+    onSaved();
+    // `onSaved` is a fresh function each render; only a new `done` counts.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [state.done]);
+
+  return (
+    <form action={action} noValidate aria-label="Efectivo suelto" className="space-y-3">
+      <input type="hidden" name="reconciliationId" value={reconciliationId} />
+      <AmountField value={amount} onChange={setAmount} />
+      {state.error && (
+        <Alert variant="destructive" role="alert">
+          {state.error}
+        </Alert>
+      )}
+      <Button size="lg" type="submit" disabled={pending} className="w-full sm:w-auto">
+        {pending ? 'Guardando…' : saved ? 'Corregir efectivo suelto' : 'Guardar efectivo suelto'}
+      </Button>
+    </form>
+  );
+}
+
+/** What the meeting counts. A pastor sees the same figures, without the forms. */
+export function CountSection({
+  reconciliationId,
+  count,
+  members,
+  canWrite,
+  onSaved,
+}: {
+  reconciliationId: string;
+  count: CountSheet;
+  members: Member[];
+  canWrite: boolean;
+  onSaved: () => void;
+}) {
+  const { envelopes, looseCash, otherCashOfferings, transfers, expenses } = count;
+  return (
+    <div className="space-y-5">
+      <Block title="Sobres" hint="Los diezmos en efectivo, uno por uno con su miembro.">
+        {canWrite && <EnvelopeForm reconciliationId={reconciliationId} members={members} onSaved={onSaved} />}
+        <Lines
+          lines={envelopes.lines}
+          editLabel={canWrite ? (line) => `Corregir el sobre de ${line.memberName ?? line.concept}` : undefined}
+        />
+        <Total label={envelopes.lines.length === 1 ? '1 sobre' : `${envelopes.lines.length} sobres`} amount={envelopes.total} testId="envelopes-total" />
+      </Block>
+
+      <Block title="Efectivo suelto" hint="La ofrenda sin sobre, en un solo monto.">
+        {canWrite && <LooseCashForm reconciliationId={reconciliationId} saved={Boolean(looseCash)} onSaved={onSaved} />}
+        <Total label="Contado" amount={looseCash?.amount ?? 0n} testId="loose-cash-total" />
+        {otherCashOfferings.lines.length > 0 && (
+          <Alert variant="info">
+            Además hay {formatPesos(otherCashOfferings.total)} en ofrendas en efectivo ya registradas en el libro. No las cuente otra vez.
+          </Alert>
+        )}
+      </Block>
+
+      <Block title="Transferencias" hint="Los ingresos por transferencia que ya están en el libro: no se cuentan otra vez.">
+        <dl className="grid grid-cols-[1fr_auto] gap-x-3 gap-y-1 text-sm">
+          <dt>Diezmos</dt>
+          <dd className="text-right tabular-nums">{formatPesos(transfers.tithes)}</dd>
+          <dt>Ofrendas</dt>
+          <dd className="text-right tabular-nums">{formatPesos(transfers.offerings)}</dd>
+          {transfers.others > 0n && (
+            <>
+              <dt>Otros fondos</dt>
+              <dd className="text-right tabular-nums">{formatPesos(transfers.others)}</dd>
+            </>
+          )}
+        </dl>
+        {transfers.lines.length > 0 && (
+          <details>
+            <summary className="flex min-h-11 cursor-pointer items-center text-sm font-medium text-primary">
+              {transfers.lines.length === 1 ? 'Ver la transferencia' : `Ver las ${transfers.lines.length} transferencias`}
+            </summary>
+            <Lines lines={transfers.lines} />
+          </details>
+        )}
+        <Total label="Total" amount={transfers.total} testId="transfers-total" />
+      </Block>
+
+      <Block title="Reparto y gastos" hint="Lo que se reparte en la reunión y los demás gastos pendientes.">
+        <Lines lines={expenses.lines} editLabel={canWrite ? (line) => `Corregir el gasto «${line.concept}»` : undefined} />
+        {canWrite && <RecordExpenseButton />}
+        <Total label="Total" amount={expenses.total} testId="expenses-total" />
+      </Block>
+    </div>
+  );
+}
