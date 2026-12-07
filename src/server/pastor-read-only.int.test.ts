@@ -51,6 +51,8 @@ const WRITES: Record<string, (userId: string) => Promise<unknown>> = {
   deleteEntry: (u) => treasury.deleteEntry(db, u, ID),
   openReconciliation: (u) => treasury.openReconciliation(db, u),
   closeReconciliation: (u) => treasury.closeReconciliation(db, u, { reconciliationId: ID, attendeeIds: [] }),
+  recordEnvelope: (u) => treasury.recordEnvelope(db, u, { reconciliationId: ID, memberId: ID, amount: '1.000' }),
+  saveLooseCash: (u) => treasury.saveLooseCash(db, u, { reconciliationId: ID, amount: '1.000' }),
   invitePastor: (u) => treasury.invitePastor(db, u, { email: 'otro@ejemplo.test' }),
   resendInvitation: (u) => treasury.resendInvitation(db, u, ID),
 };
