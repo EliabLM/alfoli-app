@@ -22,7 +22,7 @@ export const PRIVACY_NOTICE = {
     },
     {
       title: 'Autorización de los miembros',
-      body: 'Antes de registrar los datos de un miembro, el tesorero debe contar con su autorización por escrito. Desde Alfolí puedes descargar la plantilla para que cada miembro la firme.',
+      body: 'Antes de registrar los datos de un miembro, el tesorero debe contar con su autorización por escrito. Desde Alfolí puede descargar la plantilla para que cada miembro la firme.',
     },
     {
       title: 'Datos en la bitácora',

@@ -4,7 +4,11 @@ import { useActionState, useEffect, useState } from 'react';
 import type { CatalogItem, CatalogNoun } from '@/domain/catalog';
 import { INITIAL_FORM_STATE, type FormState } from '../form-state';
 import { Button } from '@/components/ui/button';
+import { Badge } from '@/components/ui/badge';
+import { Card } from '@/components/ui/card';
+import { FormError } from '@/components/ui/form-error';
 import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
 
 
 type Action = (state: FormState, form: FormData) => Promise<FormState>;
@@ -13,29 +17,22 @@ type Action = (state: FormState, form: FormData) => Promise<FormState>;
 export type CatalogActions = { create: Action; rename: Action; change: Action };
 
 
-function ErrorMessage({ error }: { error: string | null }) {
-  if (!error) return null;
-  return (
-    <p role="alert" className="rounded-lg bg-destructive-soft px-3 py-2 text-sm text-destructive">
-      {error}
-    </p>
-  );
-}
-
 export function NewItemForm({ noun, action }: { noun: CatalogNoun; action: Action }) {
   const [state, submit, pending] = useActionState(action, INITIAL_FORM_STATE);
 
   return (
-    <form action={submit} className="mt-6 space-y-3 rounded-lg border border-border bg-card p-4">
-      <label className="block text-sm font-medium">
-        Nombre del {noun} nuevo
-        <Input name="name" required maxLength={60} autoComplete="off" className="mt-1" />
-      </label>
-      <ErrorMessage error={state.error} />
-      <Button type="submit" disabled={pending}>
-        {pending ? 'Creando…' : `Crear ${noun}`}
-      </Button>
-    </form>
+    <Card asChild>
+      <form action={submit} className="mt-6 flex flex-col gap-3 p-4">
+        <div className="flex flex-col gap-1.5">
+          <Label htmlFor="new-item-name">Nombre del {noun} nuevo</Label>
+          <Input id="new-item-name" name="name" required maxLength={60} autoComplete="off" />
+        </div>
+        <FormError error={state.error} />
+        <Button type="submit" disabled={pending} className="self-start">
+          {pending ? 'Creando…' : `Crear ${noun}`}
+        </Button>
+      </form>
+    </Card>
   );
 }
 
@@ -46,18 +43,18 @@ function RenameForm({ item, action, onDone }: { item: CatalogItem; action: Actio
   }, [state.done, onDone]);
 
   return (
-    <form action={submit} className="mt-2 space-y-2">
+    <form action={submit} className="mt-3 flex flex-col gap-3">
       <input type="hidden" name="itemId" value={item.id} />
-      <label className="block text-sm font-medium">
-        Nuevo nombre
-        <Input name="name" required maxLength={60} defaultValue={item.name} autoFocus className="mt-1" />
-      </label>
-      <ErrorMessage error={state.error} />
+      <div className="flex flex-col gap-1.5">
+        <Label htmlFor={`rename-${item.id}`}>Nuevo nombre</Label>
+        <Input id={`rename-${item.id}`} name="name" required maxLength={60} defaultValue={item.name} autoFocus />
+      </div>
+      <FormError error={state.error} />
       <div className="flex gap-2">
         <Button type="submit" disabled={pending}>
           Guardar
         </Button>
-        <Button variant="outline" size="sm" type="button" onClick={onDone}>
+        <Button variant="outline" type="button" onClick={onDone}>
           Cancelar
         </Button>
       </div>
@@ -80,18 +77,16 @@ export function CatalogItemRow({
   const [state, submit, pending] = useActionState(actions.change, INITIAL_FORM_STATE);
 
   return (
-    <li className="px-4 py-3">
+    <li className="p-4">
       <div className="flex flex-wrap items-center gap-2">
         <span className={`font-medium break-words ${item.active ? '' : 'text-muted-foreground line-through'}`}>{item.name}</span>
-        {!item.active && (
-          <span className="rounded-full bg-secondary px-2 py-0.5 text-xs font-medium text-muted-foreground">Inactivo</span>
-        )}
+        {!item.active && <Badge variant="restricted">Inactivo</Badge>}
       </div>
       {canWrite &&
         (renaming ? (
           <RenameForm item={item} action={actions.rename} onDone={() => setRenaming(false)} />
         ) : (
-          <form action={submit} className="mt-2 space-y-2">
+          <form action={submit} className="mt-3 flex flex-col gap-3">
             <input type="hidden" name="itemId" value={item.id} />
             <div className="flex flex-wrap gap-2">
               <Button variant="outline" size="sm" type="button" onClick={() => setRenaming(true)}>
@@ -99,16 +94,17 @@ export function CatalogItemRow({
               </Button>
               {!item.protected && (
                 <>
-                  <Button variant="outline" size="sm"
+                  <Button
+                    variant="outline"
+                    size="sm"
                     type="submit"
                     name="operation"
                     value={item.active ? 'deactivate' : 'activate'}
                     disabled={pending}
-
-                 >
+                  >
                     {item.active ? 'Desactivar' : 'Activar'}
                   </Button>
-                  <Button variant="outline" size="sm"
+                  <Button
                     type="submit"
                     name="operation"
                     value="delete"
@@ -118,14 +114,15 @@ export function CatalogItemRow({
                         event.preventDefault();
                       }
                     }}
-                    className="text-destructive"
+                    variant="destructive-outline"
+                    size="sm"
                   >
                     Borrar
                   </Button>
                 </>
               )}
             </div>
-            <ErrorMessage error={state.error} />
+            <FormError error={state.error} />
           </form>
         ))}
     </li>

@@ -1,11 +1,13 @@
 'use client';
 
+import { Loader2 } from 'lucide-react';
 import { useRouter } from 'next/navigation';
 import { useState, type FormEvent } from 'react';
 import { authClient } from '@/lib/auth-client';
+import { Button } from '@/components/ui/button';
+import { FormError } from '@/components/ui/form-error';
 import { Input } from '@/components/ui/input';
-
-
+import { Label } from '@/components/ui/label';
 
 export function LoginForm() {
   const router = useRouter();
@@ -25,7 +27,7 @@ export function LoginForm() {
       setPending(false);
       setError(
         error.status === 429
-          ? 'Demasiados intentos. Espera un momento y vuelve a intentar.'
+          ? 'Demasiados intentos. Espere un momento y vuelva a intentar.'
           : 'Correo o clave incorrectos.',
       );
       return;
@@ -36,26 +38,19 @@ export function LoginForm() {
 
   return (
     <form onSubmit={onSubmit} className="mt-8 space-y-4">
-      <label className="block text-sm font-medium">
-        Correo
-        <Input name="email" type="email" autoComplete="email" required  />
-      </label>
-      <label className="block text-sm font-medium">
-        Clave
-        <Input name="password" type="password" autoComplete="current-password" required  />
-      </label>
-      {error && (
-        <p role="alert" className="rounded-lg bg-destructive-soft px-3 py-2 text-sm text-destructive">
-          {error}
-        </p>
-      )}
-      <button
-        type="submit"
-        disabled={pending}
-        className="w-full rounded-lg bg-primary px-4 py-2.5 text-base font-medium text-primary-foreground hover:bg-primary/90 disabled:opacity-60"
-      >
+      <div className="flex flex-col gap-1.5">
+        <Label htmlFor="email">Correo</Label>
+        <Input id="email" name="email" type="email" autoComplete="email" required />
+      </div>
+      <div className="flex flex-col gap-1.5">
+        <Label htmlFor="password">Clave</Label>
+        <Input id="password" name="password" type="password" autoComplete="current-password" required />
+      </div>
+      <FormError error={error} />
+      <Button type="submit" size="lg" disabled={pending} className="w-full">
+        {pending && <Loader2 aria-hidden="true" className="animate-spin" />}
         {pending ? 'Entrando…' : 'Entrar'}
-      </button>
+      </Button>
     </form>
   );
 }

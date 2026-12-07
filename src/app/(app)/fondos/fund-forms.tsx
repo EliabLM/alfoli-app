@@ -4,49 +4,38 @@ import { useActionState, useEffect, useState } from 'react';
 import type { Fund } from '@/domain/funds';
 import { changeFundAction, createFundAction, renameFundAction, type FormState } from './actions';
 import { Button } from '@/components/ui/button';
+import { Badge } from '@/components/ui/badge';
+import { Card } from '@/components/ui/card';
+import { Checkbox } from '@/components/ui/checkbox';
+import { FormError } from '@/components/ui/form-error';
 import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
 
 
 const INITIAL: FormState = { error: null, done: 0 };
 
 
-function ErrorMessage({ error }: { error: string | null }) {
-  if (!error) return null;
-  return (
-    <p role="alert" className="rounded-lg bg-destructive-soft px-3 py-2 text-sm text-destructive">
-      {error}
-    </p>
-  );
-}
-
 export function NewFundForm() {
   const [state, action, pending] = useActionState(createFundAction, INITIAL);
 
   return (
-    <form action={action} className="mt-6 space-y-3 rounded-lg border border-border bg-card p-4">
-      <label className="block text-sm font-medium">
-        Nombre del fondo nuevo
-        <Input name="name" required maxLength={60} autoComplete="off" className="mt-1" />
-      </label>
-      <label className="flex items-center gap-2 text-sm">
-        <input name="restricted" type="checkbox" className="size-4" />
-        Restringido: avisar si su saldo queda en negativo
-      </label>
-      <ErrorMessage error={state.error} />
-      <Button type="submit" disabled={pending}>
-        {pending ? 'Creando…' : 'Crear fondo'}
-      </Button>
-    </form>
+    <Card asChild>
+      <form action={action} className="mt-6 flex flex-col gap-3 p-4">
+        <div className="flex flex-col gap-1.5">
+          <Label htmlFor="new-fund-name">Nombre del fondo nuevo</Label>
+          <Input id="new-fund-name" name="name" required maxLength={60} autoComplete="off" />
+        </div>
+        <label className="flex min-h-11 items-center gap-3 text-[15px]">
+          <Checkbox name="restricted" />
+          Restringido: avisar si su saldo queda en negativo
+        </label>
+        <FormError error={state.error} />
+        <Button type="submit" disabled={pending} className="self-start">
+          {pending ? 'Creando…' : 'Crear fondo'}
+        </Button>
+      </form>
+    </Card>
   );
-}
-
-function Badge({ children, tone }: { children: React.ReactNode; tone: 'amber' | 'stone' | 'emerald' }) {
-  const colors = {
-    amber: 'bg-warning-soft text-warning',
-    stone: 'bg-secondary text-muted-foreground',
-    emerald: 'bg-accent text-accent-foreground',
-  }[tone];
-  return <span className={`rounded-full px-2 py-0.5 text-xs font-medium ${colors}`}>{children}</span>;
 }
 
 function RenameForm({ fund, onDone }: { fund: Fund; onDone: () => void }) {
@@ -56,18 +45,18 @@ function RenameForm({ fund, onDone }: { fund: Fund; onDone: () => void }) {
   }, [state.done, onDone]);
 
   return (
-    <form action={action} className="mt-2 space-y-2">
+    <form action={action} className="mt-3 flex flex-col gap-3">
       <input type="hidden" name="fundId" value={fund.id} />
-      <label className="block text-sm font-medium">
-        Nuevo nombre
-        <Input name="name" required maxLength={60} defaultValue={fund.name} autoFocus className="mt-1" />
-      </label>
-      <ErrorMessage error={state.error} />
+      <div className="flex flex-col gap-1.5">
+        <Label htmlFor={`rename-${fund.id}`}>Nuevo nombre</Label>
+        <Input id={`rename-${fund.id}`} name="name" required maxLength={60} defaultValue={fund.name} autoFocus />
+      </div>
+      <FormError error={state.error} />
       <div className="flex gap-2">
         <Button type="submit" disabled={pending}>
           Guardar
         </Button>
-        <Button variant="outline" size="sm" type="button" onClick={onDone}>
+        <Button variant="outline" type="button" onClick={onDone}>
           Cancelar
         </Button>
       </div>
@@ -81,44 +70,46 @@ export function FundItem({ fund, canWrite }: { fund: Fund; canWrite: boolean }) 
   const isTitheOfTithes = fund.kind === 'TITHE_OF_TITHES';
 
   return (
-    <li className="px-4 py-3">
+    <li className="p-4">
       <div className="flex flex-wrap items-center gap-2">
         <span className={`font-medium break-words ${fund.active ? '' : 'text-muted-foreground line-through'}`}>{fund.name}</span>
-        {isTitheOfTithes && <Badge tone="emerald">Recibe el 10 % de los diezmos</Badge>}
-        {fund.restricted && <Badge tone="amber">Restringido</Badge>}
-        {!fund.active && <Badge tone="stone">Inactivo</Badge>}
+        {isTitheOfTithes && <Badge variant="reconciled">Recibe el 10 % de los diezmos</Badge>}
+        {fund.restricted && <Badge variant="pending">Restringido</Badge>}
+        {!fund.active && <Badge variant="restricted">Inactivo</Badge>}
       </div>
       {canWrite &&
         (renaming ? (
           <RenameForm fund={fund} onDone={() => setRenaming(false)} />
         ) : (
-          <form action={action} className="mt-2 space-y-2">
+          <form action={action} className="mt-3 flex flex-col gap-3">
             <input type="hidden" name="fundId" value={fund.id} />
             <div className="flex flex-wrap gap-2">
               <Button variant="outline" size="sm" type="button" onClick={() => setRenaming(true)}>
                 Renombrar
               </Button>
-              <Button variant="outline" size="sm"
+              <Button
+                variant="outline"
+                size="sm"
                 type="submit"
                 name="operation"
                 value={fund.restricted ? 'unrestrict' : 'restrict'}
                 disabled={pending}
-
-             >
+              >
                 {fund.restricted ? 'Quitar restricción' : 'Marcar restringido'}
               </Button>
               {!isTitheOfTithes && (
                 <>
-                  <Button variant="outline" size="sm"
+                  <Button
+                    variant="outline"
+                    size="sm"
                     type="submit"
                     name="operation"
                     value={fund.active ? 'deactivate' : 'activate'}
                     disabled={pending}
-
-                 >
+                  >
                     {fund.active ? 'Desactivar' : 'Activar'}
                   </Button>
-                  <Button variant="outline" size="sm"
+                  <Button
                     type="submit"
                     name="operation"
                     value="delete"
@@ -128,14 +119,15 @@ export function FundItem({ fund, canWrite }: { fund: Fund; canWrite: boolean }) 
                         event.preventDefault();
                       }
                     }}
-                    className="text-destructive"
+                    variant="destructive-outline"
+                    size="sm"
                   >
                     Borrar
                   </Button>
                 </>
               )}
             </div>
-            <ErrorMessage error={state.error} />
+            <FormError error={state.error} />
           </form>
         ))}
     </li>

@@ -1,5 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 import { TEST_CHURCH } from './fixtures';
+import { expectNoSidewaysScroll } from './layout';
 import { goTo } from './navigation';
 import { channelBalances, entryLine, fundBalances, isPhone, openRecord, pickFund, save } from './ledger-page';
 
@@ -43,6 +44,7 @@ test('traslados: moving money between funds and between channels changes those b
 
   // Between funds: one row, neither income nor expense.
   const funds = page.getByRole('form', { name: 'Trasladar entre fondos' });
+  await expectNoSidewaysScroll(page);
   const amount = funds.getByLabel('Monto');
   await amount.pressSequentially('150000');
   await expect(amount).toHaveValue('150.000');
@@ -50,7 +52,7 @@ test('traslados: moving money between funds and between channels changes those b
   await funds.getByLabel('Concepto').fill(`Traslado de fondos ${tag}`);
   await funds.getByLabel('Fondo de origen').selectOption({ label: origin });
   await funds.getByLabel('Fondo de destino').selectOption({ label: destination });
-  await funds.getByLabel('Efectivo').check();
+  await funds.getByText('Efectivo', { exact: true }).click();
   await funds.getByRole('button', { name: 'Registrar traslado entre fondos' }).click();
 
   const fundRow = entryLine(page, `Traslado de fondos ${tag}`);

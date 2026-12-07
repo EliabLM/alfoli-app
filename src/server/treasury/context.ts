@@ -38,7 +38,7 @@ export function inChurchOf<T>(db: Db, userId: string, fn: (context: Context) => 
       orderBy: { createdAt: 'asc' },
       select: { churchId: true, role: true },
     });
-    if (!membership) throw new NotAllowedError('Tu usuario no pertenece a ninguna iglesia.');
+    if (!membership) throw new NotAllowedError('Su usuario no pertenece a ninguna iglesia.');
     await enterChurch(tx, membership.churchId);
     return fn({ tx, churchId: membership.churchId, userId, role: membership.role });
   });

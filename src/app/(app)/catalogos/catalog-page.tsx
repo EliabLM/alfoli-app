@@ -1,4 +1,5 @@
 import type { CatalogItem, CatalogNoun } from '@/domain/catalog';
+import { Card } from '@/components/ui/card';
 import { CatalogItemRow, NewItemForm, type CatalogActions } from './catalog-forms';
 
 /** The page of one catalog: the form to add one and the list of all, active or not. */
@@ -20,17 +21,19 @@ export function CatalogPage({
   return (
     <div>
       <main className="mx-auto max-w-3xl px-4 py-8">
-        <h1 className="text-2xl font-semibold tracking-tight">{title}</h1>
+        <h1 className="text-[28px] leading-[34px] font-semibold">{title}</h1>
         <p className="mt-1 text-muted-foreground">{description}</p>
         {canWrite && <NewItemForm noun={noun} action={actions.create} />}
         {items.length === 0 ? (
-          <p className="mt-6 text-muted-foreground">Todavía no hay ninguno.</p>
+          <Card className="mt-6 border-dashed p-6 text-center text-muted-foreground">Todavía no hay ninguno.</Card>
         ) : (
-          <ul className="mt-6 divide-y divide-border rounded-lg border border-border bg-card">
+          <Card asChild className="mt-6 overflow-hidden">
+            <ul className="divide-y divide-border">
             {items.map((item) => (
               <CatalogItemRow key={item.id} noun={noun} item={item} canWrite={canWrite} actions={actions} />
             ))}
-          </ul>
+            </ul>
+          </Card>
         )}
       </main>
     </div>

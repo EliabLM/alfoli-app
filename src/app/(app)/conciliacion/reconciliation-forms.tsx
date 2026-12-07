@@ -4,25 +4,18 @@ import { useActionState, useEffect, useState } from 'react';
 import { INITIAL_FORM_STATE } from '../form-state';
 import { closeReconciliationAction, openReconciliationAction } from './actions';
 import { Button } from '@/components/ui/button';
+import { Checkbox } from '@/components/ui/checkbox';
+import { FormError } from '@/components/ui/form-error';
 
 // Not in the Alfolí Design (it has no reconciliation screen): built with its
 // base components and tokens, as the edit and delete of an entry: 44 px touch
 // targets, 10 px radius, green primary, a dialog to confirm what cannot be undone.
 
-function ErrorMessage({ error }: { error: string | null }) {
-  if (!error) return null;
-  return (
-    <p role="alert" className="rounded-[10px] border border-destructive/30 bg-destructive-soft px-3 py-2.5 text-sm text-destructive">
-      {error}
-    </p>
-  );
-}
-
 export function OpenReconciliationForm() {
   const [state, action, pending] = useActionState(openReconciliationAction, INITIAL_FORM_STATE);
   return (
     <form action={action} className="space-y-3">
-      <ErrorMessage error={state.error} />
+      <FormError error={state.error} />
       <Button size="lg" type="submit" disabled={pending} className="w-full sm:w-auto">
         {pending ? 'Abriendo…' : 'Abrir conciliación'}
       </Button>
@@ -66,13 +59,11 @@ export function CloseReconciliationForm({
         <div className="mt-2 space-y-1">
           {people.map((person) => (
             <label key={person.userId} className="flex min-h-11 items-center gap-3 text-base">
-              <input
-                type="checkbox"
+              <Checkbox
                 name="attendeeIds"
                 value={person.userId}
                 checked={present.includes(person.userId)}
                 onChange={(event) => toggle(person.userId, event.target.checked)}
-                className="size-5 shrink-0 accent-primary"
               />
               <span>
                 {person.name}
@@ -95,7 +86,7 @@ export function CloseReconciliationForm({
               {pendingCount === 1 ? 'El movimiento pendiente queda conciliado' : `Los ${pendingCount} movimientos pendientes quedan conciliados`}: ya no
               se editan ni se borran, solo se anulan. Una conciliación cerrada no se reabre.
             </p>
-            <ErrorMessage error={state.error} />
+            <FormError error={state.error} />
             <div className="flex flex-wrap justify-end gap-2">
               <Button variant="outline" size="lg" type="button" onClick={() => setAsking(false)}>
                 Cancelar
