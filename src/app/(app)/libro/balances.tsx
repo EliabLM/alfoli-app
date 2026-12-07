@@ -80,7 +80,7 @@ export function Balances({
       <section
         aria-labelledby="balance-by-fund"
         className={cn(
-          'flex-[3_1_520px] flex-col gap-3 md:flex md:rounded-2xl md:border md:border-border md:bg-card md:p-4',
+          'flex-col md:flex-[3_1_520px] gap-3 md:flex md:rounded-2xl md:border md:border-border md:bg-card md:p-4',
           tab === 'funds' ? 'flex' : 'hidden',
         )}
       >
@@ -98,7 +98,7 @@ export function Balances({
       <section
         aria-labelledby="balance-by-channel"
         className={cn(
-          'flex-[1_1_260px] flex-col gap-3 md:flex md:rounded-2xl md:border md:border-border md:bg-card md:p-4',
+          'flex-col md:flex-[1_1_260px] gap-3 md:flex md:rounded-2xl md:border md:border-border md:bg-card md:p-4',
           tab === 'channels' ? 'flex' : 'hidden',
         )}
       >

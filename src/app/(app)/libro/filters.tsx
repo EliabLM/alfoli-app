@@ -93,7 +93,7 @@ export function FilterSheet({ shown, ...props }: Props & { shown: number }) {
       <Button
         variant="outline"
         size="icon"
-        className="relative md:hidden"
+        className="relative self-center md:hidden"
         aria-label={active ? `Filtrar el libro (${active} en uso)` : 'Filtrar el libro'}
         onClick={() => setOpen(true)}
       >
