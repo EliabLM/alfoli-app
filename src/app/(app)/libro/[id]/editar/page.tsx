@@ -4,7 +4,6 @@ import { entryInput } from '@/domain/ledger';
 import { requireAppAccess } from '@/server/current';
 import { getDb } from '@/server/db';
 import { getEntry, listFunds, listLineItems, listMembers, listMinistries } from '@/server/treasury';
-import { AppHeader } from '../../../app-header';
 import { EntryEditForm } from './entry-edit-form';
 
 export const metadata: Metadata = { title: 'Editar movimiento · Alfolí' };
@@ -31,8 +30,7 @@ export default async function EditEntryPage({ params }: { params: Promise<{ id: 
     items.filter((item) => item.active || item.id === own).map(({ id: itemId, name }) => ({ id: itemId, name }));
 
   return (
-    <div className="min-h-dvh">
-      <AppHeader />
+    <div>
       <main className="mx-auto max-w-2xl px-4 py-8">
         <h1 className="text-2xl font-semibold tracking-tight">Editar movimiento</h1>
         <p className="mt-1 text-muted-foreground">

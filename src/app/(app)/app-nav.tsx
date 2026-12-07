@@ -1,0 +1,85 @@
+'use client';
+
+import Link from 'next/link';
+import { usePathname } from 'next/navigation';
+import { BookOpen, ClipboardCheck, Landmark, Menu, Tags, Users, Wallet, type LucideIcon } from 'lucide-react';
+import { cn } from '@/lib/utils';
+import { isActive, MORE_HREF, type NavIcon, type NavItem } from './navigation';
+
+export const ICONS: Record<NavIcon, LucideIcon> = {
+  ledger: BookOpen,
+  reconcile: ClipboardCheck,
+  members: Users,
+  funds: Wallet,
+  ministries: Landmark,
+  'line-items': Tags,
+};
+
+export function NavIconOf({ icon, className }: { icon: NavIcon; className?: string }) {
+  const Icon = ICONS[icon];
+  return <Icon aria-hidden="true" className={className} />;
+}
+
+/** Phone: fixed bar at the bottom. Hidden from `md` up, where the side menu takes over. */
+/** Más is always the last tab: it holds `more` and the sign out. */
+export function BottomBar({ tabs, more }: { tabs: NavItem[]; more: NavItem[] }) {
+  const pathname = usePathname();
+  const items = [
+    ...tabs.map((tab) => ({ ...tab, active: isActive(pathname, tab.href) })),
+    {
+      href: MORE_HREF,
+      label: 'Más',
+      icon: null,
+      active: isActive(pathname, MORE_HREF) || more.some((item) => isActive(pathname, item.href)),
+    },
+  ];
+
+  return (
+    <nav
+      aria-label="Principal"
+      className="fixed inset-x-0 bottom-0 z-30 grid h-[calc(4.5rem+env(safe-area-inset-bottom))] border-t border-border bg-card pb-[env(safe-area-inset-bottom)] md:hidden"
+      style={{ gridTemplateColumns: `repeat(${items.length}, minmax(0, 1fr))` }}
+    >
+      {items.map((item) => (
+        <Link
+          key={item.href}
+          href={item.href}
+          aria-current={item.active ? 'page' : undefined}
+          className={cn(
+            'flex flex-col items-center justify-center gap-1 text-xs outline-none focus-visible:ring-[3px] focus-visible:ring-ring/40',
+            item.active ? 'font-semibold text-primary' : 'text-muted-foreground',
+          )}
+        >
+          {item.icon ? <NavIconOf icon={item.icon} className="size-[22px]" /> : <Menu aria-hidden="true" className="size-[22px]" />}
+          {item.label}
+        </Link>
+      ))}
+    </nav>
+  );
+}
+
+/** Desktop: side menu with the same sections, all of them in sight. */
+export function SideMenu({ items }: { items: NavItem[] }) {
+  const pathname = usePathname();
+  return (
+    <nav aria-label="Principal" className="flex flex-col gap-1">
+      {items.map((item) => {
+        const active = isActive(pathname, item.href);
+        return (
+          <Link
+            key={item.href}
+            href={item.href}
+            aria-current={active ? 'page' : undefined}
+            className={cn(
+              'flex h-11 items-center gap-3 rounded-lg px-3 text-[15px] outline-none focus-visible:ring-[3px] focus-visible:ring-ring/40',
+              active ? 'bg-accent font-semibold text-accent-foreground' : 'text-foreground hover:bg-secondary',
+            )}
+          >
+            <NavIconOf icon={item.icon} className="size-5" />
+            {item.label}
+          </Link>
+        );
+      })}
+    </nav>
+  );
+}

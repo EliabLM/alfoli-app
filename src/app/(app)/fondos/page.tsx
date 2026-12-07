@@ -3,7 +3,6 @@ import { redirect } from 'next/navigation';
 import { requireAppAccess } from '@/server/current';
 import { getDb } from '@/server/db';
 import { listFunds } from '@/server/treasury';
-import { AppHeader } from '../app-header';
 import { FundItem, NewFundForm } from './fund-forms';
 
 export const metadata: Metadata = { title: 'Fondos · Alfolí' };
@@ -15,8 +14,7 @@ export default async function FundsPage() {
   const funds = await listFunds(getDb(), current.user.id);
 
   return (
-    <div className="min-h-dvh">
-      <AppHeader />
+    <div>
       <main className="mx-auto max-w-3xl px-4 py-8">
         <h1 className="text-2xl font-semibold tracking-tight">Fondos</h1>
         <p className="mt-1 text-muted-foreground">

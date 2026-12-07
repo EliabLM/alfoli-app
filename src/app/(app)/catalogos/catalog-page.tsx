@@ -1,5 +1,4 @@
 import type { CatalogItem, CatalogNoun } from '@/domain/catalog';
-import { AppHeader } from '../app-header';
 import { CatalogItemRow, NewItemForm, type CatalogActions } from './catalog-forms';
 
 /** The page of one catalog: the form to add one and the list of all, active or not. */
@@ -19,8 +18,7 @@ export function CatalogPage({
   actions: CatalogActions;
 }) {
   return (
-    <div className="min-h-dvh">
-      <AppHeader />
+    <div>
       <main className="mx-auto max-w-3xl px-4 py-8">
         <h1 className="text-2xl font-semibold tracking-tight">{title}</h1>
         <p className="mt-1 text-muted-foreground">{description}</p>

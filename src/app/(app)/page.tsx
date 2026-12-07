@@ -1,5 +1,4 @@
 import { requireAppAccess } from '@/server/current';
-import { AppHeader } from './app-header';
 
 const ROLE_LABEL = { TREASURER: 'Tesorero', PASTOR: 'Pastor' } as const;
 
@@ -7,8 +6,7 @@ export default async function HomePage() {
   const { user, church } = await requireAppAccess();
 
   return (
-    <div className="min-h-dvh">
-      <AppHeader />
+    <div>
       <main className="mx-auto max-w-5xl px-4 py-8">
         {church ? (
           <>
