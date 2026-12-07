@@ -40,16 +40,21 @@ export function AmountField({
   value,
   onChange,
   error,
+  label = 'Monto',
+  allowZero = false,
 }: {
   value: string;
   onChange: (value: string) => void;
   error?: string;
+  label?: string;
+  /** For the real money of a channel, which can be nothing. */
+  allowZero?: boolean;
 }) {
   const id = useId();
   return (
     <div className="space-y-1.5">
       <label htmlFor={`${id}-amount`} className="block text-sm font-medium">
-        Monto
+        {label}
       </label>
       <div
         className={cn(
@@ -67,7 +72,7 @@ export function AmountField({
           autoComplete="off"
           placeholder="0"
           value={value}
-          onChange={(event) => onChange(groupPesos(event.target.value))}
+          onChange={(event) => onChange(groupPesos(event.target.value, { allowZero }))}
           {...(error ? { 'aria-invalid': true as const, 'aria-describedby': `${id}-amount-error` } : {})}
           className="min-w-0 flex-1 bg-transparent font-serif text-[32px] font-bold tabular-nums outline-none placeholder:text-input"
         />

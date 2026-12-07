@@ -5,6 +5,7 @@ import { getDb } from '@/server/db';
 import {
   closeReconciliation,
   getReconciliations,
+  noteRealMoney,
   openReconciliation,
   recordEnvelope,
   saveLooseCash,
@@ -30,15 +31,16 @@ export async function closeReconciliationAction(_state: FormState, form: FormDat
   );
 }
 
-// The count does not revalidate: the screen asks for the reconciliation again
-// with loadReconciliationAction, as the book does (see ../libro/actions.ts).
-const count = (operation: (userId: string) => Promise<unknown>) =>
+// The count and the real money do not revalidate: the screen asks for the
+// reconciliation again with loadReconciliationAction, as the book does (see
+// ../libro/actions.ts).
+const inPlace = (operation: (userId: string) => Promise<unknown>) =>
   runTreasuryAction('/conciliacion', operation, { revalidate: false });
 
 const text = (form: FormData, name: string) => String(form.get(name) ?? '');
 
 export async function recordEnvelopeAction(_state: FormState, form: FormData): Promise<FormState> {
-  return count((userId) =>
+  return inPlace((userId) =>
     recordEnvelope(getDb(), userId, {
       reconciliationId: text(form, 'reconciliationId'),
       memberId: text(form, 'memberId'),
@@ -48,8 +50,19 @@ export async function recordEnvelopeAction(_state: FormState, form: FormData): P
 }
 
 export async function saveLooseCashAction(_state: FormState, form: FormData): Promise<FormState> {
-  return count((userId) =>
+  return inPlace((userId) =>
     saveLooseCash(getDb(), userId, { reconciliationId: text(form, 'reconciliationId'), amount: text(form, 'amount') }),
+  );
+}
+
+export async function noteRealMoneyAction(_state: FormState, form: FormData): Promise<FormState> {
+  return inPlace((userId) =>
+    noteRealMoney(getDb(), userId, {
+      reconciliationId: text(form, 'reconciliationId'),
+      channel: text(form, 'channel'),
+      amount: text(form, 'amount'),
+      note: text(form, 'note'),
+    }),
   );
 }
 

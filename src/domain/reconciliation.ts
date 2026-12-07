@@ -8,7 +8,7 @@
 
 import type { Rejection } from './funds';
 import { channelBalances, CHANNELS, type Channel, type Entry } from './ledger';
-import { parsePesos, type Cents } from './money';
+import { formatPesos, parsePesos, type Cents } from './money';
 import { localDate } from './time';
 
 export type ReconciliationStatus = 'OPEN' | 'CLOSED';
@@ -147,6 +147,13 @@ export function channelDifferences(entries: readonly Entry[], noted: NotedMoney)
       note: money?.note ?? null,
     };
   });
+}
+
+/** A difference in words: whether money is missing, is extra or squares. */
+export function differenceLabel(difference: Cents | null): string {
+  if (difference === null) return 'Sin anotar';
+  if (difference === 0n) return 'Cuadra';
+  return difference < 0n ? `Falta ${formatPesos(-difference)}` : `Sobra ${formatPesos(difference)}`;
 }
 
 /**
