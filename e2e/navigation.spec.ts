@@ -63,7 +63,7 @@ test.describe('laptop', () => {
     const menu = bar(page);
     await expect(menu).toBeVisible();
     await expect(page.getByRole('navigation', { name: 'Principal' })).toHaveCount(1);
-    await expect(menu.getByRole('link')).toHaveText(['Libro', 'Conciliar', 'Miembros', 'Fondos', 'Ministerios', 'Rubros']);
+    await expect(menu.getByRole('link')).toHaveText(['Libro', 'Conciliar', 'Miembros', 'Fondos', 'Ministerios', 'Rubros', 'Equipo']);
 
     await menu.getByRole('link', { name: 'Conciliar', exact: true }).click();
     await expect(page.getByRole('heading', { name: 'Conciliación', exact: true })).toBeVisible();

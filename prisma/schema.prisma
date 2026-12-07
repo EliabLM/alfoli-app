@@ -30,6 +30,7 @@ model Church {
   privacyAcceptances PrivacyAcceptance[]
   members            Member[]
   reconciliations    Reconciliation[]
+  invitations        Invitation[]
 
   @@map("churches")
 }
@@ -258,6 +259,28 @@ model AuditLog {
   @@map("audit_logs")
 }
 
+/// Invitation of a pastor (spec #1, stories 3 and 4). The link carries a random
+/// token; only its SHA-256 is stored, so the table never holds a usable link.
+/// A partial unique index in the migration allows one unaccepted invitation per
+/// email and church. It holds no name: the invited person gives it when they accept.
+model Invitation {
+  id         String         @id @db.Uuid
+  churchId   String         @map("church_id") @db.Uuid
+  /// Lower case.
+  email      String
+  role       MembershipRole @default(PASTOR)
+  tokenHash  String         @unique @map("token_hash")
+  expiresAt  DateTime       @map("expires_at") @db.Timestamptz(3)
+  acceptedAt DateTime?      @map("accepted_at") @db.Timestamptz(3)
+  createdBy  String         @map("created_by")
+  createdAt  DateTime       @default(now()) @map("created_at") @db.Timestamptz(3)
+  church     Church         @relation(fields: [churchId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  inviter    User           @relation(fields: [createdBy], references: [id], onDelete: Restrict, onUpdate: Restrict)
+
+  @@index([churchId, createdAt])
+  @@map("invitations")
+}
+
 /// The treasurer's acceptance of the privacy notice (spec #1, story 6). It is a
 /// log: append-only (the app role has no UPDATE or DELETE), one row per user
 /// and notice version. Holds ids only, no personal data.
@@ -294,6 +317,7 @@ model User {
   privacyAcceptances    PrivacyAcceptance[]
   openedReconciliations Reconciliation[]    @relation("ReconciliationOpener")
   closedReconciliations Reconciliation[]    @relation("ReconciliationCloser")
+  invitationsSent       Invitation[]
 
   @@map("users")
 }

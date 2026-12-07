@@ -1,0 +1,103 @@
+import { expect, test, type Page } from '@playwright/test';
+import { TEST_CHURCH } from './fixtures';
+import { expectNoSidewaysScroll } from './layout';
+import { goTo, signOut } from './navigation';
+
+async function signIn(page: Page, email: string, password: string, heading: string | RegExp) {
+  await page.goto('/login');
+  await page.getByLabel('Correo').fill(email);
+  await page.getByLabel('Clave').fill(password);
+  await page.getByRole('button', { name: 'Entrar' }).click();
+  await expect(page.getByRole('heading', { name: heading })).toBeVisible();
+}
+
+const bar = (page: Page) => page.getByRole('navigation', { name: 'Principal' });
+
+/** Anything that writes: the pastor is offered none of it, on any screen. */
+const WRITE_BUTTONS = /Registrar|Trasladar|Agregar|Crear|Editar|Anular|Borrar|Desactivar|Invitar|Enviar otra vez|Abrir|Cerrar la conciliación/;
+
+// One test: the invitation is used once, so the steps depend on each other.
+test('the treasurer invites a pastor, who creates a clave, signs in and only reads', async ({ page, context }, testInfo) => {
+  // Both projects (laptop and celular) share one database: one pastor each.
+  const tag = testInfo.project.name.replace(/\W+/g, '');
+  const pastor = { name: `Elena ${tag} Ejemplo`, email: `pastor-${tag}@ejemplo.test`, password: 'clave-del-pastor-1' };
+  const { treasurer } = TEST_CHURCH;
+
+  // The treasurer invites from Equipo and gets the link to hand over.
+  await signIn(page, treasurer.email, treasurer.password, TEST_CHURCH.name);
+  await goTo(page, 'Equipo');
+  await expect(page.getByRole('heading', { name: 'Equipo', level: 1 })).toBeVisible();
+  await page.getByRole('button', { name: 'Invitar a un pastor' }).filter({ visible: true }).click();
+  const invite = page.getByRole('dialog', { name: 'Invitar a un pastor' });
+
+  // A wrong email is told apart, with what to do.
+  await invite.getByLabel('Correo del pastor').fill('elena@ejemplo');
+  await invite.getByRole('button', { name: 'Crear invitación' }).click();
+  await expect(invite.getByRole('alert')).toHaveText('Revise el correo: le falta algo, como la @ o el final (.com, .co).');
+  await expectNoSidewaysScroll(page);
+
+  await invite.getByLabel('Correo del pastor').fill(pastor.email);
+  await invite.getByRole('button', { name: 'Crear invitación' }).click();
+  const ready = page.getByRole('dialog', { name: 'Invitación lista' });
+  const link = await ready.getByLabel('Enlace de la invitación').inputValue();
+  expect(link).toMatch(/\/invitacion\/[\w-]{40,}$/);
+  await ready.getByRole('button', { name: 'Listo' }).click();
+  await expect(page.getByRole('listitem').or(page.getByRole('row')).filter({ hasText: pastor.email })).toContainText('Pendiente');
+  await expectNoSidewaysScroll(page);
+
+  // The same email cannot be invited twice.
+  await page.getByRole('button', { name: 'Invitar a un pastor' }).filter({ visible: true }).click();
+  await page.getByRole('dialog', { name: 'Invitar a un pastor' }).getByLabel('Correo del pastor').fill(pastor.email);
+  await page.getByRole('dialog', { name: 'Invitar a un pastor' }).getByRole('button', { name: 'Crear invitación' }).click();
+  await expect(page.getByRole('dialog', { name: 'Invitar a un pastor' }).getByRole('alert')).toContainText('invitación pendiente');
+  await page.keyboard.press('Escape');
+
+  // The pastor opens the link, writes their name and a clave, and goes in.
+  await context.clearCookies();
+  await page.goto(link);
+  await expect(page.getByRole('heading', { name: `Entre a las cuentas de ${TEST_CHURCH.name}` })).toBeVisible();
+  await expect(page.getByLabel('Correo')).toHaveValue(pastor.email);
+  await expectNoSidewaysScroll(page);
+  await page.getByLabel('Su nombre').fill(pastor.name);
+  await page.getByLabel('Cree una clave').fill('corta');
+  await page.getByRole('button', { name: 'Crear clave y entrar' }).click();
+  await expect(page.getByRole('main').getByRole('alert')).toHaveText('La clave debe tener al menos 8 caracteres.');
+  await page.getByLabel('Cree una clave').fill(pastor.password);
+  await page.getByRole('button', { name: 'Crear clave y entrar' }).click();
+  await expect(page.getByRole('heading', { name: TEST_CHURCH.name })).toBeVisible();
+  await expect(page.getByText(`${pastor.name} · Pastor`)).toBeVisible();
+
+  // The navigation of the pastor: no section that writes.
+  if (testInfo.project.name === 'celular') {
+    await expect(bar(page).getByRole('link')).toHaveText(['Libro', 'Actas', 'Más']);
+    await bar(page).getByRole('link', { name: 'Más', exact: true }).click();
+    await expect(page.getByText('Pastor · solo consulta')).toBeVisible();
+    await expect(page.getByRole('main').getByRole('link')).toHaveText(['Miembros', 'Fondos', 'Ministerios', 'Rubros', 'Equipo']);
+    await expectNoSidewaysScroll(page);
+  } else {
+    await expect(bar(page).getByRole('link')).toHaveText(['Libro', 'Actas', 'Miembros', 'Fondos', 'Ministerios', 'Rubros', 'Equipo']);
+  }
+
+  // Every screen reads, and none offers a button that writes.
+  for (const section of ['Libro', 'Actas', 'Miembros', 'Fondos', 'Ministerios', 'Rubros', 'Equipo']) {
+    await goTo(page, section);
+    await expect(page.getByRole('main').getByRole('heading', { level: 1 })).toBeVisible();
+    await expect(page.getByRole('main').getByRole('button', { name: WRITE_BUTTONS })).toHaveCount(0);
+    await expectNoSidewaysScroll(page);
+  }
+
+  // Equipo says it reads, and lists the pastor without any action.
+  await expect(page.getByText('Usted consulta. Los cambios los hace el tesorero.')).toBeVisible();
+  await expect(page.getByRole('listitem').or(page.getByRole('row')).filter({ hasText: `${pastor.name} (usted)` })).toBeVisible();
+
+  // A screen that only writes sends the pastor back to the book.
+  await page.goto('/libro/00000000-0000-4000-8000-000000000001/editar');
+  await expect(page).toHaveURL(/\/libro$/);
+
+  // The link is used: it no longer works, and the pastor enters with their email and clave.
+  await signOut(page);
+  await page.goto(link);
+  await expect(page.getByRole('heading', { name: 'Esta invitación ya no sirve' })).toBeVisible();
+  await page.getByRole('link', { name: 'Ir a entrar' }).click();
+  await signIn(page, pastor.email, pastor.password, TEST_CHURCH.name);
+});
