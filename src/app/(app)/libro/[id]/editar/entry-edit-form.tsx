@@ -93,17 +93,23 @@ export function EntryEditForm({
   const back = () => router.push(returnTo);
   const backLabel = returnTo === '/libro' ? 'Volver al libro' : 'Volver a la conciliación';
 
-  if (type === 'FUND_TRANSFER' || type === 'CHANNEL_TRANSFER') {
-    // A transfer is deleted and recorded again, so the two ends always agree.
+  if (type !== 'INCOME' && type !== 'EXPENSE') {
+    // A transfer is deleted and recorded again, so the two ends always agree;
+    // a reversal too, so it is always the inverse of its original.
+    const [heading, advice] = {
+      FUND_TRANSFER: ['Traslado entre fondos', 'Un traslado no se edita: si hay un error, bórrelo y regístrelo de nuevo.'],
+      CHANNEL_TRANSFER: ['Traslado entre medios', 'Un traslado no se edita: si hay un error, bórrelo y regístrelo de nuevo.'],
+      REVERSAL: ['Anulación', 'Una anulación no se edita: si hay un error, bórrela y anule de nuevo.'],
+    }[type];
     return (
       <>
         <Card asChild>
           <section aria-labelledby="entry-edit-title" className="space-y-4 p-4 sm:p-5">
             <h2 id="entry-edit-title" className="text-lg font-semibold">
-              {type === 'FUND_TRANSFER' ? 'Traslado entre fondos' : 'Traslado entre medios'}
+              {heading}
             </h2>
             <p className="text-sm text-muted-foreground">
-              «{initial.concept}» por {formatInitialAmount(initial.amount)}. Un traslado no se edita: si hay un error, bórrelo y regístrelo de nuevo.
+              «{initial.concept}» por {formatInitialAmount(initial.amount)}. {advice}
             </p>
             <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-between">
               <Button variant="destructive-outline" size="lg" type="button" onClick={() => setAsking(true)}>

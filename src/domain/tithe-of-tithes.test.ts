@@ -141,3 +141,23 @@ describe('planTitheTransfer', () => {
     expect(planTitheTransfer(funds, entries, meeting, null)).toMatchObject({ entry: { channel: 'TRANSFER' } });
   });
 });
+
+describe('reversals of tithes', () => {
+  const reversal = (over: Partial<Entry>) => entry({ type: 'REVERSAL', reversedType: 'INCOME', reversesId: 'old', ...over });
+
+  it('subtracts a reversed tithe from the tithes of the reconciliation that takes the reversal', () => {
+    const entries = [entry({ amount: 300_000_00n }), reversal({ amount: 100_000_00n })];
+    expect(titheTransferSummary(funds, entries, null)).toMatchObject({ tithes: 200_000_00n, proposal: 20_000_00n });
+  });
+
+  it('proposes nothing, never a negative amount, when more is reversed than given', () => {
+    const entries = [reversal({ amount: 100_000_00n })];
+    expect(titheTransferSummary(funds, entries, null)).toMatchObject({ tithes: -100_000_00n, proposal: 0n, amount: 0n });
+    expect(planTitheTransfer(funds, entries, meeting, null)).toEqual({ ok: true, amount: 0n, proposal: 0n, entry: null });
+  });
+
+  it('does not count the reversal of something that is not a tithe', () => {
+    const entries = [entry({ amount: 300_000_00n }), reversal({ fundId: 'ofrendas' }), reversal({ reversedType: 'EXPENSE' })];
+    expect(titheTransferSummary(funds, entries, null)).toMatchObject({ tithes: 300_000_00n, proposal: 30_000_00n });
+  });
+});

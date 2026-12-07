@@ -28,6 +28,7 @@ const ENTRY_NOUN: Record<string, string> = {
   EXPENSE: 'un gasto',
   FUND_TRANSFER: 'un traslado entre fondos',
   CHANNEL_TRANSFER: 'un traslado entre medios',
+  REVERSAL: 'una anulación',
 };
 
 const capital = (text: string) => text.charAt(0).toLocaleUpperCase('es') + text.slice(1);
@@ -87,7 +88,7 @@ export function describeAction(entry: { action: string; before?: AuditSnapshot; 
   if (entity === 'entry') {
     const type = String((entry.after ?? entry.before)?.type ?? '');
     const phrase = ENTRY_NOUN[type] ?? 'un movimiento';
-    const entryNoun = noun(phrase);
+    const entryNoun = noun(phrase, type === 'REVERSAL' ? 'a' : 'o');
     switch (verb) {
       case 'created':
         return build(entryNoun, 'created', { sentence: `registró ${phrase}`, participle: 'registrado', icon: 'money' });
@@ -144,6 +145,7 @@ const TYPE = {
   EXPENSE: 'Gasto',
   FUND_TRANSFER: 'Traslado entre fondos',
   CHANNEL_TRANSFER: 'Traslado entre medios',
+  REVERSAL: 'Anulación',
   PERSON: 'Persona',
   FAMILY: 'Familia',
   REGULAR: 'Fondo',
@@ -184,6 +186,8 @@ const FIELDS: Record<string, Field> = {
   ministryId: named('Ministerio'),
   lineItemId: named('Rubro'),
   relatedParty: { label: 'Persona vinculada', text: YES_NO },
+  voided: { label: 'Estado', text: (value) => (value ? 'Anulado' : 'Vigente') },
+  reversalReason: plain('Motivo'),
   name: plain('Nombre'),
   active: { label: 'Estado', text: (value) => (value ? 'Activo' : 'Desactivado') },
   restricted: { label: 'Restringido', text: YES_NO },
@@ -204,7 +208,7 @@ const FIELDS: Record<string, Field> = {
 };
 
 /** Fields that only repeat what the row already says, or that must not be shown. */
-const HIDDEN = new Set(['invitationId', 'treasurer']);
+const HIDDEN = new Set(['invitationId', 'treasurer', 'reversalId', 'reversesId']);
 
 const isEmpty = (value: unknown) => value === null || value === undefined;
 
@@ -232,6 +236,11 @@ export function describeChanges(
     });
   }
   return changes;
+}
+
+/** What the phone shows of a reversal: how much it was and why, with nothing "before". */
+export function describeReversal(after: AuditSnapshot): Change[] {
+  return describeChanges(null, { amount: after?.amount, reversalReason: after?.reversalReason }, {});
 }
 
 /** One line for what changed, to read before opening the detail: «2 datos cambiaron: monto, medio». */

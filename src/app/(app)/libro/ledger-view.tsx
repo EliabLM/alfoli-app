@@ -124,7 +124,7 @@ export function LedgerView({
                     <tr key={row.id} className="border-b border-secondary align-top">
                       <td className="px-2 py-2.5 whitespace-nowrap text-muted-foreground tabular-nums">{dayLabel(row.date)}</td>
                       <td className="px-2 py-2.5 break-words">{row.concept}</td>
-                      <td className="px-2 py-2.5 text-right font-bold whitespace-nowrap tabular-nums">{formatPesos(row.expense ?? 0n)}</td>
+                      <td className="px-2 py-2.5 text-right font-bold whitespace-nowrap tabular-nums">{formatPesos(-row.net)}</td>
                     </tr>
                   ))}
                 </tbody>

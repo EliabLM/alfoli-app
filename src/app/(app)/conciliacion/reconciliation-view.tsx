@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from 'react';
 import { Badge } from '@/components/ui/badge';
+import { bookAmount } from '@/domain/ledger';
 import type { Member } from '@/domain/members';
 import { formatPesos } from '@/domain/money';
 import { fortnightName } from '@/domain/reconciliation';
@@ -113,18 +114,20 @@ export function ReconciliationView({
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-secondary">
-                      {open.pending.map((entry) => (
-                        <tr key={entry.id} className="align-top">
-                          <td className="px-2 py-2 whitespace-nowrap tabular-nums sm:px-3">{showDate(entry.date)}</td>
-                          <td className="px-2 py-2 break-words sm:px-3">{entry.concept}</td>
-                          <td
-                            className={`px-2 py-2 text-right whitespace-nowrap tabular-nums sm:px-3 ${entry.type === 'EXPENSE' ? 'text-destructive' : ''}`}
-                          >
-                            {entry.type === 'EXPENSE' ? '-' : ''}
-                            {formatPesos(entry.amount)}
-                          </td>
-                        </tr>
-                      ))}
+                      {open.pending.map((entry) => {
+                        // Money going out: an expense, or the reversal of an income.
+                        const out = bookAmount(entry) < 0n;
+                        return (
+                          <tr key={entry.id} className="align-top">
+                            <td className="px-2 py-2 whitespace-nowrap tabular-nums sm:px-3">{showDate(entry.date)}</td>
+                            <td className="px-2 py-2 break-words sm:px-3">{entry.concept}</td>
+                            <td className={`px-2 py-2 text-right whitespace-nowrap tabular-nums sm:px-3 ${out ? 'text-destructive' : ''}`}>
+                              {out ? '-' : ''}
+                              {formatPesos(entry.amount)}
+                            </td>
+                          </tr>
+                        );
+                      })}
                     </tbody>
                   </table>
                 </div>

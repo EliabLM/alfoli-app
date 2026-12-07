@@ -1,4 +1,4 @@
-import { describeAction, describeChanges, type ActionLabel, type AuditSnapshot, type Change } from '@/domain/audit';
+import { describeAction, describeChanges, describeReversal, type ActionLabel, type AuditSnapshot, type Change } from '@/domain/audit';
 import { dayLabel } from '@/domain/time';
 import type { MembershipRole } from '@/generated/prisma/client';
 import type { Db } from '../db';
@@ -23,6 +23,8 @@ export type AuditRow = {
   /** The thing it was done to: «Diezmo · Familia Rincón Ortega». */
   what: string;
   changes: Change[];
+  /** Only on a reversal: its amount and reason, as the phone shows it. */
+  reversal: Change[] | null;
 };
 
 export type AuditPage = { rows: AuditRow[]; /** Pass it as `before` for the next, older page; null on the last. */ nextCursor: string | null };
@@ -92,6 +94,7 @@ async function toRows(tx: Tx, logs: Log[]): Promise<AuditRow[]> {
       label: describeAction({ action: log.action, before, after }),
       what,
       changes: describeChanges(before, after, names),
+      reversal: log.action === 'entry.reversed' ? describeReversal(after) : null,
     };
   });
 }

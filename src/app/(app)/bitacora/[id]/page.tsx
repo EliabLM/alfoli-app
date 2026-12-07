@@ -20,6 +20,8 @@ export default async function AuditEntryPage({ params }: { params: Promise<{ id:
   if (!row) notFound();
   const item = toAuditItem(row, localDate(new Date()));
   const isNew = item.changes.length > 0 && item.changes.every((change) => change.before === null);
+  // Shown without "before": a new thing, or a reversal (Design: amount and reason).
+  const plain = item.reversal ?? (isNew ? item.changes : null);
 
   return (
     <main className="mx-auto flex max-w-2xl flex-col gap-4 px-4 pt-2 pb-8 md:px-8 md:pt-7">
@@ -50,10 +52,10 @@ export default async function AuditEntryPage({ params }: { params: Promise<{ id:
 
       {item.changes.length === 0 ? (
         <p className="text-sm text-muted-foreground">Esta entrada no guardó datos que mostrar.</p>
-      ) : isNew ? (
+      ) : plain ? (
         <Card asChild className="divide-y divide-secondary px-3.5 py-1">
           <ul>
-            {item.changes.map((change) => (
+            {plain.map((change) => (
               <li key={change.field} className="flex justify-between gap-3 py-2.5 text-sm">
                 <span className="text-muted-foreground">{change.field}</span>
                 <b className="text-right font-semibold break-words">{change.after}</b>
