@@ -1,36 +1,24 @@
 'use client';
 
+import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useActionState, useEffect, useState } from 'react';
-import type { Fund } from '@/domain/funds';
-import { incomeKind, type EntryType, type ExpenseInput } from '@/domain/ledger';
-import { formatPesos, groupPesos, parsePesos } from '@/domain/money';
+import { type EntryType, type ExpenseInput } from '@/domain/ledger';
+import { formatPesos, parsePesos } from '@/domain/money';
 import type { Member } from '@/domain/members';
+import { Alert } from '@/components/ui/alert';
+import { Button } from '@/components/ui/button';
+import { Card } from '@/components/ui/card';
 import { INITIAL_FORM_STATE } from '../../../form-state';
 import { deleteEntryAction, editEntryAction } from '../../actions';
-import { MemberPicker } from '../../income-form';
-import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
-import { Select } from '@/components/ui/select';
+import { EntryForm, type FundOption } from '../../entry-form';
 
-
-// Not in the Alfolí Design (it has no screen to edit or delete an entry): built
-// with its base components and tokens, the same as "Registrar movimiento" and
-// the deactivation dialog of "Miembros": 44 px touch targets, 16 px in fields,
-// 10 px radius, green primary, danger destructive.
-const CHIP = 'relative flex min-h-11 cursor-pointer items-center rounded-full border px-4 text-[15px] has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-ring/40';
+// The Design has no screen to edit or delete an entry: it uses the form of
+// "Registrar movimiento" and the confirmation dialog of "Miembros".
 
 type Option = { id: string; name: string };
-type FundOption = Pick<Fund, 'id' | 'name' | 'kind'>;
 
-function ErrorMessage({ error }: { error: string | null }) {
-  if (!error) return null;
-  return (
-    <p role="alert" className="rounded-[10px] border border-destructive/30 bg-destructive-soft px-3 py-2.5 text-sm text-destructive">
-      {error}
-    </p>
-  );
-}
+const EDIT_ACTIONS = { INCOME: editEntryAction, EXPENSE: editEntryAction };
 
 function DeleteDialog({ entryId, onCancel, onDeleted }: { entryId: string; onCancel: () => void; onDeleted: () => void }) {
   const [state, action, pending] = useActionState(deleteEntryAction, INITIAL_FORM_STATE);
@@ -41,15 +29,19 @@ function DeleteDialog({ entryId, onCancel, onDeleted }: { entryId: string; onCan
   }, [state.done]);
 
   return (
-    <div className="fixed inset-0 z-30 flex items-center justify-center bg-foreground/50 p-4">
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-foreground/40 p-4">
       <div role="alertdialog" aria-label="Borrar movimiento" className="w-full max-w-sm rounded-2xl bg-card p-5 shadow-xl">
-        <h2 className="text-lg font-semibold">¿Borrar este movimiento?</h2>
+        <h2 className="text-xl font-semibold">¿Borrar este movimiento?</h2>
         <p className="mt-2 text-sm text-muted-foreground">
           Sale del libro y los saldos se recalculan. No se puede deshacer; la bitácora guarda cómo estaba.
         </p>
         <form action={action} className="mt-4 space-y-3">
           <input type="hidden" name="entryId" value={entryId} />
-          <ErrorMessage error={state.error} />
+          {state.error && (
+            <Alert variant="destructive" role="alert">
+              {state.error}
+            </Alert>
+          )}
           <div className="flex flex-wrap justify-end gap-2">
             <Button variant="outline" size="lg" type="button" onClick={onCancel}>
               Cancelar
@@ -64,13 +56,17 @@ function DeleteDialog({ entryId, onCancel, onDeleted }: { entryId: string; onCan
   );
 }
 
-/** The form to correct a pending entry, and the button to delete it. The service checks everything again. */
 /** The amount typed in the form ("120.000") as every screen shows pesos: $120.000. */
 function formatInitialAmount(text: string): string {
   const parsed = parsePesos(text);
   return parsed.ok ? formatPesos(parsed.cents) : text;
 }
 
+/**
+ * The form to correct a pending entry, and the button to delete it. Saved
+ * with warnings of the funds, it shows them before going back to the book:
+ * they never block (stories 33 and 34).
+ */
 export function EntryEditForm({
   entryId,
   type,
@@ -89,206 +85,89 @@ export function EntryEditForm({
   members: Member[];
 }) {
   const router = useRouter();
-  const [state, action, pending] = useActionState(editEntryAction, INITIAL_FORM_STATE);
-  // Controlled, so a rejected edit keeps what was typed (React resets the form after each action).
-  const [date, setDate] = useState(initial.date);
-  const [concept, setConcept] = useState(initial.concept);
-  const [amount, setAmount] = useState(initial.amount);
-  const [fundId, setFundId] = useState(initial.fundId);
-  const [channel, setChannel] = useState(initial.channel);
-  const ownMember = members.find((candidate) => candidate.id === initial.memberId) ?? null;
-  const [member, setMember] = useState<Member | null>(ownMember);
-  const [ministryId, setMinistryId] = useState(initial.ministryId);
-  const [lineItemId, setLineItemId] = useState(initial.lineItemId);
-  const [relatedParty, setRelatedParty] = useState(initial.relatedParty);
   const [asking, setAsking] = useState(false);
-
-  const fund = funds.find((candidate) => candidate.id === fundId);
-  const asksMember = type === 'INCOME' && fund && incomeKind({ ...fund, active: true, restricted: false }) === 'TITHE';
+  const [warnings, setWarnings] = useState<string[] | null>(null);
   const back = () => router.push('/libro');
-  const isTransfer = type === 'FUND_TRANSFER' || type === 'CHANNEL_TRANSFER';
 
-  useEffect(() => {
-    if (state.done) back();
-    // `back` is a fresh function each render; only a new `done` counts.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [state.done]);
-
-  if (isTransfer) {
+  if (type === 'FUND_TRANSFER' || type === 'CHANNEL_TRANSFER') {
     // A transfer is deleted and recorded again, so the two ends always agree.
     return (
       <>
-        <section aria-labelledby="entry-edit-title" className="mt-6 space-y-4 rounded-xl border border-border bg-card p-4 sm:p-5">
-          <h2 id="entry-edit-title" className="text-lg font-semibold">
-            {type === 'FUND_TRANSFER' ? 'Traslado entre fondos' : 'Traslado entre medios'}
-          </h2>
-          <p className="text-sm text-muted-foreground">
-            «{initial.concept}» por {formatInitialAmount(initial.amount)}. Un traslado no se edita: si hay un error, bórralo y regístralo de nuevo.
-          </p>
-          <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-between">
-            <Button variant="destructive-outline" size="lg" type="button" onClick={() => setAsking(true)}>
-              Borrar movimiento
-            </Button>
-            <Button variant="outline" size="lg" type="button" onClick={back}>
-              Volver al libro
-            </Button>
-          </div>
-        </section>
+        <Card asChild>
+          <section aria-labelledby="entry-edit-title" className="space-y-4 p-4 sm:p-5">
+            <h2 id="entry-edit-title" className="text-lg font-semibold">
+              {type === 'FUND_TRANSFER' ? 'Traslado entre fondos' : 'Traslado entre medios'}
+            </h2>
+            <p className="text-sm text-muted-foreground">
+              «{initial.concept}» por {formatInitialAmount(initial.amount)}. Un traslado no se edita: si hay un error, bórrelo y regístrelo de nuevo.
+            </p>
+            <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-between">
+              <Button variant="destructive-outline" size="lg" type="button" onClick={() => setAsking(true)}>
+                Borrar movimiento
+              </Button>
+              <Button variant="outline" size="lg" type="button" onClick={back}>
+                Volver al libro
+              </Button>
+            </div>
+          </section>
+        </Card>
         {asking && <DeleteDialog entryId={entryId} onCancel={() => setAsking(false)} onDeleted={back} />}
       </>
     );
   }
 
+  if (warnings) {
+    return (
+      <Alert variant="warning" role="status">
+        <p className="font-semibold">Cambios guardados, con avisos.</p>
+        <ul className="mt-1 list-disc space-y-1 pl-5">
+          {warnings.map((warning) => (
+            <li key={warning}>{warning}</li>
+          ))}
+        </ul>
+        <Button asChild className="mt-3">
+          <Link href="/libro">Volver al libro</Link>
+        </Button>
+      </Alert>
+    );
+  }
+
   return (
     <>
-      <form
-        action={action}
-        noValidate
-        aria-labelledby="entry-edit-title"
-        className="mt-6 space-y-4 rounded-xl border border-border bg-card p-4 sm:p-5"
-      >
-        <h2 id="entry-edit-title" className="text-lg font-semibold">
-          Editar movimiento
-        </h2>
-        <p className="text-sm text-muted-foreground">{type === 'INCOME' ? 'Es un ingreso.' : 'Es un gasto.'}</p>
-        <input type="hidden" name="entryId" value={entryId} />
-
-        <label className="block space-y-1.5 text-sm font-medium">
-          Monto
-          <span className="relative block">
-            <span className="pointer-events-none absolute inset-y-0 left-3 flex items-center text-xl text-muted-foreground">$</span>
-            <Input
-              name="amount"
-              inputMode="numeric"
-              autoComplete="off"
-              value={amount}
-              onChange={(event) => setAmount(groupPesos(event.target.value))}
-              className="h-16 pl-8 text-right text-[28px] font-bold tabular-nums"
-            />
-          </span>
-        </label>
-
-        <fieldset className="space-y-2">
-          <legend className="mb-2 text-sm font-medium">Fondo</legend>
-          <div className="flex flex-wrap gap-2">
-            {funds.map((option) => (
-              <label
-                key={option.id}
-                className={`${CHIP} ${fundId === option.id ? 'border-[1.5px] border-primary bg-accent font-semibold text-primary' : 'border-input bg-card font-medium'}`}
-              >
-                <input
-                  type="radio"
-                  name="fundId"
-                  value={option.id}
-                  checked={fundId === option.id}
-                  onChange={() => {
-                    setFundId(option.id);
-                    // Going back to the fund it had brings its member back.
-                    setMember(option.id === initial.fundId ? ownMember : null);
-                  }}
-                  className="sr-only"
-                />
-                {option.name}
-              </label>
-            ))}
-          </div>
-        </fieldset>
-
-        {asksMember && <MemberPicker members={members} member={member} onPick={setMember} />}
-
-        {type === 'EXPENSE' && (
-          <>
-            <label className="block space-y-1.5 text-sm font-medium">
-              Ministerio
-              <Select name="ministryId" value={ministryId} onChange={(event) => setMinistryId(event.target.value)}>
-                <option value="">Elige un ministerio</option>
-                {ministries.map((ministry) => (
-                  <option key={ministry.id} value={ministry.id}>
-                    {ministry.name}
-                  </option>
-                ))}
-              </Select>
-            </label>
-            <label className="block space-y-1.5 text-sm font-medium">
-              Rubro (opcional)
-              <Select name="lineItemId" value={lineItemId} onChange={(event) => setLineItemId(event.target.value)}>
-                <option value="">Sin rubro</option>
-                {lineItems.map((lineItem) => (
-                  <option key={lineItem.id} value={lineItem.id}>
-                    {lineItem.name}
-                  </option>
-                ))}
-              </Select>
-            </label>
-          </>
-        )}
-
-        <fieldset>
-          <legend className="mb-2 text-sm font-medium">Medio</legend>
-          <div className="grid grid-cols-2 gap-1 rounded-xl bg-muted p-1">
-            {[
-              { value: 'CASH', label: 'Efectivo' },
-              { value: 'TRANSFER', label: 'Transferencia' },
-            ].map((option) => (
-              <label
-                key={option.value}
-                className={`relative flex h-11 cursor-pointer items-center justify-center rounded-[9px] text-[15px] has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-ring/40 ${channel === option.value ? 'bg-card font-semibold shadow-sm' : 'font-medium text-muted-foreground'}`}
-              >
-                <input
-                  type="radio"
-                  name="channel"
-                  value={option.value}
-                  checked={channel === option.value}
-                  onChange={() => setChannel(option.value)}
-                  className="sr-only"
-                />
-                {option.label}
-              </label>
-            ))}
-          </div>
-        </fieldset>
-
-        <label className="block space-y-1.5 text-sm font-medium">
-          Concepto
-          <Input name="concept" maxLength={200} autoComplete="off" value={concept} onChange={(event) => setConcept(event.target.value)}  />
-        </label>
-
-        <label className="block space-y-1.5 text-sm font-medium">
-          Fecha
-          <Input name="date" type="date" value={date} onChange={(event) => setDate(event.target.value)}  />
-        </label>
-
-        {type === 'EXPENSE' && (
-          <label className="flex min-h-11 items-start gap-3 text-sm">
-            <input
-              type="checkbox"
-              name="relatedParty"
-              checked={relatedParty}
-              onChange={(event) => setRelatedParty(event.target.checked)}
-              className="mt-0.5 size-5 shrink-0 accent-primary"
-            />
-            <span>
-              Pago a una persona vinculada a la tesorería
-              <span className="block text-xs text-muted-foreground">Se lista aparte para que los pastores lo revisen.</span>
-            </span>
-          </label>
-        )}
-
-        <ErrorMessage error={state.error} />
-        <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-between">
-          <Button variant="destructive-outline" size="lg" type="button" onClick={() => setAsking(true)}>
-            Borrar movimiento
-          </Button>
-          <div className="flex flex-col gap-2 sm:flex-row">
-            <Button variant="outline" size="lg" type="button" onClick={back}>
-              Cancelar
-            </Button>
-            <Button size="lg" type="submit" disabled={pending}>
-              {pending ? 'Guardando…' : 'Guardar cambios'}
-            </Button>
-          </div>
-        </div>
-      </form>
+      <Card className="p-4 sm:p-5">
+        <p className="mb-4 text-sm text-muted-foreground">{type === 'INCOME' ? 'Es un ingreso.' : 'Es un gasto.'}</p>
+        <EntryForm
+          type={type}
+          initial={initial}
+          hidden={{ entryId }}
+          funds={funds}
+          ministries={ministries}
+          lineItems={lineItems}
+          members={members}
+          actions={EDIT_ACTIONS}
+          label="Editar movimiento"
+          layout="page"
+          onDone={(state) => {
+            if (state.warnings?.length) setWarnings(state.warnings);
+            else back();
+          }}
+          footer={(pending) => (
+            <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-between">
+              <Button variant="destructive-outline" size="lg" type="button" onClick={() => setAsking(true)}>
+                Borrar movimiento
+              </Button>
+              <div className="flex flex-col gap-2 sm:flex-row">
+                <Button variant="outline" size="lg" type="button" onClick={back}>
+                  Cancelar
+                </Button>
+                <Button size="lg" type="submit" disabled={pending}>
+                  {pending ? 'Guardando…' : 'Guardar cambios'}
+                </Button>
+              </div>
+            </div>
+          )}
+        />
+      </Card>
       {asking && <DeleteDialog entryId={entryId} onCancel={() => setAsking(false)} onDeleted={back} />}
     </>
   );

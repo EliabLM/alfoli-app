@@ -80,6 +80,18 @@ export function incomeKind(fund: Fund): IncomeKind {
 
 const DEFAULT_CONCEPT: Record<IncomeKind, string> = { TITHE: 'Diezmo', OFFERING: 'Ofrenda', OTHER: '' };
 
+/**
+ * The concept after the treasurer picks a fund in the income form: an empty
+ * concept, or one the form wrote itself, becomes «Diezmo» or «Ofrenda» (or
+ * empty again for another fund). One the treasurer typed is kept.
+ */
+export function conceptForFund(concept: string, previous: Fund | null, next: Fund): string {
+  const written = concept.trim();
+  const auto = previous ? DEFAULT_CONCEPT[incomeKind(previous)] : '';
+  if (written && written !== auto) return concept;
+  return DEFAULT_CONCEPT[incomeKind(next)];
+}
+
 /** What the treasurer typed in the expense form; `lineItemId` is empty when there is none. */
 export type ExpenseInput = IncomeInput & { ministryId: string; lineItemId: string; relatedParty: boolean };
 
@@ -124,14 +136,14 @@ function checkBasics(
 function checkFund(funds: readonly Fund[], id: string, errors: string[], which = ''): Fund | null {
   const suffix = which ? ` ${which}` : '';
   const fund = funds.find((candidate) => candidate.id === id);
-  if (!id) errors.push(`Elige el fondo${suffix}.`);
+  if (!id) errors.push(`Elija el fondo${suffix}.`);
   else if (!fund) errors.push(`El fondo${suffix} no existe.`);
-  else if (!fund.active) errors.push(`El fondo «${fund.name}» está inactivo: actívalo o elige otro.`);
+  else if (!fund.active) errors.push(`El fondo «${fund.name}» está inactivo: actívelo o elija otro.`);
   else return fund;
   return null;
 }
 
-const NO_CHANNEL_ERROR = 'Elige el medio: efectivo o transferencia.';
+const NO_CHANNEL_ERROR = 'Elija el medio: efectivo o transferencia.';
 
 type Checked = { errors: string[]; common: Pick<NewEntry, 'date' | 'concept' | 'amount' | 'fundId' | 'channel'> | null };
 
@@ -166,17 +178,17 @@ export function planIncome(
   if (fund) {
     if (kind === 'TITHE') {
       if (!memberId) {
-        errors.push('El diezmo lleva el miembro que lo dio. Si no se sabe quién fue, regístralo en Ofrendas.');
+        errors.push('El diezmo lleva el miembro que lo dio. Si no se sabe quién fue, regístrelo en Ofrendas.');
       } else {
         // The members come from the church of the user too.
         const member = members.find((candidate) => candidate.id === memberId);
         if (!member) errors.push('El miembro no existe.');
-        else if (!member.active) errors.push(`El miembro «${member.name}» está inactivo: actívalo o elige otro.`);
+        else if (!member.active) errors.push(`El miembro «${member.name}» está inactivo: actívelo o elija otro.`);
       }
     } else if (memberId) {
       errors.push(
         kind === 'OFFERING'
-          ? 'La ofrenda no se identifica con un miembro: déjala sin miembro.'
+          ? 'La ofrenda no se identifica con un miembro: déjela sin miembro.'
           : 'Solo el diezmo lleva miembro.',
       );
     }
@@ -190,7 +202,7 @@ export function planIncome(
 function catalogError(noun: 'ministerio' | 'rubro', items: readonly CatalogItem[], id: string): string | null {
   const item = items.find((candidate) => candidate.id === id);
   if (!item) return `El ${noun} no existe.`;
-  return item.active ? null : `El ${noun} «${item.name}» está inactivo: actívalo o elige otro.`;
+  return item.active ? null : `El ${noun} «${item.name}» está inactivo: actívelo o elija otro.`;
 }
 
 /** Checks an expense before it is saved: an income's rules plus the ministry and the optional line item. */
@@ -200,7 +212,7 @@ export function planExpense(
 ): { ok: true; entry: NewEntry } | Rejection {
   const { errors, common } = checkMovement(catalogs.funds, input);
 
-  if (!input.ministryId) errors.push('Elige el ministerio.');
+  if (!input.ministryId) errors.push('Elija el ministerio.');
   else {
     const error = catalogError('ministerio', catalogs.ministries, input.ministryId);
     if (error) errors.push(error);
@@ -287,9 +299,9 @@ export function planChannelTransfer(funds: readonly Fund[], input: ChannelTransf
   const errors: string[] = [];
   const basics = checkBasics(input, errors);
   const fund = checkFund(funds, input.fundId, errors);
-  if (!input.fromChannel) errors.push('Elige el medio de origen.');
+  if (!input.fromChannel) errors.push('Elija el medio de origen.');
   else if (!isChannel(input.fromChannel)) errors.push('El medio de origen no existe.');
-  if (!input.toChannel) errors.push('Elige el medio de destino.');
+  if (!input.toChannel) errors.push('Elija el medio de destino.');
   else if (!isChannel(input.toChannel)) errors.push('El medio de destino no existe.');
   if (input.fromChannel && input.fromChannel === input.toChannel) {
     errors.push('El medio de origen y el de destino deben ser distintos.');
@@ -359,7 +371,7 @@ export function planEdit(
   };
   if (entry.type === 'INCOME') return planIncome(current.funds, input, current.members);
   if (entry.type === 'EXPENSE') return planExpense(current, input);
-  return { ok: false, errors: ['Un traslado no se edita: bórralo y regístralo de nuevo.'] };
+  return { ok: false, errors: ['Un traslado no se edita: bórrelo y regístrelo de nuevo.'] };
 }
 
 /** A reconciled entry is never changed: it is only reversed (story 36). */
@@ -528,4 +540,54 @@ export function ledger(
     total,
     relatedParty: { rows: relatedRows, total: relatedRows.reduce((sum, row) => sum + (row.expense ?? 0n), 0n) },
   };
+}
+
+/** A field of the income or expense form that can be marked in red. */
+export type FormField = 'amount' | 'fund' | 'member' | 'ministry' | 'channel' | 'concept';
+
+/**
+ * What the income or expense form marks in red when the treasurer taps Save,
+ * before going to the server, with the words of the Design. The service checks
+ * everything again; this only spares a round trip for what is plainly missing.
+ */
+export function formProblems(
+  type: 'INCOME' | 'EXPENSE',
+  input: ExpenseInput,
+  funds: readonly Fund[],
+): Partial<Record<FormField, string>> {
+  const problems: Partial<Record<FormField, string>> = {};
+  const amount = parsePesos(input.amount);
+  if (!amount.ok) {
+    const [error] = amount.errors;
+    problems.amount = error.startsWith('El monto no puede pasar') ? error : 'Escriba un monto mayor que cero.';
+  }
+
+  const fund = funds.find((candidate) => candidate.id === input.fundId);
+  if (!fund) problems.fund = 'Elija el fondo.';
+  const kind = type === 'INCOME' && fund ? incomeKind(fund) : 'OTHER';
+  if (kind === 'TITHE' && !input.memberId?.trim()) {
+    problems.member = 'El diezmo lleva el miembro que lo dio. Si no se sabe quién fue, regístrelo en Ofrendas.';
+  }
+  if (type === 'EXPENSE' && !input.ministryId) problems.ministry = 'Elija el ministerio que gasta.';
+  if (!isChannel(input.channel)) problems.channel = NO_CHANNEL_ERROR;
+  if (!input.concept.trim() && kind === 'OTHER') problems.concept = 'Escriba el concepto.';
+  return problems;
+}
+
+/** One day of the ledger, as the phone shows it. */
+export type LedgerDay = { date: string; rows: LedgerRow[] };
+
+/**
+ * The ledger the most recent first (ALF-29): by real date, the last day on
+ * top and, within a day, the last recorded first. Each row keeps its running
+ * balance, which is added up in date order.
+ */
+export function ledgerByDay(rows: readonly LedgerRow[]): LedgerDay[] {
+  const days: LedgerDay[] = [];
+  for (const row of [...rows].reverse()) {
+    const last = days.at(-1);
+    if (last && last.date === row.date) last.rows.push(row);
+    else days.push({ date: row.date, rows: [row] });
+  }
+  return days;
 }

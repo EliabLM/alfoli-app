@@ -106,3 +106,17 @@ export function searchMembers(
   const startsWith = (member: Member) => fold(member.name).startsWith(text);
   return [...matching.filter(startsWith), ...matching.filter((member) => !startsWith(member))];
 }
+
+/**
+ * The members a tithe can carry for what was typed: only the active ones. The
+ * deactivated ones that match come apart, so the form says why they are not
+ * offered and where to activate them (ALF-29).
+ */
+export function searchTitheMembers(members: readonly Member[], query: string): { found: Member[]; deactivated: Member[] } {
+  const matching = searchMembers(members, query);
+  const typed = query.trim() !== '';
+  return {
+    found: matching.filter((member) => member.active),
+    deactivated: typed ? matching.filter((member) => !member.active) : [],
+  };
+}

@@ -1,6 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
 import { TEST_CHURCH } from './fixtures';
 import { goTo } from './navigation';
+import { entryLine, fundBalances, openRecord, pickFund, save } from './ledger-page';
 
 async function signIn(page: Page) {
   await page.goto('/login');
@@ -10,6 +11,33 @@ async function signIn(page: Page) {
   await expect(page.getByRole('heading', { name: TEST_CHURCH.name })).toBeVisible();
 }
 
+async function createRestrictedFund(page: Page, fund: string) {
+  await goTo(page, 'Fondos');
+  await page.getByLabel('Nombre del fondo nuevo').fill(fund);
+  await page.getByLabel('Restringido: avisar si su saldo queda en negativo').check();
+  await page.getByRole('button', { name: 'Crear fondo' }).click();
+  await expect(page.getByRole('listitem').filter({ hasText: fund })).toBeVisible();
+}
+
+async function recordIncome(page: Page, fund: string, concept: string, amount: string) {
+  const form = await openRecord(page, 'Ingreso');
+  await form.getByLabel('Monto').pressSequentially(amount);
+  await pickFund(form, fund);
+  await form.getByLabel('Concepto').fill(concept);
+  await save(form, 'Ingreso');
+  await expect(entryLine(page, concept)).toBeVisible();
+}
+
+async function recordExpense(page: Page, expense: { fund: string; ministry: string; concept: string; amount: string }) {
+  const form = await openRecord(page, 'Gasto');
+  await form.getByLabel('Monto').pressSequentially(expense.amount);
+  await pickFund(form, expense.fund);
+  await form.getByLabel('Ministerio').selectOption({ label: expense.ministry });
+  await form.getByLabel('Concepto').fill(expense.concept);
+  await save(form, 'Gasto');
+  await expect(entryLine(page, expense.concept)).toBeVisible();
+}
+
 test('avisos: an expense that leaves a restricted fund below zero is saved with a warning and the fund shows in red', async ({
   page,
 }, testInfo) => {
@@ -17,49 +45,64 @@ test('avisos: an expense that leaves a restricted fund below zero is saved with 
   const tag = `${testInfo.project.name} ${testInfo.retry}`;
   const fund = `Fondo restringido ${tag}`;
   await signIn(page);
-  await goTo(page, 'Fondos');
-  await page.getByLabel('Nombre del fondo nuevo').fill(fund);
-  await page.getByLabel('Restringido: avisar si su saldo queda en negativo').check();
-  await page.getByRole('button', { name: 'Crear fondo' }).click();
-  await expect(page.getByRole('listitem').filter({ hasText: fund })).toBeVisible();
+  await createRestrictedFund(page, fund);
 
   await goTo(page, 'Libro');
-  const incomeForm = page.getByRole('form', { name: 'Registrar un ingreso' });
-  await incomeForm.getByLabel('Concepto').fill(`Ingreso restringido ${tag}`);
-  await incomeForm.getByLabel('Monto').pressSequentially('100000');
-  await incomeForm.getByRole('radio', { name: fund, exact: true }).check({ force: true });
-  await incomeForm.getByLabel('Efectivo').check({ force: true });
-  await incomeForm.getByRole('button', { name: 'Registrar ingreso' }).click();
-  await expect(page.getByRole('row').filter({ hasText: `Ingreso restringido ${tag}` })).toBeVisible();
-
-  const byFund = page.getByRole('region', { name: 'Saldo por fondo' });
-  const line = byFund.getByRole('listitem').filter({ hasText: fund });
+  await recordIncome(page, fund, `Ingreso restringido ${tag}`, '100000');
+  const line = (await fundBalances(page)).getByRole('listitem').filter({ hasText: fund });
   await expect(line).not.toContainText('En negativo');
 
-  const form = page.getByRole('form', { name: 'Registrar un gasto' });
-  await form.getByLabel('Monto').pressSequentially('130000');
-  await form.getByLabel('Concepto').fill(`Gasto sobre el fondo ${tag}`);
-  await form.getByLabel('Fondo').selectOption({ label: fund });
-  await form.getByLabel('Ministerio').selectOption({ label: 'Administración' });
-  await form.getByLabel('Efectivo').check();
-  await form.getByRole('button', { name: 'Registrar gasto' }).click();
+  await recordExpense(page, { fund, ministry: 'Administración', concept: `Gasto sobre el fondo ${tag}`, amount: '130000' });
 
   // The expense is saved anyway and the warning tells what happened.
-  await expect(page.getByRole('row').filter({ hasText: `Gasto sobre el fondo ${tag}` })).toBeVisible();
-  const notice = form.getByRole('status');
-  await expect(notice).toContainText('Gasto registrado');
+  const notice = page.getByRole('status');
+  await expect(notice).toContainText('Gasto guardado, con avisos.');
   await expect(notice).toContainText(`El fondo restringido «${fund}» queda en negativo: \u2212$30.000.`);
 
   // The fund shows in red, with words too, not only the color.
+  await fundBalances(page);
   await expect(line).toContainText('En negativo');
   await expect(line.getByText('\u2212$30.000')).toHaveClass(/text-destructive/);
 
-  // The next expense starts clean: the old warning is gone once the treasurer types again.
-  await form.getByLabel('Concepto').fill('Otro gasto');
-  await expect(form.getByRole('status')).toHaveCount(0);
+  // The next expense starts clean: the old warning is gone once the treasurer opens the form again.
+  await openRecord(page, 'Gasto');
+  await expect(page.getByText('Gasto guardado, con avisos.')).toHaveCount(0);
 
   const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
   expect(overflow).toBeLessThanOrEqual(0);
+});
+
+test('avisos al editar: correcting an expense so a restricted fund goes below zero shows the warning before going back to the book', async ({
+  page,
+}, testInfo) => {
+  const tag = `${testInfo.project.name} ${testInfo.retry}`;
+  const fund = `Restringido editado ${tag}`;
+  const concept = `Gasto a corregir ${tag}`;
+  await signIn(page);
+  await createRestrictedFund(page, fund);
+
+  await page.goto('/libro');
+  await recordIncome(page, fund, `Ingreso para corregir ${tag}`, '100000');
+  await recordExpense(page, { fund, ministry: 'Administración', concept, amount: '40000' });
+  await expect(page.getByRole('status')).toContainText('Gasto guardado.');
+  await expect(page.getByRole('status')).not.toContainText('con avisos');
+
+  await entryLine(page, concept).getByRole('link', { name: 'Editar' }).click();
+  const edit = page.getByRole('form', { name: 'Editar movimiento' });
+  await edit.getByLabel('Monto').fill('');
+  await edit.getByLabel('Monto').pressSequentially('150000');
+  await edit.getByRole('button', { name: 'Guardar cambios' }).click();
+
+  // Saved anyway: the warning stays on screen until the treasurer goes back.
+  const notice = page.getByRole('status');
+  await expect(notice).toContainText('Cambios guardados, con avisos.');
+  await expect(notice).toContainText(`El fondo restringido «${fund}» queda en negativo: \u2212$50.000.`);
+  await page.getByRole('link', { name: 'Volver al libro' }).click();
+
+  await expect(page.getByRole('heading', { name: 'Libro', exact: true })).toBeVisible();
+  await expect(entryLine(page, concept)).toContainText('$150.000');
+  const line = (await fundBalances(page)).getByRole('listitem').filter({ hasText: fund });
+  await expect(line).toContainText('En negativo');
 });
 
 test('avisos: Alabanzas paid from another fund, and the Diezmo de diezmos paying another ministry, warn without blocking', async ({
@@ -76,27 +119,13 @@ test('avisos: Alabanzas paid from another fund, and the Diezmo de diezmos paying
   }
 
   await goTo(page, 'Libro');
-  const form = page.getByRole('form', { name: 'Registrar un gasto' });
-
-  await form.getByLabel('Monto').pressSequentially('10000');
-  await form.getByLabel('Concepto').fill(`Instrumentos ${tag}`);
-  await form.getByLabel('Fondo').selectOption({ label: 'Ofrendas' });
-  await form.getByLabel('Ministerio').selectOption({ label: 'Alabanzas' });
-  await form.getByLabel('Efectivo').check();
-  await form.getByRole('button', { name: 'Registrar gasto' }).click();
-  await expect(page.getByRole('row').filter({ hasText: `Instrumentos ${tag}` })).toBeVisible();
-  await expect(form.getByRole('status')).toContainText(
+  await recordExpense(page, { fund: 'Ofrendas', ministry: 'Alabanzas', concept: `Instrumentos ${tag}`, amount: '10000' });
+  await expect(page.getByRole('status')).toContainText(
     'El ministerio «Alabanzas» se paga con el Diezmo de diezmos y este gasto sale de «Ofrendas».',
   );
 
-  await form.getByLabel('Monto').pressSequentially('5000');
-  await form.getByLabel('Concepto').fill(`Pago de otro ministerio ${tag}`);
-  await form.getByLabel('Fondo').selectOption({ label: 'Diezmo de diezmos' });
-  await form.getByLabel('Ministerio').selectOption({ label: 'Administración' });
-  await form.getByLabel('Efectivo').check();
-  await form.getByRole('button', { name: 'Registrar gasto' }).click();
-  await expect(page.getByRole('row').filter({ hasText: `Pago de otro ministerio ${tag}` })).toBeVisible();
-  await expect(form.getByRole('status')).toContainText(
+  await recordExpense(page, { fund: 'Diezmo de diezmos', ministry: 'Administración', concept: `Pago de otro ministerio ${tag}`, amount: '5000' });
+  await expect(page.getByRole('status')).toContainText(
     'El Diezmo de diezmos se usa para el ministerio «Alabanzas» y este gasto es de «Administración».',
   );
 });

@@ -139,7 +139,7 @@ describe('recordFundTransfer', () => {
     await setFundActive(db, a.treasurerId, building.id, false);
 
     await expect(recordFundTransfer(db, a.treasurerId, fundTransfer(offerings.id, building.id))).rejects.toMatchObject({
-      errors: ['El fondo «Destino» está inactivo: actívalo o elige otro.'],
+      errors: ['El fondo «Destino» está inactivo: actívelo o elija otro.'],
     });
   });
 

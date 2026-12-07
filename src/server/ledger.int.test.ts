@@ -190,13 +190,13 @@ describe('a tithe with its member (stories 23 and 24)', () => {
     await setMemberActive(db, a.treasurerId, rincon.id, false);
 
     await expect(recordIncome(db, a.treasurerId, tithe({ memberId: '' }))).rejects.toMatchObject({
-      errors: ['El diezmo lleva el miembro que lo dio. Si no se sabe quién fue, regístralo en Ofrendas.'],
+      errors: ['El diezmo lleva el miembro que lo dio. Si no se sabe quién fue, regístrelo en Ofrendas.'],
     });
     await expect(recordIncome(db, a.treasurerId, offering(offerings.id, { memberId: rincon.id }))).rejects.toMatchObject({
-      errors: ['La ofrenda no se identifica con un miembro: déjala sin miembro.'],
+      errors: ['La ofrenda no se identifica con un miembro: déjela sin miembro.'],
     });
     await expect(recordIncome(db, a.treasurerId, tithe())).rejects.toMatchObject({
-      errors: ['El miembro «Rincón Ortega» está inactivo: actívalo o elige otro.'],
+      errors: ['El miembro «Rincón Ortega» está inactivo: actívelo o elija otro.'],
     });
 
     expect((await getLedger(db, a.treasurerId)).rows).toEqual([]);

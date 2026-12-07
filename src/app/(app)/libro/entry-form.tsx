@@ -1,0 +1,434 @@
+'use client';
+
+import Link from 'next/link';
+import { useActionState, useEffect, useId, useMemo, useState, type FormEvent, type ReactNode } from 'react';
+import { X, Search } from 'lucide-react';
+import type { Fund } from '@/domain/funds';
+import { conceptForFund, formProblems, incomeKind, type ExpenseInput, type FormField } from '@/domain/ledger';
+import { searchTitheMembers, type Member } from '@/domain/members';
+import { groupPesos } from '@/domain/money';
+import { Alert } from '@/components/ui/alert';
+import { Input } from '@/components/ui/input';
+import { Segmented, chipClassName, segmentedItemClassName } from '@/components/ui/segmented';
+import { Select } from '@/components/ui/select';
+import { cn } from '@/lib/utils';
+import { INITIAL_FORM_STATE, type FormState } from '../form-state';
+
+// "Registrar movimiento" of the Alfolí Design (phone and desktop), also used to
+// edit a pending entry: 44 px touch targets, 16 px in fields, fund chips, the
+// member found while typing, and what is missing marked in red on Save.
+
+export type EntryKind = 'INCOME' | 'EXPENSE';
+export type FundOption = Pick<Fund, 'id' | 'name' | 'kind'>;
+type Option = { id: string; name: string };
+type Action = (state: FormState, form: FormData) => Promise<FormState>;
+
+const MAX_RESULTS = 4;
+const asFund = (fund: FundOption): Fund => ({ ...fund, active: true, restricted: false });
+
+function FieldError({ id, message }: { id: string; message?: string }) {
+  if (!message) return null;
+  return (
+    <span id={id} className="block text-[13px] font-normal text-destructive">
+      {message}
+    </span>
+  );
+}
+
+/** The member who gave a tithe, found while typing (story 17); a deactivated one is not offered, and the form says why. */
+function MemberPicker({
+  members,
+  member,
+  onPick,
+  error,
+}: {
+  members: Member[];
+  member: Member | null;
+  onPick: (member: Member | null) => void;
+  error?: string;
+}) {
+  const [query, setQuery] = useState('');
+  const { found, deactivated } = useMemo(() => searchTitheMembers(members, query), [members, query]);
+  const shown = found.slice(0, MAX_RESULTS);
+
+  return (
+    <div className="space-y-1.5">
+      <label htmlFor="member-search" className="block text-sm font-medium">
+        Miembro que diezma
+      </label>
+      <input type="hidden" name="memberId" value={member?.id ?? ''} />
+      {member ? (
+        <div className="flex h-12 items-center gap-2 rounded-lg border border-primary bg-accent pr-1.5 pl-3">
+          <span className="min-w-0 flex-1 truncate text-base font-semibold text-primary">{member.name}</span>
+          <button
+            type="button"
+            aria-label="Cambiar miembro"
+            onClick={() => onPick(null)}
+            className="flex size-10 items-center justify-center rounded-lg text-primary hover:bg-primary/10"
+          >
+            <X aria-hidden="true" className="size-[18px]" />
+          </button>
+        </div>
+      ) : (
+        <div
+          className={cn(
+            'overflow-hidden rounded-lg border bg-card focus-within:border-primary focus-within:ring-2 focus-within:ring-ring/25',
+            error ? 'border-destructive' : 'border-input',
+          )}
+        >
+          <div className="flex h-11 items-center gap-2 px-3">
+            <Search aria-hidden="true" className="size-[18px] shrink-0 text-muted-foreground" />
+            <input
+              id="member-search"
+              type="search"
+              autoComplete="off"
+              placeholder="Escriba el nombre o el apellido"
+              value={query}
+              aria-invalid={error ? true : undefined}
+              aria-describedby={error ? 'member-error' : undefined}
+              onChange={(event) => setQuery(event.target.value)}
+              className="block h-full w-full min-w-0 bg-transparent text-base outline-none"
+            />
+          </div>
+          {shown.map((candidate) => (
+            <button
+              key={candidate.id}
+              type="button"
+              onClick={() => onPick(candidate)}
+              className="flex min-h-11 w-full items-center gap-1 border-t border-secondary px-3 py-2 text-left text-[15px] hover:bg-muted"
+            >
+              <span className="min-w-0 break-words">{candidate.name}</span>
+              <span className="shrink-0 text-muted-foreground">· {candidate.type === 'FAMILY' ? 'familia' : 'persona'}</span>
+            </button>
+          ))}
+          {deactivated.map((candidate) => (
+            <p key={candidate.id} className="border-t border-secondary px-3 py-2.5 text-sm text-muted-foreground">
+              «{candidate.name}» está desactivado. Se activa en{' '}
+              <Link href="/miembros" className="font-medium text-primary underline">
+                Miembros
+              </Link>
+              .
+            </p>
+          ))}
+          {query.trim() && found.length === 0 && deactivated.length === 0 && (
+            <p className="border-t border-secondary px-3 py-2.5 text-sm text-muted-foreground">
+              No hay un miembro con ese nombre. Créelo en{' '}
+              <Link href="/miembros" className="font-medium text-primary underline">
+                Miembros
+              </Link>
+              .
+            </p>
+          )}
+        </div>
+      )}
+      <FieldError id="member-error" message={error} />
+    </div>
+  );
+}
+
+/**
+ * The form of an income or an expense. Recording, it switches between the two
+ * with the tabs (`onTypeChange`); editing, the type stays. The service checks
+ * everything again and its rejection shows at the bottom.
+ */
+export function EntryForm({
+  type,
+  onTypeChange,
+  initial,
+  hidden,
+  funds,
+  ministries,
+  lineItems,
+  members,
+  actions,
+  label,
+  layout,
+  footer,
+  onDone,
+}: {
+  type: EntryKind;
+  onTypeChange?: (type: EntryKind) => void;
+  initial: ExpenseInput;
+  /** Extra hidden fields, such as the entry being edited. */
+  hidden?: Record<string, string>;
+  funds: FundOption[];
+  ministries: Option[];
+  lineItems: Option[];
+  members: Member[];
+  actions: Record<EntryKind, Action>;
+  /** The form's accessible name. */
+  label: string;
+  /** In the sheet the fields scroll and the footer stays at the bottom. */
+  layout: 'sheet' | 'page';
+  footer: (pending: boolean) => ReactNode;
+  onDone: (state: FormState) => void;
+}) {
+  const id = useId();
+  const [incomeState, incomeAction, incomePending] = useActionState(actions.INCOME, INITIAL_FORM_STATE);
+  const [expenseState, expenseAction, expensePending] = useActionState(actions.EXPENSE, INITIAL_FORM_STATE);
+  const [state, action, pending] =
+    type === 'INCOME' ? [incomeState, incomeAction, incomePending] : [expenseState, expenseAction, expensePending];
+
+  // Controlled, so a rejected entry keeps what was typed (React resets the form after each action).
+  const [date, setDate] = useState(initial.date);
+  const [concept, setConcept] = useState(initial.concept);
+  const [amount, setAmount] = useState(initial.amount);
+  const [fundId, setFundId] = useState(initial.fundId);
+  const [channel, setChannel] = useState(initial.channel);
+  const ownMember = members.find((candidate) => candidate.id === initial.memberId) ?? null;
+  const [member, setMember] = useState<Member | null>(ownMember);
+  const [ministryId, setMinistryId] = useState(initial.ministryId);
+  const [lineItemId, setLineItemId] = useState(initial.lineItemId);
+  const [relatedParty, setRelatedParty] = useState(initial.relatedParty);
+  // What is missing is marked only after the first Save, never before.
+  const [tried, setTried] = useState(false);
+
+  const allFunds = useMemo(() => funds.map(asFund), [funds]);
+  const fund = allFunds.find((candidate) => candidate.id === fundId) ?? null;
+  const isIncome = type === 'INCOME';
+  const kind = isIncome && fund ? incomeKind(fund) : 'OTHER';
+  const values: ExpenseInput = { date, concept, amount, fundId, channel, memberId: member?.id ?? '', ministryId, lineItemId, relatedParty };
+  const problems: Partial<Record<FormField, string>> = tried ? formProblems(type, values, allFunds) : {};
+  const hasProblems = Object.keys(problems).length > 0;
+  const errorId = (field: FormField) => `${id}-${field}-error`;
+  const invalid = (field: FormField) =>
+    problems[field] ? { 'aria-invalid': true as const, 'aria-describedby': errorId(field) } : {};
+
+
+  function pickFund(next: string) {
+    const nextFund = allFunds.find((candidate) => candidate.id === next);
+    if (isIncome && nextFund) setConcept(conceptForFund(concept, fund, nextFund));
+    setFundId(next);
+    // Going back to the fund it had brings its member back.
+    setMember(next === initial.fundId ? ownMember : null);
+  }
+
+  function switchType(next: EntryKind) {
+    if (next === type || !onTypeChange) return;
+    // The amount and the date stay; the rest belongs to the other kind.
+    setConcept('');
+    setFundId('');
+    setMember(null);
+    setMinistryId('');
+    setLineItemId('');
+    setRelatedParty(false);
+    setTried(false);
+    onTypeChange(next);
+  }
+
+  useEffect(() => {
+    if (state.done) onDone(state);
+    // `onDone` is a fresh function each render; only a new `done` counts.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [state.done]);
+
+  function check(event: FormEvent<HTMLFormElement>) {
+    if (Object.keys(formProblems(type, values, allFunds)).length === 0) return;
+    event.preventDefault();
+    setTried(true);
+  }
+
+  return (
+    <form
+      action={action}
+      onSubmit={check}
+      noValidate
+      aria-label={label}
+      className={cn(layout === 'sheet' && 'flex min-h-0 flex-1 flex-col')}
+    >
+      {Object.entries(hidden ?? {}).map(([name, value]) => (
+        <input key={name} type="hidden" name={name} value={value} />
+      ))}
+      <div className={cn('space-y-[18px]', layout === 'sheet' ? 'flex-1 overflow-y-auto p-4 md:px-6 md:py-5' : '')}>
+        {onTypeChange && (
+          <Segmented role="tablist" aria-label="Tipo de movimiento" className="md:hidden">
+            {(['INCOME', 'EXPENSE'] as const).map((option) => (
+              <button
+                key={option}
+                type="button"
+                role="tab"
+                aria-selected={type === option}
+                onClick={() => switchType(option)}
+                className={segmentedItemClassName(type === option)}
+              >
+                {option === 'INCOME' ? 'Ingreso' : 'Gasto'}
+              </button>
+            ))}
+          </Segmented>
+        )}
+
+        <div className="space-y-1.5">
+          <label htmlFor={`${id}-amount`} className="block text-sm font-medium">
+            Monto
+          </label>
+          <div
+            className={cn(
+              'flex h-16 items-center gap-1.5 rounded-xl border bg-card px-4 focus-within:border-primary focus-within:ring-[3px] focus-within:ring-ring/25',
+              problems.amount ? 'border-destructive' : 'border-input',
+            )}
+          >
+            <span aria-hidden="true" className="font-serif text-[28px] text-muted-foreground">
+              $
+            </span>
+            <input
+              id={`${id}-amount`}
+              name="amount"
+              inputMode="numeric"
+              autoComplete="off"
+              placeholder="0"
+              value={amount}
+              onChange={(event) => setAmount(groupPesos(event.target.value))}
+              {...invalid('amount')}
+              className="min-w-0 flex-1 bg-transparent font-serif text-[32px] font-bold tabular-nums outline-none placeholder:text-input"
+            />
+          </div>
+          <FieldError id={errorId('amount')} message={problems.amount} />
+        </div>
+
+        <fieldset aria-describedby={problems.fund ? errorId('fund') : undefined}>
+          <legend className="mb-2 text-sm font-medium">Fondo</legend>
+          <div className="flex flex-wrap gap-2">
+            {funds.map((option) => (
+              <label key={option.id} className={chipClassName(fundId === option.id, Boolean(problems.fund))}>
+                <input
+                  type="radio"
+                  name="fundId"
+                  value={option.id}
+                  checked={fundId === option.id}
+                  onChange={() => pickFund(option.id)}
+                  className="sr-only"
+                />
+                {option.name}
+              </label>
+            ))}
+          </div>
+          <span className="mt-1.5 block">
+            <FieldError id={errorId('fund')} message={problems.fund} />
+          </span>
+        </fieldset>
+
+        {kind === 'TITHE' && <MemberPicker members={members} member={member} onPick={setMember} error={problems.member} />}
+
+        {!isIncome && (
+          <div className="grid gap-[18px] sm:grid-cols-2 sm:gap-3">
+            <div className="space-y-1.5">
+              <label htmlFor={`${id}-ministry`} className="block text-sm font-medium">
+                Ministerio
+              </label>
+              <Select
+                id={`${id}-ministry`}
+                name="ministryId"
+                value={ministryId}
+                onChange={(event) => setMinistryId(event.target.value)}
+                {...invalid('ministry')}
+              >
+                <option value="">Elija el ministerio</option>
+                {ministries.map((ministry) => (
+                  <option key={ministry.id} value={ministry.id}>
+                    {ministry.name}
+                  </option>
+                ))}
+              </Select>
+              <FieldError id={errorId('ministry')} message={problems.ministry} />
+            </div>
+            <div className="space-y-1.5">
+              <label htmlFor={`${id}-line-item`} className="block text-sm font-medium">
+                Rubro <span className="font-normal text-muted-foreground">(opcional)</span>
+              </label>
+              <Select id={`${id}-line-item`} name="lineItemId" value={lineItemId} onChange={(event) => setLineItemId(event.target.value)}>
+                <option value="">Sin rubro</option>
+                {lineItems.map((lineItem) => (
+                  <option key={lineItem.id} value={lineItem.id}>
+                    {lineItem.name}
+                  </option>
+                ))}
+              </Select>
+            </div>
+          </div>
+        )}
+
+        <fieldset aria-describedby={problems.channel ? errorId('channel') : undefined}>
+          <legend className="mb-2 text-sm font-medium">Medio</legend>
+          <Segmented>
+            {[
+              { value: 'CASH', label: 'Efectivo' },
+              { value: 'TRANSFER', label: 'Transferencia' },
+            ].map((option) => (
+              <label key={option.value} className={segmentedItemClassName(channel === option.value)}>
+                <input
+                  type="radio"
+                  name="channel"
+                  value={option.value}
+                  checked={channel === option.value}
+                  onChange={() => setChannel(option.value)}
+                  className="sr-only"
+                />
+                {option.label}
+              </label>
+            ))}
+          </Segmented>
+          <span className="mt-1.5 block">
+            <FieldError id={errorId('channel')} message={problems.channel} />
+          </span>
+        </fieldset>
+
+        <div className="grid gap-[18px] sm:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)] sm:gap-3">
+          <div className="space-y-1.5">
+            <label htmlFor={`${id}-concept`} className="block text-sm font-medium">
+              Concepto
+            </label>
+            <Input
+              id={`${id}-concept`}
+              name="concept"
+              maxLength={200}
+              autoComplete="off"
+              placeholder={isIncome ? 'Ej.: venta de empanadas' : 'Ej.: pago de servicios públicos'}
+              value={concept}
+              onChange={(event) => setConcept(event.target.value)}
+              {...invalid('concept')}
+            />
+            <FieldError id={errorId('concept')} message={problems.concept} />
+          </div>
+          <div className="space-y-1.5">
+            <label htmlFor={`${id}-date`} className="block text-sm font-medium">
+              Fecha
+            </label>
+            <Input id={`${id}-date`} name="date" type="date" value={date} onChange={(event) => setDate(event.target.value)} />
+          </div>
+        </div>
+        <p className="-mt-3 text-[13px] text-muted-foreground">
+          La fecha real. Si es de una quincena ya conciliada, entra en la próxima conciliación.
+        </p>
+
+        {!isIncome && (
+          <label className="flex min-h-11 cursor-pointer items-start gap-3 text-[15px] leading-[1.4]">
+            <input
+              type="checkbox"
+              name="relatedParty"
+              checked={relatedParty}
+              onChange={(event) => setRelatedParty(event.target.checked)}
+              className="mt-0.5 size-[22px] shrink-0 accent-primary"
+            />
+            <span>
+              Pago a una persona vinculada a la tesorería
+              <span className="block text-[13px] text-muted-foreground">Se lista aparte para que los pastores lo revisen.</span>
+            </span>
+          </label>
+        )}
+
+        {hasProblems ? (
+          <Alert variant="destructive" role="alert">
+            Revise los campos marcados en rojo.
+          </Alert>
+        ) : (
+          state.error && (
+            <Alert variant="destructive" role="alert">
+              {state.error}
+            </Alert>
+          )
+        )}
+      </div>
+      <div className={cn(layout === 'sheet' ? 'border-t border-border px-4 pt-3 pb-5 md:px-6 md:py-4' : 'mt-6')}>{footer(pending)}</div>
+    </form>
+  );
+}

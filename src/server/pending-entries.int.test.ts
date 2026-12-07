@@ -248,7 +248,7 @@ describe('a transfer', () => {
     const moved = await transfer();
 
     await expect(editEntry(db, a.treasurerId, moved.id, form(offerings.id, { amount: '5.000' }))).rejects.toMatchObject({
-      errors: ['Un traslado no se edita: bórralo y regístralo de nuevo.'],
+      errors: ['Un traslado no se edita: bórrelo y regístrelo de nuevo.'],
     });
   });
 });
