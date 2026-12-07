@@ -28,6 +28,8 @@ async function noSidewaysScroll(page: Page, shot?: string) {
 test('anular un movimiento conciliado: with its reason, the original stays and the next reconciliation takes the reversal', async ({
   page,
 }, testInfo) => {
+  // Two reconciliations and a new church: more than one flow.
+  test.slow();
   const church = registerChurch('Anulación', 'Clara Anulación', `${testInfo.project.name} ${testInfo.retry} ${Date.now()}`);
   const concept = 'Ofrenda repetida del jueves';
   const reason = 'Se registró dos veces.';
