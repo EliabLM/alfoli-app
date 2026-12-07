@@ -309,7 +309,7 @@ export function closeReconciliation(
     const noted = row
       ? await tx.reconciliation.findUniqueOrThrow({ where: { id: row.id }, select: { ...REAL_MONEY_FIELDS, titheTransfer: true } })
       : null;
-    const { entryIds, attendeeIds } = orThrow(
+    const { entryIds, attendeeIds, fortnight, balancesDate } = orThrow(
       planClose(row, entries, people, input.attendeeIds, noted ? notedMoney(noted) : undefined),
     );
     const reconciliationId = row!.id;
@@ -325,7 +325,13 @@ export function closeReconciliation(
     // Only an open one is closed: if another request closed it first, nothing changes here.
     const closed = await tx.reconciliation.updateMany({
       where: { id: reconciliationId, status: 'OPEN' },
-      data: { status: 'CLOSED', closedAt: new Date(), closedBy: userId, titheTransfer: decimalFromCents(transfer.amount) },
+      data: {
+        status: 'CLOSED',
+        closedAt: new Date(),
+        closedBy: userId,
+        titheTransfer: decimalFromCents(transfer.amount),
+        fortnight: dateColumn(fortnight),
+      },
     });
     if (closed.count !== 1) throw new TreasuryError(['La conciliación ya está cerrada: no se reabre.']);
 
@@ -340,6 +346,8 @@ export function closeReconciliation(
         entryIds,
         titheTransfer: decimalFromCents(transfer.amount),
         titheProposal: decimalFromCents(transfer.proposal),
+        // The opening one is renamed on closing: the log keeps what it took and why.
+        ...(balancesDate && { fortnight, balancesDate }),
       },
     });
   });

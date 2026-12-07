@@ -135,6 +135,12 @@ export function pendingEntries(entries: readonly Entry[]): Entry[] {
     .sort((a, b) => (a.date !== b.date ? (a.date < b.date ? -1 : 1) : a.recordedAt.getTime() - b.recordedAt.getTime()));
 }
 
+/** The date of the opening balances among the entries (the latest, if they differ); null if there are none. */
+export function balancesDate(entries: readonly Pick<Entry, 'type' | 'date'>[]): string | null {
+  const dates = entries.filter((entry) => entry.type === 'OPENING_BALANCE').map((entry) => entry.date);
+  return dates.sort().at(-1) ?? null;
+}
+
 export const REAL_MONEY_MISSING = 'Antes de cerrar los saldos iniciales, anote la plata real de efectivo y de transferencia.';
 
 /**
@@ -142,17 +148,21 @@ export const REAL_MONEY_MISSING = 'Antes de cerrar los saldos iniciales, anote l
  * date, and keeps who was present. At least one person, each of the church.
  * The opening one also needs the real money of both channels (story 20): it is
  * the only moment to note how far the book starts from it.
+ *
+ * The opening one is also renamed here: it takes the fortnight of the date of
+ * the balances (the last meeting on paper), not of the day they were loaded, so
+ * that the skipped fortnights are counted from there.
  */
 export function planClose(
-  reconciliation: Pick<Reconciliation, 'status' | 'opening'> | null,
+  reconciliation: Pick<Reconciliation, 'status' | 'opening' | 'fortnight'> | null,
   entries: readonly Entry[],
   people: readonly ChurchPerson[],
   attendeeIds: readonly string[],
   noted?: NotedMoney,
-): { ok: true; entryIds: string[]; attendeeIds: string[] } | Rejection {
+): { ok: true; entryIds: string[]; attendeeIds: string[]; fortnight: string; balancesDate: string | null } | Rejection {
   const rejection = openRejection(reconciliation);
-  if (rejection) return rejection;
-  if (reconciliation?.opening && CHANNELS.some((channel) => !noted?.[channel])) return reject(REAL_MONEY_MISSING);
+  if (rejection || !reconciliation) return rejection!;
+  if (reconciliation.opening && CHANNELS.some((channel) => !noted?.[channel])) return reject(REAL_MONEY_MISSING);
 
   const attendees = [...new Set(attendeeIds.map((id) => id.trim()).filter(Boolean))];
   if (attendees.length === 0) return reject('Falta marcar quiénes estuvieron presentes en la reunión.');
@@ -160,7 +170,15 @@ export function planClose(
     return reject('Uno de los presentes no es de la iglesia.');
   }
 
-  return { ok: true, entryIds: pendingEntries(entries).map((entry) => entry.id), attendeeIds: attendees };
+  const taken = pendingEntries(entries);
+  const date = reconciliation.opening ? balancesDate(taken) : null;
+  return {
+    ok: true,
+    entryIds: taken.map((entry) => entry.id),
+    attendeeIds: attendees,
+    fortnight: date ? fortnightOf(date) : reconciliation.fortnight,
+    balancesDate: date,
+  };
 }
 
 /** The real money (plata real) of one channel, as counted at the meeting, and why it differs from the book. */

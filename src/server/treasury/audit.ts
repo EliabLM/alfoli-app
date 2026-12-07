@@ -1,4 +1,5 @@
-import { describeAction, describeChanges, describeReversal, type ActionLabel, type AuditSnapshot, type Change } from '@/domain/audit';
+import { describeAction, describeChanges, describeReversal, openingSnapshot, type ActionLabel, type AuditSnapshot, type Change } from '@/domain/audit';
+import { balancesDate } from '@/domain/reconciliation';
 import { dayLabel } from '@/domain/time';
 import type { MembershipRole } from '@/generated/prisma/client';
 import type { Db } from '../db';
@@ -71,6 +72,13 @@ async function toRows(tx: Tx, logs: Log[]): Promise<AuditRow[]> {
     names[item.id] = item.opening ? 'Saldos iniciales' : `Quincena del ${dayLabel(item.fortnight.toISOString().slice(0, 10))}`;
   }
 
+  // Only the opening one has balances, so every one of the church belongs to it.
+  const openingIds = new Set(reconciliations.filter((item) => item.opening).map((item) => item.id));
+  const balances = openingIds.size
+    ? await tx.entry.findMany({ where: { type: 'OPENING_BALANCE' }, select: { type: true, date: true } })
+    : [];
+  const loadedOn = balancesDate(balances.map(({ type, date }) => ({ type, date: date.toISOString().slice(0, 10) })));
+
   const userIds = [...new Set(logs.map((log) => log.userId))];
   const [people, roles] = await Promise.all([
     tx.user.findMany({ where: { id: { in: userIds } }, select: { id: true, name: true } }),
@@ -98,7 +106,9 @@ async function toRows(tx: Tx, logs: Log[]): Promise<AuditRow[]> {
       entity: log.entity,
       label: describeAction({ action: log.action, before, after }),
       what,
-      changes: describeChanges(before, after, names, log.entity),
+      changes: openingIds.has(log.entityId)
+        ? describeChanges(openingSnapshot(before, loadedOn), openingSnapshot(after, loadedOn), names, log.entity)
+        : describeChanges(before, after, names, log.entity),
       reversal: log.action === 'entry.reversed' ? describeReversal(after) : null,
     };
   });

@@ -200,6 +200,7 @@ const FIELDS: Record<string, Field> = {
   noticeVersion: plain('Versión del aviso'),
   status: mapped('Estado', STATUS),
   fortnight: { label: 'Quincena', text: (value) => dayLabel(String(value).slice(0, 10)) },
+  balancesDate: { label: 'Fecha de los saldos', text: (value) => dayLabel(String(value).slice(0, 10)) },
   meetingDate: { label: 'Reunión', text: (value) => dayLabel(String(value).slice(0, 10)) },
   opening: { label: 'Saldos iniciales', text: YES_NO },
   attendeeIds: count('Presentes'),
@@ -218,6 +219,21 @@ const FIELDS: Record<string, Field> = {
 const HIDDEN = new Set(['invitationId', 'treasurer', 'reversalId', 'reversesId']);
 
 const isEmpty = (value: unknown) => value === null || value === undefined;
+
+/**
+ * A snapshot of the opening reconciliation as the log shows it: it is told by
+ * the date of the balances, never by a fortnight. `balancesDate` is the one of
+ * the balances today, as it was not known yet when it was opened.
+ */
+export function openingSnapshot(snapshot: AuditSnapshot, balancesDate: string | null): AuditSnapshot {
+  if (!snapshot || !('fortnight' in snapshot)) return snapshot;
+  return Object.fromEntries(
+    Object.entries(snapshot).flatMap(([key, value]) => {
+      if (key !== 'fortnight') return [[key, value]];
+      return balancesDate && !('balancesDate' in snapshot) ? [['balancesDate', balancesDate]] : [];
+    }),
+  );
+}
 
 /**
  * What changed between two snapshots, as the log shows it: only the fields that

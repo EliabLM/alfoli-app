@@ -4,7 +4,7 @@ import type { Fund } from './funds';
 import { entryInput, ledger, planDelete, planEdit, planReversal, type Entry } from './ledger';
 import { isLateEntry, minutesTotals } from './minutes';
 import { openingBalanceSheet, planOpeningBalances, planOpenOpening } from './opening-balance';
-import { channelDifferences, planClose, reconciliationName, type ChurchPerson, type NotedMoney } from './reconciliation';
+import { channelDifferences, planClose, reconciliationName, skippedFortnights, type ChurchPerson, type NotedMoney } from './reconciliation';
 import { takenTithes } from './tithe-of-tithes';
 
 const fund = (id: string, name: string, extra: Partial<Fund> = {}): Fund => ({
@@ -41,7 +41,7 @@ const opening = (fundId: string, channel: Entry['channel'], amount: bigint, extr
   ...extra,
 });
 
-const meeting = { id: 'r-1', status: 'OPEN' as const, meetingDate: '2027-01-03', opening: true };
+const meeting = { id: 'r-1', status: 'OPEN' as const, meetingDate: '2027-01-03', fortnight: '2026-12-31', opening: true };
 const line = (fundId: string, channel: string, amount: string) => ({ fundId, channel, amount });
 const plan = (balances: ReturnType<typeof line>[], entries: Entry[] = [], date = '2026-12-27', on = meeting) =>
   planOpeningBalances(funds, on, entries, { date, balances });
@@ -245,7 +245,7 @@ describe('closing the opening reconciliation', () => {
   });
 
   it('leaves the other reconciliations as they were: the real money is optional', () => {
-    expect(planClose({ status: 'OPEN' }, entries, people, ['u-1'], { CASH: null, TRANSFER: null })).toMatchObject({ ok: true });
+    expect(planClose({ status: 'OPEN', fortnight: '2026-12-31' }, entries, people, ['u-1'], { CASH: null, TRANSFER: null })).toMatchObject({ ok: true });
   });
 
   it('is named «saldos iniciales»; the others, by their fortnight', () => {
@@ -260,6 +260,53 @@ describe('opening balances in the audit log', () => {
     expect(describeChanges(null, { type: 'OPENING_BALANCE', opening: true }, {})).toEqual([
       { field: 'Tipo', before: null, after: 'Saldo inicial' },
       { field: 'Saldos iniciales', before: null, after: 'Sí' },
+    ]);
+  });
+});
+
+describe('the fortnight of the opening reconciliation (issue #76)', () => {
+  const people: ChurchPerson[] = [{ userId: 'u-1', name: 'Tesorera', role: 'TREASURER' }];
+  const noted: NotedMoney = { CASH: { amount: 0n, note: null }, TRANSFER: { amount: 0n, note: null } };
+  // Opened on 7-dic, so until it closes it is named after the meeting: quincena del 30-nov.
+  const current = { status: 'OPEN' as const, opening: true, meetingDate: '2026-12-07', fortnight: '2026-11-30' };
+  const close = (entries: Entry[]) => planClose(current, entries, people, ['u-1'], noted);
+
+  it('is the one of the date of the balances, not of the day they are loaded', () => {
+    const entries = [opening(tithes.id, 'CASH', 1n, { date: '2026-10-05' })];
+
+    expect(close(entries)).toMatchObject({ ok: true, fortnight: '2026-09-30', balancesDate: '2026-10-05' });
+  });
+
+  it('follows the latest date when the balances do not share it, as the form shows it', () => {
+    const entries = [
+      opening(tithes.id, 'CASH', 1n, { date: '2026-10-05' }),
+      opening(offerings.id, 'CASH', 1n, { date: '2026-10-20' }),
+    ];
+
+    expect(close(entries)).toMatchObject({ fortnight: '2026-10-15', balancesDate: '2026-10-20' });
+  });
+
+  it('stays the one of the meeting when no balance was loaded', () => {
+    expect(close([])).toMatchObject({ ok: true, fortnight: '2026-11-30', balancesDate: null });
+  });
+
+  it('does not move in any other reconciliation', () => {
+    const entries = [opening(tithes.id, 'CASH', 1n, { date: '2026-10-05' })];
+
+    expect(planClose({ ...current, opening: false }, entries, people, ['u-1'])).toMatchObject({
+      fortnight: '2026-11-30',
+      balancesDate: null,
+    });
+  });
+
+  it('is where the skipped fortnights are counted from', () => {
+    const result = close([opening(tithes.id, 'CASH', 1n, { date: '2026-10-05' })]);
+    const fortnight = result.ok ? result.fortnight : '';
+
+    expect(skippedFortnights([{ status: 'CLOSED', fortnight }], '2026-12-07')).toEqual([
+      '2026-10-15',
+      '2026-10-31',
+      '2026-11-15',
     ]);
   });
 });

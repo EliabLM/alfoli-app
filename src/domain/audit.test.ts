@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { describeAction, describeChanges, describeReversal, summarizeChanges } from './audit';
+import { describeAction, describeChanges, describeReversal, openingSnapshot, summarizeChanges } from './audit';
 
 describe('describeAction', () => {
   it('names an entry by its type, so an income and an expense do not read the same', () => {
@@ -238,5 +238,35 @@ describe('accepting the privacy notice', () => {
     expect(describeChanges(null, { noticeVersion: '2026-12-provisional' }, {})).toEqual([
       { field: 'Versión del aviso', before: null, after: '2026-12-provisional' },
     ]);
+  });
+});
+
+describe('openingSnapshot: the opening balances are told by their date, not by a fortnight (issue #76)', () => {
+  const opened = { opening: true, fortnight: '2026-11-30', meetingDate: '2026-12-07' };
+
+  it('shows «Fecha de los saldos» where the fortnight was', () => {
+    expect(describeChanges(null, openingSnapshot(opened, '2026-10-05'), {})).toEqual([
+      { field: 'Saldos iniciales', before: null, after: 'Sí' },
+      { field: 'Fecha de los saldos', before: null, after: '5-oct-2026' },
+      { field: 'Reunión', before: null, after: '7-dic-2026' },
+    ]);
+  });
+
+  it('shows neither while no balance is loaded', () => {
+    expect(describeChanges(null, openingSnapshot(opened, null), {}).map((change) => change.field)).toEqual([
+      'Saldos iniciales',
+      'Reunión',
+    ]);
+  });
+
+  it('keeps the date the log saved at the closing', () => {
+    const closed = { status: 'CLOSED', fortnight: '2026-09-30', balancesDate: '2026-10-05' };
+
+    expect(openingSnapshot(closed, '2026-10-20')).toEqual({ status: 'CLOSED', balancesDate: '2026-10-05' });
+  });
+
+  it('adds nothing to what says no fortnight, nor to a missing snapshot', () => {
+    expect(openingSnapshot({ realCash: '10.00' }, '2026-10-05')).toEqual({ realCash: '10.00' });
+    expect(openingSnapshot(null, '2026-10-05')).toBeNull();
   });
 });

@@ -82,4 +82,18 @@ test('saldos iniciales: se cargan por fondo y medio, se anota la diferencia y qu
     await expect(lines.filter({ hasText: 'Quincena del' })).toHaveCount(0);
   }
   await page.screenshot({ path: testInfo.outputPath('bitacora-saldos.png'), fullPage: true });
+
+  // What changed says the date of the balances, not a fortnight (issue #76).
+  const opened = page
+    .getByRole('main')
+    .getByRole('listitem')
+    .or(page.getByRole('row'))
+    .filter({ hasText: /abrió una conciliación/i })
+    .filter({ visible: true });
+  if (testInfo.project.name === 'celular') await opened.getByRole('link').click();
+  else await opened.getByRole('button', { name: 'Ver cómo quedó' }).click();
+  await expect(page.getByText('Fecha de los saldos').filter({ visible: true }).first()).toBeVisible();
+  await expect(page.getByText('Quincena', { exact: true }).filter({ visible: true })).toHaveCount(0);
+  await expectNoSidewaysScroll(page);
+  await page.screenshot({ path: testInfo.outputPath('bitacora-detalle.png'), fullPage: true });
 });
