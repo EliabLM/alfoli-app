@@ -2,9 +2,12 @@ import { describe, expect, it } from 'vitest';
 import type { Fund } from './funds';
 import type { CatalogItem } from './catalog';
 import {
+  conceptForFund,
   entryInput,
+  formProblems,
   incomeKind,
   ledger,
+  ledgerByDay,
   planChannelTransfer,
   planEdit,
   planExpense,
@@ -812,5 +815,90 @@ describe('editing a pending entry (story 35)', () => {
       ok: false,
       errors: ['Un traslado no se edita: bórrelo y regístrelo de nuevo.'],
     });
+  });
+});
+
+describe('the ledger, the most recent first (ALF-29)', () => {
+  it('groups the rows by real date, the most recent day first and the last recorded first within a day, keeping each running balance', () => {
+    const older = income('2026-12-06', 1_000_000n, 'f-of', 'CASH', 'Ofrenda del 6');
+    const morning = income('2026-12-07', 2_000_000n, 'f-of', 'CASH', 'Ofrenda de la mañana');
+    const evening = income('2026-12-07', 3_000_000n, 'f-of', 'TRANSFER', 'Ofrenda de la noche');
+    const { rows } = ledger(funds, [evening, older, morning]);
+
+    const days = ledgerByDay(rows);
+
+    expect(days.map((day) => day.date)).toEqual(['2026-12-07', '2026-12-06']);
+    expect(days[0].rows.map((row) => [row.concept, row.balance])).toEqual([
+      ['Ofrenda de la noche', 6_000_000n],
+      ['Ofrenda de la mañana', 3_000_000n],
+    ]);
+    expect(days[1].rows.map((row) => [row.concept, row.balance])).toEqual([['Ofrenda del 6', 1_000_000n]]);
+  });
+
+  it('has no days for an empty book', () => {
+    expect(ledgerByDay([])).toEqual([]);
+  });
+});
+
+describe('conceptForFund: the concept fills itself in for a tithe or an offering (ALF-29)', () => {
+  it('writes "Diezmo" or "Ofrenda" in an empty concept', () => {
+    expect(conceptForFund('', null, tithes)).toBe('Diezmo');
+    expect(conceptForFund('  ', null, offerings)).toBe('Ofrenda');
+  });
+
+  it('changes the concept it wrote itself when the fund changes', () => {
+    expect(conceptForFund('Diezmo', tithes, offerings)).toBe('Ofrenda');
+    expect(conceptForFund('Ofrenda', offerings, building)).toBe('');
+  });
+
+  it('keeps a concept the treasurer typed or changed', () => {
+    expect(conceptForFund('Diezmo de diciembre', tithes, offerings)).toBe('Diezmo de diciembre');
+    expect(conceptForFund('Venta de empanadas', null, offerings)).toBe('Venta de empanadas');
+    expect(conceptForFund('Venta de empanadas', building, tithes)).toBe('Venta de empanadas');
+  });
+
+  it('leaves an empty concept empty for a fund that is neither tithes nor offerings', () => {
+    expect(conceptForFund('', null, building)).toBe('');
+  });
+});
+
+describe('formProblems: what the form marks in red before saving (ALF-29)', () => {
+  const blank = { date: '2026-12-06', concept: '', amount: '', fundId: '', channel: 'CASH', memberId: '', ministryId: '', lineItemId: '', relatedParty: false };
+
+  it('marks every missing field of an income at once, with the words of the Design', () => {
+    expect(formProblems('INCOME', blank, funds)).toEqual({
+      amount: 'Escriba un monto mayor que cero.',
+      fund: 'Elija el fondo.',
+      concept: 'Escriba el concepto.',
+    });
+  });
+
+  it('asks a tithe for its member and not for the concept, which fills itself in', () => {
+    expect(formProblems('INCOME', { ...blank, amount: '350.000', fundId: 'f-di' }, funds)).toEqual({
+      member: 'El diezmo lleva el miembro que lo dio. Si no se sabe quién fue, regístrelo en Ofrendas.',
+    });
+    expect(formProblems('INCOME', { ...blank, amount: '350.000', fundId: 'f-di', memberId: 'm-1' }, funds)).toEqual({});
+  });
+
+  it('asks an offering for nothing more: it carries no member and its concept fills itself in', () => {
+    expect(formProblems('INCOME', { ...blank, amount: '90.000', fundId: 'f-of' }, funds)).toEqual({});
+  });
+
+  it('asks an expense for its ministry and its concept, even on the fund of tithes', () => {
+    expect(formProblems('EXPENSE', { ...blank, amount: '0', fundId: 'f-di' }, funds)).toEqual({
+      amount: 'Escriba un monto mayor que cero.',
+      ministry: 'Elija el ministerio que gasta.',
+      concept: 'Escriba el concepto.',
+    });
+  });
+
+  it('asks for the channel when none is chosen', () => {
+    expect(formProblems('INCOME', { ...blank, amount: '1.000', fundId: 'f-of', channel: '' }, funds)).toEqual({
+      channel: 'Elija el medio: efectivo o transferencia.',
+    });
+  });
+
+  it('says how much is too much', () => {
+    expect(formProblems('INCOME', { ...blank, amount: '9.999.999.999.999', fundId: 'f-of' }, funds).amount).toMatch(/^El monto no puede pasar de/);
   });
 });

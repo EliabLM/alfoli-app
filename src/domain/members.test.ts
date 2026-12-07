@@ -5,6 +5,7 @@ import {
   planMemberUpdate,
   planNewMember,
   searchMembers,
+  searchTitheMembers,
   type Member,
 } from './members';
 
@@ -128,5 +129,16 @@ describe('searchMembers', () => {
 
   it('finds nothing when nothing matches', () => {
     expect(searchMembers(members, 'zzz')).toEqual([]);
+  });
+});
+
+describe('searchTitheMembers (ALF-29)', () => {
+  it('offers only active members and tells apart the deactivated ones that match', () => {
+    expect(searchTitheMembers(members, 'gómez')).toEqual({ found: [], deactivated: [gone] });
+    expect(searchTitheMembers(members, 'gal')).toEqual({ found: [galvis, ruth], deactivated: [] });
+  });
+
+  it('reports no deactivated member for an empty search', () => {
+    expect(searchTitheMembers(members, ' ')).toEqual({ found: [angel, galvis, ruth], deactivated: [] });
   });
 });
