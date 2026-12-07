@@ -2,6 +2,8 @@ import type { Metadata } from 'next';
 import Link from 'next/link';
 import { redirect } from 'next/navigation';
 import type { Channel, LedgerRow } from '@/domain/ledger';
+import { Badge } from '@/components/ui/badge';
+import { Card } from '@/components/ui/card';
 import { formatPesos } from '@/domain/money';
 import { localDate } from '@/domain/time';
 import { requireAppAccess } from '@/server/current';
@@ -33,24 +35,26 @@ function Balances({
   items: { key: string; label: string; balance: bigint; negative?: boolean }[];
 }) {
   return (
-    <section aria-labelledby={id} className="rounded-lg border border-stone-200 bg-white p-4">
+    <Card asChild>
+    <section aria-labelledby={id} className="p-4">
       <h2 id={id} className="font-semibold">
         {title}
       </h2>
-      <ul className="mt-2 divide-y divide-stone-100">
+      <ul className="mt-2 divide-y divide-border">
         {items.map((item) => (
           <li key={item.key} className="flex items-baseline justify-between gap-3 py-1.5 text-sm">
             <span className="min-w-0 break-words">
               {item.label}
-              {item.negative && <span className="ml-2 rounded-full bg-red-100 px-2 py-0.5 text-xs font-medium text-red-800">En negativo</span>}
+              {item.negative && <Badge variant="negative" className="ml-2">En negativo</Badge>}
             </span>
-            <span className={`shrink-0 tabular-nums font-medium ${item.negative ? 'text-red-700' : ''}`}>
+            <span className={`shrink-0 font-serif font-bold tabular-nums ${item.negative ? 'text-destructive' : ''}`}>
               {formatPesos(item.balance)}
             </span>
           </li>
         ))}
       </ul>
     </section>
+    </Card>
   );
 }
 
@@ -95,7 +99,7 @@ export default async function LedgerPage() {
       <AppHeader />
       <main className="mx-auto max-w-5xl px-4 py-8">
         <h1 className="text-2xl font-semibold tracking-tight">Libro</h1>
-        <p className="mt-1 text-stone-600">Cada movimiento con su fecha real. Los saldos se calculan con todos los movimientos.</p>
+        <p className="mt-1 text-muted-foreground">Cada movimiento con su fecha real. Los saldos se calculan con todos los movimientos.</p>
 
         <div className="mt-6 grid gap-4 sm:grid-cols-2">
           <Balances
@@ -127,11 +131,11 @@ export default async function LedgerPage() {
             Movimientos
           </h2>
           {book.rows.length === 0 ? (
-            <p className="mt-2 text-stone-600">Todavía no hay movimientos.</p>
+            <p className="mt-2 text-muted-foreground">Todavía no hay movimientos.</p>
           ) : (
-            <div className="mt-2 overflow-x-auto rounded-lg border border-stone-200 bg-white">
+            <div className="mt-2 overflow-x-auto rounded-lg border border-border bg-card">
               <table className="w-full text-sm">
-                <thead className="bg-stone-50 text-left text-xs text-stone-600">
+                <thead className="bg-muted text-left text-xs text-muted-foreground">
                   <tr>
                     <th scope="col" className="px-2 py-2 sm:px-3">Fecha</th>
                     <th scope="col" className="px-2 py-2 sm:px-3">Concepto</th>
@@ -140,7 +144,7 @@ export default async function LedgerPage() {
                     <th scope="col" className="px-2 py-2 text-right sm:px-3">Saldo</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-stone-100">
+                <tbody className="divide-y divide-border">
                   {book.rows.map((row) => (
                     <tr key={row.id} className="align-top">
                       <td className="px-2 py-2 whitespace-nowrap tabular-nums sm:px-3">{showDate(row.date)}</td>
@@ -148,20 +152,18 @@ export default async function LedgerPage() {
                         {row.concept}
                         {row.transfer && <span className="ml-2 whitespace-nowrap font-medium tabular-nums">{formatPesos(row.amount)}</span>}
                         {row.memberName && <span className="font-medium"> · {row.memberName}</span>}
-                        <span className="block text-xs text-stone-500">
+                        <span className="block text-xs text-muted-foreground">
                           {detail(row)}
                         </span>
                         {/* The Design's badges: a reconciled entry is not edited any more, only reversed. */}
-                        <span
-                          className={`mt-1 inline-block rounded-full px-2.5 py-0.5 text-xs font-semibold ${row.reconciled ? 'bg-[#E4EFE9] text-[#1F5C45]' : 'bg-[#FDF3DC] text-[#7A4B00]'}`}
-                        >
+                        <Badge variant={row.reconciled ? 'reconciled' : 'pending'} className="mt-1">
                           {row.reconciled ? 'Conciliado' : 'Pendiente'}
-                        </span>
+                        </Badge>
                         {canWrite && !row.reconciled && (
                           <Link
                             href={`/libro/${row.id}/editar`}
                             aria-label={`Editar ${row.concept}`}
-                            className="mt-1 inline-flex min-h-11 items-center text-sm font-medium text-[#1F5C45] underline"
+                            className="mt-1 inline-flex min-h-11 items-center text-sm font-medium text-primary underline"
                           >
                             Editar
                           </Link>
@@ -188,32 +190,32 @@ export default async function LedgerPage() {
           <h2 id="related-party-title" className="font-semibold">
             Pagos a personas vinculadas
           </h2>
-          <p className="mt-1 text-sm text-stone-600">Los gastos marcados como pago a una persona vinculada a la tesorería, para revisarlos aparte.</p>
+          <p className="mt-1 text-sm text-muted-foreground">Los gastos marcados como pago a una persona vinculada a la tesorería, para revisarlos aparte.</p>
           {book.relatedParty.rows.length === 0 ? (
-            <p className="mt-2 text-stone-600">No hay pagos marcados.</p>
+            <p className="mt-2 text-muted-foreground">No hay pagos marcados.</p>
           ) : (
-            <div className="mt-2 overflow-x-auto rounded-lg border border-stone-200 bg-white">
+            <div className="mt-2 overflow-x-auto rounded-lg border border-border bg-card">
               <table className="w-full text-sm">
-                <thead className="bg-stone-50 text-left text-xs text-stone-600">
+                <thead className="bg-muted text-left text-xs text-muted-foreground">
                   <tr>
                     <th scope="col" className="px-2 py-2 sm:px-3">Fecha</th>
                     <th scope="col" className="px-2 py-2 sm:px-3">Concepto</th>
                     <th scope="col" className="px-2 py-2 text-right sm:px-3">Gasto</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-stone-100">
+                <tbody className="divide-y divide-border">
                   {book.relatedParty.rows.map((row) => (
                     <tr key={row.id} className="align-top">
                       <td className="px-2 py-2 whitespace-nowrap tabular-nums sm:px-3">{showDate(row.date)}</td>
                       <td className="px-2 py-2 break-words sm:px-3">
                         {row.concept}
-                        <span className="block text-xs text-stone-500">{detail(row)}</span>
+                        <span className="block text-xs text-muted-foreground">{detail(row)}</span>
                       </td>
                       <td className="px-2 py-2 text-right whitespace-nowrap tabular-nums sm:px-3">{formatPesos(row.expense ?? 0n)}</td>
                     </tr>
                   ))}
                 </tbody>
-                <tfoot className="border-t border-stone-200 bg-stone-50 font-medium">
+                <tfoot className="border-t border-border bg-muted font-medium">
                   <tr>
                     <th scope="row" colSpan={2} className="px-2 py-2 text-left sm:px-3">Total</th>
                     <td className="px-2 py-2 text-right whitespace-nowrap tabular-nums sm:px-3">{formatPesos(book.relatedParty.total)}</td>

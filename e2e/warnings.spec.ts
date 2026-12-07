@@ -47,11 +47,11 @@ test('avisos: an expense that leaves a restricted fund below zero is saved with 
   await expect(page.getByRole('row').filter({ hasText: `Gasto sobre el fondo ${tag}` })).toBeVisible();
   const notice = form.getByRole('status');
   await expect(notice).toContainText('Gasto registrado');
-  await expect(notice).toContainText(`El fondo restringido «${fund}» queda en negativo: -$ 30.000.`);
+  await expect(notice).toContainText(`El fondo restringido «${fund}» queda en negativo: \u2212$30.000.`);
 
   // The fund shows in red, with words too, not only the color.
   await expect(line).toContainText('En negativo');
-  await expect(line.getByText('-$ 30.000')).toHaveClass(/text-red-/);
+  await expect(line.getByText('\u2212$30.000')).toHaveClass(/text-destructive/);
 
   // The next expense starts clean: the old warning is gone once the treasurer types again.
   await form.getByLabel('Concepto').fill('Otro gasto');

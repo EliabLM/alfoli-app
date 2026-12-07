@@ -50,7 +50,7 @@ describe('warning: an expense leaves a restricted fund below zero (story 33)', (
     const warnings = warn([income('f-pt', '100.000')], expense('f-pt', 'm-in', '130.000'));
 
     expect(warnings).toEqual([
-      { code: 'RESTRICTED_FUND_NEGATIVE', message: 'El fondo restringido «Protemplo» queda en negativo: -$ 30.000.' },
+      { code: 'RESTRICTED_FUND_NEGATIVE', message: 'El fondo restringido «Protemplo» queda en negativo: \u2212$30.000.' },
     ]);
   });
 

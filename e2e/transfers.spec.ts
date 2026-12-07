@@ -58,11 +58,11 @@ test('traslados: moving money between funds and between channels changes those b
   await expect(fundRow).toContainText('9/12/2026');
   await expect(fundRow).toContainText(`${origin} → ${destination}`);
   // The amount shows on the row, but not as income or expense.
-  await expect(fundRow).toContainText('$ 150.000');
+  await expect(fundRow).toContainText('$150.000');
   await expect(fundRow.getByRole('cell').nth(2)).toHaveText('');
   await expect(fundRow.getByRole('cell').nth(3)).toHaveText('');
-  await expect(byFund.getByRole('listitem').filter({ hasText: origin })).toContainText('$ 250.000');
-  await expect(byFund.getByRole('listitem').filter({ hasText: destination })).toContainText('$ 150.000');
+  await expect(byFund.getByRole('listitem').filter({ hasText: origin })).toContainText('$250.000');
+  await expect(byFund.getByRole('listitem').filter({ hasText: destination })).toContainText('$150.000');
   await expect(byChannel.getByRole('listitem').filter({ hasText: 'Efectivo' })).toHaveText(cashBefore ?? '');
 
   // Between channels: the fund does not change.
@@ -78,8 +78,8 @@ test('traslados: moving money between funds and between channels changes those b
   const channelRow = page.getByRole('row').filter({ hasText: `Consignación ${tag}` });
   await expect(channelRow).toBeVisible();
   await expect(channelRow).toContainText(`${destination} · Efectivo → Transferencia`);
-  await expect(channelRow).toContainText('$ 100.000');
-  await expect(byFund.getByRole('listitem').filter({ hasText: destination })).toContainText('$ 150.000');
+  await expect(channelRow).toContainText('$100.000');
+  await expect(byFund.getByRole('listitem').filter({ hasText: destination })).toContainText('$150.000');
   await expect(byChannel.getByRole('listitem').filter({ hasText: 'Transferencia' })).not.toHaveText(transferBefore ?? '');
 
   // Fits the screen: no sideways scroll on a phone or a laptop.

@@ -4,11 +4,13 @@ import { useActionState, useEffect, useState } from 'react';
 import { groupPesos } from '@/domain/money';
 import { INITIAL_FORM_STATE } from '../form-state';
 import { recordChannelTransferAction, recordFundTransferAction } from './actions';
-import { INPUT, PRIMARY } from './form-styles';
+import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
+import { Select } from '@/components/ui/select';
 
 type Option = { id: string; name: string };
 
-const FORM = 'mt-6 space-y-3 rounded-lg border border-stone-200 bg-white p-4';
+const FORM = 'mt-6 space-y-3 rounded-lg border border-border bg-card p-4';
 
 /** The date, the amount and the concept every transfer has. */
 function CommonFields({
@@ -33,41 +35,41 @@ function CommonFields({
       <div className="grid gap-3 sm:grid-cols-2">
         <label className="block text-sm font-medium">
           Fecha
-          <input name="date" type="date" value={date} onChange={(event) => setDate(event.target.value)} className={`mt-1 ${INPUT}`} />
+          <Input name="date" type="date" value={date} onChange={(event) => setDate(event.target.value)} className="mt-1" />
         </label>
         <label className="block text-sm font-medium">
           Monto
           <span className="relative mt-1 block">
-            <span className="pointer-events-none absolute inset-y-0 left-3 flex items-center text-stone-500">$</span>
-            <input
+            <span className="pointer-events-none absolute inset-y-0 left-3 flex items-center text-muted-foreground">$</span>
+            <Input
               name="amount"
               inputMode="numeric"
               autoComplete="off"
               placeholder="150.000"
               value={amount}
               onChange={(event) => setAmount(groupPesos(event.target.value))}
-              className={`${INPUT} pl-7 text-right tabular-nums`}
+              className="pl-7 text-right tabular-nums"
             />
           </span>
         </label>
       </div>
       <label className="block text-sm font-medium">
         Concepto
-        <input
+        <Input
           name="concept"
           maxLength={200}
           autoComplete="off"
           placeholder={placeholder}
           value={concept}
           onChange={(event) => setConcept(event.target.value)}
-          className={`mt-1 ${INPUT}`}
+          className="mt-1"
         />
       </label>
     </>
   );
 }
 
-function Select({
+function SelectField({
   label,
   name,
   value,
@@ -85,14 +87,14 @@ function Select({
   return (
     <label className="block text-sm font-medium">
       {label}
-      <select name={name} value={value} onChange={(event) => onChange(event.target.value)} className={`mt-1 ${INPUT}`}>
+      <Select name={name} value={value} onChange={(event) => onChange(event.target.value)} className="mt-1">
         <option value="">{empty}</option>
         {options.map((option) => (
           <option key={option.id} value={option.id}>
             {option.name}
           </option>
         ))}
-      </select>
+      </Select>
     </label>
   );
 }
@@ -127,7 +129,7 @@ export function FundTransferForm({ funds, today }: { funds: Option[]; today: str
       <h2 id="fund-transfer-title" className="font-semibold">
         Trasladar entre fondos
       </h2>
-      <p className="text-sm text-stone-600">Pasa plata de un fondo a otro sin crear un ingreso ni un gasto. El total no cambia.</p>
+      <p className="text-sm text-muted-foreground">Pasa plata de un fondo a otro sin crear un ingreso ni un gasto. El total no cambia.</p>
       <CommonFields
         date={date}
         setDate={setDate}
@@ -138,8 +140,8 @@ export function FundTransferForm({ funds, today }: { funds: Option[]; today: str
         placeholder="Ej.: traslado a protemplo por decisión de los pastores"
       />
       <div className="grid gap-3 sm:grid-cols-2">
-        <Select label="Fondo de origen" name="fromFundId" value={fromFundId} onChange={setFromFundId} empty="Elige el fondo de origen" options={funds} />
-        <Select label="Fondo de destino" name="toFundId" value={toFundId} onChange={setToFundId} empty="Elige el fondo de destino" options={funds} />
+        <SelectField label="Fondo de origen" name="fromFundId" value={fromFundId} onChange={setFromFundId} empty="Elige el fondo de origen" options={funds} />
+        <SelectField label="Fondo de destino" name="toFundId" value={toFundId} onChange={setToFundId} empty="Elige el fondo de destino" options={funds} />
       </div>
       <fieldset className="text-sm">
         <legend className="font-medium">Medio donde está la plata</legend>
@@ -160,13 +162,13 @@ export function FundTransferForm({ funds, today }: { funds: Option[]; today: str
         </div>
       </fieldset>
       {state.error && (
-        <p role="alert" className="rounded-lg bg-red-50 px-3 py-2 text-sm text-red-800">
+        <p role="alert" className="rounded-lg bg-destructive-soft px-3 py-2 text-sm text-destructive">
           {state.error}
         </p>
       )}
-      <button type="submit" disabled={pending} className={PRIMARY}>
+      <Button type="submit" disabled={pending}>
         {pending ? 'Registrando…' : 'Registrar traslado entre fondos'}
-      </button>
+      </Button>
     </form>
   );
 }
@@ -195,7 +197,7 @@ export function ChannelTransferForm({ funds, today }: { funds: Option[]; today: 
       <h2 id="channel-transfer-title" className="font-semibold">
         Trasladar entre medios
       </h2>
-      <p className="text-sm text-stone-600">Consignar el efectivo o sacar del Nequi: la plata cambia de medio y el fondo sigue igual.</p>
+      <p className="text-sm text-muted-foreground">Consignar el efectivo o sacar del Nequi: la plata cambia de medio y el fondo sigue igual.</p>
       <CommonFields
         date={date}
         setDate={setDate}
@@ -205,19 +207,19 @@ export function ChannelTransferForm({ funds, today }: { funds: Option[]; today: 
         setConcept={setConcept}
         placeholder="Ej.: consignación del efectivo al Nequi"
       />
-      <Select label="Fondo" name="fundId" value={fundId} onChange={setFundId} empty="Elige un fondo" options={funds} />
+      <SelectField label="Fondo" name="fundId" value={fundId} onChange={setFundId} empty="Elige un fondo" options={funds} />
       <div className="grid gap-3 sm:grid-cols-2">
-        <Select label="Medio de origen" name="fromChannel" value={fromChannel} onChange={setFromChannel} empty="Elige el medio de origen" options={CHANNEL_OPTIONS} />
-        <Select label="Medio de destino" name="toChannel" value={toChannel} onChange={setToChannel} empty="Elige el medio de destino" options={CHANNEL_OPTIONS} />
+        <SelectField label="Medio de origen" name="fromChannel" value={fromChannel} onChange={setFromChannel} empty="Elige el medio de origen" options={CHANNEL_OPTIONS} />
+        <SelectField label="Medio de destino" name="toChannel" value={toChannel} onChange={setToChannel} empty="Elige el medio de destino" options={CHANNEL_OPTIONS} />
       </div>
       {state.error && (
-        <p role="alert" className="rounded-lg bg-red-50 px-3 py-2 text-sm text-red-800">
+        <p role="alert" className="rounded-lg bg-destructive-soft px-3 py-2 text-sm text-destructive">
           {state.error}
         </p>
       )}
-      <button type="submit" disabled={pending} className={PRIMARY}>
+      <Button type="submit" disabled={pending}>
         {pending ? 'Registrando…' : 'Registrar traslado entre medios'}
-      </button>
+      </Button>
     </form>
   );
 }

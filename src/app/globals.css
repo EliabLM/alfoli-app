@@ -1,1 +1,87 @@
 @import 'tailwindcss';
+@import 'tw-animate-css';
+
+/* Tokens of the approved Design ("Sistema de diseño", 6-dic-2026). From ALF-27 the code is the source of truth. */
+:root {
+  --radius: 0.625rem;
+  --background: #fafaf7;
+  --foreground: #1c1a17;
+  --card: #ffffff;
+  --card-foreground: #1c1a17;
+  --popover: #ffffff;
+  --popover-foreground: #1c1a17;
+  --primary: #1f5c45;
+  --primary-foreground: #ffffff;
+  --secondary: #efede6;
+  --secondary-foreground: #1c1a17;
+  --muted: #f2f1ec;
+  --muted-foreground: #605b52;
+  --accent: #e4efe9;
+  --accent-foreground: #1f5c45;
+  --destructive: #b42318;
+  --destructive-foreground: #ffffff;
+  --destructive-soft: #fdecea;
+  --warning: #7a4b00;
+  --warning-soft: #fdf3dc;
+  --info: #1e4fa3;
+  --info-soft: #e8effb;
+  --income: #1d6b4c;
+  --border: #e2dfd6;
+  --input: #8c877b;
+  --ring: #2f7a5c;
+}
+
+@theme inline {
+  --font-sans: var(--font-inter), 'Inter', system-ui, sans-serif;
+  --font-serif: var(--font-source-serif), 'Source Serif 4', Georgia, serif;
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive);
+  --color-destructive-foreground: var(--destructive-foreground);
+  --color-destructive-soft: var(--destructive-soft);
+  --color-warning: var(--warning);
+  --color-warning-soft: var(--warning-soft);
+  --color-info: var(--info);
+  --color-info-soft: var(--info-soft);
+  --color-income: var(--income);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+  --radius-sm: calc(var(--radius) - 4px);
+  --radius-md: calc(var(--radius) - 2px);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) + 6px);
+}
+
+@layer base {
+  * {
+    border-color: var(--border);
+  }
+  body {
+    background: var(--background);
+    color: var(--foreground);
+    font-family: var(--font-sans);
+  }
+  h1,
+  h2 {
+    font-family: var(--font-serif);
+  }
+  /* 16 px minimum in fields: iOS does not zoom. */
+  input,
+  select,
+  textarea {
+    font-size: 16px;
+  }
+}

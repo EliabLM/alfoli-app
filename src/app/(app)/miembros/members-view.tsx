@@ -3,19 +3,15 @@
 import { useActionState, useEffect, useMemo, useState } from 'react';
 import { searchMembers, type Member, type MemberType } from '@/domain/members';
 import { INITIAL_FORM_STATE, type FormState } from '../form-state';
+import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
+
 
 type Action = (state: FormState, form: FormData) => Promise<FormState>;
 export type MemberActions = { create: Action; update: Action; change: Action };
 
 // Screens: "Miembros" of the Alfolí Design (desktop and phone). Tokens: 44 px
-// touch targets, 16 px in fields (no zoom on a phone), 10 px radius, green #1F5C45.
-const FIELD =
-  'block h-12 w-full min-w-0 rounded-[10px] border border-[#8C877B] bg-white px-3 text-base text-[#1C1A17] outline-none focus:border-[#1F5C45] focus:ring-2 focus:ring-[#1F5C45]/25';
-const BUTTON = 'h-11 rounded-[10px] px-[18px] text-[15px] font-semibold disabled:opacity-60';
-const PRIMARY = `${BUTTON} bg-[#1F5C45] text-white hover:bg-[#184A38]`;
-const SECONDARY = `${BUTTON} bg-[#EFEDE6] text-[#1C1A17] hover:bg-[#E2DFD6]`;
-const OUTLINE = `${BUTTON} border border-[#8C877B] bg-white text-[#1C1A17] hover:bg-[#EFEDE6]`;
-const DANGER = `${BUTTON} bg-[#B42318] text-white hover:bg-[#8E1C12]`;
+// touch targets, 16 px in fields (no zoom on a phone), 10 px radius, green primary.
 const TYPE_LABEL: Record<MemberType, string> = { PERSON: 'Persona', FAMILY: 'Familia' };
 
 function initials(name: string): string {
@@ -30,7 +26,7 @@ function initials(name: string): string {
 function ErrorMessage({ error }: { error: string | null }) {
   if (!error) return null;
   return (
-    <p role="alert" className="rounded-[10px] bg-[#FDECEA] px-3 py-2 text-sm text-[#B42318]">
+    <p role="alert" className="rounded-[10px] bg-destructive-soft px-3 py-2 text-sm text-destructive">
       {error}
     </p>
   );
@@ -69,12 +65,12 @@ function MemberDialog({
   useOnDone(reactivation, () => onSaved('Miembro activado de nuevo'));
 
   return (
-    <div className="fixed inset-0 z-20 flex items-end justify-center bg-[#1C1A17]/50 sm:items-center sm:p-4">
+    <div className="fixed inset-0 z-20 flex items-end justify-center bg-foreground/50 sm:items-center sm:p-4">
       <div
         role="dialog"
         aria-modal="true"
         aria-label={title}
-        className="max-h-dvh w-full max-w-md overflow-y-auto rounded-t-2xl bg-white p-5 shadow-xl sm:rounded-2xl"
+        className="max-h-dvh w-full max-w-md overflow-y-auto rounded-t-2xl bg-card p-5 shadow-xl sm:rounded-2xl"
       >
         <header className="flex items-center justify-between gap-3">
           <h2 className="text-lg font-semibold">{title}</h2>
@@ -82,7 +78,7 @@ function MemberDialog({
             type="button"
             aria-label="Cerrar sin guardar"
             onClick={onClose}
-            className="flex h-11 w-11 items-center justify-center rounded-[10px] hover:bg-[#EFEDE6]"
+            className="flex h-11 w-11 items-center justify-center rounded-[10px] hover:bg-secondary"
           >
             <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
               <path d="M6 6l12 12M18 6 6 18" />
@@ -93,7 +89,7 @@ function MemberDialog({
           {member && <input type="hidden" name="memberId" value={member.id} />}
           <label className="block text-sm font-medium">
             Nombre como va en el libro
-            <input
+            <Input
               name="name"
               required
               maxLength={80}
@@ -101,9 +97,9 @@ function MemberDialog({
               autoFocus
               defaultValue={member ? member.name : target.name}
               placeholder="Ana Gómez o García Pérez"
-              className={`mt-1 ${FIELD}`}
+              className="mt-1"
             />
-            <span className="mt-1 block text-xs font-normal text-[#605B52]">Si es familia, solo los apellidos.</span>
+            <span className="mt-1 block text-xs font-normal text-muted-foreground">Si es familia, solo los apellidos.</span>
           </label>
           <fieldset>
             <legend className="text-sm font-medium">Tipo</legend>
@@ -111,10 +107,10 @@ function MemberDialog({
               {(['PERSON', 'FAMILY'] as const).map((option) => (
                 <label
                   key={option}
-                  className={`flex h-12 cursor-pointer items-center justify-center rounded-[10px] border text-[15px] font-semibold has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-[#1F5C45]/40 ${
+                  className={`flex h-12 cursor-pointer items-center justify-center rounded-[10px] border text-[15px] font-semibold has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-ring/40 ${
                     type === option
-                      ? 'border-[#1F5C45] bg-[#E4EFE9] text-[#1F5C45]'
-                      : 'border-[#8C877B] bg-white text-[#1C1A17]'
+                      ? 'border-primary bg-accent text-primary'
+                      : 'border-input bg-card text-foreground'
                   }`}
                 >
                   <input
@@ -132,31 +128,31 @@ function MemberDialog({
           </fieldset>
           <ErrorMessage error={state.error} />
           <div className="flex flex-wrap justify-end gap-2">
-            <button type="button" onClick={onClose} className={OUTLINE}>
+            <Button variant="outline" type="button" onClick={onClose}>
               Cancelar
-            </button>
-            <button type="submit" disabled={pending} className={PRIMARY}>
+            </Button>
+            <Button type="submit" disabled={pending}>
               {pending ? 'Guardando…' : member ? 'Guardar cambios' : 'Agregar miembro'}
-            </button>
+            </Button>
           </div>
         </form>
         {member && (
-          <form action={reactivate} className="mt-4 space-y-2 border-t border-[#EFEDE6] pt-4">
+          <form action={reactivate} className="mt-4 space-y-2 border-t border-secondary pt-4">
             <input type="hidden" name="memberId" value={member.id} />
-            <p className="text-sm text-[#605B52]">
+            <p className="text-sm text-muted-foreground">
               {member.active
                 ? 'Si deja de diezmar, desactívelo: sus diezmos anteriores siguen en el libro.'
                 : 'Desactivado: no aparece al registrar un diezmo nuevo. Sus diezmos anteriores siguen en el libro.'}
             </p>
             <ErrorMessage error={reactivation.error} />
             {member.active ? (
-              <button type="button" onClick={() => onDeactivate(member)} className={OUTLINE}>
+              <Button variant="outline" type="button" onClick={() => onDeactivate(member)}>
                 Desactivar miembro
-              </button>
+              </Button>
             ) : (
-              <button type="submit" name="operation" value="activate" disabled={reactivating} className={OUTLINE}>
+              <Button variant="outline" type="submit" name="operation" value="activate" disabled={reactivating}>
                 Volver a activar
-              </button>
+              </Button>
             )}
           </form>
         )}
@@ -180,10 +176,10 @@ function ConfirmDeactivate({
   useOnDone(state, onDone);
 
   return (
-    <div className="fixed inset-0 z-30 flex items-center justify-center bg-[#1C1A17]/50 p-4">
-      <div role="alertdialog" aria-label="Desactivar miembro" className="w-full max-w-sm rounded-2xl bg-white p-5 shadow-xl">
+    <div className="fixed inset-0 z-30 flex items-center justify-center bg-foreground/50 p-4">
+      <div role="alertdialog" aria-label="Desactivar miembro" className="w-full max-w-sm rounded-2xl bg-card p-5 shadow-xl">
         <h2 className="text-lg font-semibold break-words">¿Desactivar a {member.name}?</h2>
-        <p className="mt-2 text-sm text-[#605B52]">
+        <p className="mt-2 text-sm text-muted-foreground">
           Ya no aparecerá al registrar un diezmo nuevo. Sus diezmos anteriores siguen en el libro y puede volver a
           activarlo cuando quiera.
         </p>
@@ -191,12 +187,12 @@ function ConfirmDeactivate({
           <input type="hidden" name="memberId" value={member.id} />
           <ErrorMessage error={state.error} />
           <div className="flex flex-wrap justify-end gap-2">
-            <button type="button" onClick={onCancel} className={OUTLINE}>
+            <Button variant="outline" type="button" onClick={onCancel}>
               Cancelar
-            </button>
-            <button type="submit" name="operation" value="deactivate" disabled={pending} className={DANGER}>
+            </Button>
+            <Button variant="destructive" type="submit" name="operation" value="deactivate" disabled={pending}>
               Desactivar
-            </button>
+            </Button>
           </div>
         </form>
       </div>
@@ -205,7 +201,7 @@ function ConfirmDeactivate({
 }
 
 function MemberRow({ member, onEdit }: { member: Member; onEdit: (() => void) | null }) {
-  const tone = member.active ? 'bg-[#E4EFE9] text-[#1F5C45]' : 'bg-[#EFEDE6] text-[#605B52]';
+  const tone = member.active ? 'bg-accent text-primary' : 'bg-secondary text-muted-foreground';
   return (
     <li className="flex min-h-16 items-center gap-3 px-3 py-2">
       <div
@@ -216,15 +212,15 @@ function MemberRow({ member, onEdit }: { member: Member; onEdit: (() => void) | 
       </div>
       <div className="min-w-0 flex-1">
         <div className="font-medium break-words">{member.name}</div>
-        <div className="text-sm text-[#605B52]">{TYPE_LABEL[member.type]}</div>
+        <div className="text-sm text-muted-foreground">{TYPE_LABEL[member.type]}</div>
       </div>
       <span className={`hidden rounded-full px-2.5 py-1 text-xs font-semibold sm:inline ${tone}`}>
         {member.active ? 'Activo' : 'Desactivado'}
       </span>
       {onEdit && (
-        <button type="button" onClick={onEdit} aria-label={`Editar ${member.name}`} className={SECONDARY}>
+        <Button variant="secondary" type="button" onClick={onEdit} aria-label={`Editar ${member.name}`}>
           Editar
-        </button>
+        </Button>
       )}
     </li>
   );
@@ -268,41 +264,41 @@ export function MembersView({
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="min-w-0">
           <h1 className="text-2xl font-semibold tracking-tight">Miembros</h1>
-          <p className="mt-1 text-[#605B52]">Personas y familias a las que se les anotan diezmos, tal como van en el libro.</p>
+          <p className="mt-1 text-muted-foreground">Personas y familias a las que se les anotan diezmos, tal como van en el libro.</p>
         </div>
         {canWrite && members.length > 0 && (
-          <button type="button" onClick={() => openForm({ member: null, name: '' })} className={PRIMARY}>
+          <Button type="button" onClick={() => openForm({ member: null, name: '' })}>
             Agregar miembro
-          </button>
+          </Button>
         )}
       </div>
 
       {!canWrite && (
-        <p className="mt-4 rounded-[10px] bg-[#EFEDE6] px-3 py-2 text-sm text-[#605B52]">
+        <p className="mt-4 rounded-[10px] bg-secondary px-3 py-2 text-sm text-muted-foreground">
           Usted consulta los miembros. Los agrega y edita el tesorero.
         </p>
       )}
 
       {members.length === 0 ? (
-        <section className="mt-6 rounded-xl border border-[#E2DFD6] bg-white p-6 text-center">
+        <section className="mt-6 rounded-xl border border-border bg-card p-6 text-center">
           <h2 className="text-lg font-semibold">{canWrite ? 'Agregue a quienes diezman' : 'Todavía no hay miembros'}</h2>
           {canWrite && (
             <>
-              <p className="mx-auto mt-2 max-w-md text-sm text-[#605B52]">
+              <p className="mx-auto mt-2 max-w-md text-sm text-muted-foreground">
                 Escríbalos tal como van en el libro de papel: «Ana Gómez» si es persona, «García Pérez» si es familia. No
                 hace falta cédula ni teléfono.
               </p>
-              <button type="button" onClick={() => openForm({ member: null, name: '' })} className={`mt-4 ${PRIMARY}`}>
+              <Button type="button" onClick={() => openForm({ member: null, name: '' })} className="mt-4">
                 Agregar el primer miembro
-              </button>
+              </Button>
             </>
           )}
         </section>
       ) : (
         <>
           <div className="mt-6 space-y-3">
-            <label className="flex h-12 items-center gap-2 rounded-[10px] border border-[#8C877B] bg-white px-3 focus-within:border-[#1F5C45] focus-within:ring-2 focus-within:ring-[#1F5C45]/25">
-              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#605B52" strokeWidth="2" aria-hidden="true">
+            <label className="flex h-12 items-center gap-2 rounded-[10px] border border-input bg-card px-3 focus-within:border-primary focus-within:ring-2 focus-within:ring-ring/25">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" className="text-muted-foreground" strokeWidth="2" aria-hidden="true">
                 <circle cx="11" cy="11" r="7" />
                 <path d="m20 20-3.5-3.5" />
               </svg>
@@ -316,7 +312,7 @@ export function MembersView({
                 className="h-full min-w-0 flex-1 bg-transparent text-base outline-none"
               />
             </label>
-            <div role="tablist" aria-label="Estado" className="grid grid-cols-2 gap-1 rounded-[10px] bg-[#EFEDE6] p-1">
+            <div role="tablist" aria-label="Estado" className="grid grid-cols-2 gap-1 rounded-[10px] bg-secondary p-1">
               {(
                 [
                   ['active', `Activos · ${activeCount}`],
@@ -330,7 +326,7 @@ export function MembersView({
                   aria-selected={tab === value}
                   onClick={() => setTab(value)}
                   className={`h-11 rounded-lg text-[15px] font-semibold ${
-                    tab === value ? 'bg-white text-[#1F5C45] shadow-sm' : 'text-[#605B52]'
+                    tab === value ? 'bg-card text-primary shadow-sm' : 'text-muted-foreground'
                   }`}
                 >
                   {label}
@@ -340,7 +336,7 @@ export function MembersView({
           </div>
 
           {found.length > 0 ? (
-            <ul className="mt-4 divide-y divide-[#EFEDE6] rounded-xl border border-[#E2DFD6] bg-white">
+            <ul className="mt-4 divide-y divide-secondary rounded-xl border border-border bg-card">
               {found.map((member) => (
                 <MemberRow
                   key={member.id}
@@ -350,20 +346,20 @@ export function MembersView({
               ))}
             </ul>
           ) : (
-            <div className="mt-4 rounded-xl border border-[#E2DFD6] bg-white p-6 text-center">
+            <div className="mt-4 rounded-xl border border-border bg-card p-6 text-center">
               <b className="break-words">
                 {text ? `Ningún miembro se llama «${text}»` : tab === 'active' ? 'No hay miembros activos' : 'No hay miembros desactivados'}
               </b>
-              {text && <p className="mt-1 text-sm text-[#605B52]">Revise cómo lo escribió o mire en la otra pestaña.</p>}
+              {text && <p className="mt-1 text-sm text-muted-foreground">Revise cómo lo escribió o mire en la otra pestaña.</p>}
               {text && canWrite && (
-                <button type="button" onClick={() => openForm({ member: null, name: text })} className={`mt-3 ${PRIMARY}`}>
+                <Button type="button" onClick={() => openForm({ member: null, name: text })} className="mt-3">
                   Agregar «{text}»
-                </button>
+                </Button>
               )}
             </div>
           )}
           {tab === 'inactive' && (
-            <p className="mt-3 text-sm text-[#605B52]">
+            <p className="mt-3 text-sm text-muted-foreground">
               Un miembro desactivado no aparece al registrar un diezmo nuevo. Sus diezmos anteriores siguen en el libro.
             </p>
           )}
@@ -397,7 +393,7 @@ export function MembersView({
       {toast && (
         <div
           role="status"
-          className="fixed inset-x-4 bottom-4 z-40 mx-auto flex max-w-sm items-center justify-between gap-3 rounded-[10px] bg-[#1C1A17] px-4 py-3 text-sm text-white"
+          className="fixed inset-x-4 bottom-4 z-40 mx-auto flex max-w-sm items-center justify-between gap-3 rounded-[10px] bg-foreground px-4 py-3 text-sm text-primary-foreground"
         >
           {toast}
           <button type="button" onClick={() => setToast(null)} className="h-11 px-2 font-semibold underline">

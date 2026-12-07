@@ -35,24 +35,26 @@ describe('parsePesos', () => {
   it('rejects more than fits in the books (999.999.999.999 pesos)', () => {
     expect(parsePesos('1.000.000.000.000')).toEqual({
       ok: false,
-      errors: ['El monto no puede pasar de $ 999.999.999.999.'],
+      errors: ['El monto no puede pasar de $999.999.999.999.'],
     });
   });
 });
 
 describe('formatPesos', () => {
-  it('writes pesos with a peso sign and thousands separators', () => {
-    expect(formatPesos(123_456_700n)).toBe('$ 1.234.567');
-    expect(formatPesos(0n)).toBe('$ 0');
-    expect(formatPesos(50_000n)).toBe('$ 500');
+  it('writes pesos with a peso sign and thousands separators, like $1.250.000', () => {
+    expect(formatPesos(123_456_700n)).toBe('$1.234.567');
+    expect(formatPesos(125_000_000n)).toBe('$1.250.000');
+    expect(formatPesos(0n)).toBe('$0');
+    expect(formatPesos(50_000n)).toBe('$500');
   });
 
-  it('writes the centavos only when there are some', () => {
-    expect(formatPesos(150_050n)).toBe('$ 1.500,50');
+  it('never writes decimals', () => {
+    expect(formatPesos(150_050n)).toBe('$1.500');
   });
 
-  it('writes a negative balance with a minus sign', () => {
-    expect(formatPesos(-2_500_000n)).toBe('-$ 25.000');
+  it('writes a negative balance with a minus sign before the peso sign', () => {
+    expect(formatPesos(-2_500_000n)).toBe('\u2212$25.000');
+    expect(formatPesos(-8_000_000n)).toBe('\u2212$80.000');
   });
 });
 

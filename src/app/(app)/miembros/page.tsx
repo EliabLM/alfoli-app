@@ -15,7 +15,7 @@ export default async function MiembrosPage() {
   const members = await listMembers(getDb(), current.user.id);
 
   return (
-    <div className="min-h-dvh bg-[#FAFAF7] text-[#1C1A17]">
+    <div className="min-h-dvh bg-background text-foreground">
       <AppHeader />
       <main className="mx-auto max-w-3xl px-4 py-6 sm:py-8">
         <MembersView

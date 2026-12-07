@@ -62,7 +62,7 @@ test('cerrar una conciliación: the treasurer opens it, marks who was present an
   const fortnight = fortnightName(fortnightOf(localDate(new Date())));
   const open = page.getByRole('region', { name: /conciliación abierta/i });
   await expect(open.getByRole('heading', { name: new RegExp(fortnight, 'i') })).toBeVisible();
-  await expect(open.getByRole('row').filter({ hasText: concept })).toContainText('$ 250.000');
+  await expect(open.getByRole('row').filter({ hasText: concept })).toContainText('$250.000');
   await expect(page.getByRole('button', { name: 'Abrir conciliación' })).toHaveCount(0);
 
   // Without anyone present it does not close.

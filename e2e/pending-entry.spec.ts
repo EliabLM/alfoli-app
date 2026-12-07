@@ -31,9 +31,9 @@ test('editar y borrar un pendiente: the treasurer corrects an income and then de
   await form.getByLabel('Efectivo').check({ force: true });
   await form.getByRole('button', { name: 'Registrar ingreso' }).click();
   const row = page.getByRole('row').filter({ hasText: concept });
-  await expect(row.getByRole('cell').nth(2)).toHaveText('$ 120.000');
+  await expect(row.getByRole('cell').nth(2)).toHaveText('$120.000');
   const byFund = page.getByRole('region', { name: 'Saldo por fondo' });
-  await expect(byFund.getByRole('listitem').filter({ hasText: fund })).toContainText('$ 120.000');
+  await expect(byFund.getByRole('listitem').filter({ hasText: fund })).toContainText('$120.000');
 
   // Edit: the form starts with what is saved.
   await row.getByRole('link', { name: 'Editar' }).click();
@@ -54,9 +54,9 @@ test('editar y borrar un pendiente: the treasurer corrects an income and then de
 
   await expect(page.getByRole('heading', { name: 'Libro', exact: true })).toBeVisible();
   const corrected = page.getByRole('row').filter({ hasText: `${concept} corregida` });
-  await expect(corrected.getByRole('cell').nth(2)).toHaveText('$ 95.000');
+  await expect(corrected.getByRole('cell').nth(2)).toHaveText('$95.000');
   await expect(corrected).toContainText('Transferencia');
-  await expect(byFund.getByRole('listitem').filter({ hasText: fund })).toContainText('$ 95.000');
+  await expect(byFund.getByRole('listitem').filter({ hasText: fund })).toContainText('$95.000');
 
   // Delete: asks first, and cancelling keeps it.
   await corrected.getByRole('link', { name: 'Editar' }).click();
@@ -69,7 +69,7 @@ test('editar y borrar un pendiente: the treasurer corrects an income and then de
 
   await expect(page.getByRole('heading', { name: 'Libro', exact: true })).toBeVisible();
   await expect(page.getByRole('row').filter({ hasText: concept })).toHaveCount(0);
-  await expect(byFund.getByRole('listitem').filter({ hasText: fund })).toContainText('$ 0');
+  await expect(byFund.getByRole('listitem').filter({ hasText: fund })).toContainText('$0');
 
   // Fits the screen: no sideways scroll on a phone or a laptop.
   const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);

@@ -33,13 +33,14 @@ function group(digits: string): string {
   return digits.replace(/\B(?=(\d{3})+(?!\d))/g, '.');
 }
 
-/** Pesos as the books show them: $ 1.234.567, with ,50 only when there are centavos. */
+/**
+ * Pesos as every screen shows them: $1.250.000, whole pesos, a true minus sign (−$80.000) when negative.
+ * It truncates the centavos (150_050n → $1.500): the UI only takes whole pesos, but the column holds centavos.
+ */
 export function formatPesos(cents: Cents): string {
-  const sign = cents < 0n ? '-' : '';
+  const sign = cents < 0n ? '\u2212' : '';
   const absolute = cents < 0n ? -cents : cents;
-  const pesos = group((absolute / CENTS_PER_PESO).toString());
-  const rest = absolute % CENTS_PER_PESO;
-  return `${sign}$ ${pesos}${rest === 0n ? '' : `,${rest.toString().padStart(2, '0')}`}`;
+  return `${sign}$${group((absolute / CENTS_PER_PESO).toString())}`;
 }
 
 /** Regroups an amount while the treasurer types it, keeping only the digits. */
