@@ -1,0 +1,21 @@
+import { expect, type Locator, type Page } from '@playwright/test';
+
+export async function addMember(page: Page, name: string) {
+  await page.goto('/miembros');
+  await page.getByRole('button', { name: /^Agregar (el primer )?miembro$/ }).first().click();
+  const dialog = page.getByRole('dialog', { name: 'Agregar miembro' });
+  await dialog.getByLabel('Nombre como va en el libro').fill(name);
+  await dialog.getByRole('button', { name: 'Agregar miembro' }).click();
+  await expect(page.getByRole('status')).toHaveText(/Miembro agregado/);
+}
+
+export async function countEnvelope(envelopes: Locator, member: string, amount: string) {
+  await envelopes.getByLabel('Miembro que diezma').fill(member.slice(0, 5));
+  await envelopes.getByRole('button', { name: new RegExp(member) }).click();
+  await envelopes.getByLabel('Monto').pressSequentially(amount);
+  await envelopes.getByRole('button', { name: 'Guardar sobre' }).click();
+  await expect(envelopes.getByRole('listitem').filter({ hasText: member })).toBeVisible();
+  // Ready for the next envelope.
+  await expect(envelopes.getByLabel('Monto')).toHaveValue('');
+  await expect(envelopes.getByLabel('Miembro que diezma')).toHaveValue('');
+}
