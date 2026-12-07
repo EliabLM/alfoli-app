@@ -59,14 +59,17 @@ async function toRows(tx: Tx, logs: Log[]): Promise<AuditRow[]> {
     tx.lineItem.findMany({ where, select: { id: true, name: true } }),
     tx.invitation.findMany({ where, select: { id: true, email: true } }),
     tx.membership.findMany({ where, select: { id: true, user: { select: { name: true } } } }),
-    tx.reconciliation.findMany({ where, select: { id: true, fortnight: true } }),
+    tx.reconciliation.findMany({ where, select: { id: true, fortnight: true, opening: true } }),
     tx.church.findMany({ where, select: { id: true, name: true } }),
   ]);
   const names: Record<string, string> = {};
   for (const item of [...funds, ...members, ...ministries, ...lineItems, ...churches]) names[item.id] = item.name;
   for (const item of invitations) names[item.id] = item.email;
   for (const item of memberships) names[item.id] = item.user.name;
-  for (const item of reconciliations) names[item.id] = `Quincena del ${dayLabel(item.fortnight.toISOString().slice(0, 10))}`;
+  // The opening one has a fortnight too, but it is not the reconciliation of that fortnight.
+  for (const item of reconciliations) {
+    names[item.id] = item.opening ? 'Saldos iniciales' : `Quincena del ${dayLabel(item.fortnight.toISOString().slice(0, 10))}`;
+  }
 
   const userIds = [...new Set(logs.map((log) => log.userId))];
   const [people, roles] = await Promise.all([
