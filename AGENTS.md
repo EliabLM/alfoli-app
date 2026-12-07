@@ -60,6 +60,8 @@ Antes de trabajar, lee `GLOSSARY.md`, los ADR de `docs/adr/` y `docs/agents/` (i
 | Conteo | `Count` |
 | Sobre | `Envelope` |
 | Efectivo suelto | `LooseCash` |
+| Plata real | `RealMoney` |
+| Diferencia | `difference` |
 | Quincena | `Fortnight` |
 | Acta | `Minutes` |
 | Presentes | `attendees` |

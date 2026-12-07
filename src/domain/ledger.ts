@@ -466,6 +466,17 @@ export function fundBalances(entries: readonly Entry[]): Map<string, Cents> {
   return balances;
 }
 
+/** What the book says there is in each channel, added up from the entries. */
+export function channelBalances(entries: readonly Entry[]): Map<Channel, Cents> {
+  const balances = new Map<Channel, Cents>(CHANNELS.map((channel) => [channel, 0n]));
+  for (const entry of entries) {
+    for (const effect of effects(entry)) {
+      balances.set(effect.channel, (balances.get(effect.channel) ?? 0n) + effect.amount);
+    }
+  }
+  return balances;
+}
+
 /** What an entry adds to the whole book: nothing for a transfer. */
 function bookAmount(entry: Entry): Cents {
   switch (entry.type) {
@@ -496,7 +507,7 @@ export function ledger(
   } = {},
 ): Ledger {
   const fundBalance = new Map<string, Cents>();
-  const channelBalance = new Map<Channel, Cents>(CHANNELS.map((channel) => [channel, 0n]));
+  const channelBalance = channelBalances(entries);
   const fundName = new Map(funds.map((fund) => [fund.id, fund.name]));
   const ministryName = new Map((names.ministries ?? []).map((item) => [item.id, item.name]));
   const lineItemName = new Map((names.lineItems ?? []).map((item) => [item.id, item.name]));
@@ -508,7 +519,6 @@ export function ledger(
     total += amount;
     for (const effect of effects(entry)) {
       fundBalance.set(effect.fundId, (fundBalance.get(effect.fundId) ?? 0n) + effect.amount);
-      channelBalance.set(effect.channel, (channelBalance.get(effect.channel) ?? 0n) + effect.amount);
     }
     const isTransfer = entry.type === 'FUND_TRANSFER' || entry.type === 'CHANNEL_TRANSFER';
     return {
