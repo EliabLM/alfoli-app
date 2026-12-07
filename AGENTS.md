@@ -9,7 +9,7 @@ Antes de trabajar, lee `GLOSSARY.md`, los ADR de `docs/adr/` y `docs/agents/` (i
 - Monolito **Next.js 15** (App Router) + **Prisma** + **PostgreSQL 17** + **Better Auth** (correo y clave).
 - Pruebas: **Vitest** (dominio y servicio contra PostgreSQL 17 real) y **Playwright** (E2E).
 - CI en GitHub Actions como check obligatorio: lint, build, unitarias, integración y E2E. La imagen se construye para **arm64** y se publica en GHCR; Coolify despliega en el VPS y las migraciones se aplican al arrancar.
-- Sin feature flags en v1.
+- Sin feature flags mientras no haya clientes pagos en producción: lo nuevo sale directo al fusionar.
 
 ## Reglas
 
