@@ -125,6 +125,8 @@ export function entrySnapshot({
       return { ...base, channel, toChannel };
     case 'INCOME':
       return { ...base, channel, memberId };
+    case 'OPENING_BALANCE':
+      return { ...base, channel };
     case 'REVERSAL':
       return { ...base, channel, reversesId, reversalReason };
   }
