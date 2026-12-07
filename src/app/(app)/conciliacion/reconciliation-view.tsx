@@ -1,11 +1,15 @@
 'use client';
 
+import Link from 'next/link';
 import { useEffect, useState } from 'react';
+import { ChevronRight } from 'lucide-react';
+import { Alert } from '@/components/ui/alert';
 import { Badge } from '@/components/ui/badge';
+import { Button } from '@/components/ui/button';
 import { bookAmount } from '@/domain/ledger';
 import type { Member } from '@/domain/members';
 import { formatPesos } from '@/domain/money';
-import { fortnightName } from '@/domain/reconciliation';
+import { fortnightName, skippedFortnightWarning } from '@/domain/reconciliation';
 import type { Reconciliations } from '@/server/treasury';
 import type { FundOption } from '../libro/entry-form';
 import { RecordEntryProvider } from '../libro/record-entry';
@@ -53,7 +57,9 @@ export function ReconciliationView({
   const [data, setData] = useState(initial);
   useEffect(() => setData(initial), [initial]);
   const reload = () => void load().then(setData);
-  const { open, closed, people } = data;
+  const { open, closed, people, skipped } = data;
+  // Only the treasurer opens meetings, so the warning is theirs (story 43). It never blocks.
+  const warning = canWrite ? skippedFortnightWarning(skipped) : null;
 
   const page = (
     <div>
@@ -62,6 +68,13 @@ export function ReconciliationView({
         <p className="mt-1 text-muted-foreground">
           La reunión con los pastores cierra la quincena: se lleva todos los movimientos pendientes, sin importar su fecha.
         </p>
+
+        {warning && (
+          <Alert variant="warning" className="mt-4">
+            <p className="font-semibold">{warning}</p>
+            <p>Lo que quedó pendiente entra en la próxima conciliación que cierre.</p>
+          </Alert>
+        )}
 
         {open ? (
           <section aria-labelledby="open-title" className="mt-6 space-y-4 rounded-xl border border-border bg-card p-4 sm:p-5">
@@ -206,6 +219,14 @@ export function ReconciliationView({
                       </div>
                     ))}
                   </dl>
+                  <div className="pt-2">
+                    <Button asChild variant="outline" className="w-full sm:w-auto">
+                      <Link href={`/conciliacion/${reconciliation.id}`}>
+                        Ver acta<span className="sr-only"> de la {fortnightName(reconciliation.fortnight)}</span>
+                        <ChevronRight aria-hidden="true" />
+                      </Link>
+                    </Button>
+                  </div>
                 </li>
               ))}
             </ul>
