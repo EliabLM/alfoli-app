@@ -1,5 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 import { TEST_CHURCH } from './fixtures';
+import { goTo } from './navigation';
 
 async function signIn(page: Page) {
   await page.goto('/login');
@@ -20,7 +21,7 @@ for (const { noun, link, heading, protectedName } of catalogs) {
     const name = `Prueba ${noun} ${testInfo.project.name}`;
     await signIn(page);
 
-    await page.getByRole('link', { name: link }).click();
+    await goTo(page, link);
     await expect(page.getByRole('heading', { name: heading })).toBeVisible();
     if (protectedName) {
       const protectedItem = page.getByRole('listitem').filter({ hasText: protectedName });

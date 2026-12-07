@@ -1,5 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 import { TEST_CHURCH } from './fixtures';
+import { goTo } from './navigation';
 
 async function signIn(page: Page) {
   await page.goto('/login');
@@ -10,7 +11,7 @@ async function signIn(page: Page) {
 }
 
 async function create(page: Page, link: string, noun: string, name: string) {
-  await page.getByRole('link', { name: link }).click();
+  await goTo(page, link);
   await page.getByLabel(`Nombre del ${noun} nuevo`).fill(name);
   await page.getByRole('button', { name: `Crear ${noun}` }).click();
   await expect(page.getByRole('listitem').filter({ hasText: name })).toBeVisible();
@@ -24,13 +25,13 @@ test('registrar un gasto: the treasurer records expenses, sees the balances go d
   const fund = `Fondo de gastos ${tag}`;
   const lineItem = `Aseo ${tag}`;
   await signIn(page);
-  await page.getByRole('link', { name: 'Fondos' }).click();
+  await goTo(page, 'Fondos');
   await page.getByLabel('Nombre del fondo nuevo').fill(fund);
   await page.getByRole('button', { name: 'Crear fondo' }).click();
   await expect(page.getByRole('listitem').filter({ hasText: fund })).toBeVisible();
   await create(page, 'Rubros', 'rubro', lineItem);
 
-  await page.getByRole('link', { name: 'Libro' }).click();
+  await goTo(page, 'Libro');
   const incomeForm = page.getByRole('form', { name: 'Registrar un ingreso' });
   await incomeForm.getByLabel('Concepto').fill(`Ingreso para gastos ${tag}`);
   await incomeForm.getByLabel('Monto').pressSequentially('500000');

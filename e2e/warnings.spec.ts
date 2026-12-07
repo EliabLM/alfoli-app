@@ -1,5 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 import { TEST_CHURCH } from './fixtures';
+import { goTo } from './navigation';
 
 async function signIn(page: Page) {
   await page.goto('/login');
@@ -16,13 +17,13 @@ test('avisos: an expense that leaves a restricted fund below zero is saved with 
   const tag = `${testInfo.project.name} ${testInfo.retry}`;
   const fund = `Fondo restringido ${tag}`;
   await signIn(page);
-  await page.getByRole('link', { name: 'Fondos' }).click();
+  await goTo(page, 'Fondos');
   await page.getByLabel('Nombre del fondo nuevo').fill(fund);
   await page.getByLabel('Restringido: avisar si su saldo queda en negativo').check();
   await page.getByRole('button', { name: 'Crear fondo' }).click();
   await expect(page.getByRole('listitem').filter({ hasText: fund })).toBeVisible();
 
-  await page.getByRole('link', { name: 'Libro' }).click();
+  await goTo(page, 'Libro');
   const incomeForm = page.getByRole('form', { name: 'Registrar un ingreso' });
   await incomeForm.getByLabel('Concepto').fill(`Ingreso restringido ${tag}`);
   await incomeForm.getByLabel('Monto').pressSequentially('100000');
@@ -66,7 +67,7 @@ test('avisos: Alabanzas paid from another fund, and the Diezmo de diezmos paying
 }, testInfo) => {
   const tag = `${testInfo.project.name} ${testInfo.retry}`;
   await signIn(page);
-  await page.getByRole('link', { name: 'Ministerios' }).click();
+  await goTo(page, 'Ministerios');
   // The ministry is shared by both projects: only the first one creates it.
   if ((await page.getByRole('listitem').filter({ hasText: 'Alabanzas' }).count()) === 0) {
     await page.getByLabel('Nombre del ministerio nuevo').fill('Alabanzas');
@@ -74,7 +75,7 @@ test('avisos: Alabanzas paid from another fund, and the Diezmo de diezmos paying
     await expect(page.getByRole('listitem').filter({ hasText: 'Alabanzas' })).toBeVisible();
   }
 
-  await page.getByRole('link', { name: 'Libro' }).click();
+  await goTo(page, 'Libro');
   const form = page.getByRole('form', { name: 'Registrar un gasto' });
 
   await form.getByLabel('Monto').pressSequentially('10000');

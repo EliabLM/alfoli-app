@@ -2,6 +2,7 @@ import { execFileSync } from 'node:child_process';
 import { readFile } from 'node:fs/promises';
 import { expect, test, type Page } from '@playwright/test';
 import { TEST_CHURCH } from './fixtures';
+import { signOut } from './navigation';
 
 /**
  * The acceptance is saved for good (append-only), so each project (laptop,
@@ -65,7 +66,7 @@ test('the treasurer accepts the privacy notice before using the app and download
   expect(content).toContain(church.name);
 
   // Accepted for good: signing in again goes straight to the app.
-  await page.getByRole('button', { name: 'Salir' }).click();
+  await signOut(page);
   await expect(page).toHaveURL(/\/login$/);
   await signIn(page, church);
   await expect(page.getByRole('heading', { name: church.name })).toBeVisible();

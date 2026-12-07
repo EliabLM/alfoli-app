@@ -1,5 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 import { TEST_CHURCH } from './fixtures';
+import { signOut } from './navigation';
 
 async function signIn(page: Page, password: string) {
   await page.goto('/');
@@ -13,7 +14,7 @@ test('the treasurer signs in and sees the name of their church', async ({ page }
   await signIn(page, TEST_CHURCH.treasurer.password);
 
   await expect(page.getByRole('heading', { name: TEST_CHURCH.name })).toBeVisible();
-  await expect(page.getByText('Tesorero')).toBeVisible();
+  await expect(page.getByRole('main').getByText('Tesorero')).toBeVisible();
   // Fits the screen: no sideways scroll on a phone or a laptop.
   const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
   expect(overflow).toBeLessThanOrEqual(0);
@@ -30,7 +31,7 @@ test('the treasurer signs out', async ({ page }) => {
   await signIn(page, TEST_CHURCH.treasurer.password);
   await expect(page.getByRole('heading', { name: TEST_CHURCH.name })).toBeVisible();
 
-  await page.getByRole('button', { name: 'Salir' }).click();
+  await signOut(page);
 
   await expect(page).toHaveURL(/\/login$/);
 });

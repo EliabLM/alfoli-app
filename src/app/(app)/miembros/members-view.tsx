@@ -393,7 +393,7 @@ export function MembersView({
       {toast && (
         <div
           role="status"
-          className="fixed inset-x-4 bottom-4 z-40 mx-auto flex max-w-sm items-center justify-between gap-3 rounded-[10px] bg-foreground px-4 py-3 text-sm text-primary-foreground"
+          className="fixed inset-x-4 bottom-[calc(5.5rem+env(safe-area-inset-bottom))] z-40 mx-auto md:bottom-4 flex max-w-sm items-center justify-between gap-3 rounded-[10px] bg-foreground px-4 py-3 text-sm text-primary-foreground"
         >
           {toast}
           <button type="button" onClick={() => setToast(null)} className="h-11 px-2 font-semibold underline">

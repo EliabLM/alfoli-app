@@ -3,6 +3,7 @@ import { expect, test, type Page } from '@playwright/test';
 import { fortnightName, fortnightOf } from '../src/domain/reconciliation';
 import { localDate } from '../src/domain/time';
 import { TEST_CHURCH } from './fixtures';
+import { goTo } from './navigation';
 
 /**
  * Closing takes every pending entry of the church, so each project (laptop,
@@ -56,7 +57,7 @@ test('cerrar una conciliación: the treasurer opens it, marks who was present an
   await expect(row.getByRole('link', { name: 'Editar' })).toBeVisible();
 
   // Open: named after the last 15th or end of month passed today.
-  await page.getByRole('link', { name: 'Conciliar' }).first().click();
+  await goTo(page, 'Conciliar');
   await expect(page.getByRole('heading', { name: 'Conciliación', exact: true })).toBeVisible();
   await page.getByRole('button', { name: 'Abrir conciliación' }).click();
   const fortnight = fortnightName(fortnightOf(localDate(new Date())));
