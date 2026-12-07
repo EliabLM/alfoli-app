@@ -84,6 +84,8 @@ async function toRows(tx: Tx, logs: Log[]): Promise<AuditRow[]> {
       const member = typeof subject.memberId === 'string' ? names[subject.memberId] : undefined;
       what = member ? `${subject.concept} · ${member}` : subject.concept;
     }
+    // An acceptance has no name: it is told apart by the version of the text.
+    if (log.entity === 'PrivacyAcceptance') what = `Versión ${String(subject?.noticeVersion ?? '')}`;
     return {
       id: log.id,
       seq: log.seq.toString(),
