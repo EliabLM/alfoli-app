@@ -157,6 +157,7 @@ const TYPE = {
   OFFERINGS: 'Fondo de ofrendas',
   TITHE_OF_TITHES: 'Diezmo de diezmos',
 } as Record<string, string>;
+const MINISTRY_KIND = { REGULAR: 'Regular', ADMINISTRATION: 'Administración', PRAISE: 'Alabanzas' } as Record<string, string>;
 const ROLE = { TREASURER: 'Tesorero', PASTOR: 'Pastor' } as Record<string, string>;
 const STATUS = { OPEN: 'Abierta', CLOSED: 'Cerrada' } as Record<string, string>;
 const YES_NO = (value: unknown) => (value ? 'Sí' : 'No');
@@ -221,12 +222,14 @@ const isEmpty = (value: unknown) => value === null || value === undefined;
 /**
  * What changed between two snapshots, as the log shows it: only the fields that
  * changed (all of them when there is no `before`, or no `after`), in words, with
- * the ids of funds, members and so on resolved to names by `names`.
+ * the ids of funds, members and so on resolved to names by `names`. `entity` is
+ * what the log entry is about: a ministry has kinds of its own.
  */
 export function describeChanges(
   before: AuditSnapshot,
   after: AuditSnapshot,
   names: Readonly<Record<string, string>>,
+  entity?: string,
 ): Change[] {
   const keys = [...new Set([...Object.keys(before ?? {}), ...Object.keys(after ?? {})])].filter((key) => !HIDDEN.has(key));
   const changes: Change[] = [];
@@ -234,7 +237,10 @@ export function describeChanges(
     const [was, is] = [before?.[key], after?.[key]];
     if (isEmpty(was) && isEmpty(is)) continue;
     if (JSON.stringify(was) === JSON.stringify(is)) continue;
-    const field = FIELDS[key] ?? plain(key);
+    const ministryKind = entity === 'Ministry' && key === 'kind';
+    // That a ministry is a regular one says nothing.
+    if (ministryKind && [was, is].every((value) => isEmpty(value) || value === 'REGULAR')) continue;
+    const field = ministryKind ? mapped('Tipo', MINISTRY_KIND) : (FIELDS[key] ?? plain(key));
     changes.push({
       field: field.label,
       before: isEmpty(was) ? null : field.text(was, names),

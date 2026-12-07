@@ -95,7 +95,7 @@ async function toRows(tx: Tx, logs: Log[]): Promise<AuditRow[]> {
       entity: log.entity,
       label: describeAction({ action: log.action, before, after }),
       what,
-      changes: describeChanges(before, after, names),
+      changes: describeChanges(before, after, names, log.entity),
       reversal: log.action === 'entry.reversed' ? describeReversal(after) : null,
     };
   });
