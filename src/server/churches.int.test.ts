@@ -65,7 +65,7 @@ describe('createChurch', () => {
           name: 'Iglesia Monte de Prueba',
           treasurer: 'ana@ejemplo.test',
           funds: ['Diezmos', 'Ofrendas', 'Diezmo de diezmos'],
-          ministries: ['Administración'],
+          ministries: ['Administración', 'Alabanzas'],
         },
       },
     ]);
