@@ -1,0 +1,224 @@
+import { centsFromDecimal, formatPesos } from './money';
+import { dayLabel } from './time';
+
+/**
+ * How the audit log reads to a person (spec #1, stories 58 and 59): what was
+ * done, in Spanish, and what changed. Pure: no database or framework. The log
+ * keeps ids and codes; the treasury service resolves the ids to names and
+ * these functions write the words.
+ */
+
+export type AuditTone = 'create' | 'edit' | 'void' | 'other';
+export type AuditIcon = 'money' | 'edit' | 'user' | 'mail' | 'void' | 'check';
+export type AuditSnapshot = Record<string, unknown> | null | undefined;
+
+export type ActionLabel = {
+  /** After the name of who did it: «editó un ingreso». */
+  sentence: string;
+  /** The tag of the desktop table: «Editó un ingreso». */
+  badge: string;
+  /** The heading of the detail: «Ingreso editado». */
+  title: string;
+  tone: AuditTone;
+  icon: AuditIcon;
+};
+
+const ENTRY_NOUN: Record<string, string> = {
+  INCOME: 'un ingreso',
+  EXPENSE: 'un gasto',
+  FUND_TRANSFER: 'un traslado entre fondos',
+  CHANNEL_TRANSFER: 'un traslado entre medios',
+};
+
+const capital = (text: string) => text.charAt(0).toLocaleUpperCase('es') + text.slice(1);
+
+/** A noun is `[«un fondo», «Fondo», 'o']`: the article phrase, the title noun and its gender ending. */
+type Noun = readonly [phrase: string, title: string, ending: 'o' | 'a'];
+const noun = (phrase: string, ending: 'o' | 'a' = 'o'): Noun => [phrase, capital(phrase.replace(/^(un|una) /, '')), ending];
+
+const FUND = noun('un fondo');
+const MINISTRY = noun('un ministerio');
+const LINE_ITEM = noun('un rubro');
+const MEMBER = noun('un miembro');
+
+/** verb → [past tense, participle stem]; the participle takes the gender of the noun. */
+const VERBS = {
+  created: ['creó', 'cread', 'create'],
+  renamed: ['renombró', 'renombrad', 'edit'],
+  activated: ['activó', 'activad', 'edit'],
+  deactivated: ['desactivó', 'desactivad', 'edit'],
+  restricted: ['restringió', 'restringid', 'edit'],
+  deleted: ['borró', 'borrad', 'void'],
+  updated: ['editó', 'editad', 'edit'],
+  added: ['agregó', 'agregad', 'create'],
+} as const;
+
+function build(
+  [phrase, title, ending]: Noun,
+  verb: keyof typeof VERBS,
+  options: { sentence?: string; participle?: string; tone?: AuditTone; icon?: AuditIcon } = {},
+): ActionLabel {
+  const [past, stem, tone] = VERBS[verb];
+  const sentence = options.sentence ?? `${past} ${phrase}`;
+  const participle = options.participle ?? `${stem}${ending}`;
+  return {
+    sentence,
+    badge: capital(sentence),
+    title: `${title} ${participle}`,
+    tone: options.tone ?? tone,
+    icon: options.icon ?? (tone === 'create' ? 'money' : tone === 'void' ? 'void' : 'edit'),
+  };
+}
+
+const label = (sentence: string, title: string, tone: AuditTone, icon: AuditIcon): ActionLabel => ({
+  sentence,
+  badge: capital(sentence),
+  title,
+  tone,
+  icon,
+});
+
+const CATALOGS: Record<string, Noun> = { fund: FUND, ministry: MINISTRY, lineItem: LINE_ITEM };
+
+/** Names what an audit entry did. An action it does not know reads as a plain change, never as its code. */
+export function describeAction(entry: { action: string; before?: AuditSnapshot; after?: AuditSnapshot }): ActionLabel {
+  const [entity, verb] = entry.action.split('.');
+
+  if (entity === 'entry') {
+    const type = String((entry.after ?? entry.before)?.type ?? '');
+    const phrase = ENTRY_NOUN[type] ?? 'un movimiento';
+    const entryNoun = noun(phrase);
+    switch (verb) {
+      case 'created':
+        return build(entryNoun, 'created', { sentence: `registró ${phrase}`, participle: 'registrado', icon: 'money' });
+      case 'updated':
+        return build(entryNoun, 'updated');
+      case 'deleted':
+        return build(entryNoun, 'deleted', { tone: 'void' });
+      case 'reversed':
+        return build(entryNoun, 'deleted', { sentence: `anuló ${phrase}`, participle: 'anulado', tone: 'void' });
+    }
+  }
+
+  if (entity in CATALOGS) {
+    const catalog = CATALOGS[entity];
+    if (verb === 'unrestricted') {
+      return label('quitó la restricción de un fondo', 'Fondo sin restricción', 'edit', 'edit');
+    }
+    if (verb && verb in VERBS) return build(catalog, verb as keyof typeof VERBS, { icon: verb === 'created' ? 'check' : undefined });
+  }
+
+  switch (entry.action) {
+    case 'church.created':
+      return label('creó la iglesia', 'Iglesia creada', 'create', 'check');
+    case 'member.created':
+      return build(MEMBER, 'added', { participle: 'agregado', icon: 'user' });
+    case 'member.updated':
+    case 'member.activated':
+    case 'member.deactivated':
+      return { ...build(MEMBER, entry.action.slice('member.'.length) as 'updated', { icon: 'user' }), tone: 'edit' };
+    case 'invitation.created':
+      return label('invitó a un pastor', 'Pastor invitado', 'create', 'mail');
+    case 'invitation.resent':
+      return label('reenvió la invitación de un pastor', 'Invitación reenviada', 'edit', 'mail');
+    case 'invitation.accepted':
+      return label('aceptó la invitación', 'Invitación aceptada', 'create', 'check');
+    case 'reconciliation.opened':
+      return label('abrió una conciliación', 'Conciliación abierta', 'create', 'check');
+    case 'reconciliation.closed':
+      return label('cerró una conciliación', 'Conciliación cerrada', 'create', 'check');
+  }
+
+  return label('hizo un cambio', 'Cambio registrado', 'other', 'edit');
+}
+
+export type Change = { field: string; before: string | null; after: string | null };
+
+const CHANNEL = { CASH: 'Efectivo', TRANSFER: 'Transferencia' } as const;
+const TYPE = {
+  INCOME: 'Ingreso',
+  EXPENSE: 'Gasto',
+  FUND_TRANSFER: 'Traslado entre fondos',
+  CHANNEL_TRANSFER: 'Traslado entre medios',
+  PERSON: 'Persona',
+  FAMILY: 'Familia',
+  REGULAR: 'Fondo',
+  TITHES: 'Fondo de diezmos',
+  OFFERINGS: 'Fondo de ofrendas',
+  TITHE_OF_TITHES: 'Diezmo de diezmos',
+} as Record<string, string>;
+const ROLE = { TREASURER: 'Tesorero', PASTOR: 'Pastor' } as Record<string, string>;
+const STATUS = { OPEN: 'Abierta', CLOSED: 'Cerrada' } as Record<string, string>;
+const YES_NO = (value: unknown) => (value ? 'Sí' : 'No');
+const GONE = 'Ya no existe';
+
+type Field = { label: string; text: (value: unknown, names: Readonly<Record<string, string>>) => string };
+
+const named = (label: string): Field => ({ label, text: (value, names) => names[String(value)] ?? GONE });
+const plain = (label: string): Field => ({ label, text: (value) => String(value) });
+const mapped = (label: string, words: Record<string, string>): Field => ({
+  label,
+  text: (value) => words[String(value)] ?? String(value),
+});
+const count = (label: string): Field => ({
+  label,
+  text: (value) => String(Array.isArray(value) ? value.length : value),
+});
+
+const FIELDS: Record<string, Field> = {
+  type: mapped('Tipo', TYPE),
+  kind: mapped('Tipo', TYPE),
+  date: { label: 'Fecha', text: (value) => dayLabel(String(value).slice(0, 10)) },
+  concept: plain('Concepto'),
+  amount: { label: 'Monto', text: (value) => formatPesos(centsFromDecimal(String(value))) },
+  fundId: named('Fondo'),
+  toFundId: named('Fondo de destino'),
+  channel: mapped('Medio', CHANNEL),
+  toChannel: mapped('Medio de destino', CHANNEL),
+  memberId: named('Miembro'),
+  ministryId: named('Ministerio'),
+  lineItemId: named('Rubro'),
+  relatedParty: { label: 'Persona vinculada', text: YES_NO },
+  name: plain('Nombre'),
+  active: { label: 'Estado', text: (value) => (value ? 'Activo' : 'Desactivado') },
+  restricted: { label: 'Restringido', text: YES_NO },
+  role: mapped('Rol', ROLE),
+  status: mapped('Estado', STATUS),
+  fortnight: { label: 'Quincena', text: (value) => dayLabel(String(value).slice(0, 10)) },
+  meetingDate: { label: 'Reunión', text: (value) => dayLabel(String(value).slice(0, 10)) },
+  attendeeIds: count('Presentes'),
+  entryIds: count('Movimientos'),
+  funds: { label: 'Fondos', text: (value) => (Array.isArray(value) ? value.join(', ') : String(value)) },
+  ministries: { label: 'Ministerios', text: (value) => (Array.isArray(value) ? value.join(', ') : String(value)) },
+};
+
+/** Fields that only repeat what the row already says, or that must not be shown. */
+const HIDDEN = new Set(['invitationId', 'treasurer']);
+
+const isEmpty = (value: unknown) => value === null || value === undefined;
+
+/**
+ * What changed between two snapshots, as the log shows it: only the fields that
+ * changed (all of them when there is no `before`, or no `after`), in words, with
+ * the ids of funds, members and so on resolved to names by `names`.
+ */
+export function describeChanges(
+  before: AuditSnapshot,
+  after: AuditSnapshot,
+  names: Readonly<Record<string, string>>,
+): Change[] {
+  const keys = [...new Set([...Object.keys(before ?? {}), ...Object.keys(after ?? {})])].filter((key) => !HIDDEN.has(key));
+  const changes: Change[] = [];
+  for (const key of keys) {
+    const [was, is] = [before?.[key], after?.[key]];
+    if (isEmpty(was) && isEmpty(is)) continue;
+    if (JSON.stringify(was) === JSON.stringify(is)) continue;
+    const field = FIELDS[key] ?? plain(key);
+    changes.push({
+      field: field.label,
+      before: isEmpty(was) ? null : field.text(was, names),
+      after: isEmpty(is) ? null : field.text(is, names),
+    });
+  }
+  return changes;
+}
