@@ -66,6 +66,10 @@ const NOT_WRITES = new Set([
   'orTaken',
   'NotAllowedError',
   'TreasuryError',
+  // Helpers that need the transaction of a context already checked.
+  'entrySnapshot',
+  'saveEntry',
+  'lockReconciliation',
   'loadEntries',
   'loadEntryCatalogs',
   'loadFunds',

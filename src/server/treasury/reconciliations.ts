@@ -1,4 +1,5 @@
 import { randomUUID } from 'node:crypto';
+import { countSheet, type CountSheet } from '@/domain/count';
 import {
   pendingEntries,
   planClose,
@@ -11,7 +12,9 @@ import type { Entry } from '@/domain/ledger';
 import type { Db } from '../db';
 import type { Tx } from '../tenancy';
 import { asTreasurer, inChurchOf, orThrow, TreasuryError } from './context';
+import { loadFunds } from './funds';
 import { loadEntries } from './ledger';
+import { loadMembers } from './members';
 
 // ---------------------------------------------------------------------------
 // Reconciliations (Conciliación): the meeting with the pastors (ADR 0002).
@@ -53,11 +56,23 @@ async function loadPeople(tx: Tx): Promise<ChurchPerson[]> {
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
+/**
+ * The reconciliation of the user's church, locked until the transaction ends:
+ * whoever else wants to close it or count into it waits and then sees how it
+ * was left. One of another church is not visible: the same answer as none.
+ */
+export async function lockReconciliation(tx: Tx, reconciliationId: string): Promise<Reconciliation | null> {
+  if (!UUID.test(reconciliationId)) return null;
+  await tx.$executeRaw`SELECT 1 FROM reconciliations WHERE id = ${reconciliationId}::uuid FOR UPDATE`;
+  const row = await tx.reconciliation.findUnique({ where: { id: reconciliationId }, select: RECONCILIATION_FIELDS });
+  return row ? toReconciliation(row) : null;
+}
+
 export type ClosedReconciliation = Reconciliation & { attendees: ChurchPerson[]; entryCount: number };
 
 export type Reconciliations = {
-  /** The one being held, if any, with the pending entries it will take when it closes. */
-  open: (Reconciliation & { pending: Entry[] }) | null;
+  /** The one being held, if any, with the pending entries it will take when it closes and its count. */
+  open: (Reconciliation & { pending: Entry[]; count: CountSheet }) | null;
   /** The closed ones, the most recent first (story 57). */
   closed: ClosedReconciliation[];
   /** Who can be marked present. */
@@ -77,7 +92,7 @@ export function getReconciliations(db: Db, userId: string): Promise<Reconciliati
       orderBy: [{ closedAt: 'desc' }, { openedAt: 'desc' }],
     });
     const openRow = rows.find((row) => row.status === 'OPEN');
-    const open = openRow ? { ...toReconciliation(openRow), pending: pendingEntries(await loadEntries(tx)) } : null;
+    const open = openRow ? await withCount(tx, toReconciliation(openRow)) : null;
     const closed = rows
       .filter((row) => row.status === 'CLOSED')
       .map((row) => {
@@ -90,6 +105,12 @@ export function getReconciliations(db: Db, userId: string): Promise<Reconciliati
       });
     return { open, closed, people };
   });
+}
+
+async function withCount(tx: Tx, reconciliation: Reconciliation) {
+  const entries = await loadEntries(tx);
+  const count = countSheet(await loadFunds(tx), await loadMembers(tx), entries, reconciliation.id);
+  return { ...reconciliation, pending: pendingEntries(entries), count };
 }
 
 const ALREADY_OPEN = 'Ya hay una conciliación abierta: hay que cerrarla antes de abrir otra.';
@@ -137,13 +158,8 @@ export function closeReconciliation(
   input: { reconciliationId: string; attendeeIds: string[] },
 ): Promise<void> {
   return asTreasurer(db, userId, async ({ tx, churchId, log }) => {
-    // One of another church is not visible: the same answer as none. The lock
-    // makes a second close of the same one wait and then see it closed.
-    const valid = UUID.test(input.reconciliationId);
-    if (valid) await tx.$executeRaw`SELECT 1 FROM reconciliations WHERE id = ${input.reconciliationId}::uuid FOR UPDATE`;
-    const row = valid
-      ? await tx.reconciliation.findUnique({ where: { id: input.reconciliationId }, select: RECONCILIATION_FIELDS })
-      : null;
+    // The lock makes a second close of the same one wait and then see it closed.
+    const row = await lockReconciliation(tx, input.reconciliationId);
     const people = await loadPeople(tx);
     const { entryIds, attendeeIds } = orThrow(planClose(row, await loadEntries(tx), people, input.attendeeIds));
     const reconciliationId = row!.id;
