@@ -29,6 +29,11 @@ beforeEach(async () => {
 });
 
 const EMAIL = 'elena@ejemplo.test';
+/** Forced row level security applies to the owner too, so the update runs inside the church. */
+const expire = (church: Church, ago: string) =>
+  asApp({ churchId: church.churchId }, (client) =>
+    client.query(`UPDATE invitations SET expires_at = now() - interval '${ago}'`),
+  );
 const log = async (churchId: string) => (await auditLog(churchId)).filter((entry) => entry.action.startsWith('invitation.'));
 
 describe('invitePastor', () => {
@@ -67,7 +72,7 @@ describe('invitePastor', () => {
   it('never stores the token itself, only its hash', async () => {
     const invitation = await invitePastor(db, a.treasurerId, { email: EMAIL });
 
-    const { rows } = await ownerPool.query('SELECT token_hash FROM invitations');
+    const { rows } = await asApp({ churchId: a.churchId }, (client) => client.query('SELECT token_hash FROM invitations'));
     expect(rows).toHaveLength(1);
     expect(rows[0].token_hash).not.toContain(invitation.token);
   });
@@ -119,7 +124,7 @@ describe('resendInvitation', () => {
 
   it('brings back an expired invitation', async () => {
     const first = await invitePastor(db, a.treasurerId, { email: EMAIL });
-    await ownerPool.query(`UPDATE invitations SET expires_at = now() - interval '1 day'`);
+    await expire(a, '1 day');
     expect((await listTeam(db, a.treasurerId)).invitations[0].status).toBe('expired');
 
     const second = await resendInvitation(db, a.treasurerId, first.id);
@@ -154,7 +159,7 @@ describe('findInvitation', () => {
 
   it('says an invitation past its 7 days is expired', async () => {
     const invitation = await invitePastor(db, a.treasurerId, { email: EMAIL });
-    await ownerPool.query(`UPDATE invitations SET expires_at = now() - interval '1 second'`);
+    await expire(a, '1 second');
 
     expect(await findInvitation(db, invitation.token)).toMatchObject({ status: 'expired' });
   });
@@ -210,7 +215,7 @@ describe('acceptInvitation', () => {
 
   it('refuses an expired invitation without creating anyone', async () => {
     const invitation = await invitePastor(db, a.treasurerId, { email: EMAIL });
-    await ownerPool.query(`UPDATE invitations SET expires_at = now() - interval '1 second'`);
+    await expire(a, '1 second');
 
     await expect(acceptInvitation(db, invitation.token, input)).rejects.toBeInstanceOf(TreasuryError);
 
