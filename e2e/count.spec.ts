@@ -108,6 +108,7 @@ test('conteo: envelopes, loose cash, transfers and distribution go into the open
 
   // An envelope is corrected in its own screen, which comes back to the meeting.
   await envelopes.getByRole('link', { name: 'Corregir el sobre de Marta Inventada' }).click();
+  await expect(page.getByRole('heading', { name: 'Editar movimiento' })).toBeVisible();
   await page.getByLabel('Monto').fill('');
   await page.getByLabel('Monto').pressSequentially('60000');
   await page.getByRole('button', { name: 'Guardar cambios' }).click();
