@@ -1,6 +1,6 @@
 /**
  * The reconciliation (Conciliación) of a church (spec #1, stories 36, 41, 42,
- * 47 to 49, 53, 54 and 57; ADR 0002). Pure: no database or framework. The cut is the
+ * 43, 47 to 49, 53, 54 and 57; ADR 0002). Pure: no database or framework. The cut is the
  * meeting, not a date: closing takes every pending entry, whatever its date,
  * and the reconciliation is named after the last 15th or end of month already
  * passed on the day of the meeting. A closed one is never reopened.
@@ -61,6 +61,43 @@ export function fortnightOf(meetingDate: string): string {
 export function fortnightName(fortnight: string): string {
   const [, month, day] = fortnight.split('-').map(Number);
   return `quincena del ${day} de ${MONTHS[month - 1]}`;
+}
+
+/** The 15th or end of month that follows a fortnight: the first one a meeting after it can close. */
+function followingFortnight(fortnight: string): string {
+  const [year, month, day] = fortnight.split('-').map(Number);
+  // `Date` months start at 0, so `month` is the next one: its 15th, or day 0 for the end of this one.
+  const next = day === 15 ? Date.UTC(year, month, 0) : Date.UTC(year, month, 15);
+  return new Date(next).toISOString().slice(0, 10);
+}
+
+/**
+ * The fortnights left without a reconciliation (story 43): those after the
+ * last one closed and before the one a meeting held on `meetingDate` closes.
+ * None before the first reconciliation. It never blocks anything.
+ */
+export function skippedFortnights(
+  reconciliations: readonly Pick<Reconciliation, 'status' | 'fortnight'>[],
+  meetingDate: string,
+): string[] {
+  const closed = reconciliations.filter((reconciliation) => reconciliation.status === 'CLOSED');
+  const last = closed.map((reconciliation) => reconciliation.fortnight).sort().at(-1);
+  if (!last) return [];
+  const current = fortnightOf(meetingDate);
+  const skipped: string[] = [];
+  for (let next = followingFortnight(last); next < current; next = followingFortnight(next)) skipped.push(next);
+  return skipped;
+}
+
+/** The warning (Aviso) of the skipped fortnights, or null when there is none. */
+export function skippedFortnightWarning(skipped: readonly string[]): string | null {
+  if (skipped.length === 0) return null;
+  const the = (fortnight: string) => fortnightName(fortnight).replace('quincena', 'la');
+  const first = skipped[0];
+  const last = skipped[skipped.length - 1];
+  if (skipped.length === 1) return `Quedó sin conciliación la ${fortnightName(first)}.`;
+  const many = `Quedaron sin conciliación ${skipped.length} quincenas`;
+  return skipped.length === 2 ? `${many}: ${the(first)} y ${the(last)}.` : `${many}, desde ${the(first)} hasta ${the(last)}.`;
 }
 
 const reject = (error: string): Rejection => ({ ok: false, errors: [error] });
