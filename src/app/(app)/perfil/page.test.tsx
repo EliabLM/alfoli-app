@@ -112,7 +112,10 @@ const send = () => act(async () => void fireEvent.click(submit()));
 const alerts = () => screen.queryAllByRole('alert').map((alert) => alert.textContent);
 
 describe('Cambiar la clave (ALF-96)', () => {
-  beforeEach(() => changePasswordAction.mockResolvedValue({ ok: true }));
+  // With braces: a hook that returns a function (the mock) would run it as a cleanup.
+  beforeEach(() => {
+    changePasswordAction.mockResolvedValue({ ok: true });
+  });
   afterEach(() => vi.useRealTimers());
 
   it.each(['TREASURER', 'PASTOR'] as const)('the %s has the three fields and what happens to the other sessions', async (role) => {
