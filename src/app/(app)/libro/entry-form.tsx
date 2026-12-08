@@ -1,7 +1,7 @@
 'use client';
 
 import Link from 'next/link';
-import { useActionState, useEffect, useId, useMemo, useState, type FormEvent, type ReactNode } from 'react';
+import { useActionState, useEffect, useId, useMemo, useRef, useState, type FormEvent, type KeyboardEvent, type ReactNode } from 'react';
 import { X, Search } from 'lucide-react';
 import type { Fund } from '@/domain/funds';
 import { conceptForFund, formProblems, incomeKind, type ExpenseInput, type FormField } from '@/domain/ledger';
@@ -82,7 +82,13 @@ export function AmountField({
   );
 }
 
-/** The member who gave a tithe, found while typing (story 17); a deactivated one is not offered, and the form says why. */
+/**
+ * The member who gave a tithe, found while typing (story 17); a deactivated one
+ * is not offered, and the form says why. It works as a combobox (spec 113,
+ * stories 2 to 5): the arrows walk the matches, Enter chooses the marked one,
+ * Escape closes the list, and when the chosen member is taken away the empty
+ * search gets the cursor back.
+ */
 export function MemberPicker({
   members,
   member,
@@ -96,8 +102,51 @@ export function MemberPicker({
 }) {
   const id = useId();
   const [query, setQuery] = useState('');
+  const [open, setOpen] = useState(true);
+  /** The option the arrows moved to; null while they have not. */
+  const [moved, setMoved] = useState<number | null>(null);
   const { found, deactivated } = useMemo(() => searchTitheMembers(members, query), [members, query]);
-  const shown = found.slice(0, MAX_RESULTS);
+  const shown = open ? found.slice(0, MAX_RESULTS) : [];
+  // Once something is typed the first match is marked; before, nobody is, so Enter alone chooses nobody.
+  const active = Math.min(moved ?? (query.trim() ? 0 : -1), shown.length - 1);
+  const optionId = (index: number) => `${id}-option-${index}`;
+
+  const search = useRef<HTMLInputElement>(null);
+  const chosen = useRef(member !== null);
+  useEffect(() => {
+    if (chosen.current && !member) search.current?.focus();
+    chosen.current = member !== null;
+  }, [member]);
+
+  function type(text: string) {
+    setQuery(text);
+    setMoved(null);
+    setOpen(true);
+  }
+
+  function pick(candidate: Member) {
+    type('');
+    onPick(candidate);
+  }
+
+  function onKeyDown(event: KeyboardEvent<HTMLInputElement>) {
+    const { key } = event;
+    if (!['ArrowDown', 'ArrowUp', 'Enter', 'Escape'].includes(key) || event.nativeEvent.isComposing) return;
+    // None of them reaches the browser: Enter would save the form and Escape would clear the text.
+    event.preventDefault();
+    if (key === 'Escape') {
+      setOpen(false);
+      setMoved(null);
+    } else if (key === 'Enter') {
+      if (shown[active]) pick(shown[active]);
+    } else if (!open) {
+      setOpen(true);
+    } else if (shown.length > 0) {
+      const step = key === 'ArrowDown' ? 1 : -1;
+      const from = active < 0 && step < 0 ? 0 : active;
+      setMoved((from + step + shown.length) % shown.length);
+    }
+  }
 
   return (
     <div className="space-y-1.5">
@@ -127,38 +176,56 @@ export function MemberPicker({
           <div className="flex h-11 items-center gap-2 px-3">
             <Search aria-hidden="true" className="size-[18px] shrink-0 text-muted-foreground" />
             <input
+              ref={search}
               id={`${id}-member`}
               type="search"
+              role="combobox"
+              aria-autocomplete="list"
+              aria-expanded={shown.length > 0}
+              aria-controls={`${id}-matches`}
+              aria-activedescendant={active >= 0 ? optionId(active) : undefined}
               autoComplete="off"
               placeholder="Escriba el nombre o el apellido"
               value={query}
               aria-invalid={error ? true : undefined}
               aria-describedby={error ? `${id}-member-error` : undefined}
-              onChange={(event) => setQuery(event.target.value)}
+              onChange={(event) => type(event.target.value)}
+              onKeyDown={onKeyDown}
               className="block h-full w-full min-w-0 bg-transparent text-base outline-none placeholder:text-muted-foreground"
             />
           </div>
-          {shown.map((candidate) => (
-            <button
-              key={candidate.id}
-              type="button"
-              onClick={() => onPick(candidate)}
-              className="flex min-h-11 w-full items-center gap-1 border-t border-border px-3 py-2 text-left text-[15px] hover:bg-muted"
-            >
-              <span className="min-w-0 break-words">{candidate.name}</span>
-              <span className="shrink-0 text-muted-foreground">· {candidate.type === 'FAMILY' ? 'familia' : 'persona'}</span>
-            </button>
-          ))}
-          {deactivated.map((candidate) => (
-            <p key={candidate.id} className="border-t border-border px-3 py-2.5 text-sm text-muted-foreground">
-              «{candidate.name}» está desactivado. Se activa en{' '}
-              <Link href="/miembros" className="font-medium text-primary underline">
-                Miembros
-              </Link>
-              .
-            </p>
-          ))}
-          {query.trim() && found.length === 0 && deactivated.length === 0 && (
+          <div id={`${id}-matches`} role="listbox" aria-label="Coincidencias">
+            {shown.map((candidate, index) => (
+              <button
+                key={candidate.id}
+                id={optionId(index)}
+                type="button"
+                role="option"
+                aria-selected={index === active}
+                // The cursor stays in the search: the arrows are how the keyboard reaches an option.
+                tabIndex={-1}
+                onClick={() => pick(candidate)}
+                className={cn(
+                  'flex min-h-11 w-full items-center gap-1 border-t border-border px-3 py-2 text-left text-[15px]',
+                  index === active ? 'bg-accent shadow-[inset_3px_0_0_var(--primary)]' : 'hover:bg-muted',
+                )}
+              >
+                <span className="min-w-0 break-words">{candidate.name}</span>
+                <span className="shrink-0 text-muted-foreground">· {candidate.type === 'FAMILY' ? 'familia' : 'persona'}</span>
+              </button>
+            ))}
+          </div>
+          {open &&
+            deactivated.map((candidate) => (
+              <p key={candidate.id} className="border-t border-border px-3 py-2.5 text-sm text-muted-foreground">
+                «{candidate.name}» está desactivado. Se activa en{' '}
+                <Link href="/miembros" className="font-medium text-primary underline">
+                  Miembros
+                </Link>
+                .
+              </p>
+            ))}
+          {open && query.trim() && found.length === 0 && deactivated.length === 0 && (
             <p className="border-t border-border px-3 py-2.5 text-sm text-muted-foreground">
               No hay un miembro con ese nombre. Créelo en{' '}
               <Link href="/miembros" className="font-medium text-primary underline">
