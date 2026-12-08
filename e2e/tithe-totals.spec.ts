@@ -34,7 +34,10 @@ test('totales de diezmos: the fortnight goes up with each envelope and the previ
   const tag = `${testInfo.project.name} ${testInfo.retry} ${Date.now()}`;
   const church = registerChurch('Totales', 'Rosa Totales', tag);
   await signInAndAccept(page, church);
-  await addMember(page, 'Familia Ríos Prueba');
+  // One member per envelope: the list is searched by name.
+  for (const name of ['Familia Ríos Prueba', 'Marta Inventada', 'Mario Inventado', 'Sara Ficticia', 'Julio Ficticio']) {
+    await addMember(page, name);
+  }
   await goTo(page, 'Conciliar');
   await page.getByRole('button', { name: 'Abrir conciliación' }).click();
 
@@ -52,7 +55,7 @@ test('totales de diezmos: the fortnight goes up with each envelope and the previ
   await page.evaluate(() => Object.assign(window, { notReloaded: true }));
   await countEnvelope(envelopes, 'Familia Ríos Prueba', '120000');
   await expect(fortnight).toHaveText('$120.000');
-  await countEnvelope(envelopes, 'Familia Ríos Prueba', '80000');
+  await countEnvelope(envelopes, 'Marta Inventada', '80000');
   await expect(fortnight).toHaveText('$200.000');
   await expect(totals.getByText('Sobres $200.000 · transferencias $0')).toBeVisible();
   await expect(previous).toHaveText('$0');
@@ -79,7 +82,9 @@ test('totales de diezmos: the fortnight goes up with each envelope and the previ
 
   // On a phone they stay at the top while going down the envelopes.
   await page.goto('/conciliacion');
-  for (const amount of ['1000', '2000', '3000']) await countEnvelope(envelopes, 'Familia Ríos Prueba', amount);
+  for (const [name, amount] of [['Mario Inventado', '1000'], ['Sara Ficticia', '2000'], ['Julio Ficticio', '3000']]) {
+    await countEnvelope(envelopes, name, amount);
+  }
   await expect(fortnight).toHaveText('$256.000');
   await expectNoSidewaysScroll(page);
   await totals.scrollIntoViewIfNeeded();
