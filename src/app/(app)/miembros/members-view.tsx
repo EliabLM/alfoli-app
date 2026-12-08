@@ -155,7 +155,9 @@ function MemberSheet({
                         type="radio"
                         name="type"
                         value={option}
-                        checked={type === option}
+                        // Not `checked`: React resets the form after its action, even a refused
+                        // one, and the reset goes back to the default. So the default follows.
+                        defaultChecked={type === option}
                         onChange={() => setType(option)}
                         className="sr-only"
                       />

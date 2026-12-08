@@ -1,4 +1,4 @@
-import { cleanup, render, screen } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { MembersView } from './members-view';
 
@@ -20,5 +20,37 @@ describe('Miembros: the circle of a member (#102)', () => {
   it('shows only letters for a name with signs', () => {
     renderMember('Ana (hija) Prueba');
     expect(circles('Ana (hija) Prueba')).toEqual(['AH', 'AH']);
+  });
+});
+
+describe('Miembros: the type after a refused save (#141)', () => {
+  const REFUSAL = 'El nombre puede tener hasta 80 caracteres.';
+  const refuse = async () => ({ error: REFUSAL, done: 0 });
+  const refusing = { ...actions, create: refuse, update: refuse };
+  const member = { id: 'm-1', name: 'Ana Prueba', type: 'PERSON' as const, active: true, titheCount: 0, lastTitheOn: null };
+
+  /** Chooses «Familia», saves and waits for the refusal: the radios as the browser has them. */
+  async function saveAsFamily(title: string, save: string) {
+    const form = screen.getByRole('dialog', { name: title });
+    const radio = (name: string) => within(form).getByRole<HTMLInputElement>('radio', { name });
+    fireEvent.change(within(form).getByRole('textbox'), { target: { value: 'Prueba Largo' } });
+    fireEvent.click(radio('Familia'));
+    fireEvent.click(within(form).getByRole('button', { name: save }));
+    await within(form).findByText(REFUSAL);
+    return { person: radio('Persona').checked, family: radio('Familia').checked };
+  }
+
+  const renderView = () => render(<MembersView churchName="Iglesia de Prueba" members={[member]} canWrite actions={refusing} />);
+
+  it('keeps the chosen type when creating', async () => {
+    renderView();
+    fireEvent.click(screen.getAllByRole('button', { name: 'Agregar miembro' })[0]);
+    expect(await saveAsFamily('Agregar miembro', 'Agregar miembro')).toEqual({ person: false, family: true });
+  });
+
+  it('keeps the chosen type when editing', async () => {
+    renderView();
+    fireEvent.click(screen.getAllByRole('button', { name: 'Editar Ana Prueba' })[0]);
+    expect(await saveAsFamily('Editar miembro', 'Guardar cambios')).toEqual({ person: false, family: true });
   });
 });
