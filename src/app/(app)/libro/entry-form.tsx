@@ -343,8 +343,11 @@ export function EntryForm({
     onTypeChange(next);
   }
 
+  // With the panel open after a tithe, going to Gasto and back shows the same state again: each save counts once.
+  const reported = useRef(0);
   useEffect(() => {
-    if (!state.done) return;
+    if (!state.done || state.done <= reported.current) return;
+    reported.current = state.done;
     // In the panel a tithe is followed by the next one (spec 113, story 5): the
     // fund, the channel and the date stay, and the empty search gets the cursor.
     const another = layout === 'sheet' && kind === 'TITHE' && fund !== null;
