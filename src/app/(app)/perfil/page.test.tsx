@@ -1,16 +1,18 @@
-import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import ProfileError from './error';
 import ProfileLoading from './loading';
 import ProfilePage, { metadata } from './page';
 
-const { router, requireAppAccess } = vi.hoisted(() => ({
+const { router, requireAppAccess, changePasswordAction } = vi.hoisted(() => ({
   router: { refresh: vi.fn() },
   requireAppAccess: vi.fn(),
+  changePasswordAction: vi.fn(),
 }));
 
-vi.mock('next/navigation', () => ({ useRouter: () => router }));
+vi.mock('next/navigation', () => ({ useRouter: () => router, unstable_rethrow: () => {} }));
 vi.mock('@/server/current', () => ({ requireAppAccess }));
+vi.mock('./actions', () => ({ changePasswordAction }));
 
 /** Invented data: never a real member or treasurer of the pilot church. */
 const USER = { name: 'Lucía Vargas', email: 'lucia.vargas@correo.com' };
@@ -63,10 +65,10 @@ describe('Perfil (ALF-93)', () => {
     expect(data().Iglesia).toEqual([CHURCH]);
   });
 
-  it('nothing is edited yet: no fields and no buttons', async () => {
-    const { container } = await renderProfile('TREASURER');
+  it('the email, the role and the church are only shown', async () => {
+    await renderProfile('TREASURER');
 
-    expect(container.querySelectorAll('input, button, textarea, select, form')).toHaveLength(0);
+    expect(screen.getByRole('region', { name: 'Sus datos' }).querySelectorAll('input, button, form')).toHaveLength(0);
   });
 
   it('a phone goes back to Más', async () => {
@@ -91,5 +93,140 @@ describe('Perfil (ALF-93)', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Intentar de nuevo' }));
     expect(router.refresh).toHaveBeenCalledOnce();
     expect(reset).toHaveBeenCalledOnce();
+  });
+});
+
+const field = (label: string) => screen.getByLabelText<HTMLInputElement>(label, { selector: 'input' });
+const submit = () => screen.getByRole<HTMLButtonElement>('button', { name: 'Cambiar clave' });
+const type = (label: string, value: string) => fireEvent.change(field(label), { target: { value } });
+
+function fill(current: string, next: string, repeated = next) {
+  type('Clave actual', current);
+  type('Clave nueva', next);
+  type('Repita la clave nueva', repeated);
+}
+
+/** Presses «Cambiar clave» and waits for the answer. */
+const send = () => act(async () => void fireEvent.click(submit()));
+
+const alerts = () => screen.queryAllByRole('alert').map((alert) => alert.textContent);
+
+describe('Cambiar la clave (ALF-96)', () => {
+  beforeEach(() => changePasswordAction.mockResolvedValue({ ok: true }));
+  afterEach(() => vi.useRealTimers());
+
+  it.each(['TREASURER', 'PASTOR'] as const)('the %s has the three fields and what happens to the other sessions', async (role) => {
+    await renderProfile(role);
+
+    for (const label of ['Clave actual', 'Clave nueva', 'Repita la clave nueva']) expect(field(label).type).toBe('password');
+    expect(field('Clave actual').autocomplete).toBe('current-password');
+    expect(field('Clave nueva').autocomplete).toBe('new-password');
+    expect(screen.getByText('De 8 a 128 caracteres.')).toBeTruthy();
+    expect(
+      screen.getByText('Al cambiarla se cierra su sesión en los otros equipos. En este sigue abierta.'),
+    ).toBeTruthy();
+  });
+
+  it('tells the pastor that it changes nothing of the treasury', async () => {
+    const note = 'Cambiar su nombre o su clave no cambia lo que puede hacer en la tesorería: sigue siendo solo consulta.';
+    await renderProfile('PASTOR');
+    expect(screen.getByText(note)).toBeTruthy();
+    cleanup();
+    await renderProfile('TREASURER');
+    expect(screen.queryByText(note)).toBeNull();
+  });
+
+  it('the button waits for something written in any of the three', async () => {
+    await renderProfile('TREASURER');
+    expect(submit().disabled).toBe(true);
+
+    for (const label of ['Clave actual', 'Clave nueva', 'Repita la clave nueva']) {
+      type(label, 'a');
+      expect(submit().disabled).toBe(false);
+      type(label, '');
+      expect(submit().disabled).toBe(true);
+    }
+  });
+
+  it('says what is wrong under each field without asking the server, until it is written again', async () => {
+    await renderProfile('TREASURER');
+    fill('', 'corta', 'corto');
+    await send();
+
+    expect(alerts()).toEqual([
+      'Escriba su clave actual.',
+      'La clave nueva debe tener al menos 8 caracteres.',
+      'Las dos claves nuevas no son iguales.',
+    ]);
+    expect(field('Clave nueva').getAttribute('aria-invalid')).toBe('true');
+    expect(screen.queryByText('De 8 a 128 caracteres.')).toBeNull();
+    expect(changePasswordAction).not.toHaveBeenCalled();
+
+    type('Clave nueva', 'a'.repeat(129));
+    expect(alerts()).toEqual(['Escriba su clave actual.', 'Las dos claves nuevas no son iguales.']);
+    await send();
+    expect(alerts()).toContain('La clave nueva puede tener hasta 128 caracteres.');
+  });
+
+  it('shows the answer of the server about the current password and keeps what was written', async () => {
+    changePasswordAction.mockResolvedValue({ ok: false, errors: { current: 'La clave actual no es correcta.' } });
+    await renderProfile('TREASURER');
+    fill('mala-clave-1', 'clave-nueva-456');
+    await send();
+
+    expect(alerts()).toEqual(['La clave actual no es correcta.']);
+    expect(field('Clave nueva').value).toBe('clave-nueva-456');
+    expect(screen.queryByText('Datos actualizados')).toBeNull();
+  });
+
+  it('empties the form and says «Datos actualizados», which leaves on its own after 4 seconds', async () => {
+    vi.useFakeTimers();
+    await renderProfile('TREASURER');
+    fill('clave-segura-123', 'clave-nueva-456');
+    await send();
+
+    expect(changePasswordAction).toHaveBeenCalledWith({
+      current: 'clave-segura-123',
+      next: 'clave-nueva-456',
+      repeated: 'clave-nueva-456',
+    });
+    expect(screen.getByRole('status').textContent).toBe('Datos actualizados');
+    for (const label of ['Clave actual', 'Clave nueva', 'Repita la clave nueva']) expect(field(label).value).toBe('');
+
+    act(() => void vi.advanceTimersByTime(3999));
+    expect(screen.getByRole('status')).toBeTruthy();
+    act(() => void vi.advanceTimersByTime(1));
+    expect(screen.queryByRole('status')).toBeNull();
+  });
+
+  it('while it saves, the fields and the button wait', async () => {
+    changePasswordAction.mockReturnValue(new Promise(() => {}));
+    await renderProfile('TREASURER');
+    fill('clave-segura-123', 'clave-nueva-456');
+    await send();
+
+    expect(screen.getByRole<HTMLButtonElement>('button', { name: 'Guardando…' }).disabled).toBe(true);
+    expect(field('Clave actual').disabled).toBe(true);
+  });
+
+  it('without connection, says that it did not save', async () => {
+    changePasswordAction.mockRejectedValue(new TypeError('Failed to fetch'));
+    await renderProfile('TREASURER');
+    fill('clave-segura-123', 'clave-nueva-456');
+    await send();
+
+    expect(alerts()).toEqual(['No se guardó. Revise la conexión e intente de nuevo.']);
+    expect(field('Clave nueva').value).toBe('clave-nueva-456');
+  });
+
+  it('a phone opens the form as a screen of its own, and goes back to Perfil', async () => {
+    await renderProfile('TREASURER');
+
+    const options = screen.getByRole('navigation', { name: 'Cambiar datos' });
+    fireEvent.click(within(options).getByRole('button', { name: /^Cambiar clave/ }));
+    expect(screen.getByRole('heading', { level: 1, name: 'Cambiar clave' })).toBeTruthy();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Perfil' }));
+    expect(screen.queryByRole('heading', { level: 1, name: 'Cambiar clave' })).toBeNull();
   });
 });
