@@ -2,7 +2,6 @@
 
 import { useRouter } from 'next/navigation';
 import { useActionState, useEffect, useState } from 'react';
-import { MAX_REASON_LENGTH } from '@/domain/ledger';
 import { Alert } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
@@ -32,7 +31,6 @@ export function ReversalForm({ entryId }: { entryId: string }) {
             name="reason"
             value={reason}
             onChange={(event) => setReason(event.target.value)}
-            maxLength={MAX_REASON_LENGTH}
             aria-describedby="reason-help"
           />
           <span id="reason-help" className="text-[13px] text-muted-foreground">

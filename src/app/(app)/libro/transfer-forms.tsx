@@ -65,7 +65,6 @@ function CommonFields({
         <Input
           id={`${idPrefix}-concept`}
           name="concept"
-          maxLength={200}
           autoComplete="off"
           placeholder={placeholder}
           value={concept}

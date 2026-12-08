@@ -19,13 +19,18 @@ export type CatalogActions = { create: Action; rename: Action; change: Action };
 
 export function NewItemForm({ noun, action }: { noun: CatalogNoun; action: Action }) {
   const [state, submit, pending] = useActionState(action, INITIAL_FORM_STATE);
+  // Controlled, so a refused name stays to be corrected (React resets the form after each action).
+  const [name, setName] = useState('');
+  useEffect(() => {
+    if (state.done) setName('');
+  }, [state.done]);
 
   return (
     <Card asChild>
       <form action={submit} className="mt-6 flex flex-col gap-3 p-4">
         <div className="flex flex-col gap-1.5">
           <Label htmlFor="new-item-name">Nombre del {noun} nuevo</Label>
-          <Input id="new-item-name" name="name" required maxLength={60} autoComplete="off" />
+          <Input id="new-item-name" name="name" required autoComplete="off" value={name} onChange={(event) => setName(event.target.value)} />
         </div>
         <FormError error={state.error} />
         <Button type="submit" disabled={pending} className="self-start">
@@ -38,6 +43,7 @@ export function NewItemForm({ noun, action }: { noun: CatalogNoun; action: Actio
 
 function RenameForm({ item, action, onDone }: { item: CatalogItem; action: Action; onDone: () => void }) {
   const [state, submit, pending] = useActionState(action, INITIAL_FORM_STATE);
+  const [name, setName] = useState(item.name);
   useEffect(() => {
     if (state.done) onDone();
   }, [state.done, onDone]);
@@ -47,7 +53,7 @@ function RenameForm({ item, action, onDone }: { item: CatalogItem; action: Actio
       <input type="hidden" name="itemId" value={item.id} />
       <div className="flex flex-col gap-1.5">
         <Label htmlFor={`rename-${item.id}`}>Nuevo nombre</Label>
-        <Input id={`rename-${item.id}`} name="name" required maxLength={60} defaultValue={item.name} autoFocus />
+        <Input id={`rename-${item.id}`} name="name" required value={name} onChange={(event) => setName(event.target.value)} autoFocus />
       </div>
       <FormError error={state.error} />
       <div className="flex gap-2">
