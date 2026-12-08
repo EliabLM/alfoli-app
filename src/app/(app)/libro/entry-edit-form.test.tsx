@@ -1,0 +1,49 @@
+import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { EntryEditForm } from './[id]/editar/entry-edit-form';
+
+/** Spec 113, story 31: a pending anonymous tithe is given its member in the same form. */
+
+vi.mock('next/navigation', () => ({ useRouter: () => ({ push: vi.fn() }) }));
+vi.mock('./actions', () => ({ editEntryAction: vi.fn(), deleteEntryAction: vi.fn() }));
+vi.mock('../miembros/actions', () => ({}));
+
+afterEach(cleanup);
+
+const tithe = { date: '2026-12-15', concept: 'Diezmo anónimo', amount: '50.000', fundId: 'f1', channel: 'CASH', memberId: '', ministryId: '', lineItemId: '', relatedParty: false };
+const NOTICE = 'Corrigiendo un diezmo anónimo pendiente';
+
+const open = (initial: typeof tithe & { anonymous?: boolean }) =>
+  render(
+    <EntryEditForm
+      entryId="e1"
+      returnTo="/libro"
+      type="INCOME"
+      initial={initial}
+      funds={[{ id: 'f1', name: 'Diezmos', kind: 'TITHES' }]}
+      ministries={[]}
+      lineItems={[]}
+      members={[{ id: 'm1', name: 'Ana Prueba', type: 'PERSON', active: true }]}
+    />,
+  );
+
+describe('editing a pending anonymous tithe', () => {
+  it('starts marked, says what is being corrected and shows the search when unmarked', () => {
+    open({ ...tithe, anonymous: true });
+    const box = screen.getByRole<HTMLInputElement>('checkbox', { name: 'Anónimo' });
+    expect(box.checked).toBe(true);
+    expect(screen.getByText(NOTICE)).toBeTruthy();
+    expect(screen.queryByRole('combobox', { name: 'Miembro que diezma' })).toBeNull();
+
+    fireEvent.click(box);
+
+    expect(screen.getByRole('combobox', { name: 'Miembro que diezma' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Guardar cambios' })).toBeTruthy();
+  });
+
+  it('says nothing of it on a tithe with its member', () => {
+    open({ ...tithe, concept: 'Diezmo', memberId: 'm1' });
+
+    expect(screen.queryByText(NOTICE)).toBeNull();
+  });
+});

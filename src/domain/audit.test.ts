@@ -301,3 +301,12 @@ describe('a change of name (ALF-95)', () => {
     expect(summarizeChanges(changes, 'user.nameChanged')).toBe('Antes: Lucía Vargas · Después: Lucía Vargas Ríos');
   });
 });
+
+describe('the anonymous tithe in the log', () => {
+  it('says that the mark was taken away when a member is assigned', () => {
+    expect(describeChanges({ anonymous: true, memberId: null }, { anonymous: false, memberId: 'm-1' }, { 'm-1': 'Ana Prueba' })).toEqual([
+      { field: 'Diezmo anónimo', before: 'Sí', after: 'No' },
+      { field: 'Miembro', before: null, after: 'Ana Prueba' },
+    ]);
+  });
+});

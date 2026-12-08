@@ -147,6 +147,11 @@ export function EntryEditForm({
     <>
       <Card className="p-4 sm:p-5">
         <p className="mb-4 text-sm text-muted-foreground">{type === 'INCOME' ? 'Es un ingreso.' : 'Es un gasto.'}</p>
+        {initial.anonymous && (
+          <Alert variant="info" className="mb-4">
+            Corrigiendo un diezmo anónimo pendiente
+          </Alert>
+        )}
         <EntryForm
           type={type}
           initial={initial}

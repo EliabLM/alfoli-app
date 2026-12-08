@@ -51,6 +51,7 @@ export async function recordEnvelopeAction(_state: FormState, form: FormData): P
     recordEnvelope(getDb(), userId, {
       reconciliationId: text(form, 'reconciliationId'),
       memberId: text(form, 'memberId'),
+      anonymous: form.get('anonymous') === 'on',
       amount: text(form, 'amount'),
     }),
   );

@@ -191,6 +191,7 @@ const FIELDS: Record<string, Field> = {
   toFundId: named('Fondo de destino'),
   channel: mapped('Medio', CHANNEL),
   toChannel: mapped('Medio de destino', CHANNEL),
+  anonymous: { label: 'Diezmo anónimo', text: YES_NO },
   memberId: named('Miembro'),
   ministryId: named('Ministerio'),
   lineItemId: named('Rubro'),

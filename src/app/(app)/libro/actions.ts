@@ -34,6 +34,7 @@ export async function recordIncomeAction(_state: FormState, form: FormData): Pro
       fundId: text(form, 'fundId'),
       channel: text(form, 'channel'),
       memberId: text(form, 'memberId'),
+      anonymous: form.get('anonymous') === 'on',
     }),
   );
 }
@@ -89,6 +90,7 @@ export async function editEntryAction(_state: FormState, form: FormData): Promis
       fundId: text(form, 'fundId'),
       channel: text(form, 'channel'),
       memberId: text(form, 'memberId'),
+      anonymous: form.get('anonymous') === 'on',
       ministryId: text(form, 'ministryId'),
       lineItemId: text(form, 'lineItemId'),
       relatedParty: form.get('relatedParty') === 'on',

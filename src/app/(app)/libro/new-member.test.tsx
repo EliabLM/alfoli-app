@@ -34,6 +34,8 @@ function open() {
         <MemberPicker
           members={MEMBERS}
           member={chosen}
+          anonymous={false}
+          onAnonymous={vi.fn()}
           onPick={(next) => {
             setChosen(next);
             onPick(next);

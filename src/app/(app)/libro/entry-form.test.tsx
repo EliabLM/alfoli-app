@@ -88,3 +88,36 @@ describe('the date of a new entry (spec 113, stories 21 to 25)', () => {
     expect(screen.queryByText(HINT)).toBeNull();
   });
 });
+
+describe('the anonymous tithe in the form (spec 113, stories 27 and 28)', () => {
+  const concept = () => screen.getByLabelText<HTMLInputElement>('Concepto').value;
+  const box = () => screen.getByRole<HTMLInputElement>('checkbox', { name: 'Anónimo' });
+  const tithes = () => fireEvent.click(screen.getByRole('radio', { name: 'Diezmos' }));
+
+  it('writes «Diezmo anónimo» as the concept, and «Diezmo» again when unmarked', () => {
+    render(<Panel onDone={vi.fn()} />);
+    tithes();
+
+    fireEvent.click(box());
+    expect(concept()).toBe('Diezmo anónimo');
+    expect(document.activeElement).toBe(screen.getByLabelText('Monto'));
+
+    fireEvent.click(box());
+    expect(concept()).toBe('Diezmo');
+  });
+
+  it('is saved without a member, and the next tithe starts unmarked', async () => {
+    const onDone = vi.fn();
+    render(<Panel onDone={onDone} />);
+    tithes();
+    fireEvent.click(box());
+    fireEvent.change(screen.getByLabelText('Monto'), { target: { value: '1000' } });
+
+    fireEvent.click(screen.getByRole('button', { name: 'Guardar' }));
+
+    await waitFor(() => expect(onDone).toHaveBeenCalledTimes(1));
+    await waitFor(() => expect(box().checked).toBe(false));
+    expect(concept()).toBe('Diezmo');
+    expect(document.activeElement).toBe(screen.getByRole('combobox', { name: 'Miembro que diezma' }));
+  });
+});

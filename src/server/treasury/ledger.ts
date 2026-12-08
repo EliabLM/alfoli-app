@@ -45,6 +45,7 @@ const ENTRY_FIELDS = {
   toFundId: true,
   toChannel: true,
   memberId: true,
+  anonymous: true,
   ministryId: true,
   lineItemId: true,
   relatedParty: true,
@@ -70,6 +71,7 @@ type EntryRow = {
   toFundId: string | null;
   toChannel: Entry['channel'] | null;
   memberId: string | null;
+  anonymous: boolean;
   ministryId: string | null;
   lineItemId: string | null;
   relatedParty: boolean;
@@ -110,6 +112,7 @@ export function entrySnapshot({
   toFundId,
   toChannel,
   memberId,
+  anonymous,
   ministryId,
   lineItemId,
   relatedParty,
@@ -125,7 +128,8 @@ export function entrySnapshot({
     case 'CHANNEL_TRANSFER':
       return { ...base, channel, toChannel };
     case 'INCOME':
-      return { ...base, channel, memberId };
+      // The mark only where it is: the log of an identified tithe says nothing of it.
+      return { ...base, channel, memberId, ...(anonymous && { anonymous }) };
     case 'OPENING_BALANCE':
       return { ...base, channel };
     case 'REVERSAL':
@@ -157,6 +161,7 @@ async function insertEntry({ tx, churchId }: WriteContext, userId: string, plann
       toFundId: planned.toFundId,
       toChannel: planned.toChannel,
       memberId: planned.memberId,
+      anonymous: planned.anonymous,
       ministryId: planned.ministryId,
       lineItemId: planned.lineItemId,
       relatedParty: planned.relatedParty,
@@ -278,6 +283,7 @@ export function editEntry(db: Db, userId: string, entryId: string, input: Expens
         fundId: entry.fundId,
         channel: entry.channel,
         memberId: entry.memberId,
+        anonymous: entry.anonymous ?? false,
         ministryId: entry.ministryId,
         lineItemId: entry.lineItemId,
         relatedParty: entry.relatedParty,
@@ -291,7 +297,8 @@ export function editEntry(db: Db, userId: string, entryId: string, input: Expens
       entity: 'Entry',
       entityId: entryId,
       before: entrySnapshot(current),
-      after: entrySnapshot(entry),
+      // Taking the mark away is a change the log says.
+      after: { ...entrySnapshot(entry), ...(current.anonymous && !entry.anonymous && { anonymous: false }) },
     });
     return { ...toEntry(row), warnings };
   });

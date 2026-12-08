@@ -4,7 +4,15 @@ import Link from 'next/link';
 import { useActionState, useEffect, useId, useMemo, useRef, useState, type FormEvent, type KeyboardEvent, type ReactNode, type Ref } from 'react';
 import { X, Search, UserPlus } from 'lucide-react';
 import type { Fund } from '@/domain/funds';
-import { conceptForFund, formProblems, incomeKind, type ExpenseInput, type FormField } from '@/domain/ledger';
+import {
+  ANONYMOUS_TITHE,
+  conceptForFund,
+  formProblems,
+  incomeKind,
+  titheConcept,
+  type ExpenseInput,
+  type FormField,
+} from '@/domain/ledger';
 import { searchTitheMembers, type Member } from '@/domain/members';
 import { groupPesos } from '@/domain/money';
 import type { TitheTotals } from '@/domain/tithe-of-tithes';
@@ -30,6 +38,12 @@ type Option = { id: string; name: string };
 type Action = (state: FormState, form: FormData) => Promise<FormState>;
 
 const MAX_RESULTS = 4;
+const optionClassName = (marked: boolean, extra: string) =>
+  cn(
+    'flex min-h-11 w-full items-center border-t border-border px-3 py-2 text-left text-[15px]',
+    marked ? 'bg-accent shadow-[inset_3px_0_0_var(--primary)]' : 'hover:bg-muted',
+    extra,
+  );
 const asFund = (fund: FundOption): Fund => ({ ...fund, active: true, restricted: false });
 
 function FieldError({ id, message }: { id: string; message?: string }) {
@@ -98,17 +112,23 @@ export function AmountField({
  * stories 2 to 5): the arrows walk the matches, Enter chooses the marked one,
  * Escape closes the list, and when the chosen member is taken away the empty
  * search gets the cursor back. When nothing matches, the last option creates the
- * member without leaving (stories 9 to 15) and leaves it chosen.
+ * member without leaving (stories 9 to 15) and leaves it chosen. The tithe can
+ * also be anonymous (stories 27 and 28): with the box next to the label, or with
+ * the first option of the list, which is the marked one before typing.
  */
 export function MemberPicker({
   members,
   member,
   onPick,
+  anonymous,
+  onAnonymous,
   error,
 }: {
   members: Member[];
   member: Member | null;
   onPick: (member: Member | null) => void;
+  anonymous: boolean;
+  onAnonymous: (anonymous: boolean) => void;
   error?: string;
 }) {
   const id = useId();
@@ -121,23 +141,27 @@ export function MemberPicker({
   const shown = open ? found.slice(0, MAX_RESULTS) : [];
   const newName = normalizeName(query);
   const offersNew = open && newName !== '' && found.length === 0 && deactivated.length === 0;
-  const options = shown.length + (offersNew ? 1 : 0);
-  // Once something is typed the first match is marked; before, nobody is, so Enter alone chooses nobody.
-  const active = Math.min(moved ?? (query.trim() ? 0 : -1), options - 1);
+  // «Diezmo anónimo» is option 0; the matches and «Crear» follow.
+  const options = open ? 1 + shown.length + (offersNew ? 1 : 0) : 0;
+  // Once something is typed the first match is marked, never the anonymous one: with no match, nothing is.
+  const first = !query.trim() ? 0 : options > 1 ? 1 : -1;
+  const active = Math.min(moved ?? first, options - 1);
+  const createIndex = shown.length + 1;
   /** What the dialog of a new member starts with; null while it is closed. */
   const [creating, setCreating] = useState<string | null>(null);
   const [created, setCreated] = useState(0);
   const optionId = (index: number) => `${id}-option-${index}`;
 
   const search = useRef<HTMLInputElement>(null);
-  const chosen = useRef(member !== null);
+  const answered = member !== null || anonymous;
+  const chosen = useRef(answered);
   useEffect(() => {
-    if (chosen.current && !member) {
+    if (chosen.current && !answered) {
       search.current?.focus();
       setCreated(0);
     }
-    chosen.current = member !== null;
-  }, [member]);
+    chosen.current = answered;
+  }, [answered]);
 
   function type(text: string) {
     setQuery(text);
@@ -150,6 +174,11 @@ export function MemberPicker({
     onPick(candidate);
   }
 
+  function mark(next: boolean) {
+    type('');
+    onAnonymous(next);
+  }
+
   function onKeyDown(event: KeyboardEvent<HTMLInputElement>) {
     const { key } = event;
     if (!['ArrowDown', 'ArrowUp', 'Enter', 'Escape'].includes(key) || event.nativeEvent.isComposing) return;
@@ -159,24 +188,38 @@ export function MemberPicker({
       setOpen(false);
       setMoved(null);
     } else if (key === 'Enter') {
-      if (shown[active]) pick(shown[active]);
-      else if (offersNew && active === shown.length) setCreating(query);
+      if (active === 0) mark(true);
+      else if (shown[active - 1]) pick(shown[active - 1]);
+      else if (offersNew && active === createIndex) setCreating(query);
     } else if (!open) {
       setOpen(true);
     } else if (options > 0) {
       const step = key === 'ArrowDown' ? 1 : -1;
-      const from = active < 0 && step < 0 ? 0 : active;
+      const from = active < 0 && step < 0 ? 1 : active;
       setMoved((from + step + options) % options);
     }
   }
 
   return (
     <div className="space-y-1.5">
-      <label htmlFor={`${id}-member`} className="block text-sm font-medium">
-        Miembro que diezma
-      </label>
+      <div className="flex min-h-11 items-center justify-between gap-3">
+        <label htmlFor={`${id}-member`} className="block text-sm font-medium">
+          Miembro que diezma
+        </label>
+        <label className="flex min-h-11 cursor-pointer items-center gap-2 text-[15px] font-medium">
+          <input type="checkbox" checked={anonymous} onChange={(event) => mark(event.target.checked)} className="size-5 accent-primary" />
+          Anónimo
+        </label>
+      </div>
       <input type="hidden" name="memberId" value={member?.id ?? ''} />
-      {member ? (
+      {/* Apart from the box: React resets the form after each action, and the mark must survive a rejection. */}
+      {anonymous && <input type="hidden" name="anonymous" value="on" />}
+      {anonymous ? (
+        <div className="flex min-h-12 flex-wrap items-center gap-x-2.5 rounded-lg border border-dashed border-input bg-muted px-3 py-2 text-[15px]">
+          <b>{ANONYMOUS_TITHE}</b>
+          <span className="text-[13px] text-muted-foreground">Sin miembro. Cuenta en los diezmos y en el diezmo de diezmos.</span>
+        </div>
+      ) : member ? (
         <div className="flex h-12 items-center gap-2 rounded-lg border border-primary bg-accent pr-1.5 pl-3">
           <span className="min-w-0 flex-1 truncate text-base font-semibold text-primary">{member.name}</span>
           <button
@@ -219,20 +262,31 @@ export function MemberPicker({
             />
           </div>
           <div id={`${id}-matches`} role="listbox" aria-label="Coincidencias">
+            {open && (
+              <button
+                id={optionId(0)}
+                type="button"
+                role="option"
+                aria-selected={active === 0}
+                tabIndex={-1}
+                onClick={() => mark(true)}
+                className={optionClassName(active === 0, 'gap-1')}
+              >
+                <span className="font-semibold">{ANONYMOUS_TITHE}</span>
+                <span className="shrink-0 text-muted-foreground">· sin miembro</span>
+              </button>
+            )}
             {shown.map((candidate, index) => (
               <button
                 key={candidate.id}
-                id={optionId(index)}
+                id={optionId(index + 1)}
                 type="button"
                 role="option"
-                aria-selected={index === active}
+                aria-selected={index + 1 === active}
                 // The cursor stays in the search: the arrows are how the keyboard reaches an option.
                 tabIndex={-1}
                 onClick={() => pick(candidate)}
-                className={cn(
-                  'flex min-h-11 w-full items-center gap-1 border-t border-border px-3 py-2 text-left text-[15px]',
-                  index === active ? 'bg-accent shadow-[inset_3px_0_0_var(--primary)]' : 'hover:bg-muted',
-                )}
+                className={optionClassName(index + 1 === active, 'gap-1')}
               >
                 <span className="min-w-0 break-words">{candidate.name}</span>
                 <span className="shrink-0 text-muted-foreground">· {candidate.type === 'FAMILY' ? 'familia' : 'persona'}</span>
@@ -240,16 +294,13 @@ export function MemberPicker({
             ))}
             {offersNew && (
               <button
-                id={optionId(shown.length)}
+                id={optionId(createIndex)}
                 type="button"
                 role="option"
-                aria-selected={active === shown.length}
+                aria-selected={active === createIndex}
                 tabIndex={-1}
                 onClick={() => setCreating(query)}
-                className={cn(
-                  'flex min-h-11 w-full items-center gap-2 border-t border-border px-3 py-2 text-left text-[15px] font-semibold',
-                  active === shown.length ? 'bg-accent shadow-[inset_3px_0_0_var(--primary)]' : 'hover:bg-muted',
-                )}
+                className={optionClassName(active === createIndex, 'gap-2 font-semibold')}
               >
                 <UserPlus aria-hidden="true" className="size-[18px] shrink-0 text-primary" />
                 <span className="min-w-0 break-words">Crear «{newName}»</span>
@@ -352,6 +403,7 @@ export function EntryForm({
   const [channel, setChannel] = useState(initial.channel);
   const ownMember = members.find((candidate) => candidate.id === initial.memberId) ?? null;
   const [member, setMember] = useState<Member | null>(ownMember);
+  const [anonymous, setAnonymous] = useState(initial.anonymous ?? false);
   const [ministryId, setMinistryId] = useState(initial.ministryId);
   const [lineItemId, setLineItemId] = useState(initial.lineItemId);
   const [relatedParty, setRelatedParty] = useState(initial.relatedParty);
@@ -363,7 +415,7 @@ export function EntryForm({
   const fund = allFunds.find((candidate) => candidate.id === fundId) ?? null;
   const isIncome = type === 'INCOME';
   const kind = isIncome && fund ? incomeKind(fund) : 'OTHER';
-  const values: ExpenseInput = { date, concept, amount, fundId, channel, memberId: member?.id ?? '', ministryId, lineItemId, relatedParty };
+  const values: ExpenseInput = { date, concept, amount, fundId, channel, memberId: member?.id ?? '', anonymous, ministryId, lineItemId, relatedParty };
   const problems: Partial<Record<FormField, string>> = tried ? formProblems(type, values, allFunds) : {};
   const hasProblems = Object.keys(problems).length > 0;
   const errorId = (field: FormField) => `${id}-${field}-error`;
@@ -377,12 +429,21 @@ export function EntryForm({
     if (next) amountInput.current?.focus();
   }
 
+  function markAnonymous(next: boolean) {
+    setAnonymous(next);
+    setConcept(titheConcept(concept, next));
+    if (!next) return;
+    setMember(null);
+    amountInput.current?.focus();
+  }
+
   function pickFund(next: string) {
     const nextFund = allFunds.find((candidate) => candidate.id === next);
     if (isIncome && nextFund) setConcept(conceptForFund(concept, fund, nextFund));
     setFundId(next);
-    // Going back to the fund it had brings its member back.
+    // Going back to the fund it had brings its member, or its mark, back.
     setMember(next === initial.fundId ? ownMember : null);
+    setAnonymous(next === initial.fundId && (initial.anonymous ?? false));
   }
 
   function switchType(next: EntryKind) {
@@ -391,6 +452,7 @@ export function EntryForm({
     setConcept('');
     setFundId('');
     setMember(null);
+    setAnonymous(false);
     setMinistryId('');
     setLineItemId('');
     setRelatedParty(false);
@@ -408,6 +470,7 @@ export function EntryForm({
     const another = layout === 'sheet' && kind === 'TITHE' && fund !== null;
     if (another) {
       setMember(null);
+      setAnonymous(false);
       setAmount('');
       setConcept(conceptForFund('', null, fund));
       setTried(false);
@@ -478,7 +541,16 @@ export function EntryForm({
 
         {kind === 'TITHE' && titheTotals && <TitheTotalsCard totals={titheTotals} />}
 
-        {kind === 'TITHE' && <MemberPicker members={members} member={member} onPick={pickMember} error={problems.member} />}
+        {kind === 'TITHE' && (
+          <MemberPicker
+            members={members}
+            member={member}
+            onPick={pickMember}
+            anonymous={anonymous}
+            onAnonymous={markAnonymous}
+            error={problems.member}
+          />
+        )}
 
         {!isIncome && (
           <div className="grid gap-[18px] sm:grid-cols-2 sm:gap-3">

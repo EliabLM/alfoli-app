@@ -4,6 +4,7 @@ import Link from 'next/link';
 import { useActionState, useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import { Pencil } from 'lucide-react';
 import type { CountLine, CountSheet } from '@/domain/count';
+import { ANONYMOUS_TITHE } from '@/domain/ledger';
 import type { Member } from '@/domain/members';
 import { formatPesos } from '@/domain/money';
 import type { TitheTotals } from '@/domain/tithe-of-tithes';
@@ -11,6 +12,7 @@ import { dayLabel } from '@/domain/time';
 import { Alert } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import { SavedToast } from '@/components/ui/toast';
+import { cn } from '@/lib/utils';
 import { INITIAL_FORM_STATE } from '../form-state';
 import { AmountField, MemberPicker } from '../libro/entry-form';
 import { RecordExpenseButton } from '../libro/record-entry';
@@ -47,6 +49,9 @@ function Total({ label, amount, testId }: { label: string; amount: bigint; testI
   );
 }
 
+/** Who an entry of the count is from, or its concept. */
+const lineName = (line: CountLine) => line.memberName ?? (line.anonymous ? ANONYMOUS_TITHE : line.concept);
+
 /** The entries of a block; with `editLabel`, each one can be corrected and comes back here. */
 function Lines({ lines, editLabel }: { lines: CountLine[]; editLabel?: (line: CountLine) => string }) {
   if (lines.length === 0) return null;
@@ -55,7 +60,7 @@ function Lines({ lines, editLabel }: { lines: CountLine[]; editLabel?: (line: Co
       {lines.map((line) => (
         <li key={line.id} className="flex min-h-11 items-center gap-3 py-1.5">
           <span className="min-w-0 flex-1">
-            <span className="block text-[15px] break-words">{line.memberName ?? line.concept}</span>
+            <span className={cn('block text-[15px] break-words', line.anonymous && 'italic')}>{lineName(line)}</span>
             <span className="block text-[13px] text-muted-foreground">{dayLabel(line.date)}</span>
           </span>
           <span className="font-bold whitespace-nowrap tabular-nums">{formatPesos(line.amount)}</span>
@@ -81,6 +86,7 @@ function Key({ children }: { children: ReactNode }) {
 function EnvelopeForm({ reconciliationId, members, onSaved }: { reconciliationId: string; members: Member[]; onSaved: () => void }) {
   const [state, action, pending] = useActionState(recordEnvelopeAction, INITIAL_FORM_STATE);
   const [member, setMember] = useState<Member | null>(null);
+  const [anonymous, setAnonymous] = useState(false);
   const [amount, setAmount] = useState('');
   const [saved, setSaved] = useState(false);
   const amountInput = useRef<HTMLInputElement>(null);
@@ -91,10 +97,18 @@ function EnvelopeForm({ reconciliationId, members, onSaved }: { reconciliationId
     if (next) amountInput.current?.focus();
   }
 
+  function markAnonymous(next: boolean) {
+    setAnonymous(next);
+    if (!next) return;
+    setMember(null);
+    amountInput.current?.focus();
+  }
+
   useEffect(() => {
     if (!state.done) return;
-    // Without a member the search comes back, and takes the cursor.
+    // Without a member or the mark the search comes back, and takes the cursor.
     setMember(null);
+    setAnonymous(false);
     setAmount('');
     setSaved(true);
     onSaved();
@@ -105,14 +119,14 @@ function EnvelopeForm({ reconciliationId, members, onSaved }: { reconciliationId
   return (
     <form action={action} noValidate aria-label="Sobre de diezmo" className="space-y-3">
       <input type="hidden" name="reconciliationId" value={reconciliationId} />
-      <MemberPicker members={members} member={member} onPick={pickMember} />
+      <MemberPicker members={members} member={member} onPick={pickMember} anonymous={anonymous} onAnonymous={markAnonymous} />
       <AmountField value={amount} onChange={setAmount} inputRef={amountInput} />
       <p className="hidden flex-wrap items-center gap-x-2.5 gap-y-1.5 text-[13px] text-muted-foreground md:flex">
         <span className="flex gap-1">
           <Key>↑</Key>
           <Key>↓</Key>
         </span>
-        elegir <Key>Enter</Key> pasar al monto <Key>Enter</Key> en el monto guarda y vuelve al buscador
+        elegir (la primera opción es Diezmo anónimo) <Key>Enter</Key> pasar al monto <Key>Enter</Key> en el monto guarda y vuelve al buscador
       </p>
       {state.error && (
         <Alert variant="destructive" role="alert">
@@ -181,11 +195,13 @@ export function CountSection({
       {/* On a phone the totals stay at the top while going down the envelopes, and leave with them. */}
       <div className="space-y-4 max-md:[&_[role=combobox]]:scroll-mt-48">
         <TitheTotalsCard totals={titheTotals} className="sticky top-0 z-10 shadow-[var(--shadow)] md:static md:shadow-none" />
-        <Block title="Sobres" hint="Los diezmos en efectivo, uno por uno con su miembro.">
+        <Block title="Sobres" hint="Los diezmos en efectivo, uno por uno, con su miembro o anónimos.">
           {canWrite && <EnvelopeForm reconciliationId={reconciliationId} members={members} onSaved={onSaved} />}
           <Lines
             lines={envelopes.lines}
-            editLabel={canWrite ? (line) => `Corregir el sobre de ${line.memberName ?? line.concept}` : undefined}
+            editLabel={
+              canWrite ? (line) => (line.anonymous ? 'Corregir el sobre anónimo' : `Corregir el sobre de ${lineName(line)}`) : undefined
+            }
           />
           <Total label={envelopes.lines.length === 1 ? '1 sobre' : `${envelopes.lines.length} sobres`} amount={envelopes.total} testId="envelopes-total" />
         </Block>

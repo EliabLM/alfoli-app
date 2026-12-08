@@ -51,6 +51,7 @@ Antes de trabajar, lee `GLOSSARY.md`, los ADR de `docs/adr/` y `docs/agents/` (i
 | Efectivo | `CASH` (valor de `Channel`) |
 | Transferencia | `TRANSFER` (valor de `Channel`) |
 | Diezmo | `Tithe` |
+| Diezmo anónimo | `anonymous` (marca del movimiento) |
 | Ofrenda | `Offering` |
 | Diezmo de diezmos | `TitheOfTithes` |
 | Fondo de diezmos | `TITHES` (tipo de `Fund`) |

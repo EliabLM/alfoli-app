@@ -4,6 +4,7 @@ import type { CatalogItem } from './catalog';
 import {
   conceptForFund,
   entryInput,
+  entryTitle,
   formProblems,
   incomeKind,
   ledger,
@@ -13,6 +14,8 @@ import {
   planExpense,
   planFundTransfer,
   planIncome,
+  planReversal,
+  titheConcept,
   type Entry,
 } from './ledger';
 import type { Member } from './members';
@@ -230,6 +233,7 @@ describe('ledger', () => {
         reversible: false,
         memberId: null,
         memberName: null,
+        anonymous: false,
       },
       {
         id: late.id,
@@ -257,6 +261,7 @@ describe('ledger', () => {
         reversible: false,
         memberId: null,
         memberName: null,
+        anonymous: false,
       },
       {
         id: first.id,
@@ -284,6 +289,7 @@ describe('ledger', () => {
         reversible: false,
         memberId: null,
         memberName: null,
+        anonymous: false,
       },
     ]);
   });
@@ -514,8 +520,8 @@ describe('the rule of tithe and offering (story 23 and 24)', () => {
     });
   });
 
-  it('rejects a tithe without a member, and says where to record it if nobody knows who gave it', () => {
-    const message = 'El diezmo lleva el miembro que lo dio. Si no se sabe quién fue, regístrelo en Ofrendas.';
+  it('rejects a tithe with neither a member nor the anonymous mark', () => {
+    const message = 'Elija el miembro o marque Anónimo.';
     expect(planIncome(funds, { ...tithe, memberId: '' }, members)).toEqual({ ok: false, errors: [message] });
     expect(planIncome(funds, { ...tithe, memberId: undefined }, members)).toEqual({ ok: false, errors: [message] });
   });
@@ -899,7 +905,7 @@ describe('formProblems: what the form marks in red before saving (ALF-29)', () =
 
   it('asks a tithe for its member and not for the concept, which fills itself in', () => {
     expect(formProblems('INCOME', { ...blank, amount: '350.000', fundId: 'f-di' }, funds)).toEqual({
-      member: 'El diezmo lleva el miembro que lo dio. Si no se sabe quién fue, regístrelo en Ofrendas.',
+      member: 'Elija el miembro o marque Anónimo.',
     });
     expect(formProblems('INCOME', { ...blank, amount: '350.000', fundId: 'f-di', memberId: 'm-1' }, funds)).toEqual({});
   });
@@ -924,5 +930,91 @@ describe('formProblems: what the form marks in red before saving (ALF-29)', () =
 
   it('says how much is too much', () => {
     expect(formProblems('INCOME', { ...blank, amount: '9.999.999.999.999', fundId: 'f-of' }, funds).amount).toMatch(/^El monto no puede pasar de/);
+  });
+});
+
+describe('the anonymous tithe (spec 113, stories 27 to 33)', () => {
+  const anonymous = { ...valid, fundId: 'f-di', concept: '', memberId: '', anonymous: true };
+  const saved = (extra: Partial<Entry> = {}): Entry => ({
+    id: 'a-1', type: 'INCOME', date: '2026-12-06', concept: 'Diezmo anónimo', amount: 15_000_000n, fundId: 'f-di',
+    channel: 'CASH', toFundId: null, toChannel: null, memberId: null, anonymous: true, ministryId: null,
+    lineItemId: null, relatedParty: false, recordedAt: new Date('2026-12-06T15:00:00Z'), ...extra,
+  });
+  const catalogs = { funds, members, ministries: [], lineItems: [] };
+
+  it('is an income of the tithes fund without a member, in cash or by transfer', () => {
+    for (const channel of ['CASH', 'TRANSFER']) {
+      expect(planIncome(funds, { ...anonymous, channel }, members)).toMatchObject({
+        ok: true,
+        entry: { concept: 'Diezmo anónimo', fundId: 'f-di', channel, memberId: null, anonymous: true },
+      });
+    }
+  });
+
+  it('does not carry a member: marked and with one, it is refused', () => {
+    expect(planIncome(funds, { ...anonymous, memberId: 'm-1' }, members)).toEqual({
+      ok: false,
+      errors: ['Un diezmo anónimo no lleva miembro.'],
+    });
+  });
+
+  it('is only a tithe: no other fund takes the mark', () => {
+    for (const fundId of ['f-of', 'f-pt']) {
+      expect(planIncome(funds, { ...anonymous, fundId, concept: 'Sobre' }, members)).toEqual({
+        ok: false,
+        errors: ['Solo un diezmo puede ser anónimo.'],
+      });
+    }
+  });
+
+  it('writes its concept itself, and keeps one the treasurer typed', () => {
+    expect(titheConcept('', true)).toBe('Diezmo anónimo');
+    expect(titheConcept('Diezmo', true)).toBe('Diezmo anónimo');
+    expect(titheConcept('Diezmo anónimo', false)).toBe('Diezmo');
+    expect(titheConcept('Sobre azul', true)).toBe('Sobre azul');
+    expect(conceptForFund('Diezmo anónimo', tithes, offerings)).toBe('Ofrenda');
+    expect(planIncome(funds, { ...anonymous, concept: 'Diezmo' }, members)).toMatchObject({
+      entry: { concept: 'Diezmo anónimo' },
+    });
+  });
+
+  it('is told apart from one that is only missing its member on the form', () => {
+    const blank = { date: '2026-12-06', concept: '', amount: '1.000', fundId: 'f-di', channel: 'CASH', memberId: '', ministryId: '', lineItemId: '', relatedParty: false };
+    expect(formProblems('INCOME', { ...blank, anonymous: true }, funds)).toEqual({});
+  });
+
+  it('takes a member while pending, and loses the mark and the concept the app wrote', () => {
+    expect(entryInput(saved())).toMatchObject({ anonymous: true, memberId: '' });
+
+    const planned = planEdit(catalogs, saved(), { ...entryInput(saved()), anonymous: false, memberId: 'm-1' });
+
+    expect(planned).toMatchObject({ ok: true, entry: { memberId: 'm-1', concept: 'Diezmo' } });
+    expect(planned.ok && planned.entry.anonymous).toBeFalsy();
+  });
+
+  it('once reconciled it is only reversed, and the reversal keeps the mark', () => {
+    const original = saved({ reconciliationId: 'r-1' });
+
+    expect(planEdit(catalogs, original, entryInput(original))).toMatchObject({ ok: false });
+    expect(planReversal([original], original, { reason: 'Repetido', date: '2026-12-12' })).toMatchObject({
+      ok: true,
+      entry: { memberId: null, anonymous: true, concept: 'Anulación: Diezmo anónimo' },
+    });
+  });
+
+  it('reads as «Diezmo anónimo» in the book, even with a concept of its own and when reversed', () => {
+    const rows = ledger(funds, [
+      saved(),
+      saved({ id: 'a-2', concept: 'Sobre azul' }),
+      saved({ id: 'a-3', type: 'REVERSAL', concept: 'Anulación: Diezmo anónimo', reversesId: 'a-1', reversedType: 'INCOME' }),
+    ]).rows;
+
+    expect(rows.map((row) => row.anonymous)).toEqual([true, true, true]);
+    expect(rows.map(entryTitle)).toEqual(['Diezmo anónimo', 'Sobre azul · Diezmo anónimo', 'Anulación: Diezmo anónimo']);
+  });
+
+  it('leaves the title of the rest as it was', () => {
+    expect(entryTitle({ concept: 'Diezmo', memberName: 'Rincón Ortega', anonymous: false })).toBe('Diezmo · Rincón Ortega');
+    expect(entryTitle({ concept: 'Ofrenda', memberName: null, anonymous: false })).toBe('Ofrenda');
   });
 });

@@ -45,6 +45,8 @@ export type Entry = {
   toChannel: Channel | null;
   /** The member who gave it: only a tithe has one. */
   memberId: string | null;
+  /** A tithe whose giver is not identified: it carries no member (spec 113, stories 27 to 33). */
+  anonymous?: boolean;
   /** Only an expense has a ministry (the one that spends). */
   ministryId: string | null;
   /** The optional line item (rubro) of an expense. */
@@ -78,12 +80,14 @@ export type IncomeInput = {
   channel: string;
   /** Empty or missing when nobody is identified. */
   memberId?: string;
+  /** The «Anónimo» box: a tithe without a member. */
+  anonymous?: boolean;
 };
 
 /**
- * The rule of tithe and offering (spec #1, stories 23 and 24): a tithe is an
- * income of the fund of tithes, and it carries the member who gave it; an
- * offering is an income of the fund of offerings, and it carries nobody, even
+ * The rule of tithe and offering (spec #1, stories 23 and 24; spec 113,
+ * stories 27 to 33): a tithe is an income of the fund of tithes, and it carries
+ * the member who gave it unless it is marked as anonymous; an offering is an income of the fund of offerings, and it carries nobody, even
  * if it came in an envelope. Told by the kind of the fund, never by its name.
  */
 export type IncomeKind = 'TITHE' | 'OFFERING' | 'OTHER';
@@ -102,6 +106,15 @@ export function isCashOffering(funds: readonly Fund[], entry: Pick<Entry, 'type'
 
 const DEFAULT_CONCEPT: Record<IncomeKind, string> = { TITHE: 'Diezmo', OFFERING: 'Ofrenda', OTHER: '' };
 
+export const ANONYMOUS_TITHE = 'Diezmo anónimo';
+
+/** The concept of a tithe, with or without the mark: the one the app wrote follows it; one typed by hand is kept. */
+export function titheConcept(concept: string, anonymous: boolean): string {
+  const written = concept.trim();
+  if (written && written !== DEFAULT_CONCEPT.TITHE && written !== ANONYMOUS_TITHE) return concept;
+  return anonymous ? ANONYMOUS_TITHE : DEFAULT_CONCEPT.TITHE;
+}
+
 /**
  * The concept after the treasurer picks a fund in the income form: an empty
  * concept, or one the form wrote itself, becomes «Diezmo» or «Ofrenda» (or
@@ -110,7 +123,8 @@ const DEFAULT_CONCEPT: Record<IncomeKind, string> = { TITHE: 'Diezmo', OFFERING:
 export function conceptForFund(concept: string, previous: Fund | null, next: Fund): string {
   const written = concept.trim();
   const auto = previous ? DEFAULT_CONCEPT[incomeKind(previous)] : '';
-  if (written && written !== auto) return concept;
+  const wasAnonymous = written === ANONYMOUS_TITHE && previous !== null && incomeKind(previous) === 'TITHE';
+  if (written && written !== auto && !wasAnonymous) return concept;
   return DEFAULT_CONCEPT[incomeKind(next)];
 }
 
@@ -185,22 +199,31 @@ function checkMovement(funds: readonly Fund[], input: IncomeInput, defaultConcep
   return { errors, common: { ...basics, fundId: fund.id, channel: input.channel } };
 }
 
+const NO_GIVER_ERROR = 'Elija el miembro o marque Anónimo.';
+
 /** Checks an income before it is saved; every problem is reported at once. */
 export function planIncome(
   funds: readonly Fund[],
   input: IncomeInput,
   members: readonly Member[] = [],
 ): { ok: true; entry: NewEntry } | Rejection {
-  const { errors, common } = checkMovement(funds, input, (fund) => DEFAULT_CONCEPT[incomeKind(fund)]);
+  const anonymous = input.anonymous === true;
+  const isTithe = funds.some((candidate) => candidate.id === input.fundId && incomeKind(candidate) === 'TITHE');
+  const concept = isTithe ? titheConcept(input.concept, anonymous) : input.concept;
+  const { errors, common } = checkMovement(funds, { ...input, concept }, (fund) => DEFAULT_CONCEPT[incomeKind(fund)]);
 
   // Only the income carries a member; an expense of the fund of tithes asks for none.
   const fund = funds.find((candidate) => candidate.id === input.fundId);
   const kind = fund ? incomeKind(fund) : 'OTHER';
   const memberId = input.memberId?.trim() || null;
   if (fund) {
-    if (kind === 'TITHE') {
-      if (!memberId) {
-        errors.push('El diezmo lleva el miembro que lo dio. Si no se sabe quién fue, regístrelo en Ofrendas.');
+    if (anonymous && kind !== 'TITHE') {
+      errors.push('Solo un diezmo puede ser anónimo.');
+    } else if (kind === 'TITHE') {
+      if (anonymous) {
+        if (memberId) errors.push('Un diezmo anónimo no lleva miembro.');
+      } else if (!memberId) {
+        errors.push(NO_GIVER_ERROR);
       } else {
         // The members come from the church of the user too.
         const member = members.find((candidate) => candidate.id === memberId);
@@ -217,7 +240,20 @@ export function planIncome(
   }
 
   if (errors.length > 0 || !common) return { ok: false, errors };
-  return { ok: true, entry: { type: 'INCOME', ...common, toFundId: null, toChannel: null, memberId, ministryId: null, lineItemId: null, relatedParty: false } };
+  return {
+    ok: true,
+    entry: {
+      type: 'INCOME',
+      ...common,
+      toFundId: null,
+      toChannel: null,
+      memberId,
+      ...(anonymous && { anonymous }),
+      ministryId: null,
+      lineItemId: null,
+      relatedParty: false,
+    },
+  };
 }
 
 /** Error for a catalog choice, or null if it can be used (an empty `id` is the caller's business). */
@@ -358,6 +394,7 @@ export function entryInput(entry: Entry): ExpenseInput {
     fundId: entry.fundId,
     channel: entry.channel,
     memberId: entry.memberId ?? '',
+    ...(entry.anonymous && { anonymous: true }),
     ministryId: entry.ministryId ?? '',
     lineItemId: entry.lineItemId ?? '',
     relatedParty: entry.relatedParty,
@@ -446,6 +483,7 @@ export function planReversal(
       toFundId,
       toChannel,
       memberId,
+      ...(original.anonymous && { anonymous: true }),
       ministryId,
       lineItemId,
       relatedParty,
@@ -454,6 +492,12 @@ export function planReversal(
       reversalReason: reason,
     },
   };
+}
+
+/** How the book and the minutes call a row: the concept, with who gave a tithe or that nobody is identified. */
+export function entryTitle({ concept, memberName, anonymous }: Pick<LedgerRow, 'concept' | 'memberName' | 'anonymous'>): string {
+  if (memberName) return `${concept} · ${memberName}`;
+  return anonymous && !concept.includes(ANONYMOUS_TITHE) ? `${concept} · ${ANONYMOUS_TITHE}` : concept;
 }
 
 /** One line of the ledger, as the paper book: Fecha | Concepto | Ingreso | Gasto | Saldo. */
@@ -485,6 +529,8 @@ export type LedgerRow = {
   /** The member of a tithe. The name is read from the catalog, so it is never copied into the entry. */
   memberId: string | null;
   memberName: string | null;
+  /** A tithe whose giver is not identified, or the reversal of one. */
+  anonymous: boolean;
   /** The balance of the whole book after this line. */
   balance: Cents;
   /** Taken by a closed reconciliation: it is not edited or deleted any more. */
@@ -642,6 +688,7 @@ export function ledger(
       net: amount,
       memberId: entry.memberId,
       memberName: (entry.memberId && memberName.get(entry.memberId)) || null,
+      anonymous: entry.anonymous === true,
       balance: total,
       reconciled,
       reversal: isReversal ? { reason: entry.reversalReason ?? '' } : null,
@@ -689,9 +736,7 @@ export function formProblems(
   const fund = funds.find((candidate) => candidate.id === input.fundId);
   if (!fund) problems.fund = 'Elija el fondo.';
   const kind = type === 'INCOME' && fund ? incomeKind(fund) : 'OTHER';
-  if (kind === 'TITHE' && !input.memberId?.trim()) {
-    problems.member = 'El diezmo lleva el miembro que lo dio. Si no se sabe quién fue, regístrelo en Ofrendas.';
-  }
+  if (kind === 'TITHE' && !input.anonymous && !input.memberId?.trim()) problems.member = NO_GIVER_ERROR;
   if (type === 'EXPENSE' && !input.ministryId) problems.ministry = 'Elija el ministerio que gasta.';
   if (!isChannel(input.channel)) problems.channel = NO_CHANNEL_ERROR;
   if (!input.concept.trim() && kind === 'OTHER') problems.concept = 'Escriba el concepto.';
