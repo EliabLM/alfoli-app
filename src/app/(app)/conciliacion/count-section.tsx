@@ -4,6 +4,7 @@ import Link from 'next/link';
 import { useActionState, useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import { Pencil } from 'lucide-react';
 import type { CountedCash, CountLine, CountSheet } from '@/domain/count';
+import type { FortnightSummary } from '@/domain/fortnight-summary';
 import { ANONYMOUS_TITHE } from '@/domain/ledger';
 import type { Member } from '@/domain/members';
 import { formatPesos } from '@/domain/money';
@@ -20,19 +21,22 @@ import { TitheTotalsCard } from '../libro/tithe-totals';
 import { NotLoaded } from '../load-state';
 import type { Reloading } from '../use-reloadable';
 import { recordEnvelopeAction } from './actions';
+import { CountTabs, useCountTabs } from './count-tabs';
 import { CountedCashBlock, CountedCashLine } from './counted-cash';
+import { FortnightSummaryLines } from './fortnight-summary';
 import { LooseCash } from './loose-cash';
 import { TitheKeysHelp } from './tithe-keys-help';
 import { Transfers } from './transfers';
 
-// The count (Conteo) of the meeting: envelopes, cash offerings, transfers and
-// distribution, in one column on a phone. On a wide screen the counted cash
-// stays at the side, as the Design (spec 128).
+// The count (Conteo) of the meeting, as the Design (spec 128): envelopes, cash
+// offerings, transfers, counted cash and summary, one tab each on a phone, and
+// the distribution below. On a wide screen the counted cash and the summary
+// stay at the side.
 
-export function Block({ title, hint, children, anchor }: { title: string; hint: string; children: ReactNode; anchor?: string }) {
+export function Block({ title, hint, children, className }: { title: string; hint: string; children: ReactNode; className?: string }) {
   const id = useId();
   return (
-    <section id={anchor} aria-labelledby={id} className="space-y-3 border-t border-border pt-4 max-md:scroll-mt-14">
+    <section aria-labelledby={id} className={cn('space-y-3 border-t border-border pt-4', className)}>
       <div>
         <h3 id={id} className="text-base font-semibold">
           {title}
@@ -156,6 +160,9 @@ function EnvelopeForm({
   );
 }
 
+/** On a phone a part starts right under the bar of the tabs, which already draws the line. */
+const TAB_BLOCK = 'max-md:border-t-0 max-md:pt-0';
+
 /** What the meeting counts. A pastor sees the same figures, without the forms. */
 export function CountSection({
   reconciliationId,
@@ -163,6 +170,7 @@ export function CountSection({
   count,
   titheTotals,
   countedCash,
+  summary,
   members,
   canWrite,
   reloading,
@@ -174,6 +182,7 @@ export function CountSection({
   count: CountSheet;
   titheTotals: TitheTotals;
   countedCash: CountedCash;
+  summary: FortnightSummary;
   members: Member[];
   canWrite: boolean;
   /** Whether the figures could be loaded again after the last save. */
@@ -183,64 +192,80 @@ export function CountSection({
   const { envelopes, looseCash, transfers, expenses } = count;
   const { status } = reloading;
   const current = status === 'ready';
-  const countedCashId = useId();
+  const tabs = useCountTabs();
   return (
-    // The line of the counted cash is fixed at the top of a phone: the search the cursor goes back to stays below it.
-    <div className="space-y-5 max-md:[&_[role=combobox]]:scroll-mt-16">
+    // The tabs are fixed at the top of a phone: the field the cursor goes back to stays below them.
+    <div ref={tabs.start} className="space-y-5 max-md:[&_input]:scroll-mt-32">
       {!canWrite && <Alert variant="info">Usted ve el conteo en modo de solo lectura.</Alert>}
-      {current && <CountedCashLine countedCash={countedCash} targetId={countedCashId} />}
+      <CountTabs tabs={tabs}>
+        {current && <CountedCashLine countedCash={countedCash} onClick={() => tabs.select('counted')} />}
+      </CountTabs>
       <div className="space-y-5 xl:grid xl:grid-cols-[minmax(0,1fr)_22rem] xl:items-start xl:gap-x-6 xl:gap-y-5 xl:space-y-0">
         <div className="min-w-0 space-y-5">
-          <div className="space-y-4">
-            <TitheTotalsCard totals={titheTotals} status={status} />
-            <Block title="Sobres" hint="Los diezmos en efectivo, uno por uno, con su miembro o anónimos.">
-              {canWrite && (
-                <EnvelopeForm reconciliationId={reconciliationId} members={members} hidden={status !== 'ready'} onSaved={onSaved} />
-              )}
-              <NotLoaded reloading={reloading} what="los sobres" />
-              {status === 'ready' && (
-                <>
-                  <Lines
-                    lines={envelopes.lines}
-                    editLabel={
-                      canWrite ? (line) => (line.anonymous ? 'Corregir el sobre anónimo' : `Corregir el sobre de ${lineName(line)}`) : undefined
-                    }
-                  />
-                  <Total label={envelopes.lines.length === 1 ? '1 sobre' : `${envelopes.lines.length} sobres`} amount={envelopes.total} testId="envelopes-total" />
-                </>
+          <div {...tabs.panel('envelopes')}>
+            <div className="space-y-4">
+              <TitheTotalsCard totals={titheTotals} status={status} />
+              <Block title="Sobres" hint="Los diezmos en efectivo, uno por uno, con su miembro o anónimos.">
+                {canWrite && (
+                  <EnvelopeForm reconciliationId={reconciliationId} members={members} hidden={status !== 'ready'} onSaved={onSaved} />
+                )}
+                <NotLoaded reloading={reloading} what="los sobres" />
+                {status === 'ready' && (
+                  <>
+                    <Lines
+                      lines={envelopes.lines}
+                      editLabel={
+                        canWrite ? (line) => (line.anonymous ? 'Corregir el sobre anónimo' : `Corregir el sobre de ${lineName(line)}`) : undefined
+                      }
+                    />
+                    <Total label={envelopes.lines.length === 1 ? '1 sobre' : `${envelopes.lines.length} sobres`} amount={envelopes.total} testId="envelopes-total" />
+                  </>
+                )}
+              </Block>
+            </div>
+          </div>
+
+          <div {...tabs.panel('offerings')}>
+            <Block title="Ofrendas en efectivo" hint="La ofrenda sin sobre. Puede anotarla en varias partes; todas van al fondo de ofrendas." className={TAB_BLOCK}>
+              <LooseCash reconciliationId={reconciliationId} lines={looseCash.lines} canWrite={canWrite} reloading={reloading} onSaved={onSaved} />
+              {current && (
+                <Total label={looseCash.lines.length === 1 ? '1 ofrenda' : `${looseCash.lines.length} ofrendas`} amount={looseCash.total} testId="loose-cash-total" />
               )}
             </Block>
           </div>
 
-          <Block title="Ofrendas en efectivo" hint="La ofrenda sin sobre. Puede anotarla en varias partes; todas van al fondo de ofrendas.">
-            <LooseCash reconciliationId={reconciliationId} lines={looseCash.lines} canWrite={canWrite} reloading={reloading} onSaved={onSaved} />
-            {current && (
-              <Total label={looseCash.lines.length === 1 ? '1 ofrenda' : `${looseCash.lines.length} ofrendas`} amount={looseCash.total} testId="loose-cash-total" />
-            )}
-          </Block>
-
-          <Block title="Transferencias" hint={`Lo que llegó al Nequi. Las que registre aquí van al libro como transferencia, con fecha ${dayLabel(fortnight)}.`}>
-            <Transfers
-              reconciliationId={reconciliationId}
-              transfers={transfers}
-              members={members}
-              canWrite={canWrite}
-              reloading={reloading}
-              onSaved={onSaved}
-            />
-          </Block>
+          <div {...tabs.panel('transfers')}>
+            <Block title="Transferencias" hint={`Lo que llegó al Nequi. Las que registre aquí van al libro como transferencia, con fecha ${dayLabel(fortnight)}.`} className={TAB_BLOCK}>
+              <Transfers
+                reconciliationId={reconciliationId}
+                transfers={transfers}
+                members={members}
+                canWrite={canWrite}
+                reloading={reloading}
+                onSaved={onSaved}
+              />
+            </Block>
+          </div>
         </div>
 
-        <div className="min-w-0 xl:sticky xl:top-4 xl:col-start-2 xl:row-span-2 xl:row-start-1">
-          <Block title="Efectivo contado" hint="El total de billetes que contó en la reunión. No es la plata real de los pastores." anchor={countedCashId}>
-            <CountedCashBlock
-              reconciliationId={reconciliationId}
-              countedCash={countedCash}
-              canWrite={canWrite}
-              reloading={reloading}
-              onSaved={onSaved}
-            />
-          </Block>
+        {/* Taller than the screen, the side column scrolls on its own: the summary is always within reach. */}
+        <div className="min-w-0 space-y-5 xl:sticky xl:top-4 xl:col-start-2 xl:row-span-2 xl:row-start-1 xl:-mx-1 xl:max-h-[calc(100dvh-2rem)] xl:overflow-y-auto xl:px-1">
+          <div {...tabs.panel('counted')}>
+            <Block title="Efectivo contado" hint="El total de billetes que contó en la reunión. No es la plata real de los pastores." className={TAB_BLOCK}>
+              <CountedCashBlock
+                reconciliationId={reconciliationId}
+                countedCash={countedCash}
+                canWrite={canWrite}
+                reloading={reloading}
+                onSaved={onSaved}
+              />
+            </Block>
+          </div>
+          <div {...tabs.panel('summary')}>
+            <Block title="Resumen de la quincena" hint="Como en la hoja. Se actualiza con cada movimiento." className={TAB_BLOCK}>
+              <FortnightSummaryLines summary={summary} reloading={reloading} />
+            </Block>
+          </div>
         </div>
 
         <div className="min-w-0">

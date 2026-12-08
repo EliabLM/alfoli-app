@@ -65,6 +65,7 @@ Antes de trabajar, lee `GLOSSARY.md`, los ADR de `docs/adr/` y `docs/agents/` (i
 | Efectivo suelto | `LooseCash` |
 | Efectivo contado | `countedCash` |
 | Plata real | `RealMoney` |
+| Resumen de la quincena | `FortnightSummary` |
 | Diferencia | `difference` |
 | Quincena | `Fortnight` |
 | Quincena saltada | `skippedFortnights` |

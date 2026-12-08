@@ -34,6 +34,10 @@ const pendingTithes = (funds: readonly Fund[], entries: readonly Entry[]) => tit
 
 const sum = (entries: readonly Entry[]): Cents => entries.reduce((total, entry) => total + bookAmount(entry), 0n);
 
+/** What the previous balances add up: before the first closing only the opening balances; after it, what the closings took. */
+export const entriesBehind = (entries: readonly Entry[], lastClosed: TitheTotals['previous']['closed']): Entry[] =>
+  entries.filter((entry) => (lastClosed ? entry.reconciliationId : entry.type === 'OPENING_BALANCE'));
+
 export type TitheTotals = {
   /** The pending tithes, what the next closing takes: `total` is the one the 10 % is proposed on. */
   fortnight: { total: Cents; envelopes: Cents; transfers: Cents; /** Of tithes, pending: zero or negative. */ reversals: Cents };
@@ -53,8 +57,7 @@ export function titheTotals(
 ): TitheTotals {
   const pending = pendingTithes(funds, entries);
   const incomes = (channel: Channel) => sum(pending.filter((entry) => entry.type === 'INCOME' && entry.channel === channel));
-  // Before the first closing only the opening balances count; after it, what the closings took.
-  const behind = entries.filter((entry) => (lastClosed ? entry.reconciliationId : entry.type === 'OPENING_BALANCE'));
+  const behind = entriesBehind(entries, lastClosed);
   const fund = funds.find((candidate) => candidate.kind === 'TITHES');
   return {
     fortnight: {

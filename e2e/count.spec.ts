@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { addMember, countEnvelope, countOffering } from './count-page';
+import { addMember, countEnvelope, countOffering, showPart } from './count-page';
 import { expectNoSidewaysScroll } from './layout';
 import { goTo } from './navigation';
 import { registerChurch, signInAndAccept } from './own-church';
@@ -25,6 +25,7 @@ test('conteo: envelopes, cash offerings, transfers and distribution go into the 
   await goTo(page, 'Conciliar');
   await page.getByRole('button', { name: 'Abrir conciliación' }).click();
   const transfers = page.getByRole('region', { name: 'Transferencias' });
+  await showPart(page, 'Transferencias');
   await expect(transfers.getByTestId('transfers-offerings')).toHaveText('$200.000');
 
   const envelopes = page.getByRole('region', { name: 'Sobres' });
@@ -47,12 +48,14 @@ test('conteo: envelopes, cash offerings, transfers and distribution go into the 
   await expect(distribution.getByRole('listitem').filter({ hasText: 'Aseo del templo' })).toContainText('$80.000');
 
   // The transfers are still what was recorded before the meeting.
+  await showPart(page, 'Transferencias');
   await expect(transfers.getByTestId('transfers-offerings')).toHaveText('$200.000');
   await expect(page.getByRole('heading', { name: '5 movimientos pendientes' })).toBeVisible();
   await expectNoSidewaysScroll(page);
   await page.screenshot({ path: testInfo.outputPath('conteo.png'), fullPage: true });
 
   // An envelope is corrected in its own screen, which comes back to the meeting.
+  await showPart(page, 'Sobres');
   await envelopes.getByRole('link', { name: 'Corregir el sobre de Marta Inventada' }).click();
   await expect(page.getByRole('heading', { name: 'Editar movimiento' })).toBeVisible();
   await page.getByLabel('Monto').fill('');

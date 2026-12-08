@@ -123,6 +123,7 @@ export function ReconciliationView({
                 count={open.count}
                 titheTotals={titheTotals}
                 countedCash={open.countedCash}
+                summary={open.summary}
                 members={members}
                 canWrite={canWrite}
                 reloading={reloading}

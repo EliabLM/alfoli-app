@@ -1,5 +1,5 @@
 import { expect, test, type Locator } from '@playwright/test';
-import { addMember } from './count-page';
+import { addMember, showPart } from './count-page';
 import { expectNoSidewaysScroll } from './layout';
 import { entryLine, openRecord, pickFund, save } from './ledger-page';
 import { goTo } from './navigation';
@@ -8,8 +8,12 @@ import { registerChurch, signInAndAccept } from './own-church';
 
 /** Issue 130: the transfers of the meeting are recorded from the count. */
 
-const pickKind = (transfers: Locator, kind: 'Diezmo' | 'Ofrenda') =>
-  transfers.getByRole('radio', { name: kind, exact: true }).check({ force: true });
+async function pickKind(transfers: Locator, kind: 'Diezmo' | 'Ofrenda') {
+  const radio = transfers.getByRole('radio', { name: kind, exact: true });
+  // In the middle of the screen: at the top of a phone it would be under the fixed tabs.
+  await radio.evaluate((element) => element.scrollIntoView({ block: 'center' }));
+  await radio.check({ force: true });
+}
 
 test('transferencias: se registran desde el conteo, se ven con las del libro, se corrigen y el pastor solo las ve', async ({ page, context }, testInfo) => {
   // A long journey in one test: on a loaded machine the whole of it does not fit
@@ -31,6 +35,7 @@ test('transferencias: se registran desde el conteo, se ven con las del libro, se
   await goTo(page, 'Conciliar');
   await page.getByRole('button', { name: 'Abrir conciliación' }).click();
   const transfers = page.getByRole('region', { name: 'Transferencias' });
+  await showPart(page, 'Transferencias');
   const lines = transfers.getByRole('listitem');
   await expect(transfers).toContainText('Lo que llegó al Nequi.');
   await expect(lines).toHaveCount(1);
@@ -95,6 +100,7 @@ test('transferencias: se registran desde el conteo, se ven con las del libro, se
   await page.getByLabel('Monto').pressSequentially('210000');
   await page.getByRole('button', { name: 'Guardar cambios' }).click();
   await expect(page).toHaveURL(/\/conciliacion$/);
+  await showPart(page, 'Transferencias');
   await expect(transfers.getByTestId('transfers-tithes')).toHaveText('$290.000');
   await expect(lines.filter({ hasText: 'Marta Inventada' })).toContainText('Desde el conteo');
 
@@ -120,6 +126,7 @@ test('transferencias: se registran desde el conteo, se ven con las del libro, se
   // goTo looks at the menu as it is: wait for it after signing in.
   await expect(page.getByRole('navigation', { name: 'Principal' }).getByRole('link', { name: 'Actas', exact: true })).toBeVisible();
   await goTo(page, 'Actas');
+  await showPart(page, 'Transferencias');
   await expect(lines).toHaveCount(4);
   await expect(transfers.getByTestId('transfers-tithes')).toHaveText('$290.000');
   await expect(transfers.getByRole('form')).toHaveCount(0);

@@ -28,14 +28,14 @@ const TONE: Record<CountedCash['status'], string> = {
 
 const note = orOffline(noteCountedCashAction, 'No se guardó. Revise la conexión e intente de nuevo.');
 
-/** On a phone, the line that stays at the top of the count and takes to the block. */
-export function CountedCashLine({ countedCash, targetId }: { countedCash: CountedCash; targetId: string }) {
+/** On a phone, the line fixed at the top of the count: it takes to the tab of the counted cash. */
+export function CountedCashLine({ countedCash, onClick }: { countedCash: CountedCash; onClick: () => void }) {
   return (
     <button
       type="button"
-      onClick={() => document.getElementById(targetId)?.scrollIntoView({ block: 'start' })}
+      onClick={onClick}
       className={cn(
-        'sticky top-0 z-20 flex min-h-11 w-full cursor-pointer items-center rounded-[10px] px-3 py-1.5 text-left text-sm font-semibold tabular-nums shadow-[var(--shadow)] md:hidden',
+        'flex min-h-11 w-full cursor-pointer items-center rounded-[10px] px-3 py-1.5 text-left text-sm font-semibold tabular-nums',
         TONE[countedCash.status],
       )}
     >

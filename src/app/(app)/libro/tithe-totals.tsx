@@ -12,7 +12,8 @@ import type { LoadStatus } from '../use-reloadable';
 /** 2026-11-30 → 30-nov. */
 const shortDay = (date: string) => dayLabel(date).replace(/-\d{4}$/, '');
 
-function previousMoment(closed: TitheTotals['previous']['closed']): string {
+/** When a previous balance is from, in the words of the Design. */
+export function previousMoment(closed: TitheTotals['previous']['closed']): string {
   if (!closed) return 'saldo inicial';
   return closed.opening ? 'al cargar los saldos iniciales' : `al cerrar la quincena del ${shortDay(closed.fortnight)}`;
 }
