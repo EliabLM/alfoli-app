@@ -111,7 +111,7 @@ export function EntriesByDay({ days, today, canWrite }: { days: LedgerDay[]; tod
                   </>
                 );
                 return (
-                  <li key={row.id} className="border-t border-secondary first:border-t-0">
+                  <li key={row.id} className="border-t border-border first:border-t-0">
                     {action ? (
                       <Link
                         href={action.href}
@@ -166,7 +166,7 @@ export function EntriesTable({ rows, canWrite, filters }: { rows: LedgerRow[]; c
               {rows.map((row) => {
                 const action = rowAction(row, canWrite);
                 return (
-                  <tr key={row.id} className="border-b border-secondary last:border-b-0">
+                  <tr key={row.id} className="border-b border-border last:border-b-0">
                     <td className="px-3 py-3 whitespace-nowrap text-muted-foreground tabular-nums">{dayLabel(row.date)}</td>
                     <td className="px-3 py-3">
                       <span className="flex flex-col gap-0.5">

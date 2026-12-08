@@ -95,7 +95,7 @@ export function LedgerView({
 
       {empty ? (
         <Card className="mx-auto flex w-full max-w-md flex-col items-center gap-3 border-dashed px-5 py-8 text-center">
-          <div className="flex size-14 items-center justify-center rounded-2xl bg-accent text-primary">
+          <div className="flex size-14 items-center justify-center rounded-2xl bg-accent text-accent-foreground">
             <BookOpen aria-hidden="true" className="size-7" />
           </div>
           <h2 className="text-[22px] font-semibold">El libro está vacío</h2>
@@ -146,7 +146,7 @@ export function LedgerView({
                 </thead>
                 <tbody>
                   {[...book.relatedParty.rows].reverse().map((row) => (
-                    <tr key={row.id} className="border-b border-secondary align-top">
+                    <tr key={row.id} className="border-b border-border align-top">
                       <td className="px-2 py-2.5 whitespace-nowrap text-muted-foreground tabular-nums">{dayLabel(row.date)}</td>
                       <td className="px-2 py-2.5 break-words">{row.concept}</td>
                       <td className="px-2 py-2.5 text-right font-bold whitespace-nowrap tabular-nums">{formatPesos(-row.net)}</td>

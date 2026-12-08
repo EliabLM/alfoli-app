@@ -52,7 +52,7 @@ function Avatar({ name, active, className }: { name: string; active: boolean; cl
       aria-hidden="true"
       className={cn(
         'flex size-10 flex-none items-center justify-center rounded-full text-sm font-bold md:size-8 md:text-xs',
-        active ? 'bg-accent text-primary' : 'bg-secondary text-muted-foreground',
+        active ? 'bg-accent text-accent-foreground' : 'bg-secondary text-muted-foreground',
         className,
       )}
     >
@@ -159,7 +159,7 @@ function MemberSheet({
                       className={cn(
                         'flex h-14 cursor-pointer items-center justify-center gap-2 rounded-xl border text-base has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-ring/40 md:h-12 md:text-[15px]',
                         type === option
-                          ? 'border-[1.5px] border-primary bg-accent font-semibold text-primary'
+                          ? 'border-[1.5px] border-primary bg-accent font-semibold text-accent-foreground'
                           : 'border-input bg-card font-medium text-foreground',
                       )}
                     >
@@ -303,7 +303,7 @@ function MemberRow({ member, onEdit }: { member: MemberSummary; onEdit: (() => v
 }
 
 const th = 'border-b border-border px-4 py-2.5 text-left text-xs font-semibold tracking-[.04em] whitespace-nowrap text-muted-foreground uppercase';
-const td = 'border-b border-secondary px-4 py-3 text-sm align-middle';
+const td = 'border-b border-border px-4 py-3 text-sm align-middle';
 
 /** Laptop: the table of the Design. */
 function MembersTable({ members, onEdit }: { members: MemberSummary[]; onEdit: ((member: MemberSummary) => void) | null }) {
@@ -413,7 +413,7 @@ export function MembersView({
 
       {members.length === 0 ? (
         <Card className="mx-auto flex w-full max-w-md flex-col items-center gap-3 border-dashed px-5 py-8 text-center">
-          <div className="flex size-14 items-center justify-center rounded-2xl bg-accent text-primary">
+          <div className="flex size-14 items-center justify-center rounded-2xl bg-accent text-accent-foreground">
             <Users aria-hidden="true" className="size-7" />
           </div>
           <h2 className="text-[22px] font-semibold">{canWrite ? 'Agregue a quienes diezman' : 'Todavía no hay miembros'}</h2>

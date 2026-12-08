@@ -15,8 +15,8 @@ import type { AuditBatch, AuditItem } from './items';
 
 const ICON: Record<AuditIcon, LucideIcon> = { money: DollarSign, edit: Pencil, user: User, mail: Mail, void: X, check: Check };
 const ICON_TONE: Record<AuditIcon, string> = {
-  money: 'bg-accent text-primary',
-  check: 'bg-accent text-primary',
+  money: 'bg-accent text-accent-foreground',
+  check: 'bg-accent text-accent-foreground',
   edit: 'bg-info-soft text-info',
   void: 'bg-destructive-soft text-destructive',
   user: 'bg-muted text-foreground',
@@ -111,7 +111,7 @@ function AuditTable({ items }: { items: AuditItem[] }) {
             const isOpen = open.has(item.id);
             const isNew = item.changes.length > 0 && item.changes.every((change) => change.before === null);
             return (
-              <tr key={item.id} className="border-b border-secondary align-top last:border-b-0">
+              <tr key={item.id} className="border-b border-border align-top last:border-b-0">
                 <td className="px-4 py-3 whitespace-nowrap tabular-nums">
                   <div className="flex flex-col gap-0.5">
                     <span>{item.dayText}</span>

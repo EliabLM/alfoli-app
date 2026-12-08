@@ -60,7 +60,7 @@ export function ThemeSwitcher({ compact = false, labelledBy }: { compact?: boole
             className={cn(
               'relative flex cursor-pointer items-center justify-center outline-none has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-ring/40',
               compact ? 'h-9 gap-1 rounded-lg text-xs' : 'h-11 gap-2 rounded-[9px] text-[15px]',
-              active ? 'bg-card font-semibold text-foreground shadow-[0_1px_2px_rgba(28,26,23,.14)]' : 'font-medium text-muted-foreground',
+              active ? 'bg-card font-semibold text-foreground shadow-[0_0_0_1px_var(--input)]' : 'font-medium text-muted-foreground',
             )}
           >
             <input

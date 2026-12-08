@@ -10,6 +10,7 @@ export const badgeVariants = cva('inline-flex items-center whitespace-nowrap rou
       restricted: 'bg-secondary text-muted-foreground',
       negative: 'bg-destructive-soft text-destructive',
       info: 'bg-info-soft text-info',
+      unnoted: 'bg-muted text-muted-foreground shadow-[inset_0_0_0_1px_var(--border)]',
     },
   },
   defaultVariants: { variant: 'restricted' },

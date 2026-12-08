@@ -10,7 +10,7 @@ export function Segmented({ className, ...props }: React.ComponentProps<'div'>) 
 export function segmentedItemClassName(active: boolean) {
   return cn(
     'relative flex h-11 cursor-pointer items-center justify-center rounded-[9px] text-[15px] outline-none focus-visible:ring-2 focus-visible:ring-ring/40 has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-ring/40',
-    active ? 'bg-card font-semibold text-foreground shadow-[0_1px_2px_rgba(28,26,23,.14)]' : 'font-medium text-muted-foreground',
+    active ? 'bg-card font-semibold text-foreground shadow-[0_0_0_1px_var(--border)]' : 'font-medium text-muted-foreground',
   );
 }
 
@@ -19,7 +19,7 @@ export function chipClassName(active: boolean, invalid = false) {
   return cn(
     'relative flex min-h-11 cursor-pointer items-center rounded-full border px-3.5 text-[15px] has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-ring/40',
     active
-      ? 'border-[1.5px] border-primary bg-accent font-semibold text-primary'
+      ? 'border-[1.5px] border-primary bg-accent font-semibold text-accent-foreground'
       : cn('bg-card font-medium', invalid ? 'border-destructive' : 'border-input'),
   );
 }
