@@ -88,7 +88,7 @@ test('the treasurer invites a pastor, who creates a clave, signs in and only rea
     await expect(bar(page).getByRole('link')).toHaveText(['Libro', 'Actas', 'Más']);
     await bar(page).getByRole('link', { name: 'Más', exact: true }).click();
     await expect(page.getByText('Pastor · solo consulta')).toBeVisible();
-    await expect(page.getByRole('main').getByRole('link')).toHaveText(['Miembros', 'Fondos', 'Ministerios', 'Rubros', 'Equipo', 'Bitácora']);
+    await expect(page.getByRole('main').getByRole('link')).toHaveText(['Perfil', 'Miembros', 'Fondos', 'Ministerios', 'Rubros', 'Equipo', 'Bitácora']);
     await expectNoSidewaysScroll(page);
   } else {
     await expect(bar(page).getByRole('link')).toHaveText(['Libro', 'Actas', 'Miembros', 'Fondos', 'Ministerios', 'Rubros', 'Equipo', 'Bitácora']);

@@ -31,6 +31,7 @@ test('cada pantalla dice su nombre en la pestaña', async ({ page }) => {
     ['/equipo', 'Equipo'],
     ['/bitacora', 'Bitácora'],
     ['/mas', 'Más'],
+    ['/perfil', 'Perfil'],
     ['/invitacion/enlace-inventado', 'Invitación'],
   ] as const) {
     await page.goto(path);
