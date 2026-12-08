@@ -9,9 +9,12 @@ import { describe, expect, it } from 'vitest';
  */
 const css = readFileSync(join(process.cwd(), 'src', 'app', 'globals.css'), 'utf8');
 
+function block(selector: string): string {
+  return css.match(new RegExp(`(?:^|\\n)${selector.replace('.', '\\.')}\\s*\\{([^}]*)\\}`))?.[1] ?? '';
+}
+
 function tokens(selector: string): Record<string, string> {
-  const block = css.match(new RegExp(`(?:^|\\n)${selector.replace('.', '\\.')}\\s*\\{([^}]*)\\}`))?.[1] ?? '';
-  return Object.fromEntries([...block.matchAll(/(--[\w-]+)\s*:\s*([^;]+);/g)].map(([, name, value]) => [name, value.trim().toLowerCase()]));
+  return Object.fromEntries([...block(selector).matchAll(/(--[\w-]+)\s*:\s*([^;]+);/g)].map(([, name, value]) => [name, value.trim().toLowerCase()]));
 }
 
 const light = tokens(':root');
@@ -59,7 +62,56 @@ describe('dark theme tokens', () => {
     expect(css).toContain('--color-new-row: var(--new-row);');
   });
 
+  it('the browser draws native controls, scrollbars and autofill with the chosen theme', () => {
+    expect(block(':root')).toMatch(/\bcolor-scheme:\s*light;/);
+    expect(block('.dark')).toMatch(/\bcolor-scheme:\s*dark;/);
+  });
+
+  it('the veil behind dialogs and the shadow of what floats are tokens, with the values of the Design', () => {
+    expect(light['--overlay']).toBe('rgba(28, 26, 23, 0.35)');
+    expect(dark['--overlay']).toBe('rgba(0, 0, 0, 0.6)');
+    expect(light['--shadow']).toBe('0 8px 24px rgba(28, 26, 23, 0.16)');
+    expect(dark['--shadow']).toBe('0 8px 24px rgba(0, 0, 0, 0.5)');
+    expect(css).toContain('--color-overlay: var(--overlay);');
+  });
+
   it('the dark: variant follows the class that next-themes sets', () => {
     expect(css).toContain('@custom-variant dark (&:where(.dark, .dark *));');
+  });
+});
+
+/** WCAG 2 contrast of two opaque hex colours. */
+function contrast(a: string, b: string): number {
+  const luminance = (hex: string) => {
+    const [r, g, bl] = [1, 3, 5].map((at) => {
+      const channel = parseInt(hex.slice(at, at + 2), 16) / 255;
+      return channel <= 0.04045 ? channel / 12.92 : ((channel + 0.055) / 1.055) ** 2.4;
+    });
+    return 0.2126 * r + 0.7152 * g + 0.0722 * bl;
+  };
+  const [hi, lo] = [luminance(a), luminance(b)].sort((x, y) => y - x);
+  return (hi + 0.05) / (lo + 0.05);
+}
+
+/** The text and background of each figure of the book and each badge of a difference. */
+const FIGURES: [string, string, string][] = [
+  ['income', '--income', '--card'],
+  ['income on a new row', '--income', '--new-row'],
+  ['expense and balance', '--foreground', '--card'],
+  ['expense on a new row', '--foreground', '--new-row'],
+  ['detail on a new row', '--muted-foreground', '--new-row'],
+  ['negative fund', '--destructive', '--destructive-soft'],
+  ['Falta', '--destructive', '--destructive-soft'],
+  ['Sobra and Pendiente', '--warning', '--warning-soft'],
+  ['Cuadra and Conciliado', '--accent-foreground', '--accent'],
+  ['Sin anotar', '--muted-foreground', '--muted'],
+];
+
+describe.each([
+  ['light', light],
+  ['dark', { ...light, ...dark }],
+])('AA contrast of the figures and differences (%s)', (_theme, palette) => {
+  it.each(FIGURES)('%s', (_name, text, background) => {
+    expect(contrast(palette[text], palette[background])).toBeGreaterThanOrEqual(4.5);
   });
 });
