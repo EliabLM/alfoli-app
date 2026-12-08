@@ -104,7 +104,7 @@ export function NewMemberDialog({
           onClose();
         }}
       >
-        <span aria-hidden="true" className="-mt-3 h-1 w-10 justify-self-center rounded-full bg-border sm:hidden" />
+        <span aria-hidden="true" className="absolute top-2 left-1/2 h-1 w-10 -translate-x-1/2 rounded-full bg-border sm:hidden" />
         <DialogTitle className="pr-10 text-[22px]">Nuevo miembro</DialogTitle>
         <DialogDescription className="sr-only">Nombre y tipo del miembro nuevo.</DialogDescription>
         <form onSubmit={submit} noValidate className="grid gap-4">
