@@ -181,8 +181,8 @@ model Entry {
   /// The reconciliation that took it; empty while it is pending. Once set, a
   /// trigger refuses any UPDATE or DELETE of the entry: it is only reversed.
   reconciliationId String?         @map("reconciliation_id") @db.Uuid
-  /// Only on the loose cash of a count: the reconciliation it was counted in.
-  /// One per reconciliation (partial unique index in the migration).
+  /// Only on a cash offering noted in a count (loose cash): the reconciliation
+  /// it was counted in. A reconciliation can have several.
   looseCashOfId    String?         @map("loose_cash_of_id") @db.Uuid
   /// Only on a reversal: the entry it undoes and why. The rest of the columns
   /// copy the original (a trigger in the migration checks it).

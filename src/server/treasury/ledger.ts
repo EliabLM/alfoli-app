@@ -287,7 +287,7 @@ export function editEntry(db: Db, userId: string, entryId: string, input: Expens
         ministryId: entry.ministryId,
         lineItemId: entry.lineItemId,
         relatedParty: entry.relatedParty,
-        // Moved to another fund or channel, it is no longer the loose cash of the meeting.
+        // Moved to another fund or channel, it is no longer loose cash of the meeting.
         looseCashOfId: isCashOffering(funds, entry) ? current.looseCashOfId : null,
       },
       select: ENTRY_FIELDS,

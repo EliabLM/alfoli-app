@@ -1,19 +1,18 @@
-import { looseCashEntry, planEnvelope, planLooseCash } from '@/domain/count';
+import { planEnvelope, planLooseCash, planLooseCashCorrection, type LooseCashInput } from '@/domain/count';
 import type { Entry } from '@/domain/ledger';
 import { decimalFromCents } from '@/domain/money';
 import type { Db } from '../db';
-import { asTreasurer, orThrow, type WriteContext } from './context';
+import { asTreasurer, orThrow } from './context';
 import { loadFunds } from './funds';
 import { entrySnapshot, loadEntries, saveEntry } from './ledger';
 import { loadMembers } from './members';
 import { lockReconciliation } from './reconciliations';
 
 // ---------------------------------------------------------------------------
-// The count (Conteo) of the open reconciliation (spec #1, stories 44 and 45).
+// The count (Conteo) of the open reconciliation (spec #1, stories 44 and 45; spec 128).
 // What it records are pending entries of the book; the closing takes them. The
 // distribution (story 52) is recorded as any expense, with recordExpense.
-// Both lock the reconciliation, so nothing is counted into one that is closing
-// and two saves of the loose cash do not make two entries.
+// All lock the reconciliation, so nothing is counted into one that is closing.
 // ---------------------------------------------------------------------------
 
 /** Records an envelope: a pending cash tithe of one member, or an anonymous one (story 44; spec 113, story 27). */
@@ -30,31 +29,34 @@ export function recordEnvelope(
   });
 }
 
-/**
- * Saves the loose cash of the meeting as one cash offering (story 45): the
- * first time it records it, afterwards it corrects its amount.
- */
-export function saveLooseCash(db: Db, userId: string, input: { reconciliationId: string; amount: string }): Promise<Entry> {
+/** Records one cash offering of the count (spec 128, stories 10 to 13). */
+export function recordLooseCash(db: Db, userId: string, input: LooseCashInput & { reconciliationId: string }): Promise<Entry> {
   return asTreasurer(db, userId, async (context) => {
     const meeting = await lockReconciliation(context.tx, input.reconciliationId);
-    const funds = await loadFunds(context.tx);
-    const { entry: planned } = orThrow(planLooseCash(funds, meeting, input.amount));
-    const current = looseCashEntry(funds, await loadEntries(context.tx), meeting!.id);
-    if (!current) return saveEntry(context, userId, planned);
-    return correctAmount(context, current, planned.amount);
+    const { entry } = orThrow(planLooseCash(await loadFunds(context.tx), meeting, input));
+    return saveEntry(context, userId, entry);
   });
 }
 
-async function correctAmount({ tx, log }: WriteContext, current: Entry, amount: Entry['amount']): Promise<Entry> {
-  if (current.amount === amount) return current;
-  await tx.entry.update({ where: { id: current.id }, data: { amount: decimalFromCents(amount) } });
-  const corrected = { ...current, amount };
-  await log({
-    action: 'entry.updated',
-    entity: 'Entry',
-    entityId: current.id,
-    before: entrySnapshot(current),
-    after: entrySnapshot(corrected),
+/** Corrects a cash offering of the count (spec 128, story 15). It is deleted as any pending entry, with deleteEntry. */
+export function correctLooseCash(
+  db: Db,
+  userId: string,
+  input: LooseCashInput & { reconciliationId: string; entryId: string },
+): Promise<Entry> {
+  return asTreasurer(db, userId, async ({ tx, log }) => {
+    const meeting = await lockReconciliation(tx, input.reconciliationId);
+    const current = (await loadEntries(tx)).find((entry) => entry.id === input.entryId) ?? null;
+    const { entry } = orThrow(planLooseCashCorrection(await loadFunds(tx), meeting, current, input));
+    if (current!.amount === entry.amount && current!.concept === entry.concept) return current!;
+    await tx.entry.update({ where: { id: entry.id }, data: { amount: decimalFromCents(entry.amount), concept: entry.concept } });
+    await log({
+      action: 'entry.updated',
+      entity: 'Entry',
+      entityId: entry.id,
+      before: entrySnapshot(current!),
+      after: entrySnapshot(entry),
+    });
+    return entry;
   });
-  return corrected;
 }

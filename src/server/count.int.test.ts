@@ -4,7 +4,9 @@ import { auditLog, church as makeChurch, type Church } from '@/test/church';
 import { createDb } from './db';
 import {
   closeReconciliation,
+  correctLooseCash,
   createMember,
+  deleteEntry,
   editEntry,
   getLedger,
   getReconciliations,
@@ -12,7 +14,7 @@ import {
   openReconciliation,
   recordEnvelope,
   recordIncome,
-  saveLooseCash,
+  recordLooseCash,
   TreasuryError,
 } from './treasury';
 
@@ -42,7 +44,9 @@ afterAll(async () => {
 });
 
 const envelope = (amount = '120.000') => recordEnvelope(db, a.treasurerId, { reconciliationId: meeting.id, memberId, amount });
-const looseCash = (amount: string) => saveLooseCash(db, a.treasurerId, { reconciliationId: meeting.id, amount });
+const looseCash = (amount: string, concept = '') => recordLooseCash(db, a.treasurerId, { reconciliationId: meeting.id, amount, concept });
+const correct = (entryId: string, amount: string, concept = '') =>
+  correctLooseCash(db, a.treasurerId, { reconciliationId: meeting.id, entryId, amount, concept });
 const sheet = async () => (await getReconciliations(db, a.treasurerId)).open!.count;
 const entryLog = async () => (await auditLog(a.churchId)).filter((entry) => entry.entity === 'Entry');
 const close = () => closeReconciliation(db, a.treasurerId, { reconciliationId: meeting.id, attendeeIds: [a.treasurerId] });
@@ -77,33 +81,102 @@ describe('recordEnvelope', () => {
   });
 });
 
-describe('saveLooseCash', () => {
-  it('keeps one cash offering per meeting: saving again corrects it, and both are in the audit log', async () => {
+describe('recordLooseCash', () => {
+  it('records two cash offerings in the same meeting, each with its concept and in the audit log', async () => {
     const first = await looseCash('300.000');
-    const second = await looseCash('350.000');
+    const second = await looseCash('50.000', 'Ofrenda Ferretería de Prueba');
 
-    expect(second.id).toBe(first.id);
-    expect((await getLedger(db, a.treasurerId)).rows).toHaveLength(1);
-    expect((await sheet()).looseCash).toMatchObject({ id: first.id, amount: 35_000_000n, concept: 'Ofrenda suelta' });
+    expect(second.id).not.toBe(first.id);
+    for (const saved of [first, second]) {
+      expect(saved).toMatchObject({ date: '2026-11-30', fundId: fundId.OFFERINGS, channel: 'CASH', looseCashOfId: meeting.id });
+    }
+    expect((await sheet()).looseCash).toMatchObject({
+      total: 35_000_000n,
+      lines: [
+        { id: first.id, concept: 'Ofrenda suelta' },
+        { id: second.id, concept: 'Ofrenda Ferretería de Prueba' },
+      ],
+    });
     expect(await entryLog()).toEqual([
       expect.objectContaining({ action: 'entry.created', entityId: first.id }),
-      expect.objectContaining({
-        action: 'entry.updated',
-        entityId: first.id,
-        before: expect.objectContaining({ amount: '300000.00' }),
-        after: expect.objectContaining({ amount: '350000.00' }),
-      }),
+      expect.objectContaining({ action: 'entry.created', entityId: second.id }),
     ]);
   });
 
-  it('writes nothing when the amount is the same', async () => {
-    await looseCash('300.000');
-    await looseCash('300.000');
+  it('keeps showing the loose cash saved before there was a list, first', async () => {
+    // As the previous version saved it: the one marked entry of the meeting.
+    await asApp({ churchId: a.churchId }, (client) =>
+      client.query(
+        `INSERT INTO entries (id, church_id, type, date, concept, amount, fund_id, channel, recorded_by, loose_cash_of_id, recorded_at)
+         VALUES (gen_random_uuid(), $1, 'INCOME', '2026-11-30', 'Ofrenda suelta', 7000, $2, 'CASH', $3, $4, '2026-12-06T10:00:00Z')`,
+        [a.churchId, fundId.OFFERINGS, a.treasurerId, meeting.id],
+      ),
+    );
+    await looseCash('1.000', 'Ofrenda nueva');
+
+    expect((await sheet()).looseCash.lines.map((line) => line.concept)).toEqual(['Ofrenda suelta', 'Ofrenda nueva']);
+  });
+
+  it('refuses a mark on a meeting of another church, even if the service is skipped', async () => {
+    const other = await openReconciliation(db, b.treasurerId, new Date('2026-12-06T20:00:00Z'));
+    const insert = asApp({ churchId: a.churchId }, (client) =>
+      client.query(
+        `INSERT INTO entries (id, church_id, type, date, concept, amount, fund_id, channel, recorded_by, loose_cash_of_id)
+         VALUES (gen_random_uuid(), $1, 'INCOME', '2026-12-06', 'Otra', 1000, $2, 'CASH', $3, $4)`,
+        [a.churchId, fundId.OFFERINGS, a.treasurerId, other.id],
+      ),
+    );
+
+    await expect(insert).rejects.toThrow(/foreign key/);
+    await expect(recordLooseCash(db, a.treasurerId, { reconciliationId: other.id, amount: '1.000', concept: '' })).rejects.toThrow(
+      'No hay una conciliación abierta.',
+    );
+    expect(await entryLog()).toEqual([]);
+  });
+});
+
+describe('correcting and deleting a cash offering', () => {
+  it('corrects the amount and the concept of one, with how it was in the audit log', async () => {
+    const first = await looseCash('300.000');
+    const second = await looseCash('50.000');
+
+    await correct(first.id, '350.000', 'Ofrenda especial');
+
+    expect((await sheet()).looseCash).toMatchObject({
+      total: 40_000_000n,
+      lines: [
+        { id: first.id, amount: 35_000_000n, concept: 'Ofrenda especial' },
+        { id: second.id, amount: 5_000_000n },
+      ],
+    });
+    expect((await entryLog()).at(-1)).toEqual(
+      expect.objectContaining({
+        action: 'entry.updated',
+        entityId: first.id,
+        before: expect.objectContaining({ amount: '300000.00', concept: 'Ofrenda suelta' }),
+        after: expect.objectContaining({ amount: '350000.00', concept: 'Ofrenda especial' }),
+      }),
+    );
+  });
+
+  it('writes nothing when nothing changes', async () => {
+    const first = await looseCash('300.000');
+    await correct(first.id, '300.000');
 
     expect(await entryLog()).toHaveLength(1);
   });
 
-  it('records a new one if the previous was moved to another fund in the book', async () => {
+  it('a deleted one leaves the list and the book', async () => {
+    const first = await looseCash('300.000');
+    const second = await looseCash('50.000');
+
+    await deleteEntry(db, a.treasurerId, first.id);
+
+    expect((await sheet()).looseCash).toMatchObject({ total: 5_000_000n, lines: [{ id: second.id }] });
+    expect((await getLedger(db, a.treasurerId)).rows).toHaveLength(1);
+  });
+
+  it('leaves the list if it was moved to another fund in the book, and is not corrected from the count', async () => {
     const first = await looseCash('300.000');
     await editEntry(db, a.treasurerId, first.id, {
       date: first.date,
@@ -117,27 +190,18 @@ describe('saveLooseCash', () => {
       relatedParty: false,
     });
 
-    const second = await looseCash('50.000');
-
-    expect(second.id).not.toBe(first.id);
-    expect((await sheet()).looseCash?.id).toBe(second.id);
+    expect((await sheet()).looseCash.lines).toEqual([]);
+    await expect(correct(first.id, '1.000')).rejects.toThrow('Esa ofrenda ya no está en el conteo.');
   });
 
-  it('the database keeps one per meeting and refuses a mark on another church, even if the service is skipped', async () => {
+  it('another church cannot correct it', async () => {
     const first = await looseCash('300.000');
     const other = await openReconciliation(db, b.treasurerId, new Date('2026-12-06T20:00:00Z'));
-    const insert = (reconciliationId: string) =>
-      asApp({ churchId: a.churchId }, (client) =>
-        client.query(
-          `INSERT INTO entries (id, church_id, type, date, concept, amount, fund_id, channel, recorded_by, loose_cash_of_id)
-           VALUES (gen_random_uuid(), $1, 'INCOME', '2026-12-06', 'Otra', 1000, $2, 'CASH', $3, $4)`,
-          [a.churchId, fundId.OFFERINGS, a.treasurerId, reconciliationId],
-        ),
-      );
 
-    await expect(insert(meeting.id)).rejects.toThrow(/entries_one_loose_cash/);
-    await expect(insert(other.id)).rejects.toThrow(/foreign key/);
-    expect(first.looseCashOfId).toBe(meeting.id);
+    await expect(
+      correctLooseCash(db, b.treasurerId, { reconciliationId: other.id, entryId: first.id, amount: '1.000', concept: '' }),
+    ).rejects.toThrow('Esa ofrenda ya no está en el conteo.');
+    expect((await sheet()).looseCash.total).toBe(30_000_000n);
   });
 });
 
@@ -165,6 +229,6 @@ describe('closing after the count', () => {
 
     const { open } = await getReconciliations(db, b.treasurerId);
 
-    expect(open!.count).toMatchObject({ envelopes: { total: 0n }, looseCash: null });
+    expect(open!.count).toMatchObject({ envelopes: { total: 0n }, looseCash: { total: 0n, lines: [] } });
   });
 });
