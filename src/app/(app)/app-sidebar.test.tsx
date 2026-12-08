@@ -228,3 +228,27 @@ describe('AppSidebar: the foot (ALF-35)', () => {
     expect(router.replace).toHaveBeenCalledWith('/login');
   });
 });
+
+describe('AppSidebar: keyboard and screen readers (ALF-37)', () => {
+  it('the panel button says whether the menu is open', () => {
+    renderSidebar(true);
+    expect(screen.getByRole('button', { name: 'Ocultar menú' }).getAttribute('aria-expanded')).toBe('true');
+
+    act(() => {
+      fireEvent.click(screen.getByRole('button', { name: 'Ocultar menú' }));
+    });
+    expect(screen.getByRole('button', { name: 'Mostrar menú' }).getAttribute('aria-expanded')).toBe('false');
+  });
+
+  it('hidden: the initials are reached with the keyboard and show who is signed in', async () => {
+    renderSidebar(false);
+    const initials = foot().getByRole('img', { name: 'Lucía Vargas · Tesorero' });
+    expect(initials.tabIndex).toBe(0);
+
+    act(() => {
+      initials.focus();
+    });
+    expect(document.activeElement).toBe(initials);
+    expect((await screen.findByRole('tooltip')).textContent).toBe('Lucía Vargas · Tesorero');
+  });
+});
