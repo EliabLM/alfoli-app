@@ -44,7 +44,7 @@ test('teclado en los sobres: three envelopes in a row without the mouse', async 
     ['mario', 0, 'Mario Inventado', '30000', '$200.000'],
   ] as const) {
     await typeTithe(page, envelopes, typed, downs, member, amount);
-    await expect(page.getByRole('status')).toHaveText('Sobre guardado.');
+    await expect(page.getByRole('status').filter({ hasText: 'Sobre guardado.' })).toBeVisible();
     await expect(envelopes.getByRole('listitem').filter({ hasText: member })).toBeVisible();
     await expect(envelopes.getByTestId('envelopes-total')).toHaveText(total);
     await expect(envelopes.getByLabel('Monto')).toHaveValue('');
