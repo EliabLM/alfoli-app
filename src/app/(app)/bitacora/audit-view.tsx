@@ -60,8 +60,8 @@ function AuditList({ items, today }: { items: AuditItem[]; today: string }) {
                       <span className="text-[15px] leading-[1.35]">
                         <b className="font-semibold">{item.who}</b> {item.sentence}
                       </span>
-                      {/* A change of name is told by both names, whole (Design, "En la bitácora"). */}
-                      {item.action === 'user.nameChanged' ? (
+                      {/* A change of name or password is told by its summary, whole (Design, "En la bitácora"). */}
+                      {item.action === 'user.nameChanged' || item.action === 'user.passwordChanged' ? (
                         <span className="text-[13px] break-words text-muted-foreground">{item.summary}</span>
                       ) : (
                         <span className="truncate text-[13px] text-muted-foreground">{item.what}</span>
