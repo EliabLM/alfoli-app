@@ -35,6 +35,7 @@ describe('describeAction', () => {
       'reconciliation.opened', 'reconciliation.closed', 'reconciliation.realMoneyNoted',
       'reconciliation.titheTransferAdjusted',
       'user.passwordChanged',
+      'user.nameChanged',
     ];
     for (const action of written) {
       const label = describeAction({ action });
@@ -281,5 +282,22 @@ describe('a change of password (ALF-96)', () => {
       tone: 'edit',
     });
     expect(summarizeChanges([], 'user.passwordChanged')).toBe('Sin datos de la clave');
+  });
+});
+
+describe('a change of name (ALF-95)', () => {
+  const [before, after] = [{ name: 'Lucía Vargas' }, { name: 'Lucía Vargas Ríos' }];
+
+  it('reads as in the Design, with the name before and after', () => {
+    expect(describeAction({ action: 'user.nameChanged', before, after })).toMatchObject({
+      sentence: 'cambió su nombre',
+      badge: 'Cambió su nombre',
+      title: 'Nombre cambiado',
+      tone: 'edit',
+      icon: 'edit',
+    });
+    const changes = describeChanges(before, after, {}, 'User');
+    expect(changes).toEqual([{ field: 'Nombre', before: 'Lucía Vargas', after: 'Lucía Vargas Ríos' }]);
+    expect(summarizeChanges(changes, 'user.nameChanged')).toBe('Antes: Lucía Vargas · Después: Lucía Vargas Ríos');
   });
 });

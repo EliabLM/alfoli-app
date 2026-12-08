@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { initialsOf, planUserName } from './user-name';
+import { initialsOf, isSameUserName, planUserName } from './user-name';
 
 const accepts = (typed: string, saved = typed) => expect(planUserName(typed)).toEqual({ ok: true, name: saved });
 
@@ -117,5 +117,19 @@ describe('initialsOf: the circle of a user (#98)', () => {
 
   it.each(['', '   ', '123', '(-) @ 😀'])('shows «U», of usuario, when there are no letters (%j)', (name) => {
     expect(initialsOf(name)).toBe('U');
+  });
+});
+
+describe('isSameUserName: whether there is a name to save (#95)', () => {
+  it('is the same when only the spaces or the apostrophe of the keyboard differ', () => {
+    expect(isSameUserName('Lucía Vargas', 'Lucía Vargas')).toBe(true);
+    expect(isSameUserName('Lucía Vargas', '  Lucía   Vargas ')).toBe(true);
+    expect(isSameUserName("Ana D'Alessandro", 'Ana D’Alessandro')).toBe(true);
+  });
+
+  it('is another when a letter, an accent or a capital changes', () => {
+    for (const typed of ['Lucía Vargas Ríos', 'Lucia Vargas', 'lucía vargas', '']) {
+      expect(isSameUserName('Lucía Vargas', typed), typed).toBe(false);
+    }
   });
 });
