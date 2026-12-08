@@ -4,11 +4,11 @@ import { AlertTriangle, Check } from 'lucide-react';
 import { cn } from '@/lib/utils';
 
 const toastVariants = cva(
-  'fixed inset-x-4 bottom-[calc(10rem+env(safe-area-inset-bottom))] z-40 mx-auto flex max-w-md items-start gap-2.5 rounded-lg px-3.5 py-3 text-sm leading-[1.45] shadow-[0_8px_24px_rgba(0,0,0,.2)] md:bottom-6',
+  'fixed inset-x-4 bottom-[calc(10rem+env(safe-area-inset-bottom))] z-40 mx-auto flex max-w-md items-start gap-2.5 rounded-lg px-3.5 py-3 text-sm leading-[1.45] shadow-[var(--shadow)] md:bottom-6',
   {
     variants: {
       variant: {
-        default: 'bg-foreground text-primary-foreground',
+        default: 'bg-foreground text-background',
         warning: 'border border-warning/30 bg-warning-soft text-warning',
       },
     },

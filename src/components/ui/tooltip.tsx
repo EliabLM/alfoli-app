@@ -20,7 +20,7 @@ export function TooltipContent({ className, sideOffset = 10, children, ...props 
         data-slot="tooltip-content"
         sideOffset={sideOffset}
         className={cn(
-          'z-50 rounded-lg bg-foreground px-2.5 py-1.5 text-[13px] font-medium whitespace-nowrap text-background shadow-[0_8px_24px_rgba(28,26,23,.16)] animate-in fade-in-0 data-[state=closed]:animate-out data-[state=closed]:fade-out-0',
+          'z-50 rounded-lg bg-foreground px-2.5 py-1.5 text-[13px] font-medium whitespace-nowrap text-background shadow-[var(--shadow)] animate-in fade-in-0 data-[state=closed]:animate-out data-[state=closed]:fade-out-0',
           className,
         )}
         {...props}

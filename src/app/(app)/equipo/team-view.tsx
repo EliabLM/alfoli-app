@@ -285,7 +285,7 @@ export function TeamView({ rows, canWrite, actions }: { rows: TeamRow[]; canWrit
 
       {canWrite && (
         <div className="fixed inset-x-4 bottom-[calc(5.5rem+env(safe-area-inset-bottom))] z-10 md:hidden">
-          <Button type="button" size="lg" onClick={() => setInviting(true)} className="w-full shadow-[0_8px_24px_rgba(0,0,0,.15)]">
+          <Button type="button" size="lg" onClick={() => setInviting(true)} className="w-full shadow-[var(--shadow)]">
             <Plus aria-hidden="true" />
             Invitar a un pastor
           </Button>

@@ -15,11 +15,11 @@ export const Sheet = DialogPrimitive.Root;
 export function SheetContent({ className, children, ...props }: React.ComponentProps<typeof DialogPrimitive.Content>) {
   return (
     <DialogPrimitive.Portal>
-      <DialogPrimitive.Overlay className="fixed inset-0 z-50 bg-foreground/35 data-[state=open]:animate-in data-[state=open]:fade-in-0" />
+      <DialogPrimitive.Overlay className="fixed inset-0 z-50 bg-overlay data-[state=open]:animate-in data-[state=open]:fade-in-0" />
       <DialogPrimitive.Content
         data-slot="sheet-content"
         className={cn(
-          'fixed inset-0 z-50 flex flex-col bg-card text-card-foreground outline-none md:left-auto md:w-[440px] md:max-w-full md:shadow-[0_12px_32px_rgba(28,26,23,.16)]',
+          'fixed inset-0 z-50 flex flex-col bg-card text-card-foreground outline-none md:left-auto md:w-[440px] md:max-w-full md:shadow-[var(--shadow)]',
           className,
         )}
         {...props}
