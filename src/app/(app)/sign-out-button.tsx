@@ -1,5 +1,6 @@
 'use client';
 
+import { LogOut } from 'lucide-react';
 import { useRouter } from 'next/navigation';
 import { Button } from '@/components/ui/button';
 import { authClient } from '@/lib/auth-client';
@@ -14,13 +15,14 @@ export function useSignOut(): () => Promise<void> {
   };
 }
 
-/** «Salir» of Más on a phone. The side menu has its own «Cerrar sesión». */
+/** «Cerrar sesión» of Más on a phone. The side menu draws its own. */
 export function SignOutButton() {
   const signOut = useSignOut();
 
   return (
-    <Button type="button" variant="outline" onClick={signOut}>
-      Salir
+    <Button type="button" variant="outline" size="lg" onClick={signOut}>
+      <LogOut aria-hidden="true" />
+      Cerrar sesión
     </Button>
   );
 }
