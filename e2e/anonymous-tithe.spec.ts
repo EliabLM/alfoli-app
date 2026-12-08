@@ -10,10 +10,10 @@ import { registerChurch, signInAndAccept } from './own-church';
 const box = (form: Locator) => form.getByRole('checkbox', { name: 'Anónimo' });
 
 /** Light and dark, for the pull request. */
-async function bothThemes(page: Page, path: (name: string) => string, name: string) {
+async function bothThemes(page: Page, path: (name: string) => string, name: string, fullPage = false) {
   for (const colorScheme of ['light', 'dark'] as const) {
     await page.emulateMedia({ colorScheme });
-    await page.screenshot({ path: path(`${name}-${colorScheme}.png`) });
+    await page.screenshot({ path: path(`${name}-${colorScheme}.png`), fullPage });
   }
   await page.emulateMedia({ colorScheme: 'light' });
 }
@@ -82,7 +82,7 @@ test('sobre anónimo: counted from the keyboard, given its member and named in t
   await expect(form.getByRole('status')).toHaveText(/Ingreso guardado/);
   await form.getByRole('button', { name: 'Cerrar sin guardar' }).click();
   await expect(entryLine(page, 'Diezmo anónimo').filter({ hasText: 'Transferencia' })).toContainText('$20.000');
-  await bothThemes(page, shot, 'libro');
+  await bothThemes(page, shot, 'libro', true);
 
   // The 10 % counts them, and the minutes call them by their name.
   await goTo(page, 'Conciliar');
@@ -94,5 +94,5 @@ test('sobre anónimo: counted from the keyboard, given its member and named in t
   await page.getByRole('region', { name: 'Conciliaciones cerradas' }).getByRole('link', { name: /Ver acta/ }).click();
   await expect(page.getByRole('main').getByText('Diezmo anónimo', { exact: true })).toHaveCount(2);
   await expect(page.getByRole('main').getByText('Diezmo · Marta Inventada')).toBeVisible();
-  await bothThemes(page, shot, 'acta');
+  await bothThemes(page, shot, 'acta', true);
 });
