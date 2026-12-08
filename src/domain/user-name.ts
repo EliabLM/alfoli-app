@@ -52,12 +52,19 @@ export function planUserName(typed: string): UserNameResult {
   return broken ? { ok: false, errors: [broken[1]] } : { ok: true, name };
 }
 
-/** «Lucía Vargas» → «LV»: the first letter of the first two words of a name. */
+/** The circle of a name without a single letter: «U», of usuario. */
+const NO_INITIALS = 'U';
+
+/**
+ * «Ana (tesorera de prueba)» → «AT»: the first letter of the first two words
+ * that have one. Names saved before the rule above may carry signs or numbers.
+ */
 export function initialsOf(name: string): string {
-  return name
+  const initials = name
+    .normalize('NFC')
     .split(/\s+/)
-    .filter(Boolean)
+    .flatMap((word) => word.match(/\p{L}\p{M}*/u) ?? [])
     .slice(0, 2)
-    .map((word) => word[0].toLocaleUpperCase('es'))
     .join('');
+  return initials.toLocaleUpperCase('es') || NO_INITIALS;
 }
