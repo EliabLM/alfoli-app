@@ -1,6 +1,9 @@
 @import 'tailwindcss';
 @import 'tw-animate-css';
 
+/* dark: follows the class that next-themes puts on <html>. */
+@custom-variant dark (&:where(.dark, .dark *));
+
 /* Tokens of the approved Design ("Sistema de diseño", 6-dic-2026). From ALF-27 the code is the source of truth. */
 :root {
   --radius: 0.625rem;
@@ -29,6 +32,37 @@
   --border: #e2dfd6;
   --input: #8c877b;
   --ring: #2f7a5c;
+  --new-row: #f3f9f5;
+}
+
+/* Dark pairs of the same tokens (Design «Marco · paleta clara y oscura», spec #78, 7-dic-2026). */
+.dark {
+  --background: #141311;
+  --foreground: #eceae4;
+  --card: #1d1b18;
+  --card-foreground: #eceae4;
+  --popover: #23211e;
+  --popover-foreground: #eceae4;
+  --primary: #7bcba5;
+  --primary-foreground: #0f2a1f;
+  --secondary: #2a2823;
+  --secondary-foreground: #eceae4;
+  --muted: #26241f;
+  --muted-foreground: #a8a296;
+  --accent: #1e3a2f;
+  --accent-foreground: #9ad8b9;
+  --destructive: #f2877c;
+  --destructive-foreground: #2a0b07;
+  --destructive-soft: #3a1c19;
+  --warning: #f0b95a;
+  --warning-soft: #36290f;
+  --info: #8db4f5;
+  --info-soft: #1a2740;
+  --income: #6ccb9c;
+  --border: #34312b;
+  --input: #7a7468;
+  --ring: #5fb891;
+  --new-row: #1a2a22;
 }
 
 @theme inline {
@@ -59,6 +93,7 @@
   --color-border: var(--border);
   --color-input: var(--input);
   --color-ring: var(--ring);
+  --color-new-row: var(--new-row);
   --radius-sm: calc(var(--radius) - 4px);
   --radius-md: calc(var(--radius) - 2px);
   --radius-lg: var(--radius);

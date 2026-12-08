@@ -1,4 +1,5 @@
 import Link from 'next/link';
+import { ThemeSwitcher } from '@/components/theme';
 import { requireAppAccess } from '@/server/current';
 import { BottomBar, SideMenu } from './app-nav';
 import { navigationFor } from './navigation';
@@ -21,7 +22,7 @@ export default async function AppLayout({ children }: Readonly<{ children: React
 
   return (
     <div className="md:flex md:min-h-dvh">
-      <aside className="sticky top-0 hidden h-dvh w-60 shrink-0 flex-col gap-1 border-r border-border bg-card px-3 py-5 md:flex">
+      <aside className="sticky top-0 hidden h-dvh w-62 shrink-0 flex-col gap-1 border-r border-border bg-card px-3 py-5 md:flex">
         <Link href="/" className="flex flex-col px-2 pb-5 outline-none focus-visible:ring-[3px] focus-visible:ring-ring/40">
           <span className="font-serif text-xl font-bold">Alfolí</span>
           {church && <span className="text-xs break-words text-muted-foreground">{church.name}</span>}
@@ -31,6 +32,9 @@ export default async function AppLayout({ children }: Readonly<{ children: React
           <div className="flex flex-col">
             <span className="text-sm font-semibold break-words">{user.name}</span>
             {church && <span className="text-xs text-muted-foreground">{ROLE_LABEL[church.role]}</span>}
+          </div>
+          <div className="-mx-1">
+            <ThemeSwitcher compact />
           </div>
           <SignOutButton />
         </div>
