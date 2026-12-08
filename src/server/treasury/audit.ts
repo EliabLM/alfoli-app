@@ -97,6 +97,8 @@ async function toRows(tx: Tx, logs: Log[]): Promise<AuditRow[]> {
     }
     // An acceptance has no name: it is told apart by the version of the text.
     if (log.entity === 'PrivacyAcceptance') what = `Versión ${String(subject?.noticeVersion ?? '')}`;
+    // What a user changes of their own is about them, under the name they have now.
+    if (log.entity === 'User') what = personName.get(log.entityId) ?? GONE;
     return {
       id: log.id,
       seq: log.seq.toString(),

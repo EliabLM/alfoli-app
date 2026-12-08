@@ -34,6 +34,7 @@ describe('describeAction', () => {
       'invitation.created', 'invitation.resent', 'invitation.accepted',
       'reconciliation.opened', 'reconciliation.closed', 'reconciliation.realMoneyNoted',
       'reconciliation.titheTransferAdjusted',
+      'user.passwordChanged',
     ];
     for (const action of written) {
       const label = describeAction({ action });
@@ -268,5 +269,17 @@ describe('openingSnapshot: the opening balances are told by their date, not by a
   it('adds nothing to what says no fortnight, nor to a missing snapshot', () => {
     expect(openingSnapshot({ realCash: '10.00' }, '2026-10-05')).toEqual({ realCash: '10.00' });
     expect(openingSnapshot(null, '2026-10-05')).toBeNull();
+  });
+});
+
+describe('a change of password (ALF-96)', () => {
+  it('reads as in the Design, without any datum of the password', () => {
+    expect(describeAction({ action: 'user.passwordChanged' })).toMatchObject({
+      sentence: 'cambió su clave',
+      badge: 'Cambió su clave',
+      title: 'Clave cambiada',
+      tone: 'edit',
+    });
+    expect(summarizeChanges([], 'user.passwordChanged')).toBe('Sin datos de la clave');
   });
 });

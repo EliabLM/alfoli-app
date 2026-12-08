@@ -40,6 +40,7 @@ const SUBJECT: Record<string, string> = {
   Reconciliation: 'Conciliación',
   Church: 'Iglesia',
   PrivacyAcceptance: 'Aviso de privacidad',
+  User: 'Persona',
 };
 
 export function toAuditItem(row: AuditRow, today: string): AuditItem {
@@ -61,7 +62,7 @@ export function toAuditItem(row: AuditRow, today: string): AuditItem {
     inLedger: row.entity === 'Entry' && row.action !== 'entry.deleted',
     changes: row.changes,
     reversal: row.reversal,
-    summary: summarizeChanges(row.changes),
+    summary: summarizeChanges(row.changes, row.action),
   };
 }
 

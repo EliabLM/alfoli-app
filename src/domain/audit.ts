@@ -135,6 +135,8 @@ export function describeAction(entry: { action: string; before?: AuditSnapshot; 
       return label('ajustó el traslado al Diezmo de diezmos', 'Traslado al Diezmo de diezmos ajustado', 'edit', 'money');
     case 'reconciliation.closed':
       return label('cerró una conciliación', 'Conciliación cerrada', 'create', 'check');
+    case 'user.passwordChanged':
+      return label('cambió su clave', 'Clave cambiada', 'edit', 'edit');
   }
 
   return label('hizo un cambio', 'Cambio registrado', 'other', 'edit');
@@ -272,7 +274,9 @@ export function describeReversal(after: AuditSnapshot): Change[] {
 }
 
 /** One line for what changed, to read before opening the detail: «2 datos cambiaron: monto, medio». */
-export function summarizeChanges(changes: readonly Change[]): string {
+export function summarizeChanges(changes: readonly Change[], action?: string): string {
+  // The log keeps nothing of a password, and says so instead of looking incomplete.
+  if (action === 'user.passwordChanged') return 'Sin datos de la clave';
   if (changes.length === 0) return 'Sin datos que mostrar';
   if (changes.every((change) => change.before === null)) {
     return `Nuevo: ${changes.slice(0, 2).map((change) => change.after).join(' · ')}`;
