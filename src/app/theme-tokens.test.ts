@@ -93,7 +93,7 @@ function contrast(a: string, b: string): number {
   return (hi + 0.05) / (lo + 0.05);
 }
 
-/** The text and background of each figure of the book and each badge of a difference. */
+/** The text and background of each figure of the book, each badge of a difference and the help of a field. */
 const FIGURES: [string, string, string][] = [
   ['income', '--income', '--card'],
   ['income on a new row', '--income', '--new-row'],
@@ -105,12 +105,13 @@ const FIGURES: [string, string, string][] = [
   ['Sobra and Pendiente', '--warning', '--warning-soft'],
   ['Cuadra and Conciliado', '--accent-foreground', '--accent'],
   ['Sin anotar', '--muted-foreground', '--muted'],
+  ['help inside a field, as in the member search', '--muted-foreground', '--card'],
 ];
 
 describe.each([
   ['light', light],
   ['dark', { ...light, ...dark }],
-])('AA contrast of the figures and differences (%s)', (_theme, palette) => {
+])('AA contrast of the figures, differences and help (%s)', (_theme, palette) => {
   it.each(FIGURES)('%s', (_name, text, background) => {
     expect(contrast(palette[text], palette[background])).toBeGreaterThanOrEqual(4.5);
   });
