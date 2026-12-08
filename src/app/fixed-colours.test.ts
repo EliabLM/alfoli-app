@@ -43,3 +43,21 @@ describe('colours', () => {
     expect(found).toEqual([]);
   });
 });
+
+/** «Marco · paleta clara y oscura»: which token each surface takes, so it is told apart in dark too. */
+describe('tokens of each surface', () => {
+  const lines = (pattern: RegExp) =>
+    sources(SRC).flatMap((file) =>
+      readFileSync(join(SRC, file), 'utf8')
+        .split('\n')
+        .flatMap((line, index) => (pattern.test(line) ? [`${file}:${index + 1}`] : [])),
+    );
+
+  it('dividers and card edges use --border, not --secondary, which is lost on a dark card', () => {
+    expect(lines(/\bborder-secondary\b/)).toEqual([]);
+  });
+
+  it('text on --accent uses --accent-foreground', () => {
+    expect(lines(/\bbg-accent\b[^'"]*\btext-primary\b(?!-)/)).toEqual([]);
+  });
+});
