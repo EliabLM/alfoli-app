@@ -69,14 +69,14 @@ test('conciliación sin conexión: cada bloque dice que no cargó y no se puede 
 
   const open = page.getByRole('region', { name: /conciliación abierta/i });
   const block = (name: string) => open.getByRole('region', { name, exact: true });
-  const looseCash = block('Efectivo suelto');
+  const offerings = block('Ofrendas en efectivo');
   const money = block('Plata real');
   const restore = await cutAfterSaving(page);
-  await looseCash.getByLabel('Monto').pressSequentially('40000');
-  await looseCash.getByRole('button', { name: 'Guardar efectivo suelto' }).click();
+  await offerings.getByLabel('Monto').pressSequentially('40000');
+  await offerings.getByRole('button', { name: 'Guardar ofrenda' }).click();
 
   const blocks = [
-    ['Efectivo suelto', 'el efectivo suelto'],
+    ['Ofrendas en efectivo', 'las ofrendas en efectivo'],
     ['Transferencias', 'las transferencias'],
     ['Reparto y gastos', 'los gastos'],
     ['Plata real', 'la plata real'],
@@ -93,6 +93,8 @@ test('conciliación sin conexión: cada bloque dice que no cargó y no se puede 
   await expect(open.getByTestId('difference')).toHaveCount(0);
   // Closing cannot be undone: not with figures of before.
   await expect(open.getByRole('button', { name: 'Cerrar conciliación' })).toBeHidden();
+  // Each offering is a new one: with the list unknown, it is not offered again.
+  await expect(offerings.getByRole('button', { name: 'Guardar ofrenda' })).toBeHidden();
   // What does not depend on the figures can still be written.
   await expect(money.getByRole('button', { name: 'Guardar efectivo real' })).toBeVisible();
   await expectNoSidewaysScroll(page);
@@ -102,7 +104,7 @@ test('conciliación sin conexión: cada bloque dice que no cargó y no se puede 
   await restore();
   await money.getByRole('button', { name: 'Intentar de nuevo' }).click();
   await expect(open.getByText(/No pudimos cargar/)).toHaveCount(0);
-  await expect(looseCash.getByTestId('loose-cash-total')).toHaveText('$40.000');
+  await expect(offerings.getByTestId('loose-cash-total')).toHaveText('$40.000');
   await expect(money.getByRole('group', { name: 'Efectivo' }).getByTestId('book-balance')).toHaveText('$160.000');
   await expect(block('Diezmo de diezmos').getByTestId('tithe-proposal')).toHaveText('$12.000');
   await expect(open.getByRole('heading', { name: '2 movimientos pendientes' })).toBeVisible();

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { countSheet, looseCashEntry, planEnvelope, planLooseCash } from './count';
+import { countSheet, looseCashEntries, planEnvelope, planLooseCash, planLooseCashCorrection } from './count';
 import type { Fund } from './funds';
 import type { Entry } from './ledger';
 import type { Member } from './members';
@@ -81,9 +81,9 @@ describe('planEnvelope (story 44)', () => {
   });
 });
 
-describe('planLooseCash (story 45)', () => {
-  it('is one cash offering without a member, marked as the loose cash of the meeting', () => {
-    const planned = planLooseCash(funds, meeting, '350.000');
+describe('planLooseCash (spec 128, stories 10 to 13)', () => {
+  it('is a cash offering without a member, dated the fortnight and marked as counted in the meeting', () => {
+    const planned = planLooseCash(funds, meeting, { amount: '350.000', concept: '' });
 
     expect(planned).toMatchObject({
       ok: true,
@@ -100,21 +100,69 @@ describe('planLooseCash (story 45)', () => {
     });
   });
 
-  it('refuses no amount, and a meeting that is not open', () => {
-    expect(planLooseCash(funds, meeting, '0').ok).toBe(false);
-    expect(planLooseCash(funds, null, '350.000').ok).toBe(false);
+  it('keeps the concept of a special offering', () => {
+    expect(planLooseCash(funds, meeting, { amount: '300.000', concept: '  Ofrenda   Ferretería de Prueba ' })).toMatchObject({
+      ok: true,
+      entry: { concept: 'Ofrenda Ferretería de Prueba', fundId: offerings.id, looseCashOfId: meeting.id },
+    });
+  });
+
+  it('asks for an amount above zero, and an open meeting', () => {
+    for (const amount of ['', '0']) {
+      expect(planLooseCash(funds, meeting, { amount, concept: '' })).toEqual({ ok: false, errors: ['Escriba un monto mayor que cero.'] });
+    }
+    expect(planLooseCash(funds, null, { amount: '350.000', concept: '' })).toEqual({ ok: false, errors: ['No hay una conciliación abierta.'] });
   });
 });
 
-describe('looseCashEntry', () => {
-  it('is the pending cash offering marked for the meeting, if it still is one', () => {
-    const marked = entry({ looseCashOfId: meeting.id });
+describe('looseCashEntries', () => {
+  it('are the pending cash offerings counted in the meeting, the first one counted first', () => {
+    const first = entry({ looseCashOfId: meeting.id });
+    const second = entry({ looseCashOfId: meeting.id });
 
-    expect(looseCashEntry(funds, [entry(), marked], meeting.id)).toEqual(marked);
-    expect(looseCashEntry(funds, [entry({ looseCashOfId: 'c-0' })], meeting.id)).toBeNull();
-    // Corrected in the book to another fund: it is no longer the loose cash.
-    expect(looseCashEntry(funds, [entry({ looseCashOfId: meeting.id, fundId: temple.id })], meeting.id)).toBeNull();
-    expect(looseCashEntry(funds, [entry({ looseCashOfId: meeting.id, reconciliationId: 'c-0' })], meeting.id)).toBeNull();
+    expect(looseCashEntries(funds, [second, entry(), first], meeting.id)).toEqual([first, second]);
+  });
+
+  it('leaves out those of another meeting, the reconciled ones and those moved to another fund in the book', () => {
+    const others = [
+      entry({ looseCashOfId: 'c-0' }),
+      entry({ looseCashOfId: meeting.id, fundId: temple.id }),
+      entry({ looseCashOfId: meeting.id, reconciliationId: 'c-0' }),
+    ];
+
+    expect(looseCashEntries(funds, others, meeting.id)).toEqual([]);
+  });
+});
+
+describe('planLooseCashCorrection (spec 128, story 15)', () => {
+  const current = entry({ looseCashOfId: meeting.id, date: '2026-11-30', concept: 'Ofrenda suelta' });
+
+  it('changes the amount and the concept, and nothing else', () => {
+    expect(planLooseCashCorrection(funds, meeting, current, { amount: '80.000', concept: 'Ofrenda de prueba' })).toEqual({
+      ok: true,
+      entry: { ...current, amount: 8_000_000n, concept: 'Ofrenda de prueba' },
+    });
+  });
+
+  it('goes back to "Ofrenda suelta" without a concept', () => {
+    const special = { ...current, concept: 'Ofrenda de prueba' };
+
+    expect(planLooseCashCorrection(funds, meeting, special, { amount: '10.000', concept: ' ' })).toMatchObject({
+      ok: true,
+      entry: { concept: 'Ofrenda suelta' },
+    });
+  });
+
+  it('refuses what is not an offering counted in the meeting', () => {
+    const input = { amount: '1.000', concept: '' };
+    for (const other of [null, entry(), { ...current, looseCashOfId: 'c-0' }, { ...current, reconciliationId: 'c-0' }]) {
+      expect(planLooseCashCorrection(funds, meeting, other, input)).toEqual({
+        ok: false,
+        errors: ['Esa ofrenda ya no está en el conteo.'],
+      });
+    }
+    expect(planLooseCashCorrection(funds, meeting, current, { amount: '', concept: '' }).ok).toBe(false);
+    expect(planLooseCashCorrection(funds, { ...meeting, status: 'CLOSED' }, current, input).ok).toBe(false);
   });
 });
 
@@ -122,6 +170,7 @@ describe('countSheet', () => {
   const envelope = entry({ fundId: tithes.id, memberId: rios.id, amount: 12_000_000n });
   const second = entry({ fundId: tithes.id, memberId: marta.id, amount: 5_000_000n });
   const loose = entry({ looseCashOfId: meeting.id, amount: 35_000_000n });
+  const special = entry({ looseCashOfId: meeting.id, amount: 5_000_000n });
   const offeringInBook = entry({ amount: 2_000_000n });
   const titheTransfer = entry({ fundId: tithes.id, memberId: marta.id, channel: 'TRANSFER', amount: 20_000_000n });
   const offeringTransfer = entry({ channel: 'TRANSFER', amount: 3_000_000n });
@@ -134,7 +183,7 @@ describe('countSheet', () => {
   const sheet = countSheet(
     funds,
     members,
-    [envelope, second, loose, offeringInBook, titheTransfer, offeringTransfer, templeTransfer, cashExpense, transferExpense, deposit, reconciled],
+    [envelope, second, special, loose, offeringInBook, titheTransfer, offeringTransfer, templeTransfer, cashExpense, transferExpense, deposit, reconciled],
     meeting.id,
   );
 
@@ -146,10 +195,10 @@ describe('countSheet', () => {
     expect(sheet.envelopes.total).toBe(17_000_000n);
   });
 
-  it('keeps the loose cash apart from the cash offerings already in the book', () => {
-    expect(sheet.looseCash?.id).toBe(loose.id);
-    expect(sheet.otherCashOfferings.lines.map((line) => line.id)).toEqual([offeringInBook.id]);
-    expect(sheet.otherCashOfferings.total).toBe(2_000_000n);
+  it('lists the cash offerings counted in the meeting with their total, never those recorded in the book', () => {
+    expect(sheet.looseCash.lines.map((line) => line.id)).toEqual([loose.id, special.id]);
+    expect(sheet.looseCash.total).toBe(40_000_000n);
+    expect(sheet).not.toHaveProperty('otherCashOfferings');
   });
 
   it('adds up the pending incomes by transfer, never the expenses, the deposits or what is reconciled (story 46)', () => {

@@ -1,11 +1,11 @@
 import { expect, test } from '@playwright/test';
-import { addMember, countEnvelope } from './count-page';
+import { addMember, countEnvelope, countOffering } from './count-page';
 import { expectNoSidewaysScroll } from './layout';
 import { goTo } from './navigation';
 import { registerChurch, signInAndAccept } from './own-church';
 import { openRecord, pickFund, save } from './ledger-page';
 
-test('conteo: envelopes, loose cash, transfers and distribution go into the open reconciliation', async ({ page }, testInfo) => {
+test('conteo: envelopes, cash offerings, transfers and distribution go into the open reconciliation', async ({ page }, testInfo) => {
   // A long journey in one test: on a loaded machine the whole of it does not fit
   // in the default 30 s. Each expect keeps its own 5 s.
   test.slow();
@@ -32,15 +32,9 @@ test('conteo: envelopes, loose cash, transfers and distribution go into the open
   await countEnvelope(envelopes, 'Marta Inventada', '50000');
   await expect(envelopes.getByTestId('envelopes-total')).toHaveText('$170.000');
 
-  const loose = page.getByRole('region', { name: 'Efectivo suelto' });
-  await loose.getByLabel('Monto').pressSequentially('300000');
-  await loose.getByRole('button', { name: 'Guardar efectivo suelto' }).click();
-  await expect(loose.getByTestId('loose-cash-total')).toHaveText('$300.000');
-  // Counted again: it corrects the same amount.
-  await loose.getByLabel('Monto').fill('');
-  await loose.getByLabel('Monto').pressSequentially('350000');
-  await loose.getByRole('button', { name: 'Corregir efectivo suelto' }).click();
-  await expect(loose.getByTestId('loose-cash-total')).toHaveText('$350.000');
+  const offerings = page.getByRole('region', { name: 'Ofrendas en efectivo' });
+  await countOffering(offerings, '350000');
+  await expect(offerings.getByTestId('loose-cash-total')).toHaveText('$350.000');
 
   const distribution = page.getByRole('region', { name: 'Reparto y gastos' });
   await distribution.getByRole('button', { name: 'Registrar gasto' }).click();

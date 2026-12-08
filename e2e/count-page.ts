@@ -21,3 +21,13 @@ export async function countEnvelope(envelopes: Locator, member: string, amount: 
   await expect(envelopes.getByLabel('Monto')).toHaveValue('');
   await expect(envelopes.getByLabel('Miembro que diezma')).toHaveValue('');
 }
+
+/** One cash offering of the count; without a concept it is "Ofrenda suelta". */
+export async function countOffering(offerings: Locator, amount: string, concept = '') {
+  await offerings.getByLabel('Monto').pressSequentially(amount);
+  if (concept) await offerings.getByLabel('Concepto (opcional)').fill(concept);
+  await offerings.getByRole('button', { name: 'Guardar ofrenda' }).click();
+  // Ready for the next one.
+  await expect(offerings.getByLabel('Monto')).toHaveValue('');
+  await expect(offerings.getByLabel('Concepto (opcional)')).toHaveValue('');
+}
