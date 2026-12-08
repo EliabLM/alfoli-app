@@ -187,3 +187,43 @@ test('the list shows how many tithes each member has: a table on a laptop, rows 
     await expect(rowOf(page, name)).toContainText('Familia · 0 diezmos');
   }
 });
+
+test('a name over 80 characters is refused whole, typed or pasted, never cut (#138)', async ({ page, context }, testInfo) => {
+  const tag = testInfo.project.name.replace(/\W+/g, '');
+  const name = `Largo${tag} Pardo`;
+  const long = `${name} ${'a'.repeat(80 - name.length)}`; // 81 characters
+  const refusal = 'El nombre puede tener hasta 80 caracteres.';
+  await context.grantPermissions(['clipboard-read', 'clipboard-write']);
+  await signIn(page);
+  await page.goto('/miembros');
+  await addMember(page, name, 'Persona');
+
+  // Creating, typing it.
+  await page.getByRole('button', { name: 'Agregar miembro' }).first().click();
+  let dialog = page.getByRole('dialog', { name: 'Agregar miembro' });
+  let field = dialog.getByLabel('Nombre como va en el libro');
+  await field.pressSequentially(long);
+  await expect(field).toHaveValue(long);
+  await dialog.getByRole('button', { name: 'Agregar miembro' }).click();
+  await expect(dialog.getByRole('alert')).toHaveText(refusal);
+  await expect(field).toHaveValue(long);
+  await page.screenshot({ path: testInfo.outputPath('miembros-agregar.png') });
+  await dialog.getByRole('button', { name: 'Cerrar sin guardar' }).click();
+
+  // Renaming, pasting it.
+  await rowOf(page, name).getByRole('button', { name: 'Editar' }).click();
+  dialog = page.getByRole('dialog', { name: 'Editar miembro' });
+  field = dialog.getByLabel('Nombre como va en el libro');
+  await page.evaluate((text) => navigator.clipboard.writeText(text), long);
+  await field.fill('');
+  await field.press('ControlOrMeta+v');
+  await expect(field).toHaveValue(long);
+  await dialog.getByRole('button', { name: 'Guardar cambios' }).click();
+  await expect(dialog.getByRole('alert')).toHaveText(refusal);
+  await page.screenshot({ path: testInfo.outputPath('miembros-renombrar.png') });
+  await dialog.getByRole('button', { name: 'Cerrar sin guardar' }).click();
+
+  // Nothing was saved, cut or whole.
+  await expect(rowOf(page, `Largo${tag}`)).toHaveCount(1);
+  await expect(rowOf(page, `Largo${tag}`)).not.toContainText('aaa');
+});

@@ -124,3 +124,26 @@ test('miembro nuevo en Nuevo ingreso: the panel stays open and the tithe is save
   await expect(form).toHaveCount(0);
   await expect(entryLine(page, 'Marta Inventada')).toContainText('$40.000');
 });
+
+test('miembro nuevo con más de 80 caracteres: refused whole in the dialog, never cut (#138)', async ({ page }, testInfo) => {
+  const church = registerChurch('ModalLargo', 'Rosa Largo', `${testInfo.project.name} ${testInfo.retry} ${Date.now()}`);
+  await signInAndAccept(page, church);
+  await page.goto('/libro');
+  const form = await openRecord(page, 'Ingreso');
+  await pickFund(form, 'Diezmos');
+  const dialog = await createFrom(page, form, 'Marta Inventada');
+  const field = dialog.getByLabel('Nombre como va en el libro');
+  const long = `Marta ${'a'.repeat(75)}`; // 81 characters
+
+  await field.fill(long);
+  await expect(field).toHaveValue(long);
+  await page.keyboard.press('Enter');
+  await expect(dialog.getByRole('alert')).toHaveText('El nombre puede tener hasta 80 caracteres.');
+  await expect(field).toHaveValue(long);
+  await expectNoSidewaysScroll(page);
+  await bothThemes(page, (file) => testInfo.outputPath(file), 'modal-largo');
+
+  // Nobody was created.
+  await page.goto('/miembros');
+  await expect(page.getByRole('heading', { name: 'Agregue a quienes diezman' })).toBeVisible();
+});

@@ -115,7 +115,6 @@ export function NewMemberDialog({
             <Input
               id={`${id}-name`}
               name="name"
-              maxLength={80}
               autoComplete="off"
               readOnly={pending}
               value={name}
