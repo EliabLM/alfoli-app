@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react';
 import Link from 'next/link';
 import { ArrowDown, ArrowLeftRight, ArrowUp, Pencil, Undo2, Wallet } from 'lucide-react';
-import type { Channel, LedgerDay, LedgerRow } from '@/domain/ledger';
+import { entryTitle, type Channel, type LedgerDay, type LedgerRow } from '@/domain/ledger';
 import { formatPesos } from '@/domain/money';
 import { dayLabel } from '@/domain/time';
 import { Badge } from '@/components/ui/badge';
@@ -9,9 +9,6 @@ import { Card } from '@/components/ui/card';
 import { cn } from '@/lib/utils';
 
 export const CHANNEL_LABEL: Record<Channel, string> = { CASH: 'Efectivo', TRANSFER: 'Transferencia' };
-
-/** The concept, with the member of a tithe. */
-export const entryTitle = (row: LedgerRow) => (row.memberName ? `${row.concept} · ${row.memberName}` : row.concept);
 
 /** Where the money is and, for an expense, who spent it; for a transfer, where it goes. */
 export function entryDetail(row: LedgerRow): string {

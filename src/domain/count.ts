@@ -18,18 +18,18 @@ const LOOSE_CASH_CONCEPT = 'Ofrenda suelta';
 
 const fundOfKind = (funds: readonly Fund[], kind: Fund['kind']) => funds.find((fund) => fund.kind === kind)?.id ?? '';
 
-/** The envelope of one member: a cash tithe dated the fortnight, as the paper book (story 44; spec 113, story 22). */
+/** The envelope of one member, or an anonymous one: a cash tithe dated the fortnight, as the paper book (story 44; spec 113, story 22). */
 export function planEnvelope(
   funds: readonly Fund[],
   members: readonly Member[],
   meeting: Meeting | null,
-  input: { memberId: string; amount: string },
+  input: { memberId: string; anonymous?: boolean; amount: string },
 ): { ok: true; entry: NewEntry } | Rejection {
   const rejection = openRejection(meeting);
   if (rejection || !meeting) return rejection!;
   return planIncome(
     funds,
-    { date: meeting.fortnight, concept: '', amount: input.amount, fundId: fundOfKind(funds, 'TITHES'), channel: 'CASH', memberId: input.memberId },
+    { date: meeting.fortnight, concept: '', amount: input.amount, fundId: fundOfKind(funds, 'TITHES'), channel: 'CASH', memberId: input.memberId, anonymous: input.anonymous },
     members,
   );
 }
@@ -64,7 +64,10 @@ export function looseCashEntry(funds: readonly Fund[], entries: readonly Entry[]
   );
 }
 
-export type CountLine = Pick<Entry, 'id' | 'date' | 'concept' | 'amount' | 'channel'> & { memberName: string | null };
+export type CountLine = Pick<Entry, 'id' | 'date' | 'concept' | 'amount' | 'channel'> & {
+  memberName: string | null;
+  anonymous: boolean;
+};
 
 export type CountBlock = { lines: CountLine[]; total: Cents };
 
@@ -91,13 +94,14 @@ export function countSheet(
 ): CountSheet {
   const memberName = new Map(members.map((member) => [member.id, member.name]));
   const kinds = new Map(funds.map((fund) => [fund.id, incomeKind(fund)]));
-  const line = ({ id, date, concept, amount, channel, memberId }: Entry): CountLine => ({
+  const line = ({ id, date, concept, amount, channel, memberId, anonymous }: Entry): CountLine => ({
     id,
     date,
     concept,
     amount,
     channel,
     memberName: (memberId && memberName.get(memberId)) || null,
+    anonymous: anonymous === true,
   });
   const block = (chosen: readonly Entry[]): CountBlock => ({ lines: chosen.map(line), total: sum(chosen) });
 

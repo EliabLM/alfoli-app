@@ -10,7 +10,8 @@ import { requireAppAccess } from '@/server/current';
 import { getDb } from '@/server/db';
 import { getMinutes } from '@/server/treasury';
 import { BackLink } from '../../bitacora/back-link';
-import { CHANNEL_LABEL, entryDetail, entryTitle, signedAmount } from '../../libro/entries';
+import { entryTitle } from '@/domain/ledger';
+import { CHANNEL_LABEL, entryDetail, signedAmount } from '../../libro/entries';
 import { DifferenceBadge } from '../real-money-section';
 import { Totals } from './totals';
 
