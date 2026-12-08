@@ -233,6 +233,7 @@ describe('ledger', () => {
         reversible: false,
         memberId: null,
         memberName: null,
+        anonymous: false,
       },
       {
         id: late.id,
@@ -260,6 +261,7 @@ describe('ledger', () => {
         reversible: false,
         memberId: null,
         memberName: null,
+        anonymous: false,
       },
       {
         id: first.id,
@@ -287,6 +289,7 @@ describe('ledger', () => {
         reversible: false,
         memberId: null,
         memberName: null,
+        anonymous: false,
       },
     ]);
   });
