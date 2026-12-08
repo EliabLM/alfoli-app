@@ -132,7 +132,10 @@ export function MemberPicker({
   const search = useRef<HTMLInputElement>(null);
   const chosen = useRef(member !== null);
   useEffect(() => {
-    if (chosen.current && !member) search.current?.focus();
+    if (chosen.current && !member) {
+      search.current?.focus();
+      setCreated(0);
+    }
     chosen.current = member !== null;
   }, [member]);
 
