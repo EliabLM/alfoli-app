@@ -190,7 +190,7 @@ describe('a tithe with its member (stories 23 and 24)', () => {
     await setMemberActive(db, a.treasurerId, rincon.id, false);
 
     await expect(recordIncome(db, a.treasurerId, tithe({ memberId: '' }))).rejects.toMatchObject({
-      errors: ['El diezmo lleva el miembro que lo dio. Si no se sabe quién fue, regístrelo en Ofrendas.'],
+      errors: ['Elija el miembro o marque Anónimo.'],
     });
     await expect(recordIncome(db, a.treasurerId, offering(offerings.id, { memberId: rincon.id }))).rejects.toMatchObject({
       errors: ['La ofrenda no se identifica con un miembro: déjela sin miembro.'],
