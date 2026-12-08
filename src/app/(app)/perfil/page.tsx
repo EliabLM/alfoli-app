@@ -4,7 +4,7 @@ import { Badge } from '@/components/ui/badge';
 import { Card } from '@/components/ui/card';
 import { requireAppAccess } from '@/server/current';
 import { ROLE_LABEL } from '../navigation';
-import { changePasswordAction } from './actions';
+import { changeNameAction, changePasswordAction } from './actions';
 import { ProfileView } from './profile-view';
 
 export const metadata: Metadata = { title: 'Perfil' };
@@ -20,12 +20,12 @@ function Datum({ label, children }: { label: string; children: React.ReactNode }
 
 const VALUE = 'text-base font-semibold [overflow-wrap:anywhere]';
 
-/** Perfil (spec #79): the signed-in user reads their own data and changes their password, whatever their role. */
+/** Perfil (spec #79): the signed-in user reads their own data and changes their name and password, whatever their role. */
 export default async function ProfilePage() {
   const { user, church } = await requireAppAccess();
 
   return (
-    <ProfileView changePassword={changePasswordAction}>
+    <ProfileView name={user.name} changeName={changeNameAction} changePassword={changePasswordAction}>
       {/* On a laptop the note of the pastor closes the card; on a phone it goes under it. */}
       <section
         aria-label="Sus datos"

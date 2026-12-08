@@ -12,6 +12,7 @@ export type AuditItem = {
   time: string;
   who: string;
   role: string | null;
+  action: string;
   sentence: string;
   badge: string;
   title: string;
@@ -52,6 +53,7 @@ export function toAuditItem(row: AuditRow, today: string): AuditItem {
     time: clockLabel(row.at),
     who: row.who.name,
     role: row.who.role ? ROLE[row.who.role] : null,
+    action: row.action,
     sentence: row.label.sentence,
     badge: row.label.badge,
     title: row.label.title,
