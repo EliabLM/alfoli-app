@@ -221,6 +221,22 @@ describe('the names of members in the database itself', () => {
     await expect(insert(a.churchId, 'Ana Gómez Ruiz')).resolves.toBeDefined();
     await expect(insert(b.churchId, 'ana gómez')).resolves.toBeDefined();
   });
+
+  it('fold every accent the way the domain does, not only the Spanish ones (#114)', async () => {
+    await insert(a.churchId, 'DIAZ PEREZ');
+    await insert(a.churchId, 'João Çelik');
+    await insert(a.churchId, 'Zoë Åberg');
+
+    for (const repeated of [
+      'Díaz Pérez',
+      'JOAO CELIK',
+      'zoe aberg',
+      // The same letters typed with separate accents.
+      'Joa\u0303o C\u0327elik',
+    ]) {
+      await expect(insert(a.churchId, repeated)).rejects.toMatchObject({ code: '23505' });
+    }
+  });
 });
 
 describe('the migration that makes member names unique', () => {
