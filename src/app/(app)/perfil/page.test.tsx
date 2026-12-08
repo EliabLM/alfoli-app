@@ -110,6 +110,16 @@ function fill(current: string, next: string, repeated = next) {
 /** Presses «Cambiar clave» and waits for the answer. */
 const send = () => act(async () => void fireEvent.click(submit()));
 
+/**
+ * An answer that waits for the test. It must be given at the end: React keeps
+ * every later transition pending while an earlier one is unfinished.
+ */
+function held(action: typeof changeNameAction) {
+  let answer!: (value: unknown) => void;
+  action.mockReturnValue(new Promise((resolve) => (answer = resolve)));
+  return () => act(async () => answer({ ok: false, errors: [] }));
+}
+
 const alerts = () => screen.queryAllByRole('alert').map((alert) => alert.textContent);
 
 describe('Cambiar la clave (ALF-96)', () => {
@@ -204,13 +214,14 @@ describe('Cambiar la clave (ALF-96)', () => {
   });
 
   it('while it saves, the fields and the button wait', async () => {
-    changePasswordAction.mockReturnValue(new Promise(() => {}));
+    const finish = held(changePasswordAction);
     await renderProfile('TREASURER');
     fill('clave-segura-123', 'clave-nueva-456');
     await send();
 
     expect(screen.getByRole<HTMLButtonElement>('button', { name: 'Guardando…' }).disabled).toBe(true);
     expect(field('Clave actual').disabled).toBe(true);
+    await finish();
   });
 
   it('without connection, says that it did not save', async () => {
@@ -308,13 +319,14 @@ describe('Cambiar el nombre (ALF-95)', () => {
   });
 
   it('while it saves, the field and the button wait', async () => {
-    changeNameAction.mockReturnValue(new Promise(() => {}));
+    const finish = held(changeNameAction);
     await renderProfile('TREASURER');
     type('Su nombre', 'Lucía Ríos');
     await sendName();
 
     expect(screen.getByRole<HTMLButtonElement>('button', { name: 'Guardando…' }).disabled).toBe(true);
     expect(nameField().disabled).toBe(true);
+    await finish();
   });
 
   it('without connection, says that it did not save', async () => {
