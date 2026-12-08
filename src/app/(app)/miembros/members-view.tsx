@@ -2,7 +2,7 @@
 
 import { useActionState, useEffect, useMemo, useState } from 'react';
 import { ChevronRight, Loader2, Plus, Search, User, Users, X } from 'lucide-react';
-import { findSameName, searchMembers, type MemberType } from '@/domain/members';
+import { findSameName, memberInitialsOf, searchMembers, type MemberType } from '@/domain/members';
 import { dayLabel } from '@/domain/time';
 import type { MemberSummary } from '@/server/treasury';
 import { Alert } from '@/components/ui/alert';
@@ -26,17 +26,6 @@ const TYPE_LABEL: Record<MemberType, string> = { PERSON: 'Persona', FAMILY: 'Fam
 
 const titheCountText = (count: number) => `${count} ${count === 1 ? 'diezmo' : 'diezmos'}`;
 
-/** Two letters for the avatar: "Familia Rincón Ortega" → RO, "Ruth Galván" → RG. */
-function initials(name: string): string {
-  return name
-    .replace(/^Familia\s+/i, '')
-    .split(/\s+/)
-    .filter(Boolean)
-    .slice(0, 2)
-    .map((word) => word[0].toLocaleUpperCase('es'))
-    .join('');
-}
-
 /** Runs `onDone` once each time the action finishes without an error. */
 function useOnDone(state: FormState, onDone: () => void) {
   useEffect(() => {
@@ -56,7 +45,7 @@ function Avatar({ name, active, className }: { name: string; active: boolean; cl
         className,
       )}
     >
-      {initials(name)}
+      {memberInitialsOf(name)}
     </span>
   );
 }

@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   MAX_MEMBER_NAME_LENGTH,
+  memberInitialsOf,
   planMemberActive,
   planMemberUpdate,
   findSameName,
@@ -173,5 +174,25 @@ describe('searchTitheMembers (ALF-29)', () => {
 
   it('reports no deactivated member for an empty search', () => {
     expect(searchTitheMembers(members, ' ')).toEqual({ found: [angel, galvis, ruth], deactivated: [] });
+  });
+});
+
+describe('memberInitialsOf: the circle of a member (#102)', () => {
+  it('takes only letters from a name with signs or numbers', () => {
+    expect(memberInitialsOf('Ana (hija) Prueba')).toBe('AH');
+    expect(memberInitialsOf('«Rincón» - 2Ortega')).toBe('RO');
+  });
+
+  it('leaves out «Familia» at the start, as the Design does', () => {
+    expect(memberInitialsOf('Familia Rincón Ortega')).toBe('RO');
+    expect(memberInitialsOf('familia (Rincón) Ortega')).toBe('RO');
+  });
+
+  it('keeps the word when it is the whole name', () => {
+    expect(memberInitialsOf('Familia')).toBe('F');
+  });
+
+  it('shows «U» when there is no letter', () => {
+    expect(memberInitialsOf('123 - ()')).toBe('U');
   });
 });
