@@ -12,7 +12,7 @@ async function signIn(page: Page, person: Person) {
   await page.getByLabel('Correo').fill(person.email);
   await page.getByLabel('Clave').fill(person.password);
   await page.getByRole('button', { name: 'Entrar' }).click();
-  await expect(page.getByRole('heading', { name: TEST_CHURCH.name })).toBeVisible();
+  await expect(page.getByRole('heading', { name: TEST_CHURCH.name, exact: true })).toBeVisible();
 }
 
 /** The profile screen, with the data of whoever is signed in. */
@@ -32,7 +32,7 @@ async function expectProfileOf(page: Page, person: Person, role: string) {
 /** From the foot of the side menu on a laptop (visible and hidden), from Más on a phone. */
 async function openProfileEveryWay(page: Page, person: Person, role: string, isMobile: boolean) {
   if (isMobile) {
-    await goTo(page, 'Más');
+    await page.getByRole('navigation', { name: 'Principal' }).getByRole('link', { name: 'Más', exact: true }).click();
     await page.getByRole('main').getByRole('link', { name: 'Perfil', exact: true }).click();
     await expectProfileOf(page, person, role);
     await expect(page.getByRole('navigation', { name: 'Principal' }).locator('[aria-current="page"]')).toHaveText('Más');
@@ -82,6 +82,6 @@ test('el tesorero y el pastor abren su perfil', async ({ page, context, isMobile
   await page.getByLabel('Su nombre').fill(pastor.name);
   await page.getByLabel('Cree una clave').fill(pastor.password);
   await page.getByRole('button', { name: 'Crear clave y entrar' }).click();
-  await expect(page.getByRole('heading', { name: TEST_CHURCH.name })).toBeVisible();
+  await expect(page.getByRole('heading', { name: TEST_CHURCH.name, exact: true })).toBeVisible();
   await openProfileEveryWay(page, pastor, 'Pastor · solo consulta', isMobile);
 });
