@@ -17,6 +17,17 @@ export default defineConfig({
         },
       },
       {
+        // React components in a simulated browser: no database, no server.
+        // tsconfig keeps JSX for Next ("preserve"), so the tests compile it here.
+        resolve: { alias },
+        oxc: { jsx: { runtime: 'automatic' } },
+        test: {
+          name: 'component',
+          include: ['src/**/*.test.tsx'],
+          environment: 'jsdom',
+        },
+      },
+      {
         // Against a real PostgreSQL 17 (DATABASE_URL and DATABASE_URL_APP).
         // Files run one at a time because they share the database.
         resolve: { alias },
