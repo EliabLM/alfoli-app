@@ -19,11 +19,11 @@ import { RecordExpenseButton } from '../libro/record-entry';
 import { TitheTotalsCard } from '../libro/tithe-totals';
 import { NotLoaded } from '../load-state';
 import type { Reloading } from '../use-reloadable';
-import { recordEnvelopeAction, saveLooseCashAction } from './actions';
+import { recordEnvelopeAction } from './actions';
+import { LooseCash } from './loose-cash';
 
-// The count (Conteo) of the meeting: envelopes, loose cash, transfers and
-// distribution. The Design has no screen for it: it uses its amount field and
-// its member search, in one column so it reads the same on a phone.
+// The count (Conteo) of the meeting: envelopes, cash offerings, transfers and
+// distribution, in one column so it reads the same on a phone.
 
 export function Block({ title, hint, children }: { title: string; hint: string; children: ReactNode }) {
   const id = useId();
@@ -163,34 +163,6 @@ function EnvelopeForm({
   );
 }
 
-function LooseCashForm({ reconciliationId, saved, onSaved }: { reconciliationId: string; saved: boolean; onSaved: () => void }) {
-  const [state, action, pending] = useActionState(saveLooseCashAction, INITIAL_FORM_STATE);
-  const [amount, setAmount] = useState('');
-
-  useEffect(() => {
-    if (!state.done) return;
-    setAmount('');
-    onSaved();
-    // `onSaved` is a fresh function each render; only a new `done` counts.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [state.done]);
-
-  return (
-    <form action={action} noValidate aria-label="Efectivo suelto" className="space-y-3">
-      <input type="hidden" name="reconciliationId" value={reconciliationId} />
-      <AmountField value={amount} onChange={setAmount} />
-      {state.error && (
-        <Alert variant="destructive" role="alert">
-          {state.error}
-        </Alert>
-      )}
-      <Button size="lg" type="submit" disabled={pending} className="w-full sm:w-auto">
-        {pending ? 'Guardando…' : saved ? 'Corregir efectivo suelto' : 'Guardar efectivo suelto'}
-      </Button>
-    </form>
-  );
-}
-
 /** What the meeting counts. A pastor sees the same figures, without the forms. */
 export function CountSection({
   reconciliationId,
@@ -210,11 +182,12 @@ export function CountSection({
   reloading: Reloading;
   onSaved: () => void;
 }) {
-  const { envelopes, looseCash, otherCashOfferings, transfers, expenses } = count;
+  const { envelopes, looseCash, transfers, expenses } = count;
   const { status } = reloading;
   const current = status === 'ready';
   return (
     <div className="space-y-5">
+      {!canWrite && <Alert variant="info">Usted ve el conteo en modo de solo lectura.</Alert>}
       {/* On a phone the totals stay at the top while going down the envelopes, and leave with them. */}
       <div className="space-y-4 max-md:[&_[role=combobox]]:scroll-mt-48">
         <TitheTotalsCard totals={titheTotals} status={status} className="sticky top-0 z-10 shadow-[var(--shadow)] md:static md:shadow-none" />
@@ -237,14 +210,10 @@ export function CountSection({
         </Block>
       </div>
 
-      <Block title="Efectivo suelto" hint="La ofrenda sin sobre, en un solo monto.">
-        {canWrite && <LooseCashForm reconciliationId={reconciliationId} saved={Boolean(looseCash)} onSaved={onSaved} />}
-        <NotLoaded reloading={reloading} what="el efectivo suelto" />
-        {current && <Total label="Contado" amount={looseCash?.amount ?? 0n} testId="loose-cash-total" />}
-        {current && otherCashOfferings.lines.length > 0 && (
-          <Alert variant="info">
-            Además hay {formatPesos(otherCashOfferings.total)} en ofrendas en efectivo ya registradas en el libro. No las cuente otra vez.
-          </Alert>
+      <Block title="Ofrendas en efectivo" hint="La ofrenda sin sobre. Puede anotarla en varias partes; todas van al fondo de ofrendas.">
+        <LooseCash reconciliationId={reconciliationId} lines={looseCash.lines} canWrite={canWrite} reloading={reloading} onSaved={onSaved} />
+        {current && (
+          <Total label={looseCash.lines.length === 1 ? '1 ofrenda' : `${looseCash.lines.length} ofrendas`} amount={looseCash.total} testId="loose-cash-total" />
         )}
       </Block>
 

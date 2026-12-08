@@ -5,12 +5,14 @@ import { getDb } from '@/server/db';
 import {
   adjustTitheTransfer,
   closeReconciliation,
+  correctLooseCash,
+  deleteEntry,
   getReconciliations,
   noteRealMoney,
   openOpeningBalances,
   openReconciliation,
   recordEnvelope,
-  saveLooseCash,
+  recordLooseCash,
   saveOpeningBalances,
   type Reconciliations,
 } from '@/server/treasury';
@@ -57,10 +59,17 @@ export async function recordEnvelopeAction(_state: FormState, form: FormData): P
   );
 }
 
+/** A new cash offering of the count or, with `entryId`, the correction of one. */
 export async function saveLooseCashAction(_state: FormState, form: FormData): Promise<FormState> {
+  const input = { reconciliationId: text(form, 'reconciliationId'), amount: text(form, 'amount'), concept: text(form, 'concept') };
+  const entryId = text(form, 'entryId');
   return inPlace((userId) =>
-    saveLooseCash(getDb(), userId, { reconciliationId: text(form, 'reconciliationId'), amount: text(form, 'amount') }),
+    entryId ? correctLooseCash(getDb(), userId, { ...input, entryId }) : recordLooseCash(getDb(), userId, input),
   );
+}
+
+export async function deleteLooseCashAction(_state: FormState, form: FormData): Promise<FormState> {
+  return inPlace((userId) => deleteEntry(getDb(), userId, text(form, 'entryId')));
 }
 
 export async function noteRealMoneyAction(_state: FormState, form: FormData): Promise<FormState> {

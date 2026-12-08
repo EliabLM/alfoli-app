@@ -57,7 +57,7 @@ export type Entry = {
   recordedAt: Date;
   /** The reconciliation that took it; empty while it is pending (story 36). */
   reconciliationId?: string | null;
-  /** Set on the loose cash of a count: the reconciliation it was counted in (story 45). */
+  /** Set on each cash offering noted in a count (loose cash): the reconciliation it was counted in. */
   looseCashOfId?: string | null;
   /**
    * The three only on a reversal: the entry it reverses, the type of that one

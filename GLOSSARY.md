@@ -89,7 +89,7 @@ El diezmo en efectivo de una persona o familia, que se abre y se anota uno por u
 _Avoid_: ofrenda, comprobante
 
 **Efectivo suelto**:
-El efectivo que llegó sin sobre. En el conteo se anota como un solo monto de ofrenda en efectivo por conciliación; si se vuelve a contar, se corrige ese mismo monto.
+La ofrenda en efectivo que llegó sin sobre. En el conteo puede anotarse en varias partes, cada una con su monto y un concepto opcional («Ofrenda suelta» si no lleva); mientras esté pendiente, cada parte se corrige o se borra.
 _Avoid_: caja menor, sobrante
 
 **Plata real**:
