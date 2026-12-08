@@ -79,6 +79,15 @@ describe('createChurch', () => {
     expect(await countUsers()).toBe(0);
   });
 
+  it('rejects an invalid name of the treasurer with the rule that failed', async () => {
+    const attempt = createChurch(db, { ...input, treasurer: { ...input.treasurer, name: 'ana_prueba' } });
+
+    await expect(attempt).rejects.toMatchObject({
+      errors: ['El nombre solo puede llevar letras, espacios, guion y apóstrofo.'],
+    });
+    expect(await countUsers()).toBe(0);
+  });
+
   it('rejects an email that already has a user', async () => {
     await createChurch(db, input);
 
