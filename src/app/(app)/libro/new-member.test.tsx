@@ -125,6 +125,8 @@ describe('the dialog of a new member', () => {
 
     // It is found from then on, without loading the page again.
     fireEvent.click(screen.getByRole('button', { name: 'Cambiar miembro' }));
+    // The notice leaves with the member, so it does not cover the one of the saved tithe.
+    expect(screen.queryByRole('status')).toBeNull();
     fireEvent.change(screen.getByRole('combobox'), { target: { value: 'rios' } });
     expect(screen.getByRole('option', { name: /Ríos Patiño/ }).textContent).toContain('familia');
   });
