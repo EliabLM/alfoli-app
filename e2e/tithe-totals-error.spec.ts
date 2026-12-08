@@ -31,7 +31,7 @@ test('totales de diezmos sin conexión: says they did not load, and retrying bri
   await envelopes.getByRole('button', { name: 'Guardar sobre' }).click();
 
   await expect(page.getByText('No pudimos cargar los sobres')).toBeVisible();
-  await expect(page.getByText('Revise la conexión a internet e intente de nuevo.')).toBeVisible();
+  await expect(envelopes.getByText('Revise la conexión a internet e intente de nuevo.')).toBeVisible();
   // The envelope was saved, and it is still said so: nobody records it twice.
   await expect(page.getByRole('status').filter({ hasText: 'Sobre guardado.' })).toBeVisible();
   // No old figure stays as if it were the current one.
