@@ -1,6 +1,7 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { ChevronRight, FileText } from 'lucide-react';
+import { ThemeSwitcher } from '@/components/theme';
 import { Badge } from '@/components/ui/badge';
 import { requireAppAccess } from '@/server/current';
 import { NavIconOf } from '../app-nav';
@@ -38,6 +39,14 @@ export default async function MorePage() {
           </div>
         </div>
       )}
+
+      <section className="mt-6 flex flex-col gap-2">
+        <h2 id="theme-heading" className="font-sans text-sm font-medium">
+          Tema
+        </h2>
+        <ThemeSwitcher labelledBy="theme-heading" />
+        <p className="text-[13px] text-muted-foreground">Sistema sigue el modo de este equipo. La elección queda guardada solo aquí.</p>
+      </section>
 
       {more.length > 0 && (
         <ul className="mt-6 divide-y divide-border overflow-hidden rounded-xl border border-border bg-card">
