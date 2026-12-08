@@ -18,7 +18,7 @@ export async function goTo(page: Page, section: string) {
 export async function signOut(page: Page) {
   const button = page.getByRole('button', { name: 'Cerrar sesión', exact: true });
   if ((await button.count()) === 0) {
-    await page.getByRole('link', { name: 'Más', exact: true }).click();
+    await page.getByRole('navigation', { name: 'Principal' }).getByRole('link', { name: 'Más', exact: true }).click();
     await expect(page.getByRole('heading', { name: 'Más' })).toBeVisible();
   }
   await button.click();
