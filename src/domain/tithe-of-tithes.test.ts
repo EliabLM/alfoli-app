@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { Fund } from './funds';
 import type { Entry } from './ledger';
-import { planTitheAdjustment, planTitheTransfer, titheOfTithes, titheTransferSummary } from './tithe-of-tithes';
+import { planTitheAdjustment, planTitheTransfer, titheOfTithes, titheTotals, titheTransferSummary } from './tithe-of-tithes';
 
 const fund = (id: string, kind: Fund['kind']): Fund => ({ id, name: id, kind, active: true, restricted: false });
 const funds = [fund('diezmos', 'TITHES'), fund('ofrendas', 'OFFERINGS'), fund('ddd', 'TITHE_OF_TITHES')];
@@ -159,5 +159,72 @@ describe('reversals of tithes', () => {
   it('does not count the reversal of something that is not a tithe', () => {
     const entries = [entry({ amount: 300_000_00n }), reversal({ fundId: 'ofrendas' }), reversal({ reversedType: 'EXPENSE' })];
     expect(titheTransferSummary(funds, entries, null)).toMatchObject({ tithes: 300_000_00n, proposal: 30_000_00n });
+  });
+});
+
+describe('titheTotals: what the treasurer sees while recording (spec 113, stories 34 to 37)', () => {
+  const closed = { fortnight: '2026-11-30', opening: false };
+  const taken = { reconciliationId: 'r1' };
+
+  it('adds the pending tithes, envelopes apart from transfers, and nothing else', () => {
+    const entries = [
+      entry({ amount: 120_000_00n }),
+      entry({ amount: 50_000_00n }),
+      entry({ amount: 200_000_00n, channel: 'TRANSFER' }),
+      // Neither an offering, nor what is already reconciled, nor a transfer between funds.
+      entry({ fundId: 'ofrendas', amount: 9_000_00n }),
+      entry({ amount: 7_000_00n, ...taken }),
+      entry({ type: 'FUND_TRANSFER', toFundId: 'ddd', amount: 4_000_00n }),
+    ];
+
+    expect(titheTotals(funds, entries, closed).fortnight).toEqual({
+      total: 370_000_00n,
+      envelopes: 170_000_00n,
+      transfers: 200_000_00n,
+      reversals: 0n,
+    });
+  });
+
+  it('is the same figure the 10 % is proposed on, with a pending reversal apart', () => {
+    const entries = [
+      entry({ amount: 100_000_00n }),
+      entry({ type: 'REVERSAL', reversedType: 'INCOME', amount: 30_000_00n }),
+    ];
+
+    const { fortnight } = titheTotals(funds, entries, closed);
+
+    expect(fortnight).toEqual({ total: 70_000_00n, envelopes: 100_000_00n, transfers: 0n, reversals: -30_000_00n });
+    expect(fortnight.total).toBe(titheTransferSummary(funds, entries, null).tithes);
+  });
+
+  it('gives as previous balance that of the tithes fund, both channels, with what was reconciled', () => {
+    const entries = [
+      entry({ amount: 300_000_00n, ...taken }),
+      entry({ amount: 200_000_00n, channel: 'TRANSFER', ...taken }),
+      entry({ type: 'EXPENSE', amount: 80_000_00n, ...taken }),
+      entry({ type: 'FUND_TRANSFER', toFundId: 'ddd', amount: 50_000_00n, ...taken }),
+      entry({ type: 'CHANNEL_TRANSFER', toChannel: 'TRANSFER', amount: 10_000_00n, ...taken }),
+      entry({ fundId: 'ofrendas', amount: 9_000_00n, ...taken }),
+      // Pending: it does not move the balance the last meeting left.
+      entry({ amount: 999_000_00n }),
+      entry({ type: 'EXPENSE', amount: 1_000_00n }),
+    ];
+
+    expect(titheTotals(funds, entries, closed).previous).toEqual({ balance: 370_000_00n, closed });
+  });
+
+  it('with no closed reconciliation, the previous balance is the opening balance of the fund', () => {
+    const entries = [
+      entry({ type: 'OPENING_BALANCE', amount: 500_000_00n }),
+      entry({ type: 'OPENING_BALANCE', amount: 40_000_00n, channel: 'TRANSFER' }),
+      entry({ type: 'OPENING_BALANCE', amount: 8_000_00n, fundId: 'ofrendas' }),
+      entry({ amount: 100_000_00n }),
+    ];
+
+    expect(titheTotals(funds, entries, null).previous).toEqual({ balance: 540_000_00n, closed: null });
+  });
+
+  it('and zero without opening balances', () => {
+    expect(titheTotals(funds, [entry({})], null).previous).toEqual({ balance: 0n, closed: null });
   });
 });
