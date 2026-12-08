@@ -7,12 +7,14 @@ import type { Fund } from '@/domain/funds';
 import { conceptForFund, formProblems, incomeKind, type ExpenseInput, type FormField } from '@/domain/ledger';
 import { searchTitheMembers, type Member } from '@/domain/members';
 import { groupPesos } from '@/domain/money';
+import type { TitheTotals } from '@/domain/tithe-of-tithes';
 import { Alert } from '@/components/ui/alert';
 import { Input } from '@/components/ui/input';
 import { Segmented, chipClassName, segmentedItemClassName } from '@/components/ui/segmented';
 import { Select } from '@/components/ui/select';
 import { cn } from '@/lib/utils';
 import { INITIAL_FORM_STATE, type FormState } from '../form-state';
+import { TitheTotalsCard } from './tithe-totals';
 
 // "Registrar movimiento" of the Alfolí Design (phone and desktop), also used to
 // edit a pending entry: 44 px touch targets, 16 px in fields, fund chips, the
@@ -255,6 +257,7 @@ export function EntryForm({
   onTypeChange,
   initial,
   incomeDate,
+  titheTotals,
   hidden,
   funds,
   ministries,
@@ -271,6 +274,8 @@ export function EntryForm({
   initial: ExpenseInput;
   /** Recording, the date a new income proposes instead of `initial.date` (spec 113, story 21). */
   incomeDate?: string;
+  /** Recording, what is shown once the tithes fund is chosen (spec 113, story 37). */
+  titheTotals?: TitheTotals;
   /** Extra hidden fields, such as the entry being edited. */
   hidden?: Record<string, string>;
   funds: FundOption[];
@@ -426,6 +431,8 @@ export function EntryForm({
             <FieldError id={errorId('fund')} message={problems.fund} />
           </span>
         </fieldset>
+
+        {kind === 'TITHE' && titheTotals && <TitheTotalsCard totals={titheTotals} />}
 
         {kind === 'TITHE' && <MemberPicker members={members} member={member} onPick={pickMember} error={problems.member} />}
 

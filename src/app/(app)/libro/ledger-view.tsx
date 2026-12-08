@@ -7,6 +7,7 @@ import { ledgerByDay, type Channel, type Ledger } from '@/domain/ledger';
 import { filterOptions, filterRows, filtersFromQuery, filtersToQuery, type LedgerFilters } from '@/domain/ledger-filters';
 import type { Member } from '@/domain/members';
 import { formatPesos } from '@/domain/money';
+import type { TitheTotals } from '@/domain/tithe-of-tithes';
 import { dayLabel } from '@/domain/time';
 import { Alert } from '@/components/ui/alert';
 import { Card } from '@/components/ui/card';
@@ -19,8 +20,8 @@ import { ChannelTransferForm, FundTransferForm } from './transfer-forms';
 
 const CHANNEL_LABEL: Record<Channel, string> = { CASH: 'Efectivo', TRANSFER: 'Transferencia' };
 
-/** The book with the restricted funds that are below zero. */
-export type LedgerBook = Ledger & { overdrawn: string[] };
+/** The book with the restricted funds that are below zero and the totals of tithes. */
+export type LedgerBook = Ledger & { overdrawn: string[]; titheTotals: TitheTotals };
 
 type Option = { id: string; name: string };
 
@@ -189,7 +190,7 @@ export function LedgerView({
   // book loads again after saving, even when the empty book's card goes away.
   if (!canWrite) return page;
   return (
-    <RecordEntryProvider funds={funds} ministries={ministries} lineItems={lineItems} members={members} today={today} incomeDate={incomeDate} onSaved={showSaved}>
+    <RecordEntryProvider funds={funds} ministries={ministries} lineItems={lineItems} members={members} today={today} incomeDate={incomeDate} titheTotals={book.titheTotals} onSaved={showSaved}>
       {page}
     </RecordEntryProvider>
   );
