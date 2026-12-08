@@ -36,11 +36,18 @@ describe('planNewChurch', () => {
       ok: false,
       errors: [
         'Falta el nombre de la iglesia.',
-        'Falta el nombre del tesorero.',
+        'Escriba su nombre.',
         'El correo del tesorero no es válido.',
         'La clave debe tener al menos 8 caracteres.',
       ],
     });
+  });
+
+  it('applies the rule of the name to the treasurer', () => {
+    const withName = (name: string) => planNewChurch({ ...validInput, treasurer: { ...validInput.treasurer, name } });
+
+    expect(withName('Ana 2')).toEqual({ ok: false, errors: ['El nombre no puede llevar números.'] });
+    expect(withName('  Rosa   D’Alessandro ')).toMatchObject({ plan: { treasurer: { name: "Rosa D'Alessandro" } } });
   });
 
   it('rejects a password longer than Better Auth accepts at sign in', () => {

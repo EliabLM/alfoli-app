@@ -1,5 +1,6 @@
 import type { MinistryKind } from './catalog';
 import type { FundKind } from './funds';
+import { planUserName } from './user-name';
 
 /**
  * Rules for registering a church (the onboarding script). Pure: no database
@@ -39,13 +40,13 @@ const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 export function planNewChurch(input: NewChurchInput): PlanResult {
   const churchName = input.churchName.trim();
-  const name = input.treasurer.name.trim();
+  const name = planUserName(input.treasurer.name);
   const email = input.treasurer.email.trim().toLowerCase();
   const { password } = input.treasurer;
 
   const errors: string[] = [];
   if (!churchName) errors.push('Falta el nombre de la iglesia.');
-  if (!name) errors.push('Falta el nombre del tesorero.');
+  if (!name.ok) errors.push(...name.errors);
   if (!EMAIL_PATTERN.test(email)) errors.push('El correo del tesorero no es válido.');
   if (password.length < MIN_PASSWORD_LENGTH) {
     errors.push(`La clave debe tener al menos ${MIN_PASSWORD_LENGTH} caracteres.`);
@@ -53,13 +54,13 @@ export function planNewChurch(input: NewChurchInput): PlanResult {
   if (password.length > MAX_PASSWORD_LENGTH) {
     errors.push(`La clave debe tener como máximo ${MAX_PASSWORD_LENGTH} caracteres.`);
   }
-  if (errors.length > 0) return { ok: false, errors };
+  if (!name.ok || errors.length > 0) return { ok: false, errors };
 
   return {
     ok: true,
     plan: {
       churchName,
-      treasurer: { name, email, password },
+      treasurer: { name: name.name, email, password },
       funds: INITIAL_FUNDS.map((fund) => ({ ...fund })),
       ministries: INITIAL_MINISTRIES.map((ministry) => ({ ...ministry })),
     },

@@ -94,6 +94,17 @@ describe('planAcceptance', () => {
     });
   });
 
+  it('applies the rule of the name, before what the clave lacks', () => {
+    expect(planAcceptance({ name: 'ana_perez', password: 'corta' })).toEqual({
+      ok: false,
+      errors: [
+        'El nombre solo puede llevar letras, espacios, guion y apóstrofo.',
+        'La clave debe tener al menos 8 caracteres.',
+      ],
+    });
+    expect(planAcceptance({ name: 'D’Alessandro', password: 'clavesegura' })).toMatchObject({ name: "D'Alessandro" });
+  });
+
   it('refuses a clave over 128 characters', () => {
     expect(planAcceptance({ name: 'Elena', password: 'x'.repeat(129) })).toEqual({
       ok: false,
