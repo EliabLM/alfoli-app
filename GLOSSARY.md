@@ -43,8 +43,12 @@ El ministerio que se paga con el diezmo de diezmos. Hay uno por iglesia y se rec
 _Avoid_: ministerio de música, de adoración
 
 **Diezmo**:
-Ingreso que se identifica con la persona o familia que lo dio. Regla del sistema: es un ingreso del fondo de diezmos (que se reconoce por su tipo, no por su nombre) y siempre lleva su miembro. En la quincena es la suma de los sobres y de las transferencias identificadas.
+Ingreso que se identifica con la persona o familia que lo dio. Regla del sistema: es un ingreso del fondo de diezmos (que se reconoce por su tipo, no por su nombre) y siempre lleva su miembro, salvo que sea un diezmo anónimo. En la quincena es la suma de los sobres y de las transferencias identificadas.
 _Avoid_: ofrenda, donación
+
+**Diezmo anónimo**:
+Diezmo de una persona que no se identifica: un sobre o una transferencia sin nombre. No es una ofrenda: es un ingreso del fondo de diezmos sin miembro, marcado como anónimo, y cuenta en el total de diezmos y en el diezmo de diezmos. Mientras esté pendiente se le puede asignar un miembro.
+_Avoid_: ofrenda, diezmo sin miembro, diezmo suelto
 
 **Ofrenda**:
 Ingreso sin identificar, del fondo de ofrendas, que nunca lleva miembro, ni siquiera si llegó en sobre: el efectivo suelto (sin sobre) más las ofrendas en transferencia. Se cuenta aparte; ya no es el residuo del total menos los diezmos.
@@ -81,7 +85,7 @@ El acto de contar la plata dentro de una conciliación: los sobres (cada diezmo)
 _Avoid_: arqueo, cierre de caja, culto
 
 **Sobre**:
-El diezmo en efectivo de una persona o familia, que se abre y se anota uno por uno durante el conteo, con su miembro.
+El diezmo en efectivo de una persona o familia, que se abre y se anota uno por uno durante el conteo, con su miembro o como diezmo anónimo.
 _Avoid_: ofrenda, comprobante
 
 **Efectivo suelto**:
