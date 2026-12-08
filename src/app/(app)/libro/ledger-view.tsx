@@ -63,6 +63,12 @@ export function LedgerView({
   const [book, setBook] = useState(initialBook);
   useEffect(() => setBook(initialBook), [initialBook]);
   const reload = () => void load().then(setBook);
+  // The entry recorded last stands out until another one is, or the screen is left.
+  const [newId, setNewId] = useState<string>();
+  const showSaved = (entryId?: string) => {
+    setNewId(entryId);
+    reload();
+  };
   const empty = book.rows.length === 0;
 
   const params = useSearchParams();
@@ -119,10 +125,11 @@ export function LedgerView({
           />
           {filtering && <FilterSummary shown={shown.length} total={book.rows.length} onClear={() => setFilters({})} />}
           {shown.length === 0 && <Card className="border-dashed px-5 py-8 text-center text-[15px] text-muted-foreground md:hidden">{NO_MATCH}</Card>}
-          <EntriesByDay days={ledgerByDay(shown)} today={today} canWrite={canWrite} />
+          <EntriesByDay days={ledgerByDay(shown)} today={today} canWrite={canWrite} newId={newId} />
           <EntriesTable
             rows={[...shown].reverse()}
             canWrite={canWrite}
+            newId={newId}
             filters={<FilterPills options={options} filters={filters} onChange={setFilters} />}
           />
         </>
@@ -180,7 +187,7 @@ export function LedgerView({
   // book loads again after saving, even when the empty book's card goes away.
   if (!canWrite) return page;
   return (
-    <RecordEntryProvider funds={funds} ministries={ministries} lineItems={lineItems} members={members} today={today} onSaved={reload}>
+    <RecordEntryProvider funds={funds} ministries={ministries} lineItems={lineItems} members={members} today={today} onSaved={showSaved}>
       {page}
     </RecordEntryProvider>
   );

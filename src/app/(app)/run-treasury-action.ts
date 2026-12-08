@@ -16,6 +16,12 @@ function linkOf(result: unknown): string | undefined {
   return typeof link === 'string' ? link : undefined;
 }
 
+/** The id of what an operation saved, if it handed it back. */
+function savedIdOf(result: unknown): string | undefined {
+  const id = (result as { id?: unknown } | null)?.id;
+  return typeof id === 'string' ? id : undefined;
+}
+
 /**
  * Runs a treasury operation for a form and refreshes the page; a rejection becomes the form's error.
  * A page with its own loading state refreshes itself (`revalidate: false`): see miembros/members-view.tsx.
@@ -36,5 +42,5 @@ export async function runTreasuryAction(
     throw error;
   }
   if (options?.revalidate !== false) revalidatePath(path);
-  return { error: null, done: Date.now(), warnings: warningsOf(result), link: linkOf(result) };
+  return { error: null, done: Date.now(), warnings: warningsOf(result), link: linkOf(result), savedId: savedIdOf(result) };
 }
