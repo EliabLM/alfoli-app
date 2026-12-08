@@ -11,7 +11,9 @@ export async function addMember(page: Page, name: string) {
 
 export async function countEnvelope(envelopes: Locator, member: string, amount: string) {
   await envelopes.getByLabel('Miembro que diezma').fill(member.slice(0, 5));
-  await envelopes.getByRole('button', { name: new RegExp(member) }).click();
+  await envelopes.getByRole('option', { name: new RegExp(member) }).click();
+  // With touches too, the next step is the amount.
+  await expect(envelopes.getByLabel('Monto')).toBeFocused();
   await envelopes.getByLabel('Monto').pressSequentially(amount);
   await envelopes.getByRole('button', { name: 'Guardar sobre' }).click();
   await expect(envelopes.getByRole('listitem').filter({ hasText: member })).toBeVisible();
