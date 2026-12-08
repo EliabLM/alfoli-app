@@ -19,7 +19,9 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
   );
 }
 
-const THEMES: { value: 'light' | 'dark' | 'system'; label: string; icon: LucideIcon }[] = [
+type ThemeValue = 'light' | 'dark' | 'system';
+
+const THEMES: { value: ThemeValue; label: string; icon: LucideIcon }[] = [
   { value: 'light', label: 'Claro', icon: Sun },
   { value: 'dark', label: 'Oscuro', icon: Moon },
   { value: 'system', label: 'Sistema', icon: Monitor },
@@ -76,4 +78,21 @@ export function ThemeSwitcher({ compact = false, labelledBy }: { compact?: boole
       })}
     </div>
   );
+}
+
+/**
+ * The theme as one icon that moves on to the next one with each click,
+ * Claro → Oscuro → Sistema → Claro: the selector of the hidden side menu.
+ * Before hydrating the saved choice is unknown, and it shows Sistema.
+ */
+export function useThemeCycle(): { current: string; next: string; icon: LucideIcon; cycle: () => void } {
+  const { theme, setTheme } = useTheme();
+  const hydrated = useHydrated();
+  const index = Math.max(
+    0,
+    THEMES.findIndex(({ value }) => value === (hydrated ? (theme ?? 'system') : 'system')),
+  );
+  const current = THEMES[index];
+  const next = THEMES[(index + 1) % THEMES.length];
+  return { current: current.label, next: next.label, icon: current.icon, cycle: () => setTheme(next.value) };
 }
