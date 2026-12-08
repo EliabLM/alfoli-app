@@ -5,7 +5,7 @@ import { usePathname } from 'next/navigation';
 import { BookOpen, ClipboardCheck, History, FileText, Landmark, Menu, Tags, Users, UsersRound, Wallet, type LucideIcon } from 'lucide-react';
 import { SidebarTooltip, useSidebar } from '@/components/ui/sidebar';
 import { cn } from '@/lib/utils';
-import { isActive, MORE_HREF, type NavIcon, type NavItem } from './navigation';
+import { isActive, MORE_HREF, PROFILE_HREF, type NavIcon, type NavItem } from './navigation';
 
 export const ICONS: Record<NavIcon, LucideIcon> = {
   ledger: BookOpen,
@@ -25,7 +25,7 @@ export function NavIconOf({ icon, className }: { icon: NavIcon; className?: stri
 }
 
 /** Phone: fixed bar at the bottom. Hidden from `md` up, where the side menu takes over. */
-/** Más is always the last tab: it holds `more` and the sign out. */
+/** Más is always the last tab: it holds the profile, `more` and the sign out. */
 export function BottomBar({ tabs, more }: { tabs: NavItem[]; more: NavItem[] }) {
   const pathname = usePathname();
   const items = [
@@ -34,7 +34,7 @@ export function BottomBar({ tabs, more }: { tabs: NavItem[]; more: NavItem[] }) 
       href: MORE_HREF,
       label: 'Más',
       icon: null,
-      active: isActive(pathname, MORE_HREF) || more.some((item) => isActive(pathname, item.href)),
+      active: [MORE_HREF, PROFILE_HREF, ...more.map((item) => item.href)].some((href) => isActive(pathname, href)),
     },
   ];
 

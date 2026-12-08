@@ -5,12 +5,13 @@ import { isSidebarOpen, SIDEBAR_COOKIE } from '@/lib/sidebar-state';
 import { AppSidebar } from './app-sidebar';
 import { navigationFor } from './navigation';
 
-const { router, signOut } = vi.hoisted(() => ({
+const { location, router, signOut } = vi.hoisted(() => ({
+  location: { pathname: '/libro' },
   router: { replace: vi.fn(), refresh: vi.fn(), push: vi.fn(), prefetch: vi.fn() },
   signOut: vi.fn(async () => ({})),
 }));
 
-vi.mock('next/navigation', () => ({ usePathname: () => '/libro', useRouter: () => router }));
+vi.mock('next/navigation', () => ({ usePathname: () => location.pathname, useRouter: () => router }));
 
 vi.mock('@/lib/auth-client', () => ({ authClient: { signOut } }));
 
@@ -42,6 +43,7 @@ beforeEach(() => {
   document.documentElement.className = '';
   document.documentElement.removeAttribute('style');
   vi.clearAllMocks();
+  location.pathname = '/libro';
   // jsdom has no matchMedia: the device is in light mode.
   vi.stubGlobal(
     'matchMedia',
@@ -181,8 +183,6 @@ describe('AppSidebar: the foot (ALF-35)', () => {
     expect(foot().getByRole('button', { name: /^Tema: / })).toBeTruthy();
     expect(foot().getByRole('button', { name: 'Cerrar sesión' })).toBeTruthy();
 
-    hover(foot().getByText('LV'));
-    expect((await screen.findByRole('tooltip')).textContent).toBe('Lucía Vargas · Tesorero');
   });
 
   it('hidden: each click on the theme icon moves on to the next theme, Claro → Oscuro → Sistema', () => {
@@ -240,15 +240,47 @@ describe('AppSidebar: keyboard and screen readers (ALF-37)', () => {
     expect(screen.getByRole('button', { name: 'Mostrar menú' }).getAttribute('aria-expanded')).toBe('false');
   });
 
-  it('hidden: the initials are reached with the keyboard and show who is signed in', async () => {
+  it('hidden: the initials are reached with the keyboard and say they open the profile', async () => {
     renderSidebar(false);
-    const initials = foot().getByRole('img', { name: 'Lucía Vargas · Tesorero' });
-    expect(initials.tabIndex).toBe(0);
+    const initials = foot().getByRole('link', { name: 'Perfil' });
 
     act(() => {
       initials.focus();
     });
     expect(document.activeElement).toBe(initials);
-    expect((await screen.findByRole('tooltip')).textContent).toBe('Lucía Vargas · Tesorero');
+    expect((await screen.findByRole('tooltip')).textContent).toBe('Perfil · Lucía Vargas');
+  });
+});
+
+describe('AppSidebar: the way to the profile (ALF-93)', () => {
+  const profile = () => foot().getByRole('link', { name: 'Perfil' });
+
+  it('visible: Perfil goes between the user and the theme', () => {
+    renderSidebar(true);
+
+    expect(profile().getAttribute('href')).toBe('/perfil');
+    const email = foot().getByText('lucia.vargas@correo.com');
+    const theme = foot().getByRole('radiogroup', { name: 'Tema' });
+    expect(email.compareDocumentPosition(profile()) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(profile().compareDocumentPosition(theme) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
+  it('hidden: the circle of initials opens the profile and shows the name when the mouse rests on it', async () => {
+    renderSidebar(false);
+
+    expect(profile().getAttribute('href')).toBe('/perfil');
+    expect(profile().textContent).toBe('LV');
+    hover(profile());
+    expect((await screen.findByRole('tooltip')).textContent).toBe('Perfil · Lucía Vargas');
+  });
+
+  it.each([true, false])('marks Perfil as the current page only on the profile (menu visible: %s)', (open) => {
+    const first = renderSidebar(open);
+    expect(profile().getAttribute('aria-current')).toBeNull();
+    first.unmount();
+
+    location.pathname = '/perfil';
+    renderSidebar(open);
+    expect(profile().getAttribute('aria-current')).toBe('page');
   });
 });

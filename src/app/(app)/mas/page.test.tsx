@@ -68,7 +68,7 @@ describe('Más on a phone (ALF-36)', () => {
 
     const card = screen.getByRole('region', { name: 'Su cuenta' });
     const theme = screen.getByRole('radiogroup', { name: 'Tema' });
-    const sections = screen.getAllByRole('link');
+    const sections = screen.getAllByRole('link').filter((link) => !card.contains(link));
     const button = screen.getByRole('button', { name: 'Cerrar sesión' });
 
     expect(precedes(card, theme)).toBe(true);
@@ -84,6 +84,12 @@ describe('Más on a phone (ALF-36)', () => {
     for (const text of ['Lucía Vargas', 'Pastor · solo consulta', CHURCH, 'lucia.vargas@correo.com']) {
       expect(account().getByText(text)).toBeTruthy();
     }
+  });
+
+  it.each(['TREASURER', 'PASTOR'] as const)('the account card leads to the profile (%s)', async (role) => {
+    await renderMore(role);
+
+    expect(account().getByRole('link', { name: 'Perfil' }).getAttribute('href')).toBe('/perfil');
   });
 
   it('Cerrar sesión closes the session and goes to the login', async () => {
