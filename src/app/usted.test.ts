@@ -36,6 +36,12 @@ const TU_FORMS = [
 ];
 const TU_PATTERN = new RegExp(`(?<![\\p{L}\\p{N}_-])(${TU_FORMS.join('|')})(?![\\p{L}\\p{N}_-])`, 'iu');
 
+/** Phrases where one of those words is the third person, not an order to "tú". */
+const THIRD_PERSON = [
+  // The keys of the envelopes, from the Design of spec 113: Enter «guarda y vuelve».
+  'guarda y vuelve al buscador',
+];
+
 const SRC = join(process.cwd(), 'src');
 
 function sources(dir: string): string[] {
@@ -59,7 +65,10 @@ function visibleLines(file: string): { line: number; text: string }[] {
     .map(({ line, text }) => ({
       line,
       // Drop the class names and the strings that are code, not words.
-      text: text.replace(/className=("[^"]*"|\{[^}]*\})/g, '').replace(/\b(from|import)\s+'[^']*'/g, ''),
+      text: THIRD_PERSON.reduce(
+        (rest, phrase) => rest.replace(phrase, ''),
+        text.replace(/className=("[^"]*"|\{[^}]*\})/g, '').replace(/\b(from|import)\s+'[^']*'/g, ''),
+      ),
     }));
 }
 
