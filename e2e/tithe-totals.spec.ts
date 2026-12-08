@@ -122,6 +122,7 @@ test('totales de diezmos: the fortnight goes up with each envelope and the previ
   await expect(previous).toHaveText('$230.400');
   await expect(fortnight).toHaveText('$0');
   await expect(envelopes.getByLabel('Miembro que diezma')).toHaveCount(0);
+  await expect(envelopes.getByRole('checkbox', { name: 'Anónimo' })).toHaveCount(0);
 });
 
 test('totales de diezmos en un celular: the fixed totals do not hide the search the cursor goes back to', async ({

@@ -34,14 +34,14 @@ test('diezmo con miembro: the treasurer records a tithe under the member who gav
   // The chip is the label of a visually hidden radio: click what the person sees.
   const fund = (name: string) => form.locator('label').filter({ hasText: new RegExp(`^${name}$`) });
 
-  // A tithe asks for its member, and says what to do if nobody knows who gave it.
+  // A tithe asks for its member, or to be marked as anonymous.
   await fund('Diezmos').click();
   await form.getByLabel('Monto').pressSequentially('350000');
   await form.getByLabel('Transferencia').check({ force: true });
   // The concept fills itself in, and can be changed.
   await expect(form.getByLabel('Concepto')).toHaveValue('Diezmo');
   await form.getByRole('button', { name: 'Guardar ingreso' }).click();
-  await expect(form.getByText('El diezmo lleva el miembro que lo dio. Si no se sabe quién fue, regístrelo en Ofrendas.')).toBeVisible();
+  await expect(form.getByText('Elija el miembro o marque Anónimo.')).toBeVisible();
 
   // The member is searched while typing, by any part of the name.
   const search = form.getByLabel('Miembro que diezma');
