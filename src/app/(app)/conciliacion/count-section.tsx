@@ -16,7 +16,8 @@ import { cn } from '@/lib/utils';
 import { INITIAL_FORM_STATE } from '../form-state';
 import { AmountField, MemberPicker } from '../libro/entry-form';
 import { RecordExpenseButton } from '../libro/record-entry';
-import { TitheTotalsCard } from '../libro/tithe-totals';
+import { LoadFailed, skeletonClassName, TitheTotalsCard } from '../libro/tithe-totals';
+import type { Reloading } from '../use-reloadable';
 import { recordEnvelopeAction, saveLooseCashAction } from './actions';
 
 // The count (Conteo) of the meeting: envelopes, loose cash, transfers and
@@ -82,8 +83,22 @@ function Key({ children }: { children: ReactNode }) {
   return <kbd className="rounded border border-border bg-muted px-1.5 py-px font-sans text-xs font-semibold">{children}</kbd>;
 }
 
-/** One envelope after another: saving leaves the form empty, ready for the next one. */
-function EnvelopeForm({ reconciliationId, members, onSaved }: { reconciliationId: string; members: Member[]; onSaved: () => void }) {
+/**
+ * One envelope after another: saving leaves the form empty, ready for the next
+ * one. `hidden` takes the form away but keeps saying that the last one was
+ * saved, so nobody records it twice.
+ */
+function EnvelopeForm({
+  reconciliationId,
+  members,
+  hidden,
+  onSaved,
+}: {
+  reconciliationId: string;
+  members: Member[];
+  hidden: boolean;
+  onSaved: () => void;
+}) {
   const [state, action, pending] = useActionState(recordEnvelopeAction, INITIAL_FORM_STATE);
   const [member, setMember] = useState<Member | null>(null);
   const [anonymous, setAnonymous] = useState(false);
@@ -117,31 +132,33 @@ function EnvelopeForm({ reconciliationId, members, onSaved }: { reconciliationId
   }, [state.done]);
 
   return (
-    <form action={action} noValidate aria-label="Sobre de diezmo" className="space-y-3">
-      <input type="hidden" name="reconciliationId" value={reconciliationId} />
-      <MemberPicker members={members} member={member} onPick={pickMember} anonymous={anonymous} onAnonymous={markAnonymous} />
-      <AmountField value={amount} onChange={setAmount} inputRef={amountInput} />
-      <p className="hidden flex-wrap items-center gap-x-2.5 gap-y-1.5 text-[13px] text-muted-foreground md:flex">
-        <span className="flex gap-1">
-          <Key>↑</Key>
-          <Key>↓</Key>
-        </span>
-        elegir (la primera opción es Diezmo anónimo) <Key>Enter</Key> pasar al monto <Key>Enter</Key> en el monto guarda y vuelve al buscador
-      </p>
-      {state.error && (
-        <Alert variant="destructive" role="alert">
-          {state.error}
-        </Alert>
-      )}
-      <Button size="lg" type="submit" disabled={pending} className="w-full sm:w-auto">
-        {pending ? 'Guardando…' : 'Guardar sobre'}
-      </Button>
+    <div>
+      <form action={action} noValidate aria-label="Sobre de diezmo" hidden={hidden} className="space-y-3">
+        <input type="hidden" name="reconciliationId" value={reconciliationId} />
+        <MemberPicker members={members} member={member} onPick={pickMember} anonymous={anonymous} onAnonymous={markAnonymous} />
+        <AmountField value={amount} onChange={setAmount} inputRef={amountInput} />
+        <p className="hidden flex-wrap items-center gap-x-2.5 gap-y-1.5 text-[13px] text-muted-foreground md:flex">
+          <span className="flex gap-1">
+            <Key>↑</Key>
+            <Key>↓</Key>
+          </span>
+          elegir (la primera opción es Diezmo anónimo) <Key>Enter</Key> pasar al monto <Key>Enter</Key> en el monto guarda y vuelve al buscador
+        </p>
+        {state.error && (
+          <Alert variant="destructive" role="alert">
+            {state.error}
+          </Alert>
+        )}
+        <Button size="lg" type="submit" disabled={pending} className="w-full sm:w-auto">
+          {pending ? 'Guardando…' : 'Guardar sobre'}
+        </Button>
+      </form>
       {saved && state.done > 0 && (
         <SavedToast key={state.done} onDone={() => setSaved(false)}>
           Sobre guardado.
         </SavedToast>
       )}
-    </form>
+    </div>
   );
 }
 
@@ -180,6 +197,7 @@ export function CountSection({
   titheTotals,
   members,
   canWrite,
+  reloading: { status, retry },
   onSaved,
 }: {
   reconciliationId: string;
@@ -187,6 +205,8 @@ export function CountSection({
   titheTotals: TitheTotals;
   members: Member[];
   canWrite: boolean;
+  /** Whether the figures could be loaded again after the last save. */
+  reloading: Reloading;
   onSaved: () => void;
 }) {
   const { envelopes, looseCash, otherCashOfferings, transfers, expenses } = count;
@@ -194,16 +214,30 @@ export function CountSection({
     <div className="space-y-5">
       {/* On a phone the totals stay at the top while going down the envelopes, and leave with them. */}
       <div className="space-y-4 max-md:[&_[role=combobox]]:scroll-mt-48">
-        <TitheTotalsCard totals={titheTotals} className="sticky top-0 z-10 shadow-[var(--shadow)] md:static md:shadow-none" />
+        <TitheTotalsCard totals={titheTotals} status={status} className="sticky top-0 z-10 shadow-[var(--shadow)] md:static md:shadow-none" />
         <Block title="Sobres" hint="Los diezmos en efectivo, uno por uno, con su miembro o anónimos.">
-          {canWrite && <EnvelopeForm reconciliationId={reconciliationId} members={members} onSaved={onSaved} />}
-          <Lines
-            lines={envelopes.lines}
-            editLabel={
-              canWrite ? (line) => (line.anonymous ? 'Corregir el sobre anónimo' : `Corregir el sobre de ${lineName(line)}`) : undefined
-            }
-          />
-          <Total label={envelopes.lines.length === 1 ? '1 sobre' : `${envelopes.lines.length} sobres`} amount={envelopes.total} testId="envelopes-total" />
+          {canWrite && (
+            <EnvelopeForm reconciliationId={reconciliationId} members={members} hidden={status !== 'ready'} onSaved={onSaved} />
+          )}
+          {status === 'failed' && <LoadFailed title="No pudimos cargar los sobres" onRetry={retry} />}
+          {status === 'retrying' && (
+            <div aria-busy="true" aria-label="Cargando los sobres" className="space-y-3">
+              {['h-12', 'h-16', 'h-[52px]'].map((height) => (
+                <div key={height} className={cn(height, skeletonClassName)} />
+              ))}
+            </div>
+          )}
+          {status === 'ready' && (
+            <>
+              <Lines
+                lines={envelopes.lines}
+                editLabel={
+                  canWrite ? (line) => (line.anonymous ? 'Corregir el sobre anónimo' : `Corregir el sobre de ${lineName(line)}`) : undefined
+                }
+              />
+              <Total label={envelopes.lines.length === 1 ? '1 sobre' : `${envelopes.lines.length} sobres`} amount={envelopes.total} testId="envelopes-total" />
+            </>
+          )}
         </Block>
       </div>
 
