@@ -3,7 +3,35 @@
  * wherever a name is written. Pure: no database or framework.
  */
 
-export type UserNameResult = { ok: true; name: string };
+import type { Rejection } from './funds';
+
+export type UserNameResult = { ok: true; name: string } | Rejection;
+
+export const MAX_USER_NAME_LENGTH = 80;
+const MIN_LETTERS = 2;
+
+/** Controls, formats, line separators and every character that is drawn as nothing. */
+const INVISIBLE = /[\p{C}\p{Zl}\p{Zp}\p{Default_Ignorable_Code_Point}]/gu;
+/** Drawn as an emoji, by default or by its selector: «©» alone is just a symbol. */
+const EMOJI = /\p{Emoji_Presentation}|\p{Extended_Pictographic}\ufe0f/u;
+/** A letter carries its marks: many scripts cannot be written without them. */
+const ONLY_ALLOWED = /^(?:\p{L}\p{M}*|[ '-])*$/u;
+const NOT_BETWEEN_LETTERS = /(?<!\p{L}\p{M}*)['-]|['-](?!\p{L})/u;
+
+/** In the order they are checked: the first that fails is the one shown. */
+const RULES: readonly [(name: string) => boolean, string][] = [
+  [(name) => name === '', 'Escriba su nombre.'],
+  [(name) => /\p{N}/u.test(name), 'El nombre no puede llevar números.'],
+  [(name) => EMOJI.test(name), 'El nombre no puede llevar emojis.'],
+  [
+    (name) => !ONLY_ALLOWED.test(name.replace(INVISIBLE, '')),
+    'El nombre solo puede llevar letras, espacios, guion y apóstrofo.',
+  ],
+  [(name) => name.search(INVISIBLE) !== -1, 'El nombre no puede llevar caracteres invisibles.'],
+  [(name) => NOT_BETWEEN_LETTERS.test(name), 'El guion y el apóstrofo van entre dos letras.'],
+  [(name) => (name.match(/\p{L}/gu)?.length ?? 0) < MIN_LETTERS, 'El nombre debe tener al menos dos letras.'],
+  [(name) => [...name].length > MAX_USER_NAME_LENGTH, `El nombre puede tener hasta ${MAX_USER_NAME_LENGTH} caracteres.`],
+];
 
 /**
  * Tidies what was typed. Only space separators count as spaces: tabs, line
@@ -19,5 +47,7 @@ function normalizeUserName(typed: string): string {
 }
 
 export function planUserName(typed: string): UserNameResult {
-  return { ok: true, name: normalizeUserName(typed) };
+  const name = normalizeUserName(typed);
+  const broken = RULES.find(([fails]) => fails(name));
+  return broken ? { ok: false, errors: [broken[1]] } : { ok: true, name };
 }
