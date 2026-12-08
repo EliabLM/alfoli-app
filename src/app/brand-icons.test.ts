@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { BRAND_COLOR, BRAND_GLYPH } from '@/lib/brand';
+import { BRAND_COLOR, FAVICON_GLYPH } from '@/lib/brand';
 import manifest from './manifest';
 
 /**
@@ -22,10 +22,10 @@ describe('brand icons', () => {
     expect(read('src', 'app', 'globals.css').toString()).toContain(`--primary: ${BRAND_COLOR};`);
   });
 
-  it('icon.svg is the same path as the logo, without text', () => {
+  it('icon.svg draws the heavier «A» of the small sizes, without text', () => {
     const svg = read('src', 'app', 'icon.svg').toString();
     expect(svg).toContain(`fill="${BRAND_COLOR}"`);
-    expect(svg).toContain(`d="${BRAND_GLYPH.d}"`);
+    expect(svg).toContain(`d="${FAVICON_GLYPH}"`);
     expect(svg).not.toContain('<text');
   });
 
