@@ -18,7 +18,7 @@ test('una dirección que no existe, sin sesión', async ({ page }) => {
   const response = await page.goto(NOWHERE);
   expect(response!.status()).toBe(404);
   await expectNotFoundPage(page);
-  await expect(page).toHaveTitle('Página no encontrada · Alfolí');
+  await expect(page).toHaveTitle('Página no encontrada | Alfolí App');
 
   // The book asks to sign in first.
   await page.getByRole('link', { name: 'Volver al Libro' }).click();
