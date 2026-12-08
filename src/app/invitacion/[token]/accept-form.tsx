@@ -29,7 +29,7 @@ export function AcceptForm({
       </div>
       <div className="flex flex-col gap-1.5">
         <Label htmlFor="name">Su nombre</Label>
-        <Input id="name" name="name" autoComplete="name" required maxLength={80} value={name} onChange={(event) => setName(event.target.value)} />
+        <Input id="name" name="name" autoComplete="name" required value={name} onChange={(event) => setName(event.target.value)} />
       </div>
       <div className="flex flex-col gap-1.5">
         <Label htmlFor="password">Cree una clave</Label>

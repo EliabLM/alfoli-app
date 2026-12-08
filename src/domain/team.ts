@@ -1,5 +1,6 @@
 import { MAX_PASSWORD_LENGTH, MIN_PASSWORD_LENGTH } from './church';
 import type { Rejection } from './funds';
+import { planUserName } from './user-name';
 
 /**
  * Rules for the team of a church: who is invited as a pastor and how the
@@ -70,16 +71,15 @@ export type AcceptanceResult = { ok: true; name: string; password: string } | Re
 
 /** Checks what the pastor writes on the page of the link: their name and their new clave. */
 export function planAcceptance(input: { name: string; password: string }): AcceptanceResult {
-  const name = input.name.trim().replace(/\s+/g, ' ');
+  const name = planUserName(input.name);
   const { password } = input;
-  const errors: string[] = [];
-  if (!name) errors.push('Escriba su nombre.');
+  const errors = name.ok ? [] : [...name.errors];
   if (password.length < MIN_PASSWORD_LENGTH) {
     errors.push(`La clave debe tener al menos ${MIN_PASSWORD_LENGTH} caracteres.`);
   }
   if (password.length > MAX_PASSWORD_LENGTH) {
     errors.push(`La clave debe tener como máximo ${MAX_PASSWORD_LENGTH} caracteres.`);
   }
-  if (errors.length > 0) return { ok: false, errors };
-  return { ok: true, name, password };
+  if (!name.ok || errors.length > 0) return { ok: false, errors };
+  return { ok: true, name: name.name, password };
 }
