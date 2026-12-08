@@ -1,0 +1,58 @@
+import { expect, test, type Page } from '@playwright/test';
+import { TEST_CHURCH } from './fixtures';
+
+/**
+ * Menú lateral que se oculta (ALF-35, spec #78): only on a laptop. Visible
+ * (248 px) the first time on a device, hidden (72 px) down to its icons, and
+ * the device remembers how it was left.
+ */
+
+async function signIn(page: Page) {
+  await page.goto('/login');
+  await page.getByLabel('Correo').fill(TEST_CHURCH.treasurer.email);
+  await page.getByLabel('Clave').fill(TEST_CHURCH.treasurer.password);
+  await page.getByRole('button', { name: 'Entrar' }).click();
+  await expect(page.getByRole('heading', { name: TEST_CHURCH.name })).toBeVisible();
+}
+
+const sideMenu = (page: Page) => page.getByRole('complementary', { name: 'Menú' });
+
+async function widthOf(page: Page) {
+  return Math.round((await sideMenu(page).boundingBox())!.width);
+}
+
+test.describe('laptop', () => {
+  test.skip(({ isMobile }) => isMobile, 'the menu that hides is only for a laptop');
+
+  test('the menu is visible the first time, hides to its icons and stays as it was left after reloading', async ({ page }) => {
+    await signIn(page);
+    await expect(sideMenu(page)).toBeVisible();
+    expect(await widthOf(page)).toBe(248);
+
+    await sideMenu(page).getByRole('button', { name: 'Ocultar menú' }).click();
+    await expect(sideMenu(page).getByRole('button', { name: 'Mostrar menú' })).toBeVisible();
+    await expect.poll(() => widthOf(page)).toBe(72);
+    await expect(page.getByRole('navigation', { name: 'Principal' }).getByRole('link')).toHaveCount(8);
+
+    await page.reload();
+    await expect(sideMenu(page).getByRole('button', { name: 'Mostrar menú' })).toBeVisible();
+    expect(await widthOf(page)).toBe(72);
+
+    await sideMenu(page).getByRole('button', { name: 'Mostrar menú' }).click();
+    await expect.poll(() => widthOf(page)).toBe(248);
+    await page.reload();
+    await expect(sideMenu(page).getByRole('button', { name: 'Ocultar menú' })).toBeVisible();
+    expect(await widthOf(page)).toBe(248);
+  });
+});
+
+test.describe('celular', () => {
+  test.skip(({ isMobile }) => !isMobile, 'phone viewport only');
+
+  test('the phone keeps its bottom bar and has no side menu to hide', async ({ page }) => {
+    await signIn(page);
+    await expect(page.getByRole('navigation', { name: 'Principal' })).toBeVisible();
+    await expect(sideMenu(page)).toBeHidden();
+    await expect(page.getByRole('button', { name: 'Ocultar menú' })).toBeHidden();
+  });
+});
