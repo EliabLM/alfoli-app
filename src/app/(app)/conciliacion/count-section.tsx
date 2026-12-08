@@ -16,7 +16,8 @@ import { cn } from '@/lib/utils';
 import { INITIAL_FORM_STATE } from '../form-state';
 import { AmountField, MemberPicker } from '../libro/entry-form';
 import { RecordExpenseButton } from '../libro/record-entry';
-import { LoadFailed, skeletonClassName, TitheTotalsCard } from '../libro/tithe-totals';
+import { TitheTotalsCard } from '../libro/tithe-totals';
+import { NotLoaded } from '../load-state';
 import type { Reloading } from '../use-reloadable';
 import { recordEnvelopeAction, saveLooseCashAction } from './actions';
 
@@ -197,7 +198,7 @@ export function CountSection({
   titheTotals,
   members,
   canWrite,
-  reloading: { status, retry },
+  reloading,
   onSaved,
 }: {
   reconciliationId: string;
@@ -210,6 +211,8 @@ export function CountSection({
   onSaved: () => void;
 }) {
   const { envelopes, looseCash, otherCashOfferings, transfers, expenses } = count;
+  const { status } = reloading;
+  const current = status === 'ready';
   return (
     <div className="space-y-5">
       {/* On a phone the totals stay at the top while going down the envelopes, and leave with them. */}
@@ -219,14 +222,7 @@ export function CountSection({
           {canWrite && (
             <EnvelopeForm reconciliationId={reconciliationId} members={members} hidden={status !== 'ready'} onSaved={onSaved} />
           )}
-          {status === 'failed' && <LoadFailed title="No pudimos cargar los sobres" onRetry={retry} />}
-          {status === 'retrying' && (
-            <div aria-busy="true" aria-label="Cargando los sobres" className="space-y-3">
-              {['h-12', 'h-16', 'h-[52px]'].map((height) => (
-                <div key={height} className={cn(height, skeletonClassName)} />
-              ))}
-            </div>
-          )}
+          <NotLoaded reloading={reloading} what="los sobres" />
           {status === 'ready' && (
             <>
               <Lines
@@ -243,8 +239,9 @@ export function CountSection({
 
       <Block title="Efectivo suelto" hint="La ofrenda sin sobre, en un solo monto.">
         {canWrite && <LooseCashForm reconciliationId={reconciliationId} saved={Boolean(looseCash)} onSaved={onSaved} />}
-        <Total label="Contado" amount={looseCash?.amount ?? 0n} testId="loose-cash-total" />
-        {otherCashOfferings.lines.length > 0 && (
+        <NotLoaded reloading={reloading} what="el efectivo suelto" />
+        {current && <Total label="Contado" amount={looseCash?.amount ?? 0n} testId="loose-cash-total" />}
+        {current && otherCashOfferings.lines.length > 0 && (
           <Alert variant="info">
             Además hay {formatPesos(otherCashOfferings.total)} en ofrendas en efectivo ya registradas en el libro. No las cuente otra vez.
           </Alert>
@@ -252,19 +249,22 @@ export function CountSection({
       </Block>
 
       <Block title="Transferencias" hint="Los ingresos por transferencia que ya están en el libro: no se cuentan otra vez.">
-        <dl className="grid grid-cols-[1fr_auto] gap-x-3 gap-y-1 text-sm">
-          <dt>Diezmos</dt>
-          <dd className="text-right tabular-nums">{formatPesos(transfers.tithes)}</dd>
-          <dt>Ofrendas</dt>
-          <dd className="text-right tabular-nums">{formatPesos(transfers.offerings)}</dd>
-          {transfers.others > 0n && (
-            <>
-              <dt>Otros fondos</dt>
-              <dd className="text-right tabular-nums">{formatPesos(transfers.others)}</dd>
-            </>
-          )}
-        </dl>
-        {transfers.lines.length > 0 && (
+        <NotLoaded reloading={reloading} what="las transferencias" />
+        {current && (
+          <dl className="grid grid-cols-[1fr_auto] gap-x-3 gap-y-1 text-sm">
+            <dt>Diezmos</dt>
+            <dd className="text-right tabular-nums">{formatPesos(transfers.tithes)}</dd>
+            <dt>Ofrendas</dt>
+            <dd className="text-right tabular-nums">{formatPesos(transfers.offerings)}</dd>
+            {transfers.others > 0n && (
+              <>
+                <dt>Otros fondos</dt>
+                <dd className="text-right tabular-nums">{formatPesos(transfers.others)}</dd>
+              </>
+            )}
+          </dl>
+        )}
+        {current && transfers.lines.length > 0 && (
           <details>
             <summary className="flex min-h-11 cursor-pointer items-center text-sm font-medium text-primary">
               {transfers.lines.length === 1 ? 'Ver la transferencia' : `Ver las ${transfers.lines.length} transferencias`}
@@ -272,13 +272,14 @@ export function CountSection({
             <Lines lines={transfers.lines} />
           </details>
         )}
-        <Total label="Total" amount={transfers.total} testId="transfers-total" />
+        {current && <Total label="Total" amount={transfers.total} testId="transfers-total" />}
       </Block>
 
       <Block title="Reparto y gastos" hint="Lo que se reparte en la reunión y los demás gastos pendientes.">
-        <Lines lines={expenses.lines} editLabel={canWrite ? (line) => `Corregir el gasto «${line.concept}»` : undefined} />
+        <NotLoaded reloading={reloading} what="los gastos" />
+        {current && <Lines lines={expenses.lines} editLabel={canWrite ? (line) => `Corregir el gasto «${line.concept}»` : undefined} />}
         {canWrite && <RecordExpenseButton />}
-        <Total label="Total" amount={expenses.total} testId="expenses-total" />
+        {current && <Total label="Total" amount={expenses.total} testId="expenses-total" />}
       </Block>
     </div>
   );

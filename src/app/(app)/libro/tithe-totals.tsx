@@ -1,9 +1,8 @@
-import { WifiOff } from 'lucide-react';
-import { Button } from '@/components/ui/button';
 import type { TitheTotals } from '@/domain/tithe-of-tithes';
 import { formatPesos } from '@/domain/money';
 import { dayLabel } from '@/domain/time';
 import { cn } from '@/lib/utils';
+import { skeletonClassName } from '../load-state';
 import type { LoadStatus } from '../use-reloadable';
 
 // The totals of tithes of the Alfolí Design (spec 113, stories 34 to 37), above
@@ -17,9 +16,6 @@ function previousMoment(closed: TitheTotals['previous']['closed']): string {
   if (!closed) return 'saldo inicial';
   return closed.opening ? 'al cargar los saldos iniciales' : `al cerrar la quincena del ${shortDay(closed.fortnight)}`;
 }
-
-/** A placeholder while something loads. */
-export const skeletonClassName = 'animate-pulse rounded-md bg-muted';
 
 type FigureProps = { label: string; amount: bigint; testId: string; detail: string; status: LoadStatus };
 
@@ -63,21 +59,5 @@ export function TitheTotalsCard({ totals, status = 'ready', className }: { total
         detail={`Efectivo y transferencia, ${previousMoment(totals.previous.closed)}`}
       />
     </section>
-  );
-}
-
-/** "No cargó" of the Design: what failed and the button to ask again. It never submits the form it is in. */
-export function LoadFailed({ title, onRetry, className }: { title: string; onRetry: () => void; className?: string }) {
-  return (
-    <div role="alert" className={cn('flex flex-col items-center gap-2.5 px-4 py-10 text-center', className)}>
-      <span className="flex size-14 items-center justify-center rounded-full bg-muted text-muted-foreground">
-        <WifiOff aria-hidden="true" className="size-[26px]" />
-      </span>
-      <b className="text-[17px]">{title}</b>
-      <span className="text-[15px] text-muted-foreground">Revise la conexión a internet e intente de nuevo.</span>
-      <Button type="button" variant="outline" className="mt-1.5" onClick={onRetry}>
-        Intentar de nuevo
-      </Button>
-    </div>
   );
 }

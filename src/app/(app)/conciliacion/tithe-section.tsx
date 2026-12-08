@@ -6,6 +6,8 @@ import type { TitheTransfer } from '@/domain/tithe-of-tithes';
 import { Alert } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import { INITIAL_FORM_STATE } from '../form-state';
+import { NotLoaded } from '../load-state';
+import type { Reloading } from '../use-reloadable';
 import { AmountField } from '../libro/entry-form';
 import { adjustTitheTransferAction } from './actions';
 import { Block } from './count-section';
@@ -67,11 +69,13 @@ export function TitheSection({
   reconciliationId,
   transfer,
   canWrite,
+  reloading,
   onSaved,
 }: {
   reconciliationId: string;
   transfer: TitheTransfer;
   canWrite: boolean;
+  reloading: Reloading;
   onSaved: () => void;
 }) {
   return (
@@ -79,26 +83,31 @@ export function TitheSection({
       title="Diezmo de diezmos"
       hint="El 10 % de los diezmos de esta conciliación, sin centavos. Al cerrar se traslada del fondo de diezmos."
     >
-      <dl className="grid grid-cols-[1fr_auto] items-center gap-x-3 gap-y-1 text-sm">
-        <dt>Diezmos de la conciliación</dt>
-        <dd data-testid="tithes-total" className="text-right font-bold tabular-nums">
-          {formatPesos(transfer.tithes)}
-        </dd>
-        <dt>10 % propuesto</dt>
-        <dd data-testid="tithe-proposal" className="text-right font-bold tabular-nums">
-          {formatPesos(transfer.proposal)}
-        </dd>
-        {!canWrite && (
-          <>
-            <dt>Se va a trasladar</dt>
-            <dd className="text-right font-bold tabular-nums">{formatPesos(transfer.amount)}</dd>
-          </>
+      <NotLoaded reloading={reloading} what="el diezmo de diezmos" />
+      <div hidden={reloading.status !== 'ready'} className="space-y-3">
+        {reloading.status === 'ready' && (
+          <dl className="grid grid-cols-[1fr_auto] items-center gap-x-3 gap-y-1 text-sm">
+            <dt>Diezmos de la conciliación</dt>
+            <dd data-testid="tithes-total" className="text-right font-bold tabular-nums">
+              {formatPesos(transfer.tithes)}
+            </dd>
+            <dt>10 % propuesto</dt>
+            <dd data-testid="tithe-proposal" className="text-right font-bold tabular-nums">
+              {formatPesos(transfer.proposal)}
+            </dd>
+            {!canWrite && (
+              <>
+                <dt>Se va a trasladar</dt>
+                <dd className="text-right font-bold tabular-nums">{formatPesos(transfer.amount)}</dd>
+              </>
+            )}
+          </dl>
         )}
-      </dl>
-      {transfer.adjusted && (
-        <p className="text-sm text-muted-foreground">Cambiado a mano: la propuesta es {formatPesos(transfer.proposal)}.</p>
-      )}
-      {canWrite && <TitheForm reconciliationId={reconciliationId} transfer={transfer} onSaved={onSaved} />}
+        {transfer.adjusted && (
+          <p className="text-sm text-muted-foreground">Cambiado a mano: la propuesta es {formatPesos(transfer.proposal)}.</p>
+        )}
+        {canWrite && <TitheForm reconciliationId={reconciliationId} transfer={transfer} onSaved={onSaved} />}
+      </div>
     </Block>
   );
 }
