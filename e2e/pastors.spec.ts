@@ -24,7 +24,9 @@ test('the treasurer invites a pastor, who creates a clave, signs in and only rea
   // All runs share one database and the invitation is used up: a pastor of its
   // own for each project (laptop, celular), retry and --repeat-each run.
   const tag = `${testInfo.project.name.replace(/\W+/g, '')}${testInfo.retry}${testInfo.repeatEachIndex}${Date.now()}`;
-  const pastor = { name: `Elena ${tag} Ejemplo`, email: `pastor-${tag}@ejemplo.test`, password: 'clave-del-pastor-1' };
+  // A name carries no numbers: the digits of the tag are written as letters.
+  const surname = tag.replace(/\d/g, (digit) => 'abcdefghij'[Number(digit)]);
+  const pastor = { name: `Elena ${surname} Ejemplo`, email: `pastor-${tag}@ejemplo.test`, password: 'clave-del-pastor-1' };
   const { treasurer } = TEST_CHURCH;
 
   // The treasurer invites from Equipo and gets the link to hand over.
@@ -62,6 +64,16 @@ test('the treasurer invites a pastor, who creates a clave, signs in and only rea
   await expect(page.getByRole('heading', { name: `Entre a las cuentas de ${TEST_CHURCH.name}` })).toBeVisible();
   await expect(page.getByLabel('Correo')).toHaveValue(pastor.email);
   await expectNoSidewaysScroll(page);
+  // An invalid name is told apart, with the rule that failed; the field does not cut a long one.
+  await page.getByLabel('Cree una clave').fill(pastor.password);
+  for (const [name, message] of [
+    ['Elena 2', 'El nombre no puede llevar números.'],
+    ['a'.repeat(81), 'El nombre puede tener hasta 80 caracteres.'],
+  ]) {
+    await page.getByLabel('Su nombre').fill(name);
+    await page.getByRole('button', { name: 'Crear clave y entrar' }).click();
+    await expect(page.getByRole('main').getByRole('alert')).toHaveText(message);
+  }
   await page.getByLabel('Su nombre').fill(pastor.name);
   await page.getByLabel('Cree una clave').fill('corta');
   await page.getByRole('button', { name: 'Crear clave y entrar' }).click();

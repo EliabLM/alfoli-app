@@ -227,6 +227,32 @@ describe('acceptInvitation', () => {
     await expect(acceptInvitation(db, 'x'.repeat(43), input)).rejects.toBeInstanceOf(TreasuryError);
   });
 
+  it('refuses an invalid name with the rule that failed, creating nobody, and the link stays usable', async () => {
+    const invitation = await invitePastor(db, a.treasurerId, { email: EMAIL });
+
+    await expect(acceptInvitation(db, invitation.token, { ...input, name: 'Elena 2' })).rejects.toMatchObject({
+      errors: ['El nombre no puede llevar números.'],
+    });
+
+    const { rows } = await ownerPool.query('SELECT 1 FROM users WHERE email = $1', [EMAIL]);
+    expect(rows).toEqual([]);
+    expect(await findInvitation(db, invitation.token)).toMatchObject({ status: 'pending' });
+  });
+
+  it('saves a valid name normalized, even if another user already has it', async () => {
+    const invitation = await invitePastor(db, a.treasurerId, { email: EMAIL });
+
+    // The treasurer of this church is «Tesorero Iglesia A».
+    const accepted = await acceptInvitation(db, invitation.token, { ...input, name: '  Tesorero   Iglesia A ' });
+    const other = await invitePastor(db, a.treasurerId, { email: 'otro@ejemplo.test' });
+    const curly = await acceptInvitation(db, other.token, { ...input, name: 'Rosa  D’Alessandro' });
+
+    const { people } = await listTeam(db, a.treasurerId);
+    expect(people.filter((person) => person.name === 'Tesorero Iglesia A')).toHaveLength(2);
+    expect(people).toContainEqual(expect.objectContaining({ userId: accepted.userId, name: 'Tesorero Iglesia A' }));
+    expect(people).toContainEqual(expect.objectContaining({ userId: curly.userId, name: "Rosa D'Alessandro" }));
+  });
+
   it('asks for the name and a clave of 8 characters, and the link stays usable', async () => {
     const invitation = await invitePastor(db, a.treasurerId, { email: EMAIL });
 
