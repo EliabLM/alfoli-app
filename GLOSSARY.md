@@ -13,7 +13,7 @@ La persona que lleva los libros de la iglesia y registra los movimientos. En v1 
 _Avoid_: administrador, contador, usuario
 
 **Miembro**:
-Persona o familia de la iglesia que aparece en el catálogo para registrar sus diezmos. Se anota tal como va en el libro: «García Pérez» si es familia, «Ana Gómez» si es persona.
+Persona o familia de la iglesia que aparece en el catálogo para registrar sus diezmos. Se anota tal como va en el libro: «García Pérez» si es familia, «Ana Gómez» si es persona. Su nombre sigue las mismas reglas que el de un usuario y es único en la iglesia, sin contar mayúsculas ni tildes, esté activo o desactivado. Dos familias con el mismo apellido se distinguen en el nombre: «Rincón Ortega Lucía» y «Rincón Ortega Marta».
 _Avoid_: donante, feligrés, usuario
 
 ## Dinero
