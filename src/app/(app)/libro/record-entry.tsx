@@ -42,6 +42,7 @@ export function RecordEntryProvider({
   lineItems,
   members,
   today,
+  incomeDate,
   onSaved,
   children,
 }: {
@@ -50,6 +51,8 @@ export function RecordEntryProvider({
   lineItems: Option[];
   members: Member[];
   today: string;
+  /** The date a new income proposes; an expense proposes `today`. */
+  incomeDate: string;
   /** Called after an entry is saved, with its id, for the book to load again. */
   onSaved: (entryId?: string) => void;
   children: ReactNode;
@@ -112,6 +115,7 @@ export function RecordEntryProvider({
             type={type}
             onTypeChange={setType}
             initial={{ date: today, concept: '', amount: '', fundId: '', channel: 'CASH', memberId: '', ministryId: '', lineItemId: '', relatedParty: false }}
+            incomeDate={incomeDate}
             funds={funds}
             ministries={ministries}
             lineItems={lineItems}

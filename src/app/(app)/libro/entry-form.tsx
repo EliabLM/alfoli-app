@@ -254,6 +254,7 @@ export function EntryForm({
   type,
   onTypeChange,
   initial,
+  incomeDate,
   hidden,
   funds,
   ministries,
@@ -268,6 +269,8 @@ export function EntryForm({
   type: EntryKind;
   onTypeChange?: (type: EntryKind) => void;
   initial: ExpenseInput;
+  /** Recording, the date a new income proposes instead of `initial.date` (spec 113, story 21). */
+  incomeDate?: string;
   /** Extra hidden fields, such as the entry being edited. */
   hidden?: Record<string, string>;
   funds: FundOption[];
@@ -290,7 +293,10 @@ export function EntryForm({
     type === 'INCOME' ? [incomeState, incomeAction, incomePending] : [expenseState, expenseAction, expensePending];
 
   // Controlled, so a rejected entry keeps what was typed (React resets the form after each action).
-  const [date, setDate] = useState(initial.date);
+  // Null until typed by hand: until then each kind shows the date it proposes.
+  const [typedDate, setDate] = useState<string | null>(null);
+  const proposed = type === 'INCOME' ? incomeDate : undefined;
+  const date = typedDate ?? proposed ?? initial.date;
   const [concept, setConcept] = useState(initial.concept);
   const [amount, setAmount] = useState(initial.amount);
   const [fundId, setFundId] = useState(initial.fundId);
@@ -332,7 +338,7 @@ export function EntryForm({
 
   function switchType(next: EntryKind) {
     if (next === type || !onTypeChange) return;
-    // The amount and the date stay; the rest belongs to the other kind.
+    // The amount and a date typed by hand stay; the rest belongs to the other kind.
     setConcept('');
     setFundId('');
     setMember(null);
@@ -511,7 +517,9 @@ export function EntryForm({
           </div>
         </div>
         <p className="-mt-3 text-[13px] text-muted-foreground">
-          La fecha real. Si es de una quincena ya conciliada, entra en la próxima conciliación.
+          {proposed
+            ? 'Fecha propuesta: la quincena que cerrará la próxima reunión. Puede cambiarla.'
+            : 'La fecha real. Si es de una quincena ya conciliada, entra en la próxima conciliación.'}
         </p>
 
         {!isIncome && (

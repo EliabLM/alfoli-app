@@ -46,6 +46,7 @@ export function LedgerView({
   lineItems,
   members,
   today,
+  incomeDate,
   load,
 }: {
   churchName: string;
@@ -58,6 +59,7 @@ export function LedgerView({
   lineItems: Option[];
   members: Member[];
   today: string;
+  incomeDate: string;
   load: () => Promise<LedgerBook>;
 }) {
   const [book, setBook] = useState(initialBook);
@@ -187,7 +189,7 @@ export function LedgerView({
   // book loads again after saving, even when the empty book's card goes away.
   if (!canWrite) return page;
   return (
-    <RecordEntryProvider funds={funds} ministries={ministries} lineItems={lineItems} members={members} today={today} onSaved={showSaved}>
+    <RecordEntryProvider funds={funds} ministries={ministries} lineItems={lineItems} members={members} today={today} incomeDate={incomeDate} onSaved={showSaved}>
       {page}
     </RecordEntryProvider>
   );

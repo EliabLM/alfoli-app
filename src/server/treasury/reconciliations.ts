@@ -7,6 +7,7 @@ import {
   planClose,
   planOpen,
   planRealMoney,
+  proposedIncomeDate,
   skippedFortnights,
   type ChannelDifference,
   type ChurchPerson,
@@ -149,6 +150,8 @@ export type Reconciliations = {
   people: ChurchPerson[];
   /** The fortnights left without a reconciliation before the open one, or before one held today (story 43). */
   skipped: string[];
+  /** The date a new income proposes (spec 113, stories 21 to 23). */
+  incomeDate: string;
 };
 
 /** What the list and the minutes read of each reconciliation. */
@@ -193,8 +196,10 @@ export function getReconciliations(db: Db, userId: string, now: Date = new Date(
       : null;
     const closedRows = rows.filter((row) => row.status === 'CLOSED');
     const closed = closedRows.map((row) => toClosed(row, closedRows, entries));
-    const skipped = skippedFortnights(rows.map(toReconciliation), open?.meetingDate ?? localDate(now));
-    return { open, closed, people, skipped, canLoadOpening: rows.length === 0 };
+    const today = localDate(now);
+    const skipped = skippedFortnights(rows.map(toReconciliation), open?.meetingDate ?? today);
+    const incomeDate = proposedIncomeDate(today, open?.fortnight ?? null, closed[0]?.fortnight ?? null);
+    return { open, closed, people, skipped, canLoadOpening: rows.length === 0, incomeDate };
   });
 }
 
