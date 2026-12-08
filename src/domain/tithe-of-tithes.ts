@@ -63,7 +63,11 @@ export function titheTotals(
       transfers: incomes('TRANSFER'),
       reversals: sum(pending.filter((entry) => entry.type === 'REVERSAL')),
     },
-    previous: { balance: (fund && fundBalances(behind).get(fund.id)) ?? 0n, closed: lastClosed },
+    previous: {
+      balance: (fund && fundBalances(behind).get(fund.id)) ?? 0n,
+      // Only its name: the caller may pass the whole reconciliation.
+      closed: lastClosed && { fortnight: lastClosed.fortnight, opening: lastClosed.opening ?? false },
+    },
   };
 }
 

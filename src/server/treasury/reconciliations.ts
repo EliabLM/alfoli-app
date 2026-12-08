@@ -21,7 +21,9 @@ import {
   planTitheAdjustment,
   planTitheTransfer,
   takenTithes,
+  titheTotals,
   titheTransferSummary,
+  type TitheTotals,
   type TitheTransfer,
 } from '@/domain/tithe-of-tithes';
 import { Prisma } from '@/generated/prisma/client';
@@ -152,6 +154,8 @@ export type Reconciliations = {
   skipped: string[];
   /** The date a new income proposes (spec 113, stories 21 to 23). */
   incomeDate: string;
+  /** The tithes of the fortnight and the previous balance of their fund (spec 113, stories 34 to 38). */
+  titheTotals: TitheTotals;
 };
 
 /** What the list and the minutes read of each reconciliation. */
@@ -199,7 +203,8 @@ export function getReconciliations(db: Db, userId: string, now: Date = new Date(
     const today = localDate(now);
     const skipped = skippedFortnights(rows.map(toReconciliation), open?.meetingDate ?? today);
     const incomeDate = proposedIncomeDate(today, open?.fortnight ?? null, closed[0]?.fortnight ?? null);
-    return { open, closed, people, skipped, canLoadOpening: rows.length === 0, incomeDate };
+    const totals = titheTotals(await loadFunds(tx), entries, closed[0] ?? null);
+    return { open, closed, people, skipped, canLoadOpening: rows.length === 0, incomeDate, titheTotals: totals };
   });
 }
 
