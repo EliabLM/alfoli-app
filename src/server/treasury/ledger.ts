@@ -306,12 +306,17 @@ export function editEntry(db: Db, userId: string, entryId: string, input: Expens
 
 /** Deletes a pending entry (story 35); the audit log keeps what it was. A reconciled one is refused (story 36). */
 export function deleteEntry(db: Db, userId: string, entryId: string): Promise<void> {
-  return asTreasurer(db, userId, async ({ tx, log }) => {
-    const current = await findEntry(tx, entryId);
+  return asTreasurer(db, userId, async (context) => {
+    const current = await findEntry(context.tx, entryId);
     orThrow(planDelete(current));
-    await tx.entry.delete({ where: { id: entryId } });
-    await log({ action: 'entry.deleted', entity: 'Entry', entityId: entryId, before: entrySnapshot(current) });
+    await removeEntry(context, current);
   });
+}
+
+/** Deletes a pending entry and writes the audit log. */
+export async function removeEntry({ tx, log }: WriteContext, current: Entry): Promise<void> {
+  await tx.entry.delete({ where: { id: current.id } });
+  await log({ action: 'entry.deleted', entity: 'Entry', entityId: current.id, before: entrySnapshot(current) });
 }
 
 /**

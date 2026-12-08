@@ -80,7 +80,7 @@ test('totales de diezmos: the fortnight goes up with each envelope and the previ
   await totalsOf(form).scrollIntoViewIfNeeded();
   await bothThemes(page, (file) => testInfo.outputPath(file), 'totales-ingreso');
 
-  // On a phone they stay at the top while going down the envelopes.
+  // More envelopes, and the totals follow.
   await page.goto('/conciliacion');
   for (const [name, amount] of [['Mario Inventado', '1000'], ['Sara Ficticia', '2000'], ['Julio Ficticio', '3000']]) {
     await countEnvelope(envelopes, name, amount);
@@ -89,11 +89,11 @@ test('totales de diezmos: the fortnight goes up with each envelope and the previ
   await expectNoSidewaysScroll(page);
   await totals.scrollIntoViewIfNeeded();
   await bothThemes(page, (file) => testInfo.outputPath(file), 'totales-sobres');
+  // On a phone they scroll away: what stays at the top is the line of the counted cash (issue 131).
   if (isPhone(page)) {
-    await envelopes.getByTestId('envelopes-total').evaluate((element) => element.scrollIntoView({ block: 'center' }));
-    await expect(totals).toBeInViewport({ ratio: 1 });
-    expect((await totals.boundingBox())!.y).toBeLessThan(2);
-    await bothThemes(page, (file) => testInfo.outputPath(file), 'totales-fijos');
+    await envelopes.getByTestId('envelopes-total').evaluate((element) => element.scrollIntoView({ block: 'start' }));
+    await expect(totals).not.toBeInViewport();
+    expect((await page.getByRole('button', { name: /^Efectivo contado: / }).boundingBox())!.y).toBeLessThan(2);
   }
 
   // After closing, the previous balance is what the fund was left with: 256.000 less its 10 %.
@@ -125,7 +125,7 @@ test('totales de diezmos: the fortnight goes up with each envelope and the previ
   await expect(envelopes.getByRole('checkbox', { name: 'Anónimo' })).toHaveCount(0);
 });
 
-test('totales de diezmos en un celular: the fixed totals do not hide the search the cursor goes back to', async ({
+test('conteo en un celular: the fixed line does not hide the search the cursor goes back to', async ({
   page,
 }, testInfo) => {
   test.skip(testInfo.project.name !== 'celular', 'Only a phone keeps the totals fixed.');
@@ -140,11 +140,12 @@ test('totales de diezmos en un celular: the fixed totals do not hide the search 
   await envelopes.getByLabel('Miembro que diezma').fill('rios');
   await envelopes.getByRole('option', { name: /Familia Ríos Prueba/ }).click();
   await envelopes.getByLabel('Monto').pressSequentially('10000');
-  // The amount just under the totals: the search is behind them.
-  await envelopes.getByLabel('Monto').evaluate((element) => {
-    const totals = document.querySelector('[aria-label="Totales de diezmos"]')!;
-    window.scrollBy(0, element.getBoundingClientRect().top - totals.getBoundingClientRect().height - 30);
-  });
+  // The amount just under the line: the search is behind it.
+  const line = page.getByRole('button', { name: /^Efectivo contado: / });
+  const { height } = (await line.boundingBox())!;
+  await envelopes.getByLabel('Monto').evaluate((element, top) => {
+    window.scrollBy(0, element.getBoundingClientRect().top - top - 20);
+  }, height);
   await page.keyboard.press('Enter');
 
   const search = envelopes.getByLabel('Miembro que diezma');

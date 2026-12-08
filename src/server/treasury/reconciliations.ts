@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import { countSheet, type CountSheet } from '@/domain/count';
+import { countedCashCheck, countSheet, planCountedCash, type CountedCash, type CountSheet } from '@/domain/count';
 import {
   channelDifferences,
   entriesAtClosing,
@@ -79,7 +79,7 @@ const notedMoney = (row: RealMoneyRow): NotedMoney => ({
   TRANSFER: toRealMoney(row, 'TRANSFER'),
 });
 
-/** The amount of the transfer to the Diezmo de diezmos as the column keeps it. */
+/** An optional amount of the reconciliation, as its column keeps it. */
 const toCents = (amount: Prisma.Decimal | null) => (amount ? centsFromDecimal(amount.toFixed(2)) : null);
 
 type ReconciliationRow = {
@@ -139,6 +139,8 @@ export type Reconciliations = {
         pending: Entry[];
         count: CountSheet;
         differences: ChannelDifference[];
+        /** The counted cash against what was recorded in cash (spec 128, stories 1 to 9). */
+        countedCash: CountedCash;
         titheTransfer: TitheTransfer;
         /** The opening balances by fund and channel; only in the opening one. */
         openingSheet: OpeningSheet | null;
@@ -163,6 +165,7 @@ const SUMMARY_FIELDS = {
   ...RECONCILIATION_FIELDS,
   ...REAL_MONEY_FIELDS,
   titheTransfer: true,
+  countedCash: true,
   attendees: { select: { userId: true, name: true, membership: { select: { role: true } } } },
   _count: { select: { entries: true } },
 } as const;
@@ -194,6 +197,7 @@ export function getReconciliations(db: Db, userId: string, now: Date = new Date(
       ? {
           ...(await withCount(tx, toReconciliation(openRow), entries)),
           differences: channelDifferences(entries, notedMoney(openRow)),
+          countedCash: countedCashCheck(await loadFunds(tx), pendingEntries(entries), openRow.id, toCents(openRow.countedCash)),
           titheTransfer: titheTransferSummary(await loadFunds(tx), entries, toCents(openRow.titheTransfer)),
           openingSheet: openRow.opening ? openingBalanceSheet(await loadFunds(tx), entries) : null,
         }
@@ -210,6 +214,8 @@ export function getReconciliations(db: Db, userId: string, now: Date = new Date(
 
 export type Minutes = ClosedReconciliation & {
   totals: MinutesTotals;
+  /** The counted cash and its difference; null when it was not noted (spec 128, story 7). */
+  countedCash: CountedCash | null;
   /** The tithes it took, the 10 % proposed on them and what was moved. */
   tithe: { tithes: bigint; proposal: bigint; transferred: bigint | null };
   /** What it took, by real date; `earlier` marks what is dated in a fortnight before (story 56). */
@@ -234,6 +240,7 @@ export function getMinutes(db: Db, userId: string, reconciliationId: string): Pr
     const book = ledger(funds, taken, { ...(await loadEntryCatalogs(tx)), members: await loadMembers(tx) });
     return {
       ...summary,
+      countedCash: row.countedCash ? countedCashCheck(funds, taken, row.id, toCents(row.countedCash)) : null,
       totals: minutesTotals(funds, taken, entriesAtClosing(entries, closedRows, row.id)),
       tithe: { ...takenTithes(funds, taken), transferred: summary.titheTransfer },
       movements: book.rows.map((line) => ({ ...line, earlier: isLateEntry(line, summary.fortnight) })),
@@ -427,6 +434,30 @@ export function adjustTitheTransfer(db: Db, userId: string, input: { reconciliat
       entityId: reconciliationId,
       before: { titheTransfer: decimalFromCents(before) },
       after: { titheTransfer: decimalFromCents(after), titheProposal: decimalFromCents(proposal) },
+    });
+  });
+}
+
+/**
+ * Notes the total of bills counted at the open reconciliation (spec 128,
+ * stories 1 and 5). It is not an entry: no balance changes.
+ */
+export function noteCountedCash(db: Db, userId: string, input: { reconciliationId: string; amount: string }): Promise<void> {
+  return asTreasurer(db, userId, async ({ tx, log }) => {
+    const meeting = await lockReconciliation(tx, input.reconciliationId);
+    const { amount } = orThrow(planCountedCash(meeting, input.amount));
+    const reconciliationId = meeting!.id;
+    const row = await tx.reconciliation.findUniqueOrThrow({ where: { id: reconciliationId }, select: { countedCash: true } });
+    const before = toCents(row.countedCash);
+    if (before === amount) return;
+
+    await tx.reconciliation.update({ where: { id: reconciliationId }, data: { countedCash: decimalFromCents(amount) } });
+    await log({
+      action: 'reconciliation.countedCashNoted',
+      entity: 'Reconciliation',
+      entityId: reconciliationId,
+      before: { countedCash: before === null ? null : decimalFromCents(before) },
+      after: { countedCash: decimalFromCents(amount) },
     });
   });
 }

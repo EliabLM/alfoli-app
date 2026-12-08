@@ -33,7 +33,7 @@ describe('describeAction', () => {
       'member.created', 'member.updated', 'member.activated', 'member.deactivated',
       'invitation.created', 'invitation.resent', 'invitation.accepted',
       'reconciliation.opened', 'reconciliation.closed', 'reconciliation.realMoneyNoted',
-      'reconciliation.titheTransferAdjusted',
+      'reconciliation.titheTransferAdjusted', 'reconciliation.countedCashNoted',
       'user.passwordChanged',
       'user.nameChanged',
     ];
@@ -163,6 +163,18 @@ describe('summarizeChanges', () => {
   it('says what a deleted thing was, and has a line for an entry with nothing to show', () => {
     expect(summarizeChanges([{ field: 'Nombre', before: 'Protemplo', after: null }])).toBe('Se borró: Protemplo');
     expect(summarizeChanges([])).toBe('Sin datos que mostrar');
+  });
+});
+
+describe('the counted cash of a reconciliation', () => {
+  it('reads as noting the counted cash, with pesos', () => {
+    expect(describeAction({ action: 'reconciliation.countedCashNoted' })).toMatchObject({
+      sentence: 'anotó el efectivo contado',
+      title: 'Efectivo contado anotado',
+    });
+    expect(describeChanges({ countedCash: null }, { countedCash: '370000.00' }, {})).toEqual([
+      { field: 'Efectivo contado', before: null, after: '$370.000' },
+    ]);
   });
 });
 

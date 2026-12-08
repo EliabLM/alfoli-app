@@ -1,10 +1,16 @@
-import { planEnvelope, planLooseCash, planLooseCashCorrection, type LooseCashInput } from '@/domain/count';
+import {
+  planEnvelope,
+  planLooseCash,
+  planLooseCashCorrection,
+  planLooseCashDeletion,
+  type LooseCashInput,
+} from '@/domain/count';
 import type { Entry } from '@/domain/ledger';
 import { decimalFromCents } from '@/domain/money';
 import type { Db } from '../db';
 import { asTreasurer, orThrow } from './context';
 import { loadFunds } from './funds';
-import { entrySnapshot, loadEntries, saveEntry } from './ledger';
+import { entrySnapshot, loadEntries, removeEntry, saveEntry } from './ledger';
 import { loadMembers } from './members';
 import { lockReconciliation } from './reconciliations';
 
@@ -38,7 +44,7 @@ export function recordLooseCash(db: Db, userId: string, input: LooseCashInput & 
   });
 }
 
-/** Corrects a cash offering of the count (spec 128, story 15). It is deleted as any pending entry, with deleteEntry. */
+/** Corrects a cash offering of the count (spec 128, story 15). */
 export function correctLooseCash(
   db: Db,
   userId: string,
@@ -58,5 +64,15 @@ export function correctLooseCash(
       after: entrySnapshot(entry),
     });
     return entry;
+  });
+}
+
+/** Deletes a cash offering of the count, and nothing else (spec 128, story 15). */
+export function deleteLooseCash(db: Db, userId: string, input: { reconciliationId: string; entryId: string }): Promise<void> {
+  return asTreasurer(db, userId, async (context) => {
+    const meeting = await lockReconciliation(context.tx, input.reconciliationId);
+    const current = (await loadEntries(context.tx)).find((entry) => entry.id === input.entryId) ?? null;
+    const { entry } = orThrow(planLooseCashDeletion(await loadFunds(context.tx), meeting, current));
+    await removeEntry(context, entry);
   });
 }

@@ -1,5 +1,6 @@
 import type { Metadata } from 'next';
 import { notFound, redirect } from 'next/navigation';
+import { countedCashMessage } from '@/domain/count';
 import { formatPesos } from '@/domain/money';
 import { reconciliationName } from '@/domain/reconciliation';
 import { dayLabel } from '@/domain/time';
@@ -52,7 +53,7 @@ export default async function MinutesPage({ params }: { params: Promise<{ id: st
   if (!current.church) redirect('/');
   const minutes = await getMinutes(getDb(), current.user.id, id);
   if (!minutes) notFound();
-  const { totals, tithe, movements } = minutes;
+  const { totals, tithe, movements, countedCash } = minutes;
   const earlier = movements.filter((row) => row.earlier).length;
 
   return (
@@ -110,6 +111,22 @@ export default async function MinutesPage({ params }: { params: Promise<{ id: st
           ))}
         </Card>
       </Section>
+
+      {countedCash && (
+        <Section id="counted-title" title="Efectivo contado">
+          <Card className="px-3.5 py-3 text-sm">
+            <dl className="space-y-1">
+              <Line label="Billetes contados">{formatPesos(countedCash.counted!)}</Line>
+              <Line label="Registrado en efectivo">{formatPesos(countedCash.registered)}</Line>
+              <Line label="Diferencia">
+                <Badge variant={countedCash.status === 'SQUARE' ? 'reconciled' : 'pending'} className="tabular-nums">
+                  {countedCashMessage(countedCash).title}
+                </Badge>
+              </Line>
+            </dl>
+          </Card>
+        </Section>
+      )}
 
       {/* The opening one only has this when it also took tithes. */}
       {(!minutes.opening || tithe.tithes !== 0n || Boolean(tithe.transferred)) && (

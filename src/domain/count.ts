@@ -4,16 +4,21 @@
  * are entries of the book like any other: they stay pending and the closing
  * takes them with the rest (ADR 0002). An envelope (sobre) is a cash tithe,
  * and the loose cash (efectivo suelto) are the cash offerings without an
- * envelope, which can be noted in several parts (spec 128).
+ * envelope, which can be noted in several parts (spec 128). The counted cash
+ * (efectivo contado) is the total of bills: it is not an entry, it is only
+ * compared with the incomes recorded in cash.
  */
 
 import type { Fund, Rejection } from './funds';
-import { incomeKind, isCashOffering, planIncome, type Entry, type NewEntry } from './ledger';
+import { bookAmount, incomeKind, isCashOffering, planIncome, type Entry, type NewEntry } from './ledger';
 import type { Member } from './members';
-import type { Cents } from './money';
+import { formatPesos, parsePesos, type Cents } from './money';
 import { openRejection, pendingEntries, type Reconciliation } from './reconciliation';
 
 type Meeting = Pick<Reconciliation, 'id' | 'status' | 'fortnight'>;
+
+/** Nothing typed or zero. */
+const NOTHING = /^[\s$0.]*$/;
 
 /** The concept of a cash offering of the count that was not given one (spec 128, story 12). */
 export const LOOSE_CASH_CONCEPT = 'Ofrenda suelta';
@@ -46,8 +51,8 @@ export function planLooseCash(
 ): { ok: true; entry: NewEntry } | Rejection {
   const rejection = openRejection(meeting);
   if (rejection || !meeting) return rejection!;
-  // Nothing typed or zero: the block says what to write.
-  if (/^[\s$0.]*$/.test(input.amount)) return { ok: false, errors: ['Escriba un monto mayor que cero.'] };
+  // The block says what to write.
+  if (NOTHING.test(input.amount)) return { ok: false, errors: ['Escriba un monto mayor que cero.'] };
   const planned = planIncome(funds, {
     date: meeting.fortnight,
     concept: input.concept.trim() || LOOSE_CASH_CONCEPT,
@@ -68,6 +73,20 @@ export function looseCashEntries(funds: readonly Fund[], entries: readonly Entry
     .sort((a, b) => a.recordedAt.getTime() - b.recordedAt.getTime());
 }
 
+const NOT_IN_THE_COUNT: Rejection = { ok: false, errors: ['Esa ofrenda ya no está en el conteo.'] };
+
+/** The count deletes only its own cash offerings; anything else is deleted from the book. */
+export function planLooseCashDeletion(
+  funds: readonly Fund[],
+  meeting: Meeting | null,
+  current: Entry | null,
+): { ok: true; entry: Entry } | Rejection {
+  const rejection = openRejection(meeting);
+  if (rejection || !meeting) return rejection!;
+  if (!current || looseCashEntries(funds, [current], meeting.id).length === 0) return NOT_IN_THE_COUNT;
+  return { ok: true, entry: current };
+}
+
 /** Corrects the amount and the concept of a cash offering of the meeting (spec 128, story 15). */
 export function planLooseCashCorrection(
   funds: readonly Fund[],
@@ -77,9 +96,7 @@ export function planLooseCashCorrection(
 ): { ok: true; entry: Entry } | Rejection {
   const rejection = openRejection(meeting);
   if (rejection || !meeting) return rejection!;
-  if (!current || looseCashEntries(funds, [current], meeting.id).length === 0) {
-    return { ok: false, errors: ['Esa ofrenda ya no está en el conteo.'] };
-  }
+  if (!current || looseCashEntries(funds, [current], meeting.id).length === 0) return NOT_IN_THE_COUNT;
   const planned = planLooseCash(funds, meeting, input);
   if (!planned.ok) return planned;
   const { amount, concept } = planned.entry;
@@ -140,4 +157,90 @@ export function countSheet(
     transfers: { ...block(transfers), tithes: ofKind('TITHE'), offerings: ofKind('OFFERING'), others: ofKind('OTHER') },
     expenses: block(pending.filter((entry) => entry.type === 'EXPENSE')),
   };
+}
+
+/** Reads the total of bills counted at the meeting (spec 128, stories 1, 5 and 9). */
+export function planCountedCash(
+  meeting: Pick<Reconciliation, 'status' | 'opening'> | null,
+  amount: string,
+): { ok: true; amount: Cents } | Rejection {
+  const rejection = openRejection(meeting);
+  if (rejection) return rejection;
+  if (meeting?.opening) return { ok: false, errors: ['La conciliación de los saldos iniciales no tiene conteo.'] };
+  if (NOTHING.test(amount)) return { ok: false, errors: ['Escriba el total de billetes.'] };
+  const parsed = parsePesos(amount);
+  return parsed.ok ? { ok: true, amount: parsed.cents } : parsed;
+}
+
+export type CountedCash = {
+  /** The bills counted; null while nothing is noted. */
+  counted: Cents | null;
+  /** What was recorded in cash: the cash tithes, the offerings of the count and the other incomes of the book. */
+  envelopes: Cents;
+  offerings: Cents;
+  others: { total: Cents; names: string[] };
+  /** What the cash incomes reversed take away: zero or negative. */
+  reversals: Cents;
+  registered: Cents;
+  status: 'UNNOTED' | 'SQUARE' | 'MISSING' | 'EXTRA';
+  /** Counted minus registered: positive is still to be recorded. Null while nothing is noted. */
+  difference: Cents | null;
+};
+
+/**
+ * Compares the counted cash with the cash incomes of a reconciliation, of any
+ * fund, net of cash reversals (spec 128, stories 2 and 3). `taken` are the
+ * entries it takes: the pending ones while it is open, its own once closed.
+ */
+export function countedCashCheck(
+  funds: readonly Fund[],
+  taken: readonly Entry[],
+  reconciliationId: string,
+  counted: Cents | null,
+): CountedCash {
+  const byId = new Map(funds.map((fund) => [fund.id, fund]));
+  let envelopes = 0n;
+  let offerings = 0n;
+  let reversals = 0n;
+  const others = { total: 0n, names: [] as string[] };
+  for (const entry of taken) {
+    if (entry.channel !== 'CASH') continue;
+    if (entry.type === 'REVERSAL' && entry.reversedType === 'INCOME') reversals += bookAmount(entry);
+    if (entry.type !== 'INCOME') continue;
+    const fund = byId.get(entry.fundId);
+    if (fund && incomeKind(fund) === 'TITHE') envelopes += entry.amount;
+    else if (entry.looseCashOfId === reconciliationId && isCashOffering(funds, entry)) offerings += entry.amount;
+    else {
+      others.total += entry.amount;
+      others.names.push(`${entry.concept} · ${fund?.name ?? ''}`);
+    }
+  }
+  const registered = envelopes + offerings + others.total + reversals;
+  // Zero counted says nothing, as nothing noted (story 9).
+  const difference = counted ? counted - registered : null;
+  const status = difference === null ? 'UNNOTED' : difference === 0n ? 'SQUARE' : difference > 0n ? 'MISSING' : 'EXTRA';
+  return { counted, envelopes, offerings, others, reversals, registered, status, difference };
+}
+
+/** The comparison in words, as the Design writes it. */
+export function countedCashMessage({ status, difference }: Pick<CountedCash, 'status' | 'difference'>): {
+  title: string;
+  text: string;
+} {
+  switch (status) {
+    case 'SQUARE':
+      return { title: 'Cuadra', text: 'Los billetes contados coinciden con lo registrado en efectivo.' };
+    case 'MISSING':
+      return {
+        title: `Faltan ${formatPesos(difference!)} por registrar`,
+        text: 'Contó más billetes de los que hay registrados. Revise si falta un sobre o una ofrenda.',
+      };
+    case 'EXTRA':
+      return {
+        title: `Sobran ${formatPesos(-difference!)}`,
+        text: 'Hay más registrado en efectivo que billetes contados. Revise los montos.',
+      };
+    default:
+      return { title: 'Anote el efectivo contado', text: 'Escriba el total de billetes que contó para saber si registró todo.' };
+  }
 }

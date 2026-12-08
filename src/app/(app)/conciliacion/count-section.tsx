@@ -3,7 +3,7 @@
 import Link from 'next/link';
 import { useActionState, useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import { Pencil } from 'lucide-react';
-import type { CountLine, CountSheet } from '@/domain/count';
+import type { CountedCash, CountLine, CountSheet } from '@/domain/count';
 import { ANONYMOUS_TITHE } from '@/domain/ledger';
 import type { Member } from '@/domain/members';
 import { formatPesos } from '@/domain/money';
@@ -20,15 +20,17 @@ import { TitheTotalsCard } from '../libro/tithe-totals';
 import { NotLoaded } from '../load-state';
 import type { Reloading } from '../use-reloadable';
 import { recordEnvelopeAction } from './actions';
+import { CountedCashBlock, CountedCashLine } from './counted-cash';
 import { LooseCash } from './loose-cash';
 
 // The count (Conteo) of the meeting: envelopes, cash offerings, transfers and
-// distribution, in one column so it reads the same on a phone.
+// distribution, in one column on a phone. On a wide screen the counted cash
+// stays at the side, as the Design (spec 128).
 
-export function Block({ title, hint, children }: { title: string; hint: string; children: ReactNode }) {
+export function Block({ title, hint, children, anchor }: { title: string; hint: string; children: ReactNode; anchor?: string }) {
   const id = useId();
   return (
-    <section aria-labelledby={id} className="space-y-3 border-t border-border pt-4">
+    <section id={anchor} aria-labelledby={id} className="space-y-3 border-t border-border pt-4 max-md:scroll-mt-14">
       <div>
         <h3 id={id} className="text-base font-semibold">
           {title}
@@ -168,6 +170,7 @@ export function CountSection({
   reconciliationId,
   count,
   titheTotals,
+  countedCash,
   members,
   canWrite,
   reloading,
@@ -176,6 +179,7 @@ export function CountSection({
   reconciliationId: string;
   count: CountSheet;
   titheTotals: TitheTotals;
+  countedCash: CountedCash;
   members: Member[];
   canWrite: boolean;
   /** Whether the figures could be loaded again after the last save. */
@@ -185,71 +189,91 @@ export function CountSection({
   const { envelopes, looseCash, transfers, expenses } = count;
   const { status } = reloading;
   const current = status === 'ready';
+  const countedCashId = useId();
   return (
-    <div className="space-y-5">
+    // The line of the counted cash is fixed at the top of a phone: the search the cursor goes back to stays below it.
+    <div className="space-y-5 max-md:[&_[role=combobox]]:scroll-mt-16">
       {!canWrite && <Alert variant="info">Usted ve el conteo en modo de solo lectura.</Alert>}
-      {/* On a phone the totals stay at the top while going down the envelopes, and leave with them. */}
-      <div className="space-y-4 max-md:[&_[role=combobox]]:scroll-mt-48">
-        <TitheTotalsCard totals={titheTotals} status={status} className="sticky top-0 z-10 shadow-[var(--shadow)] md:static md:shadow-none" />
-        <Block title="Sobres" hint="Los diezmos en efectivo, uno por uno, con su miembro o anónimos.">
-          {canWrite && (
-            <EnvelopeForm reconciliationId={reconciliationId} members={members} hidden={status !== 'ready'} onSaved={onSaved} />
-          )}
-          <NotLoaded reloading={reloading} what="los sobres" />
-          {status === 'ready' && (
-            <>
-              <Lines
-                lines={envelopes.lines}
-                editLabel={
-                  canWrite ? (line) => (line.anonymous ? 'Corregir el sobre anónimo' : `Corregir el sobre de ${lineName(line)}`) : undefined
-                }
-              />
-              <Total label={envelopes.lines.length === 1 ? '1 sobre' : `${envelopes.lines.length} sobres`} amount={envelopes.total} testId="envelopes-total" />
-            </>
-          )}
-        </Block>
-      </div>
+      {current && <CountedCashLine countedCash={countedCash} targetId={countedCashId} />}
+      <div className="space-y-5 xl:grid xl:grid-cols-[minmax(0,1fr)_22rem] xl:items-start xl:gap-x-6 xl:gap-y-5 xl:space-y-0">
+        <div className="min-w-0 space-y-5">
+          <div className="space-y-4">
+            <TitheTotalsCard totals={titheTotals} status={status} />
+            <Block title="Sobres" hint="Los diezmos en efectivo, uno por uno, con su miembro o anónimos.">
+              {canWrite && (
+                <EnvelopeForm reconciliationId={reconciliationId} members={members} hidden={status !== 'ready'} onSaved={onSaved} />
+              )}
+              <NotLoaded reloading={reloading} what="los sobres" />
+              {status === 'ready' && (
+                <>
+                  <Lines
+                    lines={envelopes.lines}
+                    editLabel={
+                      canWrite ? (line) => (line.anonymous ? 'Corregir el sobre anónimo' : `Corregir el sobre de ${lineName(line)}`) : undefined
+                    }
+                  />
+                  <Total label={envelopes.lines.length === 1 ? '1 sobre' : `${envelopes.lines.length} sobres`} amount={envelopes.total} testId="envelopes-total" />
+                </>
+              )}
+            </Block>
+          </div>
 
-      <Block title="Ofrendas en efectivo" hint="La ofrenda sin sobre. Puede anotarla en varias partes; todas van al fondo de ofrendas.">
-        <LooseCash reconciliationId={reconciliationId} lines={looseCash.lines} canWrite={canWrite} reloading={reloading} onSaved={onSaved} />
-        {current && (
-          <Total label={looseCash.lines.length === 1 ? '1 ofrenda' : `${looseCash.lines.length} ofrendas`} amount={looseCash.total} testId="loose-cash-total" />
-        )}
-      </Block>
-
-      <Block title="Transferencias" hint="Los ingresos por transferencia que ya están en el libro: no se cuentan otra vez.">
-        <NotLoaded reloading={reloading} what="las transferencias" />
-        {current && (
-          <dl className="grid grid-cols-[1fr_auto] gap-x-3 gap-y-1 text-sm">
-            <dt>Diezmos</dt>
-            <dd className="text-right tabular-nums">{formatPesos(transfers.tithes)}</dd>
-            <dt>Ofrendas</dt>
-            <dd className="text-right tabular-nums">{formatPesos(transfers.offerings)}</dd>
-            {transfers.others > 0n && (
-              <>
-                <dt>Otros fondos</dt>
-                <dd className="text-right tabular-nums">{formatPesos(transfers.others)}</dd>
-              </>
+          <Block title="Ofrendas en efectivo" hint="La ofrenda sin sobre. Puede anotarla en varias partes; todas van al fondo de ofrendas.">
+            <LooseCash reconciliationId={reconciliationId} lines={looseCash.lines} canWrite={canWrite} reloading={reloading} onSaved={onSaved} />
+            {current && (
+              <Total label={looseCash.lines.length === 1 ? '1 ofrenda' : `${looseCash.lines.length} ofrendas`} amount={looseCash.total} testId="loose-cash-total" />
             )}
-          </dl>
-        )}
-        {current && transfers.lines.length > 0 && (
-          <details>
-            <summary className="flex min-h-11 cursor-pointer items-center text-sm font-medium text-primary">
-              {transfers.lines.length === 1 ? 'Ver la transferencia' : `Ver las ${transfers.lines.length} transferencias`}
-            </summary>
-            <Lines lines={transfers.lines} />
-          </details>
-        )}
-        {current && <Total label="Total" amount={transfers.total} testId="transfers-total" />}
-      </Block>
+          </Block>
 
-      <Block title="Reparto y gastos" hint="Lo que se reparte en la reunión y los demás gastos pendientes.">
-        <NotLoaded reloading={reloading} what="los gastos" />
-        {current && <Lines lines={expenses.lines} editLabel={canWrite ? (line) => `Corregir el gasto «${line.concept}»` : undefined} />}
-        {canWrite && <RecordExpenseButton />}
-        {current && <Total label="Total" amount={expenses.total} testId="expenses-total" />}
-      </Block>
+          <Block title="Transferencias" hint="Los ingresos por transferencia que ya están en el libro: no se cuentan otra vez.">
+            <NotLoaded reloading={reloading} what="las transferencias" />
+            {current && (
+              <dl className="grid grid-cols-[1fr_auto] gap-x-3 gap-y-1 text-sm">
+                <dt>Diezmos</dt>
+                <dd className="text-right tabular-nums">{formatPesos(transfers.tithes)}</dd>
+                <dt>Ofrendas</dt>
+                <dd className="text-right tabular-nums">{formatPesos(transfers.offerings)}</dd>
+                {transfers.others > 0n && (
+                  <>
+                    <dt>Otros fondos</dt>
+                    <dd className="text-right tabular-nums">{formatPesos(transfers.others)}</dd>
+                  </>
+                )}
+              </dl>
+            )}
+            {current && transfers.lines.length > 0 && (
+              <details>
+                <summary className="flex min-h-11 cursor-pointer items-center text-sm font-medium text-primary">
+                  {transfers.lines.length === 1 ? 'Ver la transferencia' : `Ver las ${transfers.lines.length} transferencias`}
+                </summary>
+                <Lines lines={transfers.lines} />
+              </details>
+            )}
+            {current && <Total label="Total" amount={transfers.total} testId="transfers-total" />}
+          </Block>
+        </div>
+
+        <div className="min-w-0 xl:sticky xl:top-4 xl:col-start-2 xl:row-span-2 xl:row-start-1">
+          <Block title="Efectivo contado" hint="El total de billetes que contó en la reunión. No es la plata real de los pastores." anchor={countedCashId}>
+            <CountedCashBlock
+              reconciliationId={reconciliationId}
+              countedCash={countedCash}
+              canWrite={canWrite}
+              reloading={reloading}
+              onSaved={onSaved}
+            />
+          </Block>
+        </div>
+
+        <div className="min-w-0">
+          <Block title="Reparto y gastos" hint="Lo que se reparte en la reunión y los demás gastos pendientes.">
+            <NotLoaded reloading={reloading} what="los gastos" />
+            {current && <Lines lines={expenses.lines} editLabel={canWrite ? (line) => `Corregir el gasto «${line.concept}»` : undefined} />}
+            {canWrite && <RecordExpenseButton />}
+            {current && <Total label="Total" amount={expenses.total} testId="expenses-total" />}
+          </Block>
+        </div>
+      </div>
     </div>
   );
 }

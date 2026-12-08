@@ -10,6 +10,7 @@ import { bookAmount } from '@/domain/ledger';
 import type { Member } from '@/domain/members';
 import { formatPesos } from '@/domain/money';
 import { reconciliationName, skippedFortnightWarning } from '@/domain/reconciliation';
+import { cn } from '@/lib/utils';
 import type { Reconciliations } from '@/server/treasury';
 import type { FundOption } from '../libro/entry-form';
 import { RecordEntryProvider } from '../libro/record-entry';
@@ -73,9 +74,13 @@ export function ReconciliationView({
   // Only the treasurer opens meetings, so the warning is theirs (story 43). It never blocks.
   const warning = canWrite ? skippedFortnightWarning(skipped) : null;
 
+  // The count has a column at the side on a wide screen; the rest keeps the width of the one at its left.
+  const counting = Boolean(open && !open.openingSheet);
+  const column = counting ? 'xl:max-w-[calc(100%-23.5rem)]' : '';
+
   const page = (
     <div>
-      <main className="mx-auto max-w-3xl px-4 py-8">
+      <main className={cn('mx-auto max-w-3xl px-4 py-8', counting && 'xl:max-w-6xl')}>
         <h1 className="text-2xl font-semibold tracking-tight">Conciliación</h1>
         <p className="mt-1 text-muted-foreground">
           La reunión con los pastores cierra la quincena: se lleva todos los movimientos pendientes, sin importar su fecha.
@@ -116,6 +121,7 @@ export function ReconciliationView({
                 reconciliationId={open.id}
                 count={open.count}
                 titheTotals={titheTotals}
+                countedCash={open.countedCash}
                 members={members}
                 canWrite={canWrite}
                 reloading={reloading}
@@ -123,83 +129,85 @@ export function ReconciliationView({
               />
             )}
 
-            <RealMoneySection
-              key={open.id}
-              reconciliationId={open.id}
-              differences={open.differences}
-              canWrite={canWrite}
-              reloading={reloading}
-              onSaved={reload}
-            />
-
-            {/* The opening balances are not tithes: the transfer shows only if the opening one also takes some. */}
-            {(!open.opening || open.titheTransfer.tithes !== 0n || open.titheTransfer.adjusted) && (
-              <TitheSection
-                key={`tithe-${open.id}`}
+            <div className={cn('space-y-4', column)}>
+              <RealMoneySection
+                key={open.id}
                 reconciliationId={open.id}
-                transfer={open.titheTransfer}
+                differences={open.differences}
                 canWrite={canWrite}
                 reloading={reloading}
                 onSaved={reload}
               />
-            )}
 
-            {(!open.opening || listed.length > 0) && (
-              <div className="border-t border-border pt-4">
-                <h3 className="text-base font-semibold">
-                  {!current ? 'Movimientos pendientes' : listed.length === 1 ? '1 movimiento pendiente' : `${listed.length} movimientos pendientes`}
-                </h3>
-                <NotLoaded reloading={reloading} what="los movimientos pendientes" />
-                {!current ? null : listed.length === 0 ? (
-                  <p className="mt-1 text-sm text-muted-foreground">No hay movimientos pendientes. La conciliación se puede cerrar igual.</p>
-                ) : (
-                  <div className="mt-2 overflow-x-auto rounded-lg border border-border">
-                    <table className="w-full text-sm">
-                      <thead className="bg-muted text-left text-xs text-muted-foreground">
-                        <tr>
-                          <th scope="col" className="px-2 py-2 sm:px-3">Fecha</th>
-                          <th scope="col" className="px-2 py-2 sm:px-3">Concepto</th>
-                          <th scope="col" className="px-2 py-2 text-right sm:px-3">Monto</th>
-                        </tr>
-                      </thead>
-                      <tbody className="divide-y divide-secondary">
-                        {listed.map((entry) => {
-                          // Money going out: an expense, or the reversal of an income.
-                          const out = bookAmount(entry) < 0n;
-                          return (
-                            <tr key={entry.id} className="align-top">
-                              <td className="px-2 py-2 whitespace-nowrap tabular-nums sm:px-3">{showDate(entry.date)}</td>
-                              <td className="px-2 py-2 break-words sm:px-3">{entry.concept}</td>
-                              <td className={`px-2 py-2 text-right whitespace-nowrap tabular-nums sm:px-3 ${out ? 'text-destructive' : ''}`}>
-                                {out ? '-' : ''}
-                                {formatPesos(entry.amount)}
-                              </td>
-                            </tr>
-                          );
-                        })}
-                      </tbody>
-                    </table>
-                  </div>
-                )}
-              </div>
-            )}
-
-            {/* Closing cannot be undone: not with the figures of before. The form stays, with who was marked. */}
-            {canWrite && <NotLoaded reloading={reloading} what="las cifras del cierre" />}
-            {canWrite ? (
-              <div hidden={!current}>
-                <CloseReconciliationForm
+              {/* The opening balances are not tithes: the transfer shows only if the opening one also takes some. */}
+              {(!open.opening || open.titheTransfer.tithes !== 0n || open.titheTransfer.adjusted) && (
+                <TitheSection
+                  key={`tithe-${open.id}`}
                   reconciliationId={open.id}
-                  people={people}
-                  pendingCount={open.pending.length}
-                  differences={open.differences}
-                  titheTransfer={open.titheTransfer.amount}
-                  opening={open.openingSheet ? { loaded: open.openingSheet.totals.total > 0n, unsaved } : undefined}
+                  transfer={open.titheTransfer}
+                  canWrite={canWrite}
+                  reloading={reloading}
+                  onSaved={reload}
                 />
-              </div>
-            ) : (
-              <p className="text-sm text-muted-foreground">El tesorero la cierra al terminar la reunión.</p>
-            )}
+              )}
+
+              {(!open.opening || listed.length > 0) && (
+                <div className="border-t border-border pt-4">
+                  <h3 className="text-base font-semibold">
+                    {!current ? 'Movimientos pendientes' : listed.length === 1 ? '1 movimiento pendiente' : `${listed.length} movimientos pendientes`}
+                  </h3>
+                  <NotLoaded reloading={reloading} what="los movimientos pendientes" />
+                  {!current ? null : listed.length === 0 ? (
+                    <p className="mt-1 text-sm text-muted-foreground">No hay movimientos pendientes. La conciliación se puede cerrar igual.</p>
+                  ) : (
+                    <div className="mt-2 overflow-x-auto rounded-lg border border-border">
+                      <table className="w-full text-sm">
+                        <thead className="bg-muted text-left text-xs text-muted-foreground">
+                          <tr>
+                            <th scope="col" className="px-2 py-2 sm:px-3">Fecha</th>
+                            <th scope="col" className="px-2 py-2 sm:px-3">Concepto</th>
+                            <th scope="col" className="px-2 py-2 text-right sm:px-3">Monto</th>
+                          </tr>
+                        </thead>
+                        <tbody className="divide-y divide-secondary">
+                          {listed.map((entry) => {
+                            // Money going out: an expense, or the reversal of an income.
+                            const out = bookAmount(entry) < 0n;
+                            return (
+                              <tr key={entry.id} className="align-top">
+                                <td className="px-2 py-2 whitespace-nowrap tabular-nums sm:px-3">{showDate(entry.date)}</td>
+                                <td className="px-2 py-2 break-words sm:px-3">{entry.concept}</td>
+                                <td className={`px-2 py-2 text-right whitespace-nowrap tabular-nums sm:px-3 ${out ? 'text-destructive' : ''}`}>
+                                  {out ? '-' : ''}
+                                  {formatPesos(entry.amount)}
+                                </td>
+                              </tr>
+                            );
+                          })}
+                        </tbody>
+                      </table>
+                    </div>
+                  )}
+                </div>
+              )}
+
+              {/* Closing cannot be undone: not with the figures of before. The form stays, with who was marked. */}
+              {canWrite && <NotLoaded reloading={reloading} what="las cifras del cierre" />}
+              {canWrite ? (
+                <div hidden={!current}>
+                  <CloseReconciliationForm
+                    reconciliationId={open.id}
+                    people={people}
+                    pendingCount={open.pending.length}
+                    differences={open.differences}
+                    titheTransfer={open.titheTransfer.amount}
+                    opening={open.openingSheet ? { loaded: open.openingSheet.totals.total > 0n, unsaved } : undefined}
+                  />
+                </div>
+              ) : (
+                <p className="text-sm text-muted-foreground">El tesorero la cierra al terminar la reunión.</p>
+              )}
+            </div>
           </section>
         ) : (
           <section aria-labelledby="no-open-title" className="mt-6 space-y-3 rounded-xl border border-border bg-card p-4 sm:p-5">
@@ -226,7 +234,7 @@ export function ReconciliationView({
           </section>
         )}
 
-        <section aria-labelledby="closed-title" className="mt-8">
+        <section aria-labelledby="closed-title" className={cn('mt-8', column)}>
           <h2 id="closed-title" className="text-lg font-semibold">
             Conciliaciones cerradas
           </h2>

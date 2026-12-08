@@ -1,5 +1,15 @@
 import { describe, expect, it } from 'vitest';
-import { countSheet, looseCashEntries, planEnvelope, planLooseCash, planLooseCashCorrection } from './count';
+import {
+  countedCashCheck,
+  countedCashMessage,
+  countSheet,
+  looseCashEntries,
+  planCountedCash,
+  planEnvelope,
+  planLooseCash,
+  planLooseCashCorrection,
+  planLooseCashDeletion,
+} from './count';
 import type { Fund } from './funds';
 import type { Entry } from './ledger';
 import type { Member } from './members';
@@ -220,5 +230,130 @@ describe('countSheet with an anonymous envelope', () => {
 
     expect(envelopes.total).toBe(5_000_000n);
     expect(envelopes.lines).toMatchObject([{ memberName: null, anonymous: true }]);
+  });
+});
+
+describe('countedCashCheck (spec 128, stories 1 to 9)', () => {
+  // $800.000 of envelopes, $786.000 of offerings of the count, $120.000 recorded in the book for the temple.
+  const pending = [
+    entry({ fundId: tithes.id, memberId: rios.id, amount: 80_000_000n }),
+    entry({ concept: 'Ofrenda suelta', amount: 48_600_000n, looseCashOfId: meeting.id }),
+    entry({ concept: 'Ofrenda Ferretería de Prueba', amount: 30_000_000n, looseCashOfId: meeting.id }),
+    entry({ concept: 'Venta de empanadas', fundId: temple.id, amount: 12_000_000n }),
+  ];
+  const check = (counted: bigint | null, entries: Entry[] = pending) => countedCashCheck(funds, entries, meeting.id, counted);
+
+  it('squares when the bills are what was recorded in cash, of any fund', () => {
+    expect(check(170_600_000n)).toMatchObject({
+      counted: 170_600_000n,
+      envelopes: 80_000_000n,
+      offerings: 78_600_000n,
+      others: { total: 12_000_000n, names: ['Venta de empanadas · Protemplo'] },
+      reversals: 0n,
+      registered: 170_600_000n,
+      status: 'SQUARE',
+      difference: 0n,
+    });
+  });
+
+  it('says how much is missing to record when more bills were counted', () => {
+    expect(check(175_600_000n)).toMatchObject({ status: 'MISSING', difference: 5_000_000n });
+  });
+
+  it('says how much is extra when more was recorded than counted', () => {
+    expect(check(168_600_000n)).toMatchObject({ status: 'EXTRA', difference: -2_000_000n });
+  });
+
+  it.each([null, 0n])('shows no difference with the counted cash at %s', (counted) => {
+    expect(check(counted)).toMatchObject({ status: 'UNNOTED', difference: null, registered: 170_600_000n });
+  });
+
+  it('names the cash offerings recorded in the book among the other incomes', () => {
+    const fromBook = entry({ concept: 'Ofrenda del culto', amount: 2_000_000n });
+
+    expect(check(null, [...pending, fromBook])).toMatchObject({
+      offerings: 78_600_000n,
+      others: { total: 14_000_000n, names: ['Venta de empanadas · Protemplo', 'Ofrenda del culto · Ofrendas'] },
+      registered: 172_600_000n,
+    });
+  });
+
+  it('takes away the cash incomes reversed, and leaves out what is not a cash income', () => {
+    const extra = [
+      entry({ type: 'REVERSAL', reversedType: 'INCOME', amount: 1_000_000n }),
+      entry({ type: 'REVERSAL', reversedType: 'INCOME', channel: 'TRANSFER', amount: 900_000n }),
+      entry({ type: 'REVERSAL', reversedType: 'EXPENSE', amount: 800_000n }),
+      entry({ channel: 'TRANSFER' }),
+      entry({ type: 'EXPENSE' }),
+      entry({ type: 'OPENING_BALANCE' }),
+      entry({ type: 'CHANNEL_TRANSFER', toChannel: 'TRANSFER' }),
+    ];
+
+    expect(check(170_600_000n, [...pending, ...extra])).toMatchObject({
+      reversals: -1_000_000n,
+      registered: 169_600_000n,
+      status: 'MISSING',
+      difference: 1_000_000n,
+    });
+  });
+
+  it.each([
+    [null, 'Anote el efectivo contado'],
+    [170_600_000n, 'Cuadra'],
+    [175_600_000n, 'Faltan $50.000 por registrar'],
+    [168_600_000n, 'Sobran $20.000'],
+  ])('says it in words: %s', (counted, title) => {
+    expect(countedCashMessage(check(counted)).title).toBe(title);
+  });
+});
+
+describe('planCountedCash', () => {
+  it('reads the total of bills in whole pesos', () => {
+    expect(planCountedCash(meeting, '1.756.000')).toEqual({ ok: true, amount: 175_600_000n });
+  });
+
+  it.each(['', '0', '$ 0'])('asks for the total when it is %j', (typed) => {
+    expect(planCountedCash(meeting, typed)).toEqual({ ok: false, errors: ['Escriba el total de billetes.'] });
+  });
+
+  it('rejects what is not an amount', () => {
+    expect(planCountedCash(meeting, '12,5')).toMatchObject({ ok: false });
+  });
+
+  it('is not noted in a closed one, nor in the one of the opening balances', () => {
+    expect(planCountedCash({ ...meeting, status: 'CLOSED' }, '1.000')).toMatchObject({ ok: false });
+    expect(planCountedCash(null, '1.000')).toMatchObject({ ok: false });
+    expect(planCountedCash({ ...meeting, opening: true }, '1.000')).toEqual({
+      ok: false,
+      errors: ['La conciliación de los saldos iniciales no tiene conteo.'],
+    });
+  });
+});
+
+describe('planLooseCashDeletion', () => {
+  const gone = { ok: false, errors: ['Esa ofrenda ya no está en el conteo.'] };
+
+  it('allows deleting a cash offering of the count', () => {
+    const current = entry({ looseCashOfId: meeting.id });
+
+    expect(planLooseCashDeletion(funds, meeting, current)).toEqual({ ok: true, entry: current });
+  });
+
+  it.each([
+    ['an offering recorded in the book', {}],
+    ['an envelope', { fundId: tithes.id, memberId: rios.id }],
+    ['an expense', { type: 'EXPENSE' as const }],
+    ['an offering of another meeting', { looseCashOfId: 'c-other' }],
+    ['one moved to another channel', { looseCashOfId: meeting.id, channel: 'TRANSFER' as const }],
+    ['one already reconciled', { looseCashOfId: meeting.id, reconciliationId: meeting.id }],
+  ])('does not delete %s', (_name, extra) => {
+    expect(planLooseCashDeletion(funds, meeting, entry(extra))).toEqual(gone);
+  });
+
+  it('does not delete in a closed one, nor what does not exist', () => {
+    expect(planLooseCashDeletion(funds, { ...meeting, status: 'CLOSED' }, entry({ looseCashOfId: meeting.id }))).toMatchObject({
+      ok: false,
+    });
+    expect(planLooseCashDeletion(funds, meeting, null)).toEqual(gone);
   });
 });
