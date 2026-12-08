@@ -147,6 +147,29 @@ test('a repeated name is rejected, and a deactivated one is offered to be activa
   await expect(rowOf(page, name)).toHaveCount(0);
 });
 
+test('the screen says which rule a name breaks, at creation and at a rename (#114)', async ({ page }, testInfo) => {
+  const tag = testInfo.project.name.replace(/\W+/g, '');
+  const name = `Reglas${tag} Pardo`;
+  await signIn(page);
+  await page.goto('/miembros');
+  await addMember(page, name, 'Persona');
+
+  await page.getByRole('button', { name: 'Agregar miembro' }).first().click();
+  let dialog = page.getByRole('dialog', { name: 'Agregar miembro' });
+  await dialog.getByLabel('Nombre como va en el libro').fill(`${name} 2`);
+  await dialog.getByRole('button', { name: 'Agregar miembro' }).click();
+  await expect(dialog.getByRole('alert')).toHaveText('El nombre no puede llevar números.');
+  await dialog.getByRole('button', { name: 'Cerrar sin guardar' }).click();
+
+  await rowOf(page, name).getByRole('button', { name: 'Editar' }).click();
+  dialog = page.getByRole('dialog', { name: 'Editar miembro' });
+  await dialog.getByLabel('Nombre como va en el libro').fill(`${name} @`);
+  await dialog.getByRole('button', { name: 'Guardar cambios' }).click();
+  await expect(dialog.getByRole('alert')).toHaveText('El nombre solo puede llevar letras, espacios, guion y apóstrofo.');
+  await dialog.getByRole('button', { name: 'Cerrar sin guardar' }).click();
+  await expect(rowOf(page, name)).toHaveCount(1);
+});
+
 test('the list shows how many tithes each member has: a table on a laptop, rows on a phone', async ({ page }, testInfo) => {
   const tag = testInfo.project.name.replace(/\W+/g, '');
   const name = `Resumen${tag} Vega`;

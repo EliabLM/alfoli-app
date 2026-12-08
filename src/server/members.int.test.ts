@@ -100,6 +100,19 @@ describe('members', () => {
     expect(id).toBeDefined();
   });
 
+  it('rejects a name that breaks the rule, at creation and at a rename, saying which rule, and logs nothing for it', async () => {
+    const ana = await createMember(db, a.treasurerId, { name: '  Ana   Gómez ', type: 'PERSON' });
+
+    await expect(createMember(db, a.treasurerId, { name: 'Ana 2', type: 'PERSON' })).rejects.toMatchObject({
+      errors: ['El nombre no puede llevar números.'],
+    });
+    await expect(updateMember(db, a.treasurerId, ana.id, { name: 'Ana ©', type: 'PERSON' })).rejects.toMatchObject({
+      errors: ['El nombre solo puede llevar letras, espacios, guion y apóstrofo.'],
+    });
+    expect(await names(a.treasurerId)).toEqual(['Ana Gómez']);
+    expect((await log(a.churchId)).map((entry) => entry.action)).toEqual(['member.created']);
+  });
+
   it('says the repeated member is deactivated, and activating it leaves one member, logged', async () => {
     const old = await createMember(db, a.treasurerId, { name: 'Gómez Díaz', type: 'FAMILY' });
     await setMemberActive(db, a.treasurerId, old.id, false);

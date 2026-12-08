@@ -31,10 +31,10 @@ describe('planNewMember', () => {
     });
   });
 
-  it('rejects an empty name', () => {
+  it('asks for the name of the member when there is none, as the Design says', () => {
     expect(planNewMember(members, { name: '   ', type: 'PERSON' })).toEqual({
       ok: false,
-      errors: ['Falta el nombre del miembro.'],
+      errors: ['Escriba el nombre del miembro.'],
     });
   });
 
@@ -42,7 +42,7 @@ describe('planNewMember', () => {
     const result = planNewMember(members, { name: 'a'.repeat(MAX_MEMBER_NAME_LENGTH + 1), type: 'PERSON' });
     expect(result).toEqual({
       ok: false,
-      errors: [`El nombre del miembro debe tener como máximo ${MAX_MEMBER_NAME_LENGTH} caracteres.`],
+      errors: [`El nombre puede tener hasta ${MAX_MEMBER_NAME_LENGTH} caracteres.`],
     });
   });
 
@@ -71,6 +71,82 @@ describe('planNewMember', () => {
 
   it('allows a name that only looks like another one', () => {
     expect(planNewMember(members, { name: 'Ruth Galván Soto', type: 'PERSON' }).ok).toBe(true);
+  });
+});
+
+describe('the name of a member follows the rule of the name of a user (spec #113, stories 16 to 18)', () => {
+  const rejected = (name: string, message: string) => {
+    expect(planNewMember(members, { name, type: 'PERSON' })).toEqual({ ok: false, errors: [message] });
+    expect(planMemberUpdate(members, 'r', { name, type: 'PERSON' })).toEqual({ ok: false, errors: [message] });
+  };
+
+  it.each([
+    ['Ana 2', 'El nombre no puede llevar números.'],
+    ['Familia Mora 😀', 'El nombre no puede llevar emojis.'],
+    ['Ana @ Mora', 'El nombre solo puede llevar letras, espacios, guion y apóstrofo.'],
+    ['Ana Mora (dos)', 'El nombre solo puede llevar letras, espacios, guion y apóstrofo.'],
+    ['Ana\u200bMora', 'El nombre no puede llevar caracteres invisibles.'],
+    ['Ana\tMora', 'El nombre no puede llevar caracteres invisibles.'],
+    ['Mora- Ruiz', 'El guion y el apóstrofo van entre dos letras.'],
+    ['A', 'El nombre debe tener al menos dos letras.'],
+    ['A-', 'El guion y el apóstrofo van entre dos letras.'],
+    [`${'a'.repeat(40)} ${'b'.repeat(40)}`, 'El nombre puede tener hasta 80 caracteres.'],
+  ])('rejects «%s» at creation and at a rename, saying which rule failed', (name, message) => rejected(name, message));
+
+  it('accepts letters of any language, hyphen and apostrophe between letters, and 80 characters', () => {
+    for (const name of ['María-José Núñez', "D'Alessandro Güell", 'Ли Ван', 'Al', `${'a'.repeat(39)} ${'b'.repeat(40)}`]) {
+      expect(planNewMember(members, { name, type: 'PERSON' })).toEqual({
+        ok: true,
+        member: { name, type: 'PERSON', active: true },
+      });
+    }
+  });
+
+  it('trims the ends, turns double spaces into one and saves the curly apostrophe as a straight one', () => {
+    expect(planNewMember(members, { name: '  D’Alessandro    Ruiz ', type: 'FAMILY' })).toEqual({
+      ok: true,
+      member: { name: "D'Alessandro Ruiz", type: 'FAMILY', active: true },
+    });
+    expect(planMemberUpdate(members, 'r', { name: ' Ruth  Galván   Soto ', type: 'PERSON' })).toMatchObject({
+      ok: true,
+      after: { name: 'Ruth Galván Soto' },
+    });
+  });
+
+  it('lets a member whose name predates the rule change its type without renaming it', () => {
+    const old = member({ id: 'o', name: 'Ana Gómez (2)' });
+    expect(planMemberUpdate([...members, old], 'o', { name: ' Ana Gómez (2) ', type: 'FAMILY' })).toEqual({
+      ok: true,
+      before: old,
+      after: { ...old, type: 'FAMILY' },
+    });
+  });
+});
+
+describe('the name of a member is unique in the church (spec #113, story 19)', () => {
+  const diaz = member({ id: 'd', name: 'DIAZ PEREZ', type: 'FAMILY' });
+
+  it('does not create «Díaz Pérez» when «DIAZ PEREZ» exists, active or deactivated', () => {
+    for (const existing of [diaz, { ...diaz, active: false }]) {
+      expect(planNewMember([existing], { name: 'Díaz Pérez', type: 'FAMILY' }).ok).toBe(false);
+    }
+  });
+
+  it('does not rename a member to a name that already exists', () => {
+    expect(planMemberUpdate([diaz, ruth], 'r', { name: 'díaz  pérez', type: 'PERSON' })).toEqual({
+      ok: false,
+      errors: ['Ya hay un miembro con ese nombre.'],
+    });
+  });
+
+  it('ignores every accent, not only the Spanish ones', () => {
+    const joao = member({ id: 'j', name: 'João Çelik' });
+    expect(planNewMember([joao], { name: 'JOAO CELIK', type: 'PERSON' }).ok).toBe(false);
+  });
+
+  it('tells apart two families with the same surnames by the rest of the name', () => {
+    const lucia = member({ id: 's', name: 'RINCON ORTEGA LUCIA', type: 'FAMILY' });
+    expect(planNewMember([lucia], { name: 'RINCON ORTEGA MARTA', type: 'FAMILY' }).ok).toBe(true);
   });
 });
 
