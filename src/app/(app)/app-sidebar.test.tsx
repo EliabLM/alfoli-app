@@ -33,11 +33,28 @@ const menu = () => screen.getByRole('complementary', { name: 'Menú' });
 
 beforeEach(() => {
   document.cookie = `${SIDEBAR_COOKIE}=; path=/; max-age=0`;
+  // jsdom does not lay out: the tooltips only need these to exist.
+  vi.stubGlobal(
+    'ResizeObserver',
+    class {
+      observe() {}
+      unobserve() {}
+      disconnect() {}
+    },
+  );
 });
 
 afterEach(() => {
   cleanup();
+  vi.unstubAllGlobals();
 });
+
+/** What the mouse does when it rests on an element. */
+function hover(element: HTMLElement) {
+  act(() => {
+    fireEvent.pointerMove(element, { pointerType: 'mouse' });
+  });
+}
 
 describe('AppSidebar: hide and show (ALF-35)', () => {
   it('is visible the first time on a device, with the name of every section', () => {
@@ -81,5 +98,37 @@ describe('AppSidebar: hide and show (ALF-35)', () => {
 
     renderSidebar(isSidebarOpen(savedCookie()));
     expect(menu().dataset.state).toBe('expanded');
+  });
+});
+
+describe('AppSidebar: names of the hidden icons (ALF-35)', () => {
+  it('with the menu hidden, each section shows its name when the mouse rests on its icon', async () => {
+    for (const section of ['Libro', 'Miembros', 'Bitácora']) {
+      const { unmount } = renderSidebar(false);
+      hover(screen.getByRole('link', { name: section }));
+      expect((await screen.findByRole('tooltip')).textContent).toBe(section);
+      unmount();
+    }
+  });
+
+  it('the panel button says «Mostrar menú» when the mouse rests on it', async () => {
+    renderSidebar(false);
+    hover(screen.getByRole('button', { name: 'Mostrar menú' }));
+    expect((await screen.findByRole('tooltip')).textContent).toBe('Mostrar menú');
+  });
+
+  it('a section reached with the keyboard also shows its name', async () => {
+    renderSidebar(false);
+    act(() => {
+      screen.getByRole('link', { name: 'Conciliar' }).focus();
+    });
+    expect((await screen.findByRole('tooltip')).textContent).toBe('Conciliar');
+  });
+
+  it('with the menu visible the names are already written, so there are no tooltips', async () => {
+    renderSidebar(true);
+    hover(screen.getByRole('link', { name: 'Miembros' }));
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    expect(screen.queryByRole('tooltip')).toBeNull();
   });
 });

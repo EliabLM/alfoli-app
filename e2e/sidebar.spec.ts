@@ -46,6 +46,24 @@ test.describe('laptop', () => {
   });
 });
 
+test.describe('laptop, menu hidden', () => {
+  test.skip(({ isMobile }) => isMobile, 'the menu that hides is only for a laptop');
+
+  test('each icon shows its name when the mouse rests on it', async ({ page }) => {
+    await signIn(page);
+    await sideMenu(page).getByRole('button', { name: 'Ocultar menú' }).click();
+    const nav = page.getByRole('navigation', { name: 'Principal' });
+
+    for (const section of ['Libro', 'Conciliar', 'Miembros', 'Fondos', 'Ministerios', 'Rubros', 'Equipo', 'Bitácora']) {
+      // Off the menu first, as a hand does between two icons, so the last name closes.
+      await page.mouse.move(600, 400, { steps: 4 });
+      await expect(page.getByRole('tooltip')).toHaveCount(0);
+      await nav.getByRole('link', { name: section, exact: true }).hover();
+      await expect(page.getByRole('tooltip')).toHaveText(section);
+    }
+  });
+});
+
 test.describe('celular', () => {
   test.skip(({ isMobile }) => !isMobile, 'phone viewport only');
 
