@@ -27,7 +27,8 @@ import { INITIAL_FORM_STATE, type FormState } from '../form-state';
 import type { Reloading } from '../use-reloadable';
 import { useMemberCatalog } from './member-catalog';
 import { NewMemberDialog } from './new-member-dialog';
-import { LoadFailed, TitheTotalsCard } from './tithe-totals';
+import { LoadFailed } from '../load-state';
+import { TitheTotalsCard } from './tithe-totals';
 
 // "Registrar movimiento" of the Alfolí Design (phone and desktop), also used to
 // edit a pending entry: 44 px touch targets, 16 px in fields, fund chips, the

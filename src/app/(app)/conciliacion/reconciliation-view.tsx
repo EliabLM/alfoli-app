@@ -13,6 +13,7 @@ import { reconciliationName, skippedFortnightWarning } from '@/domain/reconcilia
 import type { Reconciliations } from '@/server/treasury';
 import type { FundOption } from '../libro/entry-form';
 import { RecordEntryProvider } from '../libro/record-entry';
+import { NotLoaded } from '../load-state';
 import { useReloadable } from '../use-reloadable';
 import { CountSection } from './count-section';
 import { OpeningSection } from './opening-section';
@@ -63,6 +64,9 @@ export function ReconciliationView({
   // the route has no loading state). Ask again, so no old figure stays.
   useEffect(reload, [reload]);
   const [unsaved, setUnsaved] = useState(false);
+  // After a failed reload no block of the open one shows its old figures.
+  const current = status === 'ready';
+  const reloading = { status, retry };
   const { open, closed, people, skipped, canLoadOpening, incomeDate, titheTotals } = data;
   // In the opening one the balances have their own block: the list is only of what else it takes.
   const listed = open?.openingSheet ? open.pending.filter((entry) => entry.type !== 'OPENING_BALANCE') : (open?.pending ?? []);
@@ -103,6 +107,7 @@ export function ReconciliationView({
                 meetingDate={open.meetingDate}
                 sheet={open.openingSheet}
                 canWrite={canWrite}
+                reloading={reloading}
                 onSaved={reload}
                 onUnsaved={setUnsaved}
               />
@@ -113,7 +118,7 @@ export function ReconciliationView({
                 titheTotals={titheTotals}
                 members={members}
                 canWrite={canWrite}
-                reloading={{ status, retry }}
+                reloading={reloading}
                 onSaved={reload}
               />
             )}
@@ -123,6 +128,7 @@ export function ReconciliationView({
               reconciliationId={open.id}
               differences={open.differences}
               canWrite={canWrite}
+              reloading={reloading}
               onSaved={reload}
             />
 
@@ -133,6 +139,7 @@ export function ReconciliationView({
                 reconciliationId={open.id}
                 transfer={open.titheTransfer}
                 canWrite={canWrite}
+                reloading={reloading}
                 onSaved={reload}
               />
             )}
@@ -140,9 +147,10 @@ export function ReconciliationView({
             {(!open.opening || listed.length > 0) && (
               <div className="border-t border-border pt-4">
                 <h3 className="text-base font-semibold">
-                  {listed.length === 1 ? '1 movimiento pendiente' : `${listed.length} movimientos pendientes`}
+                  {!current ? 'Movimientos pendientes' : listed.length === 1 ? '1 movimiento pendiente' : `${listed.length} movimientos pendientes`}
                 </h3>
-                {listed.length === 0 ? (
+                <NotLoaded reloading={reloading} what="los movimientos pendientes" />
+                {!current ? null : listed.length === 0 ? (
                   <p className="mt-1 text-sm text-muted-foreground">No hay movimientos pendientes. La conciliación se puede cerrar igual.</p>
                 ) : (
                   <div className="mt-2 overflow-x-auto rounded-lg border border-border">
@@ -176,15 +184,19 @@ export function ReconciliationView({
               </div>
             )}
 
+            {/* Closing cannot be undone: not with the figures of before. The form stays, with who was marked. */}
+            {canWrite && <NotLoaded reloading={reloading} what="las cifras del cierre" />}
             {canWrite ? (
-              <CloseReconciliationForm
-                reconciliationId={open.id}
-                people={people}
-                pendingCount={open.pending.length}
-                differences={open.differences}
-                titheTransfer={open.titheTransfer.amount}
-                opening={open.openingSheet ? { loaded: open.openingSheet.totals.total > 0n, unsaved } : undefined}
-              />
+              <div hidden={!current}>
+                <CloseReconciliationForm
+                  reconciliationId={open.id}
+                  people={people}
+                  pendingCount={open.pending.length}
+                  differences={open.differences}
+                  titheTransfer={open.titheTransfer.amount}
+                  opening={open.openingSheet ? { loaded: open.openingSheet.totals.total > 0n, unsaved } : undefined}
+                />
+              </div>
             ) : (
               <p className="text-sm text-muted-foreground">El tesorero la cierra al terminar la reunión.</p>
             )}
@@ -282,7 +294,7 @@ export function ReconciliationView({
   // The provider holds the panel of the distribution's expense.
   if (!canWrite) return page;
   return (
-    <RecordEntryProvider funds={funds} ministries={ministries} lineItems={lineItems} members={members} today={today} incomeDate={incomeDate} titheTotals={titheTotals} reloading={{ status, retry }} onSaved={reload}>
+    <RecordEntryProvider funds={funds} ministries={ministries} lineItems={lineItems} members={members} today={today} incomeDate={incomeDate} titheTotals={titheTotals} reloading={reloading} onSaved={reload}>
       {page}
     </RecordEntryProvider>
   );

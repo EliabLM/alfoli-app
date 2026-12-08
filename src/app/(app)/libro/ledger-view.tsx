@@ -11,6 +11,7 @@ import type { TitheTotals } from '@/domain/tithe-of-tithes';
 import { dayLabel } from '@/domain/time';
 import { Alert } from '@/components/ui/alert';
 import { Card } from '@/components/ui/card';
+import { NotLoaded } from '../load-state';
 import { useReloadable } from '../use-reloadable';
 import { Balances } from './balances';
 import { EntriesByDay, EntriesTable, NO_MATCH } from './entries';
@@ -72,6 +73,9 @@ export function LedgerView({
     reload();
   };
   const empty = book.rows.length === 0;
+  // After a failed reload no figure shows: they are those of before the save.
+  const current = status === 'ready';
+  const reloading = { status, retry };
 
   const params = useSearchParams();
   const pathname = usePathname();
@@ -93,15 +97,24 @@ export function LedgerView({
           <h1 className="text-[28px] leading-[34px] font-semibold md:text-[32px] md:leading-10">Libro</h1>
           <p className="text-sm text-muted-foreground">{lastReconciliation}</p>
         </div>
-        {!empty && <FilterSheet options={options} filters={filters} onChange={setFilters} shown={shown.length} />}
-        {canWrite && <RecordButtons bookEmpty={empty} />}
+        {current && !empty && <FilterSheet options={options} filters={filters} onChange={setFilters} shown={shown.length} />}
+        {canWrite && <RecordButtons bookEmpty={current && empty} />}
       </header>
 
       {!canWrite && (
         <Alert variant="info">Usted consulta el libro. Los movimientos los registra el tesorero.</Alert>
       )}
 
-      {empty ? (
+      {!current ? (
+        <>
+          <Card className="px-4">
+            <NotLoaded reloading={reloading} what="los saldos" />
+          </Card>
+          <Card className="px-4">
+            <NotLoaded reloading={reloading} what="los movimientos" detail="Lo que ya registró está guardado." />
+          </Card>
+        </>
+      ) : empty ? (
         <Card className="mx-auto flex w-full max-w-md flex-col items-center gap-3 border-dashed px-5 py-8 text-center">
           <div className="flex size-14 items-center justify-center rounded-2xl bg-accent text-accent-foreground">
             <BookOpen aria-hidden="true" className="size-7" />
@@ -143,35 +156,38 @@ export function LedgerView({
             <h2 id="related-party-title" className="text-lg font-semibold">
               Pagos a personas vinculadas
             </h2>
+            <NotLoaded reloading={reloading} what="los pagos a personas vinculadas" />
             <p className="text-sm text-muted-foreground">Los gastos marcados como pago a una persona vinculada a la tesorería, para revisarlos aparte.</p>
-            <div className="overflow-x-auto">
-              <table className="w-full text-sm">
-                <thead className="text-left text-xs font-semibold tracking-[.04em] text-muted-foreground uppercase">
-                  <tr className="border-b border-border">
-                    <th scope="col" className="px-2 py-2.5">Fecha</th>
-                    <th scope="col" className="px-2 py-2.5">Concepto</th>
-                    <th scope="col" className="px-2 py-2.5 text-right">Gasto</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {[...book.relatedParty.rows].reverse().map((row) => (
-                    <tr key={row.id} className="border-b border-border align-top">
-                      <td className="px-2 py-2.5 whitespace-nowrap text-muted-foreground tabular-nums">{dayLabel(row.date)}</td>
-                      <td className="px-2 py-2.5 break-words">{row.concept}</td>
-                      <td className="px-2 py-2.5 text-right font-bold whitespace-nowrap tabular-nums">{formatPesos(-row.net)}</td>
+            {current && (
+              <div className="overflow-x-auto">
+                <table className="w-full text-sm">
+                  <thead className="text-left text-xs font-semibold tracking-[.04em] text-muted-foreground uppercase">
+                    <tr className="border-b border-border">
+                      <th scope="col" className="px-2 py-2.5">Fecha</th>
+                      <th scope="col" className="px-2 py-2.5">Concepto</th>
+                      <th scope="col" className="px-2 py-2.5 text-right">Gasto</th>
                     </tr>
-                  ))}
-                </tbody>
-                <tfoot className="font-semibold">
-                  <tr>
-                    <th scope="row" colSpan={2} className="px-2 py-2.5 text-left">
-                      Total
-                    </th>
-                    <td className="px-2 py-2.5 text-right whitespace-nowrap tabular-nums">{formatPesos(book.relatedParty.total)}</td>
-                  </tr>
-                </tfoot>
-              </table>
-            </div>
+                  </thead>
+                  <tbody>
+                    {[...book.relatedParty.rows].reverse().map((row) => (
+                      <tr key={row.id} className="border-b border-border align-top">
+                        <td className="px-2 py-2.5 whitespace-nowrap text-muted-foreground tabular-nums">{dayLabel(row.date)}</td>
+                        <td className="px-2 py-2.5 break-words">{row.concept}</td>
+                        <td className="px-2 py-2.5 text-right font-bold whitespace-nowrap tabular-nums">{formatPesos(-row.net)}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                  <tfoot className="font-semibold">
+                    <tr>
+                      <th scope="row" colSpan={2} className="px-2 py-2.5 text-left">
+                        Total
+                      </th>
+                      <td className="px-2 py-2.5 text-right whitespace-nowrap tabular-nums">{formatPesos(book.relatedParty.total)}</td>
+                    </tr>
+                  </tfoot>
+                </table>
+              </div>
+            )}
           </section>
         </Card>
       )}
@@ -189,7 +205,7 @@ export function LedgerView({
   // book loads again after saving, even when the empty book's card goes away.
   if (!canWrite) return page;
   return (
-    <RecordEntryProvider funds={funds} ministries={ministries} lineItems={lineItems} members={members} today={today} incomeDate={incomeDate} titheTotals={book.titheTotals} reloading={{ status, retry }} onSaved={showSaved}>
+    <RecordEntryProvider funds={funds} ministries={ministries} lineItems={lineItems} members={members} today={today} incomeDate={incomeDate} titheTotals={book.titheTotals} reloading={reloading} onSaved={showSaved}>
       {page}
     </RecordEntryProvider>
   );

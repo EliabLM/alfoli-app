@@ -10,6 +10,8 @@ import { Button } from '@/components/ui/button';
 import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
 import { INITIAL_FORM_STATE } from '../form-state';
+import { NotLoaded } from '../load-state';
+import type { Reloading } from '../use-reloadable';
 import { AmountField } from '../libro/entry-form';
 import { noteRealMoneyAction } from './actions';
 import { Block } from './count-section';
@@ -96,37 +98,43 @@ export function RealMoneySection({
   reconciliationId,
   differences,
   canWrite,
+  reloading,
   onSaved,
 }: {
   reconciliationId: string;
   differences: ChannelDifference[];
   canWrite: boolean;
+  reloading: Reloading;
   onSaved: () => void;
 }) {
   return (
     <Block title="Plata real" hint="Lo que de verdad hay en cada medio, contra lo que dice el libro. Una diferencia no impide cerrar.">
+      <NotLoaded reloading={reloading} what="la plata real" />
       {differences.map((line) => (
         <fieldset key={line.channel} className="min-w-0 space-y-3 rounded-lg border border-border p-3 sm:p-4">
           <legend className="px-1 text-sm font-semibold">{CHANNEL_LABEL[line.channel]}</legend>
-          <dl className="grid grid-cols-[1fr_auto] items-center gap-x-3 gap-y-1 text-sm">
-            <dt>Según el libro</dt>
-            <dd data-testid="book-balance" className="text-right font-bold tabular-nums">
-              {formatPesos(line.expected)}
-            </dd>
-            {!canWrite && line.real !== null && (
-              <>
-                <dt>Plata real</dt>
-                <dd className="text-right font-bold tabular-nums">{formatPesos(line.real)}</dd>
-              </>
-            )}
-            <dt>Diferencia</dt>
-            <dd className="text-right">
-              <DifferenceBadge difference={line.difference} />
-            </dd>
-          </dl>
+          {reloading.status === 'ready' && (
+            <dl className="grid grid-cols-[1fr_auto] items-center gap-x-3 gap-y-1 text-sm">
+              <dt>Según el libro</dt>
+              <dd data-testid="book-balance" className="text-right font-bold tabular-nums">
+                {formatPesos(line.expected)}
+              </dd>
+              {!canWrite && line.real !== null && (
+                <>
+                  <dt>Plata real</dt>
+                  <dd className="text-right font-bold tabular-nums">{formatPesos(line.real)}</dd>
+                </>
+              )}
+              <dt>Diferencia</dt>
+              <dd className="text-right">
+                <DifferenceBadge difference={line.difference} />
+              </dd>
+            </dl>
+          )}
           {canWrite ? (
             <RealMoneyForm reconciliationId={reconciliationId} line={line} onSaved={onSaved} />
           ) : (
+            reloading.status === 'ready' &&
             line.note && <p className="text-sm break-words text-muted-foreground">{line.note}</p>
           )}
         </fieldset>

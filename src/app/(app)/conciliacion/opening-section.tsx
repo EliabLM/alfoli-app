@@ -9,6 +9,8 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { INITIAL_FORM_STATE } from '../form-state';
+import { NotLoaded } from '../load-state';
+import type { Reloading } from '../use-reloadable';
 import { saveOpeningBalancesAction } from './actions';
 import { Block } from './count-section';
 import { CHANNEL_LABEL, typed } from './real-money-section';
@@ -48,12 +50,14 @@ function OpeningForm({
   reconciliationId,
   meetingDate,
   sheet,
+  reloading,
   onSaved,
   onUnsaved,
 }: {
   reconciliationId: string;
   meetingDate: string;
   sheet: OpeningSheet;
+  reloading: Reloading;
   onSaved: () => void;
   onUnsaved: (unsaved: boolean) => void;
 }) {
@@ -78,6 +82,8 @@ function OpeningForm({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [state.done]);
   useEffect(() => onUnsaved(unsaved), [unsaved, onUnsaved]);
+  // Without the new figures, what was just saved still differs from the old ones.
+  const dirty = unsaved && !(saved && reloading.status !== 'ready');
 
   return (
     <form action={action} noValidate className="space-y-3">
@@ -115,7 +121,8 @@ function OpeningForm({
           </div>
         </fieldset>
       ))}
-      <Totals sheet={sheet} />
+      <NotLoaded reloading={reloading} what="los saldos iniciales" />
+      {reloading.status === 'ready' && <Totals sheet={sheet} />}
       {state.error && (
         <Alert variant="destructive" role="alert">
           {state.error}
@@ -126,7 +133,7 @@ function OpeningForm({
           {pending ? 'Guardando…' : 'Guardar saldos iniciales'}
         </Button>
         <p role="status" className="text-sm text-muted-foreground">
-          {pending ? '' : unsaved ? 'Hay cambios sin guardar' : saved ? 'Guardado' : ''}
+          {pending ? '' : dirty ? 'Hay cambios sin guardar' : saved ? 'Guardado' : ''}
         </p>
       </div>
     </form>
@@ -139,6 +146,7 @@ export function OpeningSection({
   meetingDate,
   sheet,
   canWrite,
+  reloading,
   onSaved,
   onUnsaved,
 }: {
@@ -146,6 +154,7 @@ export function OpeningSection({
   meetingDate: string;
   sheet: OpeningSheet;
   canWrite: boolean;
+  reloading: Reloading;
   onSaved: () => void;
   onUnsaved: (unsaved: boolean) => void;
 }) {
@@ -160,9 +169,12 @@ export function OpeningSection({
           reconciliationId={reconciliationId}
           meetingDate={meetingDate}
           sheet={sheet}
+          reloading={reloading}
           onSaved={onSaved}
           onUnsaved={onUnsaved}
         />
+      ) : reloading.status !== 'ready' ? (
+        <NotLoaded reloading={reloading} what="los saldos iniciales" />
       ) : loaded.length === 0 ? (
         <p className="text-sm text-muted-foreground">El tesorero todavía no ha anotado los saldos.</p>
       ) : (
