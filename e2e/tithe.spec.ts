@@ -46,10 +46,15 @@ test('diezmo con miembro: the treasurer records a tithe under the member who gav
   // The member is searched while typing, by any part of the name.
   const search = form.getByLabel('Miembro que diezma');
   await search.pressSequentially(`rincon${tag.toLowerCase()} orte`);
-  await form.getByRole('button', { name: member }).click();
+  await form.getByRole('option', { name: member }).click();
   await expect(form.getByText(member)).toBeVisible();
+  await expect(form.getByLabel('Monto')).toBeFocused();
   await form.getByLabel('Concepto').fill(`Diezmo de diciembre ${tag}`);
-  await save(form, 'Ingreso');
+  // After a tithe the panel stays open for the next one: the treasurer closes it.
+  await form.getByRole('button', { name: 'Guardar ingreso' }).click();
+  await expect(form.getByRole('status')).toHaveText(/Ingreso guardado/);
+  await form.getByRole('button', { name: 'Cerrar sin guardar' }).click();
+  await expect(form).toHaveCount(0);
 
   const tithe = entryLine(page, member);
   await expect(tithe).toContainText(`Diezmo de diciembre ${tag}`);
@@ -92,7 +97,7 @@ test('the member field of a tithe does not offer a deactivated member and says w
   await form.getByLabel('Miembro que diezma').fill(`baja${tag.toLowerCase()}`);
   await expect(form.getByText(`«${member}» está desactivado. Se activa en Miembros.`)).toBeVisible();
   await expect(form.getByRole('link', { name: 'Miembros' })).toHaveAttribute('href', '/miembros');
-  await expect(form.getByRole('button', { name: member })).toHaveCount(0);
+  await expect(form.getByRole('option', { name: member })).toHaveCount(0);
 });
 
 // --muted-foreground of each theme, whose AA contrast guards theme-tokens.test.ts.

@@ -1,3 +1,5 @@
+'use client';
+
 import * as React from 'react';
 import { cva, type VariantProps } from 'class-variance-authority';
 import { AlertTriangle, Check } from 'lucide-react';
@@ -43,5 +45,29 @@ export function Toast({
         </button>
       )}
     </div>
+  );
+}
+
+const BRIEF_MS = 3000;
+
+/**
+ * "Sobre guardado." of the Design (spec 113), while the treasurer keeps
+ * typing: it leaves by itself, above the bottom of a phone and at the top right
+ * from `md` up. It has no button, so clicks pass through to what it covers. A
+ * new `key` starts its time again.
+ */
+export function SavedToast({ onDone, children }: { onDone: () => void; children: React.ReactNode }) {
+  const done = React.useRef(onDone);
+  React.useEffect(() => {
+    done.current = onDone;
+  });
+  React.useEffect(() => {
+    const timer = setTimeout(() => done.current(), BRIEF_MS);
+    return () => clearTimeout(timer);
+  }, []);
+  return (
+    <Toast className="pointer-events-none bottom-[calc(5.5rem+env(safe-area-inset-bottom))] md:top-6 md:right-8 md:bottom-auto md:left-auto md:mx-0">
+      {children}
+    </Toast>
   );
 }
