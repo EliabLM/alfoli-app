@@ -14,7 +14,7 @@ import { CHANNEL_LABEL, entryDetail, entryTitle, signedAmount } from '../../libr
 import { DifferenceBadge } from '../real-money-section';
 import { Totals } from './totals';
 
-export const metadata: Metadata = { title: 'Acta · Alfolí' };
+export const metadata: Metadata = { title: 'Acta' };
 
 const ROLE_LABEL = { TREASURER: 'Tesorero', PASTOR: 'Pastor' } as const;
 

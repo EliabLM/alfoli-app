@@ -8,7 +8,7 @@ import { getDb } from '@/server/db';
 import { getLedger } from '@/server/treasury';
 import { ReversalForm } from './reversal-form';
 
-export const metadata: Metadata = { title: 'Anular movimiento · Alfolí' };
+export const metadata: Metadata = { title: 'Anular movimiento' };
 
 const CHANNEL_LABEL = { CASH: 'Efectivo', TRANSFER: 'Transferencia' } as const;
 

@@ -4,7 +4,7 @@ import { SearchX } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 
-export const metadata: Metadata = { title: 'Página no encontrada · Alfolí' };
+export const metadata: Metadata = { title: 'Página no encontrada' };
 
 /**
  * Any address that leads nowhere, and every `notFound()` of the app. It is the

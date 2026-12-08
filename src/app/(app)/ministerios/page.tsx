@@ -6,7 +6,7 @@ import { listMinistries } from '@/server/treasury';
 import { CatalogPage } from '../catalogos/catalog-page';
 import { changeMinistryAction, createMinistryAction, renameMinistryAction } from './actions';
 
-export const metadata: Metadata = { title: 'Ministerios · Alfolí' };
+export const metadata: Metadata = { title: 'Ministerios' };
 
 export default async function MinisteriosPage() {
   const current = await requireAppAccess();

@@ -8,7 +8,7 @@ import { getLedger, getReconciliations, listFunds, listLineItems, listMembers, l
 import { loadLedgerAction } from '../actions';
 import { LedgerView } from '../ledger-view';
 
-export const metadata: Metadata = { title: 'Libro · Alfolí' };
+export const metadata: Metadata = { title: 'Libro' };
 
 /** The book (Libro) of the Design; the screen is ../ledger-view.tsx. */
 export default async function LedgerPage() {

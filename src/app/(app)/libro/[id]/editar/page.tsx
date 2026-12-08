@@ -6,7 +6,7 @@ import { getDb } from '@/server/db';
 import { getEntry, listFunds, listLineItems, listMembers, listMinistries } from '@/server/treasury';
 import { EntryEditForm } from './entry-edit-form';
 
-export const metadata: Metadata = { title: 'Editar movimiento · Alfolí' };
+export const metadata: Metadata = { title: 'Editar movimiento' };
 
 export default async function EditEntryPage({
   params,

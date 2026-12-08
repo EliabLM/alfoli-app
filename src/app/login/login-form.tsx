@@ -50,11 +50,11 @@ export function LoginForm() {
     <form method="post" onSubmit={onSubmit} className="mt-8 space-y-4">
       <div className="flex flex-col gap-1.5">
         <Label htmlFor="email">Correo</Label>
-        <Input id="email" name="email" type="email" autoComplete="email" required />
+        <Input id="email" name="email" type="email" autoComplete="email" placeholder="correo@ejemplo.com" required />
       </div>
       <div className="flex flex-col gap-1.5">
         <Label htmlFor="password">Clave</Label>
-        <Input id="password" name="password" type="password" autoComplete="current-password" required />
+        <Input id="password" name="password" type="password" autoComplete="current-password" placeholder="********" required />
       </div>
       <FormError error={error} />
       <Button type="submit" size="lg" disabled={!hydrated || pending} className="w-full">

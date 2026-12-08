@@ -9,7 +9,7 @@ import { getAuditEntry } from '@/server/treasury';
 import { BackLink } from '../back-link';
 import { toAuditItem } from '../items';
 
-export const metadata: Metadata = { title: 'Bitácora · Alfolí' };
+export const metadata: Metadata = { title: 'Bitácora' };
 
 /** What changed in one entry (Design, phone): before struck out and after in bold, or how a new thing was left. */
 export default async function AuditEntryPage({ params }: { params: Promise<{ id: string }> }) {

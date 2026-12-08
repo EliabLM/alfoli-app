@@ -8,7 +8,7 @@ import { NavIconOf } from '../app-nav';
 import { navigationFor } from '../navigation';
 import { SignOutButton } from '../sign-out-button';
 
-export const metadata: Metadata = { title: 'Más · Alfolí' };
+export const metadata: Metadata = { title: 'Más' };
 
 const ROW =
   'flex min-h-14 items-center gap-3 px-4 py-3 text-[15px] outline-none hover:bg-secondary focus-visible:ring-[3px] focus-visible:ring-ring/40';
