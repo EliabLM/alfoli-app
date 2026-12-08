@@ -45,6 +45,7 @@ export default async function LedgerPage() {
       lineItems={options(lineItems)}
       members={members}
       today={today}
+      incomeDate={reconciliations.incomeDate}
       load={loadLedgerAction}
     />
   );

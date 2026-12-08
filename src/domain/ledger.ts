@@ -30,7 +30,7 @@ export type ReversibleType = Exclude<EntryType, 'REVERSAL'>;
 export type Entry = {
   id: string;
   type: EntryType;
-  /** The real date of the money (YYYY-MM-DD), not the day it was recorded. */
+  /** The date the treasurer notes (YYYY-MM-DD), not the day it was recorded: for the incomes of a meeting, its fortnight. */
   date: string;
   concept: string;
   /** Always positive: the type says which way it goes. */

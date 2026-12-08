@@ -51,7 +51,7 @@ describe('recordEnvelope', () => {
   it('records a pending cash tithe with its member and writes the audit log', async () => {
     const saved = await envelope();
 
-    expect(saved).toMatchObject({ date: '2026-12-06', fundId: fundId.TITHES, channel: 'CASH', memberId, reconciliationId: null });
+    expect(saved).toMatchObject({ date: '2026-11-30', fundId: fundId.TITHES, channel: 'CASH', memberId, reconciliationId: null });
     expect((await sheet()).envelopes).toMatchObject({ total: 12_000_000n, lines: [{ id: saved.id, memberName: 'Familia Ríos Prueba' }] });
     expect(await entryLog()).toEqual([
       expect.objectContaining({ action: 'entry.created', entityId: saved.id, after: expect.objectContaining({ amount: '120000.00', memberId }) }),

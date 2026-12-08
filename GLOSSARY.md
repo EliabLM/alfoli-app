@@ -19,7 +19,7 @@ _Avoid_: donante, feligrés, usuario
 ## Dinero
 
 **Libro**:
-El registro único de movimientos de la iglesia, con Fecha | Concepto | Ingreso | Gasto | Saldo. Cada movimiento lleva fondo, ministerio y medio.
+El registro único de movimientos de la iglesia, con Fecha | Concepto | Ingreso | Gasto | Saldo. Cada movimiento lleva fondo, ministerio y medio. La fecha de un movimiento es la que anota el tesorero; para los ingresos de la reunión, normalmente la de la quincena, que es la que la app propone.
 _Avoid_: cuenta, diario, libro mayor
 
 **Saldo inicial**:

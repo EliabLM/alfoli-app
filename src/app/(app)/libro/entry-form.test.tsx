@@ -11,7 +11,7 @@ afterEach(cleanup);
 const NOTHING = { date: '2026-12-08', concept: '', amount: '', fundId: '', channel: 'CASH', memberId: '', ministryId: '', lineItemId: '', relatedParty: false };
 
 /** The panel of "Registrar movimiento", with the tabs of the phone. */
-function Panel({ onDone }: { onDone: () => void }) {
+function Panel({ onDone, incomeDate }: { onDone: () => void; incomeDate?: string }) {
   const [type, setType] = useState<EntryKind>('INCOME');
   const save = async () => ({ error: null, done: 1 });
   return (
@@ -19,6 +19,7 @@ function Panel({ onDone }: { onDone: () => void }) {
       type={type}
       onTypeChange={setType}
       initial={NOTHING}
+      incomeDate={incomeDate}
       funds={[{ id: 'f1', name: 'Diezmos', kind: 'TITHES' }]}
       ministries={[]}
       lineItems={[]}
@@ -47,5 +48,42 @@ describe('EntryForm', () => {
     fireEvent.click(screen.getByRole('tab', { name: 'Ingreso' }));
 
     expect(onDone).toHaveBeenCalledTimes(1);
+  });
+});
+
+const HINT = 'Fecha propuesta: la quincena que cerrará la próxima reunión. Puede cambiarla.';
+
+describe('the date of a new entry (spec 113, stories 21 to 25)', () => {
+  const date = () => screen.getByLabelText<HTMLInputElement>('Fecha').value;
+  const tab = (name: 'Ingreso' | 'Gasto') => fireEvent.click(screen.getByRole('tab', { name }));
+
+  it('proposes the fortnight for an income, saying why, and today for an expense', () => {
+    render(<Panel onDone={vi.fn()} incomeDate="2026-12-15" />);
+    expect(date()).toBe('2026-12-15');
+    expect(screen.getByText(HINT)).toBeTruthy();
+
+    tab('Gasto');
+    expect(date()).toBe('2026-12-08');
+    expect(screen.queryByText(HINT)).toBeNull();
+
+    tab('Ingreso');
+    expect(date()).toBe('2026-12-15');
+  });
+
+  it('keeps a date typed by hand, also across the tabs', () => {
+    render(<Panel onDone={vi.fn()} incomeDate="2026-12-15" />);
+    fireEvent.change(screen.getByLabelText('Fecha'), { target: { value: '2026-12-04' } });
+
+    tab('Gasto');
+    expect(date()).toBe('2026-12-04');
+    tab('Ingreso');
+    expect(date()).toBe('2026-12-04');
+  });
+
+  it('leaves the date of an entry being edited as it is', () => {
+    render(<Panel onDone={vi.fn()} />);
+
+    expect(date()).toBe('2026-12-08');
+    expect(screen.queryByText(HINT)).toBeNull();
   });
 });

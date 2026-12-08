@@ -10,6 +10,7 @@ import {
   planClose,
   planOpen,
   planRealMoney,
+  proposedIncomeDate,
   skippedFortnights,
   skippedFortnightWarning,
   type ChurchPerson,
@@ -328,5 +329,43 @@ describe('skippedFortnights: a whole fortnight left without a reconciliation (st
     expect(skippedFortnightWarning(['2026-09-30', '2026-10-15', '2026-10-31'])).toBe(
       'Quedaron sin conciliación 3 quincenas, desde la del 30 de septiembre hasta la del 31 de octubre.',
     );
+  });
+});
+
+describe('proposedIncomeDate (spec 113, stories 21 to 23)', () => {
+  it('is the fortnight of the open reconciliation, whatever the day', () => {
+    expect(proposedIncomeDate('2026-12-18', '2026-12-15', '2026-11-30')).toBe('2026-12-15');
+    expect(proposedIncomeDate('2027-01-20', '2026-12-15', '2026-11-30')).toBe('2026-12-15');
+  });
+
+  it('is the last 15th or end of month passed, while no reconciliation has closed it', () => {
+    expect(proposedIncomeDate('2026-12-16', null, '2026-11-30')).toBe('2026-12-15');
+    // A church that has held none yet.
+    expect(proposedIncomeDate('2026-12-08', null, null)).toBe('2026-11-30');
+  });
+
+  it('is the next 15th or end of month once that one is closed', () => {
+    expect(proposedIncomeDate('2026-12-07', null, '2026-11-30')).toBe('2026-12-15');
+    expect(proposedIncomeDate('2026-12-20', null, '2026-12-15')).toBe('2026-12-31');
+    expect(proposedIncomeDate('2027-01-02', null, '2026-12-31')).toBe('2027-01-15');
+  });
+
+  it('counts the 15th and the end of month as not passed on the day of a meeting held then', () => {
+    // The meeting of 15-dic closes the quincena del 30-nov: what comes in afterwards is of the 15th.
+    expect(proposedIncomeDate('2026-12-15', null, fortnightOf('2026-12-15'))).toBe('2026-12-15');
+    expect(proposedIncomeDate('2026-12-31', null, fortnightOf('2026-12-31'))).toBe('2026-12-31');
+  });
+
+  it('knows the end of February', () => {
+    expect(proposedIncomeDate('2027-02-20', null, '2027-02-15')).toBe('2027-02-28');
+    expect(proposedIncomeDate('2027-03-01', null, '2027-02-15')).toBe('2027-02-28');
+    expect(proposedIncomeDate('2028-02-29', null, '2028-02-15')).toBe('2028-02-29');
+  });
+
+  it('starts from the first reconciliation, of the opening balances', () => {
+    // While it is open it is the open one; closed, it is named after the date of the balances.
+    expect(proposedIncomeDate('2026-12-08', '2026-11-30', null)).toBe('2026-11-30');
+    expect(proposedIncomeDate('2026-12-08', null, '2026-11-30')).toBe('2026-12-15');
+    expect(proposedIncomeDate('2026-12-08', null, '2026-11-15')).toBe('2026-11-30');
   });
 });
