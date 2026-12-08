@@ -6,7 +6,7 @@ import {
   closeReconciliation,
   correctLooseCash,
   createMember,
-  deleteEntry,
+  deleteLooseCash,
   editEntry,
   getLedger,
   getReconciliations,
@@ -47,6 +47,8 @@ const envelope = (amount = '120.000') => recordEnvelope(db, a.treasurerId, { rec
 const looseCash = (amount: string, concept = '') => recordLooseCash(db, a.treasurerId, { reconciliationId: meeting.id, amount, concept });
 const correct = (entryId: string, amount: string, concept = '') =>
   correctLooseCash(db, a.treasurerId, { reconciliationId: meeting.id, entryId, amount, concept });
+const remove = (entryId: string, userId = a.treasurerId, reconciliationId = meeting.id) =>
+  deleteLooseCash(db, userId, { reconciliationId, entryId });
 const sheet = async () => (await getReconciliations(db, a.treasurerId)).open!.count;
 const entryLog = async () => (await auditLog(a.churchId)).filter((entry) => entry.entity === 'Entry');
 const close = () => closeReconciliation(db, a.treasurerId, { reconciliationId: meeting.id, attendeeIds: [a.treasurerId] });
@@ -170,10 +172,57 @@ describe('correcting and deleting a cash offering', () => {
     const first = await looseCash('300.000');
     const second = await looseCash('50.000');
 
-    await deleteEntry(db, a.treasurerId, first.id);
+    await remove(first.id);
 
     expect((await sheet()).looseCash).toMatchObject({ total: 5_000_000n, lines: [{ id: second.id }] });
     expect((await getLedger(db, a.treasurerId)).rows).toHaveLength(1);
+    expect((await entryLog()).at(-1)).toEqual(
+      expect.objectContaining({ action: 'entry.deleted', entityId: first.id, before: expect.objectContaining({ amount: '300000.00' }) }),
+    );
+  });
+
+  it('deleting from the count only deletes cash offerings of the count', async () => {
+    const tithe = await envelope();
+    const fromBook = await recordIncome(db, a.treasurerId, {
+      date: '2026-12-04',
+      concept: 'Ofrenda del culto',
+      amount: '20.000',
+      fundId: fundId.OFFERINGS,
+      channel: 'CASH',
+    });
+
+    for (const entry of [tithe, fromBook]) {
+      await expect(remove(entry.id)).rejects.toThrow('Esa ofrenda ya no está en el conteo.');
+    }
+    expect((await getLedger(db, a.treasurerId)).rows).toHaveLength(2);
+  });
+
+  it('another church cannot delete it, nor can it be deleted once closed', async () => {
+    const first = await looseCash('300.000');
+    const other = await openReconciliation(db, b.treasurerId, new Date('2026-12-06T20:00:00Z'));
+
+    await expect(remove(first.id, b.treasurerId, other.id)).rejects.toThrow('Esa ofrenda ya no está en el conteo.');
+    await close();
+    await expect(remove(first.id)).rejects.toThrow('ya está cerrada');
+    expect((await getLedger(db, a.treasurerId)).rows).toHaveLength(1);
+  });
+
+  it('deleting waits for whoever holds the reconciliation', async () => {
+    const first = await looseCash('300.000');
+    let deleted = false;
+    let removal: Promise<void> | undefined;
+
+    await asApp({ churchId: a.churchId }, async (client) => {
+      await client.query('SELECT 1 FROM reconciliations WHERE id = $1 FOR UPDATE', [meeting.id]);
+      removal = remove(first.id).then(() => {
+        deleted = true;
+      });
+      await new Promise((resolve) => setTimeout(resolve, 500));
+      expect(deleted).toBe(false);
+    });
+
+    await removal;
+    expect(deleted).toBe(true);
   });
 
   it('leaves the list if it was moved to another fund in the book, and is not corrected from the count', async () => {
