@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { planUserName } from './user-name';
+import { initialsOf, planUserName } from './user-name';
 
 const accepts = (typed: string, saved = typed) => expect(planUserName(typed)).toEqual({ ok: true, name: saved });
 
@@ -97,5 +97,25 @@ describe('planUserName: names it rejects, saying which rule failed', () => {
     rejects('-​', INVISIBLE);
     rejects('A-', BETWEEN);
     rejects('A'.padEnd(90, '.'), SYMBOLS);
+  });
+});
+
+describe('initialsOf: the circle of a user (#98)', () => {
+  it('takes the first letter of the first two words', () => {
+    expect(initialsOf('Lucía Vargas Prueba')).toBe('LV');
+  });
+
+  it('ignores signs and numbers', () => {
+    expect(initialsOf('Ana (tesorera de prueba)')).toBe('AT');
+    expect(initialsOf('2 «Ana» - 3Luisa')).toBe('AL');
+  });
+
+  it('keeps the accent and the ñ, also when the accent was typed apart', () => {
+    expect(initialsOf('Ñandú Álvarez')).toBe('ÑÁ');
+    expect(initialsOf('ñandú a\u0301lvarez')).toBe('ÑÁ');
+  });
+
+  it.each(['', '   ', '123', '(-) @ 😀'])('shows «U», of usuario, when there are no letters (%j)', (name) => {
+    expect(initialsOf(name)).toBe('U');
   });
 });
