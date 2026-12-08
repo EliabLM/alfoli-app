@@ -153,60 +153,63 @@ enum Channel {
 /// church, so an entry cannot point to a fund of another church, and it is
 /// RESTRICT: a fund with entries is deactivated, never deleted (story 18).
 model Entry {
-  id               String          @id @db.Uuid
-  churchId         String          @map("church_id") @db.Uuid
-  type             EntryType
+  id                  String          @id @db.Uuid
+  churchId            String          @map("church_id") @db.Uuid
+  type                EntryType
   /// The real date of the money, in the church's time zone.
-  date             DateTime        @db.Date
-  concept          String
+  date                DateTime        @db.Date
+  concept             String
   /// Always positive (CHECK in the migration): the type says which way it goes.
-  amount           Decimal         @db.Decimal(14, 2)
+  amount              Decimal         @db.Decimal(14, 2)
   /// The fund of the entry; the fund of origin of a fund transfer.
-  fundId           String          @map("fund_id") @db.Uuid
+  fundId              String          @map("fund_id") @db.Uuid
   /// The channel of the entry; the channel of origin of a channel transfer.
-  channel          Channel
+  channel             Channel
   /// Fund of destination: only a fund transfer has one (CHECK in the migration).
-  toFundId         String?         @map("to_fund_id") @db.Uuid
+  toFundId            String?         @map("to_fund_id") @db.Uuid
   /// Channel of destination: only a channel transfer has one (CHECK in the migration).
-  toChannel        Channel?        @map("to_channel")
+  toChannel           Channel?        @map("to_channel")
   /// Only an expense has a ministry (CHECK in the migration).
-  ministryId       String?         @map("ministry_id") @db.Uuid
-  lineItemId       String?         @map("line_item_id") @db.Uuid
+  ministryId          String?         @map("ministry_id") @db.Uuid
+  lineItemId          String?         @map("line_item_id") @db.Uuid
   /// Payment to a person tied to the treasury: listed apart.
-  relatedParty     Boolean         @default(false) @map("related_party")
+  relatedParty        Boolean         @default(false) @map("related_party")
   /// The member who gave it: only a tithe has one, unless it is anonymous. Never copied into the concept or the audit log.
-  memberId         String?         @map("member_id") @db.Uuid
+  memberId            String?         @map("member_id") @db.Uuid
   /// A tithe whose giver is not identified: it has no member (CHECK and trigger in the migration).
-  anonymous        Boolean         @default(false)
+  anonymous           Boolean         @default(false)
   /// The reconciliation that took it; empty while it is pending. Once set, a
   /// trigger refuses any UPDATE or DELETE of the entry: it is only reversed.
-  reconciliationId String?         @map("reconciliation_id") @db.Uuid
+  reconciliationId    String?         @map("reconciliation_id") @db.Uuid
   /// Only on a cash offering noted in a count (loose cash): the reconciliation
   /// it was counted in. A reconciliation can have several.
-  looseCashOfId    String?         @map("loose_cash_of_id") @db.Uuid
+  looseCashOfId       String?         @map("loose_cash_of_id") @db.Uuid
+  /// Only on an income by transfer recorded in a count: the reconciliation it
+  /// was recorded in. The ones recorded in the book have none.
+  countedTransferOfId String?         @map("counted_transfer_of_id") @db.Uuid
   /// Only on a reversal: the entry it undoes and why. The rest of the columns
   /// copy the original (a trigger in the migration checks it).
-  reversesId       String?         @map("reverses_id") @db.Uuid
-  reversalReason   String?         @map("reversal_reason")
-  recordedBy       String          @map("recorded_by")
-  recordedAt       DateTime        @default(now()) @map("recorded_at") @db.Timestamptz(3)
-  church           Church          @relation(fields: [churchId], references: [id], onDelete: Restrict, onUpdate: Restrict)
-  fund             Fund            @relation("EntryFund", fields: [churchId, fundId], references: [churchId, id], onDelete: Restrict, onUpdate: Restrict)
-  toFund           Fund?           @relation("EntryToFund", fields: [churchId, toFundId], references: [churchId, id], onDelete: Restrict, onUpdate: Restrict)
-  ministry         Ministry?       @relation(fields: [churchId, ministryId], references: [churchId, id], onDelete: Restrict, onUpdate: Restrict)
-  lineItem         LineItem?       @relation(fields: [churchId, lineItemId], references: [churchId, id], onDelete: Restrict, onUpdate: Restrict)
-  member           Member?         @relation(fields: [churchId, memberId], references: [churchId, id], onDelete: Restrict, onUpdate: Restrict)
-  reconciliation   Reconciliation? @relation("ReconciliationEntries", fields: [churchId, reconciliationId], references: [churchId, id], onDelete: Restrict, onUpdate: Restrict)
-  looseCashOf      Reconciliation? @relation("ReconciliationLooseCash", fields: [churchId, looseCashOfId], references: [churchId, id], onDelete: Restrict, onUpdate: Restrict)
-  recorder         User            @relation(fields: [recordedBy], references: [id], onDelete: Restrict, onUpdate: Restrict)
-  reverses         Entry?          @relation("EntryReversal", fields: [churchId, reversesId], references: [churchId, id], onDelete: Restrict, onUpdate: Restrict)
-  reversal         Entry?          @relation("EntryReversal")
+  reversesId          String?         @map("reverses_id") @db.Uuid
+  reversalReason      String?         @map("reversal_reason")
+  recordedBy          String          @map("recorded_by")
+  recordedAt          DateTime        @default(now()) @map("recorded_at") @db.Timestamptz(3)
+  church              Church          @relation(fields: [churchId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  fund                Fund            @relation("EntryFund", fields: [churchId, fundId], references: [churchId, id], onDelete: Restrict, onUpdate: Restrict)
+  toFund              Fund?           @relation("EntryToFund", fields: [churchId, toFundId], references: [churchId, id], onDelete: Restrict, onUpdate: Restrict)
+  ministry            Ministry?       @relation(fields: [churchId, ministryId], references: [churchId, id], onDelete: Restrict, onUpdate: Restrict)
+  lineItem            LineItem?       @relation(fields: [churchId, lineItemId], references: [churchId, id], onDelete: Restrict, onUpdate: Restrict)
+  member              Member?         @relation(fields: [churchId, memberId], references: [churchId, id], onDelete: Restrict, onUpdate: Restrict)
+  reconciliation      Reconciliation? @relation("ReconciliationEntries", fields: [churchId, reconciliationId], references: [churchId, id], onDelete: Restrict, onUpdate: Restrict)
+  looseCashOf         Reconciliation? @relation("ReconciliationLooseCash", fields: [churchId, looseCashOfId], references: [churchId, id], onDelete: Restrict, onUpdate: Restrict)
+  countedTransferOf   Reconciliation? @relation("ReconciliationCountedTransfers", fields: [churchId, countedTransferOfId], references: [churchId, id], onDelete: Restrict, onUpdate: Restrict)
+  recorder            User            @relation(fields: [recordedBy], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  reverses            Entry?          @relation("EntryReversal", fields: [churchId, reversesId], references: [churchId, id], onDelete: Restrict, onUpdate: Restrict)
+  reversal            Entry?          @relation("EntryReversal")
 
   /// Target of the reversals' foreign key, so a reversal cannot point to an entry of another church.
   @@unique([churchId, id])
   /// An entry is reversed once.
   @@unique([churchId, reversesId])
-
   @@index([churchId, date])
   @@index([churchId, fundId])
   @@index([churchId, toFundId])
@@ -227,34 +230,35 @@ enum ReconciliationStatus {
 /// unique index allows one OPEN per church, and a trigger refuses any UPDATE
 /// or DELETE of a CLOSED one: it is never reopened.
 model Reconciliation {
-  id          String                   @id @db.Uuid
-  churchId    String                   @map("church_id") @db.Uuid
-  status      ReconciliationStatus     @default(OPEN)
+  id               String                   @id @db.Uuid
+  churchId         String                   @map("church_id") @db.Uuid
+  status           ReconciliationStatus     @default(OPEN)
   /// The name (Quincena): the last 15th or end of month passed on the day of the meeting.
-  fortnight   DateTime                 @db.Date
+  fortnight        DateTime                 @db.Date
   /// The day of the meeting, in the church's time zone.
-  meetingDate DateTime                 @map("meeting_date") @db.Date
-  openedBy    String                   @map("opened_by")
-  openedAt    DateTime                 @default(now()) @map("opened_at") @db.Timestamptz(3)
-  closedBy    String?                  @map("closed_by")
-  closedAt    DateTime?                @map("closed_at") @db.Timestamptz(3)
+  meetingDate      DateTime                 @map("meeting_date") @db.Date
+  openedBy         String                   @map("opened_by")
+  openedAt         DateTime                 @default(now()) @map("opened_at") @db.Timestamptz(3)
+  closedBy         String?                  @map("closed_by")
+  closedAt         DateTime?                @map("closed_at") @db.Timestamptz(3)
   /// Saldos iniciales: the first one of the church (story 21). One per church (partial unique index).
-  opening     Boolean                  @default(false)
+  opening          Boolean                  @default(false)
   /// Plata real by channel, and the note that explains its difference with the book. Null until noted.
-  realCash     Decimal? @map("real_cash") @db.Decimal(14, 2)
-  cashNote     String?  @map("cash_note")
-  realTransfer Decimal? @map("real_transfer") @db.Decimal(14, 2)
-  transferNote String?  @map("transfer_note")
+  realCash         Decimal?                 @map("real_cash") @db.Decimal(14, 2)
+  cashNote         String?                  @map("cash_note")
+  realTransfer     Decimal?                 @map("real_transfer") @db.Decimal(14, 2)
+  transferNote     String?                  @map("transfer_note")
   /// Efectivo contado: the total of bills counted at the meeting. Null until noted.
-  countedCash  Decimal? @map("counted_cash") @db.Decimal(14, 2)
+  countedCash      Decimal?                 @map("counted_cash") @db.Decimal(14, 2)
   /// Traslado al Diezmo de diezmos: while open, the amount the treasurer chose (null: the proposed 10 %); once closed, what was moved.
-  titheTransfer Decimal? @map("tithe_transfer") @db.Decimal(14, 2)
-  church      Church                   @relation(fields: [churchId], references: [id], onDelete: Restrict, onUpdate: Restrict)
-  opener      User                     @relation("ReconciliationOpener", fields: [openedBy], references: [id], onDelete: Restrict, onUpdate: Restrict)
-  closer      User?                    @relation("ReconciliationCloser", fields: [closedBy], references: [id], onDelete: Restrict, onUpdate: Restrict)
-  entries     Entry[]                  @relation("ReconciliationEntries")
-  looseCash   Entry[]                  @relation("ReconciliationLooseCash")
-  attendees   ReconciliationAttendee[]
+  titheTransfer    Decimal?                 @map("tithe_transfer") @db.Decimal(14, 2)
+  church           Church                   @relation(fields: [churchId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  opener           User                     @relation("ReconciliationOpener", fields: [openedBy], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  closer           User?                    @relation("ReconciliationCloser", fields: [closedBy], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  entries          Entry[]                  @relation("ReconciliationEntries")
+  looseCash        Entry[]                  @relation("ReconciliationLooseCash")
+  countedTransfers Entry[]                  @relation("ReconciliationCountedTransfers")
+  attendees        ReconciliationAttendee[]
 
   /// Target of the foreign keys, so nothing points to a reconciliation of another church.
   @@unique([churchId, id])

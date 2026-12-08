@@ -59,6 +59,8 @@ export type Entry = {
   reconciliationId?: string | null;
   /** Set on each cash offering noted in a count (loose cash): the reconciliation it was counted in. */
   looseCashOfId?: string | null;
+  /** Set on an income by transfer recorded in a count: the reconciliation it was recorded in. */
+  countedTransferOfId?: string | null;
   /**
    * The three only on a reversal: the entry it reverses, the type of that one
    * (it says which way the money goes back) and why. The rest of the reversal

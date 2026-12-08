@@ -52,6 +52,7 @@ const ENTRY_FIELDS = {
   recordedAt: true,
   reconciliationId: true,
   looseCashOfId: true,
+  countedTransferOfId: true,
   reversesId: true,
   reversalReason: true,
   reverses: { select: { type: true } },
@@ -78,6 +79,7 @@ type EntryRow = {
   recordedAt: Date;
   reconciliationId: string | null;
   looseCashOfId: string | null;
+  countedTransferOfId: string | null;
   reversesId: string | null;
   reversalReason: string | null;
   reverses: { type: Entry['type'] } | null;
@@ -166,6 +168,7 @@ async function insertEntry({ tx, churchId }: WriteContext, userId: string, plann
       lineItemId: planned.lineItemId,
       relatedParty: planned.relatedParty,
       looseCashOfId: planned.looseCashOfId,
+      countedTransferOfId: planned.countedTransferOfId,
       reversesId: planned.reversesId,
       reversalReason: planned.reversalReason,
       recordedBy: userId,
@@ -289,6 +292,8 @@ export function editEntry(db: Db, userId: string, entryId: string, input: Expens
         relatedParty: entry.relatedParty,
         // Moved to another fund or channel, it is no longer loose cash of the meeting.
         looseCashOfId: isCashOffering(funds, entry) ? current.looseCashOfId : null,
+        // Likewise, only a transfer keeps saying that it was recorded in the count.
+        countedTransferOfId: entry.channel === 'TRANSFER' ? current.countedTransferOfId : null,
       },
       select: ENTRY_FIELDS,
     });

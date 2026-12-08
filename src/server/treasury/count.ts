@@ -1,8 +1,10 @@
 import {
+  planCountTransfer,
   planEnvelope,
   planLooseCash,
   planLooseCashCorrection,
   planLooseCashDeletion,
+  type CountTransferInput,
   type LooseCashInput,
 } from '@/domain/count';
 import type { Entry } from '@/domain/ledger';
@@ -31,6 +33,16 @@ export function recordEnvelope(
     const meeting = await lockReconciliation(context.tx, input.reconciliationId);
     const members = await loadMembers(context.tx);
     const { entry } = orThrow(planEnvelope(await loadFunds(context.tx), members, meeting, input));
+    return saveEntry(context, userId, entry);
+  });
+}
+
+/** Records a transfer seen in the meeting: a tithe or an offering (spec 128, stories 18 to 22). */
+export function recordCountTransfer(db: Db, userId: string, input: CountTransferInput & { reconciliationId: string }): Promise<Entry> {
+  return asTreasurer(db, userId, async (context) => {
+    const meeting = await lockReconciliation(context.tx, input.reconciliationId);
+    const members = await loadMembers(context.tx);
+    const { entry } = orThrow(planCountTransfer(await loadFunds(context.tx), members, meeting, input));
     return saveEntry(context, userId, entry);
   });
 }

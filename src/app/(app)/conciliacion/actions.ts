@@ -12,6 +12,7 @@ import {
   noteRealMoney,
   openOpeningBalances,
   openReconciliation,
+  recordCountTransfer,
   recordEnvelope,
   recordLooseCash,
   saveOpeningBalances,
@@ -55,6 +56,19 @@ export async function recordEnvelopeAction(_state: FormState, form: FormData): P
       reconciliationId: text(form, 'reconciliationId'),
       memberId: text(form, 'memberId'),
       anonymous: form.get('anonymous') === 'on',
+      amount: text(form, 'amount'),
+    }),
+  );
+}
+
+export async function recordCountTransferAction(_state: FormState, form: FormData): Promise<FormState> {
+  return inPlace((userId) =>
+    recordCountTransfer(getDb(), userId, {
+      reconciliationId: text(form, 'reconciliationId'),
+      kind: text(form, 'kind'),
+      memberId: text(form, 'memberId'),
+      anonymous: form.get('anonymous') === 'on',
+      concept: text(form, 'concept'),
       amount: text(form, 'amount'),
     }),
   );
