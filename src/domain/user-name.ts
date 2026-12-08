@@ -18,9 +18,8 @@ const EMOJI = /\p{Emoji_Presentation}|\p{Extended_Pictographic}\ufe0f/u;
 const ONLY_ALLOWED = /^(?:\p{L}\p{M}*|[ '-])*$/u;
 const NOT_BETWEEN_LETTERS = /(?<!\p{L}\p{M}*)['-]|['-](?!\p{L})/u;
 
-/** In the order they are checked: the first that fails is the one shown. */
+/** In the order they are checked, after «the name is empty»: the first that fails is the one shown. */
 const RULES: readonly [(name: string) => boolean, string][] = [
-  [(name) => name === '', 'Escriba su nombre.'],
   [(name) => /\p{N}/u.test(name), 'El nombre no puede llevar números.'],
   [(name) => EMOJI.test(name), 'El nombre no puede llevar emojis.'],
   [
@@ -38,7 +37,7 @@ const RULES: readonly [(name: string) => boolean, string][] = [
  * breaks and the zero width space stay, so that the rule can reject them
  * (`trim` and `\s` would silently drop some).
  */
-function normalizeUserName(typed: string): string {
+export function normalizeName(typed: string): string {
   return typed
     .normalize('NFC')
     .replace(/’/g, "'")
@@ -46,15 +45,25 @@ function normalizeUserName(typed: string): string {
     .replace(/^ | $/g, '');
 }
 
-export function planUserName(typed: string): UserNameResult {
-  const name = normalizeUserName(typed);
+/**
+ * The rule of a name, the same for a user and for a member (spec 113, story
+ * 16): normalizes, then says which rule failed. `empty` asks for a name that
+ * is missing: «su nombre» for a user, «el nombre del miembro» for a member.
+ */
+export function planName(typed: string, empty: string): UserNameResult {
+  const name = normalizeName(typed);
+  if (name === '') return { ok: false, errors: [empty] };
   const broken = RULES.find(([fails]) => fails(name));
   return broken ? { ok: false, errors: [broken[1]] } : { ok: true, name };
 }
 
+export function planUserName(typed: string): UserNameResult {
+  return planName(typed, 'Escriba su nombre.');
+}
+
 /** Whether what was typed is the name already saved: then there is nothing to change. */
 export function isSameUserName(saved: string, typed: string): boolean {
-  return normalizeUserName(typed) === saved;
+  return normalizeName(typed) === saved;
 }
 
 /** The circle of a name without a single letter: «U», of usuario. */

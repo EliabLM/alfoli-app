@@ -7,7 +7,7 @@
  */
 
 import type { Rejection } from './funds';
-import { initialsOf } from './user-name';
+import { initialsOf, MAX_USER_NAME_LENGTH, normalizeName, planName } from './user-name';
 
 export type MemberType = 'PERSON' | 'FAMILY';
 
@@ -24,19 +24,25 @@ export type NewMemberResult = { ok: true; member: NewMember } | Rejection;
 /** A change to one member: the service saves `after` and logs the change. */
 export type MemberChangeResult = { ok: true; before: Member; after: Member } | Rejection;
 
-export const MAX_MEMBER_NAME_LENGTH = 80;
+/** A member's name follows the rule of a user's name (spec 113, story 16). */
+export const MAX_MEMBER_NAME_LENGTH = MAX_USER_NAME_LENGTH;
 
 const reject = (error: string): Rejection => ({ ok: false, errors: [error] });
 
+/** For comparing names: also for the ones saved before the rule, which may carry tabs or other spaces. */
 function cleanName(name: string): string {
-  return name.trim().replace(/\s+/g, ' ');
+  return normalizeName(name).replace(/\s+/g, ' ');
 }
 
 const findMember = (members: readonly Member[], id: string) => members.find((member) => member.id === id) ?? null;
 
 const isMemberType = (type: string): type is MemberType => type === 'PERSON' || type === 'FAMILY';
 
-/** Lower case without accents, to compare what the treasurer types with the ledger name. */
+/**
+ * Lower case without accents, to compare what the treasurer types with the
+ * ledger name. The unique index of the members table folds names the same way
+ * (migration `member_names_without_any_accent`).
+ */
 function fold(text: string): string {
   return text.normalize('NFD').replace(/\p{M}/gu, '').toLocaleLowerCase('es');
 }
@@ -54,31 +60,41 @@ export function findSameName<T extends Member>(members: readonly T[], name: stri
   return members.find((member) => member.id !== exceptId && sameKey(member.name) === key) ?? null;
 }
 
+type NameAndType = { ok: true; name: string; type: MemberType } | Rejection;
+
 /**
- * Error for a name and type, or null if they can be used. Two members of the
- * church never share a name; if the other one is deactivated, the message says
- * to activate it instead of creating it again (decision of 6 Dec 2026, #46).
+ * The name and type to save, or why not. The name follows the rule of a
+ * user's name (spec 113, stories 16 to 18), checked when it is created or
+ * renamed: a member saved before the rule keeps its name if only its type
+ * changes. Two members of the church never share a name (story 19); if the
+ * other one is deactivated, the message says to activate it instead of
+ * creating it again (decision of 6 Dec 2026, #46).
  */
-function inputError(members: readonly Member[], name: string, type: string, exceptId?: string): string | null {
-  if (!name) return 'Falta el nombre del miembro.';
-  if (name.length > MAX_MEMBER_NAME_LENGTH) {
-    return `El nombre del miembro debe tener como máximo ${MAX_MEMBER_NAME_LENGTH} caracteres.`;
-  }
-  if (!isMemberType(type)) return 'El tipo del miembro debe ser persona o familia.';
-  const same = findSameName(members, name, exceptId);
+function planNameAndType(
+  members: readonly Member[],
+  input: { name: string; type: string },
+  editing?: Member,
+): NameAndType {
+  const kept = editing && normalizeName(input.name) === editing.name;
+  const planned = kept ? { ok: true as const, name: editing.name } : planName(input.name, 'Escriba el nombre del miembro.');
+  if (!planned.ok) return planned;
+  const { name } = planned;
+  if (!isMemberType(input.type)) return reject('El tipo del miembro debe ser persona o familia.');
+  const same = findSameName(members, name, editing?.id);
   if (same) {
-    return same.active
-      ? 'Ya hay un miembro con ese nombre.'
-      : 'Ya hay un miembro con ese nombre, desactivado. Actívelo en vez de crearlo de nuevo.';
+    return reject(
+      same.active
+        ? 'Ya hay un miembro con ese nombre.'
+        : 'Ya hay un miembro con ese nombre, desactivado. Actívelo en vez de crearlo de nuevo.',
+    );
   }
-  return null;
+  return { ok: true, name, type: input.type };
 }
 
 export function planNewMember(members: readonly Member[], input: { name: string; type: string }): NewMemberResult {
-  const name = cleanName(input.name);
-  const error = inputError(members, name, input.type);
-  if (error) return reject(error);
-  return { ok: true, member: { name, type: input.type as MemberType, active: true } };
+  const planned = planNameAndType(members, input);
+  if (!planned.ok) return planned;
+  return { ok: true, member: { name: planned.name, type: planned.type, active: true } };
 }
 
 export function planMemberUpdate(
@@ -88,10 +104,9 @@ export function planMemberUpdate(
 ): MemberChangeResult {
   const member = findMember(members, id);
   if (!member) return reject('El miembro no existe.');
-  const name = cleanName(input.name);
-  const error = inputError(members, name, input.type, id);
-  if (error) return reject(error);
-  return { ok: true, before: member, after: { ...member, name, type: input.type as MemberType } };
+  const planned = planNameAndType(members, input, member);
+  if (!planned.ok) return planned;
+  return { ok: true, before: member, after: { ...member, name: planned.name, type: planned.type } };
 }
 
 export function planMemberActive(members: readonly Member[], id: string, active: boolean): MemberChangeResult {

@@ -33,9 +33,11 @@ afterAll(async () => {
 });
 
 let members = 0;
+/** A member's name has no digits: 12 → «Miembro inventado bc». */
+const nextMemberName = () => `Miembro inventado ${String((members += 1)).replace(/\d/g, (digit) => 'abcdefghij'[Number(digit)])}`;
 async function tithe(amount: string, church = a) {
   const fundId = (await listFunds(db, church.treasurerId)).find((fund) => fund.kind === 'TITHES')!.id;
-  const member = await createMember(db, church.treasurerId, { name: `Miembro inventado ${(members += 1)}`, type: 'PERSON' });
+  const member = await createMember(db, church.treasurerId, { name: nextMemberName(), type: 'PERSON' });
   return recordIncome(db, church.treasurerId, { date: '2026-12-04', concept: '', amount, fundId, channel: 'CASH', memberId: member.id });
 }
 const adjust = (amount: string, reconciliationId = meeting.id, userId = a.treasurerId) =>
