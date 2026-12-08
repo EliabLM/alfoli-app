@@ -12,13 +12,13 @@ import type { Member } from './members';
 import type { Cents } from './money';
 import { openRejection, pendingEntries, type Reconciliation } from './reconciliation';
 
-type Meeting = Pick<Reconciliation, 'id' | 'status' | 'meetingDate'>;
+type Meeting = Pick<Reconciliation, 'id' | 'status' | 'fortnight'>;
 
 const LOOSE_CASH_CONCEPT = 'Ofrenda suelta';
 
 const fundOfKind = (funds: readonly Fund[], kind: Fund['kind']) => funds.find((fund) => fund.kind === kind)?.id ?? '';
 
-/** The envelope of one member: a cash tithe dated the day of the meeting (story 44). */
+/** The envelope of one member: a cash tithe dated the fortnight, as the paper book (story 44; spec 113, story 22). */
 export function planEnvelope(
   funds: readonly Fund[],
   members: readonly Member[],
@@ -29,7 +29,7 @@ export function planEnvelope(
   if (rejection || !meeting) return rejection!;
   return planIncome(
     funds,
-    { date: meeting.meetingDate, concept: '', amount: input.amount, fundId: fundOfKind(funds, 'TITHES'), channel: 'CASH', memberId: input.memberId },
+    { date: meeting.fortnight, concept: '', amount: input.amount, fundId: fundOfKind(funds, 'TITHES'), channel: 'CASH', memberId: input.memberId },
     members,
   );
 }
@@ -43,7 +43,7 @@ export function planLooseCash(
   const rejection = openRejection(meeting);
   if (rejection || !meeting) return rejection!;
   const planned = planIncome(funds, {
-    date: meeting.meetingDate,
+    date: meeting.fortnight,
     concept: LOOSE_CASH_CONCEPT,
     amount,
     fundId: fundOfKind(funds, 'OFFERINGS'),
