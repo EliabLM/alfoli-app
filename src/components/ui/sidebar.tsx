@@ -2,6 +2,7 @@
 
 import * as React from 'react';
 import { PanelLeft } from 'lucide-react';
+import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
 import { SIDEBAR_COOKIE, SIDEBAR_COOKIE_MAX_AGE } from '@/lib/sidebar-state';
 import { cn } from '@/lib/utils';
 
@@ -45,7 +46,11 @@ export function SidebarProvider({ defaultOpen = true, children }: { defaultOpen?
     [open, setOpen],
   );
 
-  return <SidebarContext.Provider value={value}>{children}</SidebarContext.Provider>;
+  return (
+    <SidebarContext.Provider value={value}>
+      <TooltipProvider delayDuration={0}>{children}</TooltipProvider>
+    </SidebarContext.Provider>
+  );
 }
 
 /** Only from `md` up. It stays in sight while the page scrolls. */
@@ -69,22 +74,43 @@ export function Sidebar({ className, style, children, ...props }: React.Componen
   );
 }
 
+/**
+ * With the menu hidden only the icons are left: each one shows its name at
+ * its right when the mouse rests on it or the keyboard reaches it. With the
+ * menu visible the name is already written and there is no tooltip.
+ */
+export function SidebarTooltip({ label, children }: { label: string; children: React.ReactElement }) {
+  const { open } = useSidebar();
+  if (open) return children;
+  return (
+    <Tooltip>
+      <TooltipTrigger asChild>{children}</TooltipTrigger>
+      <TooltipContent side="right" align="center">
+        {label}
+      </TooltipContent>
+    </Tooltip>
+  );
+}
+
 /** The panel button: hides the menu or shows it again. Its name says which. */
 export function SidebarTrigger({ className, ...props }: React.ComponentProps<'button'>) {
   const { open, toggleSidebar } = useSidebar();
+  const label = open ? 'Ocultar menú' : 'Mostrar menú';
   return (
-    <button
-      type="button"
-      data-slot="sidebar-trigger"
-      aria-label={open ? 'Ocultar menú' : 'Mostrar menú'}
-      onClick={toggleSidebar}
-      className={cn(
-        'flex size-10 flex-none items-center justify-center rounded-lg text-muted-foreground outline-none hover:bg-secondary hover:text-foreground focus-visible:ring-[3px] focus-visible:ring-ring/40',
-        className,
-      )}
-      {...props}
-    >
-      <PanelLeft aria-hidden="true" className="size-5" />
-    </button>
+    <SidebarTooltip label={label}>
+      <button
+        type="button"
+        data-slot="sidebar-trigger"
+        aria-label={label}
+        onClick={toggleSidebar}
+        className={cn(
+          'flex size-10 flex-none items-center justify-center rounded-lg text-muted-foreground outline-none hover:bg-secondary hover:text-foreground focus-visible:ring-[3px] focus-visible:ring-ring/40',
+          className,
+        )}
+        {...props}
+      >
+        <PanelLeft aria-hidden="true" className="size-5" />
+      </button>
+    </SidebarTooltip>
   );
 }

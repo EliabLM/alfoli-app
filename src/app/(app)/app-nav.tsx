@@ -3,7 +3,7 @@
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { BookOpen, ClipboardCheck, History, FileText, Landmark, Menu, Tags, Users, UsersRound, Wallet, type LucideIcon } from 'lucide-react';
-import { useSidebar } from '@/components/ui/sidebar';
+import { SidebarTooltip, useSidebar } from '@/components/ui/sidebar';
 import { cn } from '@/lib/utils';
 import { isActive, MORE_HREF, type NavIcon, type NavItem } from './navigation';
 
@@ -64,7 +64,8 @@ export function BottomBar({ tabs, more }: { tabs: NavItem[]; more: NavItem[] }) 
 
 /**
  * Desktop: side menu with the same sections, all of them in sight. Hidden, it
- * keeps only the icons; each link keeps its name for screen readers.
+ * keeps only the icons; each link keeps its name for screen readers and
+ * shows it in a tooltip.
  */
 export function SideMenu({ items }: { items: NavItem[] }) {
   const pathname = usePathname();
@@ -74,8 +75,8 @@ export function SideMenu({ items }: { items: NavItem[] }) {
       {items.map((item) => {
         const active = isActive(pathname, item.href);
         return (
+          <SidebarTooltip key={item.href} label={item.label}>
           <Link
-            key={item.href}
             href={item.href}
             aria-current={active ? 'page' : undefined}
             className={cn(
@@ -87,6 +88,7 @@ export function SideMenu({ items }: { items: NavItem[] }) {
             <NavIconOf icon={item.icon} className="size-5 flex-none" />
             <span className={open ? undefined : 'sr-only'}>{item.label}</span>
           </Link>
+          </SidebarTooltip>
         );
       })}
     </nav>
