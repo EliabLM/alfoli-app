@@ -161,13 +161,14 @@ export function FundTransferForm({ funds, today, onSaved }: { funds: Option[]; t
       <fieldset>
         <legend className="mb-1.5 text-sm font-medium">Medio donde está el dinero</legend>
         <Segmented>
+          {/* `defaultChecked`: the form reset after a refusal goes back to the default, which follows the choice. */}
           {CHANNEL_OPTIONS.map((option) => (
             <label key={option.id} className={segmentedItemClassName(channel === option.id)}>
               <input
                 type="radio"
                 name="channel"
                 value={option.id}
-                checked={channel === option.id}
+                defaultChecked={channel === option.id}
                 onChange={() => setChannel(option.id)}
                 className="sr-only"
               />

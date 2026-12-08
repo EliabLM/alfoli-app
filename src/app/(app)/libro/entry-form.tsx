@@ -524,14 +524,18 @@ export function EntryForm({
 
         <fieldset aria-describedby={problems.fund ? errorId('fund') : undefined}>
           <legend className="mb-2 text-sm font-medium">Fondo</legend>
-          <div className="flex flex-wrap gap-2">
+          {/*
+            `defaultChecked` so the form reset after a refusal keeps the choice (also the channel below).
+            Changing kind clears the fund, and a radio already clicked ignores its new default: the `key` draws them again.
+          */}
+          <div key={type} className="flex flex-wrap gap-2">
             {funds.map((option) => (
               <label key={option.id} className={chipClassName(fundId === option.id, Boolean(problems.fund))}>
                 <input
                   type="radio"
                   name="fundId"
                   value={option.id}
-                  checked={fundId === option.id}
+                  defaultChecked={fundId === option.id}
                   onChange={() => pickFund(option.id)}
                   className="sr-only"
                 />
@@ -614,7 +618,7 @@ export function EntryForm({
                   type="radio"
                   name="channel"
                   value={option.value}
-                  checked={channel === option.value}
+                  defaultChecked={channel === option.value}
                   onChange={() => setChannel(option.value)}
                   className="sr-only"
                 />
