@@ -24,9 +24,10 @@ import { Select } from '@/components/ui/select';
 import { SavedToast } from '@/components/ui/toast';
 import { cn } from '@/lib/utils';
 import { INITIAL_FORM_STATE, type FormState } from '../form-state';
+import type { Reloading } from '../use-reloadable';
 import { useMemberCatalog } from './member-catalog';
 import { NewMemberDialog } from './new-member-dialog';
-import { TitheTotalsCard } from './tithe-totals';
+import { LoadFailed, TitheTotalsCard } from './tithe-totals';
 
 // "Registrar movimiento" of the Alfolí Design (phone and desktop), also used to
 // edit a pending entry: 44 px touch targets, 16 px in fields, fund chips, the
@@ -353,6 +354,7 @@ export function EntryForm({
   initial,
   incomeDate,
   titheTotals,
+  reloading,
   hidden,
   funds,
   ministries,
@@ -371,6 +373,8 @@ export function EntryForm({
   incomeDate?: string;
   /** Recording, what is shown once the tithes fund is chosen (spec 113, story 37). */
   titheTotals?: TitheTotals;
+  /** With the totals: whether they could be loaded again after the last save. */
+  reloading?: Reloading;
   /** Extra hidden fields, such as the entry being edited. */
   hidden?: Record<string, string>;
   funds: FundOption[];
@@ -539,7 +543,14 @@ export function EntryForm({
           </span>
         </fieldset>
 
-        {kind === 'TITHE' && titheTotals && <TitheTotalsCard totals={titheTotals} />}
+        {kind === 'TITHE' && titheTotals && (
+          <div>
+            <TitheTotalsCard totals={titheTotals} status={reloading?.status} />
+            {reloading?.status === 'failed' && (
+              <LoadFailed title="No pudimos cargar los totales de diezmos" onRetry={reloading.retry} className="py-4" />
+            )}
+          </div>
+        )}
 
         {kind === 'TITHE' && (
           <MemberPicker

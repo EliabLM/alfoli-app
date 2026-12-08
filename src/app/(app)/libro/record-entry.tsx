@@ -8,6 +8,7 @@ import { Button } from '@/components/ui/button';
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from '@/components/ui/sheet';
 import { SavedToast, Toast } from '@/components/ui/toast';
 import type { FormState } from '../form-state';
+import type { Reloading } from '../use-reloadable';
 import { recordExpenseAction, recordIncomeAction } from './actions';
 import { EntryForm, type EntryKind, type FundOption } from './entry-form';
 
@@ -45,6 +46,7 @@ export function RecordEntryProvider({
   today,
   incomeDate,
   titheTotals,
+  reloading,
   onSaved,
   children,
 }: {
@@ -57,6 +59,8 @@ export function RecordEntryProvider({
   incomeDate: string;
   /** Shown while recording a tithe; they follow each save. */
   titheTotals: TitheTotals;
+  /** Whether they could be loaded again after the last save. */
+  reloading: Reloading;
   /** Called after an entry is saved, with its id, for the book to load again. */
   onSaved: (entryId?: string) => void;
   children: ReactNode;
@@ -121,6 +125,7 @@ export function RecordEntryProvider({
             initial={{ date: today, concept: '', amount: '', fundId: '', channel: 'CASH', memberId: '', ministryId: '', lineItemId: '', relatedParty: false }}
             incomeDate={incomeDate}
             titheTotals={titheTotals}
+            reloading={reloading}
             funds={funds}
             ministries={ministries}
             lineItems={lineItems}

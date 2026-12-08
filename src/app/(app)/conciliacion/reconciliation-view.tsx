@@ -13,6 +13,7 @@ import { reconciliationName, skippedFortnightWarning } from '@/domain/reconcilia
 import type { Reconciliations } from '@/server/treasury';
 import type { FundOption } from '../libro/entry-form';
 import { RecordEntryProvider } from '../libro/record-entry';
+import { useReloadable } from '../use-reloadable';
 import { CountSection } from './count-section';
 import { OpeningSection } from './opening-section';
 import { CHANNEL_LABEL, DifferenceBadge, RealMoneySection } from './real-money-section';
@@ -56,13 +57,11 @@ export function ReconciliationView({
   today: string;
   load: () => Promise<Reconciliations>;
 }) {
-  const [data, setData] = useState(initial);
-  useEffect(() => setData(initial), [initial]);
+  const { data, status, reload, retry } = useReloadable(initial, load);
   // Coming back from another screen, Next may paint what this route rendered
   // the last time and not ask the server (a preload of the menu keeps it, as
   // the route has no loading state). Ask again, so no old figure stays.
-  useEffect(() => void load().then(setData), [load]);
-  const reload = () => void load().then(setData);
+  useEffect(reload, [reload]);
   const [unsaved, setUnsaved] = useState(false);
   const { open, closed, people, skipped, canLoadOpening, incomeDate, titheTotals } = data;
   // In the opening one the balances have their own block: the list is only of what else it takes.
@@ -114,6 +113,7 @@ export function ReconciliationView({
                 titheTotals={titheTotals}
                 members={members}
                 canWrite={canWrite}
+                reloading={{ status, retry }}
                 onSaved={reload}
               />
             )}
@@ -282,7 +282,7 @@ export function ReconciliationView({
   // The provider holds the panel of the distribution's expense.
   if (!canWrite) return page;
   return (
-    <RecordEntryProvider funds={funds} ministries={ministries} lineItems={lineItems} members={members} today={today} incomeDate={incomeDate} titheTotals={titheTotals} onSaved={reload}>
+    <RecordEntryProvider funds={funds} ministries={ministries} lineItems={lineItems} members={members} today={today} incomeDate={incomeDate} titheTotals={titheTotals} reloading={{ status, retry }} onSaved={reload}>
       {page}
     </RecordEntryProvider>
   );

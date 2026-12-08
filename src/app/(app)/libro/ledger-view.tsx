@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { usePathname, useSearchParams } from 'next/navigation';
 import { BookOpen } from 'lucide-react';
 import { ledgerByDay, type Channel, type Ledger } from '@/domain/ledger';
@@ -11,6 +11,7 @@ import type { TitheTotals } from '@/domain/tithe-of-tithes';
 import { dayLabel } from '@/domain/time';
 import { Alert } from '@/components/ui/alert';
 import { Card } from '@/components/ui/card';
+import { useReloadable } from '../use-reloadable';
 import { Balances } from './balances';
 import { EntriesByDay, EntriesTable, NO_MATCH } from './entries';
 import type { FundOption } from './entry-form';
@@ -63,9 +64,7 @@ export function LedgerView({
   incomeDate: string;
   load: () => Promise<LedgerBook>;
 }) {
-  const [book, setBook] = useState(initialBook);
-  useEffect(() => setBook(initialBook), [initialBook]);
-  const reload = () => void load().then(setBook);
+  const { data: book, status, reload, retry } = useReloadable(initialBook, load);
   // The entry recorded last stands out until another one is, or the screen is left.
   const [newId, setNewId] = useState<string>();
   const showSaved = (entryId?: string) => {
@@ -190,7 +189,7 @@ export function LedgerView({
   // book loads again after saving, even when the empty book's card goes away.
   if (!canWrite) return page;
   return (
-    <RecordEntryProvider funds={funds} ministries={ministries} lineItems={lineItems} members={members} today={today} incomeDate={incomeDate} titheTotals={book.titheTotals} onSaved={showSaved}>
+    <RecordEntryProvider funds={funds} ministries={ministries} lineItems={lineItems} members={members} today={today} incomeDate={incomeDate} titheTotals={book.titheTotals} reloading={{ status, retry }} onSaved={showSaved}>
       {page}
     </RecordEntryProvider>
   );
