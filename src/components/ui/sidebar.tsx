@@ -102,6 +102,7 @@ export function SidebarTrigger({ className, ...props }: React.ComponentProps<'bu
         type="button"
         data-slot="sidebar-trigger"
         aria-label={label}
+        aria-expanded={open}
         onClick={toggleSidebar}
         className={cn(
           'flex size-10 flex-none items-center justify-center rounded-lg text-muted-foreground outline-none hover:bg-secondary hover:text-foreground focus-visible:ring-[3px] focus-visible:ring-ring/40',

@@ -63,6 +63,12 @@ export function LedgerView({
   const [book, setBook] = useState(initialBook);
   useEffect(() => setBook(initialBook), [initialBook]);
   const reload = () => void load().then(setBook);
+  // The entry recorded last stands out until another one is, or the screen is left.
+  const [newId, setNewId] = useState<string>();
+  const showSaved = (entryId?: string) => {
+    setNewId(entryId);
+    reload();
+  };
   const empty = book.rows.length === 0;
 
   const params = useSearchParams();
@@ -95,7 +101,7 @@ export function LedgerView({
 
       {empty ? (
         <Card className="mx-auto flex w-full max-w-md flex-col items-center gap-3 border-dashed px-5 py-8 text-center">
-          <div className="flex size-14 items-center justify-center rounded-2xl bg-accent text-primary">
+          <div className="flex size-14 items-center justify-center rounded-2xl bg-accent text-accent-foreground">
             <BookOpen aria-hidden="true" className="size-7" />
           </div>
           <h2 className="text-[22px] font-semibold">El libro está vacío</h2>
@@ -119,10 +125,11 @@ export function LedgerView({
           />
           {filtering && <FilterSummary shown={shown.length} total={book.rows.length} onClear={() => setFilters({})} />}
           {shown.length === 0 && <Card className="border-dashed px-5 py-8 text-center text-[15px] text-muted-foreground md:hidden">{NO_MATCH}</Card>}
-          <EntriesByDay days={ledgerByDay(shown)} today={today} canWrite={canWrite} />
+          <EntriesByDay days={ledgerByDay(shown)} today={today} canWrite={canWrite} newId={newId} />
           <EntriesTable
             rows={[...shown].reverse()}
             canWrite={canWrite}
+            newId={newId}
             filters={<FilterPills options={options} filters={filters} onChange={setFilters} />}
           />
         </>
@@ -146,7 +153,7 @@ export function LedgerView({
                 </thead>
                 <tbody>
                   {[...book.relatedParty.rows].reverse().map((row) => (
-                    <tr key={row.id} className="border-b border-secondary align-top">
+                    <tr key={row.id} className="border-b border-border align-top">
                       <td className="px-2 py-2.5 whitespace-nowrap text-muted-foreground tabular-nums">{dayLabel(row.date)}</td>
                       <td className="px-2 py-2.5 break-words">{row.concept}</td>
                       <td className="px-2 py-2.5 text-right font-bold whitespace-nowrap tabular-nums">{formatPesos(-row.net)}</td>
@@ -180,7 +187,7 @@ export function LedgerView({
   // book loads again after saving, even when the empty book's card goes away.
   if (!canWrite) return page;
   return (
-    <RecordEntryProvider funds={funds} ministries={ministries} lineItems={lineItems} members={members} today={today} onSaved={reload}>
+    <RecordEntryProvider funds={funds} ministries={ministries} lineItems={lineItems} members={members} today={today} onSaved={showSaved}>
       {page}
     </RecordEntryProvider>
   );

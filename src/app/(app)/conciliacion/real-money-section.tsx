@@ -26,7 +26,7 @@ const FORM: Record<Channel, { field: string; button: string }> = {
 };
 
 export function DifferenceBadge({ difference }: { difference: bigint | null }) {
-  const variant = difference === null ? 'restricted' : difference === 0n ? 'reconciled' : difference < 0n ? 'negative' : 'pending';
+  const variant = difference === null ? 'unnoted' : difference === 0n ? 'reconciled' : difference < 0n ? 'negative' : 'pending';
   return (
     <Badge variant={variant} data-testid="difference" className="tabular-nums">
       {differenceLabel(difference)}

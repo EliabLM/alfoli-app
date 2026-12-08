@@ -40,7 +40,7 @@ export function LedgerSkeleton() {
 
       <Card className="px-3.5 py-1">
         {WIDTHS.map((width, index) => (
-          <div key={index} className="flex items-center gap-3 border-t border-secondary py-3 first:border-t-0">
+          <div key={index} className="flex items-center gap-3 border-t border-border py-3 first:border-t-0">
             <div className={`${bar} size-10 shrink-0 rounded-[10px]`} />
             <div className="flex flex-1 flex-col gap-1.5">
               <div className={`${bar} h-3 ${width}`} />

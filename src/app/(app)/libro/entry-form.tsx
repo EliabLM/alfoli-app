@@ -143,14 +143,14 @@ export function MemberPicker({
               key={candidate.id}
               type="button"
               onClick={() => onPick(candidate)}
-              className="flex min-h-11 w-full items-center gap-1 border-t border-secondary px-3 py-2 text-left text-[15px] hover:bg-muted"
+              className="flex min-h-11 w-full items-center gap-1 border-t border-border px-3 py-2 text-left text-[15px] hover:bg-muted"
             >
               <span className="min-w-0 break-words">{candidate.name}</span>
               <span className="shrink-0 text-muted-foreground">· {candidate.type === 'FAMILY' ? 'familia' : 'persona'}</span>
             </button>
           ))}
           {deactivated.map((candidate) => (
-            <p key={candidate.id} className="border-t border-secondary px-3 py-2.5 text-sm text-muted-foreground">
+            <p key={candidate.id} className="border-t border-border px-3 py-2.5 text-sm text-muted-foreground">
               «{candidate.name}» está desactivado. Se activa en{' '}
               <Link href="/miembros" className="font-medium text-primary underline">
                 Miembros
@@ -159,7 +159,7 @@ export function MemberPicker({
             </p>
           ))}
           {query.trim() && found.length === 0 && deactivated.length === 0 && (
-            <p className="border-t border-secondary px-3 py-2.5 text-sm text-muted-foreground">
+            <p className="border-t border-border px-3 py-2.5 text-sm text-muted-foreground">
               No hay un miembro con ese nombre. Créelo en{' '}
               <Link href="/miembros" className="font-medium text-primary underline">
                 Miembros

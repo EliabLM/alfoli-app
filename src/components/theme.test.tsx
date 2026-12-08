@@ -90,4 +90,13 @@ describe('ThemeSwitcher', () => {
     renderSwitcher();
     expect((screen.getByRole('radio', { name: 'Oscuro' }) as HTMLInputElement).checked).toBe(true);
   });
+
+  it('marks the chosen option with a 1 px ring: a shadow is barely seen on the dark theme', () => {
+    deviceIn('dark');
+    renderSwitcher();
+    const option = (name: string) => screen.getByRole('radio', { name }).closest('label')!;
+    expect(option('Sistema').className).toContain('shadow-[0_0_0_1px_var(--input)]');
+    expect(option('Claro').className).not.toContain('shadow-');
+    expect(option('Oscuro').className).not.toContain('shadow-');
+  });
 });

@@ -16,7 +16,7 @@ function BalanceList({ items, className }: { items: BalanceItem[]; className?: s
           key={item.key}
           className={cn(
             'flex min-w-0 flex-col gap-0.5 rounded-xl border px-3 py-2.5',
-            item.negative ? 'border-destructive/30 bg-destructive-soft' : 'border-secondary bg-background',
+            item.negative ? 'border-destructive/30 bg-destructive-soft' : 'border-border bg-background',
           )}
         >
           <span className={cn('text-[13px] break-words', item.negative ? 'text-destructive' : 'text-muted-foreground')}>

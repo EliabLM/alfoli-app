@@ -103,8 +103,8 @@ export function CloseReconciliationForm({
       </Button>
 
       {asking && (
-        <div className="fixed inset-0 z-30 flex items-center justify-center bg-foreground/50 p-4">
-          <div role="alertdialog" aria-label="Cerrar conciliación" className="w-full max-w-sm space-y-3 rounded-2xl bg-card p-5 shadow-xl">
+        <div className="fixed inset-0 z-30 flex items-center justify-center bg-overlay p-4">
+          <div role="alertdialog" aria-label="Cerrar conciliación" className="w-full max-w-sm space-y-3 rounded-2xl border border-border bg-card p-5 shadow-[var(--shadow)]">
             <h2 className="text-lg font-semibold">¿Cerrar la conciliación?</h2>
             <p className="text-sm text-muted-foreground">
               {pendingCount === 1

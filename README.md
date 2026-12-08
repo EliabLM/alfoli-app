@@ -9,7 +9,7 @@ src/
 ├── domain/      # reglas puras: sin Next, sin Prisma, sin BD (pruebas unitarias)
 ├── server/      # servicio: Prisma, RLS por iglesia, Better Auth (pruebas de integración)
 ├── app/         # páginas de Next: solo hablan con src/server
-└── lib/         # código del navegador (cliente de Better Auth)
+└── lib/         # ayudas compartidas por servidor y navegador (marca, iniciales, estado del menú, cliente de Better Auth)
 prisma/          # esquema y migraciones (RLS escrito a mano en cada migración)
 scripts/         # alta de iglesias y SQL de aprovisionamiento
 e2e/             # Playwright, en laptop y celular
@@ -34,7 +34,7 @@ Copia `.env.example` a `.env` y pon tus valores; los comandos de Prisma y los sc
 | --- | --- |
 | `pnpm dev` | App en desarrollo |
 | `pnpm lint` | ESLint y tipos |
-| `pnpm test` | Pruebas unitarias |
+| `pnpm test` | Pruebas unitarias y de componentes (Vitest; las `*.test.tsx` corren en jsdom) |
 | `pnpm db:migrate` | Aplica las migraciones |
 | `pnpm test:integration` | Migraciones y pruebas contra PostgreSQL 17 real (vacía la base) |
 | `pnpm build && pnpm test:e2e` | E2E con Playwright (vacía la base) |

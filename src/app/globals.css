@@ -5,7 +5,9 @@
 @custom-variant dark (&:where(.dark, .dark *));
 
 /* Tokens of the approved Design ("Sistema de diseño", 6-dic-2026). From ALF-27 the code is the source of truth. */
+/* color-scheme: native controls, scrollbars and autofill follow the theme. */
 :root {
+  color-scheme: light;
   --radius: 0.625rem;
   --background: #fafaf7;
   --foreground: #1c1a17;
@@ -33,10 +35,14 @@
   --input: #8c877b;
   --ring: #2f7a5c;
   --new-row: #f3f9f5;
+  /* The veil behind dialogs and the shadow of what floats over the page. */
+  --overlay: rgba(28, 26, 23, 0.35);
+  --shadow: 0 8px 24px rgba(28, 26, 23, 0.16);
 }
 
 /* Dark pairs of the same tokens (Design «Marco · paleta clara y oscura», spec #78, 7-dic-2026). */
 .dark {
+  color-scheme: dark;
   --background: #141311;
   --foreground: #eceae4;
   --card: #1d1b18;
@@ -63,6 +69,8 @@
   --input: #7a7468;
   --ring: #5fb891;
   --new-row: #1a2a22;
+  --overlay: rgba(0, 0, 0, 0.6);
+  --shadow: 0 8px 24px rgba(0, 0, 0, 0.5);
 }
 
 @theme inline {
@@ -94,6 +102,7 @@
   --color-input: var(--input);
   --color-ring: var(--ring);
   --color-new-row: var(--new-row);
+  --color-overlay: var(--overlay);
   --radius-sm: calc(var(--radius) - 4px);
   --radius-md: calc(var(--radius) - 2px);
   --radius-lg: var(--radius);

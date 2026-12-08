@@ -80,7 +80,7 @@ export function signedAmount(row: LedgerRow): string {
 }
 
 /** Phone: the book by day, the most recent first; a pending entry opens to be edited, a reconciled one to be reversed. */
-export function EntriesByDay({ days, today, canWrite }: { days: LedgerDay[]; today: string; canWrite: boolean }) {
+export function EntriesByDay({ days, today, canWrite, newId }: { days: LedgerDay[]; today: string; canWrite: boolean; newId?: string }) {
   return (
     <div className="flex flex-col gap-4 md:hidden">
       {days.map((day) => (
@@ -111,7 +111,14 @@ export function EntriesByDay({ days, today, canWrite }: { days: LedgerDay[]; tod
                   </>
                 );
                 return (
-                  <li key={row.id} className="border-t border-secondary first:border-t-0">
+                  <li
+                    key={row.id}
+                    className={cn(
+                      'border-t border-border first:rounded-t-[inherit] first:border-t-0 last:rounded-b-[inherit]',
+                      // Its background reaches the edges of the card, past the list's padding.
+                      row.id === newId && '-mx-3.5 bg-new-row px-3.5',
+                    )}
+                  >
                     {action ? (
                       <Link
                         href={action.href}
@@ -138,7 +145,17 @@ export function EntriesByDay({ days, today, canWrite }: { days: LedgerDay[]; tod
 export const NO_MATCH = 'Ningún movimiento coincide con los filtros.';
 
 /** Desktop: the book as a table, the most recent first, with each entry's state and the filters on top. */
-export function EntriesTable({ rows, canWrite, filters }: { rows: LedgerRow[]; canWrite: boolean; filters: ReactNode }) {
+export function EntriesTable({
+  rows,
+  canWrite,
+  newId,
+  filters,
+}: {
+  rows: LedgerRow[];
+  canWrite: boolean;
+  newId?: string;
+  filters: ReactNode;
+}) {
   return (
     <Card asChild>
       <section aria-labelledby="ledger-title" className="hidden flex-col md:flex">
@@ -166,7 +183,7 @@ export function EntriesTable({ rows, canWrite, filters }: { rows: LedgerRow[]; c
               {rows.map((row) => {
                 const action = rowAction(row, canWrite);
                 return (
-                  <tr key={row.id} className="border-b border-secondary last:border-b-0">
+                  <tr key={row.id} className={cn('border-b border-border last:border-b-0', row.id === newId && 'bg-new-row')}>
                     <td className="px-3 py-3 whitespace-nowrap text-muted-foreground tabular-nums">{dayLabel(row.date)}</td>
                     <td className="px-3 py-3">
                       <span className="flex flex-col gap-0.5">

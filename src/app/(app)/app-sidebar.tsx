@@ -115,9 +115,9 @@ function Foot({ user, roleLabel }: { user: { name: string; email: string }; role
       ) : (
         <div className="flex flex-col items-center gap-1.5">
           <SidebarTooltip label={who}>
-            <span className="flex pt-0.5 pb-1">
+            {/* Focusable, so the keyboard also gets the tooltip; one image to a screen reader. */}
+            <span tabIndex={0} role="img" aria-label={who} className="my-0.5 flex rounded-full outline-none focus-visible:ring-[3px] focus-visible:ring-ring/40">
               <Initials initials={initials} />
-              <span className="sr-only">{who}</span>
             </span>
           </SidebarTooltip>
           <SidebarTooltip label={`Tema: ${theme.current} · clic para ${theme.next}`}>

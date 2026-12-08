@@ -36,7 +36,7 @@ function Avatar({ row }: { row: TeamRow }) {
       aria-hidden="true"
       className={cn(
         'flex size-10 flex-none items-center justify-center rounded-full text-sm font-bold md:size-8 md:text-xs',
-        row.invitationId ? 'border-[1.5px] border-dashed border-muted-foreground text-muted-foreground' : 'bg-accent text-primary',
+        row.invitationId ? 'border-[1.5px] border-dashed border-muted-foreground text-muted-foreground' : 'bg-accent text-accent-foreground',
       )}
     >
       {row.initials}
@@ -140,7 +140,7 @@ function InviteSheet({ action, onClose, onDone }: { action: Action; onClose: () 
               <b className="text-[15px]">Qué pasa después</b>
               {NEXT_STEPS.map((step, index) => (
                 <div key={step} className="flex gap-2.5 text-sm leading-[1.45]">
-                  <span className="flex size-[22px] flex-none items-center justify-center rounded-full bg-accent text-xs font-bold text-primary">
+                  <span className="flex size-[22px] flex-none items-center justify-center rounded-full bg-accent text-xs font-bold text-accent-foreground">
                     {index + 1}
                   </span>
                   <span>{step}</span>
@@ -250,7 +250,7 @@ export function TeamView({ rows, canWrite, actions }: { rows: TeamRow[]; canWrit
           </thead>
           <tbody>
             {rows.map((row) => (
-              <tr key={row.key} className="border-b border-secondary last:border-b-0">
+              <tr key={row.key} className="border-b border-border last:border-b-0">
                 <td className="px-4 py-3">
                   <div className="flex items-center gap-2.5">
                     <Avatar row={row} />
@@ -285,7 +285,7 @@ export function TeamView({ rows, canWrite, actions }: { rows: TeamRow[]; canWrit
 
       {canWrite && (
         <div className="fixed inset-x-4 bottom-[calc(5.5rem+env(safe-area-inset-bottom))] z-10 md:hidden">
-          <Button type="button" size="lg" onClick={() => setInviting(true)} className="w-full shadow-[0_8px_24px_rgba(0,0,0,.15)]">
+          <Button type="button" size="lg" onClick={() => setInviting(true)} className="w-full shadow-[var(--shadow)]">
             <Plus aria-hidden="true" />
             Invitar a un pastor
           </Button>
