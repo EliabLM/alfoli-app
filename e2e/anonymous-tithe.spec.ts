@@ -81,7 +81,7 @@ test('sobre anónimo: counted from the keyboard, given its member and named in t
   await form.getByRole('button', { name: 'Guardar ingreso' }).click();
   await expect(form.getByRole('status')).toHaveText(/Ingreso guardado/);
   await form.getByRole('button', { name: 'Cerrar sin guardar' }).click();
-  await expect(entryLine(page, '$20.000')).toContainText('Diezmo anónimo');
+  await expect(entryLine(page, 'Diezmo anónimo').filter({ hasText: 'Transferencia' })).toContainText('$20.000');
   await bothThemes(page, shot, 'libro');
 
   // The 10 % counts them, and the minutes call them by their name.
