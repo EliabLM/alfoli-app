@@ -5,6 +5,7 @@ import { EntryForm, type EntryKind } from './entry-form';
 
 // The form takes its actions as props; the module they come from is never loaded.
 vi.mock('./actions', () => ({}));
+vi.mock('../miembros/actions', () => ({}));
 
 afterEach(cleanup);
 

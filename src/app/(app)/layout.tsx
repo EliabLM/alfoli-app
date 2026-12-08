@@ -3,6 +3,7 @@ import { isSidebarOpen, SIDEBAR_COOKIE } from '@/lib/sidebar-state';
 import { requireAppAccess } from '@/server/current';
 import { BottomBar } from './app-nav';
 import { AppSidebar } from './app-sidebar';
+import { CreatedMembersProvider } from './libro/member-catalog';
 import { navigationFor, ROLE_LABEL } from './navigation';
 
 /**
@@ -29,7 +30,9 @@ export default async function AppLayout({ children }: Readonly<{ children: React
         roleLabel={church ? ROLE_LABEL[church.role] : null}
         items={[...tabs, ...more]}
       />
-      <div className="min-w-0 flex-1 pb-[calc(4.5rem+env(safe-area-inset-bottom))] md:pb-0">{children}</div>
+      <div className="min-w-0 flex-1 pb-[calc(4.5rem+env(safe-area-inset-bottom))] md:pb-0">
+        <CreatedMembersProvider>{children}</CreatedMembersProvider>
+      </div>
       <BottomBar tabs={tabs} more={more} />
     </div>
   );
