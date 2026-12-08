@@ -4,13 +4,14 @@
  * are entries of the book like any other: they stay pending and the closing
  * takes them with the rest (ADR 0002). An envelope (sobre) is a cash tithe,
  * and the loose cash (efectivo suelto) are the cash offerings without an
- * envelope, which can be noted in several parts (spec 128). The counted cash
- * (efectivo contado) is the total of bills: it is not an entry, it is only
- * compared with the incomes recorded in cash.
+ * envelope, which can be noted in several parts (spec 128). The transfers can
+ * be recorded here too, or beforehand in the book. The counted cash (efectivo
+ * contado) is the total of bills: it is not an entry, it is only compared with
+ * the incomes recorded in cash.
  */
 
 import type { Fund, Rejection } from './funds';
-import { bookAmount, incomeKind, isCashOffering, planIncome, type Entry, type NewEntry } from './ledger';
+import { bookAmount, incomeKind, isCashOffering, planIncome, type Entry, type IncomeKind, type NewEntry } from './ledger';
 import type { Member } from './members';
 import { formatPesos, parsePesos, type Cents } from './money';
 import { openRejection, pendingEntries, type Reconciliation } from './reconciliation';
@@ -41,6 +42,53 @@ export function planEnvelope(
   );
 }
 
+const NO_AMOUNT_ERROR = 'Escriba un monto mayor que cero.';
+
+/** What the treasurer typed for a transfer of the count: `kind` says whether it is a tithe or an offering. */
+export type CountTransferInput = { kind: string; memberId: string; anonymous?: boolean; concept: string; amount: string };
+
+/** What the form of a transfer has left to fill, by field. */
+export function countTransferProblems(input: CountTransferInput): { member?: string; amount?: string } {
+  return {
+    ...(input.kind === 'TITHE' && !input.memberId && !input.anonymous && { member: 'Elija el miembro o marque Anónimo.' }),
+    ...(NOTHING.test(input.amount) && { amount: NO_AMOUNT_ERROR }),
+  };
+}
+
+/**
+ * A transfer seen in the meeting (spec 128, stories 18 to 22): a tithe of a
+ * member or anonymous, or an offering, planned as an income of the book, dated
+ * the fortnight and marked as recorded in the meeting.
+ */
+export function planCountTransfer(
+  funds: readonly Fund[],
+  members: readonly Member[],
+  meeting: Meeting | null,
+  input: CountTransferInput,
+): { ok: true; entry: NewEntry } | Rejection {
+  const rejection = openRejection(meeting);
+  if (rejection || !meeting) return rejection!;
+  if (input.kind !== 'TITHE' && input.kind !== 'OFFERING') return { ok: false, errors: ['Elija Diezmo u Ofrenda.'] };
+  const problems = Object.values(countTransferProblems(input));
+  if (problems.length > 0) return { ok: false, errors: problems };
+  const tithe = input.kind === 'TITHE';
+  const planned = planIncome(
+    funds,
+    {
+      date: meeting.fortnight,
+      concept: tithe ? '' : input.concept,
+      amount: input.amount,
+      fundId: fundOfKind(funds, tithe ? 'TITHES' : 'OFFERINGS'),
+      channel: 'TRANSFER',
+      // An offering carries nobody, whatever was left chosen in the form.
+      memberId: tithe ? input.memberId : '',
+      anonymous: tithe && input.anonymous,
+    },
+    members,
+  );
+  return planned.ok ? { ok: true, entry: { ...planned.entry, countedTransferOfId: meeting.id } } : planned;
+}
+
 export type LooseCashInput = { amount: string; concept: string };
 
 /** One cash offering of the count, marked as counted in the meeting (spec 128, stories 10 to 13). */
@@ -52,7 +100,7 @@ export function planLooseCash(
   const rejection = openRejection(meeting);
   if (rejection || !meeting) return rejection!;
   // The block says what to write.
-  if (NOTHING.test(input.amount)) return { ok: false, errors: ['Escriba un monto mayor que cero.'] };
+  if (NOTHING.test(input.amount)) return { ok: false, errors: [NO_AMOUNT_ERROR] };
   const planned = planIncome(funds, {
     date: meeting.fortnight,
     concept: input.concept.trim() || LOOSE_CASH_CONCEPT,
@@ -110,13 +158,16 @@ export type CountLine = Pick<Entry, 'id' | 'date' | 'concept' | 'amount' | 'chan
 
 export type CountBlock = { lines: CountLine[]; total: Cents };
 
+/** A line of the transfers: what it is, and whether it was recorded in the count or in the book. */
+export type TransferLine = CountLine & { kind: IncomeKind; fundName: string; fromCount: boolean };
+
 export type CountSheet = {
   /** The cash tithes, the last one counted first. */
   envelopes: CountBlock;
   /** The cash offerings noted in the count, the first one first (spec 128, story 14). */
   looseCash: CountBlock;
-  /** The incomes that came by transfer, already in the book (story 46). */
-  transfers: CountBlock & { tithes: Cents; offerings: Cents; others: Cents };
+  /** The incomes that came by transfer, of the book and of the count, the last one recorded first (story 46; spec 128, story 23). */
+  transfers: { lines: TransferLine[]; total: Cents; tithes: Cents; offerings: Cents; others: Cents };
   /** The expenses the closing will take: what was paid and the distribution decided at the meeting (story 52). */
   expenses: CountBlock;
 };
@@ -132,6 +183,7 @@ export function countSheet(
 ): CountSheet {
   const memberName = new Map(members.map((member) => [member.id, member.name]));
   const kinds = new Map(funds.map((fund) => [fund.id, incomeKind(fund)]));
+  const fundName = new Map(funds.map((fund) => [fund.id, fund.name]));
   const line = ({ id, date, concept, amount, channel, memberId, anonymous }: Entry): CountLine => ({
     id,
     date,
@@ -148,13 +200,27 @@ export function countSheet(
   const envelopes = incomes
     .filter((entry) => entry.channel === 'CASH' && kinds.get(entry.fundId) === 'TITHE')
     .sort((a, b) => b.recordedAt.getTime() - a.recordedAt.getTime());
-  const transfers = incomes.filter((entry) => entry.channel === 'TRANSFER');
+  const transfers = incomes
+    .filter((entry) => entry.channel === 'TRANSFER')
+    .sort((a, b) => b.recordedAt.getTime() - a.recordedAt.getTime());
+  const transferLine = (entry: Entry): TransferLine => ({
+    ...line(entry),
+    kind: kinds.get(entry.fundId) ?? 'OTHER',
+    fundName: fundName.get(entry.fundId) ?? '',
+    fromCount: entry.countedTransferOfId === reconciliationId,
+  });
   const ofKind = (kind: 'TITHE' | 'OFFERING' | 'OTHER') => sum(transfers.filter((entry) => kinds.get(entry.fundId) === kind));
 
   return {
     envelopes: block(envelopes),
     looseCash: block(looseCashEntries(funds, pending, reconciliationId)),
-    transfers: { ...block(transfers), tithes: ofKind('TITHE'), offerings: ofKind('OFFERING'), others: ofKind('OTHER') },
+    transfers: {
+      lines: transfers.map(transferLine),
+      total: sum(transfers),
+      tithes: ofKind('TITHE'),
+      offerings: ofKind('OFFERING'),
+      others: ofKind('OTHER'),
+    },
     expenses: block(pending.filter((entry) => entry.type === 'EXPENSE')),
   };
 }

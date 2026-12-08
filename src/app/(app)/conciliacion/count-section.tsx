@@ -22,6 +22,8 @@ import type { Reloading } from '../use-reloadable';
 import { recordEnvelopeAction } from './actions';
 import { CountedCashBlock, CountedCashLine } from './counted-cash';
 import { LooseCash } from './loose-cash';
+import { TitheKeysHelp } from './tithe-keys-help';
+import { Transfers } from './transfers';
 
 // The count (Conteo) of the meeting: envelopes, cash offerings, transfers and
 // distribution, in one column on a phone. On a wide screen the counted cash
@@ -81,11 +83,6 @@ function Lines({ lines, editLabel }: { lines: CountLine[]; editLabel?: (line: Co
   );
 }
 
-/** A key of the keyboard, in the help of the Design. */
-function Key({ children }: { children: ReactNode }) {
-  return <kbd className="rounded border border-border bg-muted px-1.5 py-px font-sans text-xs font-semibold">{children}</kbd>;
-}
-
 /**
  * One envelope after another: saving leaves the form empty, ready for the next
  * one. `hidden` takes the form away but keeps saying that the last one was
@@ -140,13 +137,7 @@ function EnvelopeForm({
         <input type="hidden" name="reconciliationId" value={reconciliationId} />
         <MemberPicker members={members} member={member} onPick={pickMember} anonymous={anonymous} onAnonymous={markAnonymous} />
         <AmountField value={amount} onChange={setAmount} inputRef={amountInput} />
-        <p className="hidden flex-wrap items-center gap-x-2.5 gap-y-1.5 text-[13px] text-muted-foreground md:flex">
-          <span className="flex gap-1">
-            <Key>↑</Key>
-            <Key>↓</Key>
-          </span>
-          elegir (la primera opción es Diezmo anónimo) <Key>Enter</Key> pasar al monto <Key>Enter</Key> en el monto guarda y vuelve al buscador
-        </p>
+        <TitheKeysHelp />
         {state.error && (
           <Alert variant="destructive" role="alert">
             {state.error}
@@ -168,6 +159,7 @@ function EnvelopeForm({
 /** What the meeting counts. A pastor sees the same figures, without the forms. */
 export function CountSection({
   reconciliationId,
+  fortnight,
   count,
   titheTotals,
   countedCash,
@@ -177,6 +169,8 @@ export function CountSection({
   onSaved,
 }: {
   reconciliationId: string;
+  /** The date of what is recorded in the count. */
+  fortnight: string;
   count: CountSheet;
   titheTotals: TitheTotals;
   countedCash: CountedCash;
@@ -225,31 +219,15 @@ export function CountSection({
             )}
           </Block>
 
-          <Block title="Transferencias" hint="Los ingresos por transferencia que ya están en el libro: no se cuentan otra vez.">
-            <NotLoaded reloading={reloading} what="las transferencias" />
-            {current && (
-              <dl className="grid grid-cols-[1fr_auto] gap-x-3 gap-y-1 text-sm">
-                <dt>Diezmos</dt>
-                <dd className="text-right tabular-nums">{formatPesos(transfers.tithes)}</dd>
-                <dt>Ofrendas</dt>
-                <dd className="text-right tabular-nums">{formatPesos(transfers.offerings)}</dd>
-                {transfers.others > 0n && (
-                  <>
-                    <dt>Otros fondos</dt>
-                    <dd className="text-right tabular-nums">{formatPesos(transfers.others)}</dd>
-                  </>
-                )}
-              </dl>
-            )}
-            {current && transfers.lines.length > 0 && (
-              <details>
-                <summary className="flex min-h-11 cursor-pointer items-center text-sm font-medium text-primary">
-                  {transfers.lines.length === 1 ? 'Ver la transferencia' : `Ver las ${transfers.lines.length} transferencias`}
-                </summary>
-                <Lines lines={transfers.lines} />
-              </details>
-            )}
-            {current && <Total label="Total" amount={transfers.total} testId="transfers-total" />}
+          <Block title="Transferencias" hint={`Lo que llegó al Nequi. Las que registre aquí van al libro como transferencia, con fecha ${dayLabel(fortnight)}.`}>
+            <Transfers
+              reconciliationId={reconciliationId}
+              transfers={transfers}
+              members={members}
+              canWrite={canWrite}
+              reloading={reloading}
+              onSaved={onSaved}
+            />
           </Block>
         </div>
 

@@ -119,6 +119,7 @@ export function ReconciliationView({
             ) : (
               <CountSection
                 reconciliationId={open.id}
+                fortnight={open.fortnight}
                 count={open.count}
                 titheTotals={titheTotals}
                 countedCash={open.countedCash}

@@ -81,7 +81,7 @@ _Avoid_: ofrenda de alabanzas, diezmo del diezmo
 ## Control
 
 **Conteo**:
-El acto de contar la plata dentro de una conciliación: los sobres (cada diezmo), el efectivo suelto y las transferencias, por separado, y el efectivo contado. Junta varios cultos y no se segmenta por culto.
+El acto de contar la plata dentro de una conciliación: los sobres (cada diezmo), el efectivo suelto y las transferencias, por separado, y el efectivo contado. Las transferencias son las que ya estaban en el libro y las que se registran en la reunión (diezmo o diezmo anónimo, u ofrenda), que quedan en el libro con la fecha de la quincena. Junta varios cultos y no se segmenta por culto.
 _Avoid_: arqueo, cierre de caja, culto
 
 **Sobre**:

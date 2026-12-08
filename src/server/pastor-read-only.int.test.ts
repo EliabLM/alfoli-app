@@ -55,6 +55,8 @@ const WRITES: Record<string, (userId: string) => Promise<unknown>> = {
   saveOpeningBalances: (u) => treasury.saveOpeningBalances(db, u, { reconciliationId: ID, date: '2027-01-03', balances: [] }),
   closeReconciliation: (u) => treasury.closeReconciliation(db, u, { reconciliationId: ID, attendeeIds: [] }),
   recordEnvelope: (u) => treasury.recordEnvelope(db, u, { reconciliationId: ID, memberId: ID, amount: '1.000' }),
+  recordCountTransfer: (u) =>
+    treasury.recordCountTransfer(db, u, { reconciliationId: ID, kind: 'OFFERING', memberId: '', concept: '', amount: '1.000' }),
   recordLooseCash: (u) => treasury.recordLooseCash(db, u, { reconciliationId: ID, amount: '1.000', concept: '' }),
   correctLooseCash: (u) => treasury.correctLooseCash(db, u, { reconciliationId: ID, entryId: ID, amount: '1.000', concept: '' }),
   deleteLooseCash: (u) => treasury.deleteLooseCash(db, u, { reconciliationId: ID, entryId: ID }),
