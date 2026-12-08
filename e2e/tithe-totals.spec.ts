@@ -116,7 +116,8 @@ test('totales de diezmos: the fortnight goes up with each envelope and the previ
   await page.getByLabel('Su nombre').fill('Elena Pastora Ejemplo');
   await page.getByLabel('Cree una clave').fill('clave-del-pastor-1');
   await page.getByRole('button', { name: 'Crear clave y entrar' }).click();
-  await expect(page.getByRole('heading', { name: church.name })).toBeVisible();
+  // Exact: the heading of the invitation also carries the name of the church.
+  await expect(page.getByRole('heading', { name: church.name, exact: true })).toBeVisible();
   await goTo(page, 'Actas');
   await expect(previous).toHaveText('$230.400');
   await expect(fortnight).toHaveText('$0');
