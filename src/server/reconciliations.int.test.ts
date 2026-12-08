@@ -8,6 +8,7 @@ import {
   deleteEntry,
   editEntry,
   getLedger,
+  getMinutes,
   getReconciliations,
   listFunds,
   NotAllowedError,
@@ -299,5 +300,42 @@ describe('two churches', () => {
       { userId: a.pastorId, name: 'Pastor Iglesia A', role: 'PASTOR' },
       { userId: a.treasurerId, name: 'Tesorero Iglesia A', role: 'TREASURER' },
     ]);
+  });
+});
+
+describe('the date a new income proposes (spec 113, stories 21 to 26)', () => {
+  const proposedOn = async (day: string) => (await getReconciliations(db, a.treasurerId, new Date(`${day}T20:00:00Z`))).incomeDate;
+  const meet = () => openReconciliation(db, a.treasurerId, new Date('2026-12-06T20:00:00Z'));
+  const close = (church: Church, reconciliationId: string) =>
+    closeReconciliation(db, church.treasurerId, { reconciliationId, attendeeIds: [church.treasurerId] });
+
+  it('follows the open reconciliation and, closed, the fortnight the next meeting will close', async () => {
+    expect(await proposedOn('2026-12-06')).toBe('2026-11-30');
+
+    const { id } = await meet();
+    expect(await proposedOn('2026-12-20')).toBe('2026-11-30');
+
+    await close(a, id);
+    expect(await proposedOn('2026-12-07')).toBe('2026-12-15');
+    expect(await proposedOn('2026-12-16')).toBe('2026-12-15');
+  });
+
+  it('does not look at the reconciliations of another church', async () => {
+    const other = await openReconciliation(db, b.treasurerId, new Date('2026-12-06T20:00:00Z'));
+    expect(await proposedOn('2026-12-07')).toBe('2026-11-30');
+
+    await close(b, other.id);
+    expect(await proposedOn('2026-12-07')).toBe('2026-11-30');
+  });
+
+  it('is not marked in the minutes as dated in an earlier fortnight', async () => {
+    await close(a, (await meet()).id);
+    await income(await proposedOn('2026-12-07'));
+
+    const next = await openReconciliation(db, a.treasurerId, new Date('2026-12-18T20:00:00Z'));
+    await close(a, next.id);
+
+    const minutes = await getMinutes(db, a.treasurerId, next.id);
+    expect(minutes!.movements.map((row) => [row.date, row.earlier])).toEqual([['2026-12-15', false]]);
   });
 });
