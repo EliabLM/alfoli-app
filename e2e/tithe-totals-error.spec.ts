@@ -3,34 +3,12 @@ import { addMember, countEnvelope } from './count-page';
 import { expectNoSidewaysScroll } from './layout';
 import { openRecord, pickFund } from './ledger-page';
 import { goTo } from './navigation';
+import { bothThemes, cutAfterSaving } from './offline';
 import { registerChurch, signInAndAccept } from './own-church';
 
 /** Issue 126: when the totals of tithes cannot be loaded again, the screen says so instead of keeping the old ones. */
 
 const totalsOf = (scope: Page | Locator) => scope.getByRole('region', { name: 'Totales de diezmos' });
-
-/**
- * The next server action (the save) reaches the server; the ones after it (the
- * screen asking again) do not, until the returned function is called.
- */
-async function cutAfterSaving(page: Page) {
-  let actions = 0;
-  await page.route('**/*', (route) => {
-    if (!route.request().headers()['next-action']) return route.fallback();
-    actions += 1;
-    return actions === 1 ? route.fallback() : route.abort('internetdisconnected');
-  });
-  return () => page.unrouteAll();
-}
-
-/** Light and dark, for the pull request. */
-async function bothThemes(page: Page, path: (name: string) => string, name: string) {
-  for (const colorScheme of ['light', 'dark'] as const) {
-    await page.emulateMedia({ colorScheme });
-    await page.screenshot({ path: path(`${name}-${colorScheme}.png`) });
-  }
-  await page.emulateMedia({ colorScheme: 'light' });
-}
 
 test('totales de diezmos sin conexión: says they did not load, and retrying brings them back', async ({ page }, testInfo) => {
   test.slow();
@@ -67,12 +45,12 @@ test('totales de diezmos sin conexión: says they did not load, and retrying bri
   await bothThemes(page, (file) => testInfo.outputPath(file), 'no-cargo-sobres');
 
   // Still without a connection, it keeps saying so.
-  await page.getByRole('button', { name: 'Intentar de nuevo' }).click();
+  await envelopes.getByRole('button', { name: 'Intentar de nuevo' }).click();
   await expect(page.getByText('No pudimos cargar los sobres')).toBeVisible();
   await expect(fortnight).toHaveCount(0);
 
   await restore();
-  await page.getByRole('button', { name: 'Intentar de nuevo' }).click();
+  await envelopes.getByRole('button', { name: 'Intentar de nuevo' }).click();
   await expect(fortnight).toHaveText('$200.000');
   await expect(page.getByText('No pudimos cargar los sobres')).toHaveCount(0);
   await expect(envelopes.getByTestId('envelopes-total')).toHaveText('$200.000');
