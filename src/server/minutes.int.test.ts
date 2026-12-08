@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { afterAll, beforeEach, describe, expect, it } from 'vitest';
-import { appPool, ownerPool, resetDatabase } from '@/test/db';
+import { appPool, asApp, ownerPool, resetDatabase } from '@/test/db';
 import { church as makeChurch, type Church } from '@/test/church';
 import { createDb } from './db';
 import {
@@ -9,6 +9,7 @@ import {
   createMember,
   getMinutes,
   getReconciliations,
+  listAuditLog,
   listFunds,
   noteRealMoney,
   openReconciliation,
@@ -119,6 +120,60 @@ describe('getMinutes', () => {
     expect(await getMinutes(db, a.treasurerId, open)).toBeNull();
     expect(await getMinutes(db, a.treasurerId, randomUUID())).toBeNull();
     expect(await getMinutes(db, a.treasurerId, 'no-es-un-id')).toBeNull();
+  });
+});
+
+describe('the name of each attendee in the minutes (spec #79, stories 20 and 23)', () => {
+  /** Someone changes their name after the meeting, straight in the database. */
+  const rename = (userId: string, name: string) => appPool.query('UPDATE users SET name = $2 WHERE id = $1', [userId, name]);
+  const attendeeNames = async (userId: string, reconciliationId: string) =>
+    (await getMinutes(db, userId, reconciliationId))!.attendees.map((person) => person.name);
+
+  it('keeps the name each one had at the meeting, though they change it later', async () => {
+    await rename(a.treasurerId, 'Tesorero Con Otro Nombre');
+
+    expect(await attendeeNames(a.pastorId, second)).toEqual(['Pastor Iglesia A', 'Tesorero Iglesia A']);
+    const { closed } = await getReconciliations(db, a.treasurerId);
+    expect(closed.map((reconciliation) => reconciliation.attendees.map((person) => [person.name, person.role]))).toEqual([
+      [
+        ['Pastor Iglesia A', 'PASTOR'],
+        ['Tesorero Iglesia A', 'TREASURER'],
+      ],
+      [
+        ['Pastor Iglesia A', 'PASTOR'],
+        ['Tesorero Iglesia A', 'TREASURER'],
+      ],
+    ]);
+  });
+
+  it('saves the copy with the attendee, in the church of the reconciliation', async () => {
+    const saved = await asApp({ churchId: a.churchId }, async (client) =>
+      (await client.query('SELECT user_id AS "userId", name FROM reconciliation_attendees WHERE reconciliation_id = $1 ORDER BY name', [second]))
+        .rows,
+    );
+
+    expect(saved).toEqual([
+      { userId: a.pastorId, name: 'Pastor Iglesia A' },
+      { userId: a.treasurerId, name: 'Tesorero Iglesia A' },
+    ]);
+  });
+
+  it('takes the name the attendee has when the reconciliation closes', async () => {
+    await rename(a.pastorId, 'Pastora Renombrada');
+    const third = await meeting(a, '2026-12-20T20:00:00Z');
+    await close(a, third);
+
+    expect(await attendeeNames(a.treasurerId, third)).toEqual(['Pastora Renombrada', 'Tesorero Iglesia A']);
+    expect(await attendeeNames(a.treasurerId, second)).toEqual(['Pastor Iglesia A', 'Tesorero Iglesia A']);
+  });
+
+  it('the rest of the audit log shows the name each one has now', async () => {
+    await rename(a.treasurerId, 'Tesorero Con Otro Nombre');
+
+    const { rows } = await listAuditLog(db, a.pastorId);
+    const closing = rows.find((row) => row.action === 'reconciliation.closed');
+    expect(closing!.who.name).toBe('Tesorero Con Otro Nombre');
+    expect(new Set(rows.map((row) => row.who.name))).toEqual(new Set(['Tesorero Con Otro Nombre']));
   });
 });
 

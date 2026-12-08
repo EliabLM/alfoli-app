@@ -29,6 +29,9 @@ export type Reconciliation = {
 /** Someone with an account in the church, who can be marked present at the meeting. */
 export type ChurchPerson = { userId: string; name: string; role: 'TREASURER' | 'PASTOR' };
 
+/** Someone present at the meeting, with the name they had when it closed: the minutes keep it (spec #79, story 20). */
+export type Attendee = { userId: string; name: string };
+
 const MONTHS = [
   'enero',
   'febrero',
@@ -159,16 +162,17 @@ export function planClose(
   people: readonly ChurchPerson[],
   attendeeIds: readonly string[],
   noted?: NotedMoney,
-): { ok: true; entryIds: string[]; attendeeIds: string[]; fortnight: string; balancesDate: string | null } | Rejection {
+):
+  | { ok: true; entryIds: string[]; attendeeIds: string[]; attendees: Attendee[]; fortnight: string; balancesDate: string | null }
+  | Rejection {
   const rejection = openRejection(reconciliation);
   if (rejection || !reconciliation) return rejection!;
   if (reconciliation.opening && CHANNELS.some((channel) => !noted?.[channel])) return reject(REAL_MONEY_MISSING);
 
   const attendees = [...new Set(attendeeIds.map((id) => id.trim()).filter(Boolean))];
   if (attendees.length === 0) return reject('Falta marcar quiénes estuvieron presentes en la reunión.');
-  if (attendees.some((id) => !people.some((person) => person.userId === id))) {
-    return reject('Uno de los presentes no es de la iglesia.');
-  }
+  const present = attendees.flatMap((id) => people.filter((person) => person.userId === id));
+  if (present.length !== attendees.length) return reject('Uno de los presentes no es de la iglesia.');
 
   const taken = pendingEntries(entries);
   const date = reconciliation.opening ? balancesDate(taken) : null;
@@ -176,6 +180,8 @@ export function planClose(
     ok: true,
     entryIds: taken.map((entry) => entry.id),
     attendeeIds: attendees,
+    // A copy of the name, so the minutes do not change if someone changes theirs later.
+    attendees: present.map(({ userId, name }) => ({ userId, name })),
     fortnight: date ? fortnightOf(date) : reconciliation.fortnight,
     balancesDate: date,
   };

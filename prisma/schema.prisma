@@ -264,6 +264,9 @@ model ReconciliationAttendee {
   churchId         String         @map("church_id") @db.Uuid
   reconciliationId String         @map("reconciliation_id") @db.Uuid
   userId           String         @map("user_id")
+  /// The name they had when the reconciliation closed: the minutes keep it,
+  /// though they change theirs later (spec #79, story 20).
+  name             String
   reconciliation   Reconciliation @relation(fields: [churchId, reconciliationId], references: [churchId, id], onDelete: Restrict, onUpdate: Restrict)
   membership       Membership     @relation(fields: [churchId, userId], references: [churchId, userId], onDelete: Restrict, onUpdate: Restrict)
 
