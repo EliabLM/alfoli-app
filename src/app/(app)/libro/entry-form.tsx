@@ -1,7 +1,7 @@
 'use client';
 
 import Link from 'next/link';
-import { useActionState, useEffect, useId, useMemo, useRef, useState, type FormEvent, type KeyboardEvent, type ReactNode } from 'react';
+import { useActionState, useEffect, useId, useMemo, useRef, useState, type FormEvent, type KeyboardEvent, type ReactNode, type Ref } from 'react';
 import { X, Search } from 'lucide-react';
 import type { Fund } from '@/domain/funds';
 import { conceptForFund, formProblems, incomeKind, type ExpenseInput, type FormField } from '@/domain/ledger';
@@ -42,6 +42,7 @@ export function AmountField({
   error,
   label = 'Monto',
   allowZero = false,
+  inputRef,
 }: {
   value: string;
   onChange: (value: string) => void;
@@ -49,6 +50,8 @@ export function AmountField({
   label?: string;
   /** For the real money of a channel, which can be nothing. */
   allowZero?: boolean;
+  /** For a form that moves the cursor to the amount, once the member of a tithe is chosen. */
+  inputRef?: Ref<HTMLInputElement>;
 }) {
   const id = useId();
   return (
@@ -66,6 +69,7 @@ export function AmountField({
           $
         </span>
         <input
+          ref={inputRef}
           id={`${id}-amount`}
           name="amount"
           inputMode="numeric"
@@ -276,7 +280,8 @@ export function EntryForm({
   /** In the sheet the fields scroll and the footer stays at the bottom. */
   layout: 'sheet' | 'page';
   footer: (pending: boolean) => ReactNode;
-  onDone: (state: FormState) => void;
+  /** `another` when the form stays on the screen, ready for the next tithe. */
+  onDone: (state: FormState, another: boolean) => void;
 }) {
   const id = useId();
   const [incomeState, incomeAction, incomePending] = useActionState(actions.INCOME, INITIAL_FORM_STATE);
@@ -297,6 +302,7 @@ export function EntryForm({
   const [relatedParty, setRelatedParty] = useState(initial.relatedParty);
   // What is missing is marked only after the first Save, never before.
   const [tried, setTried] = useState(false);
+  const amountInput = useRef<HTMLInputElement>(null);
 
   const allFunds = useMemo(() => funds.map(asFund), [funds]);
   const fund = allFunds.find((candidate) => candidate.id === fundId) ?? null;
@@ -309,6 +315,12 @@ export function EntryForm({
   const invalid = (field: FormField) =>
     problems[field] ? { 'aria-invalid': true as const, 'aria-describedby': errorId(field) } : {};
 
+
+  function pickMember(next: Member | null) {
+    setMember(next);
+    // At once, inside the touch or the key, so a phone opens its numeric keyboard.
+    if (next) amountInput.current?.focus();
+  }
 
   function pickFund(next: string) {
     const nextFund = allFunds.find((candidate) => candidate.id === next);
@@ -332,7 +344,17 @@ export function EntryForm({
   }
 
   useEffect(() => {
-    if (state.done) onDone(state);
+    if (!state.done) return;
+    // In the panel a tithe is followed by the next one (spec 113, story 5): the
+    // fund, the channel and the date stay, and the empty search gets the cursor.
+    const another = layout === 'sheet' && kind === 'TITHE' && fund !== null;
+    if (another) {
+      setMember(null);
+      setAmount('');
+      setConcept(conceptForFund('', null, fund));
+      setTried(false);
+    }
+    onDone(state, another);
     // `onDone` is a fresh function each render; only a new `done` counts.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [state.done]);
@@ -372,7 +394,7 @@ export function EntryForm({
           </Segmented>
         )}
 
-        <AmountField value={amount} onChange={setAmount} error={problems.amount} />
+        <AmountField value={amount} onChange={setAmount} error={problems.amount} inputRef={amountInput} />
 
         <fieldset aria-describedby={problems.fund ? errorId('fund') : undefined}>
           <legend className="mb-2 text-sm font-medium">Fondo</legend>
@@ -396,7 +418,7 @@ export function EntryForm({
           </span>
         </fieldset>
 
-        {kind === 'TITHE' && <MemberPicker members={members} member={member} onPick={setMember} error={problems.member} />}
+        {kind === 'TITHE' && <MemberPicker members={members} member={member} onPick={pickMember} error={problems.member} />}
 
         {!isIncome && (
           <div className="grid gap-[18px] sm:grid-cols-2 sm:gap-3">

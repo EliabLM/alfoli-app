@@ -5,13 +5,13 @@ import { ArrowDown, ArrowUp, Plus } from 'lucide-react';
 import type { Member } from '@/domain/members';
 import { Button } from '@/components/ui/button';
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from '@/components/ui/sheet';
-import { Toast } from '@/components/ui/toast';
+import { SavedToast, Toast } from '@/components/ui/toast';
 import type { FormState } from '../form-state';
 import { recordExpenseAction, recordIncomeAction } from './actions';
 import { EntryForm, type EntryKind, type FundOption } from './entry-form';
 
 type Option = { id: string; name: string };
-type Notice = { kind: EntryKind; warnings: string[] };
+type Notice = { id: number; kind: EntryKind; warnings: string[] };
 
 const ACTIONS = { INCOME: recordIncomeAction, EXPENSE: recordExpenseAction };
 const TITLE: Record<EntryKind, string> = { INCOME: 'Registrar ingreso', EXPENSE: 'Registrar gasto' };
@@ -29,7 +29,8 @@ function useStart(): Start {
  * "Registrar movimiento" of the Design. On a desktop, a button for each kind
  * opens the side panel; on a phone, the Registrar button opens the whole
  * screen with the Ingreso | Gasto tabs. After saving it closes and says so,
- * with the warnings of the funds when there are any: they never block.
+ * with the warnings of the funds when there are any: they never block. After a
+ * tithe it stays open for the next one and says so inside.
  *
  * The provider wraps the whole page and holds the panel, so it stays open and
  * mounted while the page refreshes after saving, even when the button that
@@ -62,19 +63,44 @@ export function RecordEntryProvider({
     setNotice(null);
     setOpen(true);
   }, []);
-  const done = (state: FormState) => {
-    setOpen(false);
+  const done = (state: FormState, another: boolean) => {
+    if (!another) setOpen(false);
     onSaved(state.savedId);
-    setNotice({ kind: type, warnings: state.warnings ?? [] });
+    setNotice({ id: state.done, kind: type, warnings: state.warnings ?? [] });
   };
   const saved = notice?.kind === 'EXPENSE' ? 'Gasto guardado' : 'Ingreso guardado';
+  const close = () => setNotice(null);
+  // Inside the panel while it is open: outside it, the modal panel takes the clicks and the screen reader.
+  const toast =
+    notice &&
+    (notice.warnings.length > 0 ? (
+      <Toast variant="warning" onClose={close}>
+        <p className="font-semibold">{saved}, con avisos.</p>
+        <ul className="mt-1 list-disc space-y-1 pl-5">
+          {notice.warnings.map((warning) => (
+            <li key={warning}>{warning}</li>
+          ))}
+        </ul>
+      </Toast>
+    ) : open ? (
+      <SavedToast key={notice.id} onDone={close}>
+        {saved}.
+      </SavedToast>
+    ) : (
+      <Toast onClose={close}>{saved}.</Toast>
+    ));
 
   return (
     <RecordContext.Provider value={start}>
       {children}
 
       <Sheet open={open} onOpenChange={setOpen}>
-        <SheetContent>
+        <SheetContent
+          onEscapeKeyDown={(event) => {
+            // Escape on an open list of members closes the list, not the panel.
+            if (event.target instanceof Element && event.target.matches('[role="combobox"][aria-expanded="true"]')) event.preventDefault();
+          }}
+        >
           <SheetHeader>
             <SheetTitle>
               <span className="md:hidden">Registrar movimiento</span>
@@ -105,22 +131,11 @@ export function RecordEntryProvider({
               </div>
             )}
           />
+          {open && toast}
         </SheetContent>
       </Sheet>
 
-      {notice &&
-        (notice.warnings.length > 0 ? (
-          <Toast variant="warning" onClose={() => setNotice(null)}>
-            <p className="font-semibold">{saved}, con avisos.</p>
-            <ul className="mt-1 list-disc space-y-1 pl-5">
-              {notice.warnings.map((warning) => (
-                <li key={warning}>{warning}</li>
-              ))}
-            </ul>
-          </Toast>
-        ) : (
-          <Toast onClose={() => setNotice(null)}>{saved}.</Toast>
-        ))}
+      {!open && toast}
     </RecordContext.Provider>
   );
 }

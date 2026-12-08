@@ -9,6 +9,7 @@ import { formatPesos } from '@/domain/money';
 import { dayLabel } from '@/domain/time';
 import { Alert } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
+import { SavedToast } from '@/components/ui/toast';
 import { INITIAL_FORM_STATE } from '../form-state';
 import { AmountField, MemberPicker } from '../libro/entry-form';
 import { RecordExpenseButton } from '../libro/record-entry';
@@ -69,30 +70,48 @@ function Lines({ lines, editLabel }: { lines: CountLine[]; editLabel?: (line: Co
   );
 }
 
+/** A key of the keyboard, in the help of the Design. */
+function Key({ children }: { children: ReactNode }) {
+  return <kbd className="rounded border border-border bg-muted px-1.5 py-px font-sans text-xs font-semibold">{children}</kbd>;
+}
+
 /** One envelope after another: saving leaves the form empty, ready for the next one. */
 function EnvelopeForm({ reconciliationId, members, onSaved }: { reconciliationId: string; members: Member[]; onSaved: () => void }) {
   const [state, action, pending] = useActionState(recordEnvelopeAction, INITIAL_FORM_STATE);
   const [member, setMember] = useState<Member | null>(null);
   const [amount, setAmount] = useState('');
-  const form = useRef<HTMLFormElement>(null);
+  const [saved, setSaved] = useState(false);
+  const amountInput = useRef<HTMLInputElement>(null);
+
+  function pickMember(next: Member | null) {
+    setMember(next);
+    // At once, inside the touch or the key, so a phone opens its numeric keyboard.
+    if (next) amountInput.current?.focus();
+  }
 
   useEffect(() => {
     if (!state.done) return;
+    // Without a member the search comes back, and takes the cursor.
     setMember(null);
     setAmount('');
+    setSaved(true);
     onSaved();
-    // The search of the next envelope, once it is back on the screen.
-    requestAnimationFrame(() => form.current?.querySelector<HTMLInputElement>('input[type="search"]')?.focus());
     // `onSaved` is a fresh function each render; only a new `done` counts.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [state.done]);
 
   return (
-    <form ref={form} action={action} noValidate aria-label="Sobre de diezmo" className="space-y-3">
+    <form action={action} noValidate aria-label="Sobre de diezmo" className="space-y-3">
       <input type="hidden" name="reconciliationId" value={reconciliationId} />
-      {/* The key empties the search after each envelope. */}
-      <MemberPicker key={state.done} members={members} member={member} onPick={setMember} />
-      <AmountField value={amount} onChange={setAmount} />
+      <MemberPicker members={members} member={member} onPick={pickMember} />
+      <AmountField value={amount} onChange={setAmount} inputRef={amountInput} />
+      <p className="hidden flex-wrap items-center gap-x-2.5 gap-y-1.5 text-[13px] text-muted-foreground md:flex">
+        <span className="flex gap-1">
+          <Key>↑</Key>
+          <Key>↓</Key>
+        </span>
+        elegir <Key>Enter</Key> pasar al monto <Key>Enter</Key> en el monto guarda y vuelve al buscador
+      </p>
       {state.error && (
         <Alert variant="destructive" role="alert">
           {state.error}
@@ -101,6 +120,11 @@ function EnvelopeForm({ reconciliationId, members, onSaved }: { reconciliationId
       <Button size="lg" type="submit" disabled={pending} className="w-full sm:w-auto">
         {pending ? 'Guardando…' : 'Guardar sobre'}
       </Button>
+      {saved && state.done > 0 && (
+        <SavedToast key={state.done} onDone={() => setSaved(false)}>
+          Sobre guardado.
+        </SavedToast>
+      )}
     </form>
   );
 }
