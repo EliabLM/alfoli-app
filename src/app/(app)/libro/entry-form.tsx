@@ -197,6 +197,8 @@ export function MemberPicker({
               aria-describedby={error ? `${id}-member-error` : undefined}
               onChange={(event) => type(event.target.value)}
               onKeyDown={onKeyDown}
+              // Under something fixed it counts as visible and the browser leaves it there: its scroll margin brings it out.
+              onFocus={(event) => event.currentTarget.scrollIntoView?.({ block: 'nearest' })}
               className="block h-full w-full min-w-0 bg-transparent text-base outline-none placeholder:text-muted-foreground"
             />
           </div>
