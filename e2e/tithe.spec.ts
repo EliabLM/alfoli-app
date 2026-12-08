@@ -94,3 +94,21 @@ test('the member field of a tithe does not offer a deactivated member and says w
   await expect(form.getByRole('link', { name: 'Miembros' })).toHaveAttribute('href', '/miembros');
   await expect(form.getByRole('button', { name: member })).toHaveCount(0);
 });
+
+// --muted-foreground of each theme, whose AA contrast guards theme-tokens.test.ts.
+for (const [colorScheme, muted] of [
+  ['light', 'rgb(96, 91, 82)'],
+  ['dark', 'rgb(168, 162, 150)'],
+] as const) {
+  test(`the help of the member search is readable (${colorScheme})`, async ({ page }) => {
+    await page.emulateMedia({ colorScheme });
+    await signIn(page);
+    await page.goto('/libro');
+    const form = await openRecord(page, 'Ingreso');
+    await pickFund(form, 'Diezmos');
+
+    const search = form.getByPlaceholder('Escriba el nombre o el apellido');
+    await expect(search).toBeVisible();
+    expect(await search.evaluate((input) => getComputedStyle(input, '::placeholder').color)).toBe(muted);
+  });
+}

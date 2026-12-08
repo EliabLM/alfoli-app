@@ -135,7 +135,7 @@ export function MemberPicker({
               aria-invalid={error ? true : undefined}
               aria-describedby={error ? `${id}-member-error` : undefined}
               onChange={(event) => setQuery(event.target.value)}
-              className="block h-full w-full min-w-0 bg-transparent text-base outline-none"
+              className="block h-full w-full min-w-0 bg-transparent text-base outline-none placeholder:text-muted-foreground"
             />
           </div>
           {shown.map((candidate) => (
