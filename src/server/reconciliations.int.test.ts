@@ -249,14 +249,14 @@ describe('what is closed, straight in the database', () => {
 
   it('an attendee only enters or moves into an open reconciliation', async () => {
     const { closedId, openId } = await closedAndOpen();
-    await sql(`INSERT INTO reconciliation_attendees (church_id, reconciliation_id, user_id) VALUES ($1, $2, $3)`, [
+    await sql(`INSERT INTO reconciliation_attendees (church_id, reconciliation_id, user_id, name) VALUES ($1, $2, $3, 'Pastor')`, [
       a.churchId,
       openId,
       a.pastorId,
     ]);
 
     await expect(
-      sql(`INSERT INTO reconciliation_attendees (church_id, reconciliation_id, user_id) VALUES ($1, $2, $3)`, [
+      sql(`INSERT INTO reconciliation_attendees (church_id, reconciliation_id, user_id, name) VALUES ($1, $2, $3, 'Pastor')`, [
         a.churchId,
         closedId,
         a.pastorId,

@@ -156,7 +156,7 @@ const SUMMARY_FIELDS = {
   ...RECONCILIATION_FIELDS,
   ...REAL_MONEY_FIELDS,
   titheTransfer: true,
-  attendees: { select: { userId: true } },
+  attendees: { select: { userId: true, name: true, membership: { select: { role: true } } } },
   _count: { select: { entries: true } },
 } as const;
 
@@ -165,11 +165,11 @@ const loadSummaries = (tx: Tx) =>
 
 type SummaryRow = Awaited<ReturnType<typeof loadSummaries>>[number];
 
-function toClosed(row: SummaryRow, closedRows: SummaryRow[], people: ChurchPerson[], entries: Entry[]): ClosedReconciliation {
-  const attendeeIds = new Set(row.attendees.map((attendee) => attendee.userId));
+/** The minutes show the name each attendee had at the meeting, not the one they have now (spec #79, story 20). */
+function toClosed(row: SummaryRow, closedRows: SummaryRow[], entries: Entry[]): ClosedReconciliation {
   return {
     ...toReconciliation(row),
-    attendees: people.filter((person) => attendeeIds.has(person.userId)),
+    attendees: row.attendees.map(({ userId, name, membership }) => ({ userId, name, role: membership.role })).sort(byName),
     entryCount: row._count.entries,
     differences: channelDifferences(entriesAtClosing(entries, closedRows, row.id), notedMoney(row)),
     titheTransfer: toCents(row.titheTransfer),
@@ -192,7 +192,7 @@ export function getReconciliations(db: Db, userId: string, now: Date = new Date(
         }
       : null;
     const closedRows = rows.filter((row) => row.status === 'CLOSED');
-    const closed = closedRows.map((row) => toClosed(row, closedRows, people, entries));
+    const closed = closedRows.map((row) => toClosed(row, closedRows, entries));
     const skipped = skippedFortnights(rows.map(toReconciliation), open?.meetingDate ?? localDate(now));
     return { open, closed, people, skipped, canLoadOpening: rows.length === 0 };
   });
@@ -218,7 +218,7 @@ export function getMinutes(db: Db, userId: string, reconciliationId: string): Pr
     if (!row) return null;
 
     const entries = await loadEntries(tx);
-    const summary = toClosed(row, closedRows, await loadPeople(tx), entries);
+    const summary = toClosed(row, closedRows, entries);
     const funds = (await loadFunds(tx)).sort((a, b) => a.name.localeCompare(b.name, 'es'));
     const taken = entries.filter((entry) => entry.reconciliationId === row.id);
     const book = ledger(funds, taken, { ...(await loadEntryCatalogs(tx)), members: await loadMembers(tx) });
@@ -309,7 +309,7 @@ export function closeReconciliation(
     const noted = row
       ? await tx.reconciliation.findUniqueOrThrow({ where: { id: row.id }, select: { ...REAL_MONEY_FIELDS, titheTransfer: true } })
       : null;
-    const { entryIds, attendeeIds, fortnight, balancesDate } = orThrow(
+    const { entryIds, attendeeIds, attendees, fortnight, balancesDate } = orThrow(
       planClose(row, entries, people, input.attendeeIds, noted ? notedMoney(noted) : undefined),
     );
     const reconciliationId = row!.id;
@@ -319,7 +319,7 @@ export function closeReconciliation(
     if (transfer.entry) entryIds.push((await saveEntry(context, userId, transfer.entry)).id);
 
     await tx.reconciliationAttendee.createMany({
-      data: attendeeIds.map((attendee) => ({ churchId, reconciliationId, userId: attendee })),
+      data: attendees.map(({ userId: attendee, name }) => ({ churchId, reconciliationId, userId: attendee, name })),
     });
     await tx.entry.updateMany({ where: { id: { in: entryIds }, reconciliationId: null }, data: { reconciliationId } });
     // Only an open one is closed: if another request closed it first, nothing changes here.

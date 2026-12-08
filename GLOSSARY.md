@@ -105,7 +105,7 @@ Una quincena que quedó sin conciliación: las que hay entre la última concilia
 _Avoid_: quincena vencida, atraso
 
 **Acta**:
-Lo que queda de una conciliación cerrada y leen el tesorero y los pastores: quincena, fecha de la reunión, presentes, totales por fondo y medio, diferencias con sus notas, traslado del diezmo de diezmos y movimientos. No se guarda aparte: se arma con los movimientos que tomó.
+Lo que queda de una conciliación cerrada y leen el tesorero y los pastores: quincena, fecha de la reunión, presentes, totales por fondo y medio, diferencias con sus notas, traslado del diezmo de diezmos y movimientos. No se guarda aparte: se arma con los movimientos que tomó. De cada presente guarda el nombre que tenía al cerrarse la conciliación, para que el acta no cambie si luego lo cambia.
 _Avoid_: informe, reporte
 
 **Movimiento de fecha anterior**:
