@@ -121,3 +121,62 @@ describe('the anonymous tithe in the form (spec 113, stories 27 and 28)', () => 
     expect(document.activeElement).toBe(screen.getByRole('combobox', { name: 'Miembro que diezma' }));
   });
 });
+
+describe('the fund and the channel of an entry (#147)', () => {
+  const FUNDS = [
+    { id: 'f1', name: 'Protemplo', kind: 'REGULAR' as const },
+    { id: 'f2', name: 'Eventos', kind: 'REGULAR' as const },
+  ];
+  const REFUSAL = 'El concepto debe tener como máximo 200 caracteres.';
+  const radio = (name: string) => screen.getByRole<HTMLInputElement>('radio', { name });
+  const checked = () => screen.getAllByRole<HTMLInputElement>('radio').filter((input) => input.checked).map((input) => input.value);
+
+  function Form({ initial = NOTHING }: { initial?: typeof NOTHING }) {
+    const [type, setType] = useState<EntryKind>('INCOME');
+    const refuse = async () => ({ error: REFUSAL, done: 0 });
+    return (
+      <EntryForm
+        type={type}
+        onTypeChange={setType}
+        initial={initial}
+        funds={FUNDS}
+        ministries={[]}
+        lineItems={[]}
+        members={[]}
+        actions={{ INCOME: refuse, EXPENSE: refuse }}
+        label="Registrar"
+        layout="sheet"
+        footer={() => <button type="submit">Guardar</button>}
+        onDone={vi.fn()}
+      />
+    );
+  }
+
+  async function refusedWith(fund: string, channel: string) {
+    fireEvent.click(radio(fund));
+    fireEvent.click(radio(channel));
+    fireEvent.change(screen.getByLabelText('Monto'), { target: { value: '1000' } });
+    fireEvent.change(screen.getByLabelText('Concepto'), { target: { value: 'Ingreso inventado' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Guardar' }));
+    await screen.findByText(REFUSAL);
+  }
+
+  it('stay as chosen after a refused new entry', async () => {
+    render(<Form />);
+    await refusedWith('Protemplo', 'Transferencia');
+    expect(checked()).toEqual(['f1', 'TRANSFER']);
+  });
+
+  it('stay as chosen after a refused correction, not as the entry had them', async () => {
+    render(<Form initial={{ ...NOTHING, fundId: 'f1', channel: 'CASH' }} />);
+    await refusedWith('Eventos', 'Transferencia');
+    expect(checked()).toEqual(['f2', 'TRANSFER']);
+  });
+
+  it('leave no fund checked after going to the other kind', () => {
+    render(<Form />);
+    fireEvent.click(radio('Protemplo'));
+    fireEvent.click(screen.getByRole('tab', { name: 'Gasto' }));
+    expect(checked()).toEqual(['CASH']);
+  });
+});

@@ -112,7 +112,7 @@ function TransferForm({
   return (
     <form action={action} onSubmit={check} noValidate aria-label="Transferencia" className="space-y-3">
       <input type="hidden" name="reconciliationId" value={reconciliationId} />
-      {/* Apart from the radios: React resets the form after each action, and the kind must stay. */}
+      {/* The radios have a name of their own: this one carries the kind. */}
       <input type="hidden" name="kind" value={kind} />
       <Segmented role="radiogroup" aria-label="Tipo de transferencia">
         {KINDS.map((option) => (
@@ -120,7 +120,8 @@ function TransferForm({
             <input
               type="radio"
               name={`${id}-kind`}
-              checked={kind === option.value}
+              // The form reset after each action goes back to the default, which follows the kind.
+              defaultChecked={kind === option.value}
               onChange={() => pickKind(option.value)}
               className="sr-only"
             />
