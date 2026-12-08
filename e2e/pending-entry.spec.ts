@@ -25,6 +25,14 @@ test('editar y borrar un pendiente: the treasurer corrects an income and then de
   await expect(page.getByRole('listitem').filter({ hasText: fund })).toBeVisible();
 
   await page.goto('/libro');
+  // An income that stays: an empty book shows no balances, and this test may run
+  // on a database where no other test has left an entry (CI shards).
+  const kept = await openRecord(page, 'Ingreso');
+  await kept.getByLabel('Monto').pressSequentially('10000');
+  await pickFund(kept, fund);
+  await kept.getByLabel('Concepto').fill(`Rifa ${tag}`);
+  await save(kept, 'Ingreso');
+
   const form = await openRecord(page, 'Ingreso');
   await form.getByLabel('Monto').pressSequentially('120000');
   await pickFund(form, fund);
@@ -33,7 +41,7 @@ test('editar y borrar un pendiente: the treasurer corrects an income and then de
   const row = entryLine(page, concept);
   await expect(row).toContainText('$120.000');
   await expect(row).toContainText('Pendiente');
-  await expect((await fundBalances(page)).getByRole('listitem').filter({ hasText: fund })).toContainText('$120.000');
+  await expect((await fundBalances(page)).getByRole('listitem').filter({ hasText: fund })).toContainText('$130.000');
 
   // Edit: the form starts with what is saved.
   await row.getByRole('link', { name: 'Editar' }).click();
@@ -56,7 +64,7 @@ test('editar y borrar un pendiente: the treasurer corrects an income and then de
   const corrected = entryLine(page, `${concept} corregida`);
   await expect(corrected).toContainText('$95.000');
   await expect(corrected).toContainText('Transferencia');
-  await expect((await fundBalances(page)).getByRole('listitem').filter({ hasText: fund })).toContainText('$95.000');
+  await expect((await fundBalances(page)).getByRole('listitem').filter({ hasText: fund })).toContainText('$105.000');
 
   // Delete: asks first, and cancelling keeps it.
   await corrected.getByRole('link', { name: 'Editar' }).click();
@@ -69,7 +77,7 @@ test('editar y borrar un pendiente: the treasurer corrects an income and then de
 
   await expect(page.getByRole('heading', { name: 'Libro', exact: true })).toBeVisible();
   await expect(entryLine(page, concept)).toHaveCount(0);
-  await expect((await fundBalances(page)).getByRole('listitem').filter({ hasText: fund })).toContainText('$0');
+  await expect((await fundBalances(page)).getByRole('listitem').filter({ hasText: fund })).toContainText('$10.000');
 
   // Fits the screen: no sideways scroll on a phone or a laptop.
   const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);

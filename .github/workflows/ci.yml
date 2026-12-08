@@ -1,7 +1,8 @@
-# Pruebas en cada PR y en cada push a main: lint y tipos, build, unitarias,
-# integración (PostgreSQL 17 real, con el rol de la app y RLS forzado) y E2E
-# con Playwright. El nombre del job es estable: con él se protege `main`.
-# Credenciales sintéticas solo para CI; nada real.
+# Pruebas en cada PR y en cada push a main, en paralelo: lint y tipos, unitarias
+# e integración (PostgreSQL 17 real, con el rol de la app y RLS forzado) en un
+# trabajo, y build y E2E con Playwright repartidos en 3, cada uno con su base.
+# El último trabajo resume los demás y su nombre es estable: con él se protege
+# `main`. Credenciales sintéticas solo para CI; nada real.
 
 name: CI
 
@@ -17,12 +18,22 @@ concurrency:
 permissions:
   contents: read
 
+env:
+  CI: 'true'
+  DATABASE_URL: postgresql://alfoli_owner:ci_only_owner@127.0.0.1:5432/alfoli_test
+  DATABASE_URL_APP: postgresql://alfoli_app:ci_only_app@127.0.0.1:5432/alfoli_test
+  BETTER_AUTH_SECRET: synthetic-ci-auth-secret-not-for-any-real-deployment
+  BETTER_AUTH_URL: http://127.0.0.1:3000
+  E2E_BASE_URL: http://127.0.0.1:3000
+  TZ: America/Bogota
+  NEXT_TELEMETRY_DISABLED: '1'
+
 jobs:
-  pruebas:
-    name: Alfolí lint, build, unitarias, integración y E2E (PostgreSQL 17)
+  verificacion:
+    name: Lint, unitarias e integración (PostgreSQL 17)
     runs-on: ubuntu-latest
-    timeout-minutes: 30
-    services:
+    timeout-minutes: 15
+    services: &services
       postgres:
         image: postgres:17
         env:
@@ -32,29 +43,25 @@ jobs:
         options: >-
           --health-cmd "pg_isready -U postgres"
           --health-interval 5s --health-timeout 5s --health-retries 12
-    env:
-      CI: 'true'
-      DATABASE_URL: postgresql://alfoli_owner:ci_only_owner@127.0.0.1:5432/alfoli_test
-      DATABASE_URL_APP: postgresql://alfoli_app:ci_only_app@127.0.0.1:5432/alfoli_test
-      BETTER_AUTH_SECRET: synthetic-ci-auth-secret-not-for-any-real-deployment
-      BETTER_AUTH_URL: http://127.0.0.1:3000
-      E2E_BASE_URL: http://127.0.0.1:3000
-      TZ: America/Bogota
-      NEXT_TELEMETRY_DISABLED: '1'
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - &checkout
+        uses: actions/checkout@v4
+      - &node
+        uses: actions/setup-node@v4
         with:
           node-version-file: '.nvmrc'
-      - name: Corepack pnpm
+      - &pnpm
+        name: Corepack pnpm
         run: |
           corepack enable
           corepack prepare pnpm@10.7.1 --activate
-      - name: Instalar dependencias
+      - &dependencias
+        name: Instalar dependencias
         run: pnpm install --frozen-lockfile
       - name: Lint y tipos
         run: pnpm lint
-      - name: Crear base de datos y roles (dueño y rol de la app)
+      - &base
+        name: Crear base de datos y roles (dueño y rol de la app)
         run: |
           psql "postgresql://postgres:ci_only_superuser@127.0.0.1:5432/postgres" -X -q -v ON_ERROR_STOP=1 \
             -v database=alfoli_test -v owner=alfoli_owner -v owner_password=ci_only_owner \
@@ -66,18 +73,56 @@ jobs:
         run: pnpm test
       - name: Pruebas de integración
         run: pnpm test:integration
+
+  e2e:
+    name: E2E ${{ matrix.shard }}/3 (PostgreSQL 17)
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      # Un shard que falla no cancela los otros: así se ven todos los fallos.
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3]
+    services: *services
+    steps:
+      - *checkout
+      - *node
+      - *pnpm
+      - *dependencias
+      - *base
+      - name: Aplicar migraciones
+        run: pnpm db:migrate
       - name: Build
         run: pnpm build
       - name: Instalar Chromium
         run: pnpm exec playwright install --with-deps chromium
       - name: E2E con Playwright
-        run: pnpm test:e2e --project=laptop --project=celular
+        run: pnpm test:e2e --project=laptop --project=celular --shard=${{ matrix.shard }}/3
       - name: Subir reporte de Playwright
         if: ${{ failure() }}
         uses: actions/upload-artifact@v4
         with:
-          name: playwright-report
+          name: playwright-report-${{ matrix.shard }}
           path: |
             playwright-report/
             test-results/
           retention-days: 7
+
+  # El check obligatorio de `main`. Corre siempre, porque un check saltado
+  # contaría como aprobado, y solo pasa si todos los trabajos anteriores pasaron.
+  # Un trabajo nuevo debe quedar en `needs` y en la comprobación.
+  pruebas:
+    name: Alfolí lint, build, unitarias, integración y E2E (PostgreSQL 17)
+    needs: [verificacion, e2e]
+    if: ${{ always() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Comprobar que todos los trabajos pasaron
+        env:
+          VERIFICACION: ${{ needs.verificacion.result }}
+          E2E: ${{ needs.e2e.result }}
+        run: |
+          echo "verificacion: $VERIFICACION"
+          echo "e2e: $E2E"
+          test "$VERIFICACION" = success && test "$E2E" = success
