@@ -227,3 +227,29 @@ test('a name over 80 characters is refused whole, typed or pasted, never cut (#1
   await expect(rowOf(page, `Largo${tag}`)).toHaveCount(1);
   await expect(rowOf(page, `Largo${tag}`)).not.toContainText('aaa');
 });
+
+test('after a refused save the chosen type stays checked, creating and editing (#141)', async ({ page }, testInfo) => {
+  const tag = testInfo.project.name.replace(/\W+/g, '');
+  const name = `Tipo${tag} Prueba`;
+  const long = `${name} ${'a'.repeat(80 - name.length)}`; // 81 characters, refused by the server
+  await signIn(page);
+  await page.goto('/miembros');
+  await addMember(page, name, 'Persona');
+
+  for (const { open, title, save } of [
+    { open: () => page.getByRole('button', { name: 'Agregar miembro' }).first().click(), title: 'Agregar miembro', save: 'Agregar miembro' },
+    { open: () => rowOf(page, name).getByRole('button', { name: 'Editar' }).click(), title: 'Editar miembro', save: 'Guardar cambios' },
+  ]) {
+    await open();
+    const dialog = page.getByRole('dialog', { name: title });
+    await dialog.getByLabel('Nombre como va en el libro').fill(long);
+    await dialog.getByRole('radio', { name: 'Familia' }).check({ force: true });
+    await dialog.getByRole('button', { name: save }).click();
+    await expect(dialog.getByRole('alert')).toHaveText('El nombre puede tener hasta 80 caracteres.');
+    await expect(dialog.getByRole('button', { name: save })).toBeEnabled();
+    await expect(dialog.getByRole('radio', { name: 'Familia' })).toBeChecked();
+    await expect(dialog.getByRole('radio', { name: 'Persona' })).not.toBeChecked();
+    await page.screenshot({ path: testInfo.outputPath(`tipo-${title.split(' ')[0].toLowerCase()}.png`) });
+    await dialog.getByRole('button', { name: 'Cerrar sin guardar' }).click();
+  }
+});
