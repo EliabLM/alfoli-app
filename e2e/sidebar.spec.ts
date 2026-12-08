@@ -64,6 +64,41 @@ test.describe('laptop, menu hidden', () => {
   });
 });
 
+test.describe('laptop, foot of the menu', () => {
+  test.skip(({ isMobile }) => isMobile, 'the menu that hides is only for a laptop');
+  test.use({ colorScheme: 'light' });
+
+  test('visible: the user with name, role and email, then Tema and Cerrar sesión in sight', async ({ page }) => {
+    await signIn(page);
+    const foot = sideMenu(page).getByRole('group', { name: 'Usuario' });
+    await expect(foot.getByText(TEST_CHURCH.treasurer.name, { exact: true })).toBeVisible();
+    await expect(foot.getByText('Tesorero', { exact: true })).toBeVisible();
+    await expect(foot.getByText(TEST_CHURCH.treasurer.email, { exact: true })).toBeVisible();
+    await expect(foot.getByRole('radiogroup', { name: 'Tema' })).toBeVisible();
+
+    await foot.getByRole('button', { name: 'Cerrar sesión' }).click();
+    await expect(page).toHaveURL(/\/login$/);
+  });
+
+  test('hidden: the theme icon moves on Claro → Oscuro → Sistema, and the sign out icon closes the session', async ({ page }) => {
+    await signIn(page);
+    await sideMenu(page).getByRole('button', { name: 'Ocultar menú' }).click();
+    const foot = sideMenu(page).getByRole('group', { name: 'Usuario' });
+    const html = page.locator('html');
+
+    await foot.getByRole('button', { name: 'Tema: Sistema. Cambiar a Claro' }).click();
+    await expect(html).not.toHaveClass(/\bdark\b/);
+    await foot.getByRole('button', { name: 'Tema: Claro. Cambiar a Oscuro' }).click();
+    await expect(html).toHaveClass(/\bdark\b/);
+    await foot.getByRole('button', { name: 'Tema: Oscuro. Cambiar a Sistema' }).click();
+    await expect(html).not.toHaveClass(/\bdark\b/);
+    await expect(foot.getByRole('button', { name: 'Tema: Sistema. Cambiar a Claro' })).toBeVisible();
+
+    await foot.getByRole('button', { name: 'Cerrar sesión' }).click();
+    await expect(page).toHaveURL(/\/login$/);
+  });
+});
+
 test.describe('celular', () => {
   test.skip(({ isMobile }) => !isMobile, 'phone viewport only');
 
