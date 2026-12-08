@@ -6,6 +6,7 @@ import { MemberPicker } from './entry-form';
 
 // The form of the same module calls server actions, which a component test cannot load.
 vi.mock('./actions', () => ({}));
+vi.mock('../miembros/actions', () => ({}));
 
 afterEach(cleanup);
 

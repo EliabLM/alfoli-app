@@ -2,18 +2,22 @@
 
 import Link from 'next/link';
 import { useActionState, useEffect, useId, useMemo, useRef, useState, type FormEvent, type KeyboardEvent, type ReactNode, type Ref } from 'react';
-import { X, Search } from 'lucide-react';
+import { X, Search, UserPlus } from 'lucide-react';
 import type { Fund } from '@/domain/funds';
 import { conceptForFund, formProblems, incomeKind, type ExpenseInput, type FormField } from '@/domain/ledger';
 import { searchTitheMembers, type Member } from '@/domain/members';
 import { groupPesos } from '@/domain/money';
 import type { TitheTotals } from '@/domain/tithe-of-tithes';
+import { normalizeName } from '@/domain/user-name';
 import { Alert } from '@/components/ui/alert';
 import { Input } from '@/components/ui/input';
 import { Segmented, chipClassName, segmentedItemClassName } from '@/components/ui/segmented';
 import { Select } from '@/components/ui/select';
+import { SavedToast } from '@/components/ui/toast';
 import { cn } from '@/lib/utils';
 import { INITIAL_FORM_STATE, type FormState } from '../form-state';
+import { useMemberCatalog } from './member-catalog';
+import { NewMemberDialog } from './new-member-dialog';
 import { TitheTotalsCard } from './tithe-totals';
 
 // "Registrar movimiento" of the Alfolí Design (phone and desktop), also used to
@@ -93,7 +97,8 @@ export function AmountField({
  * is not offered, and the form says why. It works as a combobox (spec 113,
  * stories 2 to 5): the arrows walk the matches, Enter chooses the marked one,
  * Escape closes the list, and when the chosen member is taken away the empty
- * search gets the cursor back.
+ * search gets the cursor back. When nothing matches, the last option creates the
+ * member without leaving (stories 9 to 15) and leaves it chosen.
  */
 export function MemberPicker({
   members,
@@ -111,16 +116,26 @@ export function MemberPicker({
   const [open, setOpen] = useState(true);
   /** The option the arrows moved to; null while they have not. */
   const [moved, setMoved] = useState<number | null>(null);
-  const { found, deactivated } = useMemo(() => searchTitheMembers(members, query), [members, query]);
+  const [catalog, addToCatalog] = useMemberCatalog(members);
+  const { found, deactivated } = useMemo(() => searchTitheMembers(catalog, query), [catalog, query]);
   const shown = open ? found.slice(0, MAX_RESULTS) : [];
+  const newName = normalizeName(query);
+  const offersNew = open && newName !== '' && found.length === 0 && deactivated.length === 0;
+  const options = shown.length + (offersNew ? 1 : 0);
   // Once something is typed the first match is marked; before, nobody is, so Enter alone chooses nobody.
-  const active = Math.min(moved ?? (query.trim() ? 0 : -1), shown.length - 1);
+  const active = Math.min(moved ?? (query.trim() ? 0 : -1), options - 1);
+  /** What the dialog of a new member starts with; null while it is closed. */
+  const [creating, setCreating] = useState<string | null>(null);
+  const [created, setCreated] = useState(0);
   const optionId = (index: number) => `${id}-option-${index}`;
 
   const search = useRef<HTMLInputElement>(null);
   const chosen = useRef(member !== null);
   useEffect(() => {
-    if (chosen.current && !member) search.current?.focus();
+    if (chosen.current && !member) {
+      search.current?.focus();
+      setCreated(0);
+    }
     chosen.current = member !== null;
   }, [member]);
 
@@ -145,12 +160,13 @@ export function MemberPicker({
       setMoved(null);
     } else if (key === 'Enter') {
       if (shown[active]) pick(shown[active]);
+      else if (offersNew && active === shown.length) setCreating(query);
     } else if (!open) {
       setOpen(true);
-    } else if (shown.length > 0) {
+    } else if (options > 0) {
       const step = key === 'ArrowDown' ? 1 : -1;
       const from = active < 0 && step < 0 ? 0 : active;
-      setMoved((from + step + shown.length) % shown.length);
+      setMoved((from + step + options) % options);
     }
   }
 
@@ -187,7 +203,7 @@ export function MemberPicker({
               type="search"
               role="combobox"
               aria-autocomplete="list"
-              aria-expanded={shown.length > 0}
+              aria-expanded={options > 0}
               aria-controls={`${id}-matches`}
               aria-activedescendant={active >= 0 ? optionId(active) : undefined}
               autoComplete="off"
@@ -222,6 +238,23 @@ export function MemberPicker({
                 <span className="shrink-0 text-muted-foreground">· {candidate.type === 'FAMILY' ? 'familia' : 'persona'}</span>
               </button>
             ))}
+            {offersNew && (
+              <button
+                id={optionId(shown.length)}
+                type="button"
+                role="option"
+                aria-selected={active === shown.length}
+                tabIndex={-1}
+                onClick={() => setCreating(query)}
+                className={cn(
+                  'flex min-h-11 w-full items-center gap-2 border-t border-border px-3 py-2 text-left text-[15px] font-semibold',
+                  active === shown.length ? 'bg-accent shadow-[inset_3px_0_0_var(--primary)]' : 'hover:bg-muted',
+                )}
+              >
+                <UserPlus aria-hidden="true" className="size-[18px] shrink-0 text-primary" />
+                <span className="min-w-0 break-words">Crear «{newName}»</span>
+              </button>
+            )}
           </div>
           {open &&
             deactivated.map((candidate) => (
@@ -233,18 +266,27 @@ export function MemberPicker({
                 .
               </p>
             ))}
-          {open && query.trim() && found.length === 0 && deactivated.length === 0 && (
-            <p className="border-t border-border px-3 py-2.5 text-sm text-muted-foreground">
-              No hay un miembro con ese nombre. Créelo en{' '}
-              <Link href="/miembros" className="font-medium text-primary underline">
-                Miembros
-              </Link>
-              .
-            </p>
-          )}
         </div>
       )}
       <FieldError id={`${id}-member-error`} message={error} />
+      {creating !== null && (
+        <NewMemberDialog
+          typed={creating}
+          members={catalog}
+          onCreated={addToCatalog}
+          onChosen={(chosenMember, isNew) => {
+            pick(chosenMember);
+            if (isNew) setCreated((count) => count + 1);
+          }}
+          onClose={() => setCreating(null)}
+          returnFocus={search}
+        />
+      )}
+      {created > 0 && (
+        <SavedToast key={created} onDone={() => setCreated(0)}>
+          Miembro creado y elegido.
+        </SavedToast>
+      )}
     </div>
   );
 }
