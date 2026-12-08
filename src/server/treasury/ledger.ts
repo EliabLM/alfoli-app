@@ -1,4 +1,5 @@
 import { randomUUID } from 'node:crypto';
+import { titheTotals, type TitheTotals } from '@/domain/tithe-of-tithes';
 import {
   isCashOffering,
   ledger,
@@ -176,13 +177,28 @@ export async function saveEntry(context: WriteContext, userId: string, planned: 
 }
 
 /** The ledger of the user's church with its balances. Treasurer and pastors read it. */
-export function getLedger(db: Db, userId: string): Promise<Ledger & { overdrawn: string[] }> {
+export function getLedger(db: Db, userId: string): Promise<Ledger & { overdrawn: string[]; titheTotals: TitheTotals }> {
   return inChurchOf(db, userId, async ({ tx }) => {
     const funds = await loadFunds(tx);
     const entries = await loadEntries(tx);
     const book = ledger(funds, entries, { ...(await loadEntryCatalogs(tx)), members: await loadMembers(tx) });
-    // The restricted funds below zero: the page shows them in red.
-    return { ...book, overdrawn: restrictedOverdrawn(funds, entries) };
+    const lastClosed = await tx.reconciliation.findFirst({
+      where: { status: 'CLOSED' },
+      orderBy: [{ closedAt: 'desc' }, { openedAt: 'desc' }],
+      select: { fortnight: true, opening: true },
+    });
+    return {
+      ...book,
+      // The restricted funds below zero: the page shows them in red.
+      overdrawn: restrictedOverdrawn(funds, entries),
+      // «Nuevo ingreso» shows them with the tithes fund, and they follow each reload of the book.
+      titheTotals: titheTotals(
+        funds,
+        entries,
+        // A DATE column comes back as midnight UTC of that day.
+        lastClosed && { fortnight: lastClosed.fortnight.toISOString().slice(0, 10), opening: lastClosed.opening },
+      ),
+    };
   });
 }
 

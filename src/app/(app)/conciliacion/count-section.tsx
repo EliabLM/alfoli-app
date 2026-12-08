@@ -6,6 +6,7 @@ import { Pencil } from 'lucide-react';
 import type { CountLine, CountSheet } from '@/domain/count';
 import type { Member } from '@/domain/members';
 import { formatPesos } from '@/domain/money';
+import type { TitheTotals } from '@/domain/tithe-of-tithes';
 import { dayLabel } from '@/domain/time';
 import { Alert } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
@@ -13,6 +14,7 @@ import { SavedToast } from '@/components/ui/toast';
 import { INITIAL_FORM_STATE } from '../form-state';
 import { AmountField, MemberPicker } from '../libro/entry-form';
 import { RecordExpenseButton } from '../libro/record-entry';
+import { TitheTotalsCard } from '../libro/tithe-totals';
 import { recordEnvelopeAction, saveLooseCashAction } from './actions';
 
 // The count (Conteo) of the meeting: envelopes, loose cash, transfers and
@@ -161,12 +163,14 @@ function LooseCashForm({ reconciliationId, saved, onSaved }: { reconciliationId:
 export function CountSection({
   reconciliationId,
   count,
+  titheTotals,
   members,
   canWrite,
   onSaved,
 }: {
   reconciliationId: string;
   count: CountSheet;
+  titheTotals: TitheTotals;
   members: Member[];
   canWrite: boolean;
   onSaved: () => void;
@@ -174,14 +178,18 @@ export function CountSection({
   const { envelopes, looseCash, otherCashOfferings, transfers, expenses } = count;
   return (
     <div className="space-y-5">
-      <Block title="Sobres" hint="Los diezmos en efectivo, uno por uno con su miembro.">
-        {canWrite && <EnvelopeForm reconciliationId={reconciliationId} members={members} onSaved={onSaved} />}
-        <Lines
-          lines={envelopes.lines}
-          editLabel={canWrite ? (line) => `Corregir el sobre de ${line.memberName ?? line.concept}` : undefined}
-        />
-        <Total label={envelopes.lines.length === 1 ? '1 sobre' : `${envelopes.lines.length} sobres`} amount={envelopes.total} testId="envelopes-total" />
-      </Block>
+      {/* On a phone the totals stay at the top while going down the envelopes, and leave with them. */}
+      <div className="space-y-4 max-md:[&_[role=combobox]]:scroll-mt-48">
+        <TitheTotalsCard totals={titheTotals} className="sticky top-0 z-10 shadow-[var(--shadow)] md:static md:shadow-none" />
+        <Block title="Sobres" hint="Los diezmos en efectivo, uno por uno con su miembro.">
+          {canWrite && <EnvelopeForm reconciliationId={reconciliationId} members={members} onSaved={onSaved} />}
+          <Lines
+            lines={envelopes.lines}
+            editLabel={canWrite ? (line) => `Corregir el sobre de ${line.memberName ?? line.concept}` : undefined}
+          />
+          <Total label={envelopes.lines.length === 1 ? '1 sobre' : `${envelopes.lines.length} sobres`} amount={envelopes.total} testId="envelopes-total" />
+        </Block>
+      </div>
 
       <Block title="Efectivo suelto" hint="La ofrenda sin sobre, en un solo monto.">
         {canWrite && <LooseCashForm reconciliationId={reconciliationId} saved={Boolean(looseCash)} onSaved={onSaved} />}

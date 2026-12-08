@@ -3,6 +3,7 @@
 import { createContext, useCallback, useContext, useState, type ReactNode } from 'react';
 import { ArrowDown, ArrowUp, Plus } from 'lucide-react';
 import type { Member } from '@/domain/members';
+import type { TitheTotals } from '@/domain/tithe-of-tithes';
 import { Button } from '@/components/ui/button';
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from '@/components/ui/sheet';
 import { SavedToast, Toast } from '@/components/ui/toast';
@@ -43,6 +44,7 @@ export function RecordEntryProvider({
   members,
   today,
   incomeDate,
+  titheTotals,
   onSaved,
   children,
 }: {
@@ -53,6 +55,8 @@ export function RecordEntryProvider({
   today: string;
   /** The date a new income proposes; an expense proposes `today`. */
   incomeDate: string;
+  /** Shown while recording a tithe; they follow each save. */
+  titheTotals: TitheTotals;
   /** Called after an entry is saved, with its id, for the book to load again. */
   onSaved: (entryId?: string) => void;
   children: ReactNode;
@@ -116,6 +120,7 @@ export function RecordEntryProvider({
             onTypeChange={setType}
             initial={{ date: today, concept: '', amount: '', fundId: '', channel: 'CASH', memberId: '', ministryId: '', lineItemId: '', relatedParty: false }}
             incomeDate={incomeDate}
+            titheTotals={titheTotals}
             funds={funds}
             ministries={ministries}
             lineItems={lineItems}

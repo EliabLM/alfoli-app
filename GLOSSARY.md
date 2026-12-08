@@ -26,6 +26,10 @@ _Avoid_: cuenta, diario, libro mayor
 La plata que tenía cada fondo en cada medio cuando el libro empezó, según la última reunión en papel. Es un movimiento de su propio tipo: suma al saldo y no es un ingreso. Se carga en la primera conciliación de la iglesia, que se compara con la plata real y, al cerrarse, deja fijo el punto de partida; después un saldo inicial solo se anula.
 _Avoid_: saldo de apertura, ingreso inicial, migración
 
+**Saldo anterior**:
+El saldo del fondo de diezmos, efectivo y transferencia juntos, tal como quedó al cerrar la última conciliación; antes de la primera, su saldo inicial, o cero. Se muestra junto a los diezmos de la quincena mientras se registran.
+_Avoid_: saldo inicial, saldo acumulado
+
 **Fondo**:
 El destino o el origen de la plata. Hoy existen cuatro: diezmos, ofrendas, protemplo y gabinete infantil. Cada movimiento pertenece a un fondo y cada fondo tiene su saldo. Los fondos de diezmos y de ofrendas existen en toda iglesia, se reconocen por su tipo (se pueden renombrar) y no se desactivan ni se borran.
 _Avoid_: cuenta, categoría, rubro

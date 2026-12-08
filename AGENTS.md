@@ -41,6 +41,7 @@ Antes de trabajar, lee `GLOSSARY.md`, los ADR de `docs/adr/` y `docs/agents/` (i
 | Ingreso | `Income` |
 | Gasto | `Expense` |
 | Saldo inicial | `OpeningBalance` |
+| Saldo anterior (del fondo de diezmos) | `previous` (de `TitheTotals`) |
 | Fondo | `Fund` |
 | Fondo restringido | `restricted` (atributo de `Fund`) |
 | Ministerio | `Ministry` |

@@ -8,7 +8,7 @@
  */
 
 import type { Fund, Rejection } from './funds';
-import { bookAmount, incomeKind, planFundTransfer, type Channel, type Entry, type NewEntry } from './ledger';
+import { bookAmount, fundBalances, incomeKind, planFundTransfer, type Channel, type Entry, type NewEntry } from './ledger';
 import { parsePesos, type Cents } from './money';
 import { openRejection, pendingEntries, type Reconciliation } from './reconciliation';
 
@@ -33,6 +33,43 @@ function tithesAmong(funds: readonly Fund[], entries: readonly Entry[]): Entry[]
 const pendingTithes = (funds: readonly Fund[], entries: readonly Entry[]) => tithesAmong(funds, pendingEntries(entries));
 
 const sum = (entries: readonly Entry[]): Cents => entries.reduce((total, entry) => total + bookAmount(entry), 0n);
+
+export type TitheTotals = {
+  /** The pending tithes, what the next closing takes: `total` is the one the 10 % is proposed on. */
+  fortnight: { total: Cents; envelopes: Cents; transfers: Cents; /** Of tithes, pending: zero or negative. */ reversals: Cents };
+  previous: {
+    /** The tithes fund, cash and transfer together, as the last closing left it. */
+    balance: Cents;
+    /** The last closed reconciliation; null before the first one, when the balance is the opening one. */
+    closed: Pick<Reconciliation, 'fortnight' | 'opening'> | null;
+  };
+};
+
+/** What the treasurer sees while recording tithes (spec 113, stories 34 to 37). */
+export function titheTotals(
+  funds: readonly Fund[],
+  entries: readonly Entry[],
+  lastClosed: TitheTotals['previous']['closed'],
+): TitheTotals {
+  const pending = pendingTithes(funds, entries);
+  const incomes = (channel: Channel) => sum(pending.filter((entry) => entry.type === 'INCOME' && entry.channel === channel));
+  // Before the first closing only the opening balances count; after it, what the closings took.
+  const behind = entries.filter((entry) => (lastClosed ? entry.reconciliationId : entry.type === 'OPENING_BALANCE'));
+  const fund = funds.find((candidate) => candidate.kind === 'TITHES');
+  return {
+    fortnight: {
+      total: sum(pending),
+      envelopes: incomes('CASH'),
+      transfers: incomes('TRANSFER'),
+      reversals: sum(pending.filter((entry) => entry.type === 'REVERSAL')),
+    },
+    previous: {
+      balance: (fund && fundBalances(behind).get(fund.id)) ?? 0n,
+      // Only its name: the caller may pass the whole reconciliation.
+      closed: lastClosed && { fortnight: lastClosed.fortnight, opening: lastClosed.opening ?? false },
+    },
+  };
+}
 
 export type TitheTransfer = {
   /** The tithes of the reconciliation. */

@@ -64,7 +64,7 @@ export function ReconciliationView({
   useEffect(() => void load().then(setData), [load]);
   const reload = () => void load().then(setData);
   const [unsaved, setUnsaved] = useState(false);
-  const { open, closed, people, skipped, canLoadOpening, incomeDate } = data;
+  const { open, closed, people, skipped, canLoadOpening, incomeDate, titheTotals } = data;
   // In the opening one the balances have their own block: the list is only of what else it takes.
   const listed = open?.openingSheet ? open.pending.filter((entry) => entry.type !== 'OPENING_BALANCE') : (open?.pending ?? []);
   // Only the treasurer opens meetings, so the warning is theirs (story 43). It never blocks.
@@ -111,6 +111,7 @@ export function ReconciliationView({
               <CountSection
                 reconciliationId={open.id}
                 count={open.count}
+                titheTotals={titheTotals}
                 members={members}
                 canWrite={canWrite}
                 onSaved={reload}
@@ -281,7 +282,7 @@ export function ReconciliationView({
   // The provider holds the panel of the distribution's expense.
   if (!canWrite) return page;
   return (
-    <RecordEntryProvider funds={funds} ministries={ministries} lineItems={lineItems} members={members} today={today} incomeDate={incomeDate} onSaved={reload}>
+    <RecordEntryProvider funds={funds} ministries={ministries} lineItems={lineItems} members={members} today={today} incomeDate={incomeDate} titheTotals={titheTotals} onSaved={reload}>
       {page}
     </RecordEntryProvider>
   );
