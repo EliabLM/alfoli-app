@@ -20,12 +20,21 @@ test('the treasurer signs in and sees the name of their church', async ({ page }
   expect(overflow).toBeLessThanOrEqual(0);
 });
 
-test('a wrong password does not get in', async ({ page }) => {
-  await signIn(page, 'otra-clave-123');
+// The red of --destructive in each theme (Design «Login en los dos temas»).
+for (const [colorScheme, destructive] of [
+  ['light', 'rgb(180, 35, 24)'],
+  ['dark', 'rgb(242, 135, 124)'],
+] as const) {
+  test(`a wrong password does not get in and marks the fields (${colorScheme})`, async ({ page }) => {
+    await page.emulateMedia({ colorScheme });
+    await signIn(page, 'otra-clave-123');
 
-  await expect(page.locator('form').getByRole('alert')).toHaveText('Correo o clave incorrectos.');
-  await expect(page).toHaveURL(/\/login$/);
-});
+    await expect(page.locator('form').getByRole('alert')).toHaveText('El correo o la clave no coinciden. Revíselos e intente de nuevo.');
+    await expect(page.getByLabel('Correo')).toHaveCSS('border-top-color', destructive);
+    await expect(page.getByLabel('Clave')).toHaveCSS('border-top-color', destructive);
+    await expect(page).toHaveURL(/\/login$/);
+  });
+}
 
 test('the treasurer signs out', async ({ page }) => {
   await signIn(page, TEST_CHURCH.treasurer.password);

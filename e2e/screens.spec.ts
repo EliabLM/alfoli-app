@@ -9,7 +9,7 @@ test('entrar: se ve bien y habla de usted', async ({ page }) => {
   await page.getByLabel('Correo').fill(TEST_CHURCH.treasurer.email);
   await page.getByLabel('Clave').fill('clave-equivocada-1');
   await page.getByRole('button', { name: 'Entrar' }).click();
-  await expect(page.locator('form').getByRole('alert')).toHaveText('Correo o clave incorrectos.');
+  await expect(page.locator('form').getByRole('alert')).toHaveText('El correo o la clave no coinciden. Revíselos e intente de nuevo.');
   await expectNoSidewaysScroll(page);
 });
 
