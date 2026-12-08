@@ -18,7 +18,7 @@ async function loadOpening(page: Page, treasurer: string) {
   const balances = open.getByRole('region', { name: 'Saldos por fondo' });
   await balances.getByRole('group', { name: 'Diezmos', exact: true }).getByLabel('Efectivo').pressSequentially('500000');
   await balances.getByRole('group', { name: 'Ofrendas' }).getByLabel('Transferencia').pressSequentially('100000');
-  await balances.getByRole('group', { name: 'Protemplo' }).getByLabel('Efectivo').pressSequentially('900000');
+  await balances.getByRole('group', { name: 'Diezmo de diezmos' }).getByLabel('Efectivo').pressSequentially('900000');
   await balances.getByRole('button', { name: 'Guardar saldos iniciales' }).click();
   await expect(balances.getByRole('status')).toHaveText('Guardado');
 
@@ -60,7 +60,7 @@ test('resumen de la quincena: sube con cada movimiento, trae el saldo anterior y
   await page.getByRole('button', { name: 'Abrir conciliación' }).click();
   await showPart(page, 'Resumen');
   const summary = page.getByRole('region', { name: 'Resumen de la quincena' });
-  // Protemplo is not part of it.
+  // The Diezmo de diezmos is not part of it.
   await expectSummary(page, { tithes: '$0', offerings: '$0', fortnight: '$0', previous: '$600.000', total: '$600.000' });
   await expect(summary).toContainText('Como en la hoja. Se actualiza con cada movimiento.');
   await expect(summary).toContainText('Sobres y transferencias, anónimos incluidos');
