@@ -123,3 +123,37 @@ test('totales de diezmos: the fortnight goes up with each envelope and the previ
   await expect(fortnight).toHaveText('$0');
   await expect(envelopes.getByLabel('Miembro que diezma')).toHaveCount(0);
 });
+
+test('totales de diezmos en un celular: the fixed totals do not hide the search the cursor goes back to', async ({
+  page,
+}, testInfo) => {
+  test.skip(testInfo.project.name !== 'celular', 'Only a phone keeps the totals fixed.');
+  const church = registerChurch('TotalesCelular', 'Rosa Celular', `${testInfo.retry} ${Date.now()}`);
+  await signInAndAccept(page, church);
+  await addMember(page, 'Familia Ríos Prueba');
+  await goTo(page, 'Conciliar');
+  await page.getByRole('button', { name: 'Abrir conciliación' }).click();
+  const envelopes = page.getByRole('region', { name: 'Sobres' });
+  // A short screen, as with the numeric keyboard open.
+  await page.setViewportSize({ width: 390, height: 460 });
+  await envelopes.getByLabel('Miembro que diezma').fill('rios');
+  await envelopes.getByRole('option', { name: /Familia Ríos Prueba/ }).click();
+  await envelopes.getByLabel('Monto').pressSequentially('10000');
+  // The amount just under the totals: the search is behind them.
+  await envelopes.getByLabel('Monto').evaluate((element) => {
+    const totals = document.querySelector('[aria-label="Totales de diezmos"]')!;
+    window.scrollBy(0, element.getBoundingClientRect().top - totals.getBoundingClientRect().height - 30);
+  });
+  await page.keyboard.press('Enter');
+
+  const search = envelopes.getByLabel('Miembro que diezma');
+  await expect(search).toBeFocused();
+  await expect
+    .poll(() =>
+      search.evaluate((element) => {
+        const box = element.getBoundingClientRect();
+        return document.elementFromPoint(box.x + box.width / 2, box.y + box.height / 2) === element;
+      }),
+    )
+    .toBe(true);
+});
