@@ -14,7 +14,7 @@ const rios: Member = { id: 'm-1', name: 'Familia Ríos Prueba', type: 'FAMILY', 
 const marta: Member = { id: 'm-2', name: 'Marta Inventada', type: 'PERSON', active: true };
 const members = [rios, marta];
 
-const meeting = { id: 'c-1', status: 'OPEN' as const, meetingDate: '2026-12-06' };
+const meeting = { id: 'c-1', status: 'OPEN' as const, meetingDate: '2026-12-06', fortnight: '2026-11-30' };
 
 let sequence = 0;
 const entry = (extra: Partial<Entry> = {}): Entry => ({
@@ -38,7 +38,7 @@ const entry = (extra: Partial<Entry> = {}): Entry => ({
 });
 
 describe('planEnvelope (story 44)', () => {
-  it('is a cash tithe of the member, dated the day of the meeting', () => {
+  it('is a cash tithe of the member, dated the fortnight of the meeting', () => {
     const planned = planEnvelope(funds, members, meeting, { memberId: rios.id, amount: '120.000' });
 
     expect(planned).toMatchObject({
@@ -49,7 +49,7 @@ describe('planEnvelope (story 44)', () => {
         channel: 'CASH',
         memberId: rios.id,
         amount: 12_000_000n,
-        date: '2026-12-06',
+        date: '2026-11-30',
         concept: 'Diezmo',
       },
     });
@@ -86,7 +86,7 @@ describe('planLooseCash (story 45)', () => {
         channel: 'CASH',
         memberId: null,
         amount: 35_000_000n,
-        date: '2026-12-06',
+        date: '2026-11-30',
         concept: 'Ofrenda suelta',
         looseCashOfId: meeting.id,
       },
