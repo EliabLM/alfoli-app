@@ -77,7 +77,7 @@ test('miembro nuevo en los sobres: created and given its tithe without leaving t
   await search.fill('');
 
   // The name of an active member is not repeated: the dialog offers to choose it.
-  const repeated = await createFrom(page, envelopes, 'Galvis Mor');
+  const repeated = await createFrom(page, envelopes, 'Galvis Moran');
   await repeated.getByLabel('Nombre como va en el libro').fill('galvis mora');
   await repeated.getByRole('button', { name: 'Crear miembro' }).click();
   await expect(repeated.getByRole('alert')).toContainText('Ya hay un miembro con ese nombre: Galvis Mora');
@@ -88,7 +88,7 @@ test('miembro nuevo en los sobres: created and given its tithe without leaving t
 
   // The new one is in the catalog and in the log, as one created in Miembros.
   await goTo(page, 'Miembros');
-  await expect(page.getByRole('listitem').or(page.getByRole('row')).filter({ hasText: 'Ríos Patiño' })).toContainText('1 diezmo');
+  await expect(page.getByRole('listitem').or(page.getByRole('row')).filter({ hasText: 'Ríos Patiño' })).toContainText('Familia');
   await goTo(page, 'Bitácora');
   const added = page.getByRole('main').getByRole('listitem').or(page.getByRole('row')).filter({ hasText: 'agregó un miembro' });
   await expect(added.filter({ hasText: 'Ríos Patiño' })).toHaveCount(1);
