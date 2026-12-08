@@ -74,8 +74,9 @@
 }
 
 @theme inline {
-  --font-sans: var(--font-inter), 'Inter', system-ui, sans-serif;
-  --font-serif: var(--font-source-serif), 'Source Serif 4', Georgia, serif;
+  /* The extended subsets go first: the metric fallback of the basic ones would cover their letters. */
+  --font-sans: var(--font-inter-ext), var(--font-inter), 'Inter', system-ui, sans-serif;
+  --font-serif: var(--font-source-serif-ext), var(--font-source-serif), 'Source Serif 4', Georgia, serif;
   --color-background: var(--background);
   --color-foreground: var(--foreground);
   --color-card: var(--card);
