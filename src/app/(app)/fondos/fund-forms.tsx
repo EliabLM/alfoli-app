@@ -17,16 +17,25 @@ const INITIAL: FormState = { error: null, done: 0 };
 
 export function NewFundForm() {
   const [state, action, pending] = useActionState(createFundAction, INITIAL);
+  // Controlled, so a refused fund keeps what was typed (React resets the form after each action).
+  const [name, setName] = useState('');
+  const [restricted, setRestricted] = useState(false);
+  useEffect(() => {
+    if (!state.done) return;
+    setName('');
+    setRestricted(false);
+  }, [state.done]);
 
   return (
     <Card asChild>
       <form action={action} className="mt-6 flex flex-col gap-3 p-4">
         <div className="flex flex-col gap-1.5">
           <Label htmlFor="new-fund-name">Nombre del fondo nuevo</Label>
-          <Input id="new-fund-name" name="name" required maxLength={60} autoComplete="off" />
+          <Input id="new-fund-name" name="name" required autoComplete="off" value={name} onChange={(event) => setName(event.target.value)} />
         </div>
         <label className="flex min-h-11 items-center gap-3 text-[15px]">
-          <Checkbox name="restricted" />
+          {/* Not `checked`: the reset after the action goes back to the default, so the default follows. */}
+          <Checkbox name="restricted" defaultChecked={restricted} onChange={(event) => setRestricted(event.target.checked)} />
           Restringido: avisar si su saldo queda en negativo
         </label>
         <FormError error={state.error} />
@@ -40,6 +49,7 @@ export function NewFundForm() {
 
 function RenameForm({ fund, onDone }: { fund: Fund; onDone: () => void }) {
   const [state, action, pending] = useActionState(renameFundAction, INITIAL);
+  const [name, setName] = useState(fund.name);
   useEffect(() => {
     if (state.done) onDone();
   }, [state.done, onDone]);
@@ -49,7 +59,7 @@ function RenameForm({ fund, onDone }: { fund: Fund; onDone: () => void }) {
       <input type="hidden" name="fundId" value={fund.id} />
       <div className="flex flex-col gap-1.5">
         <Label htmlFor={`rename-${fund.id}`}>Nuevo nombre</Label>
-        <Input id={`rename-${fund.id}`} name="name" required maxLength={60} defaultValue={fund.name} autoFocus />
+        <Input id={`rename-${fund.id}`} name="name" required value={name} onChange={(event) => setName(event.target.value)} autoFocus />
       </div>
       <FormError error={state.error} />
       <div className="flex gap-2">

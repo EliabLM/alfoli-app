@@ -635,7 +635,6 @@ export function EntryForm({
             <Input
               id={`${id}-concept`}
               name="concept"
-              maxLength={200}
               autoComplete="off"
               placeholder={isIncome ? 'Ej.: venta de empanadas' : 'Ej.: pago de servicios públicos'}
               value={concept}

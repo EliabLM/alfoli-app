@@ -17,6 +17,21 @@ const config = [
       ],
     },
   },
+  {
+    // The browser cuts a pasted text to `maxLength` without a word (#142): the
+    // limit is the service's, which refuses the whole text with its message. A
+    // field that really needs it says why: `eslint-disable-next-line no-restricted-syntax -- …`.
+    files: ['src/**/*.tsx'],
+    rules: {
+      'no-restricted-syntax': [
+        'error',
+        ...['JSXAttribute[name.name=/^maxlength$/i]', 'Property[key.name=/^maxlength$/i]'].map((selector) => ({
+          selector,
+          message: 'No use maxLength: el navegador corta en silencio lo pegado. Rechace el texto largo con su mensaje.',
+        })),
+      ],
+    },
+  },
 ];
 
 export default config;

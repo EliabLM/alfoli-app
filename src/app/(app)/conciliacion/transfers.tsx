@@ -4,7 +4,7 @@ import Link from 'next/link';
 import { useActionState, useEffect, useId, useRef, useState, type FormEvent, type KeyboardEvent } from 'react';
 import { Pencil } from 'lucide-react';
 import { countTransferProblems, type CountSheet, type TransferLine } from '@/domain/count';
-import { ANONYMOUS_TITHE, MAX_CONCEPT_LENGTH } from '@/domain/ledger';
+import { ANONYMOUS_TITHE } from '@/domain/ledger';
 import type { Member } from '@/domain/members';
 import { formatPesos } from '@/domain/money';
 import { Alert } from '@/components/ui/alert';
@@ -147,7 +147,6 @@ function TransferForm({
             id={`${id}-concept`}
             name="concept"
             autoComplete="off"
-            maxLength={MAX_CONCEPT_LENGTH}
             placeholder="Ofrenda"
             value={concept}
             onChange={(event) => setConcept(event.target.value)}

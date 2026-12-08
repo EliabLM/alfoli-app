@@ -3,7 +3,6 @@
 import { useActionState, useEffect, useId, useRef, useState } from 'react';
 import { Pencil, Trash2 } from 'lucide-react';
 import { LOOSE_CASH_CONCEPT, type CountLine } from '@/domain/count';
-import { MAX_CONCEPT_LENGTH } from '@/domain/ledger';
 import { formatPesos, groupPesos } from '@/domain/money';
 import { dayLabel } from '@/domain/time';
 import { Alert } from '@/components/ui/alert';
@@ -69,7 +68,6 @@ function OfferingForm({
           id={`${id}-concept`}
           name="concept"
           autoComplete="off"
-          maxLength={MAX_CONCEPT_LENGTH}
           placeholder={LOOSE_CASH_CONCEPT}
           value={concept}
           onChange={(event) => setConcept(event.target.value)}

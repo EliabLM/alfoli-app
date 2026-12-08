@@ -3,7 +3,7 @@
 import { useActionState, useEffect, useId, useState } from 'react';
 import type { Channel } from '@/domain/ledger';
 import { formatPesos } from '@/domain/money';
-import { differenceLabel, MAX_NOTE_LENGTH, type ChannelDifference } from '@/domain/reconciliation';
+import { differenceLabel, type ChannelDifference } from '@/domain/reconciliation';
 import { Alert } from '@/components/ui/alert';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -70,7 +70,6 @@ function RealMoneyForm({ reconciliationId, line, onSaved }: { reconciliationId: 
           id={`${id}-note`}
           name="note"
           rows={2}
-          maxLength={MAX_NOTE_LENGTH}
           placeholder="Opcional: por qué no cuadra"
           value={note}
           onChange={(event) => change(setNote)(event.target.value)}
