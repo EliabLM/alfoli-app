@@ -3,9 +3,7 @@ import { isSidebarOpen, SIDEBAR_COOKIE } from '@/lib/sidebar-state';
 import { requireAppAccess } from '@/server/current';
 import { BottomBar } from './app-nav';
 import { AppSidebar } from './app-sidebar';
-import { navigationFor } from './navigation';
-
-const ROLE_LABEL = { TREASURER: 'Tesorero', PASTOR: 'Pastor' } as const;
+import { navigationFor, ROLE_LABEL } from './navigation';
 
 /**
  * Every page of the app lives in this group and inherits the gate: signed in,

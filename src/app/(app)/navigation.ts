@@ -8,6 +8,9 @@ export type NavIcon = 'ledger' | 'reconcile' | 'minutes' | 'members' | 'funds' |
 export type NavItem = { href: string; label: string; icon: NavIcon };
 export type Role = 'TREASURER' | 'PASTOR';
 
+/** The role as the user reads it, in the side menu and in Más. */
+export const ROLE_LABEL: Record<Role, string> = { TREASURER: 'Tesorero', PASTOR: 'Pastor' };
+
 export const MORE_HREF = '/mas';
 
 const LEDGER: NavItem = { href: '/libro', label: 'Libro', icon: 'ledger' };

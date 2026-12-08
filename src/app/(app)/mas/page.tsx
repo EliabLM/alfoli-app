@@ -6,7 +6,7 @@ import { Badge } from '@/components/ui/badge';
 import { initialsOf } from '@/lib/initials';
 import { requireAppAccess } from '@/server/current';
 import { NavIconOf } from '../app-nav';
-import { navigationFor } from '../navigation';
+import { navigationFor, ROLE_LABEL } from '../navigation';
 import { SignOutButton } from '../sign-out-button';
 
 export const metadata: Metadata = { title: 'Más' };
@@ -14,38 +14,50 @@ export const metadata: Metadata = { title: 'Más' };
 const ROW =
   'flex min-h-14 items-center gap-3 px-4 py-3 text-[15px] outline-none hover:bg-secondary focus-visible:ring-[3px] focus-visible:ring-ring/40';
 
-/** What does not fit in the bottom bar. On a desktop the side menu already shows all of it. */
+/**
+ * What does not fit in the bottom bar (spec #78): the account, the theme, the
+ * sections and Cerrar sesión, as the foot of the side menu does on a desktop.
+ */
 export default async function MorePage() {
   const { user, church } = await requireAppAccess();
   const { more } = navigationFor(church?.role ?? null);
 
   return (
-    <main className="mx-auto max-w-3xl px-4 py-6 sm:py-8">
-      <h1 className="text-2xl font-semibold tracking-tight">Más</h1>
-      <p className="mt-1 text-muted-foreground">{church ? `${church.name} · ${user.name}` : user.name}</p>
+    <main className="mx-auto flex max-w-3xl flex-col gap-4 px-4 py-6 sm:py-8">
+      <header>
+        {church && <p className="text-[13px] text-muted-foreground">{church.name}</p>}
+        <h1 className="text-2xl font-semibold tracking-tight">Más</h1>
+      </header>
 
-      {church?.role === 'PASTOR' && (
-        <div className="mt-6 flex items-center gap-3 rounded-xl border border-border bg-card p-3.5">
-          <span aria-hidden="true" className="flex size-11 flex-none items-center justify-center rounded-full bg-info-soft text-[15px] font-bold text-info">
-            {initialsOf(user.name)}
-          </span>
-          <div className="flex min-w-0 flex-col items-start gap-1">
-            <b className="text-base break-words">{user.name}</b>
-            <Badge variant="info">Pastor · solo consulta</Badge>
-          </div>
+      <section aria-label="Su cuenta" className="flex items-center gap-3 rounded-xl border border-border bg-card p-3.5">
+        <span
+          aria-hidden="true"
+          className="flex size-12 flex-none items-center justify-center rounded-full bg-accent text-base font-bold text-accent-foreground"
+        >
+          {initialsOf(user.name)}
+        </span>
+        <div className="flex min-w-0 flex-col items-start gap-0.5">
+          <b className="text-base break-words">{user.name}</b>
+          {church?.role === 'PASTOR' && <Badge variant="info">Pastor · solo consulta</Badge>}
+          {church && (
+            <span className="text-[13px] break-words text-muted-foreground">
+              {church.role === 'PASTOR' ? church.name : `${ROLE_LABEL[church.role]} · ${church.name}`}
+            </span>
+          )}
+          <span className="text-[13px] [overflow-wrap:anywhere] text-muted-foreground">{user.email}</span>
         </div>
-      )}
+      </section>
 
-      <section className="mt-6 flex flex-col gap-2">
+      <section className="flex flex-col gap-2">
         <h2 id="theme-heading" className="font-sans text-sm font-medium">
           Tema
         </h2>
         <ThemeSwitcher labelledBy="theme-heading" />
-        <p className="text-[13px] text-muted-foreground">Sistema sigue el modo de este equipo. La elección queda guardada solo aquí.</p>
+        <p className="text-[13px] text-muted-foreground">Sistema sigue el modo de este celular. La elección queda guardada solo aquí.</p>
       </section>
 
       {more.length > 0 && (
-        <ul className="mt-6 divide-y divide-border overflow-hidden rounded-xl border border-border bg-card">
+        <ul className="divide-y divide-border overflow-hidden rounded-xl border border-border bg-card">
           {more.map((item) => (
             <li key={item.href}>
               <Link href={item.href} className={ROW}>
@@ -59,7 +71,7 @@ export default async function MorePage() {
       )}
 
       {church?.role === 'TREASURER' && (
-        <ul className="mt-4 divide-y divide-border overflow-hidden rounded-xl border border-border bg-card">
+        <ul className="divide-y divide-border overflow-hidden rounded-xl border border-border bg-card">
           <li>
             <a href="/privacidad/plantilla" className={ROW}>
               <FileText aria-hidden="true" className="size-5 text-muted-foreground" />
@@ -70,9 +82,7 @@ export default async function MorePage() {
         </ul>
       )}
 
-      <div className="mt-6">
-        <SignOutButton />
-      </div>
+      <SignOutButton />
     </main>
   );
 }

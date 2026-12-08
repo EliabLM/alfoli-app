@@ -1,5 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 import { TEST_CHURCH } from './fixtures';
+import { expectNoSidewaysScroll } from './layout';
 
 async function signIn(page: Page) {
   await page.goto('/login');
@@ -51,7 +52,40 @@ test.describe('celular', () => {
       await expect(bar(page).locator('[aria-current="page"]')).toHaveText('Más');
     }
     await bar(page).getByRole('link', { name: 'Más', exact: true }).click();
-    await expect(page.getByRole('button', { name: 'Salir' })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Cerrar sesión', exact: true })).toBeVisible();
+  });
+
+  test('Más shows the account, Tema, the sections and Cerrar sesión, in both themes', async ({ page }) => {
+    await signIn(page);
+    await bar(page).getByRole('link', { name: 'Más', exact: true }).click();
+
+    const main = page.getByRole('main');
+    const account = main.getByRole('region', { name: 'Su cuenta' });
+    const selector = main.getByRole('radiogroup', { name: 'Tema' });
+    const blocks = [
+      account,
+      selector,
+      main.getByRole('link', { name: 'Fondos', exact: true }),
+      main.getByRole('button', { name: 'Cerrar sesión', exact: true }),
+    ];
+
+    for (const theme of ['Claro', 'Oscuro']) {
+      await selector.getByText(theme, { exact: true }).click();
+      await page.reload();
+      await expect(selector.getByRole('radio', { name: theme })).toBeChecked();
+      await expect(page.locator('html')).toHaveClass(theme === 'Oscuro' ? /\bdark\b/ : /\blight\b/);
+
+      await expect(account).toContainText(TEST_CHURCH.treasurer.name);
+      await expect(account).toContainText(`Tesorero · ${TEST_CHURCH.name}`);
+      await expect(account).toContainText(TEST_CHURCH.treasurer.email);
+      const tops: number[] = [];
+      for (const block of blocks) {
+        await expect(block).toBeVisible();
+        tops.push((await block.boundingBox())!.y);
+      }
+      expect(tops).toEqual([...tops].sort((a, b) => a - b));
+      await expectNoSidewaysScroll(page);
+    }
   });
 });
 
