@@ -25,6 +25,7 @@ test('conteo: envelopes, cash offerings, transfers and distribution go into the 
   await goTo(page, 'Conciliar');
   await page.getByRole('button', { name: 'Abrir conciliación' }).click();
   const transfers = page.getByRole('region', { name: 'Transferencias' });
+  await showPart(page, 'Transferencias');
   await expect(transfers.getByTestId('transfers-offerings')).toHaveText('$200.000');
 
   const envelopes = page.getByRole('region', { name: 'Sobres' });
@@ -47,6 +48,7 @@ test('conteo: envelopes, cash offerings, transfers and distribution go into the 
   await expect(distribution.getByRole('listitem').filter({ hasText: 'Aseo del templo' })).toContainText('$80.000');
 
   // The transfers are still what was recorded before the meeting.
+  await showPart(page, 'Transferencias');
   await expect(transfers.getByTestId('transfers-offerings')).toHaveText('$200.000');
   await expect(page.getByRole('heading', { name: '5 movimientos pendientes' })).toBeVisible();
   await expectNoSidewaysScroll(page);

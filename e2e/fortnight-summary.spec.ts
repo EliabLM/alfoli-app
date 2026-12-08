@@ -124,7 +124,9 @@ test('resumen de la quincena: sube con cada movimiento, trae el saldo anterior y
     const side = await summary.boundingBox();
     const left = await envelopes.boundingBox();
     expect(side!.x).toBeGreaterThan(left!.x + left!.width);
-    await page.evaluate(() => window.scrollTo(0, 0));
+    await page.setViewportSize({ width: 1440, height: 1100 });
+    await page.reload();
+    await expect(summary.getByTestId('summary-total')).toBeInViewport();
     await bothThemes(page, (file) => testInfo.outputPath(file), 'conteo-escritorio');
   }
 

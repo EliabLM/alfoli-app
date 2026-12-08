@@ -15,6 +15,7 @@ import {
   type RealMoney,
   type Reconciliation,
 } from '@/domain/reconciliation';
+import { fortnightSummary, type FortnightSummary } from '@/domain/fortnight-summary';
 import { isLateEntry, minutesTotals, type MinutesTotals } from '@/domain/minutes';
 import { openingBalanceSheet, planOpenOpening, type OpeningSheet } from '@/domain/opening-balance';
 import {
@@ -141,6 +142,8 @@ export type Reconciliations = {
         differences: ChannelDifference[];
         /** The counted cash against what was recorded in cash (spec 128, stories 1 to 9). */
         countedCash: CountedCash;
+        /** The five lines of the sheet (spec 128, stories 25 to 34). */
+        summary: FortnightSummary;
         titheTransfer: TitheTransfer;
         /** The opening balances by fund and channel; only in the opening one. */
         openingSheet: OpeningSheet | null;
@@ -193,17 +196,18 @@ export function getReconciliations(db: Db, userId: string, now: Date = new Date(
     const rows = await loadSummaries(tx);
     const entries = await loadEntries(tx);
     const openRow = rows.find((row) => row.status === 'OPEN');
+    const closedRows = rows.filter((row) => row.status === 'CLOSED');
+    const closed = closedRows.map((row) => toClosed(row, closedRows, entries));
     const open = openRow
       ? {
           ...(await withCount(tx, toReconciliation(openRow), entries)),
           differences: channelDifferences(entries, notedMoney(openRow)),
           countedCash: countedCashCheck(await loadFunds(tx), pendingEntries(entries), openRow.id, toCents(openRow.countedCash)),
+          summary: fortnightSummary(await loadFunds(tx), entries, closed[0] ?? null),
           titheTransfer: titheTransferSummary(await loadFunds(tx), entries, toCents(openRow.titheTransfer)),
           openingSheet: openRow.opening ? openingBalanceSheet(await loadFunds(tx), entries) : null,
         }
       : null;
-    const closedRows = rows.filter((row) => row.status === 'CLOSED');
-    const closed = closedRows.map((row) => toClosed(row, closedRows, entries));
     const today = localDate(now);
     const skipped = skippedFortnights(rows.map(toReconciliation), open?.meetingDate ?? today);
     const incomeDate = proposedIncomeDate(today, open?.fortnight ?? null, closed[0]?.fortnight ?? null);

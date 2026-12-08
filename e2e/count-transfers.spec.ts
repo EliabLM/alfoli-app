@@ -8,8 +8,12 @@ import { registerChurch, signInAndAccept } from './own-church';
 
 /** Issue 130: the transfers of the meeting are recorded from the count. */
 
-const pickKind = (transfers: Locator, kind: 'Diezmo' | 'Ofrenda') =>
-  transfers.getByRole('radio', { name: kind, exact: true }).check({ force: true });
+async function pickKind(transfers: Locator, kind: 'Diezmo' | 'Ofrenda') {
+  const radio = transfers.getByRole('radio', { name: kind, exact: true });
+  // In the middle of the screen: at the top of a phone it would be under the fixed tabs.
+  await radio.evaluate((element) => element.scrollIntoView({ block: 'center' }));
+  await radio.check({ force: true });
+}
 
 test('transferencias: se registran desde el conteo, se ven con las del libro, se corrigen y el pastor solo las ve', async ({ page, context }, testInfo) => {
   // A long journey in one test: on a loaded machine the whole of it does not fit

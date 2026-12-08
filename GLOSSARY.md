@@ -96,6 +96,10 @@ _Avoid_: caja menor, sobrante
 El total de billetes que se cuenta en la reunión. Se compara con lo registrado en efectivo que toma la conciliación (los ingresos en efectivo de cualquier fondo, menos las anulaciones de ingresos en efectivo) y dice si cuadra, cuánto falta por registrar o cuánto sobra. No es un movimiento, no cambia saldos y no es la plata real. Se corrige mientras la conciliación está abierta y nunca impide cerrarla.
 _Avoid_: plata real, arqueo, conteo de billetes
 
+**Resumen de la quincena**:
+Las cinco líneas de la hoja de la reunión, al final del conteo: **Diezmo** (los diezmos de la conciliación, en efectivo y por transferencia, anónimos incluidos), **Ofrenda** (las ofrendas, en los dos medios), **Total quincena** (la suma de las dos), **Saldo anterior** (los fondos de diezmos y de ofrendas juntos, como quedaron al cerrar la última conciliación; antes de la primera, sus saldos iniciales, o cero) y **Total** (Total quincena más Saldo anterior). Son cifras netas: una anulación de un diezmo o de una ofrenda resta. No se guarda: se calcula con el libro. Su Saldo anterior no es el **Saldo anterior** de los totales de diezmos, que es solo el del fondo de diezmos.
+_Avoid_: balance, informe, cierre de la quincena
+
 **Plata real**:
 La plata que de verdad hay en cada medio el día de la reunión: el efectivo que tienen los pastores y el saldo del Nequi. Se anota en la conciliación, un monto por medio, y puede ser cero.
 _Avoid_: saldo real, arqueo, conteo
