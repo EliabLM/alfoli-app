@@ -5,7 +5,7 @@ import { LogOut } from 'lucide-react';
 import { BrandMark } from '@/components/brand-mark';
 import { ThemeSwitcher, useThemeCycle } from '@/components/theme';
 import { Sidebar, SidebarProvider, SidebarTooltip, SidebarTrigger, useSidebar } from '@/components/ui/sidebar';
-import { initialsOf } from '@/lib/initials';
+import { initialsOf } from '@/domain/user-name';
 import { SideMenu } from './app-nav';
 import type { NavItem } from './navigation';
 import { useSignOut } from './sign-out-button';

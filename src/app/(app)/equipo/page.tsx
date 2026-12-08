@@ -1,6 +1,7 @@
 import type { Metadata } from 'next';
 import { redirect } from 'next/navigation';
 import { dayLabel, localDate } from '@/domain/time';
+import { initialsOf } from '@/domain/user-name';
 import { requireAppAccess } from '@/server/current';
 import { getDb } from '@/server/db';
 import { listTeam } from '@/server/treasury';
@@ -10,15 +11,6 @@ import { TeamView, type TeamRow } from './team-view';
 export const metadata: Metadata = { title: 'Equipo' };
 
 const ROLE_LABEL = { TREASURER: 'Tesorero', PASTOR: 'Pastor' } as const;
-
-/** 'Ana Prueba' → AP; the avatar of a person. */
-const initials = (name: string) =>
-  name
-    .split(/\s+/)
-    .filter(Boolean)
-    .slice(0, 2)
-    .map((word) => word[0].toLocaleUpperCase('es'))
-    .join('');
 
 /** Equipo of the Design: who is in the church and the pending invitations. The treasurer invites; a pastor reads. */
 export default async function TeamPage() {
@@ -31,7 +23,7 @@ export default async function TeamPage() {
       key: person.membershipId,
       name: person.name,
       email: person.email,
-      initials: initials(person.name),
+      initials: initialsOf(person.name),
       role: ROLE_LABEL[person.role],
       isMe: person.userId === current.user.id,
       status: 'Activo' as const,

@@ -3,7 +3,7 @@ import Link from 'next/link';
 import { ChevronRight, FileText } from 'lucide-react';
 import { ThemeSwitcher } from '@/components/theme';
 import { Badge } from '@/components/ui/badge';
-import { initialsOf } from '@/lib/initials';
+import { initialsOf } from '@/domain/user-name';
 import { requireAppAccess } from '@/server/current';
 import { NavIconOf } from '../app-nav';
 import { navigationFor, ROLE_LABEL } from '../navigation';
