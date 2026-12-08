@@ -180,7 +180,7 @@ export function CountSection({
     <div className="space-y-5">
       {/* On a phone the totals stay at the top while going down the envelopes, and leave with them. */}
       <div className="space-y-4 max-md:[&_[role=combobox]]:scroll-mt-48">
-        <TitheTotalsCard totals={titheTotals} className="sticky top-0 z-10 shadow-[0_6px_12px_-8px_rgba(0,0,0,.25)] md:static md:shadow-none" />
+        <TitheTotalsCard totals={titheTotals} className="sticky top-0 z-10 shadow-[var(--shadow)] md:static md:shadow-none" />
         <Block title="Sobres" hint="Los diezmos en efectivo, uno por uno con su miembro.">
           {canWrite && <EnvelopeForm reconciliationId={reconciliationId} members={members} onSaved={onSaved} />}
           <Lines
