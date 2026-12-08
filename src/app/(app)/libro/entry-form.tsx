@@ -74,7 +74,7 @@ export function AmountField({
           value={value}
           onChange={(event) => onChange(groupPesos(event.target.value, { allowZero }))}
           {...(error ? { 'aria-invalid': true as const, 'aria-describedby': `${id}-amount-error` } : {})}
-          className="min-w-0 flex-1 bg-transparent font-serif text-[32px] font-bold tabular-nums outline-none placeholder:text-input"
+          className="min-w-0 flex-1 bg-transparent font-serif text-[32px] font-bold tabular-nums outline-none placeholder:text-muted-foreground"
         />
       </div>
       <FieldError id={`${id}-amount-error`} message={error} />
