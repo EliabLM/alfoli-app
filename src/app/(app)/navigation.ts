@@ -13,6 +13,9 @@ export const ROLE_LABEL: Record<Role, string> = { TREASURER: 'Tesorero', PASTOR:
 
 export const MORE_HREF = '/mas';
 
+/** Not a section: it is opened from the foot of the side menu and from Más, for every user. */
+export const PROFILE_HREF = '/perfil';
+
 const LEDGER: NavItem = { href: '/libro', label: 'Libro', icon: 'ledger' };
 
 const MEMBERS: NavItem = { href: '/miembros', label: 'Miembros', icon: 'members' };

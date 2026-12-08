@@ -1,12 +1,12 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
-import { ChevronRight, FileText } from 'lucide-react';
+import { ChevronRight, CircleUserRound, FileText } from 'lucide-react';
+import { Initials } from '@/components/initials';
 import { ThemeSwitcher } from '@/components/theme';
 import { Badge } from '@/components/ui/badge';
-import { initialsOf } from '@/domain/user-name';
 import { requireAppAccess } from '@/server/current';
 import { NavIconOf } from '../app-nav';
-import { navigationFor, ROLE_LABEL } from '../navigation';
+import { navigationFor, PROFILE_HREF, ROLE_LABEL } from '../navigation';
 import { SignOutButton } from '../sign-out-button';
 
 export const metadata: Metadata = { title: 'Más' };
@@ -15,8 +15,9 @@ const ROW =
   'flex min-h-14 items-center gap-3 px-4 py-3 text-[15px] outline-none hover:bg-secondary focus-visible:ring-[3px] focus-visible:ring-ring/40';
 
 /**
- * What does not fit in the bottom bar (spec #78): the account, the theme, the
- * sections and Cerrar sesión, as the foot of the side menu does on a desktop.
+ * What does not fit in the bottom bar (spec #78): the account with the way to
+ * Perfil, the theme, the sections and Cerrar sesión, as the foot of the side
+ * menu does on a desktop.
  */
 export default async function MorePage() {
   const { user, church } = await requireAppAccess();
@@ -29,23 +30,25 @@ export default async function MorePage() {
         <h1 className="text-2xl font-semibold tracking-tight">Más</h1>
       </header>
 
-      <section aria-label="Su cuenta" className="flex items-center gap-3 rounded-xl border border-border bg-card p-3.5">
-        <span
-          aria-hidden="true"
-          className="flex size-12 flex-none items-center justify-center rounded-full bg-accent text-base font-bold text-accent-foreground"
-        >
-          {initialsOf(user.name)}
-        </span>
-        <div className="flex min-w-0 flex-col items-start gap-0.5">
-          <b className="text-base break-words">{user.name}</b>
-          {church?.role === 'PASTOR' && <Badge variant="info">Pastor · solo consulta</Badge>}
-          {church && (
-            <span className="text-[13px] break-words text-muted-foreground">
-              {church.role === 'PASTOR' ? church.name : `${ROLE_LABEL[church.role]} · ${church.name}`}
-            </span>
-          )}
-          <span className="text-[13px] [overflow-wrap:anywhere] text-muted-foreground">{user.email}</span>
+      <section aria-label="Su cuenta" className="overflow-hidden rounded-xl border border-border bg-card">
+        <div className="flex items-center gap-3 border-b border-border p-3.5">
+          <Initials name={user.name} className="size-12 text-base" />
+          <div className="flex min-w-0 flex-col items-start gap-0.5">
+            <b className="text-base break-words">{user.name}</b>
+            {church?.role === 'PASTOR' && <Badge variant="info">Pastor · solo consulta</Badge>}
+            {church && (
+              <span className="text-[13px] break-words text-muted-foreground">
+                {church.role === 'PASTOR' ? church.name : `${ROLE_LABEL[church.role]} · ${church.name}`}
+              </span>
+            )}
+            <span className="text-[13px] [overflow-wrap:anywhere] text-muted-foreground">{user.email}</span>
+          </div>
         </div>
+        <Link href={PROFILE_HREF} className={ROW}>
+          <CircleUserRound aria-hidden="true" className="size-5 text-muted-foreground" />
+          <span className="flex-1 font-semibold">Perfil</span>
+          <ChevronRight aria-hidden="true" className="size-5 text-muted-foreground" />
+        </Link>
       </section>
 
       <section className="flex flex-col gap-2">
