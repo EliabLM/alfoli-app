@@ -6,7 +6,7 @@ import { listFunds } from '@/server/treasury';
 import { Card } from '@/components/ui/card';
 import { FundItem, NewFundForm } from './fund-forms';
 
-export const metadata: Metadata = { title: 'Fondos · Alfolí' };
+export const metadata: Metadata = { title: 'Fondos' };
 
 export default async function FundsPage() {
   const current = await requireAppAccess();

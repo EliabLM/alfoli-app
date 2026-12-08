@@ -8,7 +8,7 @@ import { findInvitation } from '@/server/treasury';
 import { acceptInvitationAction } from './actions';
 import { AcceptForm } from './accept-form';
 
-export const metadata: Metadata = { title: 'Invitación · Alfolí' };
+export const metadata: Metadata = { title: 'Invitación' };
 
 function Brand() {
   return (

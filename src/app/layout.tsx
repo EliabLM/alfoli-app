@@ -7,7 +7,8 @@ const inter = Inter({ subsets: ['latin'], variable: '--font-inter', display: 'sw
 const sourceSerif = Source_Serif_4({ subsets: ['latin'], weight: ['600', '700'], variable: '--font-source-serif', display: 'swap' });
 
 export const metadata: Metadata = {
-  title: 'Alfolí',
+  // A page declares only its name; login and home keep the default.
+  title: { default: 'Alfolí App - Contabilidad para su iglesia', template: '%s | Alfolí App' },
   description: 'Contabilidad simple para iglesias',
 };
 

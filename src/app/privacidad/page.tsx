@@ -7,7 +7,7 @@ import { getDb } from '@/server/db';
 import { acceptedPrivacyVersion } from '@/server/privacy';
 import { AcceptForm } from './accept-form';
 
-export const metadata: Metadata = { title: 'Aviso de privacidad · Alfolí' };
+export const metadata: Metadata = { title: 'Aviso de privacidad' };
 
 export default async function PrivacyPage() {
   const current = await getCurrentChurch();

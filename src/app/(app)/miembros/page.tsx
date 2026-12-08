@@ -6,7 +6,7 @@ import { listMemberSummaries } from '@/server/treasury';
 import { changeMemberAction, createMemberAction, loadMembersAction, updateMemberAction } from './actions';
 import { MembersView } from './members-view';
 
-export const metadata: Metadata = { title: 'Miembros · Alfolí' };
+export const metadata: Metadata = { title: 'Miembros' };
 
 /** Miembros of the Design: the treasurer adds and edits; a pastor only reads. */
 export default async function MiembrosPage() {

@@ -7,7 +7,7 @@ import { getReconciliations, listFunds, listLineItems, listMembers, listMinistri
 import { loadReconciliationAction } from './actions';
 import { ReconciliationView } from './reconciliation-view';
 
-export const metadata: Metadata = { title: 'Conciliación · Alfolí' };
+export const metadata: Metadata = { title: 'Conciliación' };
 
 /**
  * The reconciliation (Conciliación) with the pastors (ADR 0002): open it on

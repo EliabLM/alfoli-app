@@ -6,7 +6,7 @@ import { listLineItems } from '@/server/treasury';
 import { CatalogPage } from '../catalogos/catalog-page';
 import { changeLineItemAction, createLineItemAction, renameLineItemAction } from './actions';
 
-export const metadata: Metadata = { title: 'Rubros · Alfolí' };
+export const metadata: Metadata = { title: 'Rubros' };
 
 export default async function RubrosPage() {
   const current = await requireAppAccess();

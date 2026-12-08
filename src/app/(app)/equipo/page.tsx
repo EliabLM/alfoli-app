@@ -7,7 +7,7 @@ import { listTeam } from '@/server/treasury';
 import { invitePastorAction, resendInvitationAction } from './actions';
 import { TeamView, type TeamRow } from './team-view';
 
-export const metadata: Metadata = { title: 'Equipo · Alfolí' };
+export const metadata: Metadata = { title: 'Equipo' };
 
 const ROLE_LABEL = { TREASURER: 'Tesorero', PASTOR: 'Pastor' } as const;
 
