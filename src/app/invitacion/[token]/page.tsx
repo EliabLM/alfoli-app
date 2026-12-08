@@ -1,6 +1,7 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
-import { Clock, Landmark } from 'lucide-react';
+import { Clock } from 'lucide-react';
+import { BrandMark } from '@/components/brand-mark';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { getDb } from '@/server/db';
@@ -13,9 +14,7 @@ export const metadata: Metadata = { title: 'Invitación' };
 function Brand() {
   return (
     <div className="flex items-center gap-3">
-      <span className="flex size-11 items-center justify-center rounded-xl bg-primary text-primary-foreground">
-        <Landmark aria-hidden="true" className="size-6" />
-      </span>
+      <BrandMark className="size-11 rounded-[11px]" />
       <span className="font-serif text-xl font-bold">Alfolí</span>
     </div>
   );

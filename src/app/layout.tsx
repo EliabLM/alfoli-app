@@ -10,6 +10,8 @@ export const metadata: Metadata = {
   // A page declares only its name; login and home keep the default.
   title: { default: 'Alfolí App - Contabilidad para su iglesia', template: '%s | Alfolí App' },
   description: 'Contabilidad simple para iglesias',
+  // The name under the icon on an iPhone's home screen; it stays a page of the browser.
+  appleWebApp: { title: 'Alfolí', capable: false },
 };
 
 export const viewport: Viewport = { width: 'device-width', initialScale: 1 };
