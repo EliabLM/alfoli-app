@@ -60,7 +60,14 @@ describe('planEnvelope (story 44)', () => {
 
     expect(planned.ok).toBe(false);
     expect(!planned.ok && planned.errors.join(' ')).toContain('Falta el monto.');
-    expect(!planned.ok && planned.errors.join(' ')).toContain('El diezmo lleva el miembro');
+    expect(!planned.ok && planned.errors.join(' ')).toContain('Elija el miembro o marque Anónimo.');
+  });
+
+  it('can be anonymous: a cash tithe without a member (spec 113, story 27)', () => {
+    expect(planEnvelope(funds, members, meeting, { memberId: '', anonymous: true, amount: '50.000' })).toMatchObject({
+      ok: true,
+      entry: { fundId: tithes.id, channel: 'CASH', memberId: null, anonymous: true, concept: 'Diezmo anónimo' },
+    });
   });
 
   it('is only counted inside an open reconciliation', () => {
@@ -153,5 +160,16 @@ describe('countSheet', () => {
   it('lists the pending expenses of both channels as the distribution (story 52)', () => {
     expect(sheet.expenses.lines.map((line) => line.id).sort()).toEqual([cashExpense.id, transferExpense.id].sort());
     expect(sheet.expenses.total).toBe(12_000_000n);
+  });
+});
+
+describe('countSheet with an anonymous envelope', () => {
+  it('counts it with the envelopes and tells it apart', () => {
+    const anonymous = entry({ fundId: tithes.id, concept: 'Diezmo anónimo', anonymous: true, amount: 5_000_000n });
+
+    const { envelopes } = countSheet(funds, members, [anonymous], meeting.id);
+
+    expect(envelopes.total).toBe(5_000_000n);
+    expect(envelopes.lines).toMatchObject([{ memberName: null, anonymous: true }]);
   });
 });

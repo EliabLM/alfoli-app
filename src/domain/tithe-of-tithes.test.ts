@@ -228,3 +228,12 @@ describe('titheTotals: what the treasurer sees while recording (spec 113, storie
     expect(titheTotals(funds, [entry({})], null).previous).toEqual({ balance: 0n, closed: null });
   });
 });
+
+describe('the anonymous tithe in the totals (spec 113, story 29)', () => {
+  it('adds to the tithes of the fortnight and to the 10 % proposed on them', () => {
+    const entries = [entry({ memberId: 'm-1' }), entry({ anonymous: true }), entry({ anonymous: true, channel: 'TRANSFER' })];
+
+    expect(titheTotals(funds, entries, null).fortnight).toMatchObject({ total: 300_000_00n, envelopes: 200_000_00n, transfers: 100_000_00n });
+    expect(titheTransferSummary(funds, entries, null)).toMatchObject({ tithes: 300_000_00n, proposal: 30_000_00n });
+  });
+});
