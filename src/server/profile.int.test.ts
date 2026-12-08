@@ -54,7 +54,7 @@ describe('changePassword', () => {
   it('changes it when the current one is right: only the new one signs in', async () => {
     const result = await change(treasurer, await device(treasurer.email));
 
-    expect(result.ok).toBe(true);
+    expect(result).toEqual({ ok: true });
     expect(await canSignIn(treasurer.email, NEW)).toBe(true);
     expect(await canSignIn(treasurer.email, OLD)).toBe(false);
   });
@@ -63,11 +63,10 @@ describe('changePassword', () => {
     const here = await device(treasurer.email);
     const elsewhere = await device(treasurer.email);
 
-    const result = await change(treasurer, here);
+    await change(treasurer, here);
 
-    if (!result.ok) throw new Error('the change was rejected');
-    // Better Auth hands this device a session of its own again.
-    expect(await isOpen(cookiesOf(result.headers))).toBe(true);
+    // With the same cookie: a new one would leave the page that is open reading the old one.
+    expect(await isOpen(here)).toBe(true);
     expect(await isOpen(elsewhere)).toBe(false);
     const { rows } = await ownerPool.query('SELECT count(*)::int AS open FROM sessions WHERE user_id = $1', [treasurer.userId]);
     expect(rows[0].open).toBe(1);
