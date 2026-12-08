@@ -52,6 +52,11 @@ export function planUserName(typed: string): UserNameResult {
   return broken ? { ok: false, errors: [broken[1]] } : { ok: true, name };
 }
 
+/** Whether what was typed is the name already saved: then there is nothing to change. */
+export function isSameUserName(saved: string, typed: string): boolean {
+  return normalizeUserName(typed) === saved;
+}
+
 /** The circle of a name without a single letter: «U», of usuario. */
 const NO_INITIALS = 'U';
 

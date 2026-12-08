@@ -137,6 +137,8 @@ export function describeAction(entry: { action: string; before?: AuditSnapshot; 
       return label('cerró una conciliación', 'Conciliación cerrada', 'create', 'check');
     case 'user.passwordChanged':
       return label('cambió su clave', 'Clave cambiada', 'edit', 'edit');
+    case 'user.nameChanged':
+      return label('cambió su nombre', 'Nombre cambiado', 'edit', 'edit');
   }
 
   return label('hizo un cambio', 'Cambio registrado', 'other', 'edit');
@@ -278,6 +280,8 @@ export function summarizeChanges(changes: readonly Change[], action?: string): s
   // The log keeps nothing of a password, and says so instead of looking incomplete.
   if (action === 'user.passwordChanged') return 'Sin datos de la clave';
   if (changes.length === 0) return 'Sin datos que mostrar';
+  // A name reads whole: the log says both instead of only that it changed.
+  if (action === 'user.nameChanged') return `Antes: ${changes[0].before} · Después: ${changes[0].after}`;
   if (changes.every((change) => change.before === null)) {
     return `Nuevo: ${changes.slice(0, 2).map((change) => change.after).join(' · ')}`;
   }

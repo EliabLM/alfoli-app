@@ -3,6 +3,7 @@ import { afterAll, beforeEach, describe, expect, it } from 'vitest';
 import { appPool, asApp, ownerPool, resetDatabase } from '@/test/db';
 import { church as makeChurch, type Church } from '@/test/church';
 import { createDb } from './db';
+import { changeName } from './profile';
 import {
   adjustTitheTransfer,
   closeReconciliation,
@@ -124,8 +125,8 @@ describe('getMinutes', () => {
 });
 
 describe('the name of each attendee in the minutes (spec #79, stories 20 and 23)', () => {
-  /** Someone changes their name after the meeting, straight in the database. */
-  const rename = (userId: string, name: string) => appPool.query('UPDATE users SET name = $2 WHERE id = $1', [userId, name]);
+  /** Someone changes their name after the meeting, from Perfil. */
+  const rename = (userId: string, name: string) => changeName(db, userId, name);
   const attendeeNames = async (userId: string, reconciliationId: string) =>
     (await getMinutes(db, userId, reconciliationId))!.attendees.map((person) => person.name);
 

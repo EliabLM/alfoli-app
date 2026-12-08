@@ -4,15 +4,16 @@ import ProfileError from './error';
 import ProfileLoading from './loading';
 import ProfilePage, { metadata } from './page';
 
-const { router, requireAppAccess, changePasswordAction } = vi.hoisted(() => ({
+const { router, requireAppAccess, changePasswordAction, changeNameAction } = vi.hoisted(() => ({
   router: { refresh: vi.fn() },
   requireAppAccess: vi.fn(),
   changePasswordAction: vi.fn(),
+  changeNameAction: vi.fn(),
 }));
 
 vi.mock('next/navigation', () => ({ useRouter: () => router, unstable_rethrow: () => {} }));
 vi.mock('@/server/current', () => ({ requireAppAccess }));
-vi.mock('./actions', () => ({ changePasswordAction }));
+vi.mock('./actions', () => ({ changePasswordAction, changeNameAction }));
 
 /** Invented data: never a real member or treasurer of the pilot church. */
 const USER = { name: 'Lucía Vargas', email: 'lucia.vargas@correo.com' };
@@ -109,6 +110,16 @@ function fill(current: string, next: string, repeated = next) {
 /** Presses «Cambiar clave» and waits for the answer. */
 const send = () => act(async () => void fireEvent.click(submit()));
 
+/**
+ * An answer that waits for the test. It must be given at the end: React keeps
+ * every later transition pending while an earlier one is unfinished.
+ */
+function held(action: typeof changeNameAction) {
+  let answer!: (value: unknown) => void;
+  action.mockReturnValue(new Promise((resolve) => (answer = resolve)));
+  return () => act(async () => answer({ ok: false, errors: [] }));
+}
+
 const alerts = () => screen.queryAllByRole('alert').map((alert) => alert.textContent);
 
 describe('Cambiar la clave (ALF-96)', () => {
@@ -203,13 +214,14 @@ describe('Cambiar la clave (ALF-96)', () => {
   });
 
   it('while it saves, the fields and the button wait', async () => {
-    changePasswordAction.mockReturnValue(new Promise(() => {}));
+    const finish = held(changePasswordAction);
     await renderProfile('TREASURER');
     fill('clave-segura-123', 'clave-nueva-456');
     await send();
 
     expect(screen.getByRole<HTMLButtonElement>('button', { name: 'Guardando…' }).disabled).toBe(true);
     expect(field('Clave actual').disabled).toBe(true);
+    await finish();
   });
 
   it('without connection, says that it did not save', async () => {
@@ -231,5 +243,113 @@ describe('Cambiar la clave (ALF-96)', () => {
 
     fireEvent.click(screen.getByRole('button', { name: 'Perfil' }));
     expect(screen.queryByRole('heading', { level: 1, name: 'Cambiar clave' })).toBeNull();
+  });
+});
+
+const nameField = () => field('Su nombre');
+const saveName = () => screen.getByRole<HTMLButtonElement>('button', { name: 'Guardar nombre' });
+const sendName = () => act(async () => void fireEvent.click(saveName()));
+const HELP = 'Solo letras, espacios, guion y apóstrofo. De 2 a 80 caracteres.';
+
+describe('Cambiar el nombre (ALF-95)', () => {
+  beforeEach(() => {
+    changeNameAction.mockImplementation(async (typed: string) => ({ ok: true, name: typed.trim() }));
+  });
+  afterEach(() => vi.useRealTimers());
+
+  it.each(['TREASURER', 'PASTOR'] as const)('the %s finds their name written, with what it may carry', async (role) => {
+    await renderProfile(role);
+
+    expect(nameField().value).toBe('Lucía Vargas');
+    expect(nameField().autocomplete).toBe('name');
+    expect(screen.getByText(HELP)).toBeTruthy();
+    expect(screen.getByText('Así aparece en el libro, en la bitácora y en las actas nuevas.')).toBeTruthy();
+  });
+
+  it('the button waits until the name changes', async () => {
+    await renderProfile('TREASURER');
+    expect(saveName().disabled).toBe(true);
+
+    type('Su nombre', '  Lucía   Vargas ');
+    expect(saveName().disabled).toBe(true);
+    type('Su nombre', 'Lucía Vargas Ríos');
+    expect(saveName().disabled).toBe(false);
+    type('Su nombre', 'Lucía Vargas');
+    expect(saveName().disabled).toBe(true);
+  });
+
+  it('says which rule failed on saving, without asking the server, until it is written again', async () => {
+    await renderProfile('TREASURER');
+    type('Su nombre', 'Lucía Vargas 2');
+    expect(alerts()).toEqual([]);
+    await sendName();
+
+    expect(alerts()).toEqual(['El nombre no puede llevar números.']);
+    expect(nameField().getAttribute('aria-invalid')).toBe('true');
+    expect(screen.queryByText(HELP)).toBeNull();
+    expect(changeNameAction).not.toHaveBeenCalled();
+
+    type('Su nombre', 'Lucía Vargas');
+    expect(alerts()).toEqual([]);
+    expect(screen.getByText(HELP)).toBeTruthy();
+  });
+
+  it('saves, leaves the name as the server kept it and says «Datos actualizados» for 4 seconds', async () => {
+    vi.useFakeTimers();
+    await renderProfile('TREASURER');
+    type('Su nombre', ' Lucía Vargas Ríos ');
+    await sendName();
+
+    expect(changeNameAction).toHaveBeenCalledWith(' Lucía Vargas Ríos ');
+    expect(nameField().value).toBe('Lucía Vargas Ríos');
+    expect(saveName().disabled).toBe(true);
+    expect(screen.getByRole('status').textContent).toBe('Datos actualizados');
+    act(() => void vi.advanceTimersByTime(4000));
+    expect(screen.queryByRole('status')).toBeNull();
+  });
+
+  it('shows the rejection of the server and keeps what was written', async () => {
+    changeNameAction.mockResolvedValue({ ok: false, errors: ['El nombre no puede llevar emojis.'] });
+    await renderProfile('TREASURER');
+    type('Su nombre', 'Lucía Ríos');
+    await sendName();
+
+    expect(alerts()).toEqual(['El nombre no puede llevar emojis.']);
+    expect(nameField().value).toBe('Lucía Ríos');
+  });
+
+  it('while it saves, the field and the button wait', async () => {
+    const finish = held(changeNameAction);
+    await renderProfile('TREASURER');
+    type('Su nombre', 'Lucía Ríos');
+    await sendName();
+
+    expect(screen.getByRole<HTMLButtonElement>('button', { name: 'Guardando…' }).disabled).toBe(true);
+    expect(nameField().disabled).toBe(true);
+    await finish();
+  });
+
+  it('without connection, says that it did not save', async () => {
+    changeNameAction.mockRejectedValue(new TypeError('Failed to fetch'));
+    await renderProfile('TREASURER');
+    type('Su nombre', 'Lucía Ríos');
+    await sendName();
+
+    expect(alerts()).toEqual(['No se guardó. Revise la conexión e intente de nuevo.']);
+    expect(nameField().value).toBe('Lucía Ríos');
+  });
+
+  it('a phone opens it as a screen of its own and comes back to Perfil when saved', async () => {
+    await renderProfile('TREASURER');
+
+    const options = screen.getByRole('navigation', { name: 'Cambiar datos' });
+    const option = within(options).getByRole('button', { name: /^Cambiar nombre/ });
+    expect(option.textContent).toContain('Lucía Vargas');
+    fireEvent.click(option);
+    expect(screen.getByRole('heading', { level: 1, name: 'Cambiar nombre' })).toBeTruthy();
+
+    type('Su nombre', 'Lucía Ríos');
+    await sendName();
+    expect(screen.queryByRole('heading', { level: 1, name: 'Cambiar nombre' })).toBeNull();
   });
 });
