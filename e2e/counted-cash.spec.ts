@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { addMember, countEnvelope, countOffering } from './count-page';
+import { addMember, countEnvelope, countOffering, showPart } from './count-page';
 import { expectNoSidewaysScroll } from './layout';
 import { isPhone, openRecord, pickFund, save } from './ledger-page';
 import { goTo } from './navigation';
@@ -41,6 +41,7 @@ test('efectivo contado: faltan, cuadra al registrar el sobre, sobran, queda en e
   await page.getByRole('button', { name: 'Abrir conciliación' }).click();
   const counted = page.getByRole('region', { name: 'Efectivo contado' });
   const status = counted.getByTestId('counted-cash-status');
+  await showPart(page, 'Efectivo contado');
   await expect(status).toHaveText('Anote el efectivo contado');
   await counted.getByRole('button', { name: 'Guardar efectivo contado' }).click();
   await expect(counted.getByRole('alert')).toHaveText('Escriba el total de billetes.');
@@ -48,6 +49,7 @@ test('efectivo contado: faltan, cuadra al registrar el sobre, sobran, queda en e
   const envelopes = page.getByRole('region', { name: 'Sobres' });
   await countEnvelope(envelopes, MEMBER, '100000');
   await countOffering(page.getByRole('region', { name: 'Ofrendas en efectivo' }), '300000');
+  await showPart(page, 'Efectivo contado');
   await counted.getByLabel('Billetes contados').pressSequentially('470000');
   await counted.getByRole('button', { name: 'Guardar efectivo contado' }).click();
   await expect(page.getByRole('status').filter({ hasText: 'Efectivo contado guardado.' })).toBeVisible();
@@ -61,9 +63,10 @@ test('efectivo contado: faltan, cuadra al registrar el sobre, sobran, queda en e
   await expect(breakdown).toContainText('· Ofrendas$20.000');
   await expect(breakdown).toContainText('Registrado en efectivo$420.000');
 
-  // On a phone a line at the top keeps saying how it goes, and takes to the block.
+  // On a phone a line at the top keeps saying how it goes, and takes to its tab.
   const line = page.getByRole('button', { name: /^Efectivo contado: / });
   if (isPhone(page)) {
+    await showPart(page, 'Sobres');
     await envelopes.getByTestId('envelopes-total').evaluate((element) => element.scrollIntoView({ block: 'center' }));
     await expect(line).toHaveText('Efectivo contado: Faltan $50.000 por registrar');
     await expect(line).toBeInViewport({ ratio: 1 });
@@ -79,6 +82,7 @@ test('efectivo contado: faltan, cuadra al registrar el sobre, sobran, queda en e
 
   // The envelope that was missing.
   await countEnvelope(envelopes, MEMBER, '50000');
+  await showPart(page, 'Efectivo contado');
   await expect(status).toHaveText('Cuadra');
   await counted.scrollIntoViewIfNeeded();
   await bothThemes(page, (file) => testInfo.outputPath(file), 'contado-cuadra');
@@ -106,6 +110,7 @@ test('efectivo contado: faltan, cuadra al registrar el sobre, sobran, queda en e
   await page.goto('/conciliacion');
   await page.getByRole('button', { name: 'Abrir conciliación' }).click();
   await countOffering(page.getByRole('region', { name: 'Ofrendas en efectivo' }), '30000');
+  await showPart(page, 'Efectivo contado');
   await counted.getByLabel('Billetes contados').pressSequentially('30000');
   await counted.getByRole('button', { name: 'Guardar efectivo contado' }).click();
   await expect(status).toHaveText('Cuadra');
@@ -126,6 +131,7 @@ test('efectivo contado: faltan, cuadra al registrar el sobre, sobran, queda en e
   // goTo looks at the menu as it is: wait for it after signing in.
   await expect(page.getByRole('navigation', { name: 'Principal' }).getByRole('link', { name: 'Actas', exact: true })).toBeVisible();
   await goTo(page, 'Actas');
+  await showPart(page, 'Efectivo contado');
   await expect(counted.getByTestId('counted-cash-amount')).toHaveText('$30.000');
   await expect(status).toHaveText('Cuadra');
   await expect(counted.getByRole('button')).toHaveCount(0);

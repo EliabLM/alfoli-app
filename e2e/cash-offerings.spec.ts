@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { countOffering } from './count-page';
+import { countOffering, showPart } from './count-page';
 import { expectNoSidewaysScroll } from './layout';
 import { openRecord, pickFund, save } from './ledger-page';
 import { goTo } from './navigation';
@@ -26,6 +26,7 @@ test('ofrendas en efectivo: se anotan varias, se corrigen y se borran, y el past
   await goTo(page, 'Conciliar');
   await page.getByRole('button', { name: 'Abrir conciliación' }).click();
   const offerings = page.getByRole('region', { name: 'Ofrendas en efectivo' });
+  await showPart(page, 'Ofrendas');
   await expect(offerings).toContainText('Aún no hay ofrendas en efectivo en esta quincena.');
   await expect(page.getByText('No las cuente otra vez')).toHaveCount(0);
 
@@ -90,6 +91,7 @@ test('ofrendas en efectivo: se anotan varias, se corrigen y se borran, y el past
   await expect(page.getByRole('navigation', { name: 'Principal' }).getByRole('link', { name: 'Actas', exact: true })).toBeVisible();
   await goTo(page, 'Actas');
   await expect(page.getByText('Usted ve el conteo en modo de solo lectura.')).toBeVisible();
+  await showPart(page, 'Ofrendas');
   await expect(offerings.getByRole('listitem')).toContainText('Ofrenda Ferretería de Prueba');
   await expect(offerings.getByTestId('loose-cash-total')).toHaveText('$250.000');
   await expect(offerings.getByRole('button')).toHaveCount(0);

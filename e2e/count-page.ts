@@ -1,4 +1,10 @@
 import { expect, type Locator, type Page } from '@playwright/test';
+import { isPhone } from './ledger-page';
+
+/** On a phone the count shows one part at a time (spec 128, the tabs of the Design). */
+export async function showPart(page: Page, tab: 'Sobres' | 'Ofrendas' | 'Transferencias' | 'Efectivo contado' | 'Resumen') {
+  if (isPhone(page)) await page.getByRole('tab', { name: tab, exact: true }).click();
+}
 
 export async function addMember(page: Page, name: string) {
   await page.goto('/miembros');
@@ -10,6 +16,7 @@ export async function addMember(page: Page, name: string) {
 }
 
 export async function countEnvelope(envelopes: Locator, member: string, amount: string) {
+  await showPart(envelopes.page(), 'Sobres');
   await envelopes.getByLabel('Miembro que diezma').fill(member.slice(0, 5));
   await envelopes.getByRole('option', { name: new RegExp(member) }).click();
   // With touches too, the next step is the amount.
@@ -24,6 +31,7 @@ export async function countEnvelope(envelopes: Locator, member: string, amount: 
 
 /** One cash offering of the count; without a concept it is "Ofrenda suelta". */
 export async function countOffering(offerings: Locator, amount: string, concept = '') {
+  await showPart(offerings.page(), 'Ofrendas');
   await offerings.getByLabel('Monto').pressSequentially(amount);
   if (concept) await offerings.getByLabel('Concepto (opcional)').fill(concept);
   await offerings.getByRole('button', { name: 'Guardar ofrenda' }).click();

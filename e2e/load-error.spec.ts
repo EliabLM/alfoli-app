@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { addMember, countEnvelope } from './count-page';
+import { addMember, countEnvelope, showPart } from './count-page';
 import { expectNoSidewaysScroll } from './layout';
 import { openRecord, pickFund, save } from './ledger-page';
 import { goTo } from './navigation';
@@ -71,18 +71,22 @@ test('conciliación sin conexión: cada bloque dice que no cargó y no se puede 
   const block = (name: string) => open.getByRole('region', { name, exact: true });
   const offerings = block('Ofrendas en efectivo');
   const money = block('Plata real');
+  await showPart(page, 'Ofrendas');
   const restore = await cutAfterSaving(page);
   await offerings.getByLabel('Monto').pressSequentially('40000');
   await offerings.getByRole('button', { name: 'Guardar ofrenda' }).click();
 
+  // On a phone, each part of the count says it in its own tab.
   const blocks = [
-    ['Ofrendas en efectivo', 'las ofrendas en efectivo'],
-    ['Transferencias', 'las transferencias'],
+    ['Ofrendas en efectivo', 'las ofrendas en efectivo', 'Ofrendas'],
+    ['Transferencias', 'las transferencias', 'Transferencias'],
+    ['Resumen de la quincena', 'el resumen', 'Resumen'],
     ['Reparto y gastos', 'los gastos'],
     ['Plata real', 'la plata real'],
     ['Diezmo de diezmos', 'el diezmo de diezmos'],
-  ];
-  for (const [name, what] of blocks) {
+  ] as const;
+  for (const [name, what, tab] of blocks) {
+    if (tab) await showPart(page, tab);
     await expect(block(name).getByText(`No pudimos cargar ${what}`)).toBeVisible();
     await expect(block(name).getByRole('button', { name: 'Intentar de nuevo' })).toBeVisible();
   }
@@ -94,6 +98,7 @@ test('conciliación sin conexión: cada bloque dice que no cargó y no se puede 
   // Closing cannot be undone: not with figures of before.
   await expect(open.getByRole('button', { name: 'Cerrar conciliación' })).toBeHidden();
   // Each offering is a new one: with the list unknown, it is not offered again.
+  await showPart(page, 'Ofrendas');
   await expect(offerings.getByRole('button', { name: 'Guardar ofrenda' })).toBeHidden();
   // What does not depend on the figures can still be written.
   await expect(money.getByRole('button', { name: 'Guardar efectivo real' })).toBeVisible();
