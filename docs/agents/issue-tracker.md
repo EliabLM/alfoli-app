@@ -48,8 +48,8 @@ Used by `/wayfinder`. The **map** is a single issue with **child** issues as tic
 ## Convenciones del equipo
 
 - Todo issue lleva una etiqueta de prioridad: `prioridad:alta`, `prioridad:media` o `prioridad:baja`. Lo que es para más adelante lleva además `backlog`.
-- El título empieza con el ID `[CC] ALF-NN —` y va en español. Para el número, mira el último que se usó (`gh issue list --state all --search "ALF- in:title sort:created-desc" --limit 5`).
-- Títulos y cuerpos en español, con las secciones **Contexto**, **Alcance**, **Criterios de aceptación** y **Fuera de alcance**.
+- Título simple en español, sin prefijos ni identificadores propios: el número del issue basta.
+- Cuerpo en español con la plantilla de `to-tickets`, cuyos encabezados quedan en inglés: **Parent**, **What to build**, **Acceptance criteria** y **Blocked by**. **Parent** se omite si el issue no sale de otro, y **Blocked by**, si los bloqueos ya están como dependencias nativas de GitHub.
 - Ramas `<tipo>/<n>-<tema>` (`feature/`, `fix/`, `hotfix/`, `chore/`, `docs/`) y commits en Conventional Commits.
 - Si el issue es complejo (migración, refactor que toca varios módulos, decisión de arquitectura), lleva la etiqueta `modelo: opus` y la línea `modelo: opus` en el cuerpo.
 - Los PR llevan `Closes #n`. Los agentes nunca fusionan PR ni hacen push a `main`.
