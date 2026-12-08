@@ -3,8 +3,10 @@ import {
   countedCashCheck,
   countedCashMessage,
   countSheet,
+  countTransferProblems,
   looseCashEntries,
   planCountedCash,
+  planCountTransfer,
   planEnvelope,
   planLooseCash,
   planLooseCashCorrection,
@@ -173,6 +175,94 @@ describe('planLooseCashCorrection (spec 128, story 15)', () => {
     }
     expect(planLooseCashCorrection(funds, meeting, current, { amount: '', concept: '' }).ok).toBe(false);
     expect(planLooseCashCorrection(funds, { ...meeting, status: 'CLOSED' }, current, input).ok).toBe(false);
+  });
+});
+
+describe('planCountTransfer (spec 128, stories 18 to 22)', () => {
+  const tithe = { kind: 'TITHE', memberId: marta.id, concept: '', amount: '200.000' };
+  const offering = { kind: 'OFFERING', memberId: '', concept: '', amount: '95.000' };
+
+  it('is a tithe of the member by transfer, dated the fortnight and marked as recorded in the count', () => {
+    expect(planCountTransfer(funds, members, meeting, tithe)).toMatchObject({
+      ok: true,
+      entry: {
+        type: 'INCOME',
+        fundId: tithes.id,
+        channel: 'TRANSFER',
+        memberId: marta.id,
+        amount: 20_000_000n,
+        date: '2026-11-30',
+        concept: 'Diezmo',
+        countedTransferOfId: meeting.id,
+      },
+    });
+  });
+
+  it('can be an anonymous tithe', () => {
+    expect(planCountTransfer(funds, members, meeting, { ...tithe, memberId: '', anonymous: true })).toMatchObject({
+      ok: true,
+      entry: { fundId: tithes.id, channel: 'TRANSFER', memberId: null, anonymous: true, concept: 'Diezmo anónimo' },
+    });
+  });
+
+  it('can be an offering, "Ofrenda" without a concept as in the book, and carries nobody', () => {
+    const planned = planCountTransfer(funds, members, meeting, { ...offering, memberId: marta.id, anonymous: true });
+
+    expect(planned).toMatchObject({
+      ok: true,
+      entry: { fundId: offerings.id, channel: 'TRANSFER', memberId: null, concept: 'Ofrenda', countedTransferOfId: meeting.id },
+    });
+    expect(planned.ok && planned.entry.anonymous).toBeFalsy();
+    expect(planned.ok && planned.entry.looseCashOfId).toBeFalsy();
+    expect(planCountTransfer(funds, members, meeting, { ...offering, concept: ' Ofrenda misionera ' })).toMatchObject({
+      ok: true,
+      entry: { concept: 'Ofrenda misionera' },
+    });
+  });
+
+  it('says what is missing, the member and the amount at once', () => {
+    expect(planCountTransfer(funds, members, meeting, { ...tithe, memberId: '', amount: '0' })).toEqual({
+      ok: false,
+      errors: ['Elija el miembro o marque Anónimo.', 'Escriba un monto mayor que cero.'],
+    });
+    expect(countTransferProblems({ ...tithe, memberId: '', amount: '' })).toEqual({
+      member: 'Elija el miembro o marque Anónimo.',
+      amount: 'Escriba un monto mayor que cero.',
+    });
+    expect(countTransferProblems({ ...offering, amount: '1.000' })).toEqual({});
+  });
+
+  it('refuses a kind that is neither tithe nor offering, and a member that is not of the church', () => {
+    expect(planCountTransfer(funds, members, meeting, { ...offering, kind: 'OTHER' })).toEqual({
+      ok: false,
+      errors: ['Elija Diezmo u Ofrenda.'],
+    });
+    expect(planCountTransfer(funds, members, meeting, { ...tithe, memberId: 'm-9' })).toEqual({
+      ok: false,
+      errors: ['El miembro no existe.'],
+    });
+  });
+
+  it('is only recorded inside an open reconciliation', () => {
+    expect(planCountTransfer(funds, members, null, tithe)).toEqual({ ok: false, errors: ['No hay una conciliación abierta.'] });
+    expect(planCountTransfer(funds, members, { ...meeting, status: 'CLOSED' }, tithe).ok).toBe(false);
+  });
+});
+
+describe('countSheet: transfers of the count and of the book (spec 128, story 23)', () => {
+  it('lists them together, the last one recorded first, each with its kind, its fund and where it came from', () => {
+    const inBook = entry({ fundId: tithes.id, memberId: marta.id, channel: 'TRANSFER', amount: 20_000_000n });
+    const inCount = entry({ channel: 'TRANSFER', countedTransferOfId: meeting.id, amount: 3_000_000n });
+    const toTemple = entry({ fundId: temple.id, channel: 'TRANSFER', amount: 1_000_000n });
+
+    const { transfers } = countSheet(funds, members, [inBook, inCount, toTemple], meeting.id);
+
+    expect(transfers.lines).toMatchObject([
+      { id: toTemple.id, kind: 'OTHER', fundName: 'Protemplo', fromCount: false },
+      { id: inCount.id, kind: 'OFFERING', fundName: 'Ofrendas', fromCount: true },
+      { id: inBook.id, kind: 'TITHE', fundName: 'Diezmos', fromCount: false, memberName: 'Marta Inventada' },
+    ]);
+    expect(transfers).toMatchObject({ tithes: 20_000_000n, offerings: 3_000_000n, others: 1_000_000n });
   });
 });
 

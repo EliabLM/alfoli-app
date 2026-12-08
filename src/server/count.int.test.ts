@@ -12,6 +12,7 @@ import {
   getReconciliations,
   listFunds,
   openReconciliation,
+  recordCountTransfer,
   recordEnvelope,
   recordIncome,
   recordLooseCash,
@@ -279,5 +280,95 @@ describe('closing after the count', () => {
     const { open } = await getReconciliations(db, b.treasurerId);
 
     expect(open!.count).toMatchObject({ envelopes: { total: 0n }, looseCash: { total: 0n, lines: [] } });
+  });
+});
+
+describe('recordCountTransfer (spec 128, stories 18 to 24)', () => {
+  const transfer = (input: { kind: string; memberId?: string; anonymous?: boolean; concept?: string; amount: string }) =>
+    recordCountTransfer(db, a.treasurerId, { reconciliationId: meeting.id, memberId: '', concept: '', ...input });
+  const asEdit = (entry: { date: string; concept: string; fundId: string }, channel: 'CASH' | 'TRANSFER') => ({
+    date: entry.date,
+    concept: entry.concept,
+    amount: '90.000',
+    fundId: entry.fundId,
+    channel,
+    memberId: '',
+    ministryId: '',
+    lineItemId: '',
+    relatedParty: false,
+  });
+
+  it('records a tithe with its member, an anonymous one and an offering as pending transfers of the fortnight', async () => {
+    const tithe = await transfer({ kind: 'TITHE', memberId, amount: '200.000' });
+    const anonymous = await transfer({ kind: 'TITHE', anonymous: true, amount: '80.000' });
+    const offering = await transfer({ kind: 'OFFERING', amount: '95.000' });
+
+    for (const saved of [tithe, anonymous, offering]) {
+      expect(saved).toMatchObject({ date: '2026-11-30', channel: 'TRANSFER', countedTransferOfId: meeting.id, reconciliationId: null });
+    }
+    expect((await sheet()).transfers).toMatchObject({
+      tithes: 28_000_000n,
+      offerings: 9_500_000n,
+      lines: [
+        { id: offering.id, concept: 'Ofrenda', fromCount: true },
+        { id: anonymous.id, anonymous: true, fromCount: true },
+        { id: tithe.id, memberName: 'Familia Ríos Prueba', fromCount: true },
+      ],
+    });
+    expect(await entryLog()).toEqual([
+      expect.objectContaining({ action: 'entry.created', entityId: tithe.id, after: expect.objectContaining({ memberId, channel: 'TRANSFER' }) }),
+      expect.objectContaining({ action: 'entry.created', entityId: anonymous.id }),
+      expect.objectContaining({ action: 'entry.created', entityId: offering.id }),
+    ]);
+  });
+
+  it('keeps its origin when corrected, and loses it if it stops being a transfer', async () => {
+    const offering = await transfer({ kind: 'OFFERING', amount: '95.000' });
+
+    await editEntry(db, a.treasurerId, offering.id, asEdit(offering, 'TRANSFER'));
+    expect((await sheet()).transfers.lines).toMatchObject([{ id: offering.id, amount: 9_000_000n, fromCount: true }]);
+
+    const moved = await editEntry(db, a.treasurerId, offering.id, asEdit(offering, 'CASH'));
+    expect(moved.countedTransferOfId).toBeNull();
+    expect((await sheet()).transfers.lines).toEqual([]);
+  });
+
+  it('does not take the meeting or the member of another church, even if the service is skipped', async () => {
+    const other = await openReconciliation(db, b.treasurerId, new Date('2026-12-06T20:00:00Z'));
+    const stranger = (await createMember(db, b.treasurerId, { name: 'Persona Ajena', type: 'PERSON' })).id;
+
+    await expect(
+      recordCountTransfer(db, a.treasurerId, { reconciliationId: other.id, kind: 'OFFERING', memberId: '', concept: '', amount: '1.000' }),
+    ).rejects.toThrow('No hay una conciliación abierta.');
+    await expect(transfer({ kind: 'TITHE', memberId: stranger, amount: '1.000' })).rejects.toThrow('El miembro no existe.');
+    const insert = asApp({ churchId: a.churchId }, (client) =>
+      client.query(
+        `INSERT INTO entries (id, church_id, type, date, concept, amount, fund_id, channel, recorded_by, counted_transfer_of_id)
+         VALUES (gen_random_uuid(), $1, 'INCOME', '2026-12-06', 'Otra', 1000, $2, 'TRANSFER', $3, $4)`,
+        [a.churchId, fundId.OFFERINGS, a.treasurerId, other.id],
+      ),
+    );
+    await expect(insert).rejects.toThrow(/foreign key/);
+    expect(await entryLog()).toEqual([]);
+  });
+
+  it('the database only marks an income by transfer', async () => {
+    const insert = asApp({ churchId: a.churchId }, (client) =>
+      client.query(
+        `INSERT INTO entries (id, church_id, type, date, concept, amount, fund_id, channel, recorded_by, counted_transfer_of_id)
+         VALUES (gen_random_uuid(), $1, 'INCOME', '2026-12-06', 'Otra', 1000, $2, 'CASH', $3, $4)`,
+        [a.churchId, fundId.OFFERINGS, a.treasurerId, meeting.id],
+      ),
+    );
+    await expect(insert).rejects.toThrow(/entries_counted_transfer_fields/);
+  });
+
+  it('another church sees none of them, and none is recorded once the meeting is closed', async () => {
+    await transfer({ kind: 'OFFERING', amount: '95.000' });
+    await openReconciliation(db, b.treasurerId, new Date('2026-12-06T20:00:00Z'));
+    expect((await getReconciliations(db, b.treasurerId)).open!.count.transfers.lines).toEqual([]);
+
+    await close();
+    await expect(transfer({ kind: 'OFFERING', amount: '1.000' })).rejects.toThrow('La conciliación ya está cerrada');
   });
 });
