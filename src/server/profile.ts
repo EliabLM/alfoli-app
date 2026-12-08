@@ -1,5 +1,7 @@
 import { APIError } from 'better-auth/api';
+import type { Rejection } from '@/domain/funds';
 import { planPasswordChange, WRONG_CURRENT_PASSWORD, type PasswordChange, type PasswordErrors } from '@/domain/password';
+import { isSameUserName, planUserName } from '@/domain/user-name';
 import { writeAuditLog } from './audit';
 import { auth } from './auth';
 import type { Db } from './db';
@@ -9,6 +11,36 @@ import { inChurchOf } from './treasury';
  * What a user changes about themselves (spec #79). Not a treasury write: the
  * pastor does it too, only to their own account.
  */
+
+export type NameResult = { ok: true; name: string } | Rejection;
+
+/**
+ * Changes the name of the signed-in user (stories 7 to 9, 16 and 21): the only
+ * way to do it, with the rule of the domain. It writes the user itself instead
+ * of going through Better Auth, so the name and its audit entry share one
+ * transaction. The row is locked while it is read: of two changes at once, each
+ * entry says the name it really replaced.
+ */
+export async function changeName(db: Db, userId: string, typed: string): Promise<NameResult> {
+  return inChurchOf(db, userId, async ({ tx, churchId }) => {
+    const [user] = await tx.$queryRaw<{ name: string }[]>`SELECT name FROM users WHERE id = ${userId} FOR UPDATE`;
+    // Before the rule: a name saved before it may not pass, and keeping it changes nothing.
+    if (isSameUserName(user.name, typed)) return { ok: true as const, name: user.name };
+    const plan = planUserName(typed);
+    if (!plan.ok) return plan;
+    await tx.user.update({ where: { id: userId }, data: { name: plan.name } });
+    await writeAuditLog(tx, {
+      churchId,
+      userId,
+      action: 'user.nameChanged',
+      entity: 'User',
+      entityId: userId,
+      before: { name: user.name },
+      after: { name: plan.name },
+    });
+    return plan;
+  });
+}
 
 export type PasswordResult = { ok: true } | { ok: false; errors: PasswordErrors };
 

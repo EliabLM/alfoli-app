@@ -27,9 +27,10 @@ export const auth = betterAuth({
     minPasswordLength: MIN_PASSWORD_LENGTH,
     maxPasswordLength: MAX_PASSWORD_LENGTH,
   },
-  // Not over HTTP: the password is changed from Perfil (src/server/profile.ts),
-  // which records it in the audit log. `auth.api` still offers it.
-  disabledPaths: ['/change-password'],
+  // Not over HTTP: the password and the name are changed from Perfil
+  // (src/server/profile.ts), which records them in the audit log and checks the
+  // rule of the name. `auth.api` still offers both.
+  disabledPaths: ['/change-password', '/update-user'],
   rateLimit: { customRules: { '/sign-in/email': { window: 60, max: signInMaxAttempts() } } },
   advanced: { ipAddress: { trustedProxies: parseTrustedProxies(process.env.AUTH_TRUSTED_PROXIES) } },
   telemetry: { enabled: false },

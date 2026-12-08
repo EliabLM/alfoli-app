@@ -8,8 +8,9 @@ import { inChurchOf } from './context';
 
 // ---------------------------------------------------------------------------
 // The audit log, read (spec #1, stories 58 and 59). Tesorero and pastor read
-// it; nobody writes it from here. The log keeps ids only (a name saved there
-// could never be removed), so the names are resolved when it is read.
+// it; nobody writes it from here. The log keeps ids (a name saved there could
+// never be removed), so the names are resolved when it is read. The change of a
+// user's own name is the exception: its entry is about the name before and after.
 // ---------------------------------------------------------------------------
 
 export type AuditRow = {
