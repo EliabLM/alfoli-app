@@ -86,6 +86,8 @@ test('ofrendas en efectivo: se anotan varias, se corrigen y se borran, y el past
   await page.getByRole('button', { name: 'Crear clave y entrar' }).click();
   await expect(page.getByRole('heading', { name: church.name })).toBeVisible();
 
+  // goTo looks at the menu as it is: wait for it after signing in.
+  await expect(page.getByRole('navigation', { name: 'Principal' }).getByRole('link', { name: 'Actas', exact: true })).toBeVisible();
   await goTo(page, 'Actas');
   await expect(page.getByText('Usted ve el conteo en modo de solo lectura.')).toBeVisible();
   await expect(offerings.getByRole('listitem')).toContainText('Ofrenda Ferretería de Prueba');
