@@ -174,8 +174,10 @@ model Entry {
   lineItemId       String?         @map("line_item_id") @db.Uuid
   /// Payment to a person tied to the treasury: listed apart.
   relatedParty     Boolean         @default(false) @map("related_party")
-  /// The member who gave it: only a tithe has one. Never copied into the concept or the audit log.
+  /// The member who gave it: only a tithe has one, unless it is anonymous. Never copied into the concept or the audit log.
   memberId         String?         @map("member_id") @db.Uuid
+  /// A tithe whose giver is not identified: it has no member (CHECK and trigger in the migration).
+  anonymous        Boolean         @default(false)
   /// The reconciliation that took it; empty while it is pending. Once set, a
   /// trigger refuses any UPDATE or DELETE of the entry: it is only reversed.
   reconciliationId String?         @map("reconciliation_id") @db.Uuid

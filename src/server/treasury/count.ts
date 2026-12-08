@@ -16,11 +16,11 @@ import { lockReconciliation } from './reconciliations';
 // and two saves of the loose cash do not make two entries.
 // ---------------------------------------------------------------------------
 
-/** Records the envelope of one member: a pending cash tithe (story 44). */
+/** Records an envelope: a pending cash tithe of one member, or an anonymous one (story 44; spec 113, story 27). */
 export function recordEnvelope(
   db: Db,
   userId: string,
-  input: { reconciliationId: string; memberId: string; amount: string },
+  input: { reconciliationId: string; memberId: string; anonymous?: boolean; amount: string },
 ): Promise<Entry> {
   return asTreasurer(db, userId, async (context) => {
     const meeting = await lockReconciliation(context.tx, input.reconciliationId);
