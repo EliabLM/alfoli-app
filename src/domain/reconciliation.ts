@@ -82,6 +82,18 @@ function followingFortnight(fortnight: string): string {
 }
 
 /**
+ * The date a new income proposes (spec 113, stories 21 to 23): that of the
+ * fortnight the next meeting will close, as the paper book writes it. With a
+ * reconciliation open, its fortnight. Without one, the last 15th or end of
+ * month passed, or the next one if that one is already closed.
+ */
+export function proposedIncomeDate(today: string, openFortnight: string | null, lastClosedFortnight: string | null): string {
+  if (openFortnight) return openFortnight;
+  const passed = fortnightOf(today);
+  return lastClosedFortnight && lastClosedFortnight >= passed ? followingFortnight(passed) : passed;
+}
+
+/**
  * The fortnights left without a reconciliation (story 43): those after the
  * last one closed and before the one a meeting held on `meetingDate` closes.
  * None before the first reconciliation. It never blocks anything.
