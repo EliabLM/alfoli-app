@@ -98,7 +98,6 @@ function MemberSheet({
               <Input
                 name="name"
                 required
-                maxLength={80}
                 autoComplete="off"
                 autoFocus
                 value={name}
