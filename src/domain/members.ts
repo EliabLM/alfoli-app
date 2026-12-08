@@ -7,6 +7,7 @@
  */
 
 import type { Rejection } from './funds';
+import { initialsOf } from './user-name';
 
 export type MemberType = 'PERSON' | 'FAMILY';
 
@@ -97,6 +98,14 @@ export function planMemberActive(members: readonly Member[], id: string, active:
   const member = findMember(members, id);
   if (!member) return reject('El miembro no existe.');
   return { ok: true, before: member, after: { ...member, active } };
+}
+
+/**
+ * The circle of a member: «Familia Rincón Ortega» → «RO». Every family could
+ * start with that word, so it does not count unless it is the whole name.
+ */
+export function memberInitialsOf(name: string): string {
+  return initialsOf(name.replace(/^Familia\s+/i, ''));
 }
 
 const byName = (a: Member, b: Member) => a.name.localeCompare(b.name, 'es');
