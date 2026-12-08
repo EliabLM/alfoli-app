@@ -38,3 +38,64 @@ describe('planUserName: names it accepts', () => {
     accepts(`  ${'a'.repeat(39)}   ${'b'.repeat(40)}  `, `${'a'.repeat(39)} ${'b'.repeat(40)}`);
   });
 });
+
+describe('planUserName: names it rejects, saying which rule failed', () => {
+  const rejects = (typed: string, message: string) =>
+    expect(planUserName(typed)).toEqual({ ok: false, errors: [message] });
+
+  const EMPTY = 'Escriba su nombre.';
+  const NUMBERS = 'El nombre no puede llevar números.';
+  const EMOJIS = 'El nombre no puede llevar emojis.';
+  const SYMBOLS = 'El nombre solo puede llevar letras, espacios, guion y apóstrofo.';
+  const INVISIBLE = 'El nombre no puede llevar caracteres invisibles.';
+  const BETWEEN = 'El guion y el apóstrofo van entre dos letras.';
+  const TWO_LETTERS = 'El nombre debe tener al menos dos letras.';
+  const TOO_LONG = 'El nombre puede tener hasta 80 caracteres.';
+
+  it.each(['', '   ', ' '])('asks for the name when there is none (%j)', (name) => rejects(name, EMPTY));
+
+  it.each(['Elena 2', 'R2D2', 'Juan ½', 'Luis Ⅳ', 'Ana ٣'])('rejects the number in «%s»', (name) =>
+    rejects(name, NUMBERS),
+  );
+
+  it.each(['Elena 😀', 'Ana ❤️', 'Luis 👨‍👩‍👧', 'Rosa 🇨🇴', 'Marta 👍🏽'])('rejects the emoji in «%s»', (name) =>
+    rejects(name, EMOJIS),
+  );
+
+  it.each(['ana@ejemplo', 'Ana #', 'Ana $', 'Ana P.', 'ana_perez', 'Ana, Luis', 'Ana ©', 'Ana ‘Anita’', 'Ana–Luisa', '<Ana>'])(
+    'rejects the symbol in «%s»',
+    (name) => rejects(name, SYMBOLS),
+  );
+
+  it.each([
+    ['zero width space', 'Ele​na'],
+    ['zero width space at the end', 'Elena​'],
+    ['byte order mark', '﻿Elena'],
+    ['zero width joiner', 'Ele‍na'],
+    ['right to left override', 'Elena‮'],
+    ['soft hyphen', 'Ele­na'],
+    ['tab', 'Elena\tEjemplo'],
+    ['line break', 'Elena\n'],
+    ['null', 'Ele\u0000na'],
+    ['hangul filler, an invisible letter', 'Anaㅤ'],
+    ['combining grapheme joiner', 'An͏a'],
+  ])('rejects the %s', (_label, name) => rejects(name, INVISIBLE));
+
+  it.each(['-Ana', 'Ana-', "'Ana", "Ana'", 'María--José', "D''Alessandro", 'Ana - Luisa', "D' Alessandro", '--'])(
+    'rejects the hyphen or apostrophe that is not between two letters in «%s»',
+    (name) => rejects(name, BETWEEN),
+  );
+
+  it.each(['A', ' a ', 'é'])('requires two letters (%j)', (name) => rejects(name, TWO_LETTERS));
+
+  it('rejects more than 80 characters', () => rejects('a'.repeat(81), TOO_LONG));
+
+  it('reports one rule at a time, in the order of the table of the Design', () => {
+    rejects('7 😀', NUMBERS);
+    rejects('😀 @', EMOJIS);
+    rejects('@​', SYMBOLS);
+    rejects('-​', INVISIBLE);
+    rejects('A-', BETWEEN);
+    rejects('A'.padEnd(90, '.'), SYMBOLS);
+  });
+});
