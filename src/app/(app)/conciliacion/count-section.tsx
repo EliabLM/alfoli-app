@@ -194,8 +194,8 @@ export function CountSection({
   const current = status === 'ready';
   const tabs = useCountTabs();
   return (
-    // The tabs are fixed at the top of a phone: the search the cursor goes back to stays below them.
-    <div ref={tabs.start} className="space-y-5 max-md:[&_[role=combobox]]:scroll-mt-32">
+    // The tabs are fixed at the top of a phone: the field the cursor goes back to stays below them.
+    <div ref={tabs.start} className="space-y-5 max-md:[&_input]:scroll-mt-32">
       {!canWrite && <Alert variant="info">Usted ve el conteo en modo de solo lectura.</Alert>}
       <CountTabs tabs={tabs}>
         {current && <CountedCashLine countedCash={countedCash} onClick={() => tabs.select('counted')} />}
