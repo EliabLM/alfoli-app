@@ -93,3 +93,20 @@ test('an incomplete income marks in red everything that is missing at once, and 
   await expect(form.getByText('Escriba el concepto.')).toBeVisible();
   await expect(form.getByLabel('Monto')).toHaveAttribute('aria-invalid', 'true');
 });
+
+// --muted-foreground of each theme, whose AA contrast on --card guards theme-tokens.test.ts.
+for (const [colorScheme, muted] of [
+  ['light', 'rgb(96, 91, 82)'],
+  ['dark', 'rgb(168, 162, 150)'],
+] as const) {
+  test(`the help of the amount is readable (${colorScheme})`, async ({ page }) => {
+    await page.emulateMedia({ colorScheme });
+    await signIn(page);
+    await page.goto('/libro');
+    const form = await openRecord(page, 'Gasto');
+
+    const amount = form.getByLabel('Monto');
+    await expect(amount).toHaveAttribute('placeholder', '0');
+    expect(await amount.evaluate((input) => getComputedStyle(input, '::placeholder').color)).toBe(muted);
+  });
+}
