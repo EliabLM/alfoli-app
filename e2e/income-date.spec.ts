@@ -2,7 +2,7 @@ import { expect, test } from '@playwright/test';
 import { fortnightOf, proposedIncomeDate } from '../src/domain/reconciliation';
 import { dayLabel, localDate } from '../src/domain/time';
 import { addMember, countEnvelope } from './count-page';
-import { entryLine, openRecord, pickFund, save } from './ledger-page';
+import { openRecord, pickFund, save } from './ledger-page';
 import { goTo } from './navigation';
 import { registerChurch, signInAndAccept } from './own-church';
 
@@ -55,5 +55,8 @@ test('fecha propuesta: la quincena en los ingresos y en los sobres, hoy en los g
   await pickFund(form, 'Ofrendas');
   await form.getByLabel('Monto').fill('50000');
   await save(form, 'Ingreso');
-  await expect(entryLine(page, 'Ofrenda').filter({ hasText: '$50.000' })).toBeVisible();
+  // In the book under that date: a row of the table on a laptop, an item of the day's list on a phone.
+  const row = page.getByRole('row').filter({ hasText: dayLabel(next) });
+  const item = page.getByRole('region', { name: dayLabel(next) }).getByRole('listitem');
+  await expect(row.or(item).filter({ hasText: '$50.000' })).toBeVisible();
 });
