@@ -14,9 +14,9 @@ export async function goTo(page: Page, section: string) {
   await link.click();
 }
 
-/** Signs out: the button is in the side menu on a laptop and in Más on a phone. */
+/** Signs out: «Cerrar sesión» in the foot of the side menu on a laptop, «Salir» in Más on a phone. */
 export async function signOut(page: Page) {
-  const button = page.getByRole('button', { name: 'Salir' });
+  const button = page.getByRole('button', { name: /^(Cerrar sesión|Salir)$/ });
   if ((await button.count()) === 0) {
     await page.getByRole('link', { name: 'Más', exact: true }).click();
     await expect(page.getByRole('heading', { name: 'Más' })).toBeVisible();

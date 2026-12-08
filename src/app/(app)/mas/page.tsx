@@ -3,6 +3,7 @@ import Link from 'next/link';
 import { ChevronRight, FileText } from 'lucide-react';
 import { ThemeSwitcher } from '@/components/theme';
 import { Badge } from '@/components/ui/badge';
+import { initialsOf } from '@/lib/initials';
 import { requireAppAccess } from '@/server/current';
 import { NavIconOf } from '../app-nav';
 import { navigationFor } from '../navigation';
@@ -26,12 +27,7 @@ export default async function MorePage() {
       {church?.role === 'PASTOR' && (
         <div className="mt-6 flex items-center gap-3 rounded-xl border border-border bg-card p-3.5">
           <span aria-hidden="true" className="flex size-11 flex-none items-center justify-center rounded-full bg-info-soft text-[15px] font-bold text-info">
-            {user.name
-              .split(/\s+/)
-              .filter(Boolean)
-              .slice(0, 2)
-              .map((word) => word[0].toLocaleUpperCase('es'))
-              .join('')}
+            {initialsOf(user.name)}
           </span>
           <div className="flex min-w-0 flex-col items-start gap-1">
             <b className="text-base break-words">{user.name}</b>

@@ -3,6 +3,7 @@
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { BookOpen, ClipboardCheck, History, FileText, Landmark, Menu, Tags, Users, UsersRound, Wallet, type LucideIcon } from 'lucide-react';
+import { SidebarTooltip, useSidebar } from '@/components/ui/sidebar';
 import { cn } from '@/lib/utils';
 import { isActive, MORE_HREF, type NavIcon, type NavItem } from './navigation';
 
@@ -61,26 +62,33 @@ export function BottomBar({ tabs, more }: { tabs: NavItem[]; more: NavItem[] }) 
   );
 }
 
-/** Desktop: side menu with the same sections, all of them in sight. */
+/**
+ * Desktop: side menu with the same sections, all of them in sight. Hidden, it
+ * keeps only the icons; each link keeps its name for screen readers and
+ * shows it in a tooltip.
+ */
 export function SideMenu({ items }: { items: NavItem[] }) {
   const pathname = usePathname();
+  const { open } = useSidebar();
   return (
     <nav aria-label="Principal" className="flex flex-col gap-1">
       {items.map((item) => {
         const active = isActive(pathname, item.href);
         return (
+          <SidebarTooltip key={item.href} label={item.label}>
           <Link
-            key={item.href}
             href={item.href}
             aria-current={active ? 'page' : undefined}
             className={cn(
-              'flex h-11 items-center gap-3 rounded-lg px-3 text-[15px] outline-none focus-visible:ring-[3px] focus-visible:ring-ring/40',
+              'flex h-11 flex-none items-center gap-3 rounded-lg text-[15px] outline-none focus-visible:ring-[3px] focus-visible:ring-ring/40',
+              open ? 'px-3' : 'mx-auto w-11 justify-center',
               active ? 'bg-accent font-semibold text-accent-foreground' : 'text-foreground hover:bg-secondary',
             )}
           >
-            <NavIconOf icon={item.icon} className="size-5" />
-            {item.label}
+            <NavIconOf icon={item.icon} className="size-5 flex-none" />
+            <span className={open ? undefined : 'sr-only'}>{item.label}</span>
           </Link>
+          </SidebarTooltip>
         );
       })}
     </nav>
