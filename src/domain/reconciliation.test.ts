@@ -107,6 +107,10 @@ describe('closing a reconciliation (stories 41, 53 and 54)', () => {
       ok: true,
       entryIds: [forgotten.id, late.id],
       attendeeIds: ['u-tes', 'u-pas'],
+      attendees: [
+        { userId: 'u-tes', name: 'Ana Prueba' },
+        { userId: 'u-pas', name: 'Pastor Prueba' },
+      ],
       fortnight: open.fortnight,
       balancesDate: null,
     });
@@ -122,6 +126,22 @@ describe('closing a reconciliation (stories 41, 53 and 54)', () => {
       errors: ['Uno de los presentes no es de la iglesia.'],
     });
     expect(planClose(open, [], people, ['u-pas', 'u-pas'])).toMatchObject({ ok: true, attendeeIds: ['u-pas'] });
+  });
+
+  it('keeps the name each attendee has at the closing, for the minutes (spec #79, story 20)', () => {
+    expect(planClose(open, [], people, ['u-pas', 'u-tes', 'u-pas'])).toMatchObject({
+      ok: true,
+      attendees: [
+        { userId: 'u-pas', name: 'Pastor Prueba' },
+        { userId: 'u-tes', name: 'Ana Prueba' },
+      ],
+    });
+
+    const renamed = people.map((person) => (person.userId === 'u-tes' ? { ...person, name: 'Ana María Prueba' } : person));
+    expect(planClose(open, [], renamed, ['u-tes'])).toMatchObject({
+      ok: true,
+      attendees: [{ userId: 'u-tes', name: 'Ana María Prueba' }],
+    });
   });
 
   it('closes a meeting with no pending entries: nothing blocks it', () => {
