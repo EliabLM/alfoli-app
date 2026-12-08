@@ -12,7 +12,7 @@ export default async function LoginPage() {
         <BrandMark className="size-11 rounded-[11px]" />
         <h1 className="text-[28px] leading-[34px] font-bold">Alfolí</h1>
       </div>
-      <p className="mt-2 text-muted-foreground">Contabilidad de su iglesia</p>
+      <p className="mt-2 text-muted-foreground">Contabilidad para su iglesia</p>
       <LoginForm />
     </main>
   );
