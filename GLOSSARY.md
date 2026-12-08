@@ -81,7 +81,7 @@ _Avoid_: ofrenda de alabanzas, diezmo del diezmo
 ## Control
 
 **Conteo**:
-El acto de contar la plata dentro de una conciliación: los sobres (cada diezmo), el efectivo suelto y las transferencias, por separado. Junta varios cultos y no se segmenta por culto.
+El acto de contar la plata dentro de una conciliación: los sobres (cada diezmo), el efectivo suelto y las transferencias, por separado, y el efectivo contado. Junta varios cultos y no se segmenta por culto.
 _Avoid_: arqueo, cierre de caja, culto
 
 **Sobre**:
@@ -91,6 +91,10 @@ _Avoid_: ofrenda, comprobante
 **Efectivo suelto**:
 La ofrenda en efectivo que llegó sin sobre. En el conteo puede anotarse en varias partes, cada una con su monto y un concepto opcional («Ofrenda suelta» si no lleva); mientras esté pendiente, cada parte se corrige o se borra.
 _Avoid_: caja menor, sobrante
+
+**Efectivo contado**:
+El total de billetes que se cuenta en la reunión. Se compara con lo registrado en efectivo que toma la conciliación (los ingresos en efectivo de cualquier fondo, menos las anulaciones de ingresos en efectivo) y dice si cuadra, cuánto falta por registrar o cuánto sobra. No es un movimiento, no cambia saldos y no es la plata real. Se corrige mientras la conciliación está abierta y nunca impide cerrarla.
+_Avoid_: plata real, arqueo, conteo de billetes
 
 **Plata real**:
 La plata que de verdad hay en cada medio el día de la reunión: el efectivo que tienen los pastores y el saldo del Nequi. Se anota en la conciliación, un monto por medio, y puede ser cero.
@@ -113,7 +117,7 @@ Una quincena que quedó sin conciliación: las que hay entre la última concilia
 _Avoid_: quincena vencida, atraso
 
 **Acta**:
-Lo que queda de una conciliación cerrada y leen el tesorero y los pastores: quincena, fecha de la reunión, presentes, totales por fondo y medio, diferencias con sus notas, traslado del diezmo de diezmos y movimientos. No se guarda aparte: se arma con los movimientos que tomó. De cada presente guarda el nombre que tenía al cerrarse la conciliación, para que el acta no cambie si luego lo cambia.
+Lo que queda de una conciliación cerrada y leen el tesorero y los pastores: quincena, fecha de la reunión, presentes, totales por fondo y medio, diferencias con sus notas, efectivo contado con su diferencia (si se anotó), traslado del diezmo de diezmos y movimientos. No se guarda aparte: se arma con los movimientos que tomó. De cada presente guarda el nombre que tenía al cerrarse la conciliación, para que el acta no cambie si luego lo cambia.
 _Avoid_: informe, reporte
 
 **Movimiento de fecha anterior**:

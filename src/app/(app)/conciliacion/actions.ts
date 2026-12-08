@@ -6,8 +6,9 @@ import {
   adjustTitheTransfer,
   closeReconciliation,
   correctLooseCash,
-  deleteEntry,
+  deleteLooseCash,
   getReconciliations,
+  noteCountedCash,
   noteRealMoney,
   openOpeningBalances,
   openReconciliation,
@@ -69,7 +70,15 @@ export async function saveLooseCashAction(_state: FormState, form: FormData): Pr
 }
 
 export async function deleteLooseCashAction(_state: FormState, form: FormData): Promise<FormState> {
-  return inPlace((userId) => deleteEntry(getDb(), userId, text(form, 'entryId')));
+  return inPlace((userId) =>
+    deleteLooseCash(getDb(), userId, { reconciliationId: text(form, 'reconciliationId'), entryId: text(form, 'entryId') }),
+  );
+}
+
+export async function noteCountedCashAction(_state: FormState, form: FormData): Promise<FormState> {
+  return inPlace((userId) =>
+    noteCountedCash(getDb(), userId, { reconciliationId: text(form, 'reconciliationId'), amount: text(form, 'amount') }),
+  );
 }
 
 export async function noteRealMoneyAction(_state: FormState, form: FormData): Promise<FormState> {

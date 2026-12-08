@@ -1,6 +1,5 @@
 'use client';
 
-import { unstable_rethrow } from 'next/navigation';
 import { useActionState, useEffect, useId, useRef, useState } from 'react';
 import { Pencil, Trash2 } from 'lucide-react';
 import { LOOSE_CASH_CONCEPT, type CountLine } from '@/domain/count';
@@ -13,29 +12,15 @@ import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/compone
 import { Input } from '@/components/ui/input';
 import { SavedToast } from '@/components/ui/toast';
 import { cn } from '@/lib/utils';
-import { INITIAL_FORM_STATE, type FormState } from '../form-state';
+import { INITIAL_FORM_STATE } from '../form-state';
 import { AmountField } from '../libro/entry-form';
 import { NotLoaded } from '../load-state';
 import type { Reloading } from '../use-reloadable';
 import { deleteLooseCashAction, saveLooseCashAction } from './actions';
+import { orOffline } from './or-offline';
 
 // The cash offerings of the count, as the Design (spec 128): one form to add or
 // correct, and the list with its buttons.
-
-type Action = (state: FormState, form: FormData) => Promise<FormState>;
-
-/** An action that could not reach the server says so in the form, with what was typed still there. */
-const orOffline =
-  (action: Action, message: string): Action =>
-  async (state, form) => {
-    try {
-      return await action(state, form);
-    } catch (error) {
-      // A redirect (the session ended) is not a lost connection.
-      unstable_rethrow(error);
-      return { error: message, done: 0 };
-    }
-  };
 
 const save = orOffline(saveLooseCashAction, 'No se guardó. Revise la conexión e intente de nuevo.');
 const remove = orOffline(deleteLooseCashAction, 'No se borró. Revise la conexión e intente de nuevo.');
@@ -111,7 +96,17 @@ function OfferingForm({
 }
 
 /** Deleting takes it out of the book too: it asks first. */
-function ConfirmDelete({ line, onCancel, onDeleted }: { line: CountLine; onCancel: () => void; onDeleted: () => void }) {
+function ConfirmDelete({
+  reconciliationId,
+  line,
+  onCancel,
+  onDeleted,
+}: {
+  reconciliationId: string;
+  line: CountLine;
+  onCancel: () => void;
+  onDeleted: () => void;
+}) {
   const [state, action, pending] = useActionState(remove, INITIAL_FORM_STATE);
 
   useEffect(() => {
@@ -128,6 +123,7 @@ function ConfirmDelete({ line, onCancel, onDeleted }: { line: CountLine; onCance
           Sale del conteo y del libro, y el total de ofrendas baja {formatPesos(line.amount)}.
         </DialogDescription>
         <form action={action} className="flex flex-col gap-3">
+          <input type="hidden" name="reconciliationId" value={reconciliationId} />
           <input type="hidden" name="entryId" value={line.id} />
           {state.error && (
             <Alert variant="destructive" role="alert">
@@ -219,6 +215,7 @@ export function LooseCash({
       )}
       {deleting && (
         <ConfirmDelete
+          reconciliationId={reconciliationId}
           line={deleting}
           onCancel={() => setDeleting(null)}
           onDeleted={() => {

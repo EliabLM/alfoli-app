@@ -77,6 +77,7 @@ const NOT_WRITES = new Set([
   // Helpers that need the transaction of a context already checked.
   'entrySnapshot',
   'saveEntry',
+  'removeEntry',
   'lockReconciliation',
   'loadEntries',
   'loadEntryCatalogs',
