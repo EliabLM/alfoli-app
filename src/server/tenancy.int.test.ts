@@ -16,6 +16,7 @@ const CHURCH_TABLES = [
   'reconciliation_attendees',
   'invitations',
   'money_accounts',
+  'reconciliation_real_money',
 ];
 
 afterAll(async () => {
