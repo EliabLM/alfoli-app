@@ -220,12 +220,21 @@ export function MemberPicker({
           Miembro que diezma
         </label>
         <label className="flex min-h-11 cursor-pointer items-center gap-2 text-[15px] font-medium">
-          <input type="checkbox" checked={anonymous} onChange={(event) => mark(event.target.checked)} className="size-5 accent-primary" />
+          {/* Also marked from the list: `checked` draws it, and the default follows for the reset after a refusal. */}
+          <input
+            ref={(box) => {
+              if (box) box.defaultChecked = anonymous;
+            }}
+            type="checkbox"
+            checked={anonymous}
+            onChange={(event) => mark(event.target.checked)}
+            className="size-5 accent-primary"
+          />
           Anónimo
         </label>
       </div>
       <input type="hidden" name="memberId" value={member?.id ?? ''} />
-      {/* Apart from the box: React resets the form after each action, and the mark must survive a rejection. */}
+      {/* The box has no name: the mark travels apart. */}
       {anonymous && <input type="hidden" name="anonymous" value="on" />}
       {anonymous ? (
         <div className="flex min-h-12 flex-wrap items-center gap-x-2.5 rounded-lg border border-dashed border-input bg-muted px-3 py-2 text-[15px]">
@@ -680,7 +689,8 @@ export function EntryForm({
             <input
               type="checkbox"
               name="relatedParty"
-              checked={relatedParty}
+              // `defaultChecked`, as the fund and the channel: the reset after a refusal keeps it.
+              defaultChecked={relatedParty}
               onChange={(event) => setRelatedParty(event.target.checked)}
               className="mt-0.5 size-[22px] shrink-0 accent-primary"
             />
