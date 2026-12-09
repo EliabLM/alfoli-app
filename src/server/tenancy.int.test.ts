@@ -15,6 +15,7 @@ const CHURCH_TABLES = [
   'reconciliations',
   'reconciliation_attendees',
   'invitations',
+  'money_accounts',
 ];
 
 afterAll(async () => {
@@ -82,6 +83,7 @@ describe('with two churches', () => {
       lineItems: (await client.query('SELECT name FROM line_items')).rows,
       entries: (await client.query('SELECT concept FROM entries')).rows,
       auditLogs: (await client.query('SELECT action FROM audit_logs')).rows,
+      accounts: (await client.query('SELECT name FROM money_accounts ORDER BY name')).rows,
     }));
 
     expect(seen).toEqual({
@@ -92,6 +94,7 @@ describe('with two churches', () => {
       lineItems: [{ name: 'Rubro A' }],
       entries: [{ concept: 'Ingreso A' }],
       auditLogs: [{ action: 'test.A' }],
+      accounts: [{ name: 'Efectivo A' }, { name: 'Nequi A' }],
     });
   });
 
@@ -119,7 +122,8 @@ describe('with two churches', () => {
       const result = await client.query<{ total: number }>(`
         SELECT (SELECT count(*) FROM churches) + (SELECT count(*) FROM memberships)
              + (SELECT count(*) FROM funds) + (SELECT count(*) FROM ministries) + (SELECT count(*) FROM line_items)
-             + (SELECT count(*) FROM entries) + (SELECT count(*) FROM audit_logs) AS total`);
+             + (SELECT count(*) FROM entries) + (SELECT count(*) FROM audit_logs)
+             + (SELECT count(*) FROM money_accounts) AS total`);
       return Number(result.rows[0].total);
     });
 

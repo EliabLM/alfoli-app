@@ -34,6 +34,7 @@ describe('createChurch', () => {
     const catalogs = await asApp({ churchId }, async (client) => ({
       funds: (await client.query('SELECT name, kind FROM funds ORDER BY name')).rows,
       ministries: (await client.query('SELECT name, kind FROM ministries ORDER BY name')).rows,
+      accounts: (await client.query('SELECT name, kind, active FROM money_accounts ORDER BY name')).rows,
     }));
     expect(catalogs).toEqual({
       funds: [
@@ -44,6 +45,10 @@ describe('createChurch', () => {
       ministries: [
         { name: 'Administración', kind: 'ADMINISTRATION' },
         { name: 'Alabanzas', kind: 'PRAISE' },
+      ],
+      accounts: [
+        { name: 'Efectivo', kind: 'CASH', active: true },
+        { name: 'Nequi del tesorero', kind: 'REGULAR', active: true },
       ],
     });
   });
@@ -66,6 +71,7 @@ describe('createChurch', () => {
           treasurer: 'ana@ejemplo.test',
           funds: ['Diezmos', 'Ofrendas', 'Diezmo de diezmos'],
           ministries: ['Administración', 'Alabanzas'],
+          accounts: ['Efectivo', 'Nequi del tesorero'],
         },
       },
     ]);
