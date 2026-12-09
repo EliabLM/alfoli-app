@@ -20,7 +20,7 @@ export type NewChurchPlan = {
   accounts: { name: string; kind: MoneyAccountKind }[];
 };
 
-/** CASH marks the account Efectivo (spec #155). */
+/** CASH marks the account Efectivo (spec 155). */
 export type MoneyAccountKind = 'REGULAR' | 'CASH';
 
 export type PlanResult = { ok: true; plan: NewChurchPlan } | { ok: false; errors: string[] };
@@ -39,7 +39,7 @@ const INITIAL_MINISTRIES: { name: string; kind: MinistryKind }[] = [
   { name: 'Administración', kind: 'ADMINISTRATION' },
   { name: 'Alabanzas', kind: 'PRAISE' },
 ];
-/** Efectivo, and the account where the transfers arrived before there were accounts (spec #155). */
+/** Efectivo, and the account where the transfers arrived before there were accounts (spec 155). */
 const INITIAL_ACCOUNTS: { name: string; kind: MoneyAccountKind }[] = [
   { name: 'Efectivo', kind: 'CASH' },
   { name: 'Nequi del tesorero', kind: 'REGULAR' },

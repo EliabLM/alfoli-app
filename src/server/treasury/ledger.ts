@@ -24,6 +24,7 @@ import { localDate } from '@/domain/time';
 import { expenseWarnings, restrictedOverdrawn, type Warning } from '@/domain/warnings';
 import type { Db } from '../db';
 import type { Tx } from '../tenancy';
+import { loadChannelAccounts } from './accounts';
 import { asTreasurer, inChurchOf, orTaken, orThrow, TreasuryError, type WriteContext } from './context';
 import { loadEntryCatalogs } from './catalogs';
 import { loadFunds } from './funds';
@@ -150,6 +151,7 @@ async function findEntry(tx: Tx, entryId: string): Promise<Entry> {
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 async function insertEntry({ tx, churchId }: WriteContext, userId: string, planned: NewEntry): Promise<Entry> {
+  const accounts = await loadChannelAccounts(tx);
   const row = await tx.entry.create({
     data: {
       id: randomUUID(),
@@ -162,6 +164,9 @@ async function insertEntry({ tx, churchId }: WriteContext, userId: string, plann
       channel: planned.channel,
       toFundId: planned.toFundId,
       toChannel: planned.toChannel,
+      // The accounts of its channels, while both live (issue 157).
+      accountId: accounts[planned.channel],
+      toAccountId: planned.toChannel ? accounts[planned.toChannel] : null,
       memberId: planned.memberId,
       anonymous: planned.anonymous,
       ministryId: planned.ministryId,
@@ -277,6 +282,7 @@ export function editEntry(db: Db, userId: string, entryId: string, input: Expens
     // The entry as it was does not count: the edited one takes its place in the book.
     const others = (await loadEntries(tx)).filter((other) => other.id !== entryId);
     const warnings = expenseWarnings({ funds, ministries: catalogs.ministries, entries: others }, entry);
+    const accounts = await loadChannelAccounts(tx);
     const row = await tx.entry.update({
       where: { id: entryId },
       data: {
@@ -285,6 +291,7 @@ export function editEntry(db: Db, userId: string, entryId: string, input: Expens
         amount: decimalFromCents(entry.amount),
         fundId: entry.fundId,
         channel: entry.channel,
+        accountId: accounts[entry.channel],
         memberId: entry.memberId,
         anonymous: entry.anonymous ?? false,
         ministryId: entry.ministryId,

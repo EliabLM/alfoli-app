@@ -221,6 +221,7 @@ const FIELDS: Record<string, Field> = {
   titheProposal: pesos('Propuesta del 10 %'),
   funds: { label: 'Fondos', text: (value) => (Array.isArray(value) ? value.join(', ') : String(value)) },
   ministries: { label: 'Ministerios', text: (value) => (Array.isArray(value) ? value.join(', ') : String(value)) },
+  accounts: { label: 'Cuentas', text: (value) => (Array.isArray(value) ? value.join(', ') : String(value)) },
 };
 
 /** Fields that only repeat what the row already says, or that must not be shown. */

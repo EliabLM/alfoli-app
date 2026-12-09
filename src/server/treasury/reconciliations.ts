@@ -34,6 +34,7 @@ import type { Rejection } from '@/domain/funds';
 import { localDate } from '@/domain/time';
 import type { Db } from '../db';
 import type { Tx } from '../tenancy';
+import { loadChannelAccounts } from './accounts';
 import { asTreasurer, inChurchOf, orThrow, TreasuryError } from './context';
 import { loadEntryCatalogs } from './catalogs';
 import { loadFunds } from './funds';
@@ -384,7 +385,7 @@ export function noteRealMoney(
   userId: string,
   input: { reconciliationId: string; channel: string; amount: string; note: string },
 ): Promise<void> {
-  return asTreasurer(db, userId, async ({ tx, log }) => {
+  return asTreasurer(db, userId, async ({ tx, churchId, log }) => {
     const meeting = await lockReconciliation(tx, input.reconciliationId);
     const { channel, realMoney } = orThrow(planRealMoney(meeting, input));
     const reconciliationId = meeting!.id;
@@ -400,6 +401,14 @@ export function noteRealMoney(
     });
     const after = snapshot(realMoney);
     await tx.reconciliation.update({ where: { id: reconciliationId }, data: after });
+    // Also by account, while the channels live (issue 157).
+    const accountId = (await loadChannelAccounts(tx))[channel];
+    const byAccount = { amount: decimalFromCents(realMoney.amount), note: realMoney.note };
+    await tx.reconciliationRealMoney.upsert({
+      where: { reconciliationId_accountId: { reconciliationId, accountId } },
+      create: { churchId, reconciliationId, accountId, ...byAccount },
+      update: byAccount,
+    });
     await log({
       action: 'reconciliation.realMoneyNoted',
       entity: 'Reconciliation',

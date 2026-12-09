@@ -76,6 +76,8 @@ describe('a new entry', () => {
         { fundId: fund('OFFERINGS'), channel: 'TRANSFER', amount: '200.000' },
       ],
     });
+    await noteRealMoney(db, a.treasurerId, { reconciliationId: opening.id, channel: 'CASH', amount: '500.000', note: '' });
+    await noteRealMoney(db, a.treasurerId, { reconciliationId: opening.id, channel: 'TRANSFER', amount: '200.000', note: '' });
     await closeReconciliation(db, a.treasurerId, { reconciliationId: opening.id, attendeeIds: [a.treasurerId] });
 
     const reconciled = await income('Ingreso anulado', 'TRANSFER');

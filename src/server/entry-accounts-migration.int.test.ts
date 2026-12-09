@@ -242,7 +242,7 @@ describe('the migration of the entries to the accounts', () => {
       { table: 'reconciliation_real_money', forced: true },
     ]);
     await expect(
-      asApp({ churchId: a.churchId }, (client) => client.query(`UPDATE entries SET account_id = account_id WHERE reconciliation_id IS NOT NULL`)),
+      asApp({ churchId: a.churchId }, (client) => client.query(`UPDATE entries SET account_id = account_id WHERE reconciliation_id IS NOT NULL AND type <> 'OPENING_BALANCE'`)),
     ).rejects.toThrow('it is not changed, only reversed');
     await expect(
       asApp({ churchId: a.churchId }, (client) => client.query(`UPDATE reconciliation_real_money SET note = 'Otra nota'`)),
