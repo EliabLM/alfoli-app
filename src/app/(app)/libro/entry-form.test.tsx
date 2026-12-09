@@ -180,3 +180,59 @@ describe('the fund and the channel of an entry (#147)', () => {
     expect(checked()).toEqual(['CASH']);
   });
 });
+
+describe('the lists and the boxes of a refused entry (#152)', () => {
+  const MINISTRIES = [{ id: 'n1', name: 'Damas' }, { id: 'n2', name: 'Ujieres' }];
+  const LINE_ITEMS = [{ id: 'r1', name: 'Aseo' }, { id: 'r2', name: 'Papelería' }];
+  const SAVED = { ...NOTHING, concept: 'Escobas', amount: '5.000', fundId: 'f1', ministryId: 'n1', lineItemId: 'r1' };
+  const list = (name: RegExp) => screen.getByLabelText<HTMLSelectElement>(name);
+  const relatedParty = () => screen.getByRole<HTMLInputElement>('checkbox', { name: /persona vinculada/ });
+
+  /** What each save sent, in order; the server refuses every one. */
+  function renderForm(type: EntryKind, initial: typeof NOTHING & { anonymous?: boolean }) {
+    const sent: Record<string, FormDataEntryValue>[] = [];
+    const refuse = async (_state: unknown, form: FormData) => {
+      sent.push(Object.fromEntries(form));
+      return { error: `Rechazo ${sent.length}`, done: 0 };
+    };
+    render(
+      <EntryForm
+        type={type}
+        initial={initial}
+        funds={[{ id: 'f1', name: 'Diezmos', kind: 'TITHES' }]}
+        ministries={MINISTRIES}
+        lineItems={LINE_ITEMS}
+        members={[]}
+        actions={{ INCOME: refuse, EXPENSE: refuse }}
+        label="Editar"
+        layout="page"
+        footer={() => <button type="submit">Guardar</button>}
+        onDone={vi.fn()}
+      />,
+    );
+    const save = async (refusal: number) => {
+      fireEvent.click(screen.getByRole('button', { name: 'Guardar' }));
+      await screen.findByText(`Rechazo ${refusal}`);
+    };
+    return { sent, save };
+  }
+
+  it('are sent as chosen when a correction is saved again without touching anything', async () => {
+    const { sent, save } = renderForm('EXPENSE', SAVED);
+    fireEvent.change(list(/^Ministerio/), { target: { value: 'n2' } });
+    fireEvent.change(list(/^Rubro/), { target: { value: 'r2' } });
+    fireEvent.click(relatedParty());
+    await save(1);
+    expect([list(/^Ministerio/).value, list(/^Rubro/).value, relatedParty().checked]).toEqual(['n2', 'r2', true]);
+
+    await save(2);
+    expect(sent[1]).toMatchObject({ ministryId: 'n2', lineItemId: 'r2', relatedParty: 'on' });
+  });
+
+  it('keep «Anónimo» marked, also when it was chosen in the list of members', async () => {
+    const { save } = renderForm('INCOME', { ...NOTHING, amount: '5.000', fundId: 'f1' });
+    fireEvent.click(screen.getByRole('option', { name: /Diezmo anónimo/ }));
+    await save(1);
+    expect(screen.getByRole<HTMLInputElement>('checkbox', { name: 'Anónimo' }).checked).toBe(true);
+  });
+});

@@ -1,0 +1,48 @@
+import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { CloseReconciliationForm } from './reconciliation-forms';
+
+/** What each close sent, in order; the server refuses every one. */
+const sent = vi.hoisted(() => [] as FormDataEntryValue[][]);
+
+vi.mock('./actions', () => ({
+  openReconciliationAction: vi.fn(),
+  openOpeningBalancesAction: vi.fn(),
+  closeReconciliationAction: async (_state: unknown, form: FormData) => {
+    sent.push(form.getAll('attendeeIds'));
+    return { error: `Rechazo ${sent.length}`, done: 0 };
+  },
+}));
+// Only the labels of the channels are used from there; the real one drags the whole book in.
+vi.mock('./real-money-section', () => ({ CHANNEL_LABEL: {} }));
+
+afterEach(cleanup);
+
+describe('who was present at a refused close (#152)', () => {
+  it('is sent again when closing without touching anything', async () => {
+    render(
+      <CloseReconciliationForm
+        reconciliationId="r1"
+        people={[
+          { userId: 'u1', name: 'Rosa Prueba', role: 'TREASURER' },
+          { userId: 'u2', name: 'Elena Ejemplo', role: 'PASTOR' },
+        ]}
+        pendingCount={1}
+        differences={[]}
+        titheTransfer={0n}
+      />,
+    );
+    const box = (name: RegExp) => screen.getByRole<HTMLInputElement>('checkbox', { name });
+    fireEvent.click(box(/Elena/));
+    fireEvent.click(screen.getByRole('button', { name: 'Cerrar conciliación' }));
+    const close = () => fireEvent.click(screen.getByRole('button', { name: 'Cerrar' }));
+
+    close();
+    await screen.findByText('Rechazo 1');
+    expect([box(/Rosa/).checked, box(/Elena/).checked]).toEqual([false, true]);
+
+    close();
+    await screen.findByText('Rechazo 2');
+    expect(sent[1]).toEqual(['u2']);
+  });
+});
