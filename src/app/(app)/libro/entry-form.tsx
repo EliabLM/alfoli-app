@@ -1,7 +1,7 @@
 'use client';
 
 import Link from 'next/link';
-import { useActionState, useEffect, useId, useMemo, useRef, useState, type FormEvent, type KeyboardEvent, type ReactNode, type Ref } from 'react';
+import { useActionState, useEffect, useId, useMemo, useRef, useState, type FormEvent, type KeyboardEvent, type ReactNode, type Ref, type RefObject } from 'react';
 import { X, Search, UserPlus } from 'lucide-react';
 import type { Fund } from '@/domain/funds';
 import {
@@ -47,6 +47,17 @@ const optionClassName = (marked: boolean, extra: string) =>
     extra,
   );
 const asFund = (fund: FundOption): Fund => ({ ...fund, active: true, restricted: false });
+
+/**
+ * On a phone the refusal of the server lands below the fields, out of sight under
+ * the footer of the panel (issue 149): each new one is brought into view.
+ */
+function useRefusalInView(state: FormState, alert: RefObject<HTMLDivElement | null>) {
+  useEffect(() => {
+    // Below `md`, the phone version; a laptop stays where it was.
+    if (state.error && window.matchMedia?.('(max-width: 767px)').matches) alert.current?.scrollIntoView({ block: 'nearest' });
+  }, [state, alert]);
+}
 
 function FieldError({ id, message }: { id: string; message?: string }) {
   if (!message) return null;
@@ -396,6 +407,10 @@ export function EntryForm({
   const [expenseState, expenseAction, expensePending] = useActionState(actions.EXPENSE, INITIAL_FORM_STATE);
   const [state, action, pending] =
     type === 'INCOME' ? [incomeState, incomeAction, incomePending] : [expenseState, expenseAction, expensePending];
+  const refusal = useRef<HTMLDivElement>(null);
+  // Each on its own: going to the other tab and back is not a new refusal.
+  useRefusalInView(incomeState, refusal);
+  useRefusalInView(expenseState, refusal);
 
   // Controlled, so a rejected entry keeps what was typed (React resets the form after each action).
   // Null until typed by hand: until then each kind shows the date it proposes.
@@ -682,7 +697,8 @@ export function EntryForm({
           </Alert>
         ) : (
           state.error && (
-            <Alert variant="destructive" role="alert">
+            // The margin leaves the gap the panel has below it.
+            <Alert ref={refusal} variant="destructive" role="alert" className="scroll-mb-4">
               {state.error}
             </Alert>
           )
