@@ -49,7 +49,10 @@ test.describe('phone of 390 px', () => {
 test('on a laptop a refusal leaves the panel where it was (#149)', async ({ page, isMobile }, testInfo) => {
   test.skip(isMobile, 'desktop viewport only');
   const panel = await refusedIncome(page, `${testInfo.retry} ${Date.now()}`);
+  // Short enough for the fields to scroll, as on a phone.
+  await page.setViewportSize({ width: 1280, height: 480 });
   await fields(panel).evaluate((element) => element.scrollTo(0, 0));
+  expect(await fields(panel).evaluate((element) => element.scrollHeight > element.clientHeight)).toBe(true);
 
   await panel.getByRole('button', { name: 'Guardar ingreso' }).click();
   await expect(panel.getByRole('alert')).toHaveText(MESSAGE);
