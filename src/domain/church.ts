@@ -17,7 +17,11 @@ export type NewChurchPlan = {
   treasurer: { name: string; email: string; password: string };
   funds: { name: string; kind: FundKind }[];
   ministries: { name: string; kind: MinistryKind }[];
+  accounts: { name: string; kind: MoneyAccountKind }[];
 };
+
+/** CASH marks the account Efectivo (spec #155). */
+export type MoneyAccountKind = 'REGULAR' | 'CASH';
 
 export type PlanResult = { ok: true; plan: NewChurchPlan } | { ok: false; errors: string[] };
 
@@ -34,6 +38,11 @@ const INITIAL_FUNDS: { name: string; kind: FundKind }[] = [
 const INITIAL_MINISTRIES: { name: string; kind: MinistryKind }[] = [
   { name: 'Administración', kind: 'ADMINISTRATION' },
   { name: 'Alabanzas', kind: 'PRAISE' },
+];
+/** Efectivo, and the account where the transfers arrived before there were accounts (spec #155). */
+const INITIAL_ACCOUNTS: { name: string; kind: MoneyAccountKind }[] = [
+  { name: 'Efectivo', kind: 'CASH' },
+  { name: 'Nequi del tesorero', kind: 'REGULAR' },
 ];
 
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
@@ -63,6 +72,7 @@ export function planNewChurch(input: NewChurchInput): PlanResult {
       treasurer: { name: name.name, email, password },
       funds: INITIAL_FUNDS.map((fund) => ({ ...fund })),
       ministries: INITIAL_MINISTRIES.map((ministry) => ({ ...ministry })),
+      accounts: INITIAL_ACCOUNTS.map((account) => ({ ...account })),
     },
   };
 }

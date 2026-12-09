@@ -90,7 +90,7 @@ describe('the accounts of a church', () => {
 
     await insertAccount(b.churchId, 'Nequi del pastor');
 
-    expect(await accountsOf(b.churchId)).toEqual([...BOTH, { name: 'Nequi del pastor', kind: 'REGULAR', active: true }]);
+    expect(await accountsOf(b.churchId)).toEqual([BOTH[0], { name: 'Nequi del pastor', kind: 'REGULAR', active: true }, BOTH[1]]);
   });
 
   it('are not seen nor written by another church', async () => {

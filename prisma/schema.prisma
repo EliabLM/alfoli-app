@@ -31,6 +31,7 @@ model Church {
   members            Member[]
   reconciliations    Reconciliation[]
   invitations        Invitation[]
+  moneyAccounts      MoneyAccount[]
 
   @@map("churches")
 }
@@ -124,6 +125,34 @@ model LineItem {
   @@unique([churchId, name])
   @@unique([churchId, id])
   @@map("line_items")
+}
+
+/// CASH marks the account Efectivo, kept by the pastors, so it can be renamed.
+/// A partial unique index in the migrations allows one per church.
+enum MoneyAccountKind {
+  REGULAR
+  CASH
+}
+
+/// Cuenta: where the money is (the account Efectivo, or a digital one such as
+/// a Nequi), with its own balance (spec #155). Every church has Efectivo; the
+/// others are created by the treasurer. The name is unique per church whatever
+/// the capitals, accents or spaces (an expression index in the migration).
+/// While the app still uses the channel, each entry also points to the account
+/// of its channel (issue #157).
+model MoneyAccount {
+  id        String           @id @db.Uuid
+  churchId  String           @map("church_id") @db.Uuid
+  name      String
+  kind      MoneyAccountKind @default(REGULAR)
+  active    Boolean          @default(true)
+  createdAt DateTime         @default(now()) @map("created_at") @db.Timestamptz(3)
+  church    Church           @relation(fields: [churchId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+
+  @@unique([churchId, name])
+  /// Target of the foreign keys, so nothing points to an account of another church.
+  @@unique([churchId, id])
+  @@map("money_accounts")
 }
 
 /// Incomes, expenses, the two transfers, opening balances and reversals (spec

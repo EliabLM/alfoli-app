@@ -47,6 +47,9 @@ export async function createChurch(db: Db, input: NewChurchInput): Promise<{ chu
     await tx.ministry.createMany({
       data: plan.ministries.map((ministry) => ({ id: randomUUID(), churchId, ...ministry })),
     });
+    await tx.moneyAccount.createMany({
+      data: plan.accounts.map((account) => ({ id: randomUUID(), churchId, ...account })),
+    });
     await writeAuditLog(tx, {
       churchId,
       userId,
@@ -58,6 +61,7 @@ export async function createChurch(db: Db, input: NewChurchInput): Promise<{ chu
         treasurer: plan.treasurer.email,
         funds: plan.funds.map((fund) => fund.name),
         ministries: plan.ministries.map((ministry) => ministry.name),
+        accounts: plan.accounts.map((account) => account.name),
       },
     });
   });
