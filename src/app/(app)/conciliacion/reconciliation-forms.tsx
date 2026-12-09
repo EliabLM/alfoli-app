@@ -59,7 +59,7 @@ export function CloseReconciliationForm({
   opening?: { loaded: boolean; unsaved: boolean };
 }) {
   const [state, action, pending] = useActionState(closeReconciliationAction, INITIAL_FORM_STATE);
-  // Controlled, so a rejected close keeps what was marked.
+  // To keep what was marked after a rejected close.
   const [present, setPresent] = useState<string[]>([]);
   const [asking, setAsking] = useState(false);
   useEffect(() => {
@@ -86,7 +86,8 @@ export function CloseReconciliationForm({
               <Checkbox
                 name="attendeeIds"
                 value={person.userId}
-                checked={present.includes(person.userId)}
+                // Not `checked`: the reset after the action goes back to the default, so the default follows.
+                defaultChecked={present.includes(person.userId)}
                 onChange={(event) => toggle(person.userId, event.target.checked)}
               />
               <span>
