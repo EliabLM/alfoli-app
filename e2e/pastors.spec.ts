@@ -88,15 +88,15 @@ test('the treasurer invites a pastor, who creates a clave, signs in and only rea
     await expect(bar(page).getByRole('link')).toHaveText(['Libro', 'Actas', 'Más']);
     await bar(page).getByRole('link', { name: 'Más', exact: true }).click();
     await expect(page.getByText('Pastor · solo consulta')).toBeVisible();
-    await expect(page.getByRole('main').getByRole('link')).toHaveText(['Perfil', 'Miembros', 'Fondos', 'Ministerios', 'Rubros', 'Equipo', 'Bitácora']);
+    await expect(page.getByRole('main').getByRole('link')).toHaveText(['Perfil', 'Miembros', 'Fondos', 'Cuentas', 'Ministerios', 'Rubros', 'Equipo', 'Bitácora']);
     await expectNoSidewaysScroll(page);
   } else {
-    await expect(bar(page).getByRole('link')).toHaveText(['Libro', 'Actas', 'Miembros', 'Fondos', 'Ministerios', 'Rubros', 'Equipo', 'Bitácora']);
+    await expect(bar(page).getByRole('link')).toHaveText(['Libro', 'Actas', 'Miembros', 'Fondos', 'Cuentas', 'Ministerios', 'Rubros', 'Equipo', 'Bitácora']);
   }
 
   // Every screen reads, and none offers a button that writes.
   // The title tells the new screen from the one being left; Actas is titled Conciliación.
-  for (const section of ['Libro', 'Actas', 'Miembros', 'Fondos', 'Ministerios', 'Rubros', 'Bitácora', 'Equipo']) {
+  for (const section of ['Libro', 'Actas', 'Miembros', 'Fondos', 'Cuentas', 'Ministerios', 'Rubros', 'Bitácora', 'Equipo']) {
     await goTo(page, section);
     const title = section === 'Actas' ? 'Conciliación' : section;
     await expect(page.getByRole('main').getByRole('heading', { level: 1, name: title, exact: true })).toBeVisible();

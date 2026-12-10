@@ -46,7 +46,7 @@ describe('the real money by account (spec 155)', () => {
     expect(screen.getByText('El efectivo contado del conteo se compara solo con Efectivo.')).toBeTruthy();
     expect(account(/^Efectivo/).getByRole('textbox', { name: 'Efectivo que tienen los pastores' })).toBeTruthy();
     expect(account(/^Nequi del tesorero/).getByRole('textbox', { name: 'Saldo de Nequi del tesorero' })).toBeTruthy();
-    expect(account(/^Cuenta vieja/).getByText('Desactivada')).toBeTruthy();
+    expect(account(/^Cuenta vieja/).getByText('Desactivada con saldo')).toBeTruthy();
     expect(account(/^Cuenta vieja/).getByText('Está desactivada pero tiene saldo; por eso aparece aquí.')).toBeTruthy();
     expect(screen.getAllByRole('button', { name: 'Guardar' })).toHaveLength(3);
   });

@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { usePathname, useSearchParams } from 'next/navigation';
 import { BookOpen } from 'lucide-react';
 import type { MoneyAccount } from '@/domain/accounts';
@@ -82,6 +82,15 @@ export function LedgerView({
   const options = filterOptions(book.rows, book.accounts);
   const filters = filtersFromQuery(params, options);
   const filtering = Object.keys(filters).length > 0;
+  // «Trasladar entre cuentas» of the catalog of accounts comes here with the
+  // account in the address: it is read once and taken out, so a reload does not open it again.
+  const [transferWith] = useState(() => params.get('trasladar') ?? undefined);
+  useEffect(() => {
+    if (!params.has('trasladar')) return;
+    const rest = new URLSearchParams(params);
+    rest.delete('trasladar');
+    window.history.replaceState(null, '', rest.size > 0 ? `${pathname}?${rest}` : pathname);
+  }, [params, pathname]);
   const shown = filterRows(book.rows, filters);
   // The whole book is already here: only the address changes, without asking the server again.
   const setFilters = (next: LedgerFilters) => {
@@ -224,7 +233,7 @@ export function LedgerView({
   // book loads again after saving, even when the empty book's card goes away.
   if (!canWrite) return page;
   return (
-    <RecordEntryProvider funds={funds} accounts={accounts} ministries={ministries} lineItems={lineItems} members={members} today={today} incomeDate={incomeDate} titheTotals={book.titheTotals} reloading={reloading} onSaved={showSaved}>
+    <RecordEntryProvider funds={funds} accounts={accounts} ministries={ministries} lineItems={lineItems} members={members} today={today} incomeDate={incomeDate} titheTotals={book.titheTotals} reloading={reloading} onSaved={showSaved} transferWith={transferWith}>
       {page}
     </RecordEntryProvider>
   );

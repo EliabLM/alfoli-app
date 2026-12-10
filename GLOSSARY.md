@@ -31,8 +31,8 @@ El saldo del fondo de diezmos, en todas las cuentas, tal como quedó al cerrar l
 _Avoid_: saldo inicial, saldo acumulado
 
 **Fondo**:
-El destino o el origen de la plata. Hoy existen cuatro: diezmos, ofrendas, protemplo y gabinete infantil. Cada movimiento pertenece a un fondo y cada fondo tiene su saldo. Los fondos de diezmos y de ofrendas existen en toda iglesia, se reconocen por su tipo (se pueden renombrar) y no se desactivan ni se borran.
-_Avoid_: categoría, rubro
+El destino o el origen de la plata: el fondo dice para qué es la plata y la **Cuenta**, dónde está. Hoy existen cuatro: diezmos, ofrendas, protemplo y gabinete infantil. Cada movimiento pertenece a un fondo y cada fondo tiene su saldo. Los fondos de diezmos y de ofrendas existen en toda iglesia, se reconocen por su tipo (se pueden renombrar) y no se desactivan ni se borran.
+_Avoid_: categoría, rubro, cuenta
 
 **Ministerio**:
 El área de la iglesia que gasta. Hoy: junta ministerial, evangelístico, infantil (gabinete infantil), caballeros, damas, alabanzas, ujieres o diáconos, eventos. Cada gasto pertenece a un ministerio y el presupuesto es anual por ministerio. Los ministerios de Administración y de alabanzas existen en toda iglesia, se reconocen por su tipo (se pueden renombrar) y no se desactivan ni se borran.
@@ -63,7 +63,7 @@ Cómo se movió la plata: efectivo o transferencia. Lo reemplazó la cuenta: nin
 _Avoid_: forma de pago, método
 
 **Cuenta**:
-El lugar donde está la plata, con su propio saldo: la cuenta Efectivo, que tienen los pastores, o una cuenta digital como un Nequi. Toda iglesia tiene la cuenta Efectivo y una sola; nace también con «Nequi del tesorero», a donde llegaban las transferencias. Dos cuentas de una iglesia no se llaman igual, sin contar mayúsculas ni tildes. Reemplaza al medio: cada movimiento sale de una cuenta o llega a ella, el libro muestra el saldo de cada una y avisa, sin bloquear, si una queda en negativo. La conciliación compara cada cuenta con su plata real.
+El lugar donde está la plata, con su propio saldo: la cuenta Efectivo, que tienen los pastores, o una cuenta digital como un Nequi. Toda iglesia tiene la cuenta Efectivo, una sola y fija (no se renombra ni se desactiva); las demás las crea el tesorero en el catálogo de Cuentas, y la iglesia nace con una, «Nequi del tesorero». El tesorero las renombra, las desactiva solo cuando su saldo está en cero y las reactiva; una desactivada no se ofrece en movimientos nuevos y ninguna cuenta con movimientos se borra. Dos cuentas de una iglesia no se llaman igual, sin contar mayúsculas ni tildes, estén activas o desactivadas. El fondo dice para qué es la plata; la cuenta, dónde está. Reemplaza al medio: cada movimiento sale de una cuenta o llega a ella, el libro muestra el saldo de cada una y avisa, sin bloquear, si una queda en negativo. La conciliación compara cada cuenta con su plata real.
 _Avoid_: medio, forma de pago, método
 
 **Traslado entre fondos**:

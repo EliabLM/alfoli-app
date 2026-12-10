@@ -22,6 +22,7 @@ test('fondos, ministerios, rubros y libro caben en la pantalla', async ({ page }
 
   for (const [path, heading] of [
     ['/fondos', 'Fondos'],
+    ['/cuentas', 'Cuentas'],
     ['/ministerios', 'Ministerios'],
     ['/rubros', 'Rubros'],
     ['/libro', 'Libro'],

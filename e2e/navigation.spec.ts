@@ -44,7 +44,7 @@ test.describe('celular', () => {
 
   test('Más lists the sections that are not in the bar and each opens its screen', async ({ page }) => {
     await signIn(page);
-    for (const section of ['Fondos', 'Ministerios', 'Rubros']) {
+    for (const section of ['Fondos', 'Cuentas', 'Ministerios', 'Rubros']) {
       await bar(page).getByRole('link', { name: 'Más', exact: true }).click();
       await page.getByRole('main').getByRole('link', { name: section, exact: true }).click();
       await expect(page.getByRole('heading', { name: section, exact: true })).toBeVisible();
@@ -97,7 +97,7 @@ test.describe('laptop', () => {
     const menu = bar(page);
     await expect(menu).toBeVisible();
     await expect(page.getByRole('navigation', { name: 'Principal' })).toHaveCount(1);
-    await expect(menu.getByRole('link')).toHaveText(['Libro', 'Conciliar', 'Miembros', 'Fondos', 'Ministerios', 'Rubros', 'Equipo', 'Bitácora']);
+    await expect(menu.getByRole('link')).toHaveText(['Libro', 'Conciliar', 'Miembros', 'Fondos', 'Cuentas', 'Ministerios', 'Rubros', 'Equipo', 'Bitácora']);
 
     await menu.getByRole('link', { name: 'Conciliar', exact: true }).click();
     await expect(page.getByRole('heading', { name: 'Conciliación', exact: true })).toBeVisible();

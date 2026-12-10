@@ -193,12 +193,15 @@ export function AccountTransferForm({
   funds,
   accounts,
   today,
+  initial,
   onSaved,
   footer,
 }: {
   funds: Option[];
   accounts: AccountOption[];
   today: string;
+  /** The accounts it starts with, when it is opened from the catalog of accounts. */
+  initial?: { from?: string; to?: string };
   /** What was moved, in the words of the Design, and the warnings of the server. */
   onSaved: (message: string, warnings: string[]) => void;
   /** Besides the button that saves: the panel adds Cancelar. */
@@ -208,8 +211,8 @@ export function AccountTransferForm({
   const [concept, setConcept] = useState('');
   const [amount, setAmount] = useState('');
   const [fundId, setFundId] = useState('');
-  const [fromAccountId, setFrom] = useState('');
-  const [toAccountId, setTo] = useState('');
+  const [fromAccountId, setFrom] = useState(initial?.from ?? '');
+  const [toAccountId, setTo] = useState(initial?.to ?? '');
   // Marked only after a Save without them, never before.
   const [missing, setMissing] = useState<{ from?: string; to?: string }>({});
   // What was sent, for the message once it is saved.

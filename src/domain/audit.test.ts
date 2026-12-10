@@ -365,3 +365,20 @@ describe('the real money of an account in the audit log (spec 155)', () => {
     ]);
   });
 });
+
+describe('the catalog of accounts in the audit log (issue 160)', () => {
+  it.each([
+    ['moneyAccount.created', 'creó una cuenta', 'Cuenta creada', 'create'],
+    ['moneyAccount.renamed', 'renombró una cuenta', 'Cuenta renombrada', 'edit'],
+    ['moneyAccount.deactivated', 'desactivó una cuenta', 'Cuenta desactivada', 'edit'],
+    ['moneyAccount.activated', 'reactivó una cuenta', 'Cuenta reactivada', 'edit'],
+  ])('reads %s as «%s»', (action, sentence, title, tone) => {
+    expect(describeAction({ action })).toMatchObject({ sentence, title, tone });
+  });
+
+  it('says whether an account is active, in feminine', () => {
+    expect(describeChanges({ name: 'Nequi del pastor', active: false }, { name: 'Nequi del pastor', active: true }, {}, 'MoneyAccount')).toEqual([
+      { field: 'Estado', before: 'Desactivada', after: 'Activa' },
+    ]);
+  });
+});

@@ -116,7 +116,7 @@ function AccountMoney({
           <p id={id} className="min-w-0 text-sm font-semibold break-words">
             {line.name}
           </p>
-          {!line.active && <Badge variant="unnoted">Desactivada</Badge>}
+          {!line.active && <Badge variant="unnoted">Desactivada con saldo</Badge>}
         </div>
         {!line.active && <p className="text-sm text-muted-foreground">Está desactivada pero tiene saldo; por eso aparece aquí.</p>}
         {current && (

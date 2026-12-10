@@ -4,7 +4,7 @@
  * The pastor only reads: its bar
  * is Libro · Actas · Más and none of these sections offers it a way to write.
  */
-export type NavIcon = 'ledger' | 'reconcile' | 'minutes' | 'members' | 'funds' | 'ministries' | 'line-items' | 'team' | 'audit';
+export type NavIcon = 'ledger' | 'reconcile' | 'minutes' | 'members' | 'funds' | 'accounts' | 'ministries' | 'line-items' | 'team' | 'audit';
 export type NavItem = { href: string; label: string; icon: NavIcon };
 export type Role = 'TREASURER' | 'PASTOR';
 
@@ -20,6 +20,7 @@ const LEDGER: NavItem = { href: '/libro', label: 'Libro', icon: 'ledger' };
 
 const MEMBERS: NavItem = { href: '/miembros', label: 'Miembros', icon: 'members' };
 const FUNDS: NavItem = { href: '/fondos', label: 'Fondos', icon: 'funds' };
+const ACCOUNTS: NavItem = { href: '/cuentas', label: 'Cuentas', icon: 'accounts' };
 const MINISTRIES: NavItem = { href: '/ministerios', label: 'Ministerios', icon: 'ministries' };
 const LINE_ITEMS: NavItem = { href: '/rubros', label: 'Rubros', icon: 'line-items' };
 const TEAM: NavItem = { href: '/equipo', label: 'Equipo', icon: 'team' };
@@ -27,13 +28,13 @@ const AUDIT: NavItem = { href: '/bitacora', label: 'Bitácora', icon: 'audit' };
 
 const TREASURER = {
   tabs: [LEDGER, { href: '/conciliacion', label: 'Conciliar', icon: 'reconcile' }, MEMBERS],
-  more: [FUNDS, MINISTRIES, LINE_ITEMS, TEAM, AUDIT],
+  more: [FUNDS, ACCOUNTS, MINISTRIES, LINE_ITEMS, TEAM, AUDIT],
 } satisfies { tabs: NavItem[]; more: NavItem[] };
 
 /** The pastor reads the same screens; its bar shows the minutes of the reconciliations as Actas. */
 const PASTOR = {
   tabs: [LEDGER, { href: '/conciliacion', label: 'Actas', icon: 'minutes' }],
-  more: [MEMBERS, FUNDS, MINISTRIES, LINE_ITEMS, TEAM, AUDIT],
+  more: [MEMBERS, FUNDS, ACCOUNTS, MINISTRIES, LINE_ITEMS, TEAM, AUDIT],
 } satisfies { tabs: NavItem[]; more: NavItem[] };
 
 /** `tabs` go in the bar (Más is always its last tab); `more` are listed in Más. */
