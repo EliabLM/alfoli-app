@@ -470,6 +470,13 @@ export function planDelete(entry: Entry): { ok: true } | Rejection {
 
 export const MAX_REASON_LENGTH = 500;
 
+const REVERSAL_PREFIX = 'Anulación: ';
+
+/** The concept of the entry a reversal undoes: its own without what says it is a reversal. */
+export function reversedConcept(concept: string): string {
+  return concept.startsWith(REVERSAL_PREFIX) ? concept.slice(REVERSAL_PREFIX.length) : concept;
+}
+
 /**
  * The inverse movement of a reconciled one (stories 37 and 38): the same money
  * going back, pointing to the original, with the reason. It is born pending
@@ -495,7 +502,7 @@ export function planReversal(
     entry: {
       type: 'REVERSAL',
       date: input.date,
-      concept: `Anulación: ${original.concept}`.slice(0, MAX_CONCEPT_LENGTH),
+      concept: `${REVERSAL_PREFIX}${original.concept}`.slice(0, MAX_CONCEPT_LENGTH),
       amount,
       fundId,
       accountId,

@@ -307,7 +307,7 @@ test('acta completa: close with a distribution, read the minutes, print them and
   await expect(block('Ofrendas').getByTestId('block-head')).toContainText('$50.000');
   await expect(block('Reparto')).toContainText('Total repartido $20.000 · Queda $230.000');
   await expect(block('Otros gastos').getByRole('listitem')).toContainText(['Compra de bombillos']);
-  await expect(block('Anulaciones')).toContainText(/Recibo repetido.*Se registró dos veces/);
+  await expect(block('Anulaciones')).toContainText('Anula «Recibo repetido» (Se registró dos veces)');
   await expect(block('Control').getByRole('group', { name: 'Efectivo', exact: true })).toContainText('Cuadra');
 
   // The button opens the printing of the browser.
@@ -338,6 +338,7 @@ test('acta completa: close with a distribution, read the minutes, print them and
     await expect(sheet.getByRole('region', { name, exact: true })).toBeVisible();
   }
   await expect(sheet.getByRole('region', { name: 'Diezmos', exact: true })).toContainText('Familia Ríos Prueba');
+  await expect(sheet.getByRole('region', { name: 'Anulaciones', exact: true })).toContainText('Anula «Recibo repetido» (Se registró dos veces)');
   await expect(sheet.getByRole('region', { name: 'Firmas' }).getByRole('listitem')).toHaveCount(3);
   await expect(sheet.locator('footer')).toContainText('Documento interno de la iglesia: contiene datos personales.');
   await expectBlackAndWhite(page);

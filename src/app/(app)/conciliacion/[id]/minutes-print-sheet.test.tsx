@@ -181,6 +181,22 @@ describe('MinutesPrintSheet', () => {
     expect(part('Reparto').textContent).toContain('Total repartido $14.202.000 · Queda $1.603.000');
   });
 
+  it('names what a reversal undoes, without repeating that it is one (issue #210)', () => {
+    const reversal = line({
+      type: 'REVERSAL',
+      reversedType: 'EXPENSE',
+      concept: 'Anulación: Compra de escobas',
+      reversal: { reason: 'se registró dos veces' },
+      reverses: { fortnight: '2026-11-15', opening: false },
+      ...money(40_000),
+    });
+    render(<MinutesPrintSheet {...props} minutes={{ ...props.minutes, sheet: { ...sheet, blocks: [block('REVERSALS', [reversal], 40_000)] } }} />);
+
+    expect(rows('Anulaciones')).toEqual([
+      ['Anula «Compra de escobas» (se registró dos veces) · Movimiento de la quincena del 15 de noviembre', 'Efectivo', '$40.000'],
+    ]);
+  });
+
   it('says between parentheses what was reversed after the meeting, with no link on paper', () => {
     const rows_ = [
       line({ concept: 'Ofrenda repetida', laterReversal: { takenBy: { id: 'dec', fortnight: '2026-12-31', opening: false } } }),
