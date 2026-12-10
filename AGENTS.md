@@ -58,6 +58,7 @@ Antes de trabajar, lee `GLOSSARY.md`, los ADR de `docs/adr/` y `docs/agents/` (i
 | Otros gastos | `OTHER_EXPENSES` (bloque del acta) |
 | Fondo General | `GENERAL` (tipo de `Fund`) |
 | Clase del ingreso | `IncomeClass` (`TITHE` u `OFFERING`) |
+| Fondo retirado | `RETIRED` (tipo de `Fund`) |
 | Persona vinculada | `relatedParty` (marca del gasto) |
 | Traslado entre fondos | `FundTransfer` |
 | Traslado entre cuentas | `AccountTransfer` (movimiento `ACCOUNT_TRANSFER`) |

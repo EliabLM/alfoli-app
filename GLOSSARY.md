@@ -35,12 +35,16 @@ El destino o el origen de la plata: el fondo dice para qué es la plata y la **C
 _Avoid_: categoría, rubro, cuenta
 
 **Fondo General**:
-El fondo de la plata de la iglesia que no está apartada para algo: a él entran los diezmos y las ofrendas, y de él salen el diezmo de diezmos, los pagos del reparto y los traslados a los demás fondos. Hay uno en cada iglesia: se reconoce por su tipo (se puede renombrar) y no se desactiva ni se borra. Reemplaza a los fondos de diezmos y de ofrendas de antes, que quedaron desactivados y sin movimientos (ADR 0003).
+El fondo de la plata de la iglesia que no está apartada para algo: a él entran los diezmos y las ofrendas, y de él salen el diezmo de diezmos, los pagos del reparto y los traslados a los demás fondos. Hay uno en cada iglesia: se reconoce por su tipo (se puede renombrar) y no se desactiva ni se borra. Reemplaza a los fondos de diezmos y de ofrendas de antes, que quedaron como **Fondo retirado** (ADR 0003).
 _Avoid_: fondo de diezmos, fondo de ofrendas, caja general
 
 **Clase del ingreso**:
-Lo que es un ingreso del **Fondo General**: **Diezmo** u **Ofrenda**. El tesorero la elige donde elige el fondo, y de ella salen las reglas del miembro, los totales de diezmos, el resumen de la quincena, el efectivo contado y la base del diezmo de diezmos. Su anulación lleva la misma clase. Los ingresos de los demás fondos no tienen clase.
+Lo que es un ingreso del **Fondo General**: **Diezmo** u **Ofrenda**. El tesorero la elige donde elige el fondo, y de ella salen las reglas del miembro, los totales de diezmos, el resumen de la quincena, el efectivo contado y la base del diezmo de diezmos. Su anulación lleva la misma clase. Los ingresos de los demás fondos y los saldos iniciales no tienen clase.
 _Avoid_: tipo de ingreso, fondo de diezmos, fondo de ofrendas
+
+**Fondo retirado**:
+Cada uno de los fondos de diezmos y de ofrendas de antes, que quedaron sin movimientos al juntarse en el **Fondo General**. Sigue en el catálogo, desactivado, porque la bitácora lo nombra; no se activa de nuevo ni se borra, porque lo que se registrara en él no contaría como diezmo ni ofrenda.
+_Avoid_: fondo inactivo, fondo borrado
 
 **Ministerio**:
 La etiqueta que dice quién gastó: no tiene plata ni saldo y no cambia de qué fondo sale un gasto. La plata apartada para algo vive en un fondo, no en un ministerio. Por ejemplo: junta ministerial, evangelístico, infantil (gabinete infantil), caballeros, damas, alabanzas, ujieres o diáconos, eventos. Cada gasto pertenece a un ministerio y el presupuesto es anual por ministerio. Administración es el ministerio por defecto, para lo que no es de ninguno en particular: existe en toda iglesia, se reconoce por su tipo (se puede renombrar) y no se desactiva ni se borra. Los demás los crea, desactiva y borra el tesorero; uno con movimientos no se borra.

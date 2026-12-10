@@ -17,11 +17,11 @@ El fondo dice para qué es la plata, como Diezmo de diezmos, protemplo o gabinet
 La migración que lo hace es destructiva y no se deshace:
 
 - crea el fondo General;
-- marca la clase de cada ingreso, anulación y saldo inicial según el fondo donde estaba;
+- marca la clase de cada ingreso y de su anulación según el fondo donde estaba; un saldo inicial no es diezmo ni ofrenda y queda sin clase;
 - mueve a él los movimientos de los fondos de diezmos y de ofrendas, sin cambiar montos, fechas ni cuentas;
 - suma en uno los saldos iniciales de los dos fondos que estaban en la misma cuenta;
 - borra los traslados entre esos dos fondos, que dentro del General no mueven nada;
-- deja los fondos viejos desactivados y sin movimientos.
+- deja los fondos viejos retirados: sin movimientos y desactivados para siempre, porque lo que se registrara en ellos ya no contaría como diezmo ni ofrenda.
 
 Es el único lugar que reescribe movimientos conciliados.
 
