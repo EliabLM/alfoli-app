@@ -15,21 +15,22 @@ async function loadOpening(page: Page, treasurer: string) {
   await page.goto('/conciliacion');
   await page.getByRole('button', { name: 'Cargar saldos iniciales' }).click();
   const open = page.getByRole('region', { name: /conciliación abierta/i });
-  const balances = open.getByRole('region', { name: 'Saldos por fondo' });
+  const balances = open.getByRole('region', { name: 'Saldos iniciales' });
   await balances.getByRole('group', { name: 'Diezmos', exact: true }).getByLabel('Efectivo').pressSequentially('500000');
-  await balances.getByRole('group', { name: 'Ofrendas' }).getByLabel('Transferencia').pressSequentially('100000');
+  await balances.getByRole('group', { name: 'Ofrendas' }).getByLabel('Nequi del tesorero').pressSequentially('100000');
   await balances.getByRole('group', { name: 'Diezmo de diezmos' }).getByLabel('Efectivo').pressSequentially('900000');
   await balances.getByRole('button', { name: 'Guardar saldos iniciales' }).click();
   await expect(balances.getByRole('status')).toHaveText('Guardado');
 
+  await showPart(page, 'Plata real');
   const money = open.getByRole('region', { name: 'Plata real' });
   const cash = money.getByRole('group', { name: 'Efectivo' });
   await cash.getByLabel('Efectivo que tienen los pastores').pressSequentially('1400000');
-  await cash.getByRole('button', { name: 'Guardar efectivo real' }).click();
+  await cash.getByRole('button', { name: 'Guardar' }).click();
   await expect(cash.getByTestId('difference')).toHaveText('Cuadra');
-  const transfer = money.getByRole('group', { name: 'Transferencia' });
-  await transfer.getByLabel('Saldo de la cuenta digital').pressSequentially('100000');
-  await transfer.getByRole('button', { name: 'Guardar saldo de la cuenta' }).click();
+  const transfer = money.getByRole('group', { name: 'Nequi del tesorero' });
+  await transfer.getByLabel('Saldo de Nequi del tesorero').pressSequentially('100000');
+  await transfer.getByRole('button', { name: 'Guardar' }).click();
   await expect(transfer.getByTestId('difference')).toHaveText('Cuadra');
 
   await open.getByRole('checkbox', { name: treasurer }).check();
@@ -87,7 +88,7 @@ test('resumen de la quincena: sube con cada movimiento, trae el saldo anterior y
   if (isPhone(page)) {
     // One part at a time, with the line of the counted cash always at hand.
     const tabs = page.getByRole('tablist', { name: 'Partes del conteo' }).getByRole('tab');
-    await expect(tabs).toHaveText(['Sobres', 'Ofrendas', 'Transferencias', 'Efectivo contado', 'Resumen']);
+    await expect(tabs).toHaveText(['Sobres', 'Ofrendas', 'Transferencias', 'Plata real', 'Efectivo contado', 'Resumen']);
     await expect(page.getByRole('tab', { name: 'Resumen' })).toHaveAttribute('aria-selected', 'true');
     await expect(envelopes).toBeHidden();
     await expect(transfers).toBeHidden();

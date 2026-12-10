@@ -344,3 +344,24 @@ describe('the anonymous tithe in the log', () => {
     ]);
   });
 });
+
+describe('the real money of an account in the audit log (spec 155)', () => {
+  const names = { 'a-np': 'Nequi del pastor' };
+
+  it('says which account it is, even though only the money changed', () => {
+    const before = { accountId: 'a-np', realMoney: '480000.00', realMoneyNote: null };
+    const after = { accountId: 'a-np', realMoney: '500000.00', realMoneyNote: 'Apareció el billete' };
+
+    expect(describeChanges(before, after, names)).toEqual([
+      { field: 'Cuenta', before: 'Nequi del pastor', after: 'Nequi del pastor' },
+      { field: 'Plata real', before: '$480.000', after: '$500.000' },
+      { field: 'Nota de la diferencia', before: null, after: 'Apareció el billete' },
+    ]);
+  });
+
+  it('still reads the ones written by channel', () => {
+    expect(describeChanges({ realCash: null }, { realCash: '480000.00' }, {})).toEqual([
+      { field: 'Efectivo real', before: null, after: '$480.000' },
+    ]);
+  });
+});

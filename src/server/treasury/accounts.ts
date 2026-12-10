@@ -1,5 +1,6 @@
 import type { MoneyAccount } from '@/domain/accounts';
-import type { Channel } from '@/domain/ledger';
+import type { Cents } from '@/domain/money';
+import { accountBalances, type Entry } from '@/domain/ledger';
 import type { Tx } from '../tenancy';
 
 // ---------------------------------------------------------------------------
@@ -18,15 +19,11 @@ export async function loadAccounts(tx: Tx): Promise<MoneyAccount[]> {
   return [...accounts.filter((account) => account.kind === 'CASH'), ...accounts.filter((account) => account.kind !== 'CASH')];
 }
 
-/**
- * The account of each channel, for what still comes by channel (the opening
- * balances and the real money, until issue 159): Efectivo for the cash; for a
- * transfer, the first account that is not Efectivo.
- */
-export async function loadChannelAccounts(tx: Tx): Promise<Record<Channel, string>> {
-  const accounts = await loadAccounts(tx);
-  const cash = accounts.find((account) => account.kind === 'CASH');
-  const transfer = accounts.find((account) => account.kind !== 'CASH');
-  if (!cash || !transfer) throw new Error('The church has no account for each channel');
-  return { CASH: cash.id, TRANSFER: transfer.id };
+/** An account with what the book says it holds. */
+export type AccountWithBalance = MoneyAccount & { balance: Cents };
+
+/** Each account with what the book says it holds. */
+export function withBalances(accounts: readonly MoneyAccount[], entries: readonly Entry[]): AccountWithBalance[] {
+  const balances = accountBalances(entries);
+  return accounts.map((account) => ({ ...account, balance: balances.get(account.id) ?? 0n }));
 }

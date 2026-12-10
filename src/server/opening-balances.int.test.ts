@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { afterAll, beforeEach, describe, expect, it } from 'vitest';
 import { appPool, asApp, ownerPool, resetDatabase } from '@/test/db';
-import { auditLog, church as makeChurch, type Church } from '@/test/church';
+import { addAccount, auditLog, church as makeChurch, type Church } from '@/test/church';
 import { createDb } from './db';
 import {
   closeReconciliation,
@@ -42,36 +42,53 @@ afterAll(async () => {
 });
 
 const open = (userId = a.treasurerId) => openOpeningBalances(db, userId, NOW);
-const line = (fundId: string, channel: string, amount: string) => ({ fundId, channel, amount });
+const line = (fundId: string, accountId: string, amount: string) => ({ fundId, accountId, amount });
 const save = (reconciliationId: string, balances: ReturnType<typeof line>[], userId = a.treasurerId) =>
   saveOpeningBalances(db, userId, { reconciliationId, date: '2026-12-27', balances });
-const note = (reconciliationId: string, channel: string, amount: string, text = '') =>
-  noteRealMoney(db, a.treasurerId, { reconciliationId, channel, amount, note: text });
+const note = (reconciliationId: string, accountId: string, amount: string, text = '') =>
+  noteRealMoney(db, a.treasurerId, { reconciliationId, accountId, amount, note: text });
 const close = (reconciliationId: string) =>
   closeReconciliation(db, a.treasurerId, { reconciliationId, attendeeIds: [a.treasurerId] });
 
 /** Loads two balances, notes the real money with a difference and closes. */
 async function closedOpening() {
   const meeting = await open();
-  await save(meeting.id, [line(tithesId, 'CASH', '500.000'), line(offeringsId, 'TRANSFER', '200.000')]);
-  await note(meeting.id, 'CASH', '480.000', 'Faltan dos billetes');
-  await note(meeting.id, 'TRANSFER', '200.000');
+  await save(meeting.id, [line(tithesId, a.cashId, '500.000'), line(offeringsId, a.nequiId, '200.000')]);
+  await note(meeting.id, a.cashId, '480.000', 'Faltan dos billetes');
+  await note(meeting.id, a.nequiId, '200.000');
   await close(meeting.id);
   return meeting;
 }
 
 describe('opening balances', () => {
-  it('are loaded in the first reconciliation, by fund and channel, and compared with the real money', async () => {
+  it('are loaded by fund and account, also in two digital accounts of the same fund', async () => {
+    const pastorNequi = await addAccount(a, 'Nequi del pastor');
+    const meeting = await open();
+
+    await save(meeting.id, [line(tithesId, a.cashId, '500.000'), line(tithesId, a.nequiId, '200.000'), line(tithesId, pastorNequi, '80.000')]);
+
+    expect((await getReconciliations(db, a.treasurerId)).open!.openingSheet).toMatchObject({
+      accounts: [{ name: 'Efectivo' }, { name: 'Nequi del tesorero' }, { name: 'Nequi del pastor' }],
+      totals: { byAccount: { [a.cashId]: 50_000_000n, [a.nequiId]: 20_000_000n, [pastorNequi]: 8_000_000n }, total: 78_000_000n },
+    });
+    expect((await getLedger(db, a.treasurerId)).byAccount.map((account) => [account.name, account.balance])).toEqual([
+      ['Efectivo', 50_000_000n],
+      ['Nequi del tesorero', 20_000_000n],
+      ['Nequi del pastor', 8_000_000n],
+    ]);
+  });
+
+  it('are loaded in the first reconciliation, by fund and account, and compared with the real money', async () => {
     expect((await getReconciliations(db, a.treasurerId)).canLoadOpening).toBe(true);
     const meeting = await open();
-    await save(meeting.id, [line(tithesId, 'CASH', '500.000'), line(offeringsId, 'TRANSFER', '200.000')]);
-    await note(meeting.id, 'CASH', '480.000');
+    await save(meeting.id, [line(tithesId, a.cashId, '500.000'), line(offeringsId, a.nequiId, '200.000')]);
+    await note(meeting.id, a.cashId, '480.000');
 
     const current = (await getReconciliations(db, a.treasurerId)).open!;
     expect(current).toMatchObject({ opening: true, fortnight: '2026-12-31', meetingDate: '2027-01-03' });
     expect(current.openingSheet).toMatchObject({
       date: '2026-12-27',
-      totals: { CASH: 50_000_000n, TRANSFER: 20_000_000n, total: 70_000_000n },
+      totals: { byAccount: { [a.cashId]: 50_000_000n, [a.nequiId]: 20_000_000n }, total: 70_000_000n },
     });
     expect(current.differences[0]).toMatchObject({ expected: 50_000_000n, difference: -2_000_000n });
     const book = await getLedger(db, a.treasurerId);
@@ -84,10 +101,10 @@ describe('opening balances', () => {
 
   it('are corrected by saving again, and each change goes to the audit log', async () => {
     const meeting = await open();
-    await save(meeting.id, [line(tithesId, 'CASH', '500.000'), line(offeringsId, 'TRANSFER', '200.000')]);
-    await save(meeting.id, [line(tithesId, 'CASH', '550.000'), line(offeringsId, 'TRANSFER', '')]);
+    await save(meeting.id, [line(tithesId, a.cashId, '500.000'), line(offeringsId, a.nequiId, '200.000')]);
+    await save(meeting.id, [line(tithesId, a.cashId, '550.000'), line(offeringsId, a.nequiId, '')]);
     // Nothing changed: nothing is logged.
-    await save(meeting.id, [line(tithesId, 'CASH', '550.000')]);
+    await save(meeting.id, [line(tithesId, a.cashId, '550.000')]);
 
     expect((await getLedger(db, a.treasurerId)).total).toBe(55_000_000n);
     const log = (await auditLog(a.churchId)).map((entry) => entry.action).sort();
@@ -97,7 +114,7 @@ describe('opening balances', () => {
   it('are all or nothing: a bad line leaves the book and the log as they were', async () => {
     const meeting = await open();
 
-    await expect(save(meeting.id, [line(tithesId, 'CASH', '500.000'), line(randomUUID(), 'CASH', '1')])).rejects.toThrow(TreasuryError);
+    await expect(save(meeting.id, [line(tithesId, a.cashId, '500.000'), line(randomUUID(), a.cashId, '1')])).rejects.toThrow(TreasuryError);
 
     expect((await getLedger(db, a.treasurerId)).rows).toEqual([]);
     expect((await auditLog(a.churchId)).map((entry) => entry.action)).toEqual(['reconciliation.opened']);
@@ -108,10 +125,10 @@ describe('opening balances', () => {
     await saveOpeningBalances(db, a.treasurerId, {
       reconciliationId: meeting.id,
       date: '2026-11-10',
-      balances: [line(tithesId, 'CASH', '500.000')],
+      balances: [line(tithesId, a.cashId, '500.000')],
     });
-    await note(meeting.id, 'CASH', '500.000');
-    await note(meeting.id, 'TRANSFER', '0');
+    await note(meeting.id, a.cashId, '500.000');
+    await note(meeting.id, a.nequiId, '0');
     await close(meeting.id);
 
     const { closed, skipped } = await getReconciliations(db, a.treasurerId, NOW);
@@ -125,7 +142,7 @@ describe('opening balances', () => {
     const load = async (userId: string, date: string) => {
       const meeting = await open(userId);
       const fundId = (await listFunds(db, userId)).find((fund) => fund.kind === 'TITHES')!.id;
-      await saveOpeningBalances(db, userId, { reconciliationId: meeting.id, date, balances: [line(fundId, 'CASH', '1')] });
+      await saveOpeningBalances(db, userId, { reconciliationId: meeting.id, date, balances: [line(fundId, userId === a.treasurerId ? a.cashId : b.cashId, '1')] });
     };
     const openedBy = async (userId: string) =>
       (await listAuditLog(db, userId)).rows.find((row) => row.action === 'reconciliation.opened')!.changes;
@@ -155,7 +172,7 @@ describe('opening balances', () => {
 
     const [entry] = (await getLedger(db, a.treasurerId)).rows;
     expect(entry.reconciled).toBe(true);
-    await expect(save(meeting.id, [line(tithesId, 'CASH', '1')])).rejects.toThrow('ya está cerrada');
+    await expect(save(meeting.id, [line(tithesId, a.cashId, '1')])).rejects.toThrow('ya está cerrada');
     await expect(deleteEntry(db, a.treasurerId, entry.id)).rejects.toThrow('conciliado');
     await expect(
       editEntry(db, a.treasurerId, entry.id, {
@@ -185,7 +202,7 @@ describe('opening balances', () => {
 
   it('ask for the real money before closing', async () => {
     const meeting = await open();
-    await save(meeting.id, [line(tithesId, 'CASH', '500.000')]);
+    await save(meeting.id, [line(tithesId, a.cashId, '500.000')]);
 
     await expect(close(meeting.id)).rejects.toThrow('anote la plata real');
     expect((await getReconciliations(db, a.treasurerId)).open).not.toBeNull();
@@ -200,10 +217,10 @@ describe('opening balances', () => {
 
   it('are read by the pastor and written only by the treasurer', async () => {
     const meeting = await open();
-    await save(meeting.id, [line(tithesId, 'CASH', '500.000')]);
+    await save(meeting.id, [line(tithesId, a.cashId, '500.000')]);
 
     expect((await getReconciliations(db, a.pastorId)).open!.openingSheet!.totals.total).toBe(50_000_000n);
-    await expect(save(meeting.id, [line(tithesId, 'CASH', '1')], a.pastorId)).rejects.toThrow('Solo el tesorero');
+    await expect(save(meeting.id, [line(tithesId, a.cashId, '1')], a.pastorId)).rejects.toThrow('Solo el tesorero');
     await expect(open(a.pastorId)).rejects.toThrow('Solo el tesorero');
   });
 });
@@ -211,7 +228,7 @@ describe('opening balances', () => {
 describe('opening balances between churches', () => {
   it('one church does not see, correct or fill those of another', async () => {
     const meeting = await open();
-    await save(meeting.id, [line(tithesId, 'CASH', '500.000')]);
+    await save(meeting.id, [line(tithesId, a.cashId, '500.000')]);
 
     const other = await getReconciliations(db, b.treasurerId);
     expect(other).toMatchObject({ open: null, closed: [], canLoadOpening: true });
@@ -220,7 +237,9 @@ describe('opening balances between churches', () => {
 
     // Its own opening reconciliation takes no fund of church A.
     const theirs = await open(b.treasurerId);
-    await expect(save(theirs.id, [line(tithesId, 'CASH', '1')], b.treasurerId)).rejects.toThrow('El fondo no existe.');
+    await expect(save(theirs.id, [line(tithesId, b.cashId, '1')], b.treasurerId)).rejects.toThrow('El fondo no existe.');
+    const theirTithes = (await listFunds(db, b.treasurerId)).find((fund) => fund.kind === 'TITHES')!.id;
+    await expect(save(theirs.id, [line(theirTithes, a.cashId, '1')], b.treasurerId)).rejects.toThrow('La cuenta no existe.');
     expect((await getLedger(db, a.treasurerId)).total).toBe(50_000_000n);
   });
 });
@@ -241,11 +260,11 @@ describe('the database, even without the service', () => {
     await expect(insert(tithesId, 'TRANSFER')).rejects.toThrow('opening reconciliation');
   });
 
-  it('keeps one balance per fund and channel', async () => {
+  it('keeps one balance per fund and account', async () => {
     const meeting = await open();
-    await save(meeting.id, [line(tithesId, 'CASH', '500.000')]);
+    await save(meeting.id, [line(tithesId, a.cashId, '500.000')]);
 
-    await expect(insert(tithesId)).rejects.toThrow('entries_one_opening_balance');
+    await expect(insert(tithesId)).rejects.toThrow('entries_one_opening_balance_per_account');
   });
 
   it('has no opening reconciliation after another one', async () => {

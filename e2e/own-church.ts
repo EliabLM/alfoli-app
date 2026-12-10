@@ -1,5 +1,8 @@
 import { execFileSync } from 'node:child_process';
+import { randomUUID } from 'node:crypto';
 import { expect, type Page } from '@playwright/test';
+import { createDb } from '../src/server/db';
+import { inChurchOf } from '../src/server/treasury';
 import { TEST_CHURCH } from './fixtures';
 
 /**
@@ -33,4 +36,17 @@ export async function signInAndAccept(page: Page, church: ReturnType<typeof regi
   await page.getByLabel(/la iglesia es la responsable/i).check();
   await page.getByRole('button', { name: 'Aceptar y continuar' }).click();
   await expect(page.getByRole('heading', { name: church.name })).toBeVisible();
+}
+
+/** Adds «Nequi del pastor» to the church, as the catalog of accounts will (issue 160). */
+export async function addPastorNequi(email: string) {
+  const db = createDb(process.env.DATABASE_URL_APP!);
+  try {
+    const { id: userId } = await db.user.findUniqueOrThrow({ where: { email }, select: { id: true } });
+    await inChurchOf(db, userId, ({ tx, churchId }) =>
+      tx.moneyAccount.create({ data: { id: randomUUID(), churchId, name: 'Nequi del pastor' } }),
+    );
+  } finally {
+    await db.$disconnect();
+  }
 }

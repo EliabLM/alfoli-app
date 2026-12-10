@@ -6,8 +6,9 @@
  * passed on the day of the meeting. A closed one is never reopened.
  */
 
+import { originalAccounts, type MoneyAccount } from './accounts';
 import type { Rejection } from './funds';
-import { channelBalances, CHANNELS, type Channel, type Entry } from './ledger';
+import { accountBalances, type Entry } from './ledger';
 import { formatPesos, parsePesos, type Cents } from './money';
 import { localDate } from './time';
 
@@ -156,12 +157,12 @@ export function balancesDate(entries: readonly Pick<Entry, 'type' | 'date'>[]): 
   return dates.sort().at(-1) ?? null;
 }
 
-export const REAL_MONEY_MISSING = 'Antes de cerrar los saldos iniciales, anote la plata real de efectivo y de transferencia.';
+export const REAL_MONEY_MISSING = 'Antes de cerrar los saldos iniciales, anote la plata real de cada cuenta.';
 
 /**
  * Closes the open reconciliation: it takes every pending entry, whatever its
  * date, and keeps who was present. At least one person, each of the church.
- * The opening one also needs the real money of both channels (story 20): it is
+ * The opening one also needs the real money of every account (story 20): it is
  * the only moment to note how far the book starts from it.
  *
  * The opening one is also renamed here: it takes the fortnight of the date of
@@ -173,13 +174,16 @@ export function planClose(
   entries: readonly Entry[],
   people: readonly ChurchPerson[],
   attendeeIds: readonly string[],
-  noted?: NotedMoney,
+  noted: NotedMoney = {},
+  accounts: readonly MoneyAccount[] = [],
 ):
   | { ok: true; entryIds: string[]; attendeeIds: string[]; attendees: Attendee[]; fortnight: string; balancesDate: string | null }
   | Rejection {
   const rejection = openRejection(reconciliation);
   if (rejection || !reconciliation) return rejection!;
-  if (reconciliation.opening && CHANNELS.some((channel) => !noted?.[channel])) return reject(REAL_MONEY_MISSING);
+  if (reconciliation.opening && accountDifferences(entries, accounts, noted).some((line) => line.real === null)) {
+    return reject(REAL_MONEY_MISSING);
+  }
 
   const attendees = [...new Set(attendeeIds.map((id) => id.trim()).filter(Boolean))];
   if (attendees.length === 0) return reject('Falta marcar quiénes estuvieron presentes en la reunión.');
@@ -199,15 +203,18 @@ export function planClose(
   };
 }
 
-/** The real money (plata real) of one channel, as counted at the meeting, and why it differs from the book. */
+/** The real money (plata real) of one account, as counted at the meeting, and why it differs from the book. */
 export type RealMoney = { amount: Cents; note: string | null };
 
-/** What has been noted in a reconciliation; a channel not noted yet is null. */
-export type NotedMoney = Record<Channel, RealMoney | null>;
+/** What has been noted in a reconciliation, by account id; an account not noted yet is not there. */
+export type NotedMoney = Readonly<Record<string, RealMoney | undefined>>;
 
-export type ChannelDifference = {
-  channel: Channel;
-  /** What the book says there is in the channel. */
+export type AccountDifference = {
+  accountId: string;
+  name: string;
+  kind: MoneyAccount['kind'];
+  active: boolean;
+  /** What the book says there is in the account. */
   expected: Cents;
   real: Cents | null;
   /** Real money minus book: negative is missing, positive is extra. Null while nothing is noted. */
@@ -215,24 +222,67 @@ export type ChannelDifference = {
   note: string | null;
 };
 
+function compare(account: MoneyAccount, book: Map<string, Cents>, noted: NotedMoney): AccountDifference {
+  const { id: accountId, name, kind, active } = account;
+  const expected = book.get(accountId) ?? 0n;
+  const money = noted[accountId];
+  return {
+    accountId,
+    name,
+    kind,
+    active,
+    expected,
+    real: money?.amount ?? null,
+    difference: money ? money.amount - expected : null,
+    note: money?.note ?? null,
+  };
+}
+
 /**
- * Compares, channel by channel, the book with the real money (stories 47 and
- * 48). The book counts every entry given: reconciled ones and pending ones, as
- * that money is already where the pastors or the account hold it.
+ * Compares, account by account, the book with the real money (stories 47 and
+ * 48; spec 155): every active account, and a deactivated one while it has a
+ * balance. The book counts every entry given: reconciled ones and pending ones,
+ * as that money is already where the pastors or the account hold it.
  */
-export function channelDifferences(entries: readonly Entry[], noted: NotedMoney): ChannelDifference[] {
-  const book = channelBalances(entries);
-  return CHANNELS.map((channel) => {
-    const expected = book.get(channel) ?? 0n;
-    const money = noted[channel];
-    return {
-      channel,
-      expected,
-      real: money?.amount ?? null,
-      difference: money ? money.amount - expected : null,
-      note: money?.note ?? null,
-    };
-  });
+export function accountDifferences(
+  entries: readonly Entry[],
+  accounts: readonly MoneyAccount[],
+  noted: NotedMoney,
+): AccountDifference[] {
+  const book = accountBalances(entries);
+  return accounts.filter((account) => account.active || book.get(account.id)).map((account) => compare(account, book, noted));
+}
+
+/**
+ * The same of a closed reconciliation, from the book as it was at its closing.
+ * Whether an account is active today does not count: it shows Efectivo and the
+ * first digital account, and any other that had money noted or a balance then.
+ * So an account created or deactivated later does not change a closed one.
+ */
+export function closingDifferences(
+  atClosing: readonly Entry[],
+  accounts: readonly MoneyAccount[],
+  noted: NotedMoney,
+): AccountDifference[] {
+  const book = accountBalances(atClosing);
+  const always = originalAccounts(accounts);
+  return accounts
+    .filter((account) => always.includes(account) || noted[account.id] || book.get(account.id))
+    .map((account) => compare(account, book, noted));
+}
+
+/** The line above the accounts: «3 cuentas · 1 cuadra · 1 con diferencia · 1 sin anotar». */
+export function realMoneySummary(differences: readonly Pick<AccountDifference, 'difference'>[]): string {
+  const total = differences.length;
+  const square = differences.filter((line) => line.difference === 0n).length;
+  const unnoted = differences.filter((line) => line.difference === null).length;
+  const differ = total - square - unnoted;
+  return [
+    total === 1 ? '1 cuenta' : `${total} cuentas`,
+    square === 1 ? '1 cuadra' : `${square} cuadran`,
+    ...(differ ? [`${differ} con diferencia`] : []),
+    ...(unnoted ? [`${unnoted} sin anotar`] : []),
+  ].join(' · ');
 }
 
 /** A difference in words: whether money is missing, is extra or squares. */
@@ -261,23 +311,29 @@ export function entriesAtClosing(
 export const MAX_NOTE_LENGTH = 500;
 
 /**
- * The real money of one channel of the open reconciliation, with the note that
+ * The real money of one account in the open reconciliation, with the note that
  * explains its difference (story 49). The note is optional: a difference never
  * keeps the reconciliation from closing.
  */
 export function planRealMoney(
   reconciliation: Pick<Reconciliation, 'status'> | null,
-  input: { channel: string; amount: string; note: string },
-): { ok: true; channel: Channel; realMoney: RealMoney } | Rejection {
+  input: { accountId: string; amount: string; note: string },
+  accounts: readonly MoneyAccount[],
+  entries: readonly Entry[],
+): { ok: true; accountId: string; realMoney: RealMoney } | Rejection {
   const rejection = openRejection(reconciliation);
   if (rejection) return rejection;
 
-  const channel = CHANNELS.find((candidate) => candidate === input.channel);
-  if (!channel) return reject('Elija el medio: efectivo o transferencia.');
+  // The accounts come from the church of the user: one of another church is not there.
+  const account = accounts.find((candidate) => candidate.id === input.accountId);
+  if (!account) return reject('La cuenta no existe.');
+  if (!account.active && !accountBalances(entries).get(account.id)) {
+    return reject(`La cuenta «${account.name}» está desactivada y sin saldo: no hay plata real que anotar.`);
+  }
   const amount = parsePesos(input.amount, { allowZero: true });
   if (!amount.ok) return amount;
   const note = input.note.trim().replace(/\s+/g, ' ');
   if (note.length > MAX_NOTE_LENGTH) return reject(`La nota debe tener como máximo ${MAX_NOTE_LENGTH} caracteres.`);
 
-  return { ok: true, channel, realMoney: { amount: amount.cents, note: note || null } };
+  return { ok: true, accountId: account.id, realMoney: { amount: amount.cents, note: note || null } };
 }

@@ -1,6 +1,7 @@
 import { planOpeningBalances, type OpeningBalanceInput } from '@/domain/opening-balance';
 import { decimalFromCents } from '@/domain/money';
 import type { Db } from '../db';
+import { loadAccounts } from './accounts';
 import { asTreasurer, orTaken, orThrow } from './context';
 import { loadFunds } from './funds';
 import { entrySnapshot, loadEntries, saveEntry } from './ledger';
@@ -8,7 +9,7 @@ import { lockReconciliation } from './reconciliations';
 
 /**
  * Saves the opening balances of the first reconciliation (spec #1, story 19):
- * what each fund held in each channel, as pending entries of the book that its
+ * what each fund held in each account, as pending entries of the book that its
  * closing takes. Saving again corrects them. All of it, with its audit
  * entries, is one transaction; the lock keeps it from slipping into one that
  * is closing.
@@ -21,7 +22,8 @@ export function saveOpeningBalances(
   return asTreasurer(db, userId, async (context) => {
     const { tx, log } = context;
     const meeting = await lockReconciliation(tx, input.reconciliationId);
-    const plan = orThrow(planOpeningBalances(await loadFunds(tx), meeting, await loadEntries(tx), input));
+    const funds = await loadFunds(tx);
+    const plan = orThrow(planOpeningBalances(funds, meeting, await loadEntries(tx), input, await loadAccounts(tx)));
 
     for (const current of plan.remove) {
       await tx.entry.delete({ where: { id: current.id } });

@@ -57,15 +57,24 @@ describe('isEarlierDated: what came in late (story 56)', () => {
   });
 });
 
-describe('minutesTotals: the totals by fund and by channel of the minutes (story 55)', () => {
+const accounts = [
+  { id: 'a-ef', name: 'Efectivo', kind: 'CASH' as const, active: true },
+  { id: 'a-nt', name: 'Nequi del tesorero', kind: 'REGULAR' as const, active: true },
+  { id: 'a-np', name: 'Nequi del pastor', kind: 'REGULAR' as const, active: true },
+  { id: 'a-later', name: 'Cuenta creada después', kind: 'REGULAR' as const, active: true },
+];
+const inNequi = { accountId: 'a-nt', channel: 'TRANSFER' as const };
+
+describe('minutesTotals: the totals by fund and by account of the minutes (story 55, spec 155)', () => {
   const before = entry({ amount: 50_000_000n, reconciliationId: 'before' });
-  const tithe = entry({ fundId: 'tithes', amount: 100_000_000n, channel: 'TRANSFER' });
+  const tithe = entry({ fundId: 'tithes', amount: 100_000_000n, ...inNequi });
   const offering = entry({ amount: 20_000_000n });
   const expense = entry({ type: 'EXPENSE', amount: 5_000_000n });
   const toBuilding = entry({ type: 'FUND_TRANSFER', amount: 10_000_000n, toFundId: 'building' });
-  const deposit = entry({ type: 'CHANNEL_TRANSFER', amount: 30_000_000n, toChannel: 'TRANSFER' });
-  const taken = [tithe, offering, expense, toBuilding, deposit];
-  const totals = minutesTotals(funds, taken, [before, ...taken]);
+  const deposit = entry({ type: 'CHANNEL_TRANSFER', amount: 30_000_000n, toAccountId: 'a-nt', toChannel: 'TRANSFER' });
+  const toPastor = entry({ type: 'CHANNEL_TRANSFER', amount: 40_000_000n, ...inNequi, toAccountId: 'a-np', toChannel: 'TRANSFER' });
+  const taken = [tithe, offering, expense, toBuilding, deposit, toPastor];
+  const totals = minutesTotals(funds, taken, [before, ...taken], accounts);
 
   it('adds up, by fund, what the reconciliation took and the balance it left', () => {
     expect(totals.byFund).toEqual([
@@ -83,10 +92,18 @@ describe('minutesTotals: the totals by fund and by channel of the minutes (story
     ]);
   });
 
-  it('adds up by channel, where a deposit moves money from one to the other', () => {
-    expect(totals.byChannel).toEqual([
-      { id: 'CASH', income: 20_000_000n, expense: 5_000_000n, transfers: -30_000_000n, balance: 35_000_000n },
-      { id: 'TRANSFER', income: 100_000_000n, expense: 0n, transfers: 30_000_000n, balance: 130_000_000n },
+  it('adds up by account, where a transfer moves money from one to another', () => {
+    expect(totals.byAccount).toEqual([
+      { id: 'a-ef', name: 'Efectivo', income: 20_000_000n, expense: 5_000_000n, transfers: -30_000_000n, balance: 35_000_000n },
+      { id: 'a-nt', name: 'Nequi del tesorero', income: 100_000_000n, expense: 0n, transfers: -10_000_000n, balance: 90_000_000n },
+      { id: 'a-np', name: 'Nequi del pastor', income: 0n, expense: 0n, transfers: 40_000_000n, balance: 40_000_000n },
+    ]);
+  });
+
+  it('keeps Efectivo and the first digital account even with nothing in them', () => {
+    expect(minutesTotals(funds, [], [], accounts).byAccount.map((line) => [line.name, line.balance])).toEqual([
+      ['Efectivo', 0n],
+      ['Nequi del tesorero', 0n],
     ]);
   });
 
@@ -100,7 +117,7 @@ describe('minutesTotals: the totals by fund and by channel of the minutes (story
       entry({ type: 'REVERSAL', reversedType: 'EXPENSE', amount: 5_000_000n }),
       entry({ type: 'REVERSAL', reversedType: 'FUND_TRANSFER', amount: 10_000_000n, toFundId: 'building' }),
     ];
-    const { byFund, total } = minutesTotals(funds, undone, [...taken, ...undone]);
+    const { byFund, total } = minutesTotals(funds, undone, [...taken, ...undone], accounts);
 
     expect(byFund.find((line) => line.id === 'offerings')).toMatchObject({
       income: -20_000_000n,

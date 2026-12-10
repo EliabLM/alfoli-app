@@ -1,6 +1,6 @@
 import { afterAll, beforeEach, describe, expect, it } from 'vitest';
 import { appPool, asApp, ownerPool, resetDatabase } from '@/test/db';
-import { auditLog, church as makeChurch, type Church } from '@/test/church';
+import { addAccount, auditLog, church as makeChurch, type Church } from '@/test/church';
 import { createDb } from './db';
 import {
   closeReconciliation,
@@ -284,8 +284,8 @@ describe('closing after the count', () => {
 });
 
 describe('recordCountTransfer (spec 128, stories 18 to 24)', () => {
-  const transfer = (input: { kind: string; memberId?: string; anonymous?: boolean; concept?: string; amount: string }) =>
-    recordCountTransfer(db, a.treasurerId, { reconciliationId: meeting.id, memberId: '', concept: '', ...input });
+  const transfer = (input: { kind: string; memberId?: string; anonymous?: boolean; concept?: string; amount: string; accountId?: string }) =>
+    recordCountTransfer(db, a.treasurerId, { reconciliationId: meeting.id, memberId: '', concept: '', accountId: a.nequiId, ...input });
   const asEdit = (entry: { date: string; concept: string; fundId: string }, accountId: string) => ({
     date: entry.date,
     concept: entry.concept,
@@ -322,6 +322,34 @@ describe('recordCountTransfer (spec 128, stories 18 to 24)', () => {
     ]);
   });
 
+  it('leaves each one in the account it came into, and adds them up by account', async () => {
+    const pastorNequi = await addAccount(a, 'Nequi del pastor');
+    const toPastor = await transfer({ kind: 'TITHE', memberId, amount: '200.000', accountId: pastorNequi });
+    const toTreasurer = await transfer({ kind: 'OFFERING', amount: '95.000' });
+
+    expect(toPastor).toMatchObject({ accountId: pastorNequi, channel: 'TRANSFER' });
+    expect(toTreasurer).toMatchObject({ accountId: a.nequiId });
+    expect((await sheet()).transfers.lines).toMatchObject([{ accountName: 'Nequi del tesorero' }, { accountName: 'Nequi del pastor' }]);
+    expect((await sheet()).transfers.byAccount).toEqual([
+      { accountId: a.nequiId, name: 'Nequi del tesorero', total: 9_500_000n },
+      { accountId: pastorNequi, name: 'Nequi del pastor', total: 20_000_000n },
+    ]);
+    expect((await getReconciliations(db, a.treasurerId)).open!.accounts).toMatchObject([
+      { id: a.cashId, name: 'Efectivo', kind: 'CASH', balance: 0n },
+      { id: a.nequiId, name: 'Nequi del tesorero', balance: 9_500_000n },
+      { id: pastorNequi, name: 'Nequi del pastor', balance: 20_000_000n },
+    ]);
+  });
+
+  it('takes no account of another church, nor Efectivo, nor a deactivated one', async () => {
+    const off = await addAccount(a, 'Cuenta vieja', false);
+
+    for (const accountId of [b.nequiId, a.cashId, off, '']) {
+      await expect(transfer({ kind: 'OFFERING', amount: '1.000', accountId })).rejects.toThrow('Elija la cuenta a la que llegó.');
+    }
+    expect(await entryLog()).toEqual([]);
+  });
+
   it('keeps its origin when corrected, and loses it if it stops being a transfer', async () => {
     const offering = await transfer({ kind: 'OFFERING', amount: '95.000' });
 
@@ -338,7 +366,7 @@ describe('recordCountTransfer (spec 128, stories 18 to 24)', () => {
     const stranger = (await createMember(db, b.treasurerId, { name: 'Persona Ajena', type: 'PERSON' })).id;
 
     await expect(
-      recordCountTransfer(db, a.treasurerId, { reconciliationId: other.id, kind: 'OFFERING', memberId: '', concept: '', amount: '1.000' }),
+      recordCountTransfer(db, a.treasurerId, { reconciliationId: other.id, kind: 'OFFERING', memberId: '', concept: '', amount: '1.000', accountId: a.nequiId }),
     ).rejects.toThrow('No hay una conciliación abierta.');
     await expect(transfer({ kind: 'TITHE', memberId: stranger, amount: '1.000' })).rejects.toThrow('El miembro no existe.');
     const insert = asApp({ churchId: a.churchId }, (client) =>

@@ -23,11 +23,11 @@ El registro único de movimientos de la iglesia, con Fecha | Concepto | Ingreso 
 _Avoid_: diario, libro mayor
 
 **Saldo inicial**:
-La plata que tenía cada fondo en cada medio cuando el libro empezó, según la última reunión en papel. Es un movimiento de su propio tipo: suma al saldo y no es un ingreso. Se carga en la primera conciliación de la iglesia, que se compara con la plata real y, al cerrarse, deja fijo el punto de partida; después un saldo inicial solo se anula.
+La plata que tenía cada fondo en cada cuenta cuando el libro empezó, según la última reunión en papel. Es un movimiento de su propio tipo: suma al saldo y no es un ingreso. Se carga, por fondo y cuenta, en la primera conciliación de la iglesia, que se compara con la plata real y, al cerrarse, deja fijo el punto de partida; después un saldo inicial solo se anula.
 _Avoid_: saldo de apertura, ingreso inicial, migración
 
 **Saldo anterior**:
-El saldo del fondo de diezmos, efectivo y transferencia juntos, tal como quedó al cerrar la última conciliación; antes de la primera, su saldo inicial, o cero. Se muestra junto a los diezmos de la quincena mientras se registran.
+El saldo del fondo de diezmos, en todas las cuentas, tal como quedó al cerrar la última conciliación; antes de la primera, su saldo inicial, o cero. Se muestra junto a los diezmos de la quincena mientras se registran.
 _Avoid_: saldo inicial, saldo acumulado
 
 **Fondo**:
@@ -55,15 +55,15 @@ Ingreso sin identificar, del fondo de ofrendas, que nunca lleva miembro, ni siqu
 _Avoid_: diezmo, donación
 
 **Transferencia**:
-Plata que llega a una cuenta digital, como el Nequi del tesorero. Se entra una a una, con la persona cuando es diezmo.
+Plata que llega a una cuenta digital, como el Nequi del tesorero. Se entra una a una, con la cuenta a la que llegó y con la persona cuando es diezmo.
 _Avoid_: consignación, depósito, pago
 
 **Medio**:
-Cómo se movió la plata: efectivo o transferencia. Lo reemplaza la cuenta: el libro registra y muestra la cuenta de cada movimiento, y el medio se deduce de ella (la cuenta Efectivo es efectivo; una cuenta digital, transferencia). Sigue vivo solo donde la conciliación lo usa todavía: la plata real, su diferencia y los saldos iniciales van por medio.
+Cómo se movió la plata: efectivo o transferencia. Lo reemplazó la cuenta: ninguna pantalla lo pide ni lo muestra, y se deduce de ella (la cuenta Efectivo es efectivo; una cuenta digital, transferencia). Sigue en la base de datos hasta que se quite.
 _Avoid_: forma de pago, método
 
 **Cuenta**:
-El lugar donde está la plata, con su propio saldo: la cuenta Efectivo, que tienen los pastores, o una cuenta digital como un Nequi. Toda iglesia tiene la cuenta Efectivo y una sola; nace también con «Nequi del tesorero», a donde llegaban las transferencias. Dos cuentas de una iglesia no se llaman igual, sin contar mayúsculas ni tildes. Reemplaza al medio: cada movimiento sale de una cuenta o llega a ella, el libro muestra el saldo de cada una y avisa, sin bloquear, si una queda en negativo. Mientras la conciliación siga por medio, el medio de cada movimiento es el de su cuenta.
+El lugar donde está la plata, con su propio saldo: la cuenta Efectivo, que tienen los pastores, o una cuenta digital como un Nequi. Toda iglesia tiene la cuenta Efectivo y una sola; nace también con «Nequi del tesorero», a donde llegaban las transferencias. Dos cuentas de una iglesia no se llaman igual, sin contar mayúsculas ni tildes. Reemplaza al medio: cada movimiento sale de una cuenta o llega a ella, el libro muestra el saldo de cada una y avisa, sin bloquear, si una queda en negativo. La conciliación compara cada cuenta con su plata real.
 _Avoid_: medio, forma de pago, método
 
 **Traslado entre fondos**:
@@ -85,7 +85,7 @@ _Avoid_: ofrenda de alabanzas, diezmo del diezmo
 ## Control
 
 **Conteo**:
-El acto de contar la plata dentro de una conciliación: los sobres (cada diezmo), el efectivo suelto y las transferencias, por separado, y el efectivo contado. Las transferencias son las que ya estaban en el libro y las que se registran en la reunión (diezmo o diezmo anónimo, u ofrenda), que quedan en el libro con la fecha de la quincena. Junta varios cultos y no se segmenta por culto.
+El acto de contar la plata dentro de una conciliación: los sobres (cada diezmo), el efectivo suelto y las transferencias, por separado, y el efectivo contado. Cada transferencia lleva la cuenta a la que llegó. Las transferencias son las que ya estaban en el libro y las que se registran en la reunión (diezmo o diezmo anónimo, u ofrenda), que quedan en el libro con la fecha de la quincena. Junta varios cultos y no se segmenta por culto.
 _Avoid_: arqueo, cierre de caja, culto
 
 **Sobre**:
@@ -97,23 +97,23 @@ La ofrenda en efectivo que llegó sin sobre. En el conteo puede anotarse en vari
 _Avoid_: caja menor, sobrante
 
 **Efectivo contado**:
-El total de billetes que se cuenta en la reunión. Se compara con lo registrado en efectivo que toma la conciliación (los ingresos en efectivo de cualquier fondo, menos las anulaciones de ingresos en efectivo) y dice si cuadra, cuánto falta por registrar o cuánto sobra. No es un movimiento, no cambia saldos y no es la plata real. Se corrige mientras la conciliación está abierta y nunca impide cerrarla.
+El total de billetes que se cuenta en la reunión. Se compara con lo registrado en la cuenta Efectivo que toma la conciliación (los ingresos en efectivo de cualquier fondo, menos las anulaciones de ingresos en efectivo); las cuentas digitales no cuentan. Dice si cuadra, cuánto falta por registrar o cuánto sobra. No es un movimiento, no cambia saldos y no es la plata real. Se corrige mientras la conciliación está abierta y nunca impide cerrarla.
 _Avoid_: plata real, arqueo, conteo de billetes
 
 **Resumen de la quincena**:
-Las cinco líneas de la hoja de la reunión, al final del conteo: **Diezmo** (los diezmos de la conciliación, en efectivo y por transferencia, anónimos incluidos), **Ofrenda** (las ofrendas, en los dos medios), **Total quincena** (la suma de las dos), **Saldo anterior** (los fondos de diezmos y de ofrendas juntos, como quedaron al cerrar la última conciliación; antes de la primera, sus saldos iniciales, o cero) y **Total** (Total quincena más Saldo anterior). Son cifras netas: una anulación de un diezmo o de una ofrenda resta. No se guarda: se calcula con el libro. Su Saldo anterior no es el **Saldo anterior** de los totales de diezmos, que es solo el del fondo de diezmos.
+Las cinco líneas de la hoja de la reunión, al final del conteo: **Diezmo** (los diezmos de la conciliación, en efectivo y por transferencia, anónimos incluidos), **Ofrenda** (las ofrendas, en todas las cuentas), **Total quincena** (la suma de las dos), **Saldo anterior** (los fondos de diezmos y de ofrendas juntos, como quedaron al cerrar la última conciliación; antes de la primera, sus saldos iniciales, o cero) y **Total** (Total quincena más Saldo anterior). Son cifras netas: una anulación de un diezmo o de una ofrenda resta. No se guarda: se calcula con el libro. Su Saldo anterior no es el **Saldo anterior** de los totales de diezmos, que es solo el del fondo de diezmos.
 _Avoid_: balance, informe, cierre de la quincena
 
 **Plata real**:
-La plata que de verdad hay en cada medio el día de la reunión: el efectivo que tienen los pastores y el saldo del Nequi. Se anota en la conciliación, un monto por medio, y puede ser cero.
+La plata que de verdad hay en cada cuenta el día de la reunión: el efectivo que tienen los pastores y el saldo de cada cuenta digital. Se anota en la conciliación, un monto por cuenta, y puede ser cero. Se anota la de cada cuenta activa y la de las desactivadas que todavía tengan saldo.
 _Avoid_: saldo real, arqueo, conteo
 
 **Diferencia**:
-Plata real menos lo que dice el libro, por medio. Si es negativa, falta; si es positiva, sobra. Puede llevar una nota que la explique y nunca impide cerrar la conciliación.
+Plata real menos lo que dice el libro, por cuenta. Si es negativa, falta; si es positiva, sobra. Puede llevar una nota que la explique y nunca impide cerrar la conciliación.
 _Avoid_: descuadre, ajuste, faltante (como nombre del campo)
 
 **Conciliación**:
-La reunión con los pastores que cierra una quincena. Se lleva todos los movimientos pendientes hasta ese momento, sin importar su fecha; contiene el conteo, compara el saldo del libro con la plata real (efectivo de los pastores y saldo del Nequi), deja constancia de las diferencias en su acta y hace el traslado del diezmo de diezmos. Una vez cerrada, sus movimientos no se editan; solo se anulan.
+La reunión con los pastores que cierra una quincena. Se lleva todos los movimientos pendientes hasta ese momento, sin importar su fecha; contiene el conteo, compara el saldo de cada cuenta del libro con su plata real, deja constancia de las diferencias en su acta y hace el traslado del diezmo de diezmos. Una vez cerrada, sus movimientos no se editan; solo se anulan.
 _Avoid_: cierre, arqueo, auditoría
 
 **Quincena**:
@@ -125,7 +125,7 @@ Una quincena que quedó sin conciliación: las que hay entre la última concilia
 _Avoid_: quincena vencida, atraso
 
 **Acta**:
-Lo que queda de una conciliación cerrada y leen el tesorero y los pastores: quincena, fecha de la reunión, presentes, totales por fondo y medio, diferencias con sus notas, efectivo contado con su diferencia (si se anotó), traslado del diezmo de diezmos y movimientos. No se guarda aparte: se arma con los movimientos que tomó. De cada presente guarda el nombre que tenía al cerrarse la conciliación, para que el acta no cambie si luego lo cambia.
+Lo que queda de una conciliación cerrada y leen el tesorero y los pastores: quincena, fecha de la reunión, presentes, totales por fondo y por cuenta, plata real y diferencia de cada cuenta con sus notas, efectivo contado con su diferencia (si se anotó), traslado del diezmo de diezmos y movimientos. No se guarda aparte: se arma con los movimientos que tomó. Muestra la cuenta Efectivo, la primera cuenta digital y cualquier otra que tuviera plata anotada, saldo o movimientos: una cuenta creada después no aparece en un acta ya cerrada. De cada presente guarda el nombre que tenía al cerrarse la conciliación, para que el acta no cambie si luego lo cambia.
 _Avoid_: informe, reporte
 
 **Movimiento de fecha anterior**:

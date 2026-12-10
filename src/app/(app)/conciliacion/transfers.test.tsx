@@ -12,20 +12,91 @@ vi.mock('../miembros/actions', () => ({}));
 
 afterEach(cleanup);
 
+const account = (id: string, name: string, balance: bigint) => ({ id, name, kind: 'REGULAR' as const, active: true, balance });
+const accounts = [
+  { ...account('a-ef', 'Efectivo', 0n), kind: 'CASH' as const },
+  account('a-nt', 'Nequi del tesorero', 20_000_000n),
+  account('a-np', 'Nequi del pastor', 0n),
+];
+const NOTHING = { lines: [], total: 0n, tithes: 0n, offerings: 0n, others: 0n, byAccount: [] };
+
+const show = (props: Partial<Parameters<typeof Transfers>[0]> = {}) =>
+  render(
+    <Transfers
+      reconciliationId="r1"
+      transfers={NOTHING}
+      accounts={accounts}
+      members={[]}
+      canWrite
+      reloading={{ status: 'ready', retry: vi.fn() }}
+      onSaved={vi.fn()}
+      {...props}
+    />,
+  );
+
+describe('the account of a transfer of the count (spec 155)', () => {
+  const radio = (name: RegExp) => screen.getByRole<HTMLInputElement>('radio', { name });
+
+  it('offers the active digital accounts, with «Nequi del tesorero» proposed', () => {
+    show();
+
+    const group = screen.getByRole('radiogroup', { name: 'Cuenta a la que llegó' });
+    expect(group.textContent).not.toContain('Efectivo');
+    expect([radio(/^Nequi del tesorero/).checked, radio(/^Nequi del pastor/).checked]).toEqual([true, false]);
+  });
+
+  it('without a digital account says why there is no form, with the way to Cuentas', () => {
+    show({ accounts: [accounts[0]] });
+
+    expect(screen.getByRole('alert').textContent).toContain(
+      'No hay cuentas digitales activas, así que no se puede anotar una transferencia.',
+    );
+    expect(screen.getByRole('link', { name: 'Crear o reactivar una en Cuentas' }).getAttribute('href')).toBe('/cuentas');
+    expect(screen.queryByRole('button', { name: 'Guardar transferencia' })).toBeNull();
+  });
+
+  it('says where each one arrived, and what arrived in each account', () => {
+    show({
+      canWrite: false,
+      transfers: {
+        ...NOTHING,
+        lines: [
+          {
+            id: 'e1',
+            date: '2026-11-30',
+            concept: 'Diezmo',
+            amount: 20_000_000n,
+            memberName: 'Marta Inventada',
+            anonymous: false,
+            kind: 'TITHE',
+            fundName: 'Diezmos',
+            fromCount: true,
+            accountName: 'Nequi del pastor',
+          },
+        ],
+        total: 20_000_000n,
+        tithes: 20_000_000n,
+        byAccount: [
+          { accountId: 'a-nt', name: 'Nequi del tesorero', total: 0n },
+          { accountId: 'a-np', name: 'Nequi del pastor', total: 20_000_000n },
+        ],
+      },
+    });
+
+    expect(screen.getByRole('listitem').textContent).toContain('Diezmo · Llegó a Nequi del pastor');
+    const totals = screen.getByTestId('transfers-by-account').textContent;
+    expect(totals).toContain('En Nequi del tesorero$0');
+    expect(totals).toContain('En Nequi del pastor$200.000');
+    expect(totals).toContain('Total transferencias$200.000');
+    expect(screen.queryByRole('radiogroup')).toBeNull();
+  });
+});
+
 describe('the kind of a refused transfer of the count (#147)', () => {
   const radio = (name: string) => screen.getByRole<HTMLInputElement>('radio', { name });
 
   it('keeps «Ofrenda» checked', async () => {
-    render(
-      <Transfers
-        reconciliationId="r1"
-        transfers={{ lines: [], total: 0n, tithes: 0n, offerings: 0n, others: 0n }}
-        members={[]}
-        canWrite
-        reloading={{ status: 'ready', retry: vi.fn() }}
-        onSaved={vi.fn()}
-      />,
-    );
+    show();
     fireEvent.click(radio('Ofrenda'));
     fireEvent.change(screen.getByLabelText('Monto'), { target: { value: '1000' } });
     fireEvent.click(screen.getByRole('button', { name: 'Guardar transferencia' }));

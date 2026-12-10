@@ -1,28 +1,12 @@
-import { randomUUID } from 'node:crypto';
 import { expect, test, type Page } from '@playwright/test';
-import { createDb } from '../src/server/db';
-import { inChurchOf } from '../src/server/treasury';
 import { accountBalances, entryLine, isPhone, openAccountTransfer, openRecord, pickAccount, pickFund, save } from './ledger-page';
-import { registerChurch, signInAndAccept } from './own-church';
+import { addPastorNequi, registerChurch, signInAndAccept } from './own-church';
 
 /**
  * The book by account (spec 155, issue 158): a third account, an expense that
  * leaves it below zero, the balances that filter the book, and the transfer
  * between accounts that fixes it.
  */
-
-/** Adds «Nequi del pastor» to the church, as the catalog of accounts will (issue 160). */
-async function addPastorNequi(email: string) {
-  const db = createDb(process.env.DATABASE_URL_APP!);
-  try {
-    const { id: userId } = await db.user.findUniqueOrThrow({ where: { email }, select: { id: true } });
-    await inChurchOf(db, userId, ({ tx, churchId }) =>
-      tx.moneyAccount.create({ data: { id: randomUUID(), churchId, name: 'Nequi del pastor' } }),
-    );
-  } finally {
-    await db.$disconnect();
-  }
-}
 
 async function enter(page: Page, tag: string) {
   const church = registerChurch('Cuentas', 'Rosa Cuentas', tag);

@@ -2,7 +2,8 @@ import { describe, expect, it } from 'vitest';
 import type { Fund } from './funds';
 import { ledger, planDelete, planEdit, entryInput, type Entry } from './ledger';
 import {
-  channelDifferences,
+  accountDifferences,
+  closingDifferences,
   differenceLabel,
   entriesAtClosing,
   fortnightName,
@@ -11,6 +12,7 @@ import {
   planOpen,
   planRealMoney,
   proposedIncomeDate,
+  realMoneySummary,
   skippedFortnights,
   skippedFortnightWarning,
   type ChurchPerson,
@@ -185,41 +187,97 @@ describe('a reconciled entry (story 36)', () => {
   });
 });
 
-const NOTHING_NOTED = { CASH: null, TRANSFER: null };
+const cash = { id: 'a-ef', name: 'Efectivo', kind: 'CASH' as const, active: true };
+const nequi = { id: 'a-nt', name: 'Nequi del tesorero', kind: 'REGULAR' as const, active: true };
+const pastorNequi = { id: 'a-np', name: 'Nequi del pastor', kind: 'REGULAR' as const, active: true };
+const old = { id: 'a-old', name: 'Cuenta vieja', kind: 'REGULAR' as const, active: false };
+const accounts = [cash, nequi, pastorNequi, old];
 
-describe('channelDifferences (stories 47 and 48)', () => {
-  const book = [
-    entry('2026-12-04', { amount: 50_000_000n }),
-    entry('2026-12-05', { type: 'EXPENSE', amount: 8_000_000n }),
-    entry('2026-12-05', { amount: 20_000_000n, channel: 'TRANSFER' }),
-    entry('2026-12-06', { type: 'CHANNEL_TRANSFER', amount: 10_000_000n, toChannel: 'TRANSFER' }),
-    entry('2026-11-20', { amount: 3_000_000n, reconciliationId: 'c-1' }),
-  ];
+const inNequi = { accountId: nequi.id, channel: 'TRANSFER' as const };
+const book = [
+  entry('2026-12-04', { amount: 50_000_000n }),
+  entry('2026-12-05', { type: 'EXPENSE', amount: 8_000_000n }),
+  entry('2026-12-05', { amount: 20_000_000n, ...inNequi }),
+  entry('2026-12-05', { amount: 7_000_000n, accountId: pastorNequi.id, channel: 'TRANSFER' }),
+  entry('2026-12-06', { type: 'CHANNEL_TRANSFER', amount: 10_000_000n, toAccountId: nequi.id, toChannel: 'TRANSFER' }),
+  entry('2026-11-20', { amount: 3_000_000n, reconciliationId: 'c-1' }),
+];
+const line = (account: { id: string; name: string; kind: 'CASH' | 'REGULAR'; active: boolean }, expected: bigint) => ({
+  accountId: account.id,
+  name: account.name,
+  kind: account.kind,
+  active: account.active,
+  expected,
+  real: null,
+  difference: null,
+  note: null,
+});
 
-  it('expects in each channel what the whole book says, reconciled and pending', () => {
-    expect(channelDifferences(book, NOTHING_NOTED)).toEqual([
-      { channel: 'CASH', expected: 35_000_000n, real: null, difference: null, note: null },
-      { channel: 'TRANSFER', expected: 30_000_000n, real: null, difference: null, note: null },
+describe('accountDifferences: the real money against the book, account by account (spec 155)', () => {
+  it('expects in each account what the whole book says, reconciled and pending', () => {
+    expect(accountDifferences(book, accounts, {})).toEqual([
+      line(cash, 35_000_000n),
+      line(nequi, 30_000_000n),
+      line(pastorNequi, 7_000_000n),
     ]);
   });
 
-  it('gives real money minus book for each channel: negative is missing, positive is extra', () => {
+  it('gives real money minus book for each account: negative is missing, positive is extra', () => {
     const noted = {
-      CASH: { amount: 33_000_000n, note: 'Falta un recibo del aseo' },
-      TRANSFER: { amount: 30_500_000n, note: null },
+      [cash.id]: { amount: 33_000_000n, note: 'Falta un recibo del aseo' },
+      [nequi.id]: { amount: 30_500_000n, note: null },
     };
 
-    expect(channelDifferences(book, noted)).toEqual([
-      { channel: 'CASH', expected: 35_000_000n, real: 33_000_000n, difference: -2_000_000n, note: 'Falta un recibo del aseo' },
-      { channel: 'TRANSFER', expected: 30_000_000n, real: 30_500_000n, difference: 500_000n, note: null },
+    expect(accountDifferences(book, accounts, noted)).toEqual([
+      { ...line(cash, 35_000_000n), real: 33_000_000n, difference: -2_000_000n, note: 'Falta un recibo del aseo' },
+      { ...line(nequi, 30_000_000n), real: 30_500_000n, difference: 500_000n },
+      line(pastorNequi, 7_000_000n),
     ]);
   });
 
-  it('is zero when it squares, also with nothing in a channel and a book in the red', () => {
-    const red = [entry('2026-12-05', { type: 'EXPENSE', amount: 1_000_000n })];
-    const noted = { CASH: { amount: 0n, note: null }, TRANSFER: { amount: 0n, note: null } };
+  it('shows a deactivated account only while it has a balance', () => {
+    const left = [...book, entry('2026-12-05', { amount: 100n, accountId: old.id, channel: 'TRANSFER' })];
 
-    expect(channelDifferences(red, noted).map(({ difference }) => difference)).toEqual([1_000_000n, 0n]);
+    expect(accountDifferences(left, accounts, {}).at(-1)).toEqual(line(old, 100n));
+    expect(accountDifferences(book, accounts, {}).map(({ accountId }) => accountId)).not.toContain(old.id);
+  });
+
+  it('is zero when it squares, also with an empty account and a book in the red', () => {
+    const red = [entry('2026-12-05', { type: 'EXPENSE', amount: 1_000_000n })];
+    const noted = { [cash.id]: { amount: 0n, note: null }, [nequi.id]: { amount: 0n, note: null } };
+
+    expect(accountDifferences(red, [cash, nequi], noted).map(({ difference }) => difference)).toEqual([1_000_000n, 0n]);
+  });
+});
+
+describe('closingDifferences: what a closed reconciliation shows', () => {
+  const noted = { [pastorNequi.id]: { amount: 0n, note: 'Se pasó todo al tesorero' } };
+  const cashOnly = [entry('2026-12-04', { amount: 100n })];
+
+  it('keeps Efectivo and the first digital account, as the minutes had them, also if empty or deactivated since', () => {
+    const closedNequi = { ...nequi, active: false };
+
+    expect(closingDifferences(cashOnly, [cash, closedNequi, pastorNequi], {})).toEqual([line(cash, 100n), line(closedNequi, 0n)]);
+  });
+
+  it('adds any other with money noted or with a balance at the closing, and not one created later', () => {
+    const left = [...cashOnly, entry('2026-12-04', { amount: 5n, accountId: old.id, channel: 'TRANSFER' })];
+
+    expect(closingDifferences(left, accounts, noted).map(({ accountId }) => accountId)).toEqual([cash.id, nequi.id, pastorNequi.id, old.id]);
+    expect(closingDifferences(cashOnly, accounts, {}).map(({ accountId }) => accountId)).toEqual([cash.id, nequi.id]);
+  });
+});
+
+describe('realMoneySummary', () => {
+  const of = (...differences: (bigint | null)[]) => differences.map((difference) => ({ difference }));
+
+  it.each([
+    [of(0n, -1n, null), '3 cuentas · 1 cuadra · 1 con diferencia · 1 sin anotar'],
+    [of(0n, 0n), '2 cuentas · 2 cuadran'],
+    [of(null), '1 cuenta · 0 cuadran · 1 sin anotar'],
+    [of(5n, -5n), '2 cuentas · 0 cuadran · 2 con diferencia'],
+  ])('counts how many square, differ and are missing', (differences, summary) => {
+    expect(realMoneySummary(differences)).toBe(summary);
   });
 });
 
@@ -244,20 +302,18 @@ describe('entriesAtClosing', () => {
 });
 
 describe('planRealMoney (stories 47 and 49)', () => {
-  const input = { channel: 'CASH', amount: '330.000', note: '  Falta un recibo \n del aseo ' };
+  const input = { accountId: cash.id, amount: '330.000', note: '  Falta un recibo \n del aseo ' };
+  const plan = (change: Partial<typeof input> = {}, entries: Entry[] = []) =>
+    planRealMoney(open, { ...input, ...change }, accounts, entries);
 
-  it('takes whole pesos and a note for one channel of the open reconciliation', () => {
-    expect(planRealMoney(open, input)).toEqual({
-      ok: true,
-      channel: 'CASH',
-      realMoney: { amount: 33_000_000n, note: 'Falta un recibo del aseo' },
-    });
+  it('takes whole pesos and a note for one account in the open reconciliation', () => {
+    expect(plan()).toEqual({ ok: true, accountId: cash.id, realMoney: { amount: 33_000_000n, note: 'Falta un recibo del aseo' } });
   });
 
-  it('takes zero, since a channel can be empty, and an empty note', () => {
-    expect(planRealMoney(open, { channel: 'TRANSFER', amount: '0', note: '   ' })).toEqual({
+  it('takes zero, since an account can be empty, and an empty note', () => {
+    expect(plan({ accountId: pastorNequi.id, amount: '0', note: '   ' })).toEqual({
       ok: true,
-      channel: 'TRANSFER',
+      accountId: pastorNequi.id,
       realMoney: { amount: 0n, note: null },
     });
   });
@@ -265,15 +321,23 @@ describe('planRealMoney (stories 47 and 49)', () => {
   it.each([
     [{ amount: '' }, 'Falta el monto.'],
     [{ amount: '-5' }, 'El monto debe ser en pesos enteros, como 150.000.'],
-    [{ channel: 'CHEQUE' }, 'Elija el medio: efectivo o transferencia.'],
+    [{ accountId: 'a-of-another-church' }, 'La cuenta no existe.'],
+    [{ accountId: old.id }, 'La cuenta «Cuenta vieja» está desactivada y sin saldo: no hay plata real que anotar.'],
     [{ note: 'a'.repeat(501) }, 'La nota debe tener como máximo 500 caracteres.'],
   ])('rejects %o', (change, error) => {
-    expect(planRealMoney(open, { ...input, ...change })).toEqual({ ok: false, errors: [error] });
+    expect(plan(change)).toEqual({ ok: false, errors: [error] });
+  });
+
+  it('takes a deactivated account that still has a balance', () => {
+    expect(plan({ accountId: old.id }, [entry('2026-12-05', { accountId: old.id, channel: 'TRANSFER' })])).toMatchObject({ ok: true });
   });
 
   it('rejects a closed reconciliation and none at all', () => {
-    expect(planRealMoney({ status: 'CLOSED' }, input)).toEqual({ ok: false, errors: ['La conciliación ya está cerrada: no se reabre.'] });
-    expect(planRealMoney(null, input)).toEqual({ ok: false, errors: ['No hay una conciliación abierta.'] });
+    expect(planRealMoney({ status: 'CLOSED' }, input, accounts, [])).toEqual({
+      ok: false,
+      errors: ['La conciliación ya está cerrada: no se reabre.'],
+    });
+    expect(planRealMoney(null, input, accounts, [])).toEqual({ ok: false, errors: ['No hay una conciliación abierta.'] });
   });
 });
 

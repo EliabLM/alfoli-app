@@ -216,6 +216,9 @@ const FIELDS: Record<string, Field> = {
   attendeeIds: count('Presentes'),
   entryIds: count('Movimientos'),
   countedCash: pesos('Efectivo contado'),
+  realMoney: pesos('Plata real'),
+  realMoneyNote: plain('Nota de la diferencia'),
+  // The logs written before the real money went by account (spec 155).
   realCash: pesos('Efectivo real'),
   cashNote: plain('Nota del efectivo'),
   realTransfer: pesos('Plata real en transferencia'),
@@ -264,7 +267,9 @@ export function describeChanges(
   for (const key of keys) {
     const [was, is] = [before?.[key], after?.[key]];
     if (isEmpty(was) && isEmpty(is)) continue;
-    if (JSON.stringify(was) === JSON.stringify(is)) continue;
+    // The real money is of one account: it is said even though it is not what changed.
+    const context = key === 'accountId' && 'realMoney' in (after ?? {});
+    if (JSON.stringify(was) === JSON.stringify(is) && !context) continue;
     const ministryKind = entity === 'Ministry' && key === 'kind';
     // That a ministry is a regular one says nothing.
     if (ministryKind && [was, is].every((value) => isEmpty(value) || value === 'REGULAR')) continue;
@@ -284,7 +289,9 @@ export function describeReversal(after: AuditSnapshot): Change[] {
 }
 
 /** One line for what changed, to read before opening the detail: «2 datos cambiaron: monto, medio». */
-export function summarizeChanges(changes: readonly Change[], action?: string): string {
+export function summarizeChanges(all: readonly Change[], action?: string): string {
+  // What is there only to say what it is about did not change.
+  const changes = all.filter((change) => change.before === null || change.before !== change.after);
   // The log keeps nothing of a password, and says so instead of looking incomplete.
   if (action === 'user.passwordChanged') return 'Sin datos de la clave';
   if (changes.length === 0) return 'Sin datos que mostrar';

@@ -4,7 +4,7 @@ import { expectNoSidewaysScroll } from './layout';
 import { entryLine, openRecord, pickAccount, pickFund, save } from './ledger-page';
 import { goTo } from './navigation';
 import { bothThemes } from './offline';
-import { registerChurch, signInAndAccept } from './own-church';
+import { addPastorNequi, registerChurch, signInAndAccept } from './own-church';
 
 /** Issue 130: the transfers of the meeting are recorded from the count. */
 
@@ -21,6 +21,7 @@ test('transferencias: se registran desde el conteo, se ven con las del libro, se
   test.slow();
   const tag = `${testInfo.project.name} ${testInfo.retry} ${Date.now()}`;
   const church = registerChurch('Transferencias', 'Rosa Transferencias', tag);
+  await addPastorNequi(church.email);
   await signInAndAccept(page, church);
   await addMember(page, 'Marta Inventada');
 
@@ -37,12 +38,17 @@ test('transferencias: se registran desde el conteo, se ven con las del libro, se
   const transfers = page.getByRole('region', { name: 'Transferencias' });
   await showPart(page, 'Transferencias');
   const lines = transfers.getByRole('listitem');
-  await expect(transfers).toContainText('Lo que llegó al Nequi.');
+  await expect(transfers).toContainText('Lo que llegó a las cuentas digitales. Cada una queda en la cuenta a la que llegó.');
   await expect(lines).toHaveCount(1);
   await expect(lines.first()).toContainText('Desde el libro');
   const form = transfers.getByRole('form', { name: 'Transferencia' });
   const search = transfers.getByLabel('Miembro que diezma');
   const amount = transfers.getByLabel('Monto');
+  const arrivedAt = transfers.getByRole('radiogroup', { name: 'Cuenta a la que llegó' });
+  const byAccount = transfers.getByTestId('transfers-by-account');
+  // Never Efectivo; «Nequi del tesorero» proposed.
+  await expect(arrivedAt.getByRole('radio')).toHaveCount(2);
+  await expect(arrivedAt.getByRole('radio', { name: /^Nequi del tesorero/ })).toBeChecked();
 
   await form.getByRole('button', { name: 'Guardar transferencia' }).click();
   await expect(form).toContainText('Elija el miembro o marque Anónimo.');
@@ -54,21 +60,26 @@ test('transferencias: se registran desde el conteo, se ven con las del libro, se
   await expect(amount).toBeFocused();
   await amount.pressSequentially('200000');
   await amount.press('Enter');
-  await expect(page.getByRole('status').filter({ hasText: 'Transferencia guardada.' })).toBeVisible();
+  await expect(page.getByRole('status').filter({ hasText: 'Transferencia guardada en Nequi del tesorero.' })).toBeVisible();
   await expect(lines).toHaveCount(2);
   await expect(lines.first()).toContainText('Marta Inventada');
-  await expect(lines.first()).toContainText('Diezmo · transferencia');
+  await expect(lines.first()).toContainText('Diezmo · Llegó a Nequi del tesorero');
   await expect(lines.first()).toContainText('Desde el conteo');
   await expect(amount).toHaveValue('');
   await expect(search).toBeFocused();
 
-  // An anonymous one: the first option of the search.
+  // An anonymous one that arrived in the pastor's Nequi: the first option of the search.
   await search.press('Enter');
   await expect(amount).toBeFocused();
   await amount.pressSequentially('80000');
-  await amount.press('Enter');
+  await pickAccount(arrivedAt, 'Nequi del pastor');
+  await transfers.getByRole('button', { name: 'Guardar transferencia' }).click();
   await expect(lines).toHaveCount(3);
   await expect(lines.first()).toContainText('Diezmo anónimo');
+  await expect(lines.first()).toContainText('Llegó a Nequi del pastor');
+  await expect(page.getByRole('status').filter({ hasText: 'Transferencia guardada en Nequi del pastor.' })).toBeVisible();
+  // The next one proposes «Nequi del tesorero» again.
+  await expect(arrivedAt.getByRole('radio', { name: /^Nequi del tesorero/ })).toBeChecked();
   await expect(search).toBeFocused();
 
   // An offering, with an optional concept.
@@ -82,11 +93,14 @@ test('transferencias: se registran desde el conteo, se ven con las del libro, se
   await amount.press('Enter');
   await expect(lines).toHaveCount(4);
   await expect(lines.first()).toContainText('Ofrenda misionera');
-  await expect(lines.first()).toContainText('Ofrenda · transferencia');
+  await expect(lines.first()).toContainText('Ofrenda · Llegó a Nequi del tesorero');
   await expect(concept).toBeFocused();
   await expect(transfers.getByRole('radio', { name: 'Ofrenda', exact: true })).toBeChecked();
   await expect(transfers.getByTestId('transfers-tithes')).toHaveText('$280.000');
   await expect(transfers.getByTestId('transfers-offerings')).toHaveText('$170.000');
+  await expect(byAccount).toContainText('En Nequi del tesorero$370.000');
+  await expect(byAccount).toContainText('En Nequi del pastor$80.000');
+  await expect(byAccount).toContainText('Total transferencias$450.000');
   await expectNoSidewaysScroll(page);
   await transfers.scrollIntoViewIfNeeded();
   await bothThemes(page, (file) => testInfo.outputPath(file), 'transferencias');

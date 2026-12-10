@@ -1,7 +1,6 @@
 'use client';
 
-import { useActionState, useEffect, useId, useState } from 'react';
-import type { Channel } from '@/domain/ledger';
+import { Fragment, useActionState, useEffect, useId, useState, type CSSProperties, type ReactNode } from 'react';
 import { formatPesos, groupPesos } from '@/domain/money';
 import type { OpeningSheet } from '@/domain/opening-balance';
 import { Alert } from '@/components/ui/alert';
@@ -12,38 +11,108 @@ import { INITIAL_FORM_STATE } from '../form-state';
 import { NotLoaded } from '../load-state';
 import type { Reloading } from '../use-reloadable';
 import { saveOpeningBalancesAction } from './actions';
-import { Block } from './count-section';
-import { CHANNEL_LABEL } from './channel-label';
+import { Block } from './block';
+import { TAB_BLOCK } from './part-tabs';
 import { typed } from './real-money-section';
 
-// The opening balances (Saldos iniciales) of the first reconciliation. The
-// Design has no screen for them: it uses its fields, in a group per fund with
-// the two channels side by side, so it reads the same on a phone.
+// The opening balances (Saldos iniciales) of the first reconciliation. A card
+// per fund on a phone; where there is room, the same groups line up as a table
+// of funds by accounts.
 
-const CHANNELS: Channel[] = ['CASH', 'TRANSFER'];
-const key = (fundId: string, channel: Channel) => `${fundId}:${channel}`;
+const key = (fundId: string, accountId: string) => `${fundId}:${accountId}`;
 
 /** What the fields show for what is saved; empty where a fund holds nothing. */
 function savedValues(sheet: OpeningSheet): Record<string, string> {
   return Object.fromEntries(
-    sheet.lines.flatMap((line) => CHANNELS.map((channel) => [key(line.fundId, channel), line[channel] ? typed(line[channel]) : ''])),
+    sheet.lines.flatMap((line) =>
+      sheet.accounts.map((account) => {
+        const amount = line.balances[account.id]!;
+        return [key(line.fundId, account.id), amount ? typed(amount) : ''];
+      }),
+    ),
   );
 }
 
-function Totals({ sheet }: { sheet: OpeningSheet }) {
+/** The columns of the table: the fund, one per account and the total of the fund. */
+const columns = (sheet: OpeningSheet) =>
+  ({ '--columns': `minmax(7rem,1.2fr) repeat(${sheet.accounts.length}, minmax(6rem,1fr)) minmax(7rem,auto)` }) as CSSProperties;
+
+const ROW = '@2xl:grid-cols-(--columns) @2xl:items-center @2xl:gap-3';
+
+/**
+ * Every fund with what it held in each account, and the totals. `cell` draws
+ * one amount: a field for the treasurer, the figure for a pastor.
+ */
+function Sheet({
+  sheet,
+  cell,
+  totals,
+}: {
+  sheet: OpeningSheet;
+  cell: (line: OpeningSheet['lines'][number], account: OpeningSheet['accounts'][number]) => ReactNode;
+  /** False while the saved figures are not the ones on screen. */
+  totals: boolean;
+}) {
+  const id = useId();
   return (
-    <dl className="grid grid-cols-[1fr_auto] items-baseline gap-x-3 gap-y-1 border-t border-border pt-3 text-sm">
-      {CHANNELS.map((channel) => (
-        <div key={channel} className="contents">
-          <dt>{CHANNEL_LABEL[channel]}</dt>
-          <dd className="text-right font-bold tabular-nums">{formatPesos(sheet.totals[channel])}</dd>
+    <div className="@container">
+      <div style={columns(sheet)} className="space-y-3 @2xl:space-y-0 @2xl:overflow-x-auto">
+        <div
+          aria-hidden
+          className={`hidden border-b border-border pb-2 text-xs font-semibold text-muted-foreground uppercase @2xl:grid ${ROW}`}
+        >
+          <span>Fondo</span>
+          {sheet.accounts.map((account) => (
+            <span key={account.id} className="min-w-0 text-right break-words">
+              {account.name}
+            </span>
+          ))}
+          <span className="text-right">Total del fondo</span>
         </div>
-      ))}
-      <dt className="font-medium">Total de saldos iniciales</dt>
-      <dd data-testid="opening-total" className="text-right font-serif text-2xl font-bold tabular-nums">
-        {formatPesos(sheet.totals.total)}
-      </dd>
-    </dl>
+        {sheet.lines.map((line) => (
+          <div
+            key={line.fundId}
+            role="group"
+            aria-labelledby={`${id}-${line.fundId}`}
+            className={`grid min-w-0 grid-cols-2 gap-3 rounded-lg border border-border p-3 @2xl:rounded-none @2xl:border-0 @2xl:border-b @2xl:px-0 @2xl:py-2 ${ROW}`}
+          >
+            <p id={`${id}-${line.fundId}`} className="col-span-2 min-w-0 text-sm font-semibold break-words @2xl:col-span-1">
+              {line.name}
+            </p>
+            {sheet.accounts.map((account) => (
+              <Fragment key={account.id}>{cell(line, account)}</Fragment>
+            ))}
+            {totals && (
+              <p className="col-span-2 flex justify-between gap-3 text-sm @2xl:col-span-1 @2xl:justify-end">
+                <span className="text-muted-foreground @2xl:sr-only">Total del fondo</span>
+                <span data-testid="fund-total" className="font-bold tabular-nums">
+                  {formatPesos(line.total)}
+                </span>
+              </p>
+            )}
+          </div>
+        ))}
+        {totals && (
+          <div className={`grid gap-1 pt-1 text-sm @2xl:pt-3 ${ROW}`}>
+            <span aria-hidden className="hidden font-semibold @2xl:block">
+              Total
+            </span>
+            {sheet.accounts.map((account) => (
+              <p key={account.id} className="flex min-w-0 justify-between gap-3 @2xl:justify-end">
+                <span className="min-w-0 break-words @2xl:sr-only">En {account.name}</span>
+                <span className="font-bold tabular-nums">{formatPesos(sheet.totals.byAccount[account.id]!)}</span>
+              </p>
+            ))}
+            <p className="flex items-baseline justify-between gap-3 @2xl:justify-end">
+              <span className="font-medium @2xl:sr-only">Total</span>
+              <span data-testid="opening-total" className="font-serif text-2xl font-bold tabular-nums @2xl:text-xl">
+                {formatPesos(sheet.totals.total)}
+              </span>
+            </p>
+          </div>
+        )}
+      </div>
+    </div>
   );
 }
 
@@ -70,10 +139,7 @@ function OpeningForm({
   const [saved, setSaved] = useState(false);
 
   const unsaved =
-    sheet.lines.some((line) =>
-      CHANNELS.some((channel) => (values[key(line.fundId, channel)] ?? '') !== stored[key(line.fundId, channel)]),
-    ) ||
-    (sheet.date !== null && date !== sheet.date);
+    Object.keys(stored).some((field) => (values[field] ?? '') !== stored[field]) || (sheet.date !== null && date !== sheet.date);
 
   useEffect(() => {
     if (!state.done) return;
@@ -94,36 +160,35 @@ function OpeningForm({
         <Input id={`${id}-date`} name="date" type="date" max={meetingDate} value={date} onChange={(event) => setDate(event.target.value)} />
         <p className="text-sm text-muted-foreground">La de la última reunión en el libro de papel.</p>
       </div>
-      {sheet.lines.map((line) => (
-        <fieldset key={line.fundId} className="min-w-0 rounded-lg border border-border p-3">
-          <legend className="px-1 text-sm font-semibold break-words">{line.name}</legend>
-          <div className="grid grid-cols-2 gap-3">
-            {CHANNELS.map((channel) => {
-              const field = key(line.fundId, channel);
-              return (
-                <div key={channel} className="min-w-0 space-y-1.5">
-                  <Label htmlFor={`${id}-${field}`}>{CHANNEL_LABEL[channel]}</Label>
-                  <Input
-                    id={`${id}-${field}`}
-                    name={`balance:${field}`}
-                    inputMode="numeric"
-                    autoComplete="off"
-                    placeholder="0"
-                    className="text-right tabular-nums"
-                    value={values[field] ?? ''}
-                    onChange={(event) => {
-                      setSaved(false);
-                      setValues((current) => ({ ...current, [field]: groupPesos(event.target.value) }));
-                    }}
-                  />
-                </div>
-              );
-            })}
-          </div>
-        </fieldset>
-      ))}
+      <Sheet
+        sheet={sheet}
+        totals={reloading.status === 'ready'}
+        cell={(line, account) => {
+          const field = key(line.fundId, account.id);
+          return (
+            <div className="min-w-0 space-y-1.5">
+              <Label htmlFor={`${id}-${field}`} className="break-words @2xl:sr-only">
+                {account.name}
+              </Label>
+              <Input
+                id={`${id}-${field}`}
+                name={`balance:${field}`}
+                aria-label={`${line.name} en ${account.name}`}
+                inputMode="numeric"
+                autoComplete="off"
+                placeholder="0"
+                className="text-right tabular-nums"
+                value={values[field] ?? ''}
+                onChange={(event) => {
+                  setSaved(false);
+                  setValues((current) => ({ ...current, [field]: groupPesos(event.target.value) }));
+                }}
+              />
+            </div>
+          );
+        }}
+      />
       <NotLoaded reloading={reloading} what="los saldos iniciales" />
-      {reloading.status === 'ready' && <Totals sheet={sheet} />}
       {state.error && (
         <Alert variant="destructive" role="alert">
           {state.error}
@@ -141,7 +206,7 @@ function OpeningForm({
   );
 }
 
-/** What each fund held in each channel. A pastor reads the same figures, without the fields. */
+/** What each fund held in each account. A pastor reads the same figures, without the fields. */
 export function OpeningSection({
   reconciliationId,
   meetingDate,
@@ -159,11 +224,11 @@ export function OpeningSection({
   onSaved: () => void;
   onUnsaved: (unsaved: boolean) => void;
 }) {
-  const loaded = sheet.lines.filter((line) => line.total > 0n);
   return (
     <Block
-      title="Saldos por fondo"
-      hint="Lo que quedó en cada fondo, en efectivo y en la cuenta, al terminar la última reunión en papel. Deje vacío lo que no tenga plata."
+      title="Saldos iniciales"
+      className={TAB_BLOCK}
+      hint="Solo en la primera conciliación. Lo que quedó en cada fondo, en cada cuenta, al terminar la última reunión en papel. Deje vacío lo que no tenga plata."
     >
       {canWrite ? (
         <OpeningForm
@@ -176,25 +241,19 @@ export function OpeningSection({
         />
       ) : reloading.status !== 'ready' ? (
         <NotLoaded reloading={reloading} what="los saldos iniciales" />
-      ) : loaded.length === 0 ? (
+      ) : sheet.totals.total === 0n ? (
         <p className="text-sm text-muted-foreground">El tesorero todavía no ha anotado los saldos.</p>
       ) : (
-        <>
-          <ul className="divide-y divide-secondary">
-            {loaded.map((line) => (
-              <li key={line.fundId} className="space-y-0.5 py-2 text-sm">
-                <p className="font-semibold break-words">{line.name}</p>
-                {CHANNELS.map((channel) => (
-                  <p key={channel} className="flex justify-between gap-3">
-                    <span className="text-muted-foreground">{CHANNEL_LABEL[channel]}</span>
-                    <span className="tabular-nums">{formatPesos(line[channel])}</span>
-                  </p>
-                ))}
-              </li>
-            ))}
-          </ul>
-          <Totals sheet={sheet} />
-        </>
+        <Sheet
+          sheet={sheet}
+          totals
+          cell={(line, account) => (
+            <p className="flex min-w-0 justify-between gap-3 text-sm @2xl:justify-end">
+              <span className="min-w-0 break-words text-muted-foreground @2xl:sr-only">{account.name}</span>
+              <span className="tabular-nums">{line.balances[account.id] ? formatPesos(line.balances[account.id]!) : '—'}</span>
+            </p>
+          )}
+        />
       )}
     </Block>
   );

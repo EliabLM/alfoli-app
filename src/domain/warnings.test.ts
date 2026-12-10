@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { CatalogItem, MinistryKind } from './catalog';
 import type { Fund } from './funds';
 import type { MoneyAccount } from './accounts';
-import { ledger, planAccountTransfer, planExpense, planIncome, type Entry, type NewEntry, type PlannedEntry } from './ledger';
+import { ledger, planAccountTransfer, planExpense, planIncome, type Entry, type PlannedEntry } from './ledger';
 import { accountWarnings, expenseWarnings, outflowWarning, overdrawnAccounts, restrictedOverdrawn } from './warnings';
 
 const fund = (id: string, name: string, extra: Partial<Fund> = {}): Fund => ({
@@ -58,7 +58,7 @@ const income = (fundId: string, amount: string, accountId = 'a-ef'): Entry => {
   return saved(planned.entry);
 };
 
-const warn = (entries: Entry[], entry: NewEntry) => expenseWarnings({ funds, ministries, entries }, entry);
+const warn = (entries: Entry[], entry: PlannedEntry) => expenseWarnings({ funds, ministries, entries }, entry);
 
 describe('warning: an expense leaves a restricted fund below zero (story 33)', () => {
   it('warns when the fund does not hold the amount, naming the fund and how far below zero it ends', () => {
@@ -215,7 +215,7 @@ describe('warning: an expense or a transfer leaves an account below zero (spec 1
   });
 
   it('gives none for an income, nor for a transfer between funds, which stays in its account', () => {
-    const fundTransfer: NewEntry = { ...expense('f-of', 'm-in', '1.000', 'a-np'), type: 'FUND_TRANSFER', toFundId: 'f-pt', ministryId: null };
+    const fundTransfer: PlannedEntry = { ...expense('f-of', 'm-in', '1.000', 'a-np'), type: 'FUND_TRANSFER', toFundId: 'f-pt', ministryId: null };
     expect(accountWarnings(book([]), income('f-of', '1.000', 'a-np'))).toEqual([]);
     expect(accountWarnings(book([]), fundTransfer)).toEqual([]);
   });

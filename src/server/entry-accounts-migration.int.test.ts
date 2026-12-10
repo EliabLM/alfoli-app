@@ -1,7 +1,7 @@
 import { readFile } from 'node:fs/promises';
 import { afterAll, beforeEach, describe, expect, it } from 'vitest';
 import { appPool, asApp, ownerPool, resetDatabase } from '@/test/db';
-import { church as makeChurch, type Church } from '@/test/church';
+import { addAccount, church as makeChurch, type Church } from '@/test/church';
 import { createDb } from './db';
 import {
   closeReconciliation,
@@ -36,6 +36,7 @@ const migration = (name: string) => readFile(`prisma/migrations/${name}/migratio
 const migrate = async () => {
   await ownerPool.query(await migration('20261210100000_entry_accounts'));
   await ownerPool.query(await migration('20261211000000_account_follows_channel'));
+  await ownerPool.query(await migration('20261212000000_opening_balance_per_account'));
 };
 
 /**
@@ -108,12 +109,12 @@ async function churchWithHistory(church: Church): Promise<void> {
     reconciliationId: opening.id,
     date: '2026-10-31',
     balances: [
-      { fundId: fund('TITHES'), channel: 'CASH', amount: '500.000' },
-      { fundId: fund('OFFERINGS'), channel: 'TRANSFER', amount: '200.000' },
+      { fundId: fund('TITHES'), accountId: cashId, amount: '500.000' },
+      { fundId: fund('OFFERINGS'), accountId: nequiId, amount: '200.000' },
     ],
   });
-  await noteRealMoney(db, userId, { reconciliationId: opening.id, channel: 'CASH', amount: '500.000', note: '' });
-  await noteRealMoney(db, userId, { reconciliationId: opening.id, channel: 'TRANSFER', amount: '200.000', note: 'Extracto de Nequi' });
+  await noteRealMoney(db, userId, { reconciliationId: opening.id, accountId: cashId, amount: '500.000', note: '' });
+  await noteRealMoney(db, userId, { reconciliationId: opening.id, accountId: nequiId, amount: '200.000', note: 'Extracto de Nequi' });
   await closeReconciliation(db, userId, { reconciliationId: opening.id, attendeeIds: [userId, pastorId] });
 
   await recordIncome(db, userId, { date: '2026-11-12', concept: 'Diezmo', amount: '150.000', fundId: fund('TITHES'), accountId: nequiId, memberId });
@@ -131,15 +132,54 @@ async function churchWithHistory(church: Church): Promise<void> {
 
   const meeting = await openReconciliation(db, userId, new Date('2026-11-22T20:00:00Z'));
   await recordEnvelope(db, userId, { reconciliationId: meeting.id, memberId, amount: '120.000' });
-  await recordCountTransfer(db, userId, { reconciliationId: meeting.id, kind: 'OFFERING', memberId: '', concept: 'Ofrenda por Nequi', amount: '40.000' });
+  await recordCountTransfer(db, userId, { reconciliationId: meeting.id, kind: 'OFFERING', memberId: '', concept: 'Ofrenda por Nequi', amount: '40.000', accountId: nequiId });
   await recordLooseCash(db, userId, { reconciliationId: meeting.id, amount: '35.000', concept: 'Ofrenda suelta' });
-  await noteRealMoney(db, userId, { reconciliationId: meeting.id, channel: 'CASH', amount: '600.000', note: 'Faltan unos billetes' });
-  await noteRealMoney(db, userId, { reconciliationId: meeting.id, channel: 'TRANSFER', amount: '470.000', note: '' });
+  await noteRealMoney(db, userId, { reconciliationId: meeting.id, accountId: cashId, amount: '600.000', note: 'Faltan unos billetes' });
+  await noteRealMoney(db, userId, { reconciliationId: meeting.id, accountId: nequiId, amount: '470.000', note: '' });
   await closeReconciliation(db, userId, { reconciliationId: meeting.id, attendeeIds: [userId] });
 
   await reverseEntry(db, userId, moved.id, { reason: 'Se consignó en otra fecha' }, new Date('2026-11-25T15:00:00Z'));
   await reverseEntry(db, userId, expense.id, { reason: 'Gasto repetido' }, new Date('2026-11-25T15:00:00Z'));
 }
+
+/**
+ * What each closed minutes said before the accounts, added up by channel
+ * straight from the old columns: the balance at its closing, what it took in
+ * and out, the real money and the note.
+ */
+const minutesByChannel = ({ churchId }: Church) =>
+  asApp({ churchId }, async (client) =>
+    (await client.query(`
+      WITH moves AS (
+        SELECT r.id AS reconciliation_id, e.reconciliation_id = r.id AS taken, e.channel::text AS origin, e.to_channel::text AS destination,
+               COALESCE(original.type, e.type)::text AS type,
+               CASE WHEN e.type = 'REVERSAL' THEN -e.amount ELSE e.amount END AS amount
+        FROM reconciliations r
+        JOIN reconciliations until ON until.status = 'CLOSED' AND until.closed_at <= r.closed_at
+        JOIN entries e ON e.reconciliation_id = until.id
+        LEFT JOIN entries original ON original.id = e.reverses_id
+        WHERE r.status = 'CLOSED'
+      ),
+      effects AS (
+        SELECT reconciliation_id, origin AS channel, CASE WHEN type IN ('INCOME', 'OPENING_BALANCE') THEN amount ELSE -amount END AS amount,
+               CASE WHEN taken AND type = 'INCOME' THEN amount ELSE 0 END AS income,
+               CASE WHEN taken AND type = 'EXPENSE' THEN amount ELSE 0 END AS expense
+        FROM moves WHERE type <> 'FUND_TRANSFER'
+        UNION ALL SELECT reconciliation_id, destination, amount, 0, 0 FROM moves WHERE type = 'CHANNEL_TRANSFER'
+      )
+      SELECT r.id, c.channel, COALESCE(sum(e.amount), 0)::numeric(14, 2)::text AS balance,
+             COALESCE(sum(e.income), 0)::numeric(14, 2)::text AS income, COALESCE(sum(e.expense), 0)::numeric(14, 2)::text AS expense,
+             (CASE c.channel WHEN 'CASH' THEN r.real_cash ELSE r.real_transfer END)::text AS real,
+             CASE c.channel WHEN 'CASH' THEN r.cash_note ELSE r.transfer_note END AS note
+      FROM reconciliations r
+      CROSS JOIN (VALUES ('CASH'), ('TRANSFER')) AS c(channel)
+      LEFT JOIN effects e ON e.reconciliation_id = r.id AND e.channel = c.channel
+      WHERE r.status = 'CLOSED'
+      GROUP BY r.id, c.channel
+      ORDER BY r.meeting_date, c.channel`)).rows,
+  );
+
+const cents = (amount: string | null) => (amount === null ? null : BigInt(amount.replace('.', '')));
 
 /** The account of each entry next to its channel, as the app role sees them. */
 const entryAccounts = ({ churchId }: Church) =>
@@ -187,6 +227,26 @@ describe('the migration of the entries to the accounts', () => {
     const after = await whatIsSeen(a);
     expect(after.minutes).toHaveLength(2);
     expect(after).toEqual(before);
+  });
+
+  it('shows in each closed minutes, by account, the figures it showed by channel, also with an account created later', async () => {
+    const before = await minutesByChannel(a);
+    await withoutEntryAccounts();
+    await migrate();
+    await addAccount(a, 'Nequi del pastor');
+
+    expect(before).toHaveLength(4);
+    for (const id of new Set(before.map((row) => row.id as string))) {
+      const minutes = (await getMinutes(db, a.treasurerId, id))!;
+      const rows = before.filter((row) => row.id === id);
+      expect(minutes.differences.map((line) => line)).toMatchObject(
+        rows.map((row) => ({ name: ACCOUNT_OF[row.channel], expected: cents(row.balance), real: cents(row.real), note: row.note })),
+      );
+      expect(minutes.differences).toHaveLength(2);
+      expect(minutes.totals.byAccount.map((line) => line)).toMatchObject(
+        rows.map((row) => ({ name: ACCOUNT_OF[row.channel], balance: cents(row.balance), income: cents(row.income), expense: cents(row.expense) })),
+      );
+    }
   });
 
   it('gives the balance of each fund and channel to the account of the channel', async () => {

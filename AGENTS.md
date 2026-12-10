@@ -1,6 +1,6 @@
 # Alfolí
 
-Webapp de contabilidad simple para iglesias. El tesorero lleva el libro (ingresos, gastos y traslados por fondo, ministerio, rubro y medio), concilia con los pastores en cada reunión y los pastores consultan sin poder cambiar nada. El alcance de v1 está en el issue «Spec: Alfolí v1, arranque de la iglesia piloto».
+Webapp de contabilidad simple para iglesias. El tesorero lleva el libro (ingresos, gastos y traslados por fondo, ministerio, rubro y cuenta), concilia con los pastores en cada reunión y los pastores consultan sin poder cambiar nada. El alcance de v1 está en el issue «Spec: Alfolí v1, arranque de la iglesia piloto».
 
 Antes de trabajar, lee `GLOSSARY.md`, los ADR de `docs/adr/` y `docs/agents/` (issue tracker, etiquetas de triage y documentación de dominio).
 

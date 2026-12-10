@@ -127,10 +127,11 @@ test('a pasted concept, note or reason over its limit is refused whole, never cu
   await refused(transfers, transfers.getByLabel('Concepto (opcional)'), 'Guardar transferencia', conceptMessage);
 
   // The note of the real money.
+  await showPart(page, 'Plata real');
   const cash = page.getByRole('region', { name: 'Plata real' }).getByRole('group', { name: 'Efectivo' });
   await cash.getByLabel('Efectivo que tienen los pastores').pressSequentially('20000');
   await paste(cash.getByLabel('Nota de la diferencia'), over(500));
-  await refused(cash, cash.getByLabel('Nota de la diferencia'), 'Guardar efectivo real', 'La nota debe tener como máximo 500 caracteres.');
+  await refused(cash, cash.getByLabel('Nota de la diferencia'), 'Guardar', 'La nota debe tener como máximo 500 caracteres.');
 
   // The reason of a reversal, of the income once reconciled.
   const open = page.getByRole('region', { name: /conciliación abierta/i });

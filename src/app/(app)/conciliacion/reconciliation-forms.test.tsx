@@ -13,8 +13,6 @@ vi.mock('./actions', () => ({
     return { error: `Rechazo ${sent.length}`, done: 0 };
   },
 }));
-// Only the labels of the channels are used from there; the real one drags the whole book in.
-vi.mock('./real-money-section', () => ({ CHANNEL_LABEL: {} }));
 
 afterEach(cleanup);
 

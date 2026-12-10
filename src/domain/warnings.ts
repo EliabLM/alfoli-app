@@ -8,7 +8,7 @@
 import type { MoneyAccount } from './accounts';
 import type { CatalogItem } from './catalog';
 import type { Fund } from './funds';
-import { accountBalances, fundBalances, type Entry, type NewEntry } from './ledger';
+import { accountBalances, fundBalances, type Entry, type PlannedEntry } from './ledger';
 import { formatPesos, type Cents } from './money';
 
 export type WarningCode =
@@ -24,7 +24,7 @@ const isPraise = (ministry: CatalogItem) => ministry.kind === 'PRAISE';
 /** The warnings of an expense about to be saved; any other entry has none. */
 export function expenseWarnings(
   book: { funds: readonly Fund[]; ministries: readonly CatalogItem[]; entries: readonly Entry[] },
-  entry: NewEntry,
+  entry: PlannedEntry,
 ): Warning[] {
   if (entry.type !== 'EXPENSE') return [];
   const fund = book.funds.find((candidate) => candidate.id === entry.fundId);
@@ -83,7 +83,7 @@ export function outflowWarning(type: Outflow, accountName: string, after: Cents)
 /** The warning of an expense or a transfer between accounts that leaves its account below zero; none for the rest. */
 export function accountWarnings(
   book: { accounts: readonly MoneyAccount[]; entries: readonly Entry[] },
-  entry: NewEntry,
+  entry: PlannedEntry,
 ): Warning[] {
   if (entry.type !== 'EXPENSE' && entry.type !== 'CHANNEL_TRANSFER') return [];
   const account = book.accounts.find((candidate) => candidate.id === entry.accountId);

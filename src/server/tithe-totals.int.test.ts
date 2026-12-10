@@ -53,7 +53,7 @@ async function loadOpening(amount: string) {
   await saveOpeningBalances(db, a.treasurerId, {
     reconciliationId: opening.id,
     date: '2026-11-29',
-    balances: [{ fundId: await tithesFund(), channel: 'CASH', amount }],
+    balances: [{ fundId: await tithesFund(), accountId: a.cashId, amount }],
   });
   return opening;
 }
@@ -103,8 +103,8 @@ describe('with closed reconciliations', () => {
 
   it('after the opening one, it is what the opening one left', async () => {
     const opening = await loadOpening('500.000');
-    for (const [channel, amount] of [['CASH', '500.000'], ['TRANSFER', '0']]) {
-      await noteRealMoney(db, a.treasurerId, { reconciliationId: opening.id, channel, amount, note: '' });
+    for (const [accountId, amount] of [[a.cashId, '500.000'], [a.nequiId, '0']]) {
+      await noteRealMoney(db, a.treasurerId, { reconciliationId: opening.id, accountId, amount, note: '' });
     }
     await close(opening.id);
 

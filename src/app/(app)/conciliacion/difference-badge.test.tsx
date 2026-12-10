@@ -5,7 +5,6 @@ import { DifferenceBadge } from './real-money-section';
 // The section's forms call server actions, which a component test cannot load.
 vi.mock('./actions', () => ({ noteRealMoneyAction: vi.fn() }));
 vi.mock('../libro/entry-form', () => ({ AmountField: () => null }));
-vi.mock('./count-section', () => ({ Block: () => null }));
 
 afterEach(cleanup);
 

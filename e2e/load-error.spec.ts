@@ -82,7 +82,7 @@ test('conciliación sin conexión: cada bloque dice que no cargó y no se puede 
     ['Transferencias', 'las transferencias', 'Transferencias'],
     ['Resumen de la quincena', 'el resumen', 'Resumen'],
     ['Reparto y gastos', 'los gastos'],
-    ['Plata real', 'la plata real'],
+    ['Plata real', 'la plata real', 'Plata real'],
     ['Diezmo de diezmos', 'el diezmo de diezmos'],
   ] as const;
   for (const [name, what, tab] of blocks) {
@@ -101,7 +101,8 @@ test('conciliación sin conexión: cada bloque dice que no cargó y no se puede 
   await showPart(page, 'Ofrendas');
   await expect(offerings.getByRole('button', { name: 'Guardar ofrenda' })).toBeHidden();
   // What does not depend on the figures can still be written.
-  await expect(money.getByRole('button', { name: 'Guardar efectivo real' })).toBeVisible();
+  await showPart(page, 'Plata real');
+  await expect(money.getByRole('group', { name: 'Efectivo' }).getByRole('button', { name: 'Guardar' })).toBeVisible();
   await expectNoSidewaysScroll(page);
   await money.scrollIntoViewIfNeeded();
   await bothThemes(page, (file) => testInfo.outputPath(file), 'no-cargo-conciliacion');
@@ -109,8 +110,9 @@ test('conciliación sin conexión: cada bloque dice que no cargó y no se puede 
   await restore();
   await money.getByRole('button', { name: 'Intentar de nuevo' }).click();
   await expect(open.getByText(/No pudimos cargar/)).toHaveCount(0);
-  await expect(offerings.getByTestId('loose-cash-total')).toHaveText('$40.000');
   await expect(money.getByRole('group', { name: 'Efectivo' }).getByTestId('book-balance')).toHaveText('$160.000');
+  await showPart(page, 'Ofrendas');
+  await expect(offerings.getByTestId('loose-cash-total')).toHaveText('$40.000');
   await expect(block('Diezmo de diezmos').getByTestId('tithe-proposal')).toHaveText('$12.000');
   await expect(open.getByRole('heading', { name: '2 movimientos pendientes' })).toBeVisible();
   await expect(open.getByRole('button', { name: 'Cerrar conciliación' })).toBeVisible();
@@ -121,7 +123,7 @@ test('saldos iniciales sin conexión: el total dice que no cargó y lo escrito s
   await signInAndAccept(page, church);
   await page.goto('/conciliacion');
   await page.getByRole('button', { name: 'Cargar saldos iniciales' }).click();
-  const balances = page.getByRole('region', { name: 'Saldos por fondo' });
+  const balances = page.getByRole('region', { name: 'Saldos iniciales' });
   const cash = balances.getByRole('group', { name: 'Diezmos', exact: true }).getByLabel('Efectivo');
   await cash.pressSequentially('500000');
 
