@@ -66,7 +66,7 @@ test('saldos iniciales: se cargan por fondo y cuenta, se anota la diferencia y q
 
   await first.getByRole('link', { name: /ver acta/i }).click();
   await expect(page.getByRole('heading', { name: 'Acta de apertura', level: 1 })).toBeVisible();
-  await expect(page.getByText(/^Saldos iniciales · \d{1,2}-[a-z]{3}-\d{4}$/)).toBeVisible();
+  await expect(page.getByRole('main').getByText(/^Saldos iniciales · \d{1,2}-[a-z]{3}-\d{4}$/)).toBeVisible();
   await expect(page.getByRole('main').getByText('Apertura', { exact: true })).toBeVisible();
   const loadedBalances = page.getByRole('region', { name: 'Saldos iniciales' });
   await expect(loadedBalances.getByTestId('block-head')).toContainText('2 cuentas');
