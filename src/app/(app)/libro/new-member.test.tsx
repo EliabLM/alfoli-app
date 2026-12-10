@@ -110,6 +110,29 @@ describe('the dialog of a new member', () => {
     expect(actions.createMemberAction).not.toHaveBeenCalled();
   });
 
+  it('opens again with an Enter pressed the moment the cursor is back in the search (issue 199)', async () => {
+    const { search, openDialog, dialog, name } = open();
+    // Kept from before: the dialog hides the search from the roles.
+    const input = search();
+    openDialog('Ríos Patiño');
+    // Before anything else runs: the soonest a key can arrive.
+    let pressed = false;
+    input.addEventListener(
+      'focus',
+      () =>
+        queueMicrotask(() => {
+          pressed = true;
+          fireEvent.keyDown(input, { key: 'Enter' });
+        }),
+      { once: true },
+    );
+
+    fireEvent.click(within(dialog()).getByRole('button', { name: 'Cancelar' }));
+
+    await waitFor(() => expect(pressed).toBe(true));
+    expect(name().value).toBe('Ríos Patiño');
+  });
+
   it('creates the member with the action of Miembros and leaves it chosen', async () => {
     const { onPick, onSubmit, openDialog, dialog, save } = open();
     openDialog('Ríos Patiño');
