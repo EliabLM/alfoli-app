@@ -72,7 +72,7 @@ test('sobre anónimo: counted from the keyboard, given its member and named in t
   // By transfer, from the book.
   await page.goto('/libro');
   const form = await openRecord(page, 'Ingreso');
-  await pickFund(form, 'Diezmos');
+  await pickFund(form, 'Diezmo');
   await form.getByRole('radio', { name: /^Nequi del tesorero/ }).check({ force: true });
   await box(form).check();
   await expect(form.getByLabel('Concepto')).toHaveValue('Diezmo anónimo');

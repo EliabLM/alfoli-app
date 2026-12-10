@@ -6,7 +6,7 @@ import { entryLine, isPhone, openRecord, pickFund, save } from './ledger-page';
 async function recordOffering(page: Page, concept: string, date?: string) {
   const form = await openRecord(page, 'Ingreso');
   await form.getByLabel('Monto').pressSequentially('250000');
-  await pickFund(form, 'Ofrendas');
+  await pickFund(form, 'Ofrenda');
   await form.getByLabel('Concepto').fill(concept);
   if (date) await form.getByLabel('Fecha').fill(date);
   await save(form, 'Ingreso');

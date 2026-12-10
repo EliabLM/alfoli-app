@@ -32,7 +32,7 @@ async function withService<T>(email: string, work: (db: ReturnType<typeof create
 async function recordOffering(page: Page, concept: string, amount: string, date?: string) {
   const form = await openRecord(page, 'Ingreso');
   await form.getByLabel('Monto').pressSequentially(amount);
-  await pickFund(form, 'Ofrendas');
+  await pickFund(form, 'Ofrenda');
   await form.getByLabel('Concepto').fill(concept);
   if (date) await form.getByLabel('Fecha').fill(date);
   await save(form, 'Ingreso');
@@ -43,7 +43,7 @@ async function recordOffering(page: Page, concept: string, amount: string, date?
 async function recordExpense(page: Page, concept: string, amount: string) {
   const form = await openRecord(page, 'Gasto');
   await form.getByLabel('Monto').pressSequentially(amount);
-  await pickFund(form, 'Ofrendas');
+  await pickFund(form, 'General');
   await form.getByLabel('Ministerio').selectOption({ label: 'Administración' });
   await form.getByLabel('Concepto').fill(concept);
   await save(form, 'Gasto');

@@ -16,8 +16,9 @@ async function loadOpening(page: Page, treasurer: string) {
   await page.getByRole('button', { name: 'Cargar saldos iniciales' }).click();
   const open = page.getByRole('region', { name: /conciliación abierta/i });
   const balances = open.getByRole('region', { name: 'Saldos iniciales' });
-  await balances.getByRole('group', { name: 'Diezmos', exact: true }).getByLabel('Efectivo').pressSequentially('500000');
-  await balances.getByRole('group', { name: 'Ofrendas' }).getByLabel('Nequi del tesorero').pressSequentially('100000');
+  const general = balances.getByRole('group', { name: 'General', exact: true });
+  await general.getByLabel('Efectivo').pressSequentially('500000');
+  await general.getByLabel('Nequi del tesorero').pressSequentially('100000');
   await balances.getByRole('group', { name: 'Diezmo de diezmos' }).getByLabel('Efectivo').pressSequentially('900000');
   await balances.getByRole('button', { name: 'Guardar saldos iniciales' }).click();
   await expect(balances.getByRole('status')).toHaveText('Guardado');

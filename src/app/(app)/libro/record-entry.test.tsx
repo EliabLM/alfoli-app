@@ -18,8 +18,8 @@ const ACCOUNTS = [
 ];
 
 const FUNDS = [
-  { id: 'f-ti', name: 'Diezmos', kind: 'GENERAL' as const },
-  { id: 'f-of', name: 'Ofrendas', kind: 'REGULAR' as const },
+  { id: 'f-gn', name: 'General', kind: 'GENERAL' as const },
+  { id: 'f-pt', name: 'Protemplo', kind: 'REGULAR' as const },
 ];
 
 function open(transferWith?: string, recordTithe = false) {
@@ -77,13 +77,15 @@ describe('«Registrar diezmo» from the home page (issue 182)', () => {
     within(screen.getByRole('group', { name: 'Fondo' }))
       .getAllByRole<HTMLInputElement>('radio')
       .filter((radio) => radio.checked)
-      .map((radio) => radio.value);
+      .map((radio) => radio.labels?.[0]?.textContent);
+  const hidden = (name: string) => document.querySelector<HTMLInputElement>(`input[type="hidden"][name="${name}"]`)?.value;
 
-  it('opens on an income of the tithes fund', () => {
+  it('opens on a tithe of the fund General', () => {
     open(undefined, true);
 
     expect(screen.getByRole('dialog')).toBeTruthy();
-    expect(fund()).toEqual(['f-ti']);
+    expect(fund()).toEqual(['Diezmo']);
+    expect([hidden('fundId'), hidden('incomeClass')]).toEqual(['f-gn', 'TITHE']);
     expect(screen.getByRole('checkbox', { name: 'Anónimo' })).toBeTruthy();
   });
 

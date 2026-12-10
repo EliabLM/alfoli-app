@@ -46,7 +46,7 @@ test('totales de diezmos: the fortnight goes up with each envelope and the previ
   const previous = totals.getByTestId('previous-tithes-balance');
   const envelopes = page.getByRole('region', { name: 'Sobres' });
   await expect(totals.getByText('Diezmos de la quincena')).toBeVisible();
-  await expect(totals.getByText('Saldo anterior del fondo de diezmos')).toBeVisible();
+  await expect(totals.getByText('Saldo anterior del fondo General')).toBeVisible();
   await expect(fortnight).toHaveText('$0');
   await expect(previous).toHaveText('$0');
   await expect(totals.getByText('En todas las cuentas, saldo inicial')).toBeVisible();
@@ -65,9 +65,9 @@ test('totales de diezmos: the fortnight goes up with each envelope and the previ
   await page.goto('/libro');
   const form = await openRecord(page, 'Ingreso');
   await expect(totalsOf(form)).toHaveCount(0);
-  await pickFund(form, 'Ofrendas');
+  await pickFund(form, 'Ofrenda');
   await expect(totalsOf(form)).toHaveCount(0);
-  await pickFund(form, 'Diezmos');
+  await pickFund(form, 'Diezmo');
   await expect(totalsOf(form).getByTestId('fortnight-tithes')).toHaveText('$200.000');
   await form.getByRole('radio', { name: /^Nequi del tesorero/ }).check({ force: true });
   await form.getByLabel('Miembro que diezma').fill('rios');

@@ -8,7 +8,7 @@ import { addPastorNequi, registerChurch, signInAndAccept } from './own-church';
 async function recordOffering(page: Page, amount: string, account: 'Efectivo' | 'Nequi del tesorero' | 'Nequi del pastor') {
   const form = await openRecord(page, 'Ingreso');
   await form.getByLabel('Monto').pressSequentially(amount);
-  await pickFund(form, 'Ofrendas');
+  await pickFund(form, 'Ofrenda');
   await pickAccount(form, account);
   await save(form, 'Ingreso');
 }

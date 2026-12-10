@@ -52,7 +52,7 @@ test('fecha propuesta: la quincena en los ingresos y en los sobres, hoy en los g
   await page.goto('/libro');
   form = await openRecord(page, 'Ingreso');
   await expect(form.getByLabel('Fecha')).toHaveValue(next);
-  await pickFund(form, 'Ofrendas');
+  await pickFund(form, 'Ofrenda');
   await form.getByLabel('Monto').fill('50000');
   await save(form, 'Ingreso');
   // In the book under that date: a row of the table on a laptop, an item of the day's list on a phone.

@@ -17,7 +17,7 @@ test('libro sin conexión: saldos, movimientos y personas vinculadas dicen que n
   await page.goto('/libro');
   const expense = await openRecord(page, 'Gasto');
   await expense.getByLabel('Monto').pressSequentially('30000');
-  await pickFund(expense, 'Ofrendas');
+  await pickFund(expense, 'General');
   await expense.getByLabel('Ministerio').selectOption({ label: 'Administración' });
   await expense.getByLabel('Concepto').fill('Arreglo inventado');
   await expense.getByLabel('Pago a una persona vinculada a la tesorería').check();
@@ -28,7 +28,7 @@ test('libro sin conexión: saldos, movimientos y personas vinculadas dicen que n
   const restore = await cutAfterSaving(page);
   const income = await openRecord(page, 'Ingreso');
   await income.getByLabel('Monto').pressSequentially('100000');
-  await pickFund(income, 'Ofrendas');
+  await pickFund(income, 'Ofrenda');
   await income.getByLabel('Concepto').fill('Ofrenda inventada');
   await save(income, 'Ingreso');
 
@@ -124,7 +124,7 @@ test('saldos iniciales sin conexión: el total dice que no cargó y lo escrito s
   await page.goto('/conciliacion');
   await page.getByRole('button', { name: 'Cargar saldos iniciales' }).click();
   const balances = page.getByRole('region', { name: 'Saldos iniciales' });
-  const cash = balances.getByRole('group', { name: 'Diezmos', exact: true }).getByLabel('Efectivo');
+  const cash = balances.getByRole('group', { name: 'General', exact: true }).getByLabel('Efectivo');
   await cash.pressSequentially('500000');
 
   const restore = await cutAfterSaving(page);

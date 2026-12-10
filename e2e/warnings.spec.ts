@@ -121,7 +121,7 @@ test('avisos: the ministry of an expense gives none, whatever fund pays it', asy
   await goTo(page, 'Libro');
   // The account may go below zero, which has its own warning: only the ministry is checked here.
   const notice = page.getByRole('status');
-  await recordExpense(page, { fund: 'Ofrendas', ministry: 'Alabanzas', concept: `Concierto ${tag}`, amount: '10000' });
+  await recordExpense(page, { fund: 'General', ministry: 'Alabanzas', concept: `Concierto ${tag}`, amount: '10000' });
   await expect(notice).toContainText('Gasto guardado');
   await expect(notice).not.toContainText('Diezmo de diezmos');
 

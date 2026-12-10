@@ -20,4 +20,10 @@ describe('the previous balance of the tithes fund (issue 190)', () => {
 
     expect(screen.getByText(detail)).toBeTruthy();
   });
+
+  it('is the one of the fund General, where tithes and offerings are (issue 162)', () => {
+    render(<TitheTotalsCard totals={totals(null)} />);
+
+    expect(screen.getByText('Saldo anterior del fondo General')).toBeTruthy();
+  });
 });

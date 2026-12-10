@@ -8,7 +8,7 @@ import { registerChurch, signInAndAccept } from './own-church';
  * and the boxes. Without touching: any change would put them back on the screen.
  */
 
-/** Each test in a church of its own, signed in, with money in Ofrendas and a fund of its own. */
+/** Each test in a church of its own, signed in, with money in the fund General and a fund of its own. */
 async function enter(page: Page, testInfo: TestInfo) {
   const church = registerChurch('Listas', 'Rosa Listas', `${testInfo.project.name} ${testInfo.retry} ${Date.now()}`);
   await signInAndAccept(page, church);
@@ -16,7 +16,7 @@ async function enter(page: Page, testInfo: TestInfo) {
   await page.goto('/libro');
   const income = await openRecord(page, 'Ingreso');
   await income.getByLabel('Monto').pressSequentially('90000');
-  await pickFund(income, 'Ofrendas');
+  await pickFund(income, 'Ofrenda');
   await save(income, 'Ingreso');
   return church;
 }
@@ -53,7 +53,7 @@ test('a refused correction keeps its lists and its box, and is saved with them (
   await page.goto('/libro');
   const expense = await openRecord(page, 'Gasto');
   await expense.getByLabel('Monto').pressSequentially('5000');
-  await pickFund(expense, 'Ofrendas');
+  await pickFund(expense, 'General');
   await expense.getByLabel('Ministerio').selectOption('Administración');
   await expense.getByLabel('Concepto').fill('Escobas de prueba');
   await save(expense, 'Gasto');
@@ -93,13 +93,13 @@ test('refused transfers keep their lists, and are saved with them (#152)', async
   const funds = page.getByRole('form', { name: 'Trasladar entre fondos' });
   await funds.getByLabel('Monto').pressSequentially('2000');
   await funds.getByLabel('Concepto').fill('Traslado de fondos de prueba');
-  await funds.getByLabel('Fondo de origen').selectOption('Ofrendas');
+  await funds.getByLabel('Fondo de origen').selectOption('General');
   await funds.getByLabel('Fondo de destino').selectOption(FUND);
   await funds.getByRole('radio', { name: /^Efectivo/ }).check({ force: true });
   await toggleFund(page, 'Desactivar');
   await funds.getByRole('button', { name: 'Registrar traslado entre fondos' }).click();
   await expect(funds.getByRole('alert')).toContainText('inactivo');
-  await expect(selected(funds.getByLabel('Fondo de origen'))).toHaveText('Ofrendas');
+  await expect(selected(funds.getByLabel('Fondo de origen'))).toHaveText('General');
   await expect(selected(funds.getByLabel('Fondo de destino'))).toHaveText(FUND);
 
   await toggleFund(page, 'Activar');

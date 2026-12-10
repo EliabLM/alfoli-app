@@ -90,7 +90,7 @@ test('esqueleto de carga desde «Trasladar entre cuentas»: the book shows its s
   await page.goto('/libro');
   const income = await openRecord(page, 'Ingreso');
   await income.getByLabel('Monto').pressSequentially('100000');
-  await pickFund(income, 'Ofrendas');
+  await pickFund(income, 'Ofrenda');
   await pickAccount(income, 'Nequi del tesorero');
   await save(income, 'Ingreso');
 

@@ -15,7 +15,7 @@ const PLAIN = 'rgba(0, 0, 0, 0)';
 async function recordIncome(page: Page, concept: string) {
   const form = await openRecord(page, 'Ingreso');
   await form.getByLabel('Monto').pressSequentially('12000');
-  await pickFund(form, 'Ofrendas');
+  await pickFund(form, 'Ofrenda');
   await form.getByLabel('Concepto').fill(concept);
   await save(form, 'Ingreso');
   await expect(entryLine(page, concept)).toBeVisible();

@@ -16,7 +16,7 @@ async function refusedIncome(page: Page, tag: string): Promise<Locator> {
   await page.goto('/libro');
   const panel = await openRecord(page, 'Ingreso');
   await panel.getByLabel('Monto').pressSequentially('20000');
-  await pickFund(panel, 'Ofrendas');
+  await pickFund(panel, 'Ofrenda');
   await panel.getByLabel('Concepto').fill('x'.repeat(201));
   return panel;
 }

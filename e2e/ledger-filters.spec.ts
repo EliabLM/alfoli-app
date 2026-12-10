@@ -118,7 +118,7 @@ async function filterTheBook(page: Page, ministry: string, total: number) {
   await clear(page);
 
   // Combined: each one narrows what the others left.
-  await filterBy(page, { Fondo: 'Ofrendas', Cuenta: 'Efectivo', Estado: 'Pendientes' });
+  await filterBy(page, { Fondo: 'General', Cuenta: 'Efectivo', Estado: 'Pendientes' });
   await expectLines(page, ['Ofrenda de prueba', 'Escobas de prueba']);
   await filterBy(page, { Ministerio: ministry, Rubro: 'Aseo' });
   await expectLines(page, ['Escobas de prueba']);
@@ -159,10 +159,10 @@ test('filtros del libro: the treasurer and the pastor combine them, and the addr
   await clear(page);
 
   // Recording while filtered loads the book again and keeps the filter.
-  await filterBy(page, { Fondo: 'Ofrendas' });
+  await filterBy(page, { Fondo: 'General' });
   const form = await openRecord(page, 'Ingreso');
   await form.getByLabel('Monto').pressSequentially('10000');
-  await pickFund(form, 'Ofrendas');
+  await pickFund(form, 'Ofrenda');
   await form.getByLabel('Concepto').fill('Ofrenda nueva');
   await save(form, 'Ingreso');
   await expect(entryLine(page, 'Ofrenda nueva')).toBeVisible();

@@ -10,7 +10,18 @@ vi.mock('../miembros/actions', () => ({}));
 
 afterEach(cleanup);
 
-const tithe = { date: '2026-12-15', concept: 'Diezmo anónimo', amount: '50.000', fundId: 'f1', accountId: 'a-ef', memberId: '', ministryId: '', lineItemId: '', relatedParty: false };
+const tithe = {
+  date: '2026-12-15',
+  concept: 'Diezmo anónimo',
+  amount: '50.000',
+  fundId: 'f1',
+  incomeClass: 'TITHE',
+  accountId: 'a-ef',
+  memberId: '',
+  ministryId: '',
+  lineItemId: '',
+  relatedParty: false,
+};
 const NOTICE = 'Corrigiendo un diezmo anónimo pendiente';
 
 const open = (initial: typeof tithe & { anonymous?: boolean }) =>
@@ -20,7 +31,7 @@ const open = (initial: typeof tithe & { anonymous?: boolean }) =>
       returnTo="/libro"
       type="INCOME"
       initial={initial}
-      funds={[{ id: 'f1', name: 'Diezmos', kind: 'GENERAL' }]}
+      funds={[{ id: 'f1', name: 'General', kind: 'GENERAL' }]}
       accounts={[{ id: 'a-ef', name: 'Efectivo', kind: 'CASH', active: true, balance: 0n }]}
       ministries={[]}
       lineItems={[]}
