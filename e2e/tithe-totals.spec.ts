@@ -49,7 +49,7 @@ test('totales de diezmos: the fortnight goes up with each envelope and the previ
   await expect(totals.getByText('Saldo anterior del fondo de diezmos')).toBeVisible();
   await expect(fortnight).toHaveText('$0');
   await expect(previous).toHaveText('$0');
-  await expect(totals.getByText('Efectivo y transferencia, saldo inicial')).toBeVisible();
+  await expect(totals.getByText('En todas las cuentas, saldo inicial')).toBeVisible();
 
   // It goes up on saving, without loading the page again.
   await page.evaluate(() => Object.assign(window, { notReloaded: true }));
@@ -101,7 +101,7 @@ test('totales de diezmos: the fortnight goes up with each envelope and the previ
   await closeMeeting(page, church.treasurer);
   await page.getByRole('button', { name: 'Abrir conciliación' }).click();
   await expect(previous).toHaveText('$230.400');
-  await expect(totals.getByText(/Efectivo y transferencia, al cerrar la quincena del \d{1,2}-[a-z]{3}$/)).toBeVisible();
+  await expect(totals.getByText(/En todas las cuentas, al cerrar la quincena del \d{1,2}-[a-z]{3}$/)).toBeVisible();
   await expect(fortnight).toHaveText('$0');
 
   // The pastor sees them too.
