@@ -22,14 +22,15 @@ afterAll(async () => {
 });
 
 const fundId = async (kind: string, church = a) => (await listFunds(db, church.treasurerId)).find((fund) => fund.kind === kind)!.id;
-const income = async (kind: 'TITHES' | 'OFFERINGS', amount: string, church = a) =>
+const income = async (kind: 'TITHE' | 'OFFERING', amount: string, church = a) =>
   recordIncome(db, church.treasurerId, {
     date: '2026-12-04',
-    concept: kind === 'TITHES' ? '' : 'Ofrenda de prueba',
+    concept: kind === 'TITHE' ? '' : 'Ofrenda de prueba',
     amount,
-    fundId: await fundId(kind, church),
+    fundId: await fundId('GENERAL', church),
+    incomeClass: kind,
     accountId: church.cashId,
-    anonymous: kind === 'TITHES',
+    anonymous: kind === 'TITHE',
   });
 
 const meetingDay = new Date('2026-12-06T20:00:00Z');
@@ -39,12 +40,12 @@ const homeOf = (userId: string, now = new Date('2026-12-09T15:00:00Z')) => getHo
 
 describe('the home page of a church', () => {
   it('adds up the pending tithes and offerings, net of a reversal, and names the fortnight a meeting today would close', async () => {
-    const reversed = await income('TITHES', '300.000');
+    const reversed = await income('TITHE', '300.000');
     const first = await meet();
     await close(first.id);
 
-    await income('TITHES', '500.000');
-    await income('OFFERINGS', '40.000');
+    await income('TITHE', '500.000');
+    await income('OFFERING', '40.000');
     await reverseEntry(db, a.treasurerId, reversed.id, { reason: 'Se anotó de más' });
 
     expect(await homeOf(a.treasurerId)).toEqual({
@@ -89,7 +90,7 @@ describe('the home page of a church', () => {
   });
 
   it('the pastor reads the same, without the buttons', async () => {
-    await income('TITHES', '120.000');
+    await income('TITHE', '120.000');
 
     const pastor = await homeOf(a.pastorId);
     expect(pastor.canWrite).toBe(false);
@@ -97,11 +98,11 @@ describe('the home page of a church', () => {
   });
 
   it('shows nothing of another church', async () => {
-    await income('TITHES', '900.000');
-    await income('OFFERINGS', '70.000');
+    await income('TITHE', '900.000');
+    await income('OFFERING', '70.000');
     const first = await meet();
     await close(first.id);
-    await income('TITHES', '250.000');
+    await income('TITHE', '250.000');
     await meet();
 
     expect(await homeOf(b.treasurerId)).toEqual({

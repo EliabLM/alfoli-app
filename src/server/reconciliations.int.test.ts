@@ -27,7 +27,7 @@ beforeEach(async () => {
   await resetDatabase();
   a = await makeChurch(db, 'Iglesia A');
   b = await makeChurch(db, 'Iglesia B');
-  offerings = (await listFunds(db, a.treasurerId)).find((fund) => fund.kind === 'OFFERINGS')!;
+  offerings = (await listFunds(db, a.treasurerId)).find((fund) => fund.kind === 'GENERAL')!;
 });
 
 afterAll(async () => {
@@ -35,7 +35,7 @@ afterAll(async () => {
 });
 
 const income = (date: string, concept = `Ofrenda del ${date}`) =>
-  recordIncome(db, a.treasurerId, { date, concept, amount: '100.000', fundId: offerings.id, accountId: a.cashId });
+  recordIncome(db, a.treasurerId, { date, concept, amount: '100.000', fundId: offerings.id, incomeClass: 'OFFERING', accountId: a.cashId });
 
 const form = (concept: string) => ({
   date: '2026-12-04',
@@ -239,8 +239,8 @@ describe('what is closed, straight in the database', () => {
     const { closedId, openId } = await closedAndOpen();
     const insert = (reconciliationId: string) =>
       sql(
-        `INSERT INTO entries (id, church_id, type, date, concept, amount, fund_id, account_id, recorded_by, reconciliation_id)
-         VALUES ($1, $2, 'INCOME', '2026-12-04', 'Ofrenda', 1000, $3, (SELECT id FROM money_accounts WHERE kind = 'CASH'), $4, $5)`,
+        `INSERT INTO entries (id, church_id, type, date, concept, amount, fund_id, income_class, account_id, recorded_by, reconciliation_id)
+         VALUES ($1, $2, 'INCOME', '2026-12-04', 'Ofrenda', 1000, $3, 'OFFERING', (SELECT id FROM money_accounts WHERE kind = 'CASH'), $4, $5)`,
         [randomUUID(), a.churchId, offerings.id, a.treasurerId, reconciliationId],
       );
 

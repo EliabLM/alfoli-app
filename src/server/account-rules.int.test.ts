@@ -19,7 +19,7 @@ beforeEach(async () => {
   await resetDatabase();
   a = await makeChurch(db, 'Iglesia A');
   b = await makeChurch(db, 'Iglesia B');
-  offeringsId = (await listFunds(db, a.treasurerId)).find((fund) => fund.kind === 'OFFERINGS')!.id;
+  offeringsId = (await listFunds(db, a.treasurerId)).find((fund) => fund.kind === 'GENERAL')!.id;
   meetingId = (await openReconciliation(db, a.treasurerId, new Date('2026-12-06T20:00:00Z'))).id;
 });
 
@@ -33,8 +33,8 @@ const query = (sql: string, values: unknown[] = []) => asApp({ churchId: a.churc
 async function offering(accountId: string | null, mark: 'loose_cash_of_id' | 'counted_transfer_of_id' | null = null) {
   const id = randomUUID();
   await query(
-    `INSERT INTO entries (id, church_id, type, date, concept, amount, fund_id, account_id, recorded_by${mark ? `, ${mark}` : ''})
-     VALUES ($1, $2, 'INCOME', '2026-12-06', 'Directo', 1000, $3, $4, $5${mark ? ', $6' : ''})`,
+    `INSERT INTO entries (id, church_id, type, date, concept, amount, fund_id, income_class, account_id, recorded_by${mark ? `, ${mark}` : ''})
+     VALUES ($1, $2, 'INCOME', '2026-12-06', 'Directo', 1000, $3, 'OFFERING', $4, $5${mark ? ', $6' : ''})`,
     [id, a.churchId, offeringsId, accountId, a.treasurerId, ...(mark ? [meetingId] : [])],
   );
   return id;

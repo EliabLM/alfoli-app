@@ -29,7 +29,7 @@ beforeEach(async () => {
   await resetDatabase();
   a = await makeChurch(db, 'Iglesia A');
   b = await makeChurch(db, 'Iglesia B');
-  offerings = (await listFunds(db, a.treasurerId)).find((fund) => fund.kind === 'OFFERINGS')!;
+  offerings = (await listFunds(db, a.treasurerId)).find((fund) => fund.kind === 'GENERAL')!;
 });
 
 afterAll(async () => {
@@ -38,7 +38,7 @@ afterAll(async () => {
 
 const NOW = new Date('2026-12-12T23:00:00Z');
 const income = (date = '2026-12-04', concept = 'Ofrenda del jueves') =>
-  recordIncome(db, a.treasurerId, { date, concept, amount: '100.000', fundId: offerings.id, accountId: a.cashId });
+  recordIncome(db, a.treasurerId, { date, concept, amount: '100.000', fundId: offerings.id, incomeClass: 'OFFERING', accountId: a.cashId });
 
 async function closeNow(day: string) {
   const { id } = await openReconciliation(db, a.treasurerId, new Date(`${day}T20:00:00Z`));
@@ -160,8 +160,8 @@ describe('the database keeps reversals honest, even if the service is skipped', 
   const insert = (church: Church, over: { reversesId: string | null; amount?: string; reason?: string | null; fundId: string }) =>
     asApp({ churchId: church.churchId }, (client) =>
       client.query(
-        `INSERT INTO entries (id, church_id, type, date, concept, amount, fund_id, account_id, recorded_by, reverses_id, reversal_reason)
-         VALUES ($1, $2, 'REVERSAL', '2026-12-12', 'Anulación', $3, $4, (SELECT id FROM money_accounts WHERE kind = 'CASH'), $5, $6, $7)`,
+        `INSERT INTO entries (id, church_id, type, date, concept, amount, fund_id, income_class, account_id, recorded_by, reverses_id, reversal_reason)
+         VALUES ($1, $2, 'REVERSAL', '2026-12-12', 'Anulación', $3, $4, 'OFFERING', (SELECT id FROM money_accounts WHERE kind = 'CASH'), $5, $6, $7)`,
         [randomUUID(), church.churchId, over.amount ?? '100000', over.fundId, church.treasurerId, over.reversesId, over.reason === undefined ? 'x' : over.reason],
       ),
     );
@@ -178,7 +178,7 @@ describe('the database keeps reversals honest, even if the service is skipped', 
 
   it('refuses a reversal that points to an entry of another church', async () => {
     const original = await reconciled();
-    const fund = (await listFunds(db, b.treasurerId)).find((one) => one.kind === 'OFFERINGS')!;
+    const fund = (await listFunds(db, b.treasurerId)).find((one) => one.kind === 'GENERAL')!;
     await expect(insert(b, { reversesId: original.id, fundId: fund.id })).rejects.toThrow(/reversal|foreign key/);
   });
 });

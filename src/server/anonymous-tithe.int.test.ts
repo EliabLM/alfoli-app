@@ -22,8 +22,7 @@ const db = createDb(process.env.DATABASE_URL_APP!);
 
 let a: Church;
 let b: Church;
-let tithes: string;
-let offerings: string;
+let general: string;
 let building: string;
 let memberId: string;
 
@@ -32,8 +31,7 @@ beforeEach(async () => {
   a = await makeChurch(db, 'Iglesia A');
   b = await makeChurch(db, 'Iglesia B');
   const funds = await listFunds(db, a.treasurerId);
-  tithes = funds.find((fund) => fund.kind === 'TITHES')!.id;
-  offerings = funds.find((fund) => fund.kind === 'OFFERINGS')!.id;
+  general = funds.find((fund) => fund.kind === 'GENERAL')!.id;
   building = funds.find((fund) => fund.kind === 'TITHE_OF_TITHES')!.id;
   memberId = (await createMember(db, a.treasurerId, { name: 'Familia Ríos Prueba', type: 'FAMILY' })).id;
 });
@@ -43,7 +41,7 @@ afterAll(async () => {
 });
 
 const income = () => ({ date: '2026-12-04', concept: '', amount: '50.000', accountId: a.nequiId });
-const anonymous = () => recordIncome(db, a.treasurerId, { ...income(), fundId: tithes, anonymous: true });
+const anonymous = () => recordIncome(db, a.treasurerId, { ...income(), fundId: general, incomeClass: 'TITHE', anonymous: true });
 
 async function openMeeting() {
   return openReconciliation(db, a.treasurerId, new Date('2026-12-06T20:00:00Z'));
@@ -82,7 +80,7 @@ describe('recording an anonymous tithe', () => {
     const saved = await anonymous();
 
     await editEntry(db, a.treasurerId, saved.id, {
-      ...income(), concept: saved.concept, fundId: tithes, memberId, anonymous: false, ministryId: '', lineItemId: '', relatedParty: false,
+      ...income(), concept: saved.concept, fundId: general, incomeClass: 'TITHE', memberId, anonymous: false, ministryId: '', lineItemId: '', relatedParty: false,
     });
 
     expect((await getLedger(db, a.treasurerId)).rows).toMatchObject([{ concept: 'Diezmo', memberId, anonymous: false }]);
@@ -105,34 +103,41 @@ describe('recording an anonymous tithe', () => {
 });
 
 describe('the database keeps the rule even without the service', () => {
-  const insert = (fundId: string, member: string | null, isAnonymous: boolean) =>
+  const insert = (fundId: string, incomeClass: 'TITHE' | 'OFFERING' | null, member: string | null, isAnonymous: boolean) =>
     asApp({ churchId: a.churchId }, (client) =>
       client.query(
-        `INSERT INTO entries (id, church_id, type, date, concept, amount, fund_id, account_id, member_id, anonymous, recorded_by)
-         VALUES ($1, $2, 'INCOME', '2026-12-06', 'Directo', 1000, $3, (SELECT id FROM money_accounts WHERE kind = 'CASH'), $4, $5, $6)`,
-        [randomUUID(), a.churchId, fundId, member, isAnonymous, a.treasurerId],
+        `INSERT INTO entries (id, church_id, type, date, concept, amount, fund_id, income_class, account_id, member_id, anonymous, recorded_by)
+         VALUES ($1, $2, 'INCOME', '2026-12-06', 'Directo', 1000, $3, $4, (SELECT id FROM money_accounts WHERE kind = 'CASH'), $5, $6, $7)`,
+        [randomUUID(), a.churchId, fundId, incomeClass, member, isAnonymous, a.treasurerId],
       ),
     );
 
   it('refuses an anonymous tithe with a member', async () => {
-    await expect(insert(tithes, memberId, true)).rejects.toThrow(/entries_anonymous_without_member/);
+    await expect(insert(general, 'TITHE', memberId, true)).rejects.toThrow(/entries_anonymous_without_member/);
   });
 
   it('refuses an offering with a member, and a member on any other fund', async () => {
-    await expect(insert(offerings, memberId, false)).rejects.toThrow(/only a tithe carries a member/);
-    await expect(insert(building, memberId, false)).rejects.toThrow(/only a tithe carries a member/);
+    await expect(insert(general, 'OFFERING', memberId, false)).rejects.toThrow(/only a tithe carries a member/);
+    await expect(insert(building, null, memberId, false)).rejects.toThrow(/only a tithe carries a member/);
   });
 
-  it('refuses an anonymous income of any other fund', async () => {
-    await expect(insert(offerings, null, true)).rejects.toThrow(/only a tithe is anonymous/);
+  it('refuses an anonymous offering, and an anonymous income of any other fund', async () => {
+    await expect(insert(general, 'OFFERING', null, true)).rejects.toThrow(/only a tithe is anonymous/);
+    await expect(insert(building, null, null, true)).rejects.toThrow(/only a tithe is anonymous/);
+  });
+
+  it('refuses an income of the fund General that is neither a tithe nor an offering, and a class on any other fund', async () => {
+    await expect(insert(general, null, null, false)).rejects.toThrow(/fund General/);
+    await expect(insert(building, 'OFFERING', null, false)).rejects.toThrow(/fund General/);
+    await expect(insert(building, 'TITHE', memberId, false)).rejects.toThrow(/fund General/);
   });
 
   it('refuses a tithe with neither a member nor the mark', async () => {
-    await expect(insert(tithes, null, false)).rejects.toThrow(/a tithe carries its member or is anonymous/);
+    await expect(insert(general, 'TITHE', null, false)).rejects.toThrow(/a tithe carries its member or is anonymous/);
   });
 
   it('refuses to turn a saved offering into one with a member', async () => {
-    const saved = await recordIncome(db, a.treasurerId, { ...income(), fundId: offerings });
+    const saved = await recordIncome(db, a.treasurerId, { ...income(), fundId: general, incomeClass: 'OFFERING' });
 
     const update = asApp({ churchId: a.churchId }, (client) =>
       client.query('UPDATE entries SET member_id = $1 WHERE id = $2', [memberId, saved.id]),
@@ -147,9 +152,9 @@ describe('the database keeps the rule even without the service', () => {
 
     const forged = asApp({ churchId: a.churchId }, (client) =>
       client.query(
-        `INSERT INTO entries (id, church_id, type, date, concept, amount, fund_id, account_id, recorded_by, reverses_id, reversal_reason)
-         VALUES ($1, $2, 'REVERSAL', '2026-12-12', 'Anulación', 50000, $3, (SELECT id FROM money_accounts WHERE kind = 'REGULAR'), $4, $5, 'Motivo')`,
-        [randomUUID(), a.churchId, tithes, a.treasurerId, saved.id],
+        `INSERT INTO entries (id, church_id, type, date, concept, amount, fund_id, income_class, account_id, recorded_by, reverses_id, reversal_reason)
+         VALUES ($1, $2, 'REVERSAL', '2026-12-12', 'Anulación', 50000, $3, 'TITHE', (SELECT id FROM money_accounts WHERE kind = 'REGULAR'), $4, $5, 'Motivo')`,
+        [randomUUID(), a.churchId, general, a.treasurerId, saved.id],
       ),
     );
 

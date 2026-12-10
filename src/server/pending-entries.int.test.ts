@@ -31,8 +31,8 @@ beforeEach(async () => {
   a = await makeChurch(db, 'Iglesia A');
   b = await makeChurch(db, 'Iglesia B');
   const funds = await listFunds(db, a.treasurerId);
-  offerings = funds.find((fund) => fund.kind === 'OFFERINGS')!;
-  tithes = funds.find((fund) => fund.kind === 'TITHES')!;
+  offerings = funds.find((fund) => fund.kind === 'GENERAL')!;
+  tithes = funds.find((fund) => fund.kind === 'GENERAL')!;
   building = await createFund(db, a.treasurerId, { name: 'Protemplo' });
   infantil = await createMinistry(db, a.treasurerId, { name: 'Infantil' });
 });
@@ -48,6 +48,8 @@ const incomeInput = (fundId: string, extra: Record<string, unknown> = {}) => ({
   concept: 'Ofrenda culto dominical',
   amount: '500.000',
   fundId,
+  // In the fund General, an offering unless the test says otherwise.
+  ...(fundId === offerings.id && { incomeClass: 'OFFERING' }),
   accountId: a.cashId,
   ...extra,
 });
@@ -110,9 +112,9 @@ describe('editEntry', () => {
   it('keeps the member of a tithe by id only in the audit log', async () => {
     const family = await createMember(db, a.treasurerId, { name: 'Rincón Ortega', type: 'FAMILY' });
     const other = await createMember(db, a.treasurerId, { name: 'Galvis Mora', type: 'FAMILY' });
-    const entry = await recordIncome(db, a.treasurerId, incomeInput(tithes.id, { concept: 'Diezmo', memberId: family.id }));
+    const entry = await recordIncome(db, a.treasurerId, incomeInput(tithes.id, { concept: 'Diezmo', incomeClass: 'TITHE', memberId: family.id }));
 
-    await editEntry(db, a.treasurerId, entry.id, form(tithes.id, { concept: 'Diezmo', memberId: other.id }));
+    await editEntry(db, a.treasurerId, entry.id, form(tithes.id, { concept: 'Diezmo', incomeClass: 'TITHE', memberId: other.id }));
 
     const [, updated] = await entryLog(a.churchId);
     expect(updated).toMatchObject({ before: { memberId: family.id }, after: { memberId: other.id } });
@@ -148,7 +150,7 @@ describe('editEntry', () => {
 
   it('does not let the treasurer of another church touch it, even with its id', async () => {
     const entry = await recordIncome(db, a.treasurerId, incomeInput(offerings.id));
-    const fundOfB = (await listFunds(db, b.treasurerId)).find((fund) => fund.kind === 'OFFERINGS')!;
+    const fundOfB = (await listFunds(db, b.treasurerId)).find((fund) => fund.kind === 'GENERAL')!;
 
     await expect(editEntry(db, b.treasurerId, entry.id, form(fundOfB.id, { amount: '1.000' }))).rejects.toMatchObject({
       errors: ['El movimiento no existe.'],

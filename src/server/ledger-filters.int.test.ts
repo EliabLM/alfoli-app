@@ -22,7 +22,7 @@ const db = createDb(process.env.DATABASE_URL_APP!);
 async function churchWithBook(name: string) {
   const church = await makeChurch(db, name);
   const { treasurerId } = church;
-  const tithes = (await listFunds(db, treasurerId)).find((fund) => fund.kind === 'TITHES')!;
+  const tithes = (await listFunds(db, treasurerId)).find((fund) => fund.kind === 'GENERAL')!;
   const ministry = (await listMinistries(db, treasurerId, { activeOnly: true }))[0];
   const lineItem = await createLineItem(db, treasurerId, { name: 'Aseo' });
   const member = await createMember(db, treasurerId, { name: `Familia de ${name}`, type: 'FAMILY' });
@@ -32,6 +32,7 @@ async function churchWithBook(name: string) {
     concept: `Diezmo ${name}`,
     amount: '100.000',
     fundId: tithes.id,
+    incomeClass: 'TITHE',
     accountId: church.nequiId,
     memberId: member.id,
   });

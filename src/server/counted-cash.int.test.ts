@@ -26,7 +26,7 @@ beforeEach(async () => {
   await resetDatabase();
   a = await makeChurch(db, 'Iglesia A');
   b = await makeChurch(db, 'Iglesia B');
-  offeringsId = (await listFunds(db, a.treasurerId)).find((fund) => fund.kind === 'OFFERINGS')!.id;
+  offeringsId = (await listFunds(db, a.treasurerId)).find((fund) => fund.kind === 'GENERAL')!.id;
   meeting = await openReconciliation(db, a.treasurerId, new Date('2026-12-06T20:00:00Z'));
 });
 
@@ -35,7 +35,7 @@ afterAll(async () => {
 });
 
 const income = (amount: string, where: 'cash' | 'nequi' = 'cash') =>
-  recordIncome(db, a.treasurerId, { date: '2026-12-04', concept: 'Ofrenda del culto', amount, fundId: offeringsId, accountId: where === 'cash' ? a.cashId : a.nequiId });
+  recordIncome(db, a.treasurerId, { date: '2026-12-04', concept: 'Ofrenda del culto', amount, fundId: offeringsId, incomeClass: 'OFFERING', accountId: where === 'cash' ? a.cashId : a.nequiId });
 const offering = (amount: string) => recordLooseCash(db, a.treasurerId, { reconciliationId: meeting.id, amount, concept: '' });
 const note = (amount: string, userId = a.treasurerId, reconciliationId = meeting.id) =>
   noteCountedCash(db, userId, { reconciliationId, amount });

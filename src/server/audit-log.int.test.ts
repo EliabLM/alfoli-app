@@ -50,7 +50,7 @@ const rows = async (userId: string) => (await listAuditLog(db, userId)).rows.fil
 
 describe('listAuditLog', () => {
   it('shows who did what and when, newest first, with the ids resolved to names', async () => {
-    const offerings = (await listFunds(db, a.treasurerId)).find((fund) => fund.kind === 'OFFERINGS')!;
+    const offerings = (await listFunds(db, a.treasurerId)).find((fund) => fund.kind === 'GENERAL')!;
     const [ministry] = await listMinistries(db, a.treasurerId);
     const saved = await recordExpense(db, a.treasurerId, expense(offerings.id, ministry.id));
     await editEntry(db, a.treasurerId, saved.id, expense(offerings.id, ministry.id, { amount: '150.000', accountId: a.nequiId }));
@@ -69,7 +69,7 @@ describe('listAuditLog', () => {
     });
     expect(edited.at).toBeInstanceOf(Date);
     expect(created).toMatchObject({ action: 'entry.created', label: { sentence: 'registró un gasto' } });
-    expect(created.changes).toContainEqual({ field: 'Fondo', before: null, after: 'Ofrendas' });
+    expect(created.changes).toContainEqual({ field: 'Fondo', before: null, after: 'General' });
     expect(created.changes).toContainEqual({ field: 'Ministerio', before: null, after: ministry.name });
   });
 

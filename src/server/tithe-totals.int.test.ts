@@ -33,11 +33,11 @@ afterAll(async () => {
   await Promise.all([db.$disconnect(), ownerPool.end(), appPool.end()]);
 });
 
-const tithesFund = async (church = a) => (await listFunds(db, church.treasurerId)).find((fund) => fund.kind === 'TITHES')!.id;
+const tithesFund = async (church = a) => (await listFunds(db, church.treasurerId)).find((fund) => fund.kind === 'GENERAL')!.id;
 const member = (church = a) => createMember(db, church.treasurerId, { name: 'Familia Inventada', type: 'FAMILY' });
 const tithe = async (amount: string, where: 'cash' | 'nequi', memberId: string, church = a) =>
   recordIncome(db, church.treasurerId, {
-    date: '2026-12-15', concept: '', amount, fundId: await tithesFund(church), accountId: where === 'cash' ? church.cashId : church.nequiId, memberId,
+    date: '2026-12-15', concept: '', amount, fundId: await tithesFund(church), incomeClass: 'TITHE', accountId: where === 'cash' ? church.cashId : church.nequiId, memberId,
   });
 const meet = () => openReconciliation(db, a.treasurerId, new Date('2026-12-06T20:00:00Z'));
 const close = (reconciliationId: string) => closeReconciliation(db, a.treasurerId, { reconciliationId, attendeeIds: [a.treasurerId] });
@@ -89,7 +89,7 @@ describe('with closed reconciliations', () => {
       fortnight: { total: 0n, envelopes: 0n, transfers: 0n, reversals: 0n },
       previous: { balance: 45_000_000n, closed: { fortnight: '2026-11-30', opening: false } },
     });
-    const left = (await getLedger(db, a.treasurerId)).byFund.find((fund) => fund.name === 'Diezmos')!.balance;
+    const left = (await getLedger(db, a.treasurerId)).byFund.find((fund) => fund.name === 'General')!.balance;
     expect(left).toBe(45_000_000n);
 
     await recordEnvelope(db, a.treasurerId, { reconciliationId: meeting.id, memberId: family.id, amount: '120.000' });

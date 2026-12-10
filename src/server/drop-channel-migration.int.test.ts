@@ -283,6 +283,14 @@ afterAll(async () => {
 
 const migrateRules = async () => run(SCRATCH, await migration(RULES));
 const migrateDrop = async () => run(SCRATCH, await migration(DROP));
+/** The ones that came after, which the app of now reads with. */
+const migrateLater = async () => {
+  const names = (await readdir('prisma/migrations', { withFileTypes: true }))
+    .filter((item) => item.isDirectory() && item.name > DROP)
+    .map((item) => item.name)
+    .sort();
+  for (const name of names) await run(SCRATCH, await migration(name));
+};
 
 describe('taking the channel out', () => {
   it('leaves the balances and the closed minutes, account by account, as the channels said', async () => {
@@ -294,6 +302,7 @@ describe('taking the channel out', () => {
 
     expect(await rows(a)).toEqual(before.rows);
     expect(await rows(b)).toEqual(before.rowsOfB);
+    await migrateLater();
     const ledger = await getLedger(db, a.userId);
     expect(ledger.byAccount.map((line) => [line.name, line.balance])).toEqual(
       before.book.balances.map((row) => [ACCOUNT_OF[row.channel], cents(row.balance)]),

@@ -45,16 +45,16 @@ afterAll(async () => {
 });
 
 const income = (accountId: string, amount: string, concept = 'Ofrenda') =>
-  recordIncome(db, a.treasurerId, { date: '2026-12-04', concept, amount, fundId: fund('OFFERINGS'), accountId });
+  recordIncome(db, a.treasurerId, { date: '2026-12-04', concept, amount, fundId: fund('GENERAL'), incomeClass: 'OFFERING', accountId });
 
 const expense = (accountId: string, amount: string, concept = 'Gasto') =>
   recordExpense(db, a.treasurerId, {
-    date: '2026-12-05', concept, amount, fundId: fund('OFFERINGS'), accountId, ministryId, lineItemId: '', relatedParty: false,
+    date: '2026-12-05', concept, amount, fundId: fund('GENERAL'), accountId, ministryId, lineItemId: '', relatedParty: false,
   });
 
 const transfer = (fromAccountId: string, toAccountId: string, amount: string, userId = a.treasurerId) =>
   recordAccountTransfer(db, userId, {
-    date: '2026-12-06', concept: '', amount, fundId: fund('OFFERINGS'), fromAccountId, toAccountId,
+    date: '2026-12-06', concept: '', amount, fundId: fund('GENERAL'), fromAccountId, toAccountId,
   });
 
 const balances = async (userId = a.treasurerId) => (await getLedger(db, userId)).byAccount.map((item) => [item.name, item.balance]);
@@ -157,7 +157,7 @@ describe('an income or an expense in the account chosen', () => {
     const saved = await expense(a.cashId, '25.000');
 
     await editEntry(db, a.treasurerId, saved.id, {
-      date: '2026-12-05', concept: 'Gasto', amount: '25.000', fundId: fund('OFFERINGS'), accountId: pastorNequi,
+      date: '2026-12-05', concept: 'Gasto', amount: '25.000', fundId: fund('GENERAL'), accountId: pastorNequi,
       ministryId, lineItemId: '', relatedParty: false,
     });
 
@@ -181,7 +181,7 @@ describe('an income or an expense in the account chosen', () => {
 
   it('keeps a transfer between funds in the account chosen', async () => {
     const saved = await recordFundTransfer(db, a.treasurerId, {
-      date: '2026-12-06', concept: 'Al Diezmo de diezmos', amount: '5.000', fromFundId: fund('OFFERINGS'), toFundId: fund('TITHE_OF_TITHES'), accountId: pastorNequi,
+      date: '2026-12-06', concept: 'Al Diezmo de diezmos', amount: '5.000', fromFundId: fund('GENERAL'), toFundId: fund('TITHE_OF_TITHES'), accountId: pastorNequi,
     });
 
     expect(await stored(saved.id)).toMatchObject({ account: 'Nequi del pastor', toAccount: null });

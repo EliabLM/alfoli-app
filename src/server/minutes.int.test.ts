@@ -29,11 +29,11 @@ let b: Church;
 let first: string;
 let second: string;
 
-const fund = async (church: Church, kind: 'TITHES' | 'OFFERINGS') =>
-  (await listFunds(db, church.treasurerId)).find((candidate) => candidate.kind === kind)!.id;
+const general = async (church: Church) =>
+  (await listFunds(db, church.treasurerId)).find((candidate) => candidate.kind === 'GENERAL')!.id;
 
 const offering = async (church: Church, date: string, amount: string, concept: string) =>
-  recordIncome(db, church.treasurerId, { date, concept, amount, fundId: await fund(church, 'OFFERINGS'), accountId: church.cashId });
+  recordIncome(db, church.treasurerId, { date, concept, amount, fundId: await general(church), incomeClass: 'OFFERING', accountId: church.cashId });
 
 const close = (church: Church, reconciliationId: string) =>
   closeReconciliation(db, church.treasurerId, { reconciliationId, attendeeIds: [church.treasurerId, church.pastorId] });
@@ -57,7 +57,8 @@ beforeEach(async () => {
     date: '2026-11-29',
     concept: '',
     amount: '200.000',
-    fundId: await fund(a, 'TITHES'),
+    fundId: await general(a),
+    incomeClass: 'TITHE',
     accountId: a.nequiId,
     memberId: member.id,
   });
@@ -94,8 +95,7 @@ describe('getMinutes', () => {
     expect(minutes!.totals.total).toEqual({ income: 23_000_000n, expense: 0n, balance: 33_000_000n });
     expect(minutes!.totals.byFund.map((line) => [line.name, line.balance])).toEqual([
       ['Diezmo de diezmos', 1_500_000n],
-      ['Diezmos', 18_500_000n],
-      ['Ofrendas', 13_000_000n],
+      ['General', 31_500_000n],
     ]);
     expect(await getMinutes(db, a.pastorId, second)).toEqual(minutes);
   });
@@ -108,7 +108,7 @@ describe('getMinutes', () => {
       ['2026-11-29', 'Diezmo', false],
       ['2026-12-06', 'Traslado al Diezmo de diezmos', false],
     ]);
-    expect(movements[1]).toMatchObject({ memberName: 'Familia Inventada', fundName: 'Diezmos' });
+    expect(movements[1]).toMatchObject({ memberName: 'Familia Inventada', fundName: 'General' });
   });
 
   it('keeps the first one as it was, whatever came after', async () => {
@@ -174,14 +174,14 @@ describe('the minutes by blocks, with the summary of the fortnight on top (spec 
 
   it('gives each entry of a meeting with a distribution its block, and the figures of the totals do not change', async () => {
     const ministryId = (await listMinistries(db, a.treasurerId))[0].id;
-    const tithes = await fund(a, 'TITHES');
-    const offerings = await fund(a, 'OFFERINGS');
+    const tithes = await general(a);
+    const offerings = tithes;
     const zea = await createMember(db, a.treasurerId, { name: 'Zea Inventada', type: 'FAMILY' });
     const alvarez = await createMember(db, a.treasurerId, { name: 'Álvarez Inventado', type: 'FAMILY' });
     const tithe = (memberId: string, amount: string, accountId: string) =>
-      recordIncome(db, a.treasurerId, { date: '2026-12-12', concept: '', amount, fundId: tithes, accountId, memberId });
+      recordIncome(db, a.treasurerId, { date: '2026-12-12', concept: '', amount, fundId: tithes, incomeClass: 'TITHE', accountId, memberId });
     await tithe(zea.id, '60.000', a.nequiId);
-    await recordIncome(db, a.treasurerId, { date: '2026-12-12', concept: '', amount: '50.000', fundId: tithes, accountId: a.cashId, anonymous: true });
+    await recordIncome(db, a.treasurerId, { date: '2026-12-12', concept: '', amount: '50.000', fundId: tithes, incomeClass: 'TITHE', accountId: a.cashId, anonymous: true });
     await tithe(alvarez.id, '40.000', a.cashId);
     await recordExpense(db, a.treasurerId, {
       date: '2026-12-13',

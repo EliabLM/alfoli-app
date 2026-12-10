@@ -30,7 +30,7 @@ beforeEach(async () => {
   await resetDatabase();
   a = await makeChurch(db, 'Iglesia A');
   b = await makeChurch(db, 'Iglesia B');
-  offeringsId = (await listFunds(db, a.treasurerId)).find((fund) => fund.kind === 'OFFERINGS')!.id;
+  offeringsId = (await listFunds(db, a.treasurerId)).find((fund) => fund.kind === 'GENERAL')!.id;
 });
 
 afterAll(async () => {
@@ -39,7 +39,7 @@ afterAll(async () => {
 
 const create = (name: string) => createMoneyAccount(db, a.treasurerId, { name });
 const income = (accountId: string, amount: string) =>
-  recordIncome(db, a.treasurerId, { date: '2026-12-04', concept: 'Ofrenda', amount, fundId: offeringsId, accountId });
+  recordIncome(db, a.treasurerId, { date: '2026-12-04', concept: 'Ofrenda', amount, fundId: offeringsId, incomeClass: 'OFFERING', accountId });
 const catalog = async (userId = a.treasurerId) =>
   (await getAccountCatalog(db, userId)).accounts.map((account) => [account.name, account.active, account.balance]);
 
