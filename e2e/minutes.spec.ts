@@ -40,6 +40,16 @@ async function recordOffering(page: Page, concept: string, amount: string, date?
   await expect(entryLine(page, concept)).toBeVisible();
 }
 
+async function recordExpense(page: Page, concept: string, amount: string) {
+  const form = await openRecord(page, 'Gasto');
+  await form.getByLabel('Monto').pressSequentially(amount);
+  await pickFund(form, 'Ofrendas');
+  await form.getByLabel('Ministerio').selectOption({ label: 'Administración' });
+  await form.getByLabel('Concepto').fill(concept);
+  await save(form, 'Gasto');
+  await expect(entryLine(page, concept)).toBeVisible();
+}
+
 async function expectMinutes(page: Page, treasurer: string) {
   const fortnight = fortnightName(fortnightOf(localDate(new Date())));
   await expect(page.getByRole('heading', { level: 1, name: new RegExp(`Acta · ${fortnight}`, 'i') })).toBeVisible();
@@ -243,22 +253,23 @@ async function expectBlackAndWhite(page: Page) {
 // The whole spec 175 from end to end.
 test('acta completa: close with a distribution, read the minutes, print them and go to the one before', async ({ page }, testInfo) => {
   const church = registerChurch('Acta completa', 'Rosa Completa', `${testInfo.project.name} ${testInfo.retry} ${Date.now()}`);
+  await signInAndAccept(page, church);
+  await addMember(page, 'Familia Ríos Prueba');
+
+  // The meeting before took an offering and an expense of the same amount, so it left nothing.
+  await page.goto('/libro');
+  await recordOffering(page, 'Ofrenda anterior', '10000');
+  await recordExpense(page, 'Recibo repetido', '10000');
   const before = daysAgo(20);
   await withService(church.email, async (db, userId) => {
     const { id } = await openReconciliation(db, userId, before);
     await closeReconciliation(db, userId, { reconciliationId: id, attendeeIds: [userId] });
+    // The expense is reversed afterwards: this fortnight takes the reversal.
+    const receipt = (await getMinutes(db, userId, id))!.movements.find((row) => row.concept === 'Recibo repetido')!;
+    await reverseEntry(db, userId, receipt.id, { reason: 'Se registró dos veces' });
   });
-  await signInAndAccept(page, church);
-  await addMember(page, 'Familia Ríos Prueba');
-
-  await page.goto('/libro');
-  const expense = await openRecord(page, 'Gasto');
-  await expense.getByLabel('Monto').pressSequentially('30000');
-  await pickFund(expense, 'Ofrendas');
-  await expense.getByLabel('Ministerio').selectOption({ label: 'Administración' });
-  await expense.getByLabel('Concepto').fill('Compra de bombillos');
-  await save(expense, 'Gasto');
-  await expect(entryLine(page, 'Compra de bombillos')).toBeVisible();
+  await page.reload();
+  await recordExpense(page, 'Compra de bombillos', '30000');
 
   await goTo(page, 'Conciliar');
   await page.getByRole('button', { name: 'Abrir conciliación' }).click();
@@ -268,7 +279,7 @@ test('acta completa: close with a distribution, read the minutes, print them and
   await expect(page.getByRole('region', { name: 'Diezmo de diezmos' }).getByLabel('Monto a trasladar')).toHaveValue('20.000');
   await showPart(page, 'Plata real');
   const cash = page.getByRole('region', { name: 'Plata real' }).getByRole('group', { name: 'Efectivo' });
-  await cash.getByLabel('Efectivo que tienen los pastores').pressSequentially('220000');
+  await cash.getByLabel('Efectivo que tienen los pastores').pressSequentially('230000');
   await cash.getByRole('button', { name: 'Guardar' }).click();
   await expect(cash.getByTestId('difference')).toHaveText('Cuadra');
   const open = page.getByRole('region', { name: /conciliación abierta/i });
@@ -296,6 +307,7 @@ test('acta completa: close with a distribution, read the minutes, print them and
   await expect(block('Ofrendas').getByTestId('block-head')).toContainText('$50.000');
   await expect(block('Reparto')).toContainText('Total repartido $20.000 · Queda $230.000');
   await expect(block('Otros gastos').getByRole('listitem')).toContainText(['Compra de bombillos']);
+  await expect(block('Anulaciones')).toContainText(/Recibo repetido.*Se registró dos veces/);
   await expect(block('Control').getByRole('group', { name: 'Efectivo', exact: true })).toContainText('Cuadra');
 
   // The button opens the printing of the browser.
@@ -322,7 +334,7 @@ test('acta completa: close with a distribution, read the minutes, print them and
   await expect(page.getByRole('link')).toHaveCount(0);
   await expect(page.getByRole('main')).toHaveCount(0);
   await expect(sheet.locator('header')).toContainText(church.name);
-  for (const name of ['Resumen de la quincena', 'Presentes', 'Diezmos', 'Ofrendas', 'Reparto', 'Otros gastos', 'Control']) {
+  for (const name of ['Resumen de la quincena', 'Presentes', 'Diezmos', 'Ofrendas', 'Reparto', 'Otros gastos', 'Anulaciones', 'Control']) {
     await expect(sheet.getByRole('region', { name, exact: true })).toBeVisible();
   }
   await expect(sheet.getByRole('region', { name: 'Diezmos', exact: true })).toContainText('Familia Ríos Prueba');
@@ -337,6 +349,19 @@ test('acta completa: close with a distribution, read the minutes, print them and
   await page.getByRole('navigation', { name: 'Otras actas' }).getByRole('link', { name: `Acta anterior: ${older}` }).click();
   await expect(title(older)).toBeVisible();
   await expect(print).toBeVisible();
+  // It keeps the expense that was reversed later, says where and leads there; on paper, without the link.
+  const reversed = `Anulado en la ${newer}`;
+  const link = block('Otros gastos').getByRole('listitem').filter({ hasText: 'Recibo repetido' }).getByRole('link', { name: `${reversed} · Ver acta` });
+  await expect(link).toBeVisible();
+  await page.emulateMedia({ media: 'print' });
+  await expect(sheet.getByRole('region', { name: 'Otros gastos', exact: true }).getByRole('row').filter({ hasText: 'Recibo repetido' })).toContainText(
+    `(${reversed})`,
+  );
+  await expect(page.getByRole('link')).toHaveCount(0);
+  await page.emulateMedia({ media: null });
+
+  await link.click();
+  await expect(title(newer)).toBeVisible();
 });
 
 test('quincena saltada: the treasurer is told which fortnight was left without a reconciliation', async ({ page }, testInfo) => {

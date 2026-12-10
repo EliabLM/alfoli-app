@@ -181,6 +181,37 @@ describe('MinutesPrintSheet', () => {
     expect(part('Reparto').textContent).toContain('Total repartido $14.202.000 · Queda $1.603.000');
   });
 
+  it('says between parentheses what was reversed after the meeting, with no link on paper', () => {
+    const rows_ = [
+      line({ concept: 'Ofrenda repetida', laterReversal: { takenBy: { id: 'dec', fortnight: '2026-12-31', opening: false } } }),
+      line({ concept: 'Ofrenda dudosa', laterReversal: { takenBy: null } }),
+    ];
+    render(<MinutesPrintSheet {...props} minutes={{ ...props.minutes, sheet: { ...sheet, blocks: [block('OFFERINGS', rows_, 2_000)] } }} />);
+
+    expect(rows('Ofrendas').map(([name]) => name)).toEqual([
+      'Ofrenda repetida (Anulado en la quincena del 31 de diciembre)',
+      'Ofrenda dudosa (Anulado · pendiente de conciliar)',
+    ]);
+    expect(within(page()).queryByRole('link')).toBeNull();
+  });
+
+  it('on the opening balances, says which balance of an account was reversed', () => {
+    const balance = (fundName: string, amount: number, reversed: boolean) =>
+      line({ type: 'OPENING_BALANCE', fundName, ...money(amount), laterReversal: reversed ? { takenBy: null } : null });
+    const one = block('OPENING', [balance('Ofrendas', 1_000, true)], 1_000, [{ accountId: 'a-ef', name: 'Efectivo', amount: pesos(1_000) }]);
+    const two = block('OPENING', [balance('Diezmos', 2_000, true), balance('Ofrendas', 1_000, false)], 3_000, [
+      { accountId: 'a-ef', name: 'Efectivo', amount: pesos(3_000) },
+    ]);
+    const opening = (blocks: MinutesSheet<MinutesLine>['blocks']) => (
+      <MinutesPrintSheet {...props} minutes={{ ...props.minutes, opening: true, sheet: { ...sheet, blocks, control: null } }} />
+    );
+    const view = render(opening([one]));
+    expect(rows('Saldos iniciales')[0][0]).toBe('Efectivo (Anulado · pendiente de conciliar)');
+
+    view.rerender(opening([two]));
+    expect(rows('Saldos iniciales')[0][0]).toBe('Efectivo · Saldo de Diezmos: $2.000 (Anulado · pendiente de conciliar)');
+  });
+
   it('reads the control as a table, with the note under its account and the counted cash last', () => {
     render(<MinutesPrintSheet {...props} />);
 
