@@ -58,7 +58,7 @@ const income = (fundId: string, amount: string, accountId = 'a-ef'): Entry => {
   return saved(planned.entry);
 };
 
-const warn = (entries: Entry[], entry: PlannedEntry) => expenseWarnings({ funds, ministries, entries }, entry);
+const warn = (entries: Entry[], entry: PlannedEntry) => expenseWarnings({ funds, entries }, entry);
 
 describe('warning: an expense leaves a restricted fund below zero (story 33)', () => {
   it('warns when the fund does not hold the amount, naming the fund and how far below zero it ends', () => {
