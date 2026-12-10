@@ -185,18 +185,19 @@ describe('titheTotals: what the treasurer sees while recording (spec 113, storie
   const closed = { fortnight: '2026-11-30', opening: false };
   const taken = { reconciliationId: 'r1' };
 
-  it('adds the pending tithes, envelopes apart from transfers, and nothing else', () => {
+  it('adds the pending tithes, envelopes (Efectivo) apart from transfers (the digital accounts), and nothing else', () => {
     const entries = [
       entry({ amount: 120_000_00n }),
       entry({ amount: 50_000_00n }),
-      entry({ amount: 200_000_00n, channel: 'TRANSFER' }),
+      entry({ amount: 150_000_00n, accountId: 'nequi-tesorero' }),
+      entry({ amount: 50_000_00n, accountId: 'nequi-pastor' }),
       // Neither an offering, nor what is already reconciled, nor a transfer between funds.
       entry({ fundId: 'ofrendas', amount: 9_000_00n }),
       entry({ amount: 7_000_00n, ...taken }),
       entry({ type: 'FUND_TRANSFER', toFundId: 'ddd', amount: 4_000_00n }),
     ];
 
-    expect(titheTotals(funds, entries, closed).fortnight).toEqual({
+    expect(titheTotals(funds, entries, closed, accounts).fortnight).toEqual({
       total: 370_000_00n,
       envelopes: 170_000_00n,
       transfers: 200_000_00n,
@@ -210,7 +211,7 @@ describe('titheTotals: what the treasurer sees while recording (spec 113, storie
       entry({ type: 'REVERSAL', reversedType: 'INCOME', amount: 30_000_00n }),
     ];
 
-    const { fortnight } = titheTotals(funds, entries, closed);
+    const { fortnight } = titheTotals(funds, entries, closed, accounts);
 
     expect(fortnight).toEqual({ total: 70_000_00n, envelopes: 100_000_00n, transfers: 0n, reversals: -30_000_00n });
     expect(fortnight.total).toBe(titheTransferSummary(funds, entries, null).tithes);
@@ -229,7 +230,7 @@ describe('titheTotals: what the treasurer sees while recording (spec 113, storie
       entry({ type: 'EXPENSE', amount: 1_000_00n }),
     ];
 
-    expect(titheTotals(funds, entries, closed).previous).toEqual({ balance: 370_000_00n, closed });
+    expect(titheTotals(funds, entries, closed, accounts).previous).toEqual({ balance: 370_000_00n, closed });
   });
 
   it('with no closed reconciliation, the previous balance is the opening balance of the fund', () => {
@@ -240,19 +241,19 @@ describe('titheTotals: what the treasurer sees while recording (spec 113, storie
       entry({ amount: 100_000_00n }),
     ];
 
-    expect(titheTotals(funds, entries, null).previous).toEqual({ balance: 540_000_00n, closed: null });
+    expect(titheTotals(funds, entries, null, accounts).previous).toEqual({ balance: 540_000_00n, closed: null });
   });
 
   it('and zero without opening balances', () => {
-    expect(titheTotals(funds, [entry({})], null).previous).toEqual({ balance: 0n, closed: null });
+    expect(titheTotals(funds, [entry({})], null, accounts).previous).toEqual({ balance: 0n, closed: null });
   });
 });
 
 describe('the anonymous tithe in the totals (spec 113, story 29)', () => {
   it('adds to the tithes of the fortnight and to the 10 % proposed on them', () => {
-    const entries = [entry({ memberId: 'm-1' }), entry({ anonymous: true }), entry({ anonymous: true, channel: 'TRANSFER' })];
+    const entries = [entry({ memberId: 'm-1' }), entry({ anonymous: true }), entry({ anonymous: true, accountId: 'nequi-tesorero' })];
 
-    expect(titheTotals(funds, entries, null).fortnight).toMatchObject({ total: 300_000_00n, envelopes: 200_000_00n, transfers: 100_000_00n });
+    expect(titheTotals(funds, entries, null, accounts).fortnight).toMatchObject({ total: 300_000_00n, envelopes: 200_000_00n, transfers: 100_000_00n });
     expect(titheTransferSummary(funds, entries, null)).toMatchObject({ tithes: 300_000_00n, proposal: 30_000_00n });
   });
 });

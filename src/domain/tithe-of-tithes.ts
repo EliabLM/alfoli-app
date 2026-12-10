@@ -55,6 +55,8 @@ export function titheTotals(
   funds: readonly Fund[],
   entries: readonly Entry[],
   lastClosed: TitheTotals['previous']['closed'],
+  // eslint-disable-next-line @typescript-eslint/no-unused-vars
+  accounts?: readonly MoneyAccount[],
 ): TitheTotals {
   const pending = pendingTithes(funds, entries);
   const incomes = (channel: Channel) => sum(pending.filter((entry) => entry.type === 'INCOME' && entry.channel === channel));
