@@ -21,6 +21,12 @@ const building = fund('f-pt', 'Protemplo', { restricted: true });
 const old = fund('f-old', 'Fondo viejo', { active: false });
 const funds = [tithes, offerings, building, old];
 
+const cash = { id: 'a-ef', name: 'Efectivo', kind: 'CASH' as const, active: true };
+const nequi = { id: 'a-nt', name: 'Nequi del tesorero', kind: 'REGULAR' as const, active: true };
+const pastorNequi = { id: 'a-np', name: 'Nequi del pastor', kind: 'REGULAR' as const, active: true };
+const closedAccount = { id: 'a-old', name: 'Cuenta vieja', kind: 'REGULAR' as const, active: false };
+const accounts = [cash, nequi, pastorNequi, closedAccount];
+
 let sequence = 0;
 const opening = (fundId: string, channel: Entry['channel'], amount: bigint, extra: Partial<Entry> = {}): Entry => ({
   id: `e-${++sequence}`,
@@ -44,9 +50,12 @@ const opening = (fundId: string, channel: Entry['channel'], amount: bigint, extr
 });
 
 const meeting = { id: 'r-1', status: 'OPEN' as const, meetingDate: '2027-01-03', fortnight: '2026-12-31', opening: true };
-const line = (fundId: string, channel: string, amount: string) => ({ fundId, channel, amount });
+const line = (fundId: string, accountId: string, amount: string) => ({ fundId, accountId, amount });
 const plan = (balances: ReturnType<typeof line>[], entries: Entry[] = [], date = '2026-12-27', on = meeting) =>
-  planOpeningBalances(funds, on, entries, { date, balances });
+  planOpeningBalances(funds, on, entries, { date, balances }, accounts);
+/** An opening balance in an account: Efectivo is cash; any other, a transfer. */
+const openingIn = (fundId: string, accountId: string, amount: bigint, extra: Partial<Entry> = {}): Entry =>
+  opening(fundId, accountId === cash.id ? 'CASH' : 'TRANSFER', amount, { accountId, ...extra });
 
 describe('planOpenOpening', () => {
   it('opens the first reconciliation of the church, named like any other', () => {
@@ -67,12 +76,13 @@ describe('planOpenOpening', () => {
 });
 
 describe('planOpeningBalances', () => {
-  it('makes one entry per fund and channel with money, and none for what is empty or zero', () => {
+  it('makes one entry per fund and account with money, and none for what is empty or zero', () => {
     const result = plan([
-      line(tithes.id, 'CASH', '1.200.000'),
-      line(tithes.id, 'TRANSFER', ''),
-      line(offerings.id, 'CASH', '0'),
-      line(building.id, 'TRANSFER', '350.000'),
+      line(tithes.id, cash.id, '1.200.000'),
+      line(tithes.id, nequi.id, ''),
+      line(offerings.id, cash.id, '0'),
+      line(building.id, nequi.id, '350.000'),
+      line(building.id, pastorNequi.id, '80.000'),
     ]);
 
     expect(result).toMatchObject({ ok: true, update: [], remove: [] });
@@ -83,36 +93,38 @@ describe('planOpeningBalances', () => {
         concept: 'Saldo inicial',
         amount: 120_000_000n,
         fundId: tithes.id,
+        accountId: cash.id,
         channel: 'CASH',
         memberId: null,
         ministryId: null,
       }),
-      expect.objectContaining({ amount: 35_000_000n, fundId: building.id, channel: 'TRANSFER' }),
+      expect.objectContaining({ amount: 35_000_000n, fundId: building.id, accountId: nequi.id, channel: 'TRANSFER' }),
+      expect.objectContaining({ amount: 8_000_000n, fundId: building.id, accountId: pastorNequi.id, channel: 'TRANSFER' }),
     ]);
   });
 
   it('on saving again corrects what changed, removes what was emptied and leaves the rest', () => {
-    const cash = opening(tithes.id, 'CASH', 100_000n);
-    const transfer = opening(tithes.id, 'TRANSFER', 200_000n);
-    const same = opening(offerings.id, 'CASH', 300_000n);
-    const untouched = opening(old.id, 'CASH', 400_000n);
+    const inCash = openingIn(tithes.id, cash.id, 100_000n);
+    const inNequi = openingIn(tithes.id, nequi.id, 200_000n);
+    const inPastorNequi = openingIn(tithes.id, pastorNequi.id, 500_000n);
+    const untouched = openingIn(old.id, cash.id, 400_000n);
 
     const result = plan(
-      [line(tithes.id, 'CASH', '1.500'), line(tithes.id, 'TRANSFER', ''), line(offerings.id, 'CASH', '3.000')],
-      [cash, transfer, same, untouched],
+      [line(tithes.id, cash.id, '1.500'), line(tithes.id, nequi.id, ''), line(tithes.id, pastorNequi.id, '5.000')],
+      [inCash, inNequi, inPastorNequi, untouched],
     );
 
     expect(result.ok && result.create).toEqual([]);
-    expect(result.ok && result.update).toEqual([{ current: cash, next: expect.objectContaining({ amount: 150_000n }) }]);
-    expect(result.ok && result.remove).toEqual([transfer]);
+    expect(result.ok && result.update).toEqual([{ current: inCash, next: expect.objectContaining({ amount: 150_000n }) }]);
+    expect(result.ok && result.remove).toEqual([inNequi]);
   });
 
   it('moves every balance to the new date of the saldos', () => {
-    const cash = opening(tithes.id, 'CASH', 100_000n);
+    const inCash = openingIn(tithes.id, cash.id, 100_000n);
 
-    const result = plan([line(tithes.id, 'CASH', '1.000')], [cash], '2027-01-03');
+    const result = plan([line(tithes.id, cash.id, '1.000')], [inCash], '2027-01-03');
 
-    expect(result.ok && result.update).toEqual([{ current: cash, next: expect.objectContaining({ date: '2027-01-03' }) }]);
+    expect(result.ok && result.update).toEqual([{ current: inCash, next: expect.objectContaining({ date: '2027-01-03' }) }]);
   });
 
   it('refuses a date after the meeting or that is not a date', () => {
@@ -121,17 +133,27 @@ describe('planOpeningBalances', () => {
   });
 
   it('refuses an amount that is not whole pesos, an unknown or inactive fund and a repeated line', () => {
-    expect(plan([line(tithes.id, 'CASH', '10,5')])).toEqual({
+    expect(plan([line(tithes.id, pastorNequi.id, '10,5')])).toEqual({
       ok: false,
-      errors: ['Diezmos, efectivo: El monto debe ser en pesos enteros, como 150.000.'],
+      errors: ['Diezmos, Nequi del pastor: El monto debe ser en pesos enteros, como 150.000.'],
     });
-    expect(plan([line('f-of-another-church', 'CASH', '10')])).toEqual({ ok: false, errors: ['El fondo no existe.'] });
-    expect(plan([line(old.id, 'CASH', '10')])).toEqual({
+    expect(plan([line('f-of-another-church', cash.id, '10')])).toEqual({ ok: false, errors: ['El fondo no existe.'] });
+    expect(plan([line(old.id, cash.id, '10')])).toEqual({
       ok: false,
       errors: ['El fondo «Fondo viejo» está inactivo: actívelo o elija otro.'],
     });
-    expect(plan([line(tithes.id, 'CHEQUE', '10')])).toMatchObject({ ok: false });
-    expect(plan([line(tithes.id, 'CASH', '10'), line(tithes.id, 'CASH', '20')])).toMatchObject({ ok: false });
+    expect(plan([line(tithes.id, cash.id, '10'), line(tithes.id, cash.id, '20')])).toMatchObject({ ok: false });
+  });
+
+  it('refuses an account that is not of the church, and new money in a deactivated one', () => {
+    expect(plan([line(tithes.id, 'a-of-another-church', '10')])).toEqual({ ok: false, errors: ['La cuenta no existe.'] });
+    expect(plan([line(tithes.id, closedAccount.id, '10')])).toEqual({
+      ok: false,
+      errors: ['La cuenta «Cuenta vieja» está desactivada: reactívela o elija otra.'],
+    });
+    // One loaded before it was deactivated can still be corrected.
+    const loadedBefore = openingIn(tithes.id, closedAccount.id, 1_000n);
+    expect(plan([line(tithes.id, closedAccount.id, '20')], [loadedBefore])).toMatchObject({ ok: true });
   });
 
   it('is only for the opening reconciliation while it is open', () => {
@@ -139,32 +161,41 @@ describe('planOpeningBalances', () => {
       ok: false,
       errors: ['Los saldos iniciales solo se cargan en la primera conciliación.'],
     });
-    expect(planOpeningBalances(funds, { ...meeting, status: 'CLOSED' }, [], { date: '2026-12-27', balances: [] })).toEqual({
+    const nothing = { date: '2026-12-27', balances: [] };
+    expect(planOpeningBalances(funds, { ...meeting, status: 'CLOSED' }, [], nothing, accounts)).toEqual({
       ok: false,
       errors: ['La conciliación ya está cerrada: no se reabre.'],
     });
-    expect(planOpeningBalances(funds, null, [], { date: '2026-12-27', balances: [] })).toMatchObject({ ok: false });
+    expect(planOpeningBalances(funds, null, [], nothing, accounts)).toMatchObject({ ok: false });
   });
 });
 
 describe('openingBalanceSheet', () => {
-  it('adds up the balances by fund and channel, with a line for every active fund', () => {
-    const entries = [opening(tithes.id, 'CASH', 100n), opening(tithes.id, 'TRANSFER', 200n), opening(old.id, 'CASH', 400n)];
+  it('adds up the balances by fund and account, with a line for every active fund and a column for every active account', () => {
+    const entries = [openingIn(tithes.id, cash.id, 100n), openingIn(tithes.id, pastorNequi.id, 200n), openingIn(old.id, cash.id, 400n)];
+    const none = { 'a-ef': 0n, 'a-nt': 0n, 'a-np': 0n };
 
-    expect(openingBalanceSheet(funds, entries)).toEqual({
+    expect(openingBalanceSheet(funds, entries, accounts)).toEqual({
       date: '2026-12-27',
+      accounts: [cash, nequi, pastorNequi],
       lines: [
-        { fundId: tithes.id, name: 'Diezmos', CASH: 100n, TRANSFER: 200n, total: 300n },
-        { fundId: old.id, name: 'Fondo viejo', CASH: 400n, TRANSFER: 0n, total: 400n },
-        { fundId: offerings.id, name: 'Ofrendas', CASH: 0n, TRANSFER: 0n, total: 0n },
-        { fundId: building.id, name: 'Protemplo', CASH: 0n, TRANSFER: 0n, total: 0n },
+        { fundId: tithes.id, name: 'Diezmos', balances: { ...none, 'a-ef': 100n, 'a-np': 200n }, total: 300n },
+        { fundId: old.id, name: 'Fondo viejo', balances: { ...none, 'a-ef': 400n }, total: 400n },
+        { fundId: offerings.id, name: 'Ofrendas', balances: none, total: 0n },
+        { fundId: building.id, name: 'Protemplo', balances: none, total: 0n },
       ],
-      totals: { CASH: 500n, TRANSFER: 200n, total: 700n },
+      totals: { byAccount: { 'a-ef': 500n, 'a-nt': 0n, 'a-np': 200n }, total: 700n },
     });
   });
 
+  it('keeps the column of a deactivated account that has a balance loaded', () => {
+    const sheet = openingBalanceSheet(funds, [openingIn(tithes.id, closedAccount.id, 10n)], accounts);
+
+    expect(sheet).toMatchObject({ accounts: [cash, nequi, pastorNequi, closedAccount], totals: { total: 10n } });
+  });
+
   it('has no date while nothing is loaded', () => {
-    expect(openingBalanceSheet(funds, []).date).toBeNull();
+    expect(openingBalanceSheet(funds, [], accounts).date).toBeNull();
   });
 });
 

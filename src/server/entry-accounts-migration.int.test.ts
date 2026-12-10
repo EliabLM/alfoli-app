@@ -36,6 +36,7 @@ const migration = (name: string) => readFile(`prisma/migrations/${name}/migratio
 const migrate = async () => {
   await ownerPool.query(await migration('20261210100000_entry_accounts'));
   await ownerPool.query(await migration('20261211000000_account_follows_channel'));
+  await ownerPool.query(await migration('20261212000000_opening_balance_per_account'));
 };
 
 /**
@@ -108,8 +109,8 @@ async function churchWithHistory(church: Church): Promise<void> {
     reconciliationId: opening.id,
     date: '2026-10-31',
     balances: [
-      { fundId: fund('TITHES'), channel: 'CASH', amount: '500.000' },
-      { fundId: fund('OFFERINGS'), channel: 'TRANSFER', amount: '200.000' },
+      { fundId: fund('TITHES'), accountId: cashId, amount: '500.000' },
+      { fundId: fund('OFFERINGS'), accountId: nequiId, amount: '200.000' },
     ],
   });
   await noteRealMoney(db, userId, { reconciliationId: opening.id, channel: 'CASH', amount: '500.000', note: '' });

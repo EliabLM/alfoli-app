@@ -53,7 +53,7 @@ async function loadOpening(amount: string) {
   await saveOpeningBalances(db, a.treasurerId, {
     reconciliationId: opening.id,
     date: '2026-11-29',
-    balances: [{ fundId: await tithesFund(), channel: 'CASH', amount }],
+    balances: [{ fundId: await tithesFund(), accountId: a.cashId, amount }],
   });
   return opening;
 }

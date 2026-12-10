@@ -6,6 +6,7 @@
  * and closing it leaves them reconciled, like any other.
  */
 
+import type { MoneyAccount } from './accounts';
 import type { Fund, Rejection } from './funds';
 import { CHANNELS, isCalendarDate, type Channel, type Entry, type NewEntry } from './ledger';
 import { parsePesos, type Cents } from './money';
@@ -28,7 +29,7 @@ export function planOpenOpening(
 }
 
 /** What the treasurer typed for one fund in one channel; empty or zero means it holds nothing. */
-export type OpeningBalanceInput = { fundId: string; channel: string; amount: string };
+export type OpeningBalanceInput = { fundId: string; channel?: string; accountId?: string; amount: string };
 
 export type OpeningBalancesPlan = {
   ok: true;
@@ -40,7 +41,7 @@ export type OpeningBalancesPlan = {
 /** The pending opening balances of the book. */
 const loaded = (entries: readonly Entry[]) => entries.filter((entry) => entry.type === 'OPENING_BALANCE' && !entry.reconciliationId);
 
-const keyOf = ({ fundId, channel }: { fundId: string; channel: string }) => `${fundId}:${channel}`;
+const keyOf = ({ fundId, channel }: { fundId: string; channel?: string }) => `${fundId}:${channel}`;
 
 const newBalance = (date: string, fundId: string, channel: Channel, amount: Cents): NewEntry => ({
   type: 'OPENING_BALANCE',
@@ -67,6 +68,8 @@ export function planOpeningBalances(
   meeting: (Pick<Reconciliation, 'status' | 'meetingDate'> & { opening?: boolean }) | null,
   entries: readonly Entry[],
   input: { date: string; balances: readonly OpeningBalanceInput[] },
+  // Not read yet.
+  _accounts?: readonly MoneyAccount[],
 ): OpeningBalancesPlan | Rejection {
   const rejection = openRejection(meeting);
   if (rejection || !meeting) return rejection!;
@@ -122,7 +125,7 @@ export type OpeningSheet = {
 };
 
 /** The pending opening balances by fund and channel, as the form and the pastors read them. */
-export function openingBalanceSheet(funds: readonly Fund[], entries: readonly Entry[]): OpeningSheet {
+export function openingBalanceSheet(funds: readonly Fund[], entries: readonly Entry[], _accounts?: readonly MoneyAccount[]): OpeningSheet {
   const balances = loaded(entries);
   const amount = (fundId: string, channel: Channel) =>
     balances.filter((entry) => entry.fundId === fundId && entry.channel === channel).reduce((sum, entry) => sum + entry.amount, 0n);

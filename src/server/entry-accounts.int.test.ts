@@ -72,8 +72,8 @@ describe('a new entry', () => {
       reconciliationId: opening.id,
       date: '2026-10-31',
       balances: [
-        { fundId: fund('TITHES'), channel: 'CASH', amount: '500.000' },
-        { fundId: fund('OFFERINGS'), channel: 'TRANSFER', amount: '200.000' },
+        { fundId: fund('TITHES'), accountId: a.cashId, amount: '500.000' },
+        { fundId: fund('OFFERINGS'), accountId: a.nequiId, amount: '200.000' },
       ],
     });
     await noteRealMoney(db, a.treasurerId, { reconciliationId: opening.id, channel: 'CASH', amount: '500.000', note: '' });

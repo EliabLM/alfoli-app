@@ -121,7 +121,7 @@ test('saldos iniciales sin conexión: el total dice que no cargó y lo escrito s
   await signInAndAccept(page, church);
   await page.goto('/conciliacion');
   await page.getByRole('button', { name: 'Cargar saldos iniciales' }).click();
-  const balances = page.getByRole('region', { name: 'Saldos por fondo' });
+  const balances = page.getByRole('region', { name: 'Saldos iniciales' });
   const cash = balances.getByRole('group', { name: 'Diezmos', exact: true }).getByLabel('Efectivo');
   await cash.pressSequentially('500000');
 

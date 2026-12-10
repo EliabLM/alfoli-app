@@ -3,7 +3,7 @@ import { expectNoSidewaysScroll } from './layout';
 import { goTo } from './navigation';
 import { registerChurch, signInAndAccept } from './own-church';
 
-test('saldos iniciales: se cargan por fondo y medio, se anota la diferencia y quedan cerrados', async ({ page }, testInfo) => {
+test('saldos iniciales: se cargan por fondo y cuenta, se anota la diferencia y quedan cerrados', async ({ page }, testInfo) => {
   const church = registerChurch('Arranque', 'Marta Arranque', `${testInfo.project.name} ${testInfo.retry} ${Date.now()}`);
   await signInAndAccept(page, church);
   await page.goto('/conciliacion');
@@ -11,15 +11,17 @@ test('saldos iniciales: se cargan por fondo y medio, se anota la diferencia y qu
 
   const open = page.getByRole('region', { name: /conciliación abierta/i });
   await expect(open.getByRole('heading', { name: 'Saldos iniciales', level: 2 })).toBeVisible();
-  const balances = open.getByRole('region', { name: 'Saldos por fondo' });
+  const balances = open.getByRole('region', { name: 'Saldos iniciales' });
+  await expect(balances).toContainText('Solo en la primera conciliación. Lo que quedó en cada fondo, en cada cuenta, al terminar la última reunión en papel.');
   const tithes = balances.getByRole('group', { name: 'Diezmos', exact: true });
   const offerings = balances.getByRole('group', { name: 'Ofrendas' });
   await tithes.getByLabel('Efectivo').pressSequentially('500000');
-  await offerings.getByLabel('Transferencia').pressSequentially('200000');
+  await offerings.getByLabel('Nequi del tesorero').pressSequentially('200000');
   await expect(balances.getByText('Hay cambios sin guardar')).toBeVisible();
   await balances.getByRole('button', { name: 'Guardar saldos iniciales' }).click();
   await expect(balances.getByRole('status')).toHaveText('Guardado');
   await expect(balances.getByTestId('opening-total')).toHaveText('$700.000');
+  await expect(offerings.getByTestId('fund-total')).toHaveText('$200.000');
 
   // Without the real money there is nothing to compare with: it is not closed yet.
   const dialog = page.getByRole('alertdialog', { name: 'Cerrar conciliación' });
