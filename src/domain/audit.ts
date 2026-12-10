@@ -42,6 +42,7 @@ const FUND = noun('un fondo');
 const MINISTRY = noun('un ministerio');
 const LINE_ITEM = noun('un rubro');
 const MEMBER = noun('un miembro');
+const ACCOUNT = noun('una cuenta', 'a');
 
 /** verb → [past tense, participle stem]; the participle takes the gender of the noun. */
 const VERBS = {
@@ -108,6 +109,12 @@ export function describeAction(entry: { action: string; before?: AuditSnapshot; 
       return label('quitó la restricción de un fondo', 'Fondo sin restricción', 'edit', 'edit');
     }
     if (verb && verb in VERBS) return build(catalog, verb as keyof typeof VERBS, { icon: verb === 'created' ? 'check' : undefined });
+  }
+
+  if (entity === 'moneyAccount') {
+    // A deactivated account is «reactivated», as its button says.
+    if (verb === 'activated') return build(ACCOUNT, 'activated', { sentence: 'reactivó una cuenta', participle: 'reactivada' });
+    if (verb && verb in VERBS) return build(ACCOUNT, verb as keyof typeof VERBS, { icon: verb === 'created' ? 'check' : undefined });
   }
 
   switch (entry.action) {
@@ -230,6 +237,9 @@ const FIELDS: Record<string, Field> = {
   accounts: { label: 'Cuentas', text: (value) => (Array.isArray(value) ? value.join(', ') : String(value)) },
 };
 
+/** An account is feminine. */
+const ACCOUNT_STATE: Field = { label: 'Estado', text: (value) => (value ? 'Activa' : 'Desactivada') };
+
 /** Fields that only repeat what the row already says, or that must not be shown. */
 const HIDDEN = new Set(['invitationId', 'treasurer', 'reversalId', 'reversesId']);
 
@@ -273,7 +283,11 @@ export function describeChanges(
     const ministryKind = entity === 'Ministry' && key === 'kind';
     // That a ministry is a regular one says nothing.
     if (ministryKind && [was, is].every((value) => isEmpty(value) || value === 'REGULAR')) continue;
-    const field = ministryKind ? mapped('Tipo', MINISTRY_KIND) : (FIELDS[key] ?? plain(key));
+    const field = ministryKind
+      ? mapped('Tipo', MINISTRY_KIND)
+      : entity === 'MoneyAccount' && key === 'active'
+        ? ACCOUNT_STATE
+        : (FIELDS[key] ?? plain(key));
     changes.push({
       field: field.label,
       before: isEmpty(was) ? null : field.text(was, names),
