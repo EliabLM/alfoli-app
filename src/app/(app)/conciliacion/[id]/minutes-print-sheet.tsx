@@ -1,13 +1,13 @@
-import { useId } from 'react';
+import { Fragment, useId } from 'react';
 import { countedCashMessage } from '@/domain/count';
-import type { MinutesBlock, MinutesControl, MinutesSheet } from '@/domain/minutes';
+import type { LaterReversal, MinutesBlock, MinutesControl, MinutesSheet } from '@/domain/minutes';
 import { formatPesos } from '@/domain/money';
 import { differenceLabel } from '@/domain/reconciliation';
 import { dayLabel } from '@/domain/time';
 import { cn } from '@/lib/utils';
 import type { Minutes, MinutesLine } from '@/server/treasury';
 import { ROLE_LABEL } from '../../navigation';
-import { BLOCK_TITLE, blockCount, blockFoot, rowWords } from './minutes-sheet';
+import { BLOCK_TITLE, blockCount, blockFoot, reversedWords, rowWords } from './minutes-sheet';
 
 // The sheet the browser prints, as the Design (spec 175, ticket 180): letter, in
 // black and white, the whole minutes in tables, places to sign by hand and the
@@ -72,17 +72,42 @@ function Summary({ summary }: { summary: MinutesSheet['summary'] }) {
   );
 }
 
+/** A mark of a row: on paper it goes between parentheses, in italics. */
+function Mark({ children }: { children: string }) {
+  return (
+    <>
+      {' '}
+      <i>({children})</i>
+    </>
+  );
+}
+
+const Reversed = ({ reversal }: { reversal: LaterReversal }) => <Mark>{reversedWords(reversal)}</Mark>;
+
 function OpeningRows({ block }: { block: MinutesBlock<MinutesLine> }) {
-  return block.byAccount.map(({ accountId, name, amount, check }) => (
-    <tr key={accountId} className="break-inside-avoid">
-      <td className={cn(CELL, 'break-words')}>
-        <b>{name}</b>
-        {check && check.real !== null && ` · Plata real ${formatPesos(check.real)} · ${differenceLabel(check.difference)}`}
-        {check?.note && ` · Nota: ${check.note}`}
-      </td>
-      <td className={AMOUNT}>{formatPesos(amount)}</td>
-    </tr>
-  ));
+  return block.byAccount.map(({ accountId, name, amount, check }) => {
+    // The entries that add up to the account: a reversed one is named if the account has more than one.
+    const balances = block.rows.filter((row) => row.accountId === accountId);
+    return (
+      <tr key={accountId} className="break-inside-avoid">
+        <td className={cn(CELL, 'break-words')}>
+          <b>{name}</b>
+          {check && check.real !== null && ` · Plata real ${formatPesos(check.real)} · ${differenceLabel(check.difference)}`}
+          {check?.note && ` · Nota: ${check.note}`}
+          {balances.map(
+            (balance) =>
+              balance.laterReversal && (
+                <Fragment key={balance.id}>
+                  {balances.length > 1 && ` · Saldo de ${balance.fundName}: ${formatPesos(balance.net)}`}
+                  <Reversed reversal={balance.laterReversal} />
+                </Fragment>
+              ),
+          )}
+        </td>
+        <td className={AMOUNT}>{formatPesos(amount)}</td>
+      </tr>
+    );
+  });
 }
 
 function EntryRows({ block }: { block: MinutesBlock<MinutesLine> }) {
@@ -93,12 +118,8 @@ function EntryRows({ block }: { block: MinutesBlock<MinutesLine> }) {
         <td className={cn(CELL, 'break-words')}>
           <b className={cn(block.kind === 'TITHES' && !row.memberName && 'font-medium italic')}>{title}</b>
           {detail && ` · ${detail}`}
-          {row.earlier && (
-            <>
-              {' '}
-              <i>(Fecha anterior · {dayLabel(row.date)})</i>
-            </>
-          )}
+          {row.earlier && <Mark>{`Fecha anterior · ${dayLabel(row.date)}`}</Mark>}
+          {row.laterReversal && <Reversed reversal={row.laterReversal} />}
         </td>
         <td className={cn(CELL, 'w-[150px] pl-3 break-words')}>{account}</td>
         <td className={cn(AMOUNT, 'w-[100px]')}>{formatPesos(amount)}</td>

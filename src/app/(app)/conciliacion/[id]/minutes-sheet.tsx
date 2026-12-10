@@ -128,17 +128,23 @@ export function rowWords(kind: MinutesBlockKind, row: MinutesLine): { title: str
   }
 }
 
+/** «Anulado en la quincena del …», or that no meeting has taken the reversal yet. */
+export function reversedWords({ takenBy }: LaterReversal): string {
+  return takenBy ? `Anulado en la ${reconciliationName(takenBy)}` : 'Anulado · pendiente de conciliar';
+}
+
 /** The mark of an entry reversed after this meeting; once a meeting took the reversal, it leads to its minutes. */
-function ReversedMark({ reversal: { takenBy } }: { reversal: LaterReversal }) {
+function ReversedMark({ reversal }: { reversal: LaterReversal }) {
+  const { takenBy } = reversal;
   const badge = (
     <Badge variant="pending" className="gap-1 whitespace-normal">
       <Ban aria-hidden="true" className="size-3 flex-none" />
       {takenBy ? (
         <span>
-          Anulado en la {reconciliationName(takenBy)} <span className="underline">· Ver acta</span>
+          {reversedWords(reversal)} <span className="underline">· Ver acta</span>
         </span>
       ) : (
-        'Anulado · pendiente de conciliar'
+        reversedWords(reversal)
       )}
     </Badge>
   );
