@@ -162,6 +162,16 @@ describe('the minutes by blocks, with the summary of the fortnight on top (spec 
     expect(summary.fortnight).toBe(minutes.totals.total.income);
   });
 
+  it('ends with the control: each account as it was at the closing (ticket #177)', async () => {
+    const minutes = (await getMinutes(db, a.pastorId, second))!;
+
+    expect(minutes.sheet.control).toEqual({ accounts: minutes.differences, countedCash: minutes.countedCash });
+    // The same figures as before: the book of each account is the balance of the totals.
+    expect(minutes.sheet.control!.accounts.map((line) => [line.accountId, line.expected])).toEqual(
+      minutes.totals.byAccount.map((line) => [line.id, line.balance]),
+    );
+  });
+
   it('gives each entry of a meeting with a distribution its block, and the figures of the totals do not change', async () => {
     const ministryId = (await listMinistries(db, a.treasurerId))[0].id;
     const tithes = await fund(a, 'TITHES');

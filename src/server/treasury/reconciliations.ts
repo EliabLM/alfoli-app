@@ -269,11 +269,16 @@ export function getMinutes(db: Db, userId: string, reconciliationId: string): Pr
         reverses: took ? { fortnight: took.fortnight, opening: took.opening } : null,
       };
     });
+    const countedCash = row.countedCash ? countedCashCheck(funds, taken, row.id, toCents(row.countedCash), accounts) : null;
     return {
       ...summary,
-      countedCash: row.countedCash ? countedCashCheck(funds, taken, row.id, toCents(row.countedCash), accounts) : null,
+      countedCash,
       // The previous balance is what the closings before this one took.
-      sheet: minutesSheet(funds, accounts, lines, atClosing.filter((entry) => entry.reconciliationId !== row.id)),
+      sheet: minutesSheet(funds, accounts, lines, atClosing.filter((entry) => entry.reconciliationId !== row.id), {
+        opening: summary.opening ?? false,
+        differences: summary.differences,
+        countedCash,
+      }),
       totals: minutesTotals(funds, taken, atClosing, accounts),
       tithe: { ...takenTithes(funds, taken), transferred: summary.titheTransfer },
       movements: lines,

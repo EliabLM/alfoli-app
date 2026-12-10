@@ -200,6 +200,22 @@ describe('opening balances', () => {
     expect(minutes.movements.map((row) => row.earlier)).toEqual([false, false]);
   });
 
+  it('read in the minutes by account, without control nor distribution, with the same total as before (ticket #177)', async () => {
+    const meeting = await closedOpening();
+
+    const { sheet, totals } = (await getMinutes(db, a.pastorId, meeting.id))!;
+
+    expect(sheet.control).toBeNull();
+    expect(sheet.blocks.map((block) => block.kind)).toEqual(['OPENING']);
+    const [opened] = sheet.blocks;
+    expect(opened.subtotal).toBe(totals.total.balance);
+    expect(opened.byAccount.map((account) => [account.name, account.amount])).toEqual(
+      totals.byAccount.map((account) => [account.name, account.balance]),
+    );
+    expect(opened.byAccount[0].check).toMatchObject({ difference: -2_000_000n, note: 'Faltan dos billetes' });
+    expect(opened.byAccount[1].check).toBeUndefined();
+  });
+
   it('ask for the real money before closing', async () => {
     const meeting = await open();
     await save(meeting.id, [line(tithesId, a.cashId, '500.000')]);
