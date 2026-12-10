@@ -8,10 +8,11 @@ import {
   ANONYMOUS_TITHE,
   conceptForKind,
   formProblems,
+  isIncomeClass,
   titheConcept,
   type ExpenseInput,
   type FormField,
-  type IncomeKind,
+  type IncomeClass,
 } from '@/domain/ledger';
 import { searchTitheMembers, type Member } from '@/domain/members';
 import { groupPesos } from '@/domain/money';
@@ -50,8 +51,25 @@ const optionClassName = (marked: boolean, extra: string) =>
     extra,
   );
 const asFund = (fund: FundOption): Fund => ({ ...fund, active: true, restricted: false });
-// Until the form chooses the class (issue 162): the fund General is taken for a tithe.
-const kindOfFund = (fund: Fund | null): IncomeKind => (fund?.kind === 'GENERAL' ? 'TITHE' : 'OTHER');
+
+/** A chip of «Fondo»: a fund, or in an income one of the two classes of the fund General. */
+type FundChip = { key: string; label: string; fundId: string; incomeClass: IncomeClass | '' };
+
+/**
+ * In an income the class is chosen where the fund is (issue 162): the fund
+ * General is offered as «Diezmo» and «Ofrenda», first, and the other funds
+ * after it. An expense chooses among the funds, the General one included.
+ */
+function fundChips(funds: readonly FundOption[], isIncome: boolean): FundChip[] {
+  const chip = (fund: FundOption): FundChip => ({ key: fund.id, label: fund.name, fundId: fund.id, incomeClass: '' });
+  const general = isIncome ? funds.find((fund) => fund.kind === 'GENERAL') : undefined;
+  if (!general) return funds.map(chip);
+  return [
+    { key: `${general.id}-TITHE`, label: 'Diezmo', fundId: general.id, incomeClass: 'TITHE' },
+    { key: `${general.id}-OFFERING`, label: 'Ofrenda', fundId: general.id, incomeClass: 'OFFERING' },
+    ...funds.filter((fund) => fund !== general).map(chip),
+  ];
+}
 
 /**
  * On a phone the refusal of the server lands below the fields, out of sight under
@@ -437,6 +455,7 @@ export function EntryForm({
   const [concept, setConcept] = useState(initial.concept);
   const [amount, setAmount] = useState(initial.amount);
   const [fundId, setFundId] = useState(initial.fundId);
+  const [incomeClass, setIncomeClass] = useState(initial.incomeClass ?? '');
   const [accountId, setAccountId] = useState(initial.accountId);
   const ownMember = members.find((candidate) => candidate.id === initial.memberId) ?? null;
   const [member, setMember] = useState<Member | null>(ownMember);
@@ -451,8 +470,22 @@ export function EntryForm({
   const allFunds = useMemo(() => funds.map(asFund), [funds]);
   const fund = allFunds.find((candidate) => candidate.id === fundId) ?? null;
   const isIncome = type === 'INCOME';
-  const kind = isIncome ? kindOfFund(fund) : 'OTHER';
-  const values: ExpenseInput = { date, concept, amount, fundId, accountId, memberId: member?.id ?? '', anonymous, ministryId, lineItemId, relatedParty };
+  const chips = fundChips(funds, isIncome);
+  // Only an income of the fund General is a tithe or an offering.
+  const kind = isIncome && fund?.kind === 'GENERAL' && isIncomeClass(incomeClass) ? incomeClass : 'OTHER';
+  const values: ExpenseInput = {
+    date,
+    concept,
+    amount,
+    fundId,
+    incomeClass,
+    accountId,
+    memberId: member?.id ?? '',
+    anonymous,
+    ministryId,
+    lineItemId,
+    relatedParty,
+  };
   const problems: Partial<Record<FormField, string>> = tried ? formProblems(type, values, allFunds) : {};
   const hasProblems = Object.keys(problems).length > 0;
   const errorId = (field: FormField) => `${id}-${field}-error`;
@@ -474,13 +507,14 @@ export function EntryForm({
     amountInput.current?.focus();
   }
 
-  function pickFund(next: string) {
-    const nextFund = allFunds.find((candidate) => candidate.id === next);
-    if (isIncome && nextFund) setConcept(conceptForKind(concept, fund && kindOfFund(fund), kindOfFund(nextFund)));
-    setFundId(next);
-    // Going back to the fund it had brings its member, or its mark, back.
-    setMember(next === initial.fundId ? ownMember : null);
-    setAnonymous(next === initial.fundId && (initial.anonymous ?? false));
+  function pickFund(next: FundChip) {
+    if (isIncome) setConcept(conceptForKind(concept, fund && kind, next.incomeClass || 'OTHER'));
+    setFundId(next.fundId);
+    setIncomeClass(next.incomeClass);
+    // Going back to the fund and the class it had brings its member, or its mark, back.
+    const same = next.fundId === initial.fundId && next.incomeClass === (initial.incomeClass ?? '');
+    setMember(same ? ownMember : null);
+    setAnonymous(same && (initial.anonymous ?? false));
   }
 
   function switchType(next: EntryKind) {
@@ -488,6 +522,7 @@ export function EntryForm({
     // The amount and a date typed by hand stay; the rest belongs to the other kind.
     setConcept('');
     setFundId('');
+    setIncomeClass('');
     setMember(null);
     setAnonymous(false);
     setMinistryId('');
@@ -560,20 +595,25 @@ export function EntryForm({
             `defaultChecked` so the form reset after a refusal keeps the choice (also the account below).
             Changing kind clears the fund, and a radio already clicked ignores its new default: the `key` draws them again.
           */}
+          <input type="hidden" name="fundId" value={fundId} />
+          <input type="hidden" name="incomeClass" value={incomeClass} />
           <div key={type} className="flex flex-wrap gap-2">
-            {funds.map((option) => (
-              <label key={option.id} className={chipClassName(fundId === option.id, Boolean(problems.fund))}>
-                <input
-                  type="radio"
-                  name="fundId"
-                  value={option.id}
-                  defaultChecked={fundId === option.id}
-                  onChange={() => pickFund(option.id)}
-                  className="sr-only"
-                />
-                {option.name}
-              </label>
-            ))}
+            {chips.map((option) => {
+              const chosen = fundId === option.fundId && incomeClass === option.incomeClass;
+              return (
+                <label key={option.key} className={chipClassName(chosen, Boolean(problems.fund))}>
+                  <input
+                    type="radio"
+                    name="fundChoice"
+                    value={option.key}
+                    defaultChecked={chosen}
+                    onChange={() => pickFund(option)}
+                    className="sr-only"
+                  />
+                  {option.label}
+                </label>
+              );
+            })}
           </div>
           <span className="mt-1.5 block">
             <FieldError id={errorId('fund')} message={problems.fund} />

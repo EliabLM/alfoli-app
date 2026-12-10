@@ -212,7 +212,7 @@ export function CountSection({
           </div>
 
           <div {...tabs.panel('offerings')}>
-            <Block title="Ofrendas en efectivo" hint="La ofrenda sin sobre. Puede anotarla en varias partes; todas van al fondo de ofrendas." className={TAB_BLOCK}>
+            <Block title="Ofrendas en efectivo" hint="La ofrenda sin sobre. Puede anotarla en varias partes; todas van al fondo General como ofrenda." className={TAB_BLOCK}>
               <LooseCash reconciliationId={reconciliationId} lines={looseCash.lines} canWrite={canWrite} reloading={reloading} onSaved={onSaved} />
               {current && (
                 <Total label={looseCash.lines.length === 1 ? '1 ofrenda' : `${looseCash.lines.length} ofrendas`} amount={looseCash.total} testId="loose-cash-total" />

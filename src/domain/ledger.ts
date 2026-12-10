@@ -108,7 +108,7 @@ export function incomeKind(entry: Pick<Entry, 'incomeClass'>): IncomeKind {
 /** The fund General of the church: where the tithes and the offerings go. */
 export const generalFund = (funds: readonly Fund[]): Fund | undefined => funds.find((fund) => fund.kind === 'GENERAL');
 
-const isIncomeClass = (value: string): value is IncomeClass => value === 'TITHE' || value === 'OFFERING';
+export const isIncomeClass = (value: string): value is IncomeClass => value === 'TITHE' || value === 'OFFERING';
 
 /** A cash offering: an offering in the account Efectivo. */
 export function isCashOffering(entry: Pick<Entry, 'type' | 'accountId' | 'incomeClass'>, accounts: readonly MoneyAccount[]): boolean {

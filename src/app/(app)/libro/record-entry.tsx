@@ -189,7 +189,19 @@ export function RecordEntryProvider({
             <EntryForm
               type={type}
               onTypeChange={setType}
-              initial={{ date: today, concept: '', amount: '', fundId: startFund, accountId: proposedAccount(accounts), memberId: '', ministryId: '', lineItemId: '', relatedParty: false }}
+              initial={{
+                date: today,
+                concept: '',
+                amount: '',
+                fundId: startFund,
+                // «Registrar diezmo» starts on «Diezmo»: a tithe of the fund General (issue 162).
+                incomeClass: startFund ? 'TITHE' : '',
+                accountId: proposedAccount(accounts),
+                memberId: '',
+                ministryId: '',
+                lineItemId: '',
+                relatedParty: false,
+              }}
               incomeDate={incomeDate}
               titheTotals={titheTotals}
               reloading={reloading}

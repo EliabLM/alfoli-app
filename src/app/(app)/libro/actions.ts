@@ -32,6 +32,8 @@ export async function recordIncomeAction(_state: FormState, form: FormData): Pro
       concept: text(form, 'concept'),
       amount: text(form, 'amount'),
       fundId: text(form, 'fundId'),
+      // Diezmo or Ofrenda, chosen where the fund is (issue 162).
+      incomeClass: text(form, 'incomeClass'),
       accountId: text(form, 'accountId'),
       memberId: text(form, 'memberId'),
       anonymous: form.get('anonymous') === 'on',
@@ -88,6 +90,8 @@ export async function editEntryAction(_state: FormState, form: FormData): Promis
       concept: text(form, 'concept'),
       amount: text(form, 'amount'),
       fundId: text(form, 'fundId'),
+      // Diezmo or Ofrenda, chosen where the fund is (issue 162).
+      incomeClass: text(form, 'incomeClass'),
       accountId: text(form, 'accountId'),
       memberId: text(form, 'memberId'),
       anonymous: form.get('anonymous') === 'on',

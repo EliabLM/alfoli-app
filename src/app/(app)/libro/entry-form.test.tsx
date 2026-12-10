@@ -88,9 +88,10 @@ describe('the class of an income, chosen where the fund is (issue 162)', () => {
     };
     render(<Panel onDone={vi.fn()} save={save} />);
     const send = async () => {
+      const refusal = `Rechazo ${sent.length + 1}`;
       fireEvent.change(screen.getByLabelText('Monto'), { target: { value: '40000' } });
       fireEvent.click(screen.getByRole('button', { name: 'Guardar' }));
-      await screen.findByText(`Rechazo ${sent.length + 1}`);
+      await screen.findByText(refusal);
       return sent.at(-1)!;
     };
     return { send };
@@ -121,6 +122,7 @@ describe('the class of an income, chosen where the fund is (issue 162)', () => {
 
     fireEvent.click(screen.getByRole('radio', { name: 'Protemplo' }));
     expect(concept()).toBe('');
+    fireEvent.change(screen.getByLabelText('Concepto'), { target: { value: 'Rifa del protemplo' } });
     expect(await send()).toMatchObject({ fundId: 'f-pt', incomeClass: '' });
   });
 
@@ -130,6 +132,7 @@ describe('the class of an income, chosen where the fund is (issue 162)', () => {
     fireEvent.click(screen.getByRole('radio', { name: 'Diezmo' }));
     expect(concept()).toBe('Diezmo');
 
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Anónimo' }));
     await send();
     expect(chips().filter((input) => input.checked).map((input) => input.labels?.[0]?.textContent)).toEqual(['Diezmo']);
   });
