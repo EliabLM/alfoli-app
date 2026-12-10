@@ -1,6 +1,7 @@
 export * from './context';
 export * from './funds';
 export * from './catalogs';
+export type { AccountWithBalance } from './accounts';
 export * from './account-catalog';
 export * from './ledger';
 export * from './members';

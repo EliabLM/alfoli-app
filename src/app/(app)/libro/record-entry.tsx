@@ -35,6 +35,16 @@ function useStart(): Start {
 }
 
 /**
+ * The transfer that moves the money of an account somewhere else: out of it,
+ * or into it when it is below zero. Nothing for an account that is not there.
+ */
+function transferOf(accounts: readonly AccountOption[], accountId: string | undefined): { from?: string; to?: string } | undefined {
+  const account = accounts.find((candidate) => candidate.id === accountId && candidate.active);
+  if (!account) return undefined;
+  return (account.balance ?? 0n) < 0n ? { to: account.id } : { from: account.id };
+}
+
+/**
  * "Registrar movimiento" of the Design. On a desktop, a button for each kind
  * opens the side panel, with the Registrar | Trasladar entre cuentas tabs; on
  * a phone, the Registrar button opens the whole screen with the Ingreso | Gasto
@@ -58,7 +68,7 @@ export function RecordEntryProvider({
   titheTotals,
   reloading,
   onSaved,
-  transferWith: _transferWith,
+  transferWith,
   children,
 }: {
   funds: FundOption[];
@@ -80,12 +90,15 @@ export function RecordEntryProvider({
   transferWith?: string;
   children: ReactNode;
 }) {
-  const [open, setOpen] = useState(false);
+  // How the screen was opened, read once: the accounts of the transfer the panel starts with.
+  const [transfer, setTransfer] = useState(() => transferOf(accounts, transferWith));
+  const [open, setOpen] = useState(Boolean(transfer));
   const [type, setType] = useState<EntryKind>('INCOME');
-  const [transferring, setTransferring] = useState(false);
+  const [transferring, setTransferring] = useState(Boolean(transfer));
   const [notice, setNotice] = useState<Notice | null>(null);
 
   const start = useCallback((opening: Opening) => {
+    setTransfer(undefined);
     setTransferring(opening === 'ACCOUNT_TRANSFER');
     if (opening !== 'ACCOUNT_TRANSFER') setType(opening);
     setNotice(null);
@@ -164,7 +177,7 @@ export function RecordEntryProvider({
           </Segmented>
           {transferring ? (
             <div className="flex-1 overflow-y-auto p-4 md:px-6 md:py-5">
-              <AccountTransferForm funds={funds} accounts={accounts} today={today} onSaved={transferred} footer={cancel} />
+              <AccountTransferForm funds={funds} accounts={accounts} today={today} initial={transfer} onSaved={transferred} footer={cancel} />
             </div>
           ) : (
             <EntryForm

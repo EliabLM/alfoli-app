@@ -2,7 +2,7 @@
 
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { BookOpen, ClipboardCheck, History, FileText, Landmark, Menu, Tags, Users, UsersRound, Wallet, type LucideIcon } from 'lucide-react';
+import { Banknote, BookOpen, ClipboardCheck, History, FileText, Landmark, Menu, Tags, Users, UsersRound, Wallet, type LucideIcon } from 'lucide-react';
 import { SidebarTooltip, useSidebar } from '@/components/ui/sidebar';
 import { cn } from '@/lib/utils';
 import { isActive, MORE_HREF, PROFILE_HREF, type NavIcon, type NavItem } from './navigation';
@@ -13,6 +13,7 @@ export const ICONS: Record<NavIcon, LucideIcon> = {
   minutes: FileText,
   members: Users,
   funds: Wallet,
+  accounts: Banknote,
   ministries: Landmark,
   'line-items': Tags,
   team: UsersRound,
