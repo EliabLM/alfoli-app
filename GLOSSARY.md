@@ -27,27 +27,35 @@ La plata que tenía cada fondo en cada cuenta cuando el libro empezó, según la
 _Avoid_: saldo de apertura, ingreso inicial, migración
 
 **Saldo anterior**:
-El saldo del fondo de diezmos, en todas las cuentas, tal como quedó al cerrar la última conciliación; antes de la primera, su saldo inicial, o cero. Se muestra junto a los diezmos de la quincena mientras se registran.
+El saldo del **Fondo General**, en todas las cuentas, tal como quedó al cerrar la última conciliación; antes de la primera, su saldo inicial, o cero. Se muestra junto a los diezmos de la quincena mientras se registran, y es el mismo del **Resumen de la quincena**.
 _Avoid_: saldo inicial, saldo acumulado
 
 **Fondo**:
-El destino o el origen de la plata: el fondo dice para qué es la plata y la **Cuenta**, dónde está. Hoy existen cuatro: diezmos, ofrendas, protemplo y gabinete infantil. Cada movimiento pertenece a un fondo y cada fondo tiene su saldo. Los fondos de diezmos y de ofrendas existen en toda iglesia, se reconocen por su tipo (se pueden renombrar) y no se desactivan ni se borran.
+El destino o el origen de la plata: el fondo dice para qué es la plata y la **Cuenta**, dónde está. Hoy existen cuatro: General, diezmo de diezmos, protemplo y gabinete infantil. Cada movimiento pertenece a un fondo y cada fondo tiene su saldo. El diezmo y la ofrenda no son fondos: son clases de ingreso del **Fondo General**.
 _Avoid_: categoría, rubro, cuenta
 
+**Fondo General**:
+El fondo de la plata de la iglesia que no está apartada para algo: a él entran los diezmos y las ofrendas, y de él salen el diezmo de diezmos, los pagos del reparto y los traslados a los demás fondos. Hay uno en cada iglesia: se reconoce por su tipo (se puede renombrar) y no se desactiva ni se borra. Reemplaza a los fondos de diezmos y de ofrendas de antes, que quedaron desactivados y sin movimientos (ADR 0003).
+_Avoid_: fondo de diezmos, fondo de ofrendas, caja general
+
+**Clase del ingreso**:
+Lo que es un ingreso del **Fondo General**: **Diezmo** u **Ofrenda**. El tesorero la elige donde elige el fondo, y de ella salen las reglas del miembro, los totales de diezmos, el resumen de la quincena, el efectivo contado y la base del diezmo de diezmos. Su anulación lleva la misma clase. Los ingresos de los demás fondos no tienen clase.
+_Avoid_: tipo de ingreso, fondo de diezmos, fondo de ofrendas
+
 **Ministerio**:
-La etiqueta que dice quién gastó: no tiene plata ni saldo y no cambia de qué fondo sale un gasto. Por ejemplo: junta ministerial, evangelístico, infantil (gabinete infantil), caballeros, damas, alabanzas, ujieres o diáconos, eventos. Cada gasto pertenece a un ministerio y el presupuesto es anual por ministerio. Administración es el ministerio por defecto, para lo que no es de ninguno en particular: existe en toda iglesia, se reconoce por su tipo (se puede renombrar) y no se desactiva ni se borra. Los demás los crea, desactiva y borra el tesorero; uno con movimientos no se borra.
+La etiqueta que dice quién gastó: no tiene plata ni saldo y no cambia de qué fondo sale un gasto. La plata apartada para algo vive en un fondo, no en un ministerio. Por ejemplo: junta ministerial, evangelístico, infantil (gabinete infantil), caballeros, damas, alabanzas, ujieres o diáconos, eventos. Cada gasto pertenece a un ministerio y el presupuesto es anual por ministerio. Administración es el ministerio por defecto, para lo que no es de ninguno en particular: existe en toda iglesia, se reconoce por su tipo (se puede renombrar) y no se desactiva ni se borra. Los demás los crea, desactiva y borra el tesorero; uno con movimientos no se borra.
 _Avoid_: departamento, área, proyecto
 
 **Diezmo**:
-Ingreso que se identifica con la persona o familia que lo dio. Regla del sistema: es un ingreso del fondo de diezmos (que se reconoce por su tipo, no por su nombre) y siempre lleva su miembro, salvo que sea un diezmo anónimo. En la quincena es la suma de los sobres y de las transferencias identificadas.
+Ingreso que se identifica con la persona o familia que lo dio. Regla del sistema: es una clase de ingreso del **Fondo General**, no un fondo, y siempre lleva su miembro, salvo que sea un diezmo anónimo. En la quincena es la suma de los sobres y de las transferencias identificadas.
 _Avoid_: ofrenda, donación
 
 **Diezmo anónimo**:
-Diezmo de una persona que no se identifica: un sobre o una transferencia sin nombre. No es una ofrenda: es un ingreso del fondo de diezmos sin miembro, marcado como anónimo, y cuenta en el total de diezmos y en el diezmo de diezmos. Mientras esté pendiente se le puede asignar un miembro.
+Diezmo de una persona que no se identifica: un sobre o una transferencia sin nombre. No es una ofrenda: es un diezmo sin miembro, marcado como anónimo, y cuenta en el total de diezmos y en el diezmo de diezmos. Mientras esté pendiente se le puede asignar un miembro.
 _Avoid_: ofrenda, diezmo sin miembro, diezmo suelto
 
 **Ofrenda**:
-Ingreso sin identificar, del fondo de ofrendas, que nunca lleva miembro, ni siquiera si llegó en sobre: el efectivo suelto (sin sobre) más las ofrendas en transferencia. Se cuenta aparte; ya no es el residuo del total menos los diezmos.
+Ingreso sin identificar, una clase de ingreso del **Fondo General** y no un fondo, que nunca lleva miembro, ni siquiera si llegó en sobre: el efectivo suelto (sin sobre) más las ofrendas en transferencia. Se cuenta aparte; ya no es el residuo del total menos los diezmos.
 _Avoid_: diezmo, donación
 
 **Transferencia**:
@@ -71,7 +79,7 @@ La partida del reparto de la plata: pastor principal, pastora, pastor de jóvene
 _Avoid_: categoría, partida, fondo
 
 **Diezmo de diezmos**:
-Fondo propio que recibe el 10 % de los diezmos en cada conciliación. La app propone el 10 % del total de diezmos de la conciliación, truncado al peso; el tesorero puede cambiarlo o dejarlo en cero, y al cerrar queda como un traslado entre fondos. Lo no trasladado no queda pendiente.
+Fondo propio que recibe el 10 % de los diezmos en cada conciliación. La app propone el 10 % del total de diezmos de la conciliación, truncado al peso; el tesorero puede cambiarlo o dejarlo en cero, y al cerrar queda como un traslado desde el **Fondo General**. Lo no trasladado no queda pendiente.
 _Avoid_: ofrenda de alabanzas, diezmo del diezmo
 
 **Reparto**:
@@ -97,7 +105,7 @@ El total de billetes que se cuenta en la reunión. Se compara con lo registrado 
 _Avoid_: plata real, arqueo, conteo de billetes
 
 **Resumen de la quincena**:
-Las cinco líneas de la hoja de la reunión, al final del conteo: **Diezmo** (los diezmos de la conciliación, en efectivo y por transferencia, anónimos incluidos), **Ofrenda** (las ofrendas, en todas las cuentas), **Total quincena** (la suma de las dos), **Saldo anterior** (los fondos de diezmos y de ofrendas juntos, como quedaron al cerrar la última conciliación; antes de la primera, sus saldos iniciales, o cero) y **Total** (Total quincena más Saldo anterior). Son cifras netas: una anulación de un diezmo o de una ofrenda resta. No se guarda: se calcula con el libro. Su Saldo anterior no es el **Saldo anterior** de los totales de diezmos, que es solo el del fondo de diezmos.
+Las cinco líneas de la hoja de la reunión, al final del conteo: **Diezmo** (los diezmos de la conciliación, en efectivo y por transferencia, anónimos incluidos), **Ofrenda** (las ofrendas, en todas las cuentas), **Total quincena** (la suma de las dos), **Saldo anterior** (el saldo del **Fondo General**, como quedó al cerrar la última conciliación; antes de la primera, su saldo inicial, o cero) y **Total** (Total quincena más Saldo anterior). Son cifras netas: una anulación de un diezmo o de una ofrenda resta. No se guarda: se calcula con el libro. Su Saldo anterior es el mismo **Saldo anterior** de los totales de diezmos.
 _Avoid_: balance, informe, cierre de la quincena
 
 **Plata real**:

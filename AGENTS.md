@@ -41,23 +41,23 @@ Antes de trabajar, lee `GLOSSARY.md`, los ADR de `docs/adr/` y `docs/agents/` (i
 | Ingreso | `Income` |
 | Gasto | `Expense` |
 | Saldo inicial | `OpeningBalance` |
-| Saldo anterior (del fondo de diezmos) | `previous` (de `TitheTotals`) |
+| Saldo anterior (del fondo General) | `previous` (de `TitheTotals`) |
 | Fondo | `Fund` |
 | Fondo restringido | `restricted` (atributo de `Fund`) |
 | Ministerio | `Ministry` |
 | Rubro | `LineItem` |
 | Cuenta | `MoneyAccount` |
 | Cuenta Efectivo | `CASH` (tipo de `MoneyAccount`) |
-| Diezmo | `Tithe` |
+| Diezmo | `Tithe` (clase `TITHE` del ingreso) |
 | Diezmo anónimo | `anonymous` (marca del movimiento) |
-| Ofrenda | `Offering` |
+| Ofrenda | `Offering` (clase `OFFERING` del ingreso) |
 | Diezmo de diezmos | `TitheOfTithes` |
 | Reparto | `Distribution` (bloque `DISTRIBUTION` del acta) |
 | Repartido | `distributed` (del resumen del acta) |
 | Queda | `left` (del resumen del acta) |
 | Otros gastos | `OTHER_EXPENSES` (bloque del acta) |
-| Fondo de diezmos | `TITHES` (tipo de `Fund`) |
-| Fondo de ofrendas | `OFFERINGS` (tipo de `Fund`) |
+| Fondo General | `GENERAL` (tipo de `Fund`) |
+| Clase del ingreso | `IncomeClass` (`TITHE` u `OFFERING`) |
 | Persona vinculada | `relatedParty` (marca del gasto) |
 | Traslado entre fondos | `FundTransfer` |
 | Traslado entre cuentas | `AccountTransfer` (movimiento `ACCOUNT_TRANSFER`) |
