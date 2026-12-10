@@ -1,5 +1,13 @@
-import { useId } from 'react';
-import type { MinutesAccountLine, MinutesBlock, MinutesBlockKind, MinutesSheet } from '@/domain/minutes';
+import { Ban } from 'lucide-react';
+import Link from 'next/link';
+import { Fragment, useId } from 'react';
+import type {
+  LaterReversal,
+  MinutesAccountLine,
+  MinutesBlock,
+  MinutesBlockKind,
+  MinutesSheet,
+} from '@/domain/minutes';
 import { formatPesos } from '@/domain/money';
 import { differenceLabel, reconciliationName } from '@/domain/reconciliation';
 import { dayLabel } from '@/domain/time';
@@ -9,7 +17,7 @@ import { cn } from '@/lib/utils';
 import type { MinutesLine } from '@/server/treasury';
 
 // The minutes read as the sheet of the meeting, as the Design (spec 175,
-// tickets 176 and 177): the summary of the fortnight and the entries by blocks. The
+// tickets 176 to 178): the summary of the fortnight and the entries by blocks. The
 // figures come from the domain; this only words them.
 
 function SummaryLine({ label, amount, className, big = false }: { label: string; amount: bigint; className?: string; big?: boolean }) {
@@ -107,6 +115,28 @@ function words(kind: MinutesBlockKind, row: MinutesLine): { title: string; detai
   }
 }
 
+/** The mark of an entry reversed after this meeting; once a meeting took the reversal, it leads to its minutes. */
+function ReversedMark({ reversal: { takenBy } }: { reversal: LaterReversal }) {
+  const badge = (
+    <Badge variant="pending" className="gap-1 whitespace-normal">
+      <Ban aria-hidden="true" className="size-3 flex-none" />
+      {takenBy ? (
+        <span>
+          Anulado en la {reconciliationName(takenBy)} <span className="underline">· Ver acta</span>
+        </span>
+      ) : (
+        'Anulado · pendiente de conciliar'
+      )}
+    </Badge>
+  );
+  if (!takenBy) return <span className="mt-0.5">{badge}</span>;
+  return (
+    <Link href={`/conciliacion/${takenBy.id}`} className="inline-flex min-h-9 items-center">
+      {badge}
+    </Link>
+  );
+}
+
 function Row({ kind, row }: { kind: MinutesBlockKind; row: MinutesLine }) {
   const { title, detail, amount, account } = words(kind, row);
   const nameless = kind === 'TITHES' && !row.memberName;
@@ -120,6 +150,7 @@ function Row({ kind, row }: { kind: MinutesBlockKind; row: MinutesLine }) {
             Fecha anterior · {dayLabel(row.date)}
           </Badge>
         )}
+        {row.laterReversal && <ReversedMark reversal={row.laterReversal} />}
       </div>
       <div className="flex flex-none flex-col items-end gap-0.5">
         <span className="text-[15px] font-bold whitespace-nowrap tabular-nums">{formatPesos(amount)}</span>
@@ -129,8 +160,12 @@ function Row({ kind, row }: { kind: MinutesBlockKind; row: MinutesLine }) {
   );
 }
 
-/** An account of the opening balances: what it held and, if its real money did not square, why. */
-function OpeningRow({ line: { name, amount, check } }: { line: MinutesAccountLine }) {
+/**
+ * An account of the opening balances: what it held and, if its real money did
+ * not square, why. `balances` are the entries that add up to it: a reversed one
+ * is marked here, with its fund if the account has more than one.
+ */
+function OpeningRow({ line: { name, amount, check }, balances }: { line: MinutesAccountLine; balances: MinutesLine[] }) {
   return (
     <li className="flex items-start gap-3 py-2.5">
       <div className="flex min-w-0 flex-1 flex-col gap-0.5">
@@ -141,6 +176,21 @@ function OpeningRow({ line: { name, amount, check } }: { line: MinutesAccountLin
           </span>
         )}
         {check?.note && <span className="text-[13px] break-words text-muted-foreground">Nota: {check.note}</span>}
+        {balances.map(
+          (balance) =>
+            balance.laterReversal && (
+              <Fragment key={balance.id}>
+                {balances.length > 1 && (
+                  <span className="text-[13px] break-words text-muted-foreground">
+                    Saldo de {balance.fundName}: {formatPesos(balance.net)}
+                  </span>
+                )}
+                <span className="self-start">
+                  <ReversedMark reversal={balance.laterReversal} />
+                </span>
+              </Fragment>
+            ),
+        )}
       </div>
       <span className="text-[15px] font-bold whitespace-nowrap tabular-nums">{formatPesos(amount)}</span>
     </li>
@@ -175,7 +225,9 @@ function Block({ block, left }: { block: MinutesBlock<MinutesLine>; left: bigint
         </div>
         <ul className="divide-y divide-border border-t border-border">
           {opening
-            ? block.byAccount.map((line) => <OpeningRow key={line.accountId} line={line} />)
+            ? block.byAccount.map((line) => (
+                <OpeningRow key={line.accountId} line={line} balances={block.rows.filter((row) => row.accountId === line.accountId)} />
+              ))
             : block.rows.map((row) => <Row key={row.id} kind={block.kind} row={row} />)}
         </ul>
         {block.kind === 'TITHES' && block.byAccount.length > 0 && (
