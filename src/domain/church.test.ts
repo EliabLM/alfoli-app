@@ -20,7 +20,6 @@ describe('planNewChurch', () => {
         ],
         ministries: [
           { name: 'Administración', kind: 'ADMINISTRATION' },
-          { name: 'Alabanzas', kind: 'PRAISE' },
         ],
         accounts: [
           { name: 'Efectivo', kind: 'CASH' },

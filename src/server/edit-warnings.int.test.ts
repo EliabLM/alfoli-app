@@ -5,7 +5,6 @@ import { createDb } from './db';
 import {
   createFund,
   createMinistry,
-  listMinistries,
   editEntry,
   getLedger,
   listFunds,
@@ -31,8 +30,7 @@ beforeEach(async () => {
   offerings = funds.find((fund) => fund.kind === 'OFFERINGS')!;
   titheOfTithes = funds.find((fund) => fund.kind === 'TITHE_OF_TITHES')!;
   protemplo = await createFund(db, a.treasurerId, { name: 'Protemplo', restricted: true });
-  // The ministry of praise comes with the church.
-  alabanzas = (await listMinistries(db, a.treasurerId)).find((ministry) => ministry.name === 'Alabanzas')!;
+  alabanzas = await createMinistry(db, a.treasurerId, { name: 'Alabanzas' });
   infantil = await createMinistry(db, a.treasurerId, { name: 'Infantil' });
 });
 
