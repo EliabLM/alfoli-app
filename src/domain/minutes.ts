@@ -6,7 +6,7 @@
 
 import { originalAccounts, type MoneyAccount } from './accounts';
 import type { Fund } from './funds';
-import { accountBalances, bookAmount, fundBalances, type Entry, type LedgerRow, type ReversibleType } from './ledger';
+import { accountBalances, bookAmount, fundBalances, incomeKind, type Entry, type LedgerRow, type ReversibleType } from './ledger';
 import type { Cents } from './money';
 
 /**
@@ -45,7 +45,7 @@ export type MinutesTotals = {
   total: { income: Cents; expense: Cents; balance: Cents };
 };
 
-const kindOf = (entry: Entry) => (entry.type === 'REVERSAL' ? entry.reversedType : entry.type);
+const kindOf = (entry: Pick<Entry, 'type' | 'reversedType'>) => (entry.type === 'REVERSAL' ? entry.reversedType : entry.type);
 
 const add = <K>(map: Map<K, Cents>, key: K, amount: Cents) => map.set(key, (map.get(key) ?? 0n) + amount);
 
@@ -179,12 +179,84 @@ export function minutesSheet<R extends MinutesRow>(
   rows: readonly R[],
   before: readonly Entry[],
 ): MinutesSheet<R> {
-  void funds;
-  void accounts;
-  void rows;
-  void before;
-  return {
-    summary: { tithes: 0n, offerings: 0n, fortnight: 0n, previous: 0n, total: 0n, distributed: 0n, left: 0n },
-    blocks: [],
+  const fundKind = new Map(funds.map((fund) => [fund.id, fund]));
+  const incomeOf = (row: MinutesRow) => {
+    const fund = fundKind.get(row.fundId);
+    return fund ? incomeKind(fund) : 'OTHER';
   };
+  const isTitheOfTithes = (row: MinutesRow) =>
+    row.type === 'FUND_TRANSFER' && fundKind.get(row.toFundId ?? '')?.kind === 'TITHE_OF_TITHES';
+
+  const blockOf = (row: R): MinutesBlockKind => {
+    if (row.type === 'REVERSAL') return 'REVERSALS';
+    if (row.type === 'OPENING_BALANCE') return 'OPENING';
+    if (row.distribution || isTitheOfTithes(row)) return 'DISTRIBUTION';
+    if (row.type === 'INCOME') {
+      const kind = incomeOf(row);
+      return kind === 'TITHE' ? 'TITHES' : kind === 'OFFERING' ? 'OFFERINGS' : 'OTHER_INCOMES';
+    }
+    return row.type === 'EXPENSE' ? 'OTHER_EXPENSES' : 'TRANSFERS';
+  };
+
+  const grouped = new Map<MinutesBlockKind, R[]>(BLOCK_ORDER.map((kind) => [kind, []]));
+  for (const row of rows) grouped.get(blockOf(row))!.push(row);
+  // The tithe of tithes is the first line of the distribution, as on paper.
+  grouped.get('DISTRIBUTION')!.sort((a, b) => Number(isTitheOfTithes(b)) - Number(isTitheOfTithes(a)));
+  grouped.get('TITHES')!.sort(byMember);
+
+  const blocks = BLOCK_ORDER.filter((kind) => grouped.get(kind)!.length > 0).map((kind): MinutesBlock<R> => {
+    const blockRows = grouped.get(kind)!;
+    const moves = kind === 'DISTRIBUTION' || kind === 'TRANSFERS';
+    return {
+      kind,
+      rows: blockRows,
+      subtotal: sum(blockRows.map((row) => (moves ? row.amount : row.net))),
+      byAccount: kind === 'TITHES' ? subtotalByAccount(blockRows, accounts) : [],
+    };
+  });
+
+  // The incomes of the summary are net: a reversal of a tithe takes back from the tithes.
+  const incomes = (kind: 'TITHE' | 'OFFERING') =>
+    sum(rows.filter((row) => kindOf(row) === 'INCOME' && incomeOf(row) === kind).map((row) => row.net));
+  const tithes = incomes('TITHE');
+  const offerings = incomes('OFFERING');
+  const balances = fundBalances(before);
+  const previous = sum(
+    funds
+      .filter((fund) => fund.kind === 'TITHES' || fund.kind === 'OFFERINGS')
+      .map((fund) => balances.get(fund.id) ?? 0n),
+  );
+  const total = tithes + offerings + previous;
+  const distributed = blocks.find((one) => one.kind === 'DISTRIBUTION')?.subtotal ?? 0n;
+  return {
+    summary: { tithes, offerings, fortnight: tithes + offerings, previous, total, distributed, left: total - distributed },
+    blocks,
+  };
+}
+
+const BLOCK_ORDER: MinutesBlockKind[] = [
+  'OPENING',
+  'TITHES',
+  'OFFERINGS',
+  'OTHER_INCOMES',
+  'DISTRIBUTION',
+  'OTHER_EXPENSES',
+  'TRANSFERS',
+  'REVERSALS',
+];
+
+const sum = (amounts: readonly Cents[]) => amounts.reduce((total, amount) => total + amount, 0n);
+
+/** By member, whatever the capitals or accents; the anonymous ones last, in the order of the book. */
+function byMember(a: MinutesRow, b: MinutesRow): number {
+  if (!a.memberName || !b.memberName) return Number(!a.memberName) - Number(!b.memberName);
+  return a.memberName.localeCompare(b.memberName, 'es', { sensitivity: 'base' });
+}
+
+function subtotalByAccount(rows: readonly MinutesRow[], accounts: readonly Pick<MoneyAccount, 'id' | 'name'>[]) {
+  const amounts = new Map<string, Cents>();
+  for (const row of rows) add(amounts, row.accountId, row.net);
+  return accounts
+    .filter((account) => amounts.has(account.id))
+    .map((account) => ({ accountId: account.id, name: account.name, amount: amounts.get(account.id)! }));
 }
