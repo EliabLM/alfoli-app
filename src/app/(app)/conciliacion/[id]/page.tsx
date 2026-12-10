@@ -13,8 +13,7 @@ import { getMinutes } from '@/server/treasury';
 import { BackLink } from '../../bitacora/back-link';
 import { entryTitle } from '@/domain/ledger';
 import { entryDetail, signedAmount } from '../../libro/entries';
-import { CHANNEL_LABEL } from '../channel-label';
-import { DifferenceBadge } from '../real-money-section';
+import { RealMoneyTable } from './real-money-table';
 import { Totals } from './totals';
 
 export const metadata: Metadata = { title: 'Acta' };
@@ -91,26 +90,12 @@ export default async function MinutesPage({ params }: { params: Promise<{ id: st
         <Totals lines={[...totals.byFund, { id: 'total', name: 'Total', ...totals.total, transfers: null }]} />
       </Section>
 
-      <Section id="channels-title" title="Totales por medio">
-        <Totals lines={totals.byChannel.map((line) => ({ ...line, name: CHANNEL_LABEL[line.id] }))} />
+      <Section id="accounts-title" title="Totales por cuenta">
+        <Totals lines={totals.byAccount} />
       </Section>
 
       <Section id="money-title" title="Plata real y diferencias">
-        <Card className="divide-y divide-secondary px-3.5">
-          {minutes.differences.map((line) => (
-            <div key={line.channel} className="space-y-1 py-3 text-sm">
-              <h3 className="font-semibold">{CHANNEL_LABEL[line.channel]}</h3>
-              <dl className="space-y-1">
-                <Line label="Según el libro">{formatPesos(line.expected)}</Line>
-                <Line label="Plata real">{line.real === null ? 'Sin anotar' : formatPesos(line.real)}</Line>
-                <Line label="Diferencia">
-                  <DifferenceBadge difference={line.difference} />
-                </Line>
-              </dl>
-              {line.note && <p className="break-words text-muted-foreground">Nota: {line.note}</p>}
-            </div>
-          ))}
-        </Card>
+        <RealMoneyTable differences={minutes.differences} />
       </Section>
 
       {countedCash && (

@@ -4,9 +4,9 @@
  * again from the entries the reconciliation took and the book as it was then.
  */
 
-import type { MoneyAccount } from './accounts';
+import { originalAccounts, type MoneyAccount } from './accounts';
 import type { Fund } from './funds';
-import { bookAmount, channelBalances, CHANNELS, fundBalances, type Channel, type Entry } from './ledger';
+import { accountBalances, bookAmount, fundBalances, type Entry } from './ledger';
 import type { Cents } from './money';
 
 /**
@@ -26,8 +26,8 @@ export function isLateEntry({ type, date }: Pick<Entry, 'type' | 'date'>, fortni
   return type !== 'OPENING_BALANCE' && isEarlierDated(date, fortnight);
 }
 
-export type TotalsLine<Id extends string = string> = {
-  id: Id;
+export type TotalsLine = {
+  id: string;
   /** Incomes and expenses of the reconciliation; a reversal takes back from the column of its original. */
   income: Cents;
   expense: Cents;
@@ -40,7 +40,7 @@ export type TotalsLine<Id extends string = string> = {
 export type MinutesTotals = {
   /** The funds that moved or held money, in the order given. */
   byFund: (TotalsLine & { name: string })[];
-  byChannel: TotalsLine<Channel>[];
+  /** Efectivo and the first digital account, and any other that moved or held money, in the order given. */
   byAccount: (TotalsLine & { name: string })[];
   total: { income: Cents; expense: Cents; balance: Cents };
 };
@@ -54,24 +54,25 @@ export function minutesTotals(
   funds: readonly Fund[],
   taken: readonly Entry[],
   atClosing: readonly Entry[],
-  // Not read yet.
-  _accounts?: readonly MoneyAccount[],
+  /** Without them there are no totals by account: the summary of the fortnight only reads those by fund. */
+  accounts: readonly MoneyAccount[] = [],
 ): MinutesTotals {
-  const income = { fund: new Map<string, Cents>(), channel: new Map<Channel, Cents>() };
-  const expense = { fund: new Map<string, Cents>(), channel: new Map<Channel, Cents>() };
+  const income = { fund: new Map<string, Cents>(), account: new Map<string, Cents>() };
+  const expense = { fund: new Map<string, Cents>(), account: new Map<string, Cents>() };
   for (const entry of taken) {
     const kind = kindOf(entry);
     if (kind !== 'INCOME' && kind !== 'EXPENSE') continue;
     const [column, amount] = kind === 'INCOME' ? [income, bookAmount(entry)] : [expense, -bookAmount(entry)];
     add(column.fund, entry.fundId, amount);
-    add(column.channel, entry.channel, amount);
+    add(column.account, entry.accountId, amount);
   }
   // A transfer only moves money, so its balances alone are what it brought and took.
   const transfers = taken.filter((entry) => kindOf(entry) === 'FUND_TRANSFER' || kindOf(entry) === 'CHANNEL_TRANSFER');
   const movedFunds = fundBalances(transfers);
-  const movedChannels = channelBalances(transfers);
+  const movedAccounts = accountBalances(transfers);
   const fundBalance = fundBalances(atClosing);
-  const channelBalance = channelBalances(atClosing);
+  const accountBalance = accountBalances(atClosing);
+  const moved = (line: TotalsLine) => Boolean(line.income || line.expense || line.transfers || line.balance);
 
   const byFund = funds
     .map((fund) => ({
@@ -82,24 +83,27 @@ export function minutesTotals(
       transfers: movedFunds.get(fund.id) ?? 0n,
       balance: fundBalance.get(fund.id) ?? 0n,
     }))
-    .filter((line) => line.income || line.expense || line.transfers || line.balance);
-  const byChannel = CHANNELS.map((channel) => ({
-    id: channel,
-    income: income.channel.get(channel) ?? 0n,
-    expense: expense.channel.get(channel) ?? 0n,
-    transfers: movedChannels.get(channel) ?? 0n,
-    balance: channelBalance.get(channel) ?? 0n,
-  }));
+    .filter(moved);
+  const always = new Set(originalAccounts(accounts).map((account) => account.id));
+  const byAccount = accounts
+    .map((account) => ({
+      id: account.id,
+      name: account.name,
+      income: income.account.get(account.id) ?? 0n,
+      expense: expense.account.get(account.id) ?? 0n,
+      transfers: movedAccounts.get(account.id) ?? 0n,
+      balance: accountBalance.get(account.id) ?? 0n,
+    }))
+    .filter((line) => always.has(line.id) || moved(line));
   const sum = (amounts: Cents[]) => amounts.reduce((total, amount) => total + amount, 0n);
 
   return {
     byFund,
-    byChannel,
-    byAccount: [],
+    byAccount,
     total: {
-      income: sum(byChannel.map((line) => line.income)),
-      expense: sum(byChannel.map((line) => line.expense)),
-      balance: sum(byChannel.map((line) => line.balance)),
+      income: sum(byFund.map((line) => line.income)),
+      expense: sum(byFund.map((line) => line.expense)),
+      balance: sum(byFund.map((line) => line.balance)),
     },
   };
 }

@@ -13,8 +13,8 @@ import { groupPesos, parsePesos, type Cents } from './money';
 
 /**
  * How the money moved: cash, kept by the pastors, or a transfer to a digital
- * account. The book goes by account (spec 155); the channel stays, taken from
- * the account, for the count and the reconciliation until issue 161.
+ * account. Everything goes by account (spec 155); the channel stays, taken from
+ * the account, until issue 161 takes it out.
  */
 export type Channel = 'CASH' | 'TRANSFER';
 
@@ -80,14 +80,7 @@ export type Entry = {
   reversalReason?: string | null;
 };
 
-/**
- * An entry about to be saved. The opening balances still say only their
- * channel (issue 159): the service puts them in the account of that channel.
- */
-export type NewEntry = Omit<Entry, 'id' | 'recordedAt' | 'accountId' | 'toAccountId'> &
-  Partial<Pick<Entry, 'accountId' | 'toAccountId'>>;
-
-/** An entry of the book about to be saved, already in its account: all but the opening balances. */
+/** An entry of the book about to be saved, already in its account. */
 export type PlannedEntry = Omit<Entry, 'id' | 'recordedAt'>;
 
 /** What the treasurer typed in the form. */
@@ -162,7 +155,7 @@ export function isCalendarDate(date: string): boolean {
   return !Number.isNaN(parsed.getTime()) && parsed.toISOString().slice(0, 10) === date;
 }
 
-type Basics = Pick<NewEntry, 'date' | 'concept' | 'amount'>;
+type Basics = Pick<PlannedEntry, 'date' | 'concept' | 'amount'>;
 
 /** The rules every money movement shares: real date, concept and whole pesos. */
 function checkBasics(
@@ -601,8 +594,8 @@ export type Ledger = {
   relatedParty: { rows: LedgerRow[]; total: Cents };
 };
 
-/** A change in the balance of one fund and one account (and its channel, while it lives). */
-type Effect = { fundId: string; accountId: string; channel: Channel; amount: Cents };
+/** A change in the balance of one fund and one account. */
+type Effect = { fundId: string; accountId: string; amount: Cents };
 
 /** The type that says which way the money of an entry goes, and its sign: a reversal is its original backwards. */
 function direction(entry: Pick<Entry, 'type' | 'reversedType' | 'amount'>): { type: ReversibleType; amount: Cents } {
@@ -613,23 +606,23 @@ function direction(entry: Pick<Entry, 'type' | 'reversedType' | 'amount'>): { ty
 
 /** What an entry adds to the funds and the accounts; a transfer takes from one place and gives to another. */
 function effects(entry: Entry): Effect[] {
-  const { fundId, accountId, channel } = entry;
+  const { fundId, accountId } = entry;
   const { type, amount } = direction(entry);
   switch (type) {
     case 'INCOME':
     case 'OPENING_BALANCE':
-      return [{ fundId, accountId, channel, amount }];
+      return [{ fundId, accountId, amount }];
     case 'EXPENSE':
-      return [{ fundId, accountId, channel, amount: -amount }];
+      return [{ fundId, accountId, amount: -amount }];
     case 'FUND_TRANSFER':
       return [
-        { fundId, accountId, channel, amount: -amount },
-        { fundId: entry.toFundId ?? fundId, accountId, channel, amount },
+        { fundId, accountId, amount: -amount },
+        { fundId: entry.toFundId ?? fundId, accountId, amount },
       ];
     case 'CHANNEL_TRANSFER':
       return [
-        { fundId, accountId, channel, amount: -amount },
-        { fundId, accountId: entry.toAccountId ?? accountId, channel: entry.toChannel ?? channel, amount },
+        { fundId, accountId, amount: -amount },
+        { fundId, accountId: entry.toAccountId ?? accountId, amount },
       ];
   }
 }
@@ -651,17 +644,6 @@ export function accountBalances(entries: readonly Entry[]): Map<string, Cents> {
   for (const entry of entries) {
     for (const effect of effects(entry)) {
       balances.set(effect.accountId, (balances.get(effect.accountId) ?? 0n) + effect.amount);
-    }
-  }
-  return balances;
-}
-
-/** What the book says there is in each channel; the reconciliation compares it until it goes by account (issue 159). */
-export function channelBalances(entries: readonly Entry[]): Map<Channel, Cents> {
-  const balances = new Map<Channel, Cents>(CHANNELS.map((channel) => [channel, 0n]));
-  for (const entry of entries) {
-    for (const effect of effects(entry)) {
-      balances.set(effect.channel, (balances.get(effect.channel) ?? 0n) + effect.amount);
     }
   }
   return balances;

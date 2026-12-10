@@ -100,7 +100,7 @@ export async function noteRealMoneyAction(_state: FormState, form: FormData): Pr
   return inPlace((userId) =>
     noteRealMoney(getDb(), userId, {
       reconciliationId: text(form, 'reconciliationId'),
-      channel: text(form, 'channel'),
+      accountId: text(form, 'accountId'),
       amount: text(form, 'amount'),
       note: text(form, 'note'),
     }),

@@ -10,7 +10,7 @@ import { NotLoaded } from '../load-state';
 import type { Reloading } from '../use-reloadable';
 import { AmountField } from '../libro/entry-form';
 import { adjustTitheTransferAction } from './actions';
-import { Block } from './count-section';
+import { Block } from './block';
 import { typed } from './real-money-section';
 
 // The transfer to the Diezmo de diezmos: the proposed 10 % and the amount the

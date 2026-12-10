@@ -88,7 +88,7 @@ test('resumen de la quincena: sube con cada movimiento, trae el saldo anterior y
   if (isPhone(page)) {
     // One part at a time, with the line of the counted cash always at hand.
     const tabs = page.getByRole('tablist', { name: 'Partes del conteo' }).getByRole('tab');
-    await expect(tabs).toHaveText(['Sobres', 'Ofrendas', 'Transferencias', 'Efectivo contado', 'Resumen']);
+    await expect(tabs).toHaveText(['Sobres', 'Ofrendas', 'Transferencias', 'Plata real', 'Efectivo contado', 'Resumen']);
     await expect(page.getByRole('tab', { name: 'Resumen' })).toHaveAttribute('aria-selected', 'true');
     await expect(envelopes).toBeHidden();
     await expect(transfers).toBeHidden();

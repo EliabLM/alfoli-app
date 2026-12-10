@@ -17,8 +17,8 @@ import { RecordEntryProvider } from '../libro/record-entry';
 import { NotLoaded } from '../load-state';
 import { useReloadable } from '../use-reloadable';
 import { CountSection } from './count-section';
+import { OpeningParts } from './opening-parts';
 import { OpeningSection } from './opening-section';
-import { CHANNEL_LABEL } from './channel-label';
 import { DifferenceBadge, RealMoneySection } from './real-money-section';
 import { CloseReconciliationForm, OpenReconciliationForm } from './reconciliation-forms';
 import { TitheSection } from './tithe-section';
@@ -80,6 +80,16 @@ export function ReconciliationView({
 
   // The count has a column at the side on a wide screen; the rest keeps the width of the one at its left.
   const counting = Boolean(open && !open.openingSheet);
+  const realMoney = open && (
+    <RealMoneySection
+      key={open.id}
+      reconciliationId={open.id}
+      differences={open.differences}
+      canWrite={canWrite}
+      reloading={reloading}
+      onSaved={reload}
+    />
+  );
   const column = counting ? 'xl:max-w-[calc(100%-23.5rem)]' : '';
 
   const page = (
@@ -110,15 +120,21 @@ export function ReconciliationView({
             </div>
 
             {open.openingSheet ? (
-              <OpeningSection
-                key={`opening-${open.id}`}
-                reconciliationId={open.id}
-                meetingDate={open.meetingDate}
-                sheet={open.openingSheet}
-                canWrite={canWrite}
-                reloading={reloading}
-                onSaved={reload}
-                onUnsaved={setUnsaved}
+              <OpeningParts
+                key={`parts-${open.id}`}
+                balances={
+                  <OpeningSection
+                    key={`opening-${open.id}`}
+                    reconciliationId={open.id}
+                    meetingDate={open.meetingDate}
+                    sheet={open.openingSheet}
+                    canWrite={canWrite}
+                    reloading={reloading}
+                    onSaved={reload}
+                    onUnsaved={setUnsaved}
+                  />
+                }
+                realMoney={realMoney}
               />
             ) : (
               <CountSection
@@ -128,6 +144,7 @@ export function ReconciliationView({
                 countedCash={open.countedCash}
                 summary={open.summary}
                 accounts={open.accounts}
+                realMoney={realMoney}
                 members={members}
                 canWrite={canWrite}
                 reloading={reloading}
@@ -136,15 +153,6 @@ export function ReconciliationView({
             )}
 
             <div className={cn('space-y-4', column)}>
-              <RealMoneySection
-                key={open.id}
-                reconciliationId={open.id}
-                differences={open.differences}
-                canWrite={canWrite}
-                reloading={reloading}
-                onSaved={reload}
-              />
-
               {/* The opening balances are not tithes: the transfer shows only if the opening one also takes some. */}
               {(!open.opening || open.titheTransfer.tithes !== 0n || open.titheTransfer.adjusted) && (
                 <TitheSection
@@ -268,10 +276,10 @@ export function ReconciliationView({
                   )}
                   <dl className="space-y-1 pt-1 text-sm">
                     {reconciliation.differences.map((line) => (
-                      <div key={line.channel}>
+                      <div key={line.accountId}>
                         <div className="flex items-center justify-between gap-3">
-                          <dt>
-                            {CHANNEL_LABEL[line.channel]}
+                          <dt className="min-w-0 break-words">
+                            {line.name}
                             {line.real !== null && (
                               <span className="ml-2 text-muted-foreground tabular-nums">{formatPesos(line.real)}</span>
                             )}

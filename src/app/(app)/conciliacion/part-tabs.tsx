@@ -4,27 +4,38 @@ import { useId, useRef, useState, type KeyboardEvent, type ReactNode } from 'rea
 import { flushSync } from 'react-dom';
 import { cn } from '@/lib/utils';
 
-// On a phone the count shows one part at a time, as the Design (spec 128). Every
-// part stays mounted, so what was typed is not lost. From md up there are no
-// tabs: all of them show at once.
+// On a phone the count shows one part at a time, as the Design (specs 128 and
+// 155), and so does the opening reconciliation. Every part stays mounted, so
+// what was typed is not lost. From md up there are no tabs: all of them show at
+// once.
 
-const PARTS = [
+type Parts = readonly (readonly [string, string])[];
+
+export const COUNT_PARTS = [
   ['envelopes', 'Sobres'],
   ['offerings', 'Ofrendas'],
   ['transfers', 'Transferencias'],
+  ['money', 'Plata real'],
   ['counted', 'Efectivo contado'],
   ['summary', 'Resumen'],
 ] as const;
 
-export type CountPart = (typeof PARTS)[number][0];
+export const OPENING_PARTS = [
+  ['opening', 'Saldos iniciales'],
+  ['money', 'Plata real'],
+] as const;
 
-export function useCountTabs() {
+/** On a phone a part starts right under the bar of the tabs, which already draws the line. */
+export const TAB_BLOCK = 'max-md:border-t-0 max-md:pt-0';
+
+export function usePartTabs<P extends Parts>(parts: P) {
+  type Part = P[number][0];
   const id = useId();
-  const [selected, setSelected] = useState<CountPart>('envelopes');
-  /** Where the count starts: a part chosen from further down is shown from there. */
+  const [selected, setSelected] = useState<Part>(parts[0][0]);
+  /** Where the parts start: a part chosen from further down is shown from there. */
   const start = useRef<HTMLDivElement>(null);
 
-  function select(part: CountPart) {
+  function select(part: Part) {
     // Rendered before scrolling: the height of the page changes with the part.
     flushSync(() => setSelected(part));
     document.getElementById(`${id}-${part}-tab`)?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
@@ -32,35 +43,43 @@ export function useCountTabs() {
   }
 
   /** The attributes of the box of one part. */
-  const panel = (part: CountPart) => ({
+  const panel = (part: Part) => ({
     id: `${id}-${part}`,
     role: 'tabpanel',
     'aria-labelledby': `${id}-${part}-tab`,
     className: cn(part !== selected && 'max-md:hidden'),
   });
 
-  return { id, selected, select, panel, start };
+  return { id, parts, selected, select, panel, start };
 }
 
 /** The bar that stays at the top of a phone: the tabs and, below them, `children`. */
-export function CountTabs({ tabs, children }: { tabs: ReturnType<typeof useCountTabs>; children?: ReactNode }) {
-  const { id, selected, select } = tabs;
+export function PartTabs<P extends Parts>({
+  tabs,
+  label: listLabel,
+  children,
+}: {
+  tabs: ReturnType<typeof usePartTabs<P>>;
+  label: string;
+  children?: ReactNode;
+}) {
+  const { id, parts, selected, select } = tabs;
 
   /** The arrows, Home and End move between the tabs, as in any list of tabs. */
   function onKeyDown(event: KeyboardEvent<HTMLDivElement>) {
-    const at = PARTS.findIndex(([part]) => part === selected);
-    const to = { ArrowLeft: at - 1, ArrowRight: at + 1, Home: 0, End: PARTS.length - 1 }[event.key];
+    const at = parts.findIndex(([part]) => part === selected);
+    const to = { ArrowLeft: at - 1, ArrowRight: at + 1, Home: 0, End: parts.length - 1 }[event.key];
     if (to === undefined) return;
     event.preventDefault();
-    const [part] = PARTS[(to + PARTS.length) % PARTS.length];
+    const [part] = parts[(to + parts.length) % parts.length];
     select(part);
     document.getElementById(`${id}-${part}-tab`)?.focus();
   }
 
   return (
     <div data-testid="count-bar" className="sticky top-0 z-20 -mx-4 space-y-2 border-b border-border bg-card px-4 pt-1 pb-2.5 sm:-mx-5 sm:px-5 md:hidden">
-      <div role="tablist" aria-label="Partes del conteo" onKeyDown={onKeyDown} className="flex gap-2 overflow-x-auto p-1 [scrollbar-width:none]">
-        {PARTS.map(([part, label]) => (
+      <div role="tablist" aria-label={listLabel} onKeyDown={onKeyDown} className="flex gap-2 overflow-x-auto p-1 [scrollbar-width:none]">
+        {parts.map(([part, label]) => (
           <button
             key={part}
             id={`${id}-${part}-tab`}

@@ -73,7 +73,7 @@ describe('noteRealMoney', () => {
   it('shows a deactivated account while it has a balance, and takes its real money', async () => {
     const closing = await addAccount(a, 'Cuenta que se cierra');
     await income('1.000', closing);
-    await ownerPool.query('UPDATE money_accounts SET active = false WHERE id = $1', [closing]);
+    await asApp({ churchId: a.churchId }, (client) => client.query('UPDATE money_accounts SET active = false WHERE id = $1', [closing]));
     await addAccount(a, 'Cuenta vacía desactivada', false);
 
     await note(closing, '1.000');

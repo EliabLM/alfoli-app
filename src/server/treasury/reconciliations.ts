@@ -1,8 +1,9 @@
 import { randomUUID } from 'node:crypto';
-import type { MoneyAccount } from '@/domain/accounts';
+import { originalAccounts, type MoneyAccount } from '@/domain/accounts';
 import { countedCashCheck, countSheet, planCountedCash, type CountedCash, type CountSheet } from '@/domain/count';
 import {
-  channelDifferences,
+  accountDifferences,
+  closingDifferences,
   entriesAtClosing,
   pendingEntries,
   planClose,
@@ -10,7 +11,7 @@ import {
   planRealMoney,
   proposedIncomeDate,
   skippedFortnights,
-  type ChannelDifference,
+  type AccountDifference,
   type ChurchPerson,
   type NotedMoney,
   type RealMoney,
@@ -29,13 +30,13 @@ import {
   type TitheTransfer,
 } from '@/domain/tithe-of-tithes';
 import { Prisma } from '@/generated/prisma/client';
-import { ledger, type Channel, type Entry, type LedgerRow } from '@/domain/ledger';
+import { ledger, type Entry, type LedgerRow } from '@/domain/ledger';
 import { centsFromDecimal, decimalFromCents } from '@/domain/money';
 import type { Rejection } from '@/domain/funds';
 import { localDate } from '@/domain/time';
 import type { Db } from '../db';
 import type { Tx } from '../tenancy';
-import { loadAccounts, loadChannelAccounts, withBalances, type AccountWithBalance } from './accounts';
+import { loadAccounts, withBalances, type AccountWithBalance } from './accounts';
 import { asTreasurer, inChurchOf, orThrow, TreasuryError } from './context';
 import { loadEntryCatalogs } from './catalogs';
 import { loadFunds } from './funds';
@@ -56,31 +57,24 @@ const RECONCILIATION_FIELDS = {
   opening: true,
 } as const;
 
-/** The columns of the real money of each channel; their names are also those of the audit snapshot. */
-const REAL_MONEY_COLUMNS = {
-  CASH: { amount: 'realCash', note: 'cashNote' },
-  TRANSFER: { amount: 'realTransfer', note: 'transferNote' },
-} as const;
+/** The real money of a reconciliation, one row per account noted. */
+const REAL_MONEY_FIELDS = { accountId: true, amount: true, note: true } as const;
 
-const REAL_MONEY_FIELDS = { realCash: true, cashNote: true, realTransfer: true, transferNote: true } as const;
+type RealMoneyRow = { accountId: string; amount: Prisma.Decimal; note: string | null };
 
-type RealMoneyRow = {
-  realCash: Prisma.Decimal | null;
-  cashNote: string | null;
-  realTransfer: Prisma.Decimal | null;
-  transferNote: string | null;
-};
+const toRealMoney = ({ amount, note }: RealMoneyRow): RealMoney => ({ amount: centsFromDecimal(amount.toFixed(2)), note });
 
-function toRealMoney(row: RealMoneyRow, channel: Channel): RealMoney | null {
-  const columns = REAL_MONEY_COLUMNS[channel];
-  const amount = row[columns.amount];
-  return amount ? { amount: centsFromDecimal(amount.toFixed(2)), note: row[columns.note] } : null;
-}
+const notedMoney = (rows: readonly RealMoneyRow[]): NotedMoney =>
+  Object.fromEntries(rows.map((row) => [row.accountId, toRealMoney(row)]));
 
-const notedMoney = (row: RealMoneyRow): NotedMoney => ({
-  CASH: toRealMoney(row, 'CASH'),
-  TRANSFER: toRealMoney(row, 'TRANSFER'),
-});
+/**
+ * The columns of the reconciliation that still keep the real money of the two
+ * original accounts, by their channel, until the channel goes (issue 161).
+ */
+const REAL_MONEY_COLUMNS = [
+  { amount: 'realCash', note: 'cashNote' },
+  { amount: 'realTransfer', note: 'transferNote' },
+] as const;
 
 /** An optional amount of the reconciliation, as its column keeps it. */
 const toCents = (amount: Prisma.Decimal | null) => (amount ? centsFromDecimal(amount.toFixed(2)) : null);
@@ -129,8 +123,8 @@ export async function lockReconciliation(tx: Tx, reconciliationId: string): Prom
 export type ClosedReconciliation = Reconciliation & {
   attendees: ChurchPerson[];
   entryCount: number;
-  /** Each channel against the book as it was at the closing (story 48). */
-  differences: ChannelDifference[];
+  /** Each account against the book as it was at the closing (story 48). */
+  differences: AccountDifference[];
   /** What was moved to the Diezmo de diezmos; null in one closed before the app did it. */
   titheTransfer: bigint | null;
 };
@@ -143,13 +137,13 @@ export type Reconciliations = {
         count: CountSheet;
         /** The accounts with what the book says each holds, for the transfers of the count. */
         accounts: AccountWithBalance[];
-        differences: ChannelDifference[];
+        differences: AccountDifference[];
         /** The counted cash against what was recorded in cash (spec 128, stories 1 to 9). */
         countedCash: CountedCash;
         /** The five lines of the sheet (spec 128, stories 25 to 34). */
         summary: FortnightSummary;
         titheTransfer: TitheTransfer;
-        /** The opening balances by fund and channel; only in the opening one. */
+        /** The opening balances by fund and account; only in the opening one. */
         openingSheet: OpeningSheet | null;
       })
     | null;
@@ -170,7 +164,7 @@ export type Reconciliations = {
 /** What the list and the minutes read of each reconciliation. */
 const SUMMARY_FIELDS = {
   ...RECONCILIATION_FIELDS,
-  ...REAL_MONEY_FIELDS,
+  realMoney: { select: REAL_MONEY_FIELDS },
   titheTransfer: true,
   countedCash: true,
   attendees: { select: { userId: true, name: true, membership: { select: { role: true } } } },
@@ -183,12 +177,17 @@ const loadSummaries = (tx: Tx) =>
 type SummaryRow = Awaited<ReturnType<typeof loadSummaries>>[number];
 
 /** The minutes show the name each attendee had at the meeting, not the one they have now (spec #79, story 20). */
-function toClosed(row: SummaryRow, closedRows: SummaryRow[], entries: Entry[]): ClosedReconciliation {
+function toClosed(
+  row: SummaryRow,
+  closedRows: SummaryRow[],
+  entries: Entry[],
+  accounts: MoneyAccount[],
+): ClosedReconciliation {
   return {
     ...toReconciliation(row),
     attendees: row.attendees.map(({ userId, name, membership }) => ({ userId, name, role: membership.role })).sort(byName),
     entryCount: row._count.entries,
-    differences: channelDifferences(entriesAtClosing(entries, closedRows, row.id), notedMoney(row)),
+    differences: closingDifferences(entriesAtClosing(entries, closedRows, row.id), accounts, notedMoney(row.realMoney)),
     titheTransfer: toCents(row.titheTransfer),
   };
 }
@@ -202,12 +201,12 @@ export function getReconciliations(db: Db, userId: string, now: Date = new Date(
     const accounts = await loadAccounts(tx);
     const openRow = rows.find((row) => row.status === 'OPEN');
     const closedRows = rows.filter((row) => row.status === 'CLOSED');
-    const closed = closedRows.map((row) => toClosed(row, closedRows, entries));
+    const closed = closedRows.map((row) => toClosed(row, closedRows, entries, accounts));
     const open = openRow
       ? {
           ...(await withCount(tx, toReconciliation(openRow), entries, accounts)),
           accounts: withBalances(accounts, entries),
-          differences: channelDifferences(entries, notedMoney(openRow)),
+          differences: accountDifferences(entries, accounts, notedMoney(openRow.realMoney)),
           countedCash: countedCashCheck(await loadFunds(tx), pendingEntries(entries), openRow.id, toCents(openRow.countedCash), accounts),
           summary: fortnightSummary(await loadFunds(tx), entries, closed[0] ?? null),
           titheTransfer: titheTransferSummary(await loadFunds(tx), entries, toCents(openRow.titheTransfer)),
@@ -244,15 +243,15 @@ export function getMinutes(db: Db, userId: string, reconciliationId: string): Pr
     if (!row) return null;
 
     const entries = await loadEntries(tx);
-    const summary = toClosed(row, closedRows, entries);
+    const accounts = await loadAccounts(tx);
+    const summary = toClosed(row, closedRows, entries, accounts);
     const funds = (await loadFunds(tx)).sort((a, b) => a.name.localeCompare(b.name, 'es'));
     const taken = entries.filter((entry) => entry.reconciliationId === row.id);
-    const accounts = await loadAccounts(tx);
     const book = ledger(funds, taken, { ...(await loadEntryCatalogs(tx)), members: await loadMembers(tx), accounts });
     return {
       ...summary,
       countedCash: row.countedCash ? countedCashCheck(funds, taken, row.id, toCents(row.countedCash), accounts) : null,
-      totals: minutesTotals(funds, taken, entriesAtClosing(entries, closedRows, row.id)),
+      totals: minutesTotals(funds, taken, entriesAtClosing(entries, closedRows, row.id), accounts),
       tithe: { ...takenTithes(funds, taken), transferred: summary.titheTransfer },
       movements: book.rows.map((line) => ({ ...line, earlier: isLateEntry(line, summary.fortnight) })),
     };
@@ -335,15 +334,19 @@ export function closeReconciliation(
     const people = await loadPeople(tx);
     const entries = await loadEntries(tx);
     const noted = row
-      ? await tx.reconciliation.findUniqueOrThrow({ where: { id: row.id }, select: { ...REAL_MONEY_FIELDS, titheTransfer: true } })
+      ? await tx.reconciliation.findUniqueOrThrow({
+          where: { id: row.id },
+          select: { realMoney: { select: REAL_MONEY_FIELDS }, titheTransfer: true },
+        })
       : null;
+    const accounts = await loadAccounts(tx);
     const { entryIds, attendeeIds, attendees, fortnight, balancesDate } = orThrow(
-      planClose(row, entries, people, input.attendeeIds, noted ? notedMoney(noted) : undefined),
+      planClose(row, entries, people, input.attendeeIds, notedMoney(noted?.realMoney ?? []), accounts),
     );
     const reconciliationId = row!.id;
     // Added up from the same entries the closing takes.
     const { titheTransfer } = noted!;
-    const transfer = orThrow(planTitheTransfer(await loadFunds(tx), entries, row!, toCents(titheTransfer), await loadAccounts(tx)));
+    const transfer = orThrow(planTitheTransfer(await loadFunds(tx), entries, row!, toCents(titheTransfer), accounts));
     if (transfer.entry) entryIds.push((await saveEntry(context, userId, transfer.entry)).id);
 
     await tx.reconciliationAttendee.createMany({
@@ -382,45 +385,51 @@ export function closeReconciliation(
 }
 
 /**
- * Notes the real money of one channel in the open reconciliation (story 47),
+ * Notes the real money of one account in the open reconciliation (story 47),
  * with the note that explains its difference (story 49). Saving it again
  * corrects it. The lock keeps it from slipping into one that is closing.
  */
 export function noteRealMoney(
   db: Db,
   userId: string,
-  input: { reconciliationId: string; channel?: string; accountId?: string; amount: string; note: string },
+  input: { reconciliationId: string; accountId: string; amount: string; note: string },
 ): Promise<void> {
   return asTreasurer(db, userId, async ({ tx, churchId, log }) => {
     const meeting = await lockReconciliation(tx, input.reconciliationId);
-    const { channel, realMoney } = orThrow(planRealMoney(meeting, input));
+    const accounts = await loadAccounts(tx);
+    const { accountId, realMoney } = orThrow(planRealMoney(meeting, input, accounts, await loadEntries(tx)));
     const reconciliationId = meeting!.id;
 
-    const columns = REAL_MONEY_COLUMNS[channel];
-    const row = await tx.reconciliation.findUniqueOrThrow({ where: { id: reconciliationId }, select: REAL_MONEY_FIELDS });
-    const before = toRealMoney(row, channel);
+    const key = { reconciliationId_accountId: { reconciliationId, accountId } };
+    const row = await tx.reconciliationRealMoney.findUnique({ where: key, select: REAL_MONEY_FIELDS });
+    const before = row ? toRealMoney(row) : null;
     if (before && before.amount === realMoney.amount && before.note === realMoney.note) return;
 
-    const snapshot = (money: RealMoney | null) => ({
-      [columns.amount]: money ? decimalFromCents(money.amount) : null,
-      [columns.note]: money?.note ?? null,
-    });
-    const after = snapshot(realMoney);
-    await tx.reconciliation.update({ where: { id: reconciliationId }, data: after });
-    // Also by account, while the channels live (issue 157).
-    const accountId = (await loadChannelAccounts(tx))[channel];
-    const byAccount = { amount: decimalFromCents(realMoney.amount), note: realMoney.note };
+    const values = { amount: decimalFromCents(realMoney.amount), note: realMoney.note };
     await tx.reconciliationRealMoney.upsert({
-      where: { reconciliationId_accountId: { reconciliationId, accountId } },
-      create: { churchId, reconciliationId, accountId, ...byAccount },
-      update: byAccount,
+      where: key,
+      create: { churchId, reconciliationId, accountId, ...values },
+      update: values,
+    });
+    const columns = REAL_MONEY_COLUMNS[originalAccounts(accounts).findIndex((account) => account.id === accountId)];
+    if (columns) {
+      await tx.reconciliation.update({
+        where: { id: reconciliationId },
+        data: { [columns.amount]: values.amount, [columns.note]: values.note },
+      });
+    }
+
+    const snapshot = (money: RealMoney | null) => ({
+      accountId,
+      realMoney: money ? decimalFromCents(money.amount) : null,
+      realMoneyNote: money?.note ?? null,
     });
     await log({
       action: 'reconciliation.realMoneyNoted',
       entity: 'Reconciliation',
       entityId: reconciliationId,
       before: snapshot(before),
-      after,
+      after: snapshot(realMoney),
     });
   });
 }

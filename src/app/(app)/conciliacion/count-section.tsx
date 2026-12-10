@@ -1,7 +1,7 @@
 'use client';
 
 import Link from 'next/link';
-import { useActionState, useEffect, useId, useRef, useState, type ReactNode } from 'react';
+import { useActionState, useEffect, useRef, useState, type ReactNode } from 'react';
 import { Pencil } from 'lucide-react';
 import type { CountedCash, CountLine, CountSheet } from '@/domain/count';
 import type { FortnightSummary } from '@/domain/fortnight-summary';
@@ -22,32 +22,18 @@ import { TitheTotalsCard } from '../libro/tithe-totals';
 import { NotLoaded } from '../load-state';
 import type { Reloading } from '../use-reloadable';
 import { recordEnvelopeAction } from './actions';
-import { CountTabs, useCountTabs } from './count-tabs';
+import { Block } from './block';
+import { COUNT_PARTS, PartTabs, TAB_BLOCK, usePartTabs } from './part-tabs';
 import { CountedCashBlock, CountedCashLine } from './counted-cash';
 import { FortnightSummaryLines } from './fortnight-summary';
 import { LooseCash } from './loose-cash';
 import { TitheKeysHelp } from './tithe-keys-help';
 import { Transfers } from './transfers';
 
-// The count (Conteo) of the meeting, as the Design (spec 128): envelopes, cash
-// offerings, transfers, counted cash and summary, one tab each on a phone, and
-// the distribution below. On a wide screen the counted cash and the summary
+// The count (Conteo) of the meeting, as the Design (specs 128 and 155):
+// envelopes, cash offerings, transfers, the real money, counted cash and
+// summary, one tab each on a phone, and the distribution below. On a wide screen the counted cash and the summary
 // stay at the side.
-
-export function Block({ title, hint, children, className }: { title: string; hint: string; children: ReactNode; className?: string }) {
-  const id = useId();
-  return (
-    <section aria-labelledby={id} className={cn('space-y-3 border-t border-border pt-4', className)}>
-      <div>
-        <h3 id={id} className="text-base font-semibold">
-          {title}
-        </h3>
-        <p className="text-sm text-muted-foreground">{hint}</p>
-      </div>
-      {children}
-    </section>
-  );
-}
 
 function Total({ label, amount, testId }: { label: string; amount: bigint; testId: string }) {
   return (
@@ -161,9 +147,6 @@ function EnvelopeForm({
   );
 }
 
-/** On a phone a part starts right under the bar of the tabs, which already draws the line. */
-const TAB_BLOCK = 'max-md:border-t-0 max-md:pt-0';
-
 /** What the meeting counts. A pastor sees the same figures, without the forms. */
 export function CountSection({
   reconciliationId,
@@ -172,6 +155,7 @@ export function CountSection({
   countedCash,
   summary,
   accounts,
+  realMoney,
   members,
   canWrite,
   reloading,
@@ -183,6 +167,8 @@ export function CountSection({
   countedCash: CountedCash;
   summary: FortnightSummary;
   accounts: AccountOption[];
+  /** The real money by account, which goes after the transfers. */
+  realMoney: ReactNode;
   members: Member[];
   canWrite: boolean;
   /** Whether the figures could be loaded again after the last save. */
@@ -192,14 +178,14 @@ export function CountSection({
   const { envelopes, looseCash, transfers, expenses } = count;
   const { status } = reloading;
   const current = status === 'ready';
-  const tabs = useCountTabs();
+  const tabs = usePartTabs(COUNT_PARTS);
   return (
     // The tabs are fixed at the top of a phone: the field the cursor goes back to stays below them.
     <div ref={tabs.start} className="space-y-5 max-md:[&_input]:scroll-mt-32">
       {!canWrite && <Alert variant="info">Usted ve el conteo en modo de solo lectura.</Alert>}
-      <CountTabs tabs={tabs}>
+      <PartTabs tabs={tabs} label="Partes del conteo">
         {current && <CountedCashLine countedCash={countedCash} onClick={() => tabs.select('counted')} />}
-      </CountTabs>
+      </PartTabs>
       <div className="space-y-5 xl:grid xl:grid-cols-[minmax(0,1fr)_22rem] xl:items-start xl:gap-x-6 xl:gap-y-5 xl:space-y-0">
         <div className="min-w-0 space-y-5">
           <div {...tabs.panel('envelopes')}>
@@ -247,6 +233,8 @@ export function CountSection({
               />
             </Block>
           </div>
+
+          <div {...tabs.panel('money')}>{realMoney}</div>
         </div>
 
         {/* Taller than the screen, the side column scrolls on its own: the summary is always within reach. */}

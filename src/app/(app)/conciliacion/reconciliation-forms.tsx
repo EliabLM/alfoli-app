@@ -2,10 +2,9 @@
 
 import { useActionState, useEffect, useState } from 'react';
 import { formatPesos } from '@/domain/money';
-import { differenceLabel, REAL_MONEY_MISSING, type ChannelDifference } from '@/domain/reconciliation';
+import { differenceLabel, REAL_MONEY_MISSING, type AccountDifference } from '@/domain/reconciliation';
 import { INITIAL_FORM_STATE } from '../form-state';
 import { closeReconciliationAction, openOpeningBalancesAction, openReconciliationAction } from './actions';
-import { CHANNEL_LABEL } from './channel-label';
 import { Alert } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
@@ -52,7 +51,7 @@ export function CloseReconciliationForm({
   reconciliationId: string;
   people: Person[];
   pendingCount: number;
-  differences: ChannelDifference[];
+  differences: AccountDifference[];
   /** What closing will move to the Diezmo de diezmos. */
   titheTransfer: bigint;
   /** Only in the opening one: whether any balance is saved, and whether something typed is not. */
@@ -132,8 +131,8 @@ export function CloseReconciliationForm({
               <Alert variant="warning">
                 <ul>
                   {unsquared.map((line) => (
-                    <li key={line.channel}>
-                      {CHANNEL_LABEL[line.channel]}: {differenceLabel(line.difference).toLowerCase()}
+                    <li key={line.accountId}>
+                      {line.name}: {differenceLabel(line.difference).toLowerCase()}
                     </li>
                   ))}
                 </ul>

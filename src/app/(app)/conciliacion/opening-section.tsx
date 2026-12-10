@@ -11,7 +11,8 @@ import { INITIAL_FORM_STATE } from '../form-state';
 import { NotLoaded } from '../load-state';
 import type { Reloading } from '../use-reloadable';
 import { saveOpeningBalancesAction } from './actions';
-import { Block } from './count-section';
+import { Block } from './block';
+import { TAB_BLOCK } from './part-tabs';
 import { typed } from './real-money-section';
 
 // The opening balances (Saldos iniciales) of the first reconciliation. A card
@@ -226,6 +227,7 @@ export function OpeningSection({
   return (
     <Block
       title="Saldos iniciales"
+      className={TAB_BLOCK}
       hint="Solo en la primera conciliación. Lo que quedó en cada fondo, en cada cuenta, al terminar la última reunión en papel. Deje vacío lo que no tenga plata."
     >
       {canWrite ? (

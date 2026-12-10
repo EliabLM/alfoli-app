@@ -110,8 +110,9 @@ test('conciliación sin conexión: cada bloque dice que no cargó y no se puede 
   await restore();
   await money.getByRole('button', { name: 'Intentar de nuevo' }).click();
   await expect(open.getByText(/No pudimos cargar/)).toHaveCount(0);
-  await expect(offerings.getByTestId('loose-cash-total')).toHaveText('$40.000');
   await expect(money.getByRole('group', { name: 'Efectivo' }).getByTestId('book-balance')).toHaveText('$160.000');
+  await showPart(page, 'Ofrendas');
+  await expect(offerings.getByTestId('loose-cash-total')).toHaveText('$40.000');
   await expect(block('Diezmo de diezmos').getByTestId('tithe-proposal')).toHaveText('$12.000');
   await expect(open.getByRole('heading', { name: '2 movimientos pendientes' })).toBeVisible();
   await expect(open.getByRole('button', { name: 'Cerrar conciliación' })).toBeVisible();
