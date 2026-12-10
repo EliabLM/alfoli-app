@@ -4,13 +4,12 @@ import type { NextMeeting } from '@/domain/home';
 import { formatPesos } from '@/domain/money';
 import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
+import { RECORD_TITHE_PATH } from '../libro/record-tithe-path';
 
 // Para la próxima reunión, the first block of the home page (Design, «Inicio ·
 // spec 181»; issue 182). The figures and the words come from the domain
 // (../../../domain/home.ts): this only lays them out.
 
-/** Where «Registrar diezmo» goes: the book, with the panel open on the tithes fund. */
-export const RECORD_TITHE_HREF = '/libro?registrar=diezmo';
 const RECONCILIATION_HREF = '/conciliacion';
 
 // Each button starts at the width of its text: side by side while both fit, one per row when they do not.
@@ -30,7 +29,7 @@ export function NextMeetingBlock({ nextMeeting, canWrite }: { nextMeeting: NextM
   const { fortnight, skippedWarning, pending, open, nextStep } = nextMeeting;
   const recordTithe = (
     <Button asChild size="lg" variant={open ? 'outline' : 'default'} className={BUTTON}>
-      <Link href={RECORD_TITHE_HREF}>
+      <Link href={RECORD_TITHE_PATH}>
         <Plus aria-hidden="true" />
         Registrar diezmo
       </Link>

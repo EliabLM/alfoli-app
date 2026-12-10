@@ -24,18 +24,61 @@ async function slowNavigations(page: Page, ms: number) {
 
 const skeleton = (page: Page) => page.getByLabel('Cargando el libro');
 
+/**
+ * Holds what the server answers to a navigation until the returned function is
+ * called; prefetches go through. What shows meanwhile is what the user looks at
+ * on a slow connection, however fast this machine is.
+ */
+async function holdNavigations(page: Page) {
+  let release = () => {};
+  const released = new Promise<void>((resolve) => (release = resolve));
+  await page.route(
+    (url) => url.searchParams.has('_rsc'),
+    async (route) => {
+      if (!route.request().headers()['next-router-prefetch']) await released;
+      await route.continue();
+    },
+  );
+  return release;
+}
+
+/** The skeleton has the shape of the page: the title and no spinner. */
+async function expectSkeleton(page: Page) {
+  await expect(skeleton(page)).toBeVisible();
+  await expect(skeleton(page).getByRole('heading', { name: 'Libro', exact: true })).toBeVisible();
+}
+
 test('esqueleto de carga del libro: entering the book shows its shape while it loads, and the book follows', async ({ page }) => {
+  // Right after signing in, with the links of the home page already asking for what a tap shows at once.
+  const prefetched = page.waitForResponse(
+    (response) => new URL(response.url()).pathname === '/libro' && !!response.request().headers()['next-router-prefetch'],
+  );
   await signIn(page);
-  await slowNavigations(page, 1500);
+  await (await prefetched).finished();
+  const release = await holdNavigations(page);
 
   await goTo(page, 'Libro');
-  await expect(skeleton(page)).toBeVisible();
-  // The skeleton has the shape of the page: the title and no spinner.
-  await expect(skeleton(page).getByRole('heading', { name: 'Libro', exact: true })).toBeVisible();
+  await expectSkeleton(page);
+  release();
 
   // The book follows: the treasurer can record (an empty book offers it in its card).
   await expect(page.getByRole('button', { name: /^Registrar/ }).first()).toBeVisible();
   await expect(skeleton(page)).toHaveCount(0);
+});
+
+test('esqueleto de carga desde «Registrar diezmo»: the book shows its shape and then opens the form', async ({ page }) => {
+  await signIn(page);
+  // Opening the app anew, which prefetches the links in another order than signing in does.
+  await page.reload({ waitUntil: 'networkidle' });
+  const release = await holdNavigations(page);
+
+  await page.getByRole('link', { name: 'Registrar diezmo' }).click();
+  await expectSkeleton(page);
+  release();
+
+  await expect(page.getByRole('dialog').getByRole('button', { name: 'Guardar ingreso' })).toBeVisible();
+  // The address is left clean: a reload does not open the form again.
+  await expect(page).toHaveURL(/\/libro$/);
 });
 
 test('guardar no cuelga el libro: an income, an expense and an edit refresh the book without getting stuck', async ({ page }, testInfo) => {
