@@ -54,7 +54,7 @@ test.describe('laptop, menu hidden', () => {
     await sideMenu(page).getByRole('button', { name: 'Ocultar menú' }).click();
     const nav = page.getByRole('navigation', { name: 'Principal' });
 
-    for (const section of ['Libro', 'Conciliar', 'Miembros', 'Fondos', 'Ministerios', 'Rubros', 'Equipo', 'Bitácora']) {
+    for (const section of ['Libro', 'Conciliar', 'Miembros', 'Fondos', 'Cuentas', 'Ministerios', 'Rubros', 'Equipo', 'Bitácora']) {
       // Off the menu first, as a hand does between two icons, so the last name closes.
       await page.mouse.move(600, 400, { steps: 4 });
       await expect(page.getByRole('tooltip')).toHaveCount(0);

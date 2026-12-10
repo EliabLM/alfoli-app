@@ -26,6 +26,7 @@ test('cada pantalla dice su nombre en la pestaña', async ({ page }) => {
     ['/conciliacion', 'Conciliación'],
     ['/miembros', 'Miembros'],
     ['/fondos', 'Fondos'],
+    ['/cuentas', 'Cuentas'],
     ['/ministerios', 'Ministerios'],
     ['/rubros', 'Rubros'],
     ['/equipo', 'Equipo'],

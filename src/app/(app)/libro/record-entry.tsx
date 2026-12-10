@@ -58,6 +58,7 @@ export function RecordEntryProvider({
   titheTotals,
   reloading,
   onSaved,
+  transferWith: _transferWith,
   children,
 }: {
   funds: FundOption[];
@@ -75,6 +76,8 @@ export function RecordEntryProvider({
   reloading: Reloading;
   /** Called after an entry is saved, with its id, for the book to load again. */
   onSaved: (entryId?: string) => void;
+  /** An account to move money out of (or into): the panel opens on that transfer (issue 160). */
+  transferWith?: string;
   children: ReactNode;
 }) {
   const [open, setOpen] = useState(false);
