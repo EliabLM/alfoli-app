@@ -34,7 +34,12 @@ export async function church(db: Db, name: string): Promise<Church> {
 export async function addAccount({ churchId }: Pick<Church, 'churchId'>, name: string, active = true): Promise<string> {
   const id = randomUUID();
   await asApp({ churchId }, (client) =>
-    client.query(`INSERT INTO money_accounts (id, church_id, name, active) VALUES ($1, $2, $3, $4)`, [id, churchId, name, active]),
+    // After the ones there, as the catalog will: the clock of Prisma and the one of the database may differ.
+    client.query(
+      `INSERT INTO money_accounts (id, church_id, name, active, created_at)
+       VALUES ($1, $2, $3, $4, (SELECT max(created_at) + interval '1 millisecond' FROM money_accounts WHERE church_id = $2))`,
+      [id, churchId, name, active],
+    ),
   );
   return id;
 }

@@ -27,7 +27,7 @@ const ENTRY_NOUN: Record<string, string> = {
   INCOME: 'un ingreso',
   EXPENSE: 'un gasto',
   FUND_TRANSFER: 'un traslado entre fondos',
-  CHANNEL_TRANSFER: 'un traslado entre medios',
+  CHANNEL_TRANSFER: 'un traslado entre cuentas',
   OPENING_BALANCE: 'un saldo inicial',
   REVERSAL: 'una anulación',
 };
@@ -153,7 +153,7 @@ const TYPE = {
   INCOME: 'Ingreso',
   EXPENSE: 'Gasto',
   FUND_TRANSFER: 'Traslado entre fondos',
-  CHANNEL_TRANSFER: 'Traslado entre medios',
+  CHANNEL_TRANSFER: 'Traslado entre cuentas',
   OPENING_BALANCE: 'Saldo inicial',
   REVERSAL: 'Anulación',
   PERSON: 'Persona',
@@ -191,6 +191,9 @@ const FIELDS: Record<string, Field> = {
   amount: pesos('Monto'),
   fundId: named('Fondo'),
   toFundId: named('Fondo de destino'),
+  accountId: named('Cuenta'),
+  toAccountId: named('Cuenta de destino'),
+  // The logs written before the accounts (spec 155) keep the channel.
   channel: mapped('Medio', CHANNEL),
   toChannel: mapped('Medio de destino', CHANNEL),
   anonymous: { label: 'Diezmo anónimo', text: YES_NO },

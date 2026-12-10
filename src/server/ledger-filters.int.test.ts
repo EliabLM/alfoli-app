@@ -72,7 +72,8 @@ describe('filters over the book of a church', () => {
   it('treasurer and pastor filter the same book of their church', async () => {
     for (const userId of [a.treasurerId, a.pastorId]) {
       expect(await concepts(userId, { fundId: a.ids.fundId, status: 'RECONCILED', memberId: a.ids.memberId })).toEqual(['Diezmo Iglesia A']);
-      expect(await concepts(userId, { accountId: a.nequiId })).toEqual(['Diezmo Iglesia A']);
+      // The closing takes the Diezmo de diezmos from the account where the tithes are.
+      expect(await concepts(userId, { accountId: a.nequiId })).toEqual(['Diezmo Iglesia A', 'Traslado al Diezmo de diezmos']);
       expect(await concepts(userId, { accountId: a.cashId })).toEqual(['Escobas Iglesia A']);
       expect(await concepts(userId, { ministryId: a.ids.ministryId, lineItemId: a.ids.lineItemId, status: 'PENDING' })).toEqual([
         'Escobas Iglesia A',

@@ -178,8 +178,9 @@ afterAll(async () => {
 
 describe('the migration of the entries to the accounts', () => {
   it('leaves the ledger, the reconciliations and the minutes as they were', async () => {
-    await withoutEntryAccounts();
+    // Read while the app keeps the accounts: without them the service no longer reads the book.
     const before = await whatIsSeen(a);
+    await withoutEntryAccounts();
 
     await migrate();
 

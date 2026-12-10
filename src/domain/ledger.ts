@@ -87,6 +87,9 @@ export type Entry = {
 export type NewEntry = Omit<Entry, 'id' | 'recordedAt' | 'accountId' | 'toAccountId'> &
   Partial<Pick<Entry, 'accountId' | 'toAccountId'>>;
 
+/** An entry of the book about to be saved, already in its account: all but the opening balances. */
+export type PlannedEntry = Omit<Entry, 'id' | 'recordedAt'>;
+
 /** What the treasurer typed in the form. */
 export type IncomeInput = {
   date: string;
@@ -217,7 +220,7 @@ export type EntryCatalogs = { funds: readonly Fund[]; accounts: readonly MoneyAc
 
 type Checked = {
   errors: string[];
-  common: Pick<NewEntry, 'date' | 'concept' | 'amount' | 'fundId' | 'accountId' | 'toAccountId' | 'channel'> | null;
+  common: Pick<PlannedEntry, 'date' | 'concept' | 'amount' | 'fundId' | 'accountId' | 'toAccountId' | 'channel'> | null;
 };
 
 /**
@@ -242,7 +245,7 @@ const NO_GIVER_ERROR = 'Elija el miembro o marque Anónimo.';
 export function planIncome(
   catalogs: EntryCatalogs & { members?: readonly Member[] },
   input: IncomeInput,
-): { ok: true; entry: NewEntry } | Rejection {
+): { ok: true; entry: PlannedEntry } | Rejection {
   const { funds, members = [] } = catalogs;
   const anonymous = input.anonymous === true;
   const isTithe = funds.some((candidate) => candidate.id === input.fundId && incomeKind(candidate) === 'TITHE');
@@ -304,7 +307,7 @@ function catalogError(noun: 'ministerio' | 'rubro', items: readonly CatalogItem[
 export function planExpense(
   catalogs: EntryCatalogs & { ministries: readonly CatalogItem[]; lineItems: readonly CatalogItem[] },
   input: ExpenseInput,
-): { ok: true; entry: NewEntry } | Rejection {
+): { ok: true; entry: PlannedEntry } | Rejection {
   const { errors, common } = checkMovement(catalogs, input);
 
   if (!input.ministryId) errors.push('Elija el ministerio.');
@@ -358,7 +361,7 @@ export type AccountTransferInput = {
  * origin and the fund of destination. The account is where the money sits, so
  * the accounts' balances do not change. A fund left below zero is no reason to refuse it.
  */
-export function planFundTransfer(catalogs: EntryCatalogs, input: FundTransferInput): { ok: true; entry: NewEntry } | Rejection {
+export function planFundTransfer(catalogs: EntryCatalogs, input: FundTransferInput): { ok: true; entry: PlannedEntry } | Rejection {
   const errors: string[] = [];
   const basics = checkBasics(input, errors);
   const from = checkFund(catalogs.funds, input.fromFundId, errors, 'de origen');
@@ -394,7 +397,7 @@ export const ACCOUNT_TRANSFER_CONCEPT = 'Traslado entre cuentas';
  * one entry with the account of origin and the account of destination, two
  * different active accounts, without changing the fund nor the total.
  */
-export function planAccountTransfer(catalogs: EntryCatalogs, input: AccountTransferInput): { ok: true; entry: NewEntry } | Rejection {
+export function planAccountTransfer(catalogs: EntryCatalogs, input: AccountTransferInput): { ok: true; entry: PlannedEntry } | Rejection {
   const errors: string[] = [];
   const basics = checkBasics(input, errors, ACCOUNT_TRANSFER_CONCEPT);
   const fund = checkFund(catalogs.funds, input.fundId, errors);
@@ -452,7 +455,7 @@ export function planEdit(
   },
   entry: Entry,
   input: ExpenseInput,
-): { ok: true; entry: NewEntry } | Rejection {
+): { ok: true; entry: PlannedEntry } | Rejection {
   const reconciled = reconciledRejection(entry);
   if (reconciled) return reconciled;
   if (entry.type === 'REVERSAL') return { ok: false, errors: ['Una anulación no se edita: si hay un error, bórrela y anule de nuevo.'] };
@@ -498,7 +501,7 @@ export function planReversal(
   entries: readonly Entry[],
   original: Entry,
   input: { reason: string; date: string },
-): { ok: true; entry: NewEntry } | Rejection {
+): { ok: true; entry: PlannedEntry } | Rejection {
   const reject = (error: string): Rejection => ({ ok: false, errors: [error] });
   if (original.type === 'REVERSAL') return reject('Una anulación no se anula: registre de nuevo el movimiento.');
   if (!original.reconciliationId) return reject('El movimiento está pendiente: no se anula, se edita o se borra.');

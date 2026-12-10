@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { CatalogItem, MinistryKind } from './catalog';
 import type { Fund } from './funds';
 import type { MoneyAccount } from './accounts';
-import { ledger, planAccountTransfer, planExpense, planIncome, type Entry, type NewEntry } from './ledger';
+import { ledger, planAccountTransfer, planExpense, planIncome, type Entry, type NewEntry, type PlannedEntry } from './ledger';
 import { accountWarnings, expenseWarnings, outflowWarning, overdrawnAccounts, restrictedOverdrawn } from './warnings';
 
 const fund = (id: string, name: string, extra: Partial<Fund> = {}): Fund => ({
@@ -39,7 +39,7 @@ const accounts = [
   account('a-old', 'Cuenta vieja', { active: false }),
 ];
 
-const expense = (fundId: string, ministryId: string, amount: string, accountId = 'a-ef'): NewEntry => {
+const expense = (fundId: string, ministryId: string, amount: string, accountId = 'a-ef'): PlannedEntry => {
   const planned = planExpense(
     { funds, accounts, ministries, lineItems: [] },
     { date: '2026-12-08', concept: 'Gasto de prueba', amount, fundId, accountId, ministryId, lineItemId: '', relatedParty: false },
@@ -50,7 +50,7 @@ const expense = (fundId: string, ministryId: string, amount: string, accountId =
 
 let sequence = 0;
 /** A saved entry from a planned one: a test only needs it in the book. */
-const saved = (entry: NewEntry): Entry => ({ ...entry, id: `e-${++sequence}`, recordedAt: new Date(2026, 11, 6, 12, 0, sequence) });
+const saved = (entry: PlannedEntry): Entry => ({ ...entry, id: `e-${++sequence}`, recordedAt: new Date(2026, 11, 6, 12, 0, sequence) });
 
 const income = (fundId: string, amount: string, accountId = 'a-ef'): Entry => {
   const planned = planIncome({ funds, accounts }, { date: '2026-12-06', concept: 'Ingreso de prueba', amount, fundId, accountId });
@@ -181,7 +181,7 @@ describe('restricted funds below zero in the ledger (story 33)', () => {
   });
 });
 
-const transfer = (fromAccountId: string, toAccountId: string, amount: string): NewEntry => {
+const transfer = (fromAccountId: string, toAccountId: string, amount: string): PlannedEntry => {
   const planned = planAccountTransfer({ funds, accounts }, { date: '2026-12-08', concept: '', amount, fundId: 'f-of', fromAccountId, toAccountId });
   if (!planned.ok) throw new Error(planned.errors.join(' '));
   return planned.entry;

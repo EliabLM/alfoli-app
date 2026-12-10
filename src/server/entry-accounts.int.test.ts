@@ -164,7 +164,8 @@ describe('a new entry', () => {
     // Changed together, the account written is kept (and checked).
     await update(`UPDATE entries SET channel = 'CASH', account_id = '${a.cashId}' WHERE id = $1`, cash.id);
     expect((await accountsByConcept(a))[0]).toMatchObject({ channel: 'CASH', account: 'Efectivo' });
-    await expect(update(`UPDATE entries SET channel = 'TRANSFER', account_id = '${a.cashId}' WHERE id = $1`, cash.id)).rejects.toThrow(
+    // An account changed without its channel does not match.
+    await expect(update(`UPDATE entries SET account_id = '${a.nequiId}' WHERE id = $1`, cash.id)).rejects.toThrow(
       'does not match its channel',
     );
   });

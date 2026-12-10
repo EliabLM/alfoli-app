@@ -265,7 +265,7 @@ describe('with two churches', () => {
     fundOfB = (await listFunds(db, b.treasurerId)).find((fund) => fund.kind === 'OFFERINGS')!;
     ministryOfB = await createMinistry(db, b.treasurerId, { name: 'Infantil' });
     lineItemOfB = await createLineItem(db, b.treasurerId, { name: 'Aseo' });
-    await recordExpense(db, b.treasurerId, expense(fundOfB.id, ministryOfB.id, { concept: 'Gasto de B', amount: '70.000' }));
+    await recordExpense(db, b.treasurerId, expense(fundOfB.id, ministryOfB.id, { concept: 'Gasto de B', amount: '70.000', accountId: b.cashId }));
   });
 
   it('each church sees only its own expenses and related-party payments', async () => {

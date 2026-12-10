@@ -38,6 +38,14 @@ beforeEach(async () => {
   infantil = await createMinistry(db, a.treasurerId, { name: 'Infantil' });
 });
 
+/**
+ * The warnings about funds and ministries. The expenses here go out of an
+ * Efectivo with no money, so they also warn about the account: that warning
+ * has its own tests (ledger-accounts.int.test.ts).
+ */
+const fundWarnings = ({ warnings }: { warnings: { code: string; message: string }[] }) =>
+  warnings.filter((warning) => warning.code !== 'ACCOUNT_NEGATIVE');
+
 afterAll(async () => {
   await Promise.all([db.$disconnect(), ownerPool.end(), appPool.end()]);
 });
@@ -67,7 +75,7 @@ describe('the warnings of recordExpense never block', () => {
 
     const saved = await recordExpense(db, a.treasurerId, expense(protemplo.id, infantil.id, '130.000'));
 
-    expect(saved.warnings).toEqual([
+    expect(fundWarnings(saved)).toEqual([
       { code: 'RESTRICTED_FUND_NEGATIVE', message: 'El fondo restringido «Protemplo» queda en negativo: \u2212$30.000.' },
     ]);
     const book = await getLedger(db, a.treasurerId);
@@ -80,7 +88,7 @@ describe('the warnings of recordExpense never block', () => {
 
     const saved = await recordExpense(db, a.treasurerId, expense(protemplo.id, infantil.id, '40.000'));
 
-    expect(saved.warnings).toEqual([]);
+    expect(fundWarnings(saved)).toEqual([]);
     expect((await getLedger(db, a.treasurerId)).overdrawn).toEqual([]);
   });
 
@@ -93,10 +101,10 @@ describe('the warnings of recordExpense never block', () => {
     const other = await recordExpense(db, a.treasurerId, expense(titheOfTithes.id, impostor.id, '10.000'));
     const plain = await recordExpense(db, a.treasurerId, expense(offerings.id, impostor.id, '10.000'));
 
-    expect(praise.warnings.map((warning) => warning.code)).toEqual(['PRAISE_NOT_FROM_TITHE_OF_TITHES']);
-    expect(right.warnings).toEqual([]);
-    expect(other.warnings.map((warning) => warning.code)).toEqual(['TITHE_OF_TITHES_NOT_FOR_PRAISE']);
-    expect(plain.warnings).toEqual([]);
+    expect(fundWarnings(praise).map((warning) => warning.code)).toEqual(['PRAISE_NOT_FROM_TITHE_OF_TITHES']);
+    expect(fundWarnings(right)).toEqual([]);
+    expect(fundWarnings(other).map((warning) => warning.code)).toEqual(['TITHE_OF_TITHES_NOT_FOR_PRAISE']);
+    expect(fundWarnings(plain)).toEqual([]);
   });
 
   it('warns about Alabanzas paid from another fund and about the Diezmo de diezmos paying another ministry', async () => {
@@ -104,9 +112,9 @@ describe('the warnings of recordExpense never block', () => {
     const other = await recordExpense(db, a.treasurerId, expense(titheOfTithes.id, infantil.id, '10.000'));
     const right = await recordExpense(db, a.treasurerId, expense(titheOfTithes.id, alabanzas.id, '10.000'));
 
-    expect(praise.warnings.map((warning) => warning.code)).toEqual(['PRAISE_NOT_FROM_TITHE_OF_TITHES']);
-    expect(other.warnings.map((warning) => warning.code)).toEqual(['TITHE_OF_TITHES_NOT_FOR_PRAISE']);
-    expect(right.warnings).toEqual([]);
+    expect(fundWarnings(praise).map((warning) => warning.code)).toEqual(['PRAISE_NOT_FROM_TITHE_OF_TITHES']);
+    expect(fundWarnings(other).map((warning) => warning.code)).toEqual(['TITHE_OF_TITHES_NOT_FOR_PRAISE']);
+    expect(fundWarnings(right)).toEqual([]);
     expect((await getLedger(db, a.treasurerId)).rows).toHaveLength(3);
   });
 
@@ -115,7 +123,7 @@ describe('the warnings of recordExpense never block', () => {
 
     const saved = await recordExpense(db, a.treasurerId, expense(protemplo.id, infantil.id, '10.000'));
 
-    expect(saved.warnings).toEqual([]);
+    expect(fundWarnings(saved)).toEqual([]);
   });
 
   it('logs the expense in the audit log in the same transaction, warned or not', async () => {
@@ -139,15 +147,15 @@ describe('with two churches', () => {
   it('the balances and the warnings of one church never count the entries of the other', async () => {
     const protemploB = await createFund(db, b.treasurerId, { name: 'Protemplo', restricted: true });
     const ministryB = await createMinistry(db, b.treasurerId, { name: 'Infantil' });
-    await recordIncome(db, b.treasurerId, income(protemploB.id, '500.000'));
-    await recordExpense(db, b.treasurerId, expense(protemploB.id, ministryB.id, '600.000'));
+    await recordIncome(db, b.treasurerId, { ...income(protemploB.id, '500.000'), accountId: b.cashId });
+    await recordExpense(db, b.treasurerId, { ...expense(protemploB.id, ministryB.id, '600.000'), accountId: b.cashId });
 
     expect((await getLedger(db, b.treasurerId)).overdrawn).toEqual([protemploB.id]);
     expect((await getLedger(db, a.treasurerId)).overdrawn).toEqual([]);
 
     // A's fund of the same name is empty: only A's own expense counts.
     const saved = await recordExpense(db, a.treasurerId, expense(protemplo.id, infantil.id, '1.000'));
-    expect(saved.warnings[0]?.message).toBe('El fondo restringido «Protemplo» queda en negativo: \u2212$1.000.');
+    expect(fundWarnings(saved)[0]?.message).toBe('El fondo restringido «Protemplo» queda en negativo: \u2212$1.000.');
   });
 
   it('a fund of another church is not found, so no warning leaks about it', async () => {

@@ -9,7 +9,7 @@
 
 import type { Fund, Rejection } from './funds';
 import { cashAccount, type MoneyAccount } from './accounts';
-import { bookAmount, fundBalances, incomeKind, planFundTransfer, type Channel, type Entry, type NewEntry } from './ledger';
+import { bookAmount, fundBalances, incomeKind, planFundTransfer, type Channel, type Entry, type PlannedEntry } from './ledger';
 import { parsePesos, type Cents } from './money';
 import { openRejection, pendingEntries, type Reconciliation } from './reconciliation';
 
@@ -141,7 +141,7 @@ export function planTitheTransfer(
   meeting: Pick<Reconciliation, 'meetingDate'>,
   stored: Cents | null,
   accounts: readonly MoneyAccount[],
-): { ok: true; amount: Cents; proposal: Cents; entry: NewEntry | null } | Rejection {
+): { ok: true; amount: Cents; proposal: Cents; entry: PlannedEntry | null } | Rejection {
   const { amount, proposal } = titheTransferSummary(funds, entries, stored);
   if (amount === 0n) return { ok: true, amount, proposal, entry: null };
 

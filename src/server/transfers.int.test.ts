@@ -187,7 +187,7 @@ describe('recordAccountTransfer', () => {
   });
 
   it('records the transfer in the audit log, in the same transaction', async () => {
-    const { entry } = await recordAccountTransfer(db, a.treasurerId, accountTransfer(offerings.id));
+    const entry = await recordAccountTransfer(db, a.treasurerId, accountTransfer(offerings.id));
 
     expect(await transferLog(a.churchId)).toEqual([
       {
@@ -269,7 +269,7 @@ describe('with two churches', () => {
     b = await makeChurch(db, 'Iglesia B');
     fundOfB = await createFund(db, b.treasurerId, { name: 'Origen' });
     otherFundOfB = await createFund(db, b.treasurerId, { name: 'Destino' });
-    await recordFundTransfer(db, b.treasurerId, fundTransfer(fundOfB.id, otherFundOfB.id, { concept: 'Traslado de B', amount: '70.000' }));
+    await recordFundTransfer(db, b.treasurerId, fundTransfer(fundOfB.id, otherFundOfB.id, { concept: 'Traslado de B', amount: '70.000', accountId: b.cashId }));
     await recordAccountTransfer(db, b.treasurerId, accountTransfer(fundOfB.id, { concept: 'Consignación de B', fromAccountId: b.cashId, toAccountId: b.nequiId }));
   });
 

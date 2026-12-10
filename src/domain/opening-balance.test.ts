@@ -206,7 +206,7 @@ describe('opening balances in the book', () => {
   });
 
   it('are not edited from the book: they are corrected in their reconciliation', () => {
-    const catalogs = { funds, members: [], ministries: [], lineItems: [] };
+    const catalogs = { funds, accounts: [], members: [], ministries: [], lineItems: [] };
 
     expect(planEdit(catalogs, entries[0], entryInput(entries[0]))).toEqual({
       ok: false,

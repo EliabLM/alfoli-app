@@ -34,7 +34,7 @@ import type { Rejection } from '@/domain/funds';
 import { localDate } from '@/domain/time';
 import type { Db } from '../db';
 import type { Tx } from '../tenancy';
-import { loadChannelAccounts } from './accounts';
+import { loadAccounts, loadChannelAccounts } from './accounts';
 import { asTreasurer, inChurchOf, orThrow, TreasuryError } from './context';
 import { loadEntryCatalogs } from './catalogs';
 import { loadFunds } from './funds';
@@ -242,7 +242,7 @@ export function getMinutes(db: Db, userId: string, reconciliationId: string): Pr
     const summary = toClosed(row, closedRows, entries);
     const funds = (await loadFunds(tx)).sort((a, b) => a.name.localeCompare(b.name, 'es'));
     const taken = entries.filter((entry) => entry.reconciliationId === row.id);
-    const book = ledger(funds, taken, { ...(await loadEntryCatalogs(tx)), members: await loadMembers(tx) });
+    const book = ledger(funds, taken, { ...(await loadEntryCatalogs(tx)), members: await loadMembers(tx), accounts: await loadAccounts(tx) });
     return {
       ...summary,
       countedCash: row.countedCash ? countedCashCheck(funds, taken, row.id, toCents(row.countedCash)) : null,
@@ -337,7 +337,7 @@ export function closeReconciliation(
     const reconciliationId = row!.id;
     // Added up from the same entries the closing takes.
     const { titheTransfer } = noted!;
-    const transfer = orThrow(planTitheTransfer(await loadFunds(tx), entries, row!, toCents(titheTransfer)));
+    const transfer = orThrow(planTitheTransfer(await loadFunds(tx), entries, row!, toCents(titheTransfer), await loadAccounts(tx)));
     if (transfer.entry) entryIds.push((await saveEntry(context, userId, transfer.entry)).id);
 
     await tx.reconciliationAttendee.createMany({

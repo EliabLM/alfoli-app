@@ -12,7 +12,7 @@
 
 import { cashAccount, firstDigitalAccount, type MoneyAccount } from './accounts';
 import type { Fund, Rejection } from './funds';
-import { bookAmount, incomeKind, isCashOffering, planIncome, type Entry, type IncomeKind, type NewEntry } from './ledger';
+import { bookAmount, incomeKind, isCashOffering, planIncome, type Entry, type IncomeKind, type PlannedEntry } from './ledger';
 import type { Member } from './members';
 import { formatPesos, parsePesos, type Cents } from './money';
 import { openRejection, pendingEntries, type Reconciliation } from './reconciliation';
@@ -37,7 +37,7 @@ export function planEnvelope(
   meeting: Meeting | null,
   input: { memberId: string; anonymous?: boolean; amount: string },
   accounts: readonly MoneyAccount[],
-): { ok: true; entry: NewEntry } | Rejection {
+): { ok: true; entry: PlannedEntry } | Rejection {
   const rejection = openRejection(meeting);
   if (rejection || !meeting) return rejection!;
   return planIncome(
@@ -82,7 +82,7 @@ export function planCountTransfer(
   meeting: Meeting | null,
   input: CountTransferInput,
   accounts: readonly MoneyAccount[],
-): { ok: true; entry: NewEntry } | Rejection {
+): { ok: true; entry: PlannedEntry } | Rejection {
   const rejection = openRejection(meeting);
   if (rejection || !meeting) return rejection!;
   if (input.kind !== 'TITHE' && input.kind !== 'OFFERING') return { ok: false, errors: ['Elija Diezmo u Ofrenda.'] };
@@ -115,7 +115,7 @@ export function planLooseCash(
   meeting: Meeting | null,
   input: LooseCashInput,
   accounts: readonly MoneyAccount[],
-): { ok: true; entry: NewEntry } | Rejection {
+): { ok: true; entry: PlannedEntry } | Rejection {
   const rejection = openRejection(meeting);
   if (rejection || !meeting) return rejection!;
   // The block says what to write.
