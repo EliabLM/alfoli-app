@@ -321,14 +321,15 @@ test('acta completa: close with a distribution, read the minutes, print them and
   await expect(page.getByRole('button')).toHaveCount(0);
   await expect(page.getByRole('link')).toHaveCount(0);
   await expect(page.getByRole('main')).toHaveCount(0);
-  await expect(sheet.getByRole('banner')).toContainText(church.name);
+  await expect(sheet.locator('header')).toContainText(church.name);
   for (const name of ['Resumen de la quincena', 'Presentes', 'Diezmos', 'Ofrendas', 'Reparto', 'Otros gastos', 'Control']) {
     await expect(sheet.getByRole('region', { name, exact: true })).toBeVisible();
   }
   await expect(sheet.getByRole('region', { name: 'Diezmos', exact: true })).toContainText('Familia Ríos Prueba');
   await expect(sheet.getByRole('region', { name: 'Firmas' }).getByRole('listitem')).toHaveCount(3);
-  await expect(sheet.getByRole('contentinfo')).toContainText('Documento interno de la iglesia: contiene datos personales.');
+  await expect(sheet.locator('footer')).toContainText('Documento interno de la iglesia: contiene datos personales.');
   await expectBlackAndWhite(page);
+  await page.screenshot({ path: testInfo.outputPath('acta-impresa.png'), fullPage: true });
   await page.pdf({ path: testInfo.outputPath('acta-impresa.pdf'), preferCSSPageSize: true });
   await page.emulateMedia({ media: null, colorScheme: null });
 
