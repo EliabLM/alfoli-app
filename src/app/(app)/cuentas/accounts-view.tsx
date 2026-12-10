@@ -27,7 +27,7 @@ export type AccountActions = { create: Action; rename: Action; change: Action; l
 // is room, one table with the form beside it.
 
 /** The columns of the table: account, balance, state and what can be done. */
-const COLUMNS = '@xl:grid-cols-[minmax(0,1fr)_7.5rem_7rem_13.5rem] @xl:gap-x-3';
+const COLUMNS = '@xl:grid-cols-[minmax(0,1fr)_7rem_6rem_14.5rem] @xl:gap-x-3';
 
 const cleaned = (name: string) => name.trim().replace(/\s+/g, ' ');
 
@@ -51,7 +51,7 @@ function NewAccountForm({ action, onCreated }: { action: Action; onCreated: (nam
 
   return (
     <Card asChild>
-      <form action={submit} aria-label="Cuenta nueva" noValidate className="flex flex-col gap-2.5 p-4 lg:w-[340px] lg:flex-none lg:p-5">
+      <form action={submit} aria-label="Cuenta nueva" noValidate className="flex flex-col gap-2.5 p-4 lg:w-[300px] lg:flex-none lg:p-5">
         <h2 className="hidden text-xl font-semibold lg:block">Cuenta nueva</h2>
         <Label htmlFor="new-account-name">Nombre de la cuenta nueva</Label>
         <Input
@@ -278,7 +278,7 @@ export function AccountsView({ catalog, canWrite, actions }: { catalog: AccountC
       ))}
     </ul>
   );
-  const heading = 'mt-1 text-[13px] font-semibold tracking-[.04em] text-muted-foreground uppercase @xl:sr-only';
+  const heading = 'mt-1 font-sans text-[13px] font-semibold tracking-[.04em] text-muted-foreground uppercase @xl:sr-only';
 
   return (
     <main className="mx-auto flex max-w-[1240px] flex-col gap-4 px-4 pt-4 pb-40 md:gap-5 md:px-8 md:pt-7 md:pb-12">
