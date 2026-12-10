@@ -15,16 +15,18 @@ const bar = (page: Page) => page.getByRole('navigation', { name: 'Principal' });
 test.describe('celular', () => {
   test.skip(({ isMobile }) => !isMobile, 'bottom bar: phone viewport only');
 
-  test('the treasurer moves through the four tabs of the bottom bar and the active one is marked', async ({ page }) => {
+  test('the treasurer moves through the five tabs of the bottom bar and the active one is marked', async ({ page }) => {
     await signIn(page);
     const tabs = bar(page).getByRole('link');
-    await expect(tabs).toHaveText(['Libro', 'Conciliar', 'Miembros', 'Más']);
+    await expect(tabs).toHaveText(['Inicio', 'Libro', 'Conciliar', 'Miembros', 'Más']);
+    await expect(bar(page).locator('[aria-current="page"]')).toHaveText('Inicio');
 
     for (const [tab, heading] of [
       ['Libro', 'Libro'],
       ['Conciliar', 'Conciliación'],
       ['Miembros', 'Miembros'],
       ['Más', 'Más'],
+      ['Inicio', 'Para la próxima reunión'],
     ]) {
       await bar(page).getByRole('link', { name: tab, exact: true }).click();
       await expect(page.getByRole('heading', { name: heading, exact: true })).toBeVisible();
@@ -97,7 +99,7 @@ test.describe('laptop', () => {
     const menu = bar(page);
     await expect(menu).toBeVisible();
     await expect(page.getByRole('navigation', { name: 'Principal' })).toHaveCount(1);
-    await expect(menu.getByRole('link')).toHaveText(['Libro', 'Conciliar', 'Miembros', 'Fondos', 'Cuentas', 'Ministerios', 'Rubros', 'Equipo', 'Bitácora']);
+    await expect(menu.getByRole('link')).toHaveText(['Inicio', 'Libro', 'Conciliar', 'Miembros', 'Fondos', 'Cuentas', 'Ministerios', 'Rubros', 'Equipo', 'Bitácora']);
 
     await menu.getByRole('link', { name: 'Conciliar', exact: true }).click();
     await expect(page.getByRole('heading', { name: 'Conciliación', exact: true })).toBeVisible();

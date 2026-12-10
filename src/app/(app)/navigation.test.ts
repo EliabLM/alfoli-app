@@ -2,18 +2,18 @@ import { describe, expect, it } from 'vitest';
 import { isActive, MORE_HREF, navigationFor } from './navigation';
 
 describe('navigationFor', () => {
-  it('the treasurer gets Libro · Conciliar · Miembros in the bar and the rest, with Cuentas after Fondos, in Más', () => {
+  it('the treasurer gets Inicio · Libro · Conciliar · Miembros in the bar and the rest, with Cuentas after Fondos, in Más', () => {
     const { tabs, more } = navigationFor('TREASURER');
-    expect(tabs.map((t) => t.label)).toEqual(['Libro', 'Conciliar', 'Miembros']);
-    expect(tabs.map((t) => t.href)).toEqual(['/libro', '/conciliacion', '/miembros']);
+    expect(tabs.map((t) => t.label)).toEqual(['Inicio', 'Libro', 'Conciliar', 'Miembros']);
+    expect(tabs.map((t) => t.href)).toEqual(['/', '/libro', '/conciliacion', '/miembros']);
     expect(more.map((m) => m.label)).toEqual(['Fondos', 'Cuentas', 'Ministerios', 'Rubros', 'Equipo', 'Bitácora']);
     expect(more.map((m) => m.href)).toEqual(['/fondos', '/cuentas', '/ministerios', '/rubros', '/equipo', '/bitacora']);
   });
 
-  it('the pastor gets Libro · Actas in the bar (and Más) and Miembros, Equipo, Bitácora and the catalogs in Más', () => {
+  it('the pastor gets Inicio · Libro · Actas in the bar (and Más) and Miembros, Equipo, Bitácora and the catalogs in Más', () => {
     const { tabs, more } = navigationFor('PASTOR');
-    expect(tabs.map((t) => t.label)).toEqual(['Libro', 'Actas']);
-    expect(tabs.map((t) => t.href)).toEqual(['/libro', '/conciliacion']);
+    expect(tabs.map((t) => t.label)).toEqual(['Inicio', 'Libro', 'Actas']);
+    expect(tabs.map((t) => t.href)).toEqual(['/', '/libro', '/conciliacion']);
     expect(more.map((m) => m.label)).toEqual(['Miembros', 'Fondos', 'Cuentas', 'Ministerios', 'Rubros', 'Equipo', 'Bitácora']);
   });
 
@@ -34,6 +34,11 @@ describe('isActive', () => {
     expect(isActive('/libro', '/libro')).toBe(true);
     expect(isActive('/libro/abc/editar', '/libro')).toBe(true);
     expect(isActive('/libro', '/conciliacion')).toBe(false);
+  });
+
+  it('marks Inicio only on the home page, not on every section', () => {
+    expect(isActive('/', '/')).toBe(true);
+    expect(isActive('/libro', '/')).toBe(false);
   });
 
   it('does not confuse paths that only share a prefix', () => {
