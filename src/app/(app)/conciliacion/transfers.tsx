@@ -288,7 +288,8 @@ export function Transfers({
         <div hidden={!current}>
           <TransferForm
             reconciliationId={reconciliationId}
-            accounts={digital}
+            // Without the book, the accounts go without a balance: it would be the one of before.
+            accounts={current ? digital : digital.map((account) => ({ ...account, balance: null }))}
             members={members}
             onSaved={(savedId, accountName) => {
               setNewId(savedId);
