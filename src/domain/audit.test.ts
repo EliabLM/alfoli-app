@@ -19,7 +19,7 @@ describe('describeAction', () => {
       title: 'Traslado entre fondos borrado',
     });
     expect(describeAction({ action: 'entry.created', after: { type: 'CHANNEL_TRANSFER' } }).sentence).toBe(
-      'registró un traslado entre medios',
+      'registró un traslado entre cuentas',
     );
   });
 
@@ -69,6 +69,18 @@ describe('describeChanges', () => {
     const after = { ...before, amount: '380000.00', channel: 'TRANSFER' };
     expect(describeChanges(before, after, names)).toEqual([
       { field: 'Monto', before: '$350.000', after: '$380.000' },
+      { field: 'Medio', before: 'Efectivo', after: 'Transferencia' },
+    ]);
+  });
+
+  it('names the account and the account of destination of an entry, and still reads the channel of an older log', () => {
+    const accounts = { ...names, a1: 'Efectivo', a2: 'Nequi del pastor' };
+    const before = { type: 'CHANNEL_TRANSFER', amount: '200000.00', fundId: 'f1', accountId: 'a1', toAccountId: 'a2' };
+    expect(describeChanges(before, { ...before, accountId: 'a2', toAccountId: 'a1' }, accounts)).toEqual([
+      { field: 'Cuenta', before: 'Efectivo', after: 'Nequi del pastor' },
+      { field: 'Cuenta de destino', before: 'Nequi del pastor', after: 'Efectivo' },
+    ]);
+    expect(describeChanges({ channel: 'CASH' }, { channel: 'TRANSFER' }, accounts)).toEqual([
       { field: 'Medio', before: 'Efectivo', after: 'Transferencia' },
     ]);
   });
