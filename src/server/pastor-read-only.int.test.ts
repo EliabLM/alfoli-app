@@ -84,6 +84,7 @@ const NOT_WRITES = new Set([
   'saveEntry',
   'removeEntry',
   'lockReconciliation',
+  'loadReconciliations',
   'loadEntries',
   'loadEntryCatalogs',
   'loadFunds',
@@ -100,6 +101,7 @@ const NOT_WRITES = new Set([
   'getEntry',
   'getReconciliations',
   'getMinutes',
+  'getHome',
   'listAuditLog',
   'getAuditEntry',
   // The invited person has no user yet: they present the token of the link.

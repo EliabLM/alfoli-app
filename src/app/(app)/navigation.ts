@@ -1,10 +1,10 @@
 /**
  * Sections of the app by role. The bottom bar (phone) and the side menu
  * (desktop) both read this list, so a new screen is added in one place.
- * The pastor only reads: its bar
- * is Libro · Actas · Más and none of these sections offers it a way to write.
+ * Inicio goes first for everyone (spec 181). The pastor only reads: its bar
+ * is Inicio · Libro · Actas · Más and none of these sections offers it a way to write.
  */
-export type NavIcon = 'ledger' | 'reconcile' | 'minutes' | 'members' | 'funds' | 'accounts' | 'ministries' | 'line-items' | 'team' | 'audit';
+export type NavIcon = 'home' | 'ledger' | 'reconcile' | 'minutes' | 'members' | 'funds' | 'accounts' | 'ministries' | 'line-items' | 'team' | 'audit';
 export type NavItem = { href: string; label: string; icon: NavIcon };
 export type Role = 'TREASURER' | 'PASTOR';
 
@@ -16,6 +16,7 @@ export const MORE_HREF = '/mas';
 /** Not a section: it is opened from the foot of the side menu and from Más, for every user. */
 export const PROFILE_HREF = '/perfil';
 
+const HOME: NavItem = { href: '/', label: 'Inicio', icon: 'home' };
 const LEDGER: NavItem = { href: '/libro', label: 'Libro', icon: 'ledger' };
 
 const MEMBERS: NavItem = { href: '/miembros', label: 'Miembros', icon: 'members' };
@@ -27,13 +28,13 @@ const TEAM: NavItem = { href: '/equipo', label: 'Equipo', icon: 'team' };
 const AUDIT: NavItem = { href: '/bitacora', label: 'Bitácora', icon: 'audit' };
 
 const TREASURER = {
-  tabs: [LEDGER, { href: '/conciliacion', label: 'Conciliar', icon: 'reconcile' }, MEMBERS],
+  tabs: [HOME, LEDGER, { href: '/conciliacion', label: 'Conciliar', icon: 'reconcile' }, MEMBERS],
   more: [FUNDS, ACCOUNTS, MINISTRIES, LINE_ITEMS, TEAM, AUDIT],
 } satisfies { tabs: NavItem[]; more: NavItem[] };
 
 /** The pastor reads the same screens; its bar shows the minutes of the reconciliations as Actas. */
 const PASTOR = {
-  tabs: [LEDGER, { href: '/conciliacion', label: 'Actas', icon: 'minutes' }],
+  tabs: [HOME, LEDGER, { href: '/conciliacion', label: 'Actas', icon: 'minutes' }],
   more: [MEMBERS, FUNDS, ACCOUNTS, MINISTRIES, LINE_ITEMS, TEAM, AUDIT],
 } satisfies { tabs: NavItem[]; more: NavItem[] };
 

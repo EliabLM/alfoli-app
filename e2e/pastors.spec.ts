@@ -85,13 +85,13 @@ test('the treasurer invites a pastor, who creates a clave, signs in and only rea
 
   // The navigation of the pastor: no section that writes.
   if (testInfo.project.name === 'celular') {
-    await expect(bar(page).getByRole('link')).toHaveText(['Libro', 'Actas', 'Más']);
+    await expect(bar(page).getByRole('link')).toHaveText(['Inicio', 'Libro', 'Actas', 'Más']);
     await bar(page).getByRole('link', { name: 'Más', exact: true }).click();
     await expect(page.getByText('Pastor · solo consulta')).toBeVisible();
     await expect(page.getByRole('main').getByRole('link')).toHaveText(['Perfil', 'Miembros', 'Fondos', 'Cuentas', 'Ministerios', 'Rubros', 'Equipo', 'Bitácora']);
     await expectNoSidewaysScroll(page);
   } else {
-    await expect(bar(page).getByRole('link')).toHaveText(['Libro', 'Actas', 'Miembros', 'Fondos', 'Cuentas', 'Ministerios', 'Rubros', 'Equipo', 'Bitácora']);
+    await expect(bar(page).getByRole('link')).toHaveText(['Inicio', 'Libro', 'Actas', 'Miembros', 'Fondos', 'Cuentas', 'Ministerios', 'Rubros', 'Equipo', 'Bitácora']);
   }
 
   // Every screen reads, and none offers a button that writes.

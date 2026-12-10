@@ -57,7 +57,9 @@ test('the treasurer accepts the privacy notice before using the app and download
   await expect(page).toHaveURL(/\/$/);
   await expect(page.getByRole('heading', { name: church.name })).toBeVisible();
 
-  // The template downloads from the app.
+  // The template downloads from Miembros, where members are added (issue 182).
+  await expect(page.getByRole('link', { name: 'Descargar plantilla de autorización' })).toHaveCount(0);
+  await goTo(page, 'Miembros');
   const downloadPromise = page.waitForEvent('download');
   await page.getByRole('link', { name: 'Descargar plantilla de autorización' }).click();
   const download = await downloadPromise;

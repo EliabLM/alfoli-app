@@ -17,20 +17,26 @@ const ACCOUNTS = [
   { id: 'a-nt', name: 'Nequi del tesorero', kind: 'REGULAR' as const, active: true, balance: -6_000_000n },
 ];
 
-function open(transferWith?: string) {
+const FUNDS = [
+  { id: 'f-ti', name: 'Diezmos', kind: 'TITHES' as const },
+  { id: 'f-of', name: 'Ofrendas', kind: 'OFFERINGS' as const },
+];
+
+function open(transferWith?: string, recordTithe = false) {
   render(
     <RecordEntryProvider
-      funds={[]}
+      funds={FUNDS}
       accounts={ACCOUNTS}
       ministries={[]}
       lineItems={[]}
       members={[]}
       today="2026-12-09"
       incomeDate="2026-11-30"
-      titheTotals={{ previous: 0n, tithes: 0n, total: 0n, proposal: 0n } as never}
+      titheTotals={{ fortnight: { total: 0n, envelopes: 0n, transfers: 0n, reversals: 0n }, previous: { balance: 0n, closed: null } }}
       reloading={{ status: 'ready', retry: vi.fn() }}
       onSaved={vi.fn()}
       transferWith={transferWith}
+      recordTithe={recordTithe}
     >
       <p>El libro</p>
     </RecordEntryProvider>,
@@ -61,6 +67,28 @@ describe('«Trasladar entre cuentas» from the catalog of accounts (issue 160)',
 
   it.each([undefined, 'otra'])('stays closed without an account of the church (%s)', (id) => {
     open(id);
+
+    expect(screen.queryByRole('dialog')).toBeNull();
+  });
+});
+
+describe('«Registrar diezmo» from the home page (issue 182)', () => {
+  const fund = () =>
+    within(screen.getByRole('group', { name: 'Fondo' }))
+      .getAllByRole<HTMLInputElement>('radio')
+      .filter((radio) => radio.checked)
+      .map((radio) => radio.value);
+
+  it('opens on an income of the tithes fund', () => {
+    open(undefined, true);
+
+    expect(screen.getByRole('dialog')).toBeTruthy();
+    expect(fund()).toEqual(['f-ti']);
+    expect(screen.getByRole('checkbox', { name: 'Anónimo' })).toBeTruthy();
+  });
+
+  it('stays closed when it is not asked for', () => {
+    open();
 
     expect(screen.queryByRole('dialog')).toBeNull();
   });

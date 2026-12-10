@@ -1,7 +1,7 @@
 'use client';
 
 import { useActionState, useEffect, useMemo, useState } from 'react';
-import { ChevronRight, Loader2, Plus, Search, User, Users, X } from 'lucide-react';
+import { ChevronRight, Download, Loader2, Plus, Search, User, Users, X } from 'lucide-react';
 import { findSameName, memberInitialsOf, searchMembers, type MemberType } from '@/domain/members';
 import { dayLabel } from '@/domain/time';
 import type { MemberSummary } from '@/server/treasury';
@@ -391,11 +391,22 @@ export function MembersView({
             Personas y familias a las que se les anotan diezmos, tal como van en el libro.
           </p>
         </div>
-        {canWrite && members.length > 0 && (
-          <Button type="button" size="lg" onClick={addNew} className="hidden md:inline-flex">
-            <Plus aria-hidden="true" />
-            Agregar miembro
-          </Button>
+        {canWrite && (
+          <div className="flex flex-wrap gap-2.5">
+            {/* Moved from the home page (issue 182): it is signed by whoever is added here. */}
+            <Button asChild variant="outline" size="lg">
+              <a href="/privacidad/plantilla">
+                <Download aria-hidden="true" />
+                Descargar plantilla de autorización
+              </a>
+            </Button>
+            {members.length > 0 && (
+              <Button type="button" size="lg" onClick={addNew} className="hidden md:inline-flex">
+                <Plus aria-hidden="true" />
+                Agregar miembro
+              </Button>
+            )}
+          </div>
         )}
       </header>
 

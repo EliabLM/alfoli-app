@@ -1,0 +1,158 @@
+import { describe, expect, it } from 'vitest';
+import type { Fund } from './funds';
+import { home, type HomeInput } from './home';
+import type { Entry } from './ledger';
+import type { Reconciliation } from './reconciliation';
+
+const fund = (id: string, name: string, kind: Fund['kind']): Fund => ({ id, name, kind, active: true, restricted: false });
+const tithes = fund('f-ti', 'Diezmos', 'TITHES');
+const offerings = fund('f-of', 'Ofrendas', 'OFFERINGS');
+const temple = fund('f-te', 'Protemplo', 'REGULAR');
+const funds = [tithes, offerings, temple];
+
+let sequence = 0;
+const entry = (extra: Partial<Entry> = {}): Entry => ({
+  id: `e-${++sequence}`,
+  type: 'INCOME',
+  date: '2026-12-15',
+  concept: 'Movimiento de prueba',
+  amount: 100n,
+  fundId: offerings.id,
+  accountId: 'a-ef',
+  toAccountId: null,
+  channel: 'CASH',
+  toFundId: null,
+  toChannel: null,
+  memberId: null,
+  ministryId: null,
+  lineItemId: null,
+  relatedParty: false,
+  recordedAt: new Date(Date.UTC(2026, 11, 18, 15, 0, sequence)),
+  reconciliationId: null,
+  looseCashOfId: null,
+  ...extra,
+});
+
+const pesos = (amount: number) => BigInt(amount) * 100n;
+const tithe = (amount: number, extra: Partial<Entry> = {}) => entry({ fundId: tithes.id, amount: pesos(amount), memberId: 'm-1', ...extra });
+const offering = (amount: number, extra: Partial<Entry> = {}) => entry({ amount: pesos(amount), ...extra });
+
+const reconciliation = (id: string, fortnight: string, meetingDate: string, extra: Partial<Reconciliation> = {}): Reconciliation => ({
+  id,
+  status: 'CLOSED',
+  fortnight,
+  meetingDate,
+  openedAt: new Date(`${meetingDate}T20:00:00Z`),
+  closedAt: new Date(`${meetingDate}T22:00:00Z`),
+  ...extra,
+});
+
+const openingOne = reconciliation('r-0', '2026-10-31', '2026-11-03', { opening: true });
+const lastMeeting = reconciliation('r-1', '2026-12-15', '2026-12-20');
+
+const input = (extra: Partial<HomeInput> = {}): HomeInput => ({
+  today: '2026-12-22',
+  funds,
+  entries: [],
+  reconciliations: [openingOne, lastMeeting],
+  ...extra,
+});
+
+describe('home: Para la próxima reunión (issue 182)', () => {
+  it('adds up the pending tithes and offerings as the summary of the fortnight, net of reversals, and counts them', () => {
+    const reversed = tithe(200_000, { reconciliationId: lastMeeting.id });
+    const entries = [
+      reversed,
+      tithe(700_000),
+      tithe(130_000, { anonymous: true, memberId: null }),
+      tithe(350_000, { channel: 'TRANSFER' }),
+      offering(60_000),
+      offering(40_000, { channel: 'TRANSFER' }),
+      entry({ type: 'REVERSAL', fundId: tithes.id, amount: pesos(200_000), reversesId: reversed.id, reversedType: 'INCOME' }),
+      // Neither tithes nor offerings: left out.
+      entry({ fundId: temple.id, amount: pesos(90_000) }),
+      entry({ type: 'EXPENSE', amount: pesos(15_000) }),
+    ];
+
+    expect(home(input({ entries })).nextMeeting.pending).toEqual({
+      tithes: pesos(980_000),
+      offerings: pesos(100_000),
+      total: pesos(1_080_000),
+      count: '3 diezmos y 2 ofrendas registrados, aún sin conciliar.',
+    });
+  });
+
+  it('is named after the fortnight a meeting held today would close: the next one, when that one is already closed', () => {
+    expect(home(input()).nextMeeting).toMatchObject({ fortnight: 'Quincena del 31 de diciembre', skippedWarning: null });
+    expect(home(input({ today: '2027-01-04' })).nextMeeting.fortnight).toBe('Quincena del 31 de diciembre');
+    expect(home(input({ today: '2027-01-17' })).nextMeeting.fortnight).toBe('Quincena del 15 de enero');
+  });
+
+  it('warns of the fortnights left without a reconciliation', () => {
+    const november = reconciliation('r-1', '2026-11-15', '2026-11-22');
+
+    expect(home(input({ reconciliations: [openingOne, november] })).nextMeeting).toMatchObject({
+      fortnight: 'Quincena del 15 de diciembre',
+      skippedWarning: 'Quedó sin conciliación la quincena del 30 de noviembre.',
+    });
+  });
+
+  it('with a reconciliation open, says so and takes its fortnight', () => {
+    const open = reconciliation('r-2', '2026-12-31', '2027-01-04', { status: 'OPEN', closedAt: null });
+
+    expect(home(input({ today: '2027-01-05', reconciliations: [openingOne, lastMeeting, open] })).nextMeeting).toMatchObject({
+      fortnight: 'Quincena del 31 de diciembre',
+      skippedWarning: null,
+      open: { id: 'r-2', label: 'Conciliación en curso: quincena del 31 de diciembre' },
+      nextStep: null,
+    });
+    expect(home(input()).nextMeeting.open).toBeNull();
+  });
+
+  it('the open one of the opening balances is called by what it holds', () => {
+    const open = reconciliation('r-0', '2026-11-30', '2026-12-04', { status: 'OPEN', closedAt: null, opening: true });
+
+    expect(home(input({ today: '2026-12-04', reconciliations: [open] })).nextMeeting.open).toEqual({
+      id: 'r-0',
+      label: 'Conciliación en curso: saldos iniciales',
+    });
+  });
+
+  it('with nothing pending of tithes or offerings has no figures, even with other entries pending', () => {
+    const entries = [entry({ type: 'EXPENSE', amount: pesos(15_000) }), entry({ fundId: temple.id })];
+
+    expect(home(input({ entries })).nextMeeting).toMatchObject({ pending: null, nextStep: null });
+    expect(home(input()).nextMeeting.pending).toBeNull();
+  });
+
+  it('counts one tithe or only offerings in their own words', () => {
+    const count = (entries: Entry[]) => home(input({ entries })).nextMeeting.pending?.count;
+
+    expect(count([tithe(10_000), offering(5_000)])).toBe('1 diezmo y 1 ofrenda registrados, aún sin conciliar.');
+    expect(count([tithe(10_000)])).toBe('1 diezmo registrado, aún sin conciliar.');
+    expect(count([tithe(10_000), tithe(20_000)])).toBe('2 diezmos registrados, aún sin conciliar.');
+    expect(count([offering(5_000)])).toBe('1 ofrenda registrada, aún sin conciliar.');
+    expect(count([offering(5_000), offering(6_000)])).toBe('2 ofrendas registradas, aún sin conciliar.');
+  });
+
+  it('a pending reversal alone is not a tithe registered: it subtracts, without a count', () => {
+    const reversed = tithe(200_000, { reconciliationId: lastMeeting.id });
+    const reversal = entry({ type: 'REVERSAL', fundId: tithes.id, amount: pesos(200_000), reversesId: reversed.id, reversedType: 'INCOME' });
+
+    expect(home(input({ entries: [reversed, reversal] })).nextMeeting.pending).toEqual({
+      tithes: pesos(-200_000),
+      offerings: 0n,
+      total: pesos(-200_000),
+      count: null,
+    });
+  });
+
+  it('a new church, with no meeting closed yet, is told the next step while nothing is pending', () => {
+    const nextStep = 'Registre los diezmos de la quincena y haga el primer conteo.';
+
+    expect(home(input({ reconciliations: [openingOne] })).nextMeeting).toMatchObject({ pending: null, nextStep });
+    expect(home(input({ reconciliations: [] })).nextMeeting.nextStep).toBe(nextStep);
+    // Once something is registered, the figures say it.
+    expect(home(input({ reconciliations: [openingOne], entries: [tithe(10_000)] })).nextMeeting.nextStep).toBeNull();
+  });
+});

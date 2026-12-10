@@ -128,6 +128,10 @@ _Avoid_: informe, reporte
 Movimiento con fecha de una quincena anterior a la de la conciliación que lo tomó, es decir, que entró tarde. Para la quincena del 30 son los fechados hasta el 15; para la del 15, hasta el fin del mes anterior. El acta lo marca.
 _Avoid_: atrasado, extemporáneo
 
+**Para la próxima reunión**:
+Los pendientes, sumados como el resumen de la quincena, bajo el nombre de la quincena que cerraría una reunión hecha hoy. No es un rango de fechas ni una conciliación. Es el primer bloque del Inicio.
+_Avoid_: quincena en curso, quincena actual
+
 **Pendiente**:
 Movimiento registrado que aún no ha tomado ninguna conciliación. Se puede editar.
 _Avoid_: abierto, borrador

@@ -98,6 +98,11 @@ function toReconciliation(row: ReconciliationRow): Reconciliation {
   return { id, status, openedAt, closedAt, opening, fortnight: dateOnly(fortnight), meetingDate: dateOnly(meetingDate) };
 }
 
+/** Every reconciliation of the user's church, open and closed. */
+export async function loadReconciliations(tx: Tx): Promise<Reconciliation[]> {
+  return (await tx.reconciliation.findMany({ select: RECONCILIATION_FIELDS })).map(toReconciliation);
+}
+
 const byName = (a: ChurchPerson, b: ChurchPerson) => a.name.localeCompare(b.name, 'es');
 
 /** Everyone with an account in the church (treasurer and pastors), who can be marked present. */

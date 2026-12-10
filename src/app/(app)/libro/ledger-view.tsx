@@ -85,10 +85,13 @@ export function LedgerView({
   // «Trasladar entre cuentas» of the catalog of accounts comes here with the
   // account in the address: it is read once and taken out, so a reload does not open it again.
   const [transferWith] = useState(() => params.get('trasladar') ?? undefined);
+  // «Registrar diezmo» of the home page comes with `registrar=diezmo`, read and taken out the same way.
+  const [recordTithe] = useState(() => params.get('registrar') === 'diezmo');
   useEffect(() => {
-    if (!params.has('trasladar')) return;
+    if (!params.has('trasladar') && !params.has('registrar')) return;
     const rest = new URLSearchParams(params);
     rest.delete('trasladar');
+    rest.delete('registrar');
     window.history.replaceState(null, '', rest.size > 0 ? `${pathname}?${rest}` : pathname);
   }, [params, pathname]);
   const shown = filterRows(book.rows, filters);
@@ -233,7 +236,7 @@ export function LedgerView({
   // book loads again after saving, even when the empty book's card goes away.
   if (!canWrite) return page;
   return (
-    <RecordEntryProvider funds={funds} accounts={accounts} ministries={ministries} lineItems={lineItems} members={members} today={today} incomeDate={incomeDate} titheTotals={book.titheTotals} reloading={reloading} onSaved={showSaved} transferWith={transferWith}>
+    <RecordEntryProvider funds={funds} accounts={accounts} ministries={ministries} lineItems={lineItems} members={members} today={today} incomeDate={incomeDate} titheTotals={book.titheTotals} reloading={reloading} onSaved={showSaved} transferWith={transferWith} recordTithe={recordTithe}>
       {page}
     </RecordEntryProvider>
   );
