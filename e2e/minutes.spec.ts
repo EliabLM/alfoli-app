@@ -2,7 +2,14 @@ import { expect, test, type Page } from '@playwright/test';
 import { fortnightName, fortnightOf, skippedFortnights, skippedFortnightWarning } from '../src/domain/reconciliation';
 import { localDate } from '../src/domain/time';
 import { createDb } from '../src/server/db';
-import { acceptInvitation, closeReconciliation, invitePastor, openReconciliation } from '../src/server/treasury';
+import {
+  acceptInvitation,
+  closeReconciliation,
+  getMinutes,
+  invitePastor,
+  openReconciliation,
+  reverseEntry,
+} from '../src/server/treasury';
 import { showPart } from './count-page';
 import { expectNoSidewaysScroll } from './layout';
 import { entryLine, openRecord, pickFund, save } from './ledger-page';
@@ -160,6 +167,51 @@ test('acta: «Acta anterior» and «Acta siguiente» move between the closed rec
 
   await others.getByRole('link', { name: `Acta siguiente: ${newer}` }).click();
   await expect(title(newer)).toBeVisible();
+});
+
+test('anulado después: the minutes keep the entry, say it was reversed and lead to where', async ({ page }, testInfo) => {
+  const church = registerChurch('Anulado después', 'Rosa Anula', `${testInfo.project.name} ${testInfo.retry} ${Date.now()}`);
+  await signInAndAccept(page, church);
+  await page.goto('/libro');
+  await recordOffering(page, 'Ofrenda repetida', '250000');
+
+  const meet = (when: Date) =>
+    withService(church.email, async (db, userId) => {
+      const { id } = await openReconciliation(db, userId, when);
+      await closeReconciliation(db, userId, { reconciliationId: id, attendeeIds: [userId] });
+      return id;
+    });
+  const first = await meet(daysAgo(20));
+  await withService(church.email, async (db, userId) => {
+    const [offering] = (await getMinutes(db, userId, first))!.movements;
+    await reverseEntry(db, userId, offering.id, { reason: 'Se registró dos veces' });
+  });
+
+  await page.goto(`/conciliacion/${first}`);
+  const row = page.getByRole('region', { name: 'Ofrendas', exact: true }).getByRole('listitem').filter({ hasText: 'Ofrenda repetida' });
+  const left = page
+    .getByRole('region', { name: 'Resumen de la quincena' })
+    .getByRole('term')
+    .filter({ hasText: /^Queda$/ })
+    .locator('xpath=following-sibling::dd[1]');
+  await expect(row).toContainText('Anulado · pendiente de conciliar');
+  await expect(row.getByRole('link')).toHaveCount(0);
+  await expect(left).toHaveText('$250.000');
+
+  const second = await meet(new Date());
+  await page.reload();
+  const link = row.getByRole('link', {
+    name: `Anulado en la ${fortnightName(fortnightOf(localDate(new Date())))} · Ver acta`,
+  });
+  await expect(link).toBeVisible();
+  await expect(row).toContainText('$250.000');
+  await expect(left).toHaveText('$250.000');
+  await expectNoSidewaysScroll(page);
+  await page.screenshot({ path: testInfo.outputPath('acta-anulado.png'), fullPage: true });
+
+  await link.click();
+  await expect(page).toHaveURL(new RegExp(`/conciliacion/${second}$`));
+  await expect(page.getByRole('region', { name: 'Anulaciones' })).toContainText('Se registró dos veces');
 });
 
 test('quincena saltada: the treasurer is told which fortnight was left without a reconciliation', async ({ page }, testInfo) => {
