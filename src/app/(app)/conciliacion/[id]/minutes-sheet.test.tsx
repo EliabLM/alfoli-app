@@ -51,6 +51,7 @@ const line = (extra: Partial<MinutesLine>): MinutesLine => ({
   reversedType: null,
   earlier: false,
   reverses: null,
+  laterReversal: null,
   ...extra,
 });
 const money = (amount: number) => ({ amount: pesos(Math.abs(amount)), net: pesos(amount) });

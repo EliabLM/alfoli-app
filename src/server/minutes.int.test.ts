@@ -296,6 +296,56 @@ describe('the minutes before and after one (spec #175, ticket #179)', () => {
   });
 });
 
+describe('an entry reversed after its meeting (spec #175, ticket #178)', () => {
+  const titheOf = async (userId: string) =>
+    (await getMinutes(db, userId, second))!.movements.find((row) => row.memberName === 'Familia Inventada')!;
+  const reverseTithe = async () =>
+    reverseEntry(db, a.treasurerId, (await titheOf(a.treasurerId)).id, { reason: 'Se registró dos veces' }, new Date('2026-12-12T15:00:00Z'));
+  /** Everything the minutes add up, which a later reversal must leave as it was. */
+  const figures = async () => {
+    const { sheet, totals, tithe, differences, entryCount } = (await getMinutes(db, a.treasurerId, second))!;
+    const blocks = sheet.blocks.map(({ kind, subtotal, byAccount, rows }) => ({
+      kind,
+      subtotal,
+      byAccount,
+      rows: rows.map((row) => [row.id, row.amount, row.net]),
+    }));
+    return { summary: sheet.summary, control: sheet.control, blocks, totals, tithe, differences, entryCount };
+  };
+
+  it('is marked as pending while no meeting has taken the reversal, and the figures do not change', async () => {
+    const before = await figures();
+    await reverseTithe();
+
+    const { movements, sheet } = (await getMinutes(db, a.pastorId, second))!;
+    expect(movements.map((row) => [row.concept, row.laterReversal])).toEqual([
+      ['Ofrenda que se había olvidado', null],
+      ['Diezmo', { takenBy: null }],
+      ['Traslado al Diezmo de diezmos', null],
+    ]);
+    // The row of its block carries the mark too.
+    expect(sheet.blocks[0].rows[0].laterReversal).toEqual({ takenBy: null });
+    expect(await figures()).toEqual(before);
+  });
+
+  it('says which meeting took the reversal, and the figures do not change', async () => {
+    const before = await figures();
+    await reverseTithe();
+    const third = await meeting(a, '2026-12-20T20:00:00Z');
+    await close(a, third);
+
+    expect((await titheOf(a.pastorId)).laterReversal).toMatchObject({
+      takenBy: { id: third, fortnight: '2026-12-15', opening: false },
+    });
+    expect(await figures()).toEqual(before);
+    // The reversal itself is in the minutes that took it, and nobody reversed it.
+    const { sheet } = (await getMinutes(db, a.pastorId, third))!;
+    expect(sheet.blocks.find((block) => block.kind === 'REVERSALS')!.rows).toMatchObject([
+      { reverses: { fortnight: '2026-11-30' }, laterReversal: null },
+    ]);
+  });
+});
+
 describe('the name of each attendee in the minutes (spec #79, stories 20 and 23)', () => {
   /** Someone changes their name after the meeting, from Perfil. */
   const rename = (userId: string, name: string) => changeName(db, userId, name);

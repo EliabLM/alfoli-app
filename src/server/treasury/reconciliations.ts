@@ -19,7 +19,7 @@ import {
   type Reconciliation,
 } from '@/domain/reconciliation';
 import { fortnightSummary, type FortnightSummary } from '@/domain/fortnight-summary';
-import { isLateEntry, minutesSheet, minutesTotals, type MinutesRow, type MinutesSheet, type MinutesTotals } from '@/domain/minutes';
+import { isLateEntry, minutesSheet, minutesTotals, type LaterReversal, type MinutesRow, type MinutesSheet, type MinutesTotals } from '@/domain/minutes';
 import { openingBalanceSheet, planOpenOpening, type OpeningSheet } from '@/domain/opening-balance';
 import {
   planTitheAdjustment,
@@ -225,6 +225,8 @@ export type MinutesLine = LedgerRow &
     earlier: boolean;
     /** On a reversal: the reconciliation that took the entry it undoes. */
     reverses: Pick<Reconciliation, 'fortnight' | 'opening'> | null;
+    /** Set when it was reversed after this meeting (spec 175, ticket 178). It changes no figure of these minutes. */
+    laterReversal: LaterReversal | null;
   };
 
 /** What it takes to link and name another minutes. */
@@ -281,6 +283,7 @@ export function getMinutes(db: Db, userId: string, reconciliationId: string): Pr
         earlier: isLateEntry(line, summary.fortnight),
         reversedType: entry.reversedType ?? null,
         reverses: took ? { fortnight: took.fortnight, opening: took.opening } : null,
+        laterReversal: null,
       };
     });
     const countedCash = row.countedCash ? countedCashCheck(funds, taken, row.id, toCents(row.countedCash), accounts) : null;
