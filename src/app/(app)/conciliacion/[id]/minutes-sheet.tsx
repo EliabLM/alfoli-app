@@ -18,7 +18,8 @@ import type { MinutesLine } from '@/server/treasury';
 
 // The minutes read as the sheet of the meeting, as the Design (spec 175,
 // tickets 176 to 178): the summary of the fortnight and the entries by blocks. The
-// figures come from the domain; this only words them.
+// figures come from the domain; this only words them, for the screen and, with
+// what is exported, for the printed sheet.
 
 function SummaryLine({ label, amount, className, big = false }: { label: string; amount: bigint; className?: string; big?: boolean }) {
   return (
@@ -55,7 +56,7 @@ export function MinutesSummary({ summary }: { summary: MinutesSheet['summary'] }
   );
 }
 
-const TITLE: Record<MinutesBlockKind, string> = {
+export const BLOCK_TITLE: Record<MinutesBlockKind, string> = {
   OPENING: 'Saldos iniciales',
   TITHES: 'Diezmos',
   OFFERINGS: 'Ofrendas',
@@ -77,10 +78,22 @@ const COUNTED: Record<MinutesBlockKind, [string, string]> = {
   REVERSALS: ['anulación', 'anulaciones'],
 };
 
-const count = (kind: MinutesBlockKind, n: number) => `${n} ${COUNTED[kind][n === 1 ? 0 : 1]}`;
+/** «3 diezmos»: how many a block has. The opening one counts its accounts. */
+export function blockCount(block: MinutesBlock<MinutesLine>): string {
+  const n = block.kind === 'OPENING' ? block.byAccount.length : block.rows.length;
+  return `${n} ${COUNTED[block.kind][n === 1 ? 0 : 1]}`;
+}
+
+/** The sentence under the rows of a block, if it has one. */
+export function blockFoot(block: MinutesBlock<MinutesLine>, left: bigint): string | null {
+  if (block.kind === 'OPENING') return 'Lo que había en cada cuenta al empezar a usar Alfolí.';
+  if (block.kind === 'DISTRIBUTION') return `Total repartido ${formatPesos(block.subtotal)} · Queda ${formatPesos(left)}`;
+  if (block.kind !== 'TRANSFERS') return null;
+  return block.rows.every((row) => !row.transfer?.toFundName) ? 'Entre cuentas: no cambian el total.' : 'No cambian el total.';
+}
 
 /** What a row reads: its name, the detail under it, the amount and the account on the right. */
-function words(kind: MinutesBlockKind, row: MinutesLine): { title: string; detail?: string; amount: bigint; account?: string } {
+export function rowWords(kind: MinutesBlockKind, row: MinutesLine): { title: string; detail?: string; amount: bigint; account?: string } {
   const withDate = (...parts: (string | null)[]) => [...parts, dayLabel(row.date)].filter(Boolean).join(' · ');
   switch (kind) {
     case 'TITHES':
@@ -138,7 +151,7 @@ function ReversedMark({ reversal: { takenBy } }: { reversal: LaterReversal }) {
 }
 
 function Row({ kind, row }: { kind: MinutesBlockKind; row: MinutesLine }) {
-  const { title, detail, amount, account } = words(kind, row);
+  const { title, detail, amount, account } = rowWords(kind, row);
   const nameless = kind === 'TITHES' && !row.memberName;
   return (
     <li className="flex items-start gap-3 py-2.5">
@@ -202,24 +215,16 @@ function Block({ block, left }: { block: MinutesBlock<MinutesLine>; left: bigint
   const accountsId = useId();
   // The opening balances read by account, not entry by entry.
   const opening = block.kind === 'OPENING';
-  const foot = opening
-    ? 'Lo que había en cada cuenta al empezar a usar Alfolí.'
-    : block.kind === 'DISTRIBUTION'
-      ? `Total repartido ${formatPesos(block.subtotal)} · Queda ${formatPesos(left)}`
-      : block.kind === 'TRANSFERS' && block.rows.every((row) => !row.transfer?.toFundName)
-        ? 'Entre cuentas: no cambian el total.'
-        : block.kind === 'TRANSFERS'
-          ? 'No cambian el total.'
-          : null;
+  const foot = blockFoot(block, left);
   return (
     <Card asChild className="flex flex-col px-4 pt-4">
       <section aria-labelledby={id}>
         <div data-testid="block-head" className="flex items-baseline gap-3 pb-2">
           <div className="flex min-w-0 flex-1 flex-col">
             <h2 id={id} className="font-serif text-xl font-semibold">
-              {TITLE[block.kind]}
+              {BLOCK_TITLE[block.kind]}
             </h2>
-            <span className="text-[13px] text-muted-foreground">{count(block.kind, opening ? block.byAccount.length : block.rows.length)}</span>
+            <span className="text-[13px] text-muted-foreground">{blockCount(block)}</span>
           </div>
           <b className="text-[17px] whitespace-nowrap tabular-nums">{formatPesos(block.subtotal)}</b>
         </div>
