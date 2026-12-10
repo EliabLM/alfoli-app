@@ -32,7 +32,7 @@ async function churchWithBook(name: string) {
     concept: `Diezmo ${name}`,
     amount: '100.000',
     fundId: tithes.id,
-    channel: 'TRANSFER',
+    accountId: church.nequiId,
     memberId: member.id,
   });
   await openReconciliation(db, treasurerId, new Date('2026-12-06T20:00:00Z'));
@@ -43,16 +43,16 @@ async function churchWithBook(name: string) {
     concept: `Escobas ${name}`,
     amount: '20.000',
     fundId: tithes.id,
-    channel: 'CASH',
+    accountId: church.cashId,
     ministryId: ministry.id,
     lineItemId: lineItem.id,
     relatedParty: false,
   });
 
-  return { ...church, ids: { fundId: tithes.id, ministryId: ministry.id, lineItemId: lineItem.id, memberId: member.id } };
+  return { ...church, ids: { fundId: tithes.id, ministryId: ministry.id, lineItemId: lineItem.id, memberId: member.id, accountId: church.cashId } };
 }
 
-let a: Church & { ids: Required<Pick<LedgerFilters, 'fundId' | 'ministryId' | 'lineItemId' | 'memberId'>> };
+let a: Church & { ids: Required<Pick<LedgerFilters, 'fundId' | 'ministryId' | 'lineItemId' | 'memberId' | 'accountId'>> };
 let b: typeof a;
 
 beforeEach(async () => {
@@ -72,19 +72,21 @@ describe('filters over the book of a church', () => {
   it('treasurer and pastor filter the same book of their church', async () => {
     for (const userId of [a.treasurerId, a.pastorId]) {
       expect(await concepts(userId, { fundId: a.ids.fundId, status: 'RECONCILED', memberId: a.ids.memberId })).toEqual(['Diezmo Iglesia A']);
+      // The closing takes the Diezmo de diezmos from the account where the tithes are.
+      expect(await concepts(userId, { accountId: a.nequiId })).toEqual(['Diezmo Iglesia A', 'Traslado al Diezmo de diezmos']);
+      expect(await concepts(userId, { accountId: a.cashId })).toEqual(['Escobas Iglesia A']);
       expect(await concepts(userId, { ministryId: a.ids.ministryId, lineItemId: a.ids.lineItemId, status: 'PENDING' })).toEqual([
         'Escobas Iglesia A',
       ]);
     }
   });
 
-  it('filtering by the fund, ministry, line item or member of another church shows nothing of it', async () => {
+  it('filtering by the fund, ministry, line item, member or account of another church shows nothing of it', async () => {
     for (const userId of [b.treasurerId, b.pastorId]) {
       for (const [name, id] of Object.entries(a.ids)) {
         expect(await concepts(userId, { [name]: id })).toEqual([]);
       }
-      // The channel and the state are the same words in every church: still only its own entries.
-      expect(await concepts(userId, { channel: 'CASH' })).not.toContain('Escobas Iglesia A');
+      // The state is the same word in every church: still only its own entries.
       expect(await concepts(userId, { status: 'RECONCILED' })).not.toContain('Diezmo Iglesia A');
     }
   });

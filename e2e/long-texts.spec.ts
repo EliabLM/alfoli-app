@@ -1,6 +1,6 @@
 import { expect, test, type Locator } from '@playwright/test';
 import { showPart } from './count-page';
-import { entryLine, openRecord, pickFund, save } from './ledger-page';
+import { entryLine, openAccountTransfer, openRecord, pickFund, save } from './ledger-page';
 import { goTo } from './navigation';
 import { registerChurch, signInAndAccept } from './own-church';
 
@@ -91,18 +91,24 @@ test('a pasted concept, note or reason over its limit is refused whole, never cu
   await income.getByLabel('Concepto').fill('Ofrenda de prueba');
   await save(income, 'Ingreso');
 
-  // Both transfers of the book.
-  for (const [title, button] of [
-    ['Trasladar entre fondos', 'Registrar traslado entre fondos'],
-    ['Trasladar entre medios', 'Registrar traslado entre medios'],
-  ]) {
-    const form = page.getByRole('form', { name: title });
-    await paste(form.getByLabel('Concepto'), over(200));
-    await form.getByRole('button', { name: button }).click();
-    // The service reports every problem at once: the concept is one of them.
-    await expect(form.getByRole('alert')).toContainText(conceptMessage);
-    await expect(form.getByLabel('Concepto')).toHaveValue(over(200));
-  }
+  // Both transfers of the book: between funds below it, between accounts in its panel.
+  const funds = page.getByRole('form', { name: 'Trasladar entre fondos' });
+  await paste(funds.getByLabel('Concepto'), over(200));
+  await funds.getByRole('button', { name: 'Registrar traslado entre fondos' }).click();
+  // The service reports every problem at once: the concept is one of them.
+  await expect(funds.getByRole('alert')).toContainText(conceptMessage);
+  await expect(funds.getByLabel('Concepto')).toHaveValue(over(200));
+
+  const accounts = await openAccountTransfer(page);
+  await accounts.getByLabel('Monto').pressSequentially('1000');
+  await accounts.getByLabel('Fondo', { exact: true }).selectOption('Ofrendas');
+  await accounts.getByRole('radiogroup', { name: 'Cuenta de origen' }).getByRole('radio', { name: /^Efectivo/ }).check({ force: true });
+  await accounts.getByRole('radiogroup', { name: 'Cuenta de destino' }).getByRole('radio', { name: /^Nequi del tesorero/ }).check({ force: true });
+  await paste(accounts.getByLabel('Concepto (opcional)'), over(200));
+  await accounts.getByRole('button', { name: 'Registrar traslado entre cuentas' }).click();
+  await expect(accounts.getByRole('alert')).toContainText(conceptMessage);
+  await expect(accounts.getByLabel('Concepto (opcional)')).toHaveValue(over(200));
+  await accounts.getByRole('button', { name: 'Cerrar sin guardar' }).click();
 
   // The count: a cash offering and an offering by transfer.
   await goTo(page, 'Conciliar');

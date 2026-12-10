@@ -36,7 +36,9 @@ afterAll(async () => {
 const tithesFund = async (church = a) => (await listFunds(db, church.treasurerId)).find((fund) => fund.kind === 'TITHES')!.id;
 const member = (church = a) => createMember(db, church.treasurerId, { name: 'Familia Inventada', type: 'FAMILY' });
 const tithe = async (amount: string, channel: string, memberId: string, church = a) =>
-  recordIncome(db, church.treasurerId, { date: '2026-12-15', concept: '', amount, fundId: await tithesFund(church), channel, memberId });
+  recordIncome(db, church.treasurerId, {
+    date: '2026-12-15', concept: '', amount, fundId: await tithesFund(church), accountId: channel === 'CASH' ? church.cashId : church.nequiId, memberId,
+  });
 const meet = () => openReconciliation(db, a.treasurerId, new Date('2026-12-06T20:00:00Z'));
 const close = (reconciliationId: string) => closeReconciliation(db, a.treasurerId, { reconciliationId, attendeeIds: [a.treasurerId] });
 /** The reconciliation screen and the book give the same totals. */

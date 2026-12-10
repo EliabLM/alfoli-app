@@ -69,7 +69,7 @@ test('totales de diezmos: the fortnight goes up with each envelope and the previ
   await expect(totalsOf(form)).toHaveCount(0);
   await pickFund(form, 'Diezmos');
   await expect(totalsOf(form).getByTestId('fortnight-tithes')).toHaveText('$200.000');
-  await form.getByRole('radio', { name: 'Transferencia' }).check({ force: true });
+  await form.getByRole('radio', { name: /^Nequi del tesorero/ }).check({ force: true });
   await form.getByLabel('Miembro que diezma').fill('rios');
   await form.getByRole('option', { name: /Familia Ríos Prueba/ }).click();
   await form.getByLabel('Monto').pressSequentially('50000');

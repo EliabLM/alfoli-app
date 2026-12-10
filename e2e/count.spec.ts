@@ -3,7 +3,7 @@ import { addMember, countEnvelope, countOffering, showPart } from './count-page'
 import { expectNoSidewaysScroll } from './layout';
 import { goTo } from './navigation';
 import { registerChurch, signInAndAccept } from './own-church';
-import { openRecord, pickFund, save } from './ledger-page';
+import { openRecord, pickAccount, pickFund, save } from './ledger-page';
 
 test('conteo: envelopes, cash offerings, transfers and distribution go into the open reconciliation', async ({ page }, testInfo) => {
   // A long journey in one test: on a loaded machine the whole of it does not fit
@@ -19,7 +19,7 @@ test('conteo: envelopes, cash offerings, transfers and distribution go into the 
   const form = await openRecord(page, 'Ingreso');
   await form.getByLabel('Monto').pressSequentially('200000');
   await pickFund(form, 'Ofrendas');
-  await form.getByRole('radio', { name: 'Transferencia' }).check({ force: true });
+  await pickAccount(form, 'Nequi del tesorero');
   await save(form, 'Ingreso');
 
   await goTo(page, 'Conciliar');

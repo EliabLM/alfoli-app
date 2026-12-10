@@ -12,7 +12,8 @@ import { getDb } from '@/server/db';
 import { getMinutes } from '@/server/treasury';
 import { BackLink } from '../../bitacora/back-link';
 import { entryTitle } from '@/domain/ledger';
-import { CHANNEL_LABEL, entryDetail, signedAmount } from '../../libro/entries';
+import { entryDetail, signedAmount } from '../../libro/entries';
+import { CHANNEL_LABEL } from '../channel-label';
 import { DifferenceBadge } from '../real-money-section';
 import { Totals } from './totals';
 

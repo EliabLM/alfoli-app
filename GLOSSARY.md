@@ -19,8 +19,8 @@ _Avoid_: donante, feligrés, usuario
 ## Dinero
 
 **Libro**:
-El registro único de movimientos de la iglesia, con Fecha | Concepto | Ingreso | Gasto | Saldo. Cada movimiento lleva fondo, ministerio y medio. La fecha de un movimiento es la que anota el tesorero; para los ingresos de la reunión, normalmente la de la quincena, que es la que la app propone.
-_Avoid_: cuenta, diario, libro mayor
+El registro único de movimientos de la iglesia, con Fecha | Concepto | Ingreso | Gasto | Saldo. Cada movimiento lleva fondo, ministerio y cuenta. La fecha de un movimiento es la que anota el tesorero; para los ingresos de la reunión, normalmente la de la quincena, que es la que la app propone.
+_Avoid_: diario, libro mayor
 
 **Saldo inicial**:
 La plata que tenía cada fondo en cada medio cuando el libro empezó, según la última reunión en papel. Es un movimiento de su propio tipo: suma al saldo y no es un ingreso. Se carga en la primera conciliación de la iglesia, que se compara con la plata real y, al cerrarse, deja fijo el punto de partida; después un saldo inicial solo se anula.
@@ -32,7 +32,7 @@ _Avoid_: saldo inicial, saldo acumulado
 
 **Fondo**:
 El destino o el origen de la plata. Hoy existen cuatro: diezmos, ofrendas, protemplo y gabinete infantil. Cada movimiento pertenece a un fondo y cada fondo tiene su saldo. Los fondos de diezmos y de ofrendas existen en toda iglesia, se reconocen por su tipo (se pueden renombrar) y no se desactivan ni se borran.
-_Avoid_: cuenta, categoría, rubro
+_Avoid_: categoría, rubro
 
 **Ministerio**:
 El área de la iglesia que gasta. Hoy: junta ministerial, evangelístico, infantil (gabinete infantil), caballeros, damas, alabanzas, ujieres o diáconos, eventos. Cada gasto pertenece a un ministerio y el presupuesto es anual por ministerio. Los ministerios de Administración y de alabanzas existen en toda iglesia, se reconocen por su tipo (se pueden renombrar) y no se desactivan ni se borran.
@@ -55,24 +55,24 @@ Ingreso sin identificar, del fondo de ofrendas, que nunca lleva miembro, ni siqu
 _Avoid_: diezmo, donación
 
 **Transferencia**:
-Plata que llega al Nequi del tesorero. Se entra una a una, con la persona cuando es diezmo.
+Plata que llega a una cuenta digital, como el Nequi del tesorero. Se entra una a una, con la persona cuando es diezmo.
 _Avoid_: consignación, depósito, pago
 
 **Medio**:
-Cómo se movió la plata: efectivo, que lo custodian los pastores, o transferencia, que llega al Nequi del tesorero. Cada movimiento lleva uno y cada medio tiene su saldo, que se compara con la plata real en la conciliación.
+Cómo se movió la plata: efectivo o transferencia. Lo reemplaza la cuenta: el libro registra y muestra la cuenta de cada movimiento, y el medio se deduce de ella (la cuenta Efectivo es efectivo; una cuenta digital, transferencia). Sigue vivo solo donde la conciliación lo usa todavía: la plata real, su diferencia y los saldos iniciales van por medio.
 _Avoid_: forma de pago, método
 
 **Cuenta**:
-El lugar donde está la plata, con su propio saldo: la cuenta Efectivo, que tienen los pastores, o una cuenta digital como un Nequi. Toda iglesia tiene la cuenta Efectivo y una sola; nace también con «Nequi del tesorero», a donde llegaban las transferencias. Dos cuentas de una iglesia no se llaman igual, sin contar mayúsculas ni tildes. Reemplaza al medio: mientras la app lo siga mostrando, cada movimiento lleva también la cuenta de su medio (Efectivo para el efectivo, Nequi del tesorero para la transferencia).
+El lugar donde está la plata, con su propio saldo: la cuenta Efectivo, que tienen los pastores, o una cuenta digital como un Nequi. Toda iglesia tiene la cuenta Efectivo y una sola; nace también con «Nequi del tesorero», a donde llegaban las transferencias. Dos cuentas de una iglesia no se llaman igual, sin contar mayúsculas ni tildes. Reemplaza al medio: cada movimiento sale de una cuenta o llega a ella, el libro muestra el saldo de cada una y avisa, sin bloquear, si una queda en negativo. Mientras la conciliación siga por medio, el medio de cada movimiento es el de su cuenta.
 _Avoid_: medio, forma de pago, método
 
 **Traslado entre fondos**:
-Movimiento que pasa plata de un fondo a otro por decisión de los pastores. Es un solo registro con fondo de origen y de destino; no es un ingreso ni un gasto, así que el total no cambia.
-_Avoid_: préstamo, transferencia, traslado entre medios
+Movimiento que pasa plata de un fondo a otro por decisión de los pastores. Es un solo registro con fondo de origen y de destino, en la cuenta donde está la plata; no es un ingreso ni un gasto, así que el total no cambia.
+_Avoid_: préstamo, transferencia, traslado entre cuentas
 
-**Traslado entre medios**:
-Movimiento que pasa plata de un medio a otro sin cambiar de fondo: un pastor consigna efectivo al Nequi, o el tesorero saca del Nequi para pagar en efectivo.
-_Avoid_: consignación, retiro, traslado entre fondos
+**Traslado entre cuentas**:
+Movimiento que pasa plata de una cuenta a otra sin cambiar de fondo: un pastor consigna efectivo al Nequi, el tesorero saca del Nequi para pagar en efectivo o pasa plata de su Nequi al del pastor. Ni el fondo ni el total cambian. Reemplaza al traslado entre medios.
+_Avoid_: consignación, retiro, traslado entre fondos, traslado entre medios
 
 **Rubro**:
 La partida del reparto de la plata: pastor principal, pastora, pastor de jóvenes, tesorero, aseo, servicios públicos, mantenimiento, papelería, ayuda a necesitados, santa cena, etc. Es una dimensión opcional del gasto, además de fondo y ministerio, y sirve para reportes.

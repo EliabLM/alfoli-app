@@ -1,5 +1,5 @@
 import { expect, test, type Locator, type Page, type TestInfo } from '@playwright/test';
-import { entryLine, openRecord, pickFund, save } from './ledger-page';
+import { entryLine, openAccountTransfer, openRecord, pickFund, save } from './ledger-page';
 import { registerChurch, signInAndAccept } from './own-church';
 
 /**
@@ -95,7 +95,7 @@ test('refused transfers keep their lists, and are saved with them (#152)', async
   await funds.getByLabel('Concepto').fill('Traslado de fondos de prueba');
   await funds.getByLabel('Fondo de origen').selectOption('Ofrendas');
   await funds.getByLabel('Fondo de destino').selectOption(FUND);
-  await funds.getByRole('radio', { name: 'Efectivo' }).check({ force: true });
+  await funds.getByRole('radio', { name: /^Efectivo/ }).check({ force: true });
   await toggleFund(page, 'Desactivar');
   await funds.getByRole('button', { name: 'Registrar traslado entre fondos' }).click();
   await expect(funds.getByRole('alert')).toContainText('inactivo');
@@ -106,21 +106,24 @@ test('refused transfers keep their lists, and are saved with them (#152)', async
   await funds.getByRole('button', { name: 'Registrar traslado entre fondos' }).click();
   await expect(entryLine(page, 'Traslado de fondos de prueba')).toBeVisible();
 
-  const channels = page.getByRole('form', { name: 'Trasladar entre medios' });
-  await channels.getByLabel('Monto').pressSequentially('1000');
-  await channels.getByLabel('Concepto').fill('Consignación de prueba');
-  await channels.getByLabel('Fondo', { exact: true }).selectOption(FUND);
-  await channels.getByLabel('Medio de origen').selectOption('Efectivo');
-  await channels.getByLabel('Medio de destino').selectOption('Transferencia');
+  const accounts = await openAccountTransfer(page);
+  const origin = accounts.getByRole('radiogroup', { name: 'Cuenta de origen' }).getByRole('radio', { name: /^Efectivo/ });
+  const destination = accounts.getByRole('radiogroup', { name: 'Cuenta de destino' }).getByRole('radio', { name: /^Nequi del tesorero/ });
+  await accounts.getByLabel('Monto').pressSequentially('1000');
+  await accounts.getByLabel('Concepto (opcional)').fill('Consignación de prueba');
+  await accounts.getByLabel('Fondo', { exact: true }).selectOption(FUND);
+  await origin.check({ force: true });
+  await destination.check({ force: true });
   await toggleFund(page, 'Desactivar');
-  await channels.getByRole('button', { name: 'Registrar traslado entre medios' }).click();
-  await expect(channels.getByRole('alert')).toContainText('inactivo');
-  await expect(selected(channels.getByLabel('Fondo', { exact: true }))).toHaveText(FUND);
-  await expect(selected(channels.getByLabel('Medio de origen'))).toHaveText('Efectivo');
-  await expect(selected(channels.getByLabel('Medio de destino'))).toHaveText('Transferencia');
+  await accounts.getByRole('button', { name: 'Registrar traslado entre cuentas' }).click();
+  await expect(accounts.getByRole('alert')).toContainText('inactivo');
+  await expect(selected(accounts.getByLabel('Fondo', { exact: true }))).toHaveText(FUND);
+  await expect(origin).toBeChecked();
+  await expect(destination).toBeChecked();
 
   await toggleFund(page, 'Activar');
-  await channels.getByRole('button', { name: 'Registrar traslado entre medios' }).click();
+  await accounts.getByRole('button', { name: 'Registrar traslado entre cuentas' }).click();
+  await expect(accounts).toHaveCount(0);
   await expect(entryLine(page, 'Consignación de prueba')).toBeVisible();
 });
 

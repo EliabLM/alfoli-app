@@ -2,7 +2,7 @@ import { expect, test, type Page } from '@playwright/test';
 import { TEST_CHURCH } from './fixtures';
 import { expectNoSidewaysScroll } from './layout';
 import { goTo } from './navigation';
-import { channelBalances, entryLine, fundBalances, isPhone, openRecord, pickFund, save } from './ledger-page';
+import { accountBalances, entryLine, fundBalances, isPhone, openAccountTransfer, openRecord, pickAccount, pickFund, save } from './ledger-page';
 
 async function signIn(page: Page) {
   await page.goto('/login');
@@ -19,7 +19,7 @@ async function createFund(page: Page, name: string) {
   await expect(page.getByRole('listitem').filter({ hasText: name })).toBeVisible();
 }
 
-test('traslados: moving money between funds and between channels changes those balances and not the total', async ({
+test('traslados: moving money between funds and between accounts changes those balances and not the total', async ({
   page,
 }, testInfo) => {
   // Both projects (laptop and celular) and a retry share one database: one pair of funds each.
@@ -38,9 +38,9 @@ test('traslados: moving money between funds and between channels changes those b
   await save(income, 'Ingreso');
   await expect(entryLine(page, `Ofrenda de ${tag}`)).toBeVisible();
 
-  const byChannel = await channelBalances(page);
-  const cashBefore = await byChannel.getByRole('listitem').filter({ hasText: 'Efectivo' }).textContent();
-  const transferBefore = await byChannel.getByRole('listitem').filter({ hasText: 'Transferencia' }).textContent();
+  const byAccount = await accountBalances(page);
+  const cashBefore = await byAccount.getByRole('listitem').filter({ hasText: 'Efectivo' }).textContent();
+  const nequiBefore = await byAccount.getByRole('listitem').filter({ hasText: 'Nequi del tesorero' }).textContent();
 
   // Between funds: one row, neither income nor expense.
   const funds = page.getByRole('form', { name: 'Trasladar entre fondos' });
@@ -52,7 +52,7 @@ test('traslados: moving money between funds and between channels changes those b
   await funds.getByLabel('Concepto').fill(`Traslado de fondos ${tag}`);
   await funds.getByLabel('Fondo de origen').selectOption({ label: origin });
   await funds.getByLabel('Fondo de destino').selectOption({ label: destination });
-  await funds.getByText('Efectivo', { exact: true }).click();
+  await pickAccount(funds, 'Efectivo');
   await funds.getByRole('button', { name: 'Registrar traslado entre fondos' }).click();
 
   const fundRow = entryLine(page, `Traslado de fondos ${tag}`);
@@ -68,24 +68,25 @@ test('traslados: moving money between funds and between channels changes those b
   const byFund = await fundBalances(page);
   await expect(byFund.getByRole('listitem').filter({ hasText: origin })).toContainText('$250.000');
   await expect(byFund.getByRole('listitem').filter({ hasText: destination })).toContainText('$150.000');
-  await expect((await channelBalances(page)).getByRole('listitem').filter({ hasText: 'Efectivo' })).toHaveText(cashBefore ?? '');
+  await expect((await accountBalances(page)).getByRole('listitem').filter({ hasText: 'Efectivo' })).toHaveText(cashBefore ?? '');
 
-  // Between channels: the fund does not change.
-  const channels = page.getByRole('form', { name: 'Trasladar entre medios' });
-  await channels.getByLabel('Monto').pressSequentially('100000');
-  await channels.getByLabel('Fecha').fill('2026-12-10');
-  await channels.getByLabel('Concepto').fill(`Consignación ${tag}`);
-  await channels.getByLabel('Fondo').selectOption({ label: destination });
-  await channels.getByLabel('Medio de origen').selectOption('CASH');
-  await channels.getByLabel('Medio de destino').selectOption('TRANSFER');
-  await channels.getByRole('button', { name: 'Registrar traslado entre medios' }).click();
+  // Between accounts: the fund does not change.
+  const accounts = await openAccountTransfer(page);
+  await accounts.getByLabel('Monto').pressSequentially('100000');
+  await accounts.getByLabel('Concepto (opcional)').fill(`Consignación ${tag}`);
+  await accounts.getByLabel('Fondo').selectOption({ label: destination });
+  await pickAccount(accounts.getByRole('radiogroup', { name: 'Cuenta de origen' }), 'Efectivo');
+  await pickAccount(accounts.getByRole('radiogroup', { name: 'Cuenta de destino' }), 'Nequi del tesorero');
+  await accounts.getByRole('button', { name: 'Registrar traslado entre cuentas' }).click();
+  await expect(accounts).toHaveCount(0);
+  await expect(page.getByRole('status')).toContainText('Traslado registrado: $100.000 de Efectivo a Nequi del tesorero.');
 
-  const channelRow = entryLine(page, `Consignación ${tag}`);
-  await expect(channelRow).toBeVisible();
-  await expect(channelRow).toContainText(`${destination} · Efectivo → Transferencia`);
-  await expect(channelRow).toContainText('$100.000');
+  const accountRow = entryLine(page, `Consignación ${tag}`);
+  await expect(accountRow).toBeVisible();
+  await expect(accountRow).toContainText('Efectivo → Nequi del tesorero');
+  await expect(accountRow).toContainText('$100.000');
   await expect((await fundBalances(page)).getByRole('listitem').filter({ hasText: destination })).toContainText('$150.000');
-  await expect((await channelBalances(page)).getByRole('listitem').filter({ hasText: 'Transferencia' })).not.toHaveText(transferBefore ?? '');
+  await expect((await accountBalances(page)).getByRole('listitem').filter({ hasText: 'Nequi del tesorero' })).not.toHaveText(nequiBefore ?? '');
 
   // Fits the screen: no sideways scroll on a phone or a laptop.
   const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
@@ -103,9 +104,9 @@ test('an incomplete or pointless transfer shows everything that is wrong at once
   await expect(funds.getByRole('alert')).toContainText('Elija el fondo de origen.');
   await expect(funds.getByRole('alert')).toContainText('Elija el fondo de destino.');
 
-  const channels = page.getByRole('form', { name: 'Trasladar entre medios' });
-  await channels.getByLabel('Medio de origen').selectOption('CASH');
-  await channels.getByLabel('Medio de destino').selectOption('CASH');
-  await channels.getByRole('button', { name: 'Registrar traslado entre medios' }).click();
-  await expect(channels.getByRole('alert')).toContainText('El medio de origen y el de destino deben ser distintos.');
+  // Between accounts, what is missing is said before going to the server.
+  const accounts = await openAccountTransfer(page);
+  await accounts.getByRole('button', { name: 'Registrar traslado entre cuentas' }).click();
+  await expect(accounts.getByText('Elija la cuenta de origen.')).toBeVisible();
+  await expect(accounts.getByText('Elija la cuenta de destino.')).toBeVisible();
 });

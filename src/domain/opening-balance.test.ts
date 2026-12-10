@@ -29,6 +29,8 @@ const opening = (fundId: string, channel: Entry['channel'], amount: bigint, extr
   concept: 'Saldo inicial',
   amount,
   fundId,
+  accountId: channel === 'CASH' ? 'a-ef' : 'a-nt',
+  toAccountId: null,
   channel,
   toFundId: null,
   toChannel: null,
@@ -169,13 +171,17 @@ describe('openingBalanceSheet', () => {
 describe('opening balances in the book', () => {
   const entries = [opening(tithes.id, 'CASH', 100_000n), opening(building.id, 'TRANSFER', 50_000n)];
 
-  it('add to the balances of fund and channel without counting as income or expense', () => {
-    const book = ledger(funds, entries);
+  it('add to the balances of fund and account without counting as income or expense', () => {
+    const accounts = [
+      { id: 'a-ef', name: 'Efectivo', kind: 'CASH' as const, active: true },
+      { id: 'a-nt', name: 'Nequi del tesorero', kind: 'REGULAR' as const, active: true },
+    ];
+    const book = ledger(funds, entries, { accounts });
 
     expect(book.total).toBe(150_000n);
-    expect(book.byChannel).toEqual([
-      { channel: 'CASH', balance: 100_000n },
-      { channel: 'TRANSFER', balance: 50_000n },
+    expect(book.byAccount).toEqual([
+      { accountId: 'a-ef', name: 'Efectivo', active: true, balance: 100_000n },
+      { accountId: 'a-nt', name: 'Nequi del tesorero', active: true, balance: 50_000n },
     ]);
     expect(book.rows[0]).toMatchObject({ income: null, expense: null, net: 100_000n, transfer: null });
   });
@@ -200,7 +206,7 @@ describe('opening balances in the book', () => {
   });
 
   it('are not edited from the book: they are corrected in their reconciliation', () => {
-    const catalogs = { funds, members: [], ministries: [], lineItems: [] };
+    const catalogs = { funds, accounts: [], members: [], ministries: [], lineItems: [] };
 
     expect(planEdit(catalogs, entries[0], entryInput(entries[0]))).toEqual({
       ok: false,

@@ -2,6 +2,7 @@
 
 import { useActionState, useEffect, useId, useState } from 'react';
 import type { Channel } from '@/domain/ledger';
+import { CHANNEL_LABEL } from './channel-label';
 import { formatPesos } from '@/domain/money';
 import { differenceLabel, type ChannelDifference } from '@/domain/reconciliation';
 import { Alert } from '@/components/ui/alert';
@@ -20,7 +21,6 @@ import { Block } from './count-section';
 // channel after the other so it reads the same on a phone. Like the count, it
 // is not in the Design: it uses its amount field, badges and fields.
 
-export const CHANNEL_LABEL: Record<Channel, string> = { CASH: 'Efectivo', TRANSFER: 'Transferencia' };
 
 const FORM: Record<Channel, { field: string; button: string }> = {
   CASH: { field: 'Efectivo que tienen los pastores', button: 'Guardar efectivo real' },

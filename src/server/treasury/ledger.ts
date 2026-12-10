@@ -1,16 +1,17 @@
 import { randomUUID } from 'node:crypto';
 import { titheTotals, type TitheTotals } from '@/domain/tithe-of-tithes';
 import {
+  accountBalances,
   isCashOffering,
   ledger,
-  planChannelTransfer,
+  planAccountTransfer,
   planDelete,
   planEdit,
   planExpense,
   planFundTransfer,
   planIncome,
   planReversal,
-  type ChannelTransferInput,
+  type AccountTransferInput,
   type Entry,
   type ExpenseInput,
   type FundTransferInput,
@@ -19,12 +20,13 @@ import {
   type NewEntry,
   type ReversibleType,
 } from '@/domain/ledger';
-import { centsFromDecimal, decimalFromCents } from '@/domain/money';
+import { centsFromDecimal, decimalFromCents, type Cents } from '@/domain/money';
 import { localDate } from '@/domain/time';
-import { expenseWarnings, restrictedOverdrawn, type Warning } from '@/domain/warnings';
+import type { MoneyAccount } from '@/domain/accounts';
+import { accountWarnings, expenseWarnings, overdrawnAccounts, restrictedOverdrawn, type Warning } from '@/domain/warnings';
 import type { Db } from '../db';
 import type { Tx } from '../tenancy';
-import { loadChannelAccounts } from './accounts';
+import { loadAccounts, loadChannelAccounts } from './accounts';
 import { asTreasurer, inChurchOf, orTaken, orThrow, TreasuryError, type WriteContext } from './context';
 import { loadEntryCatalogs } from './catalogs';
 import { loadFunds } from './funds';
@@ -43,8 +45,10 @@ const ENTRY_FIELDS = {
   amount: true,
   fundId: true,
   channel: true,
+  accountId: true,
   toFundId: true,
   toChannel: true,
+  toAccountId: true,
   memberId: true,
   anonymous: true,
   ministryId: true,
@@ -70,8 +74,10 @@ type EntryRow = {
   amount: { toFixed(digits: number): string };
   fundId: string;
   channel: Entry['channel'];
+  accountId: string;
   toFundId: string | null;
   toChannel: Entry['channel'] | null;
+  toAccountId: string | null;
   memberId: string | null;
   anonymous: boolean;
   ministryId: string | null;
@@ -102,8 +108,9 @@ export async function loadEntries(tx: Tx): Promise<Entry[]> {
 
 /**
  * What the audit log keeps of an entry: the amount as the database writes it,
- * and the member by id only. The log is append-only, so a name saved there
- * could never be removed.
+ * the account and the member by id only. The log is append-only, so a name
+ * saved there could never be removed. The opening balances still come by
+ * channel, until the reconciliation goes by account (issue 159).
  */
 export function entrySnapshot({
   type,
@@ -112,8 +119,9 @@ export function entrySnapshot({
   amount,
   fundId,
   channel,
+  accountId,
   toFundId,
-  toChannel,
+  toAccountId,
   memberId,
   anonymous,
   ministryId,
@@ -125,18 +133,18 @@ export function entrySnapshot({
   const base = { type, date, concept, amount: decimalFromCents(amount), fundId };
   switch (type) {
     case 'EXPENSE':
-      return { ...base, channel, memberId, ministryId, lineItemId, relatedParty };
+      return { ...base, accountId, memberId, ministryId, lineItemId, relatedParty };
     case 'FUND_TRANSFER':
-      return { ...base, toFundId, channel };
+      return { ...base, toFundId, accountId };
     case 'CHANNEL_TRANSFER':
-      return { ...base, channel, toChannel };
+      return { ...base, accountId, toAccountId };
     case 'INCOME':
       // The mark only where it is: the log of an identified tithe says nothing of it.
-      return { ...base, channel, memberId, ...(anonymous && { anonymous }) };
+      return { ...base, accountId, memberId, ...(anonymous && { anonymous }) };
     case 'OPENING_BALANCE':
       return { ...base, channel };
     case 'REVERSAL':
-      return { ...base, channel, reversesId, reversalReason };
+      return { ...base, accountId, ...(toAccountId && { toAccountId }), reversesId, reversalReason };
   }
 }
 
@@ -151,7 +159,8 @@ async function findEntry(tx: Tx, entryId: string): Promise<Entry> {
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 async function insertEntry({ tx, churchId }: WriteContext, userId: string, planned: NewEntry): Promise<Entry> {
-  const accounts = await loadChannelAccounts(tx);
+  // Only an opening balance comes without its account: it is still loaded by channel (issue 159).
+  const byChannel = planned.accountId ? null : await loadChannelAccounts(tx);
   const row = await tx.entry.create({
     data: {
       id: randomUUID(),
@@ -164,9 +173,8 @@ async function insertEntry({ tx, churchId }: WriteContext, userId: string, plann
       channel: planned.channel,
       toFundId: planned.toFundId,
       toChannel: planned.toChannel,
-      // The accounts of its channels, while both live (issue 157).
-      accountId: accounts[planned.channel],
-      toAccountId: planned.toChannel ? accounts[planned.toChannel] : null,
+      accountId: planned.accountId ?? byChannel![planned.channel],
+      toAccountId: planned.toAccountId ?? (planned.toChannel && byChannel ? byChannel[planned.toChannel] : null),
       memberId: planned.memberId,
       anonymous: planned.anonymous,
       ministryId: planned.ministryId,
@@ -185,16 +193,21 @@ async function insertEntry({ tx, churchId }: WriteContext, userId: string, plann
 
 export async function saveEntry(context: WriteContext, userId: string, planned: NewEntry): Promise<Entry> {
   const entry = await insertEntry(context, userId, planned);
-  await context.log({ action: 'entry.created', entity: 'Entry', entityId: entry.id, after: entrySnapshot(planned) });
+  // The entry as saved: an opening balance gets its account there.
+  await context.log({ action: 'entry.created', entity: 'Entry', entityId: entry.id, after: entrySnapshot(entry) });
   return entry;
 }
 
 /** The ledger of the user's church with its balances. Treasurer and pastors read it. */
-export function getLedger(db: Db, userId: string): Promise<Ledger & { overdrawn: string[]; titheTotals: TitheTotals }> {
+export function getLedger(
+  db: Db,
+  userId: string,
+): Promise<Ledger & { overdrawn: string[]; overdrawnAccounts: string[]; accounts: MoneyAccount[]; titheTotals: TitheTotals }> {
   return inChurchOf(db, userId, async ({ tx }) => {
     const funds = await loadFunds(tx);
+    const accounts = await loadAccounts(tx);
     const entries = await loadEntries(tx);
-    const book = ledger(funds, entries, { ...(await loadEntryCatalogs(tx)), members: await loadMembers(tx) });
+    const book = ledger(funds, entries, { ...(await loadEntryCatalogs(tx)), members: await loadMembers(tx), accounts });
     const lastClosed = await tx.reconciliation.findFirst({
       where: { status: 'CLOSED' },
       orderBy: [{ closedAt: 'desc' }, { openedAt: 'desc' }],
@@ -204,6 +217,10 @@ export function getLedger(db: Db, userId: string): Promise<Ledger & { overdrawn:
       ...book,
       // The restricted funds below zero: the page shows them in red.
       overdrawn: restrictedOverdrawn(funds, entries),
+      // The accounts below zero: the book shows them in a red alert.
+      overdrawnAccounts: overdrawnAccounts(accounts, entries),
+      // Every account, deactivated ones too, for the filter of the book.
+      accounts,
       // «Nuevo ingreso» shows them with the tithes fund, and they follow each reload of the book.
       titheTotals: titheTotals(
         funds,
@@ -224,10 +241,32 @@ export function getEntry(db: Db, userId: string, entryId: string): Promise<Entry
   });
 }
 
-/** Records an income (story 22): pending until a reconciliation takes it. */
+export type AccountWithBalance = MoneyAccount & { balance: Cents };
+
+/**
+ * The accounts of the user's church with their balances, for the forms: the
+ * selector shows them and warns before money leaves one that does not hold
+ * it. The entry being corrected does not count, so its form warns as if it were new.
+ */
+export function listMoneyAccounts(db: Db, userId: string, options: { withoutEntryId?: string } = {}): Promise<AccountWithBalance[]> {
+  return inChurchOf(db, userId, async ({ tx }) => {
+    const accounts = await loadAccounts(tx);
+    const entries = (await loadEntries(tx)).filter((entry) => entry.id !== options.withoutEntryId);
+    const balances = accountBalances(entries);
+    return accounts.map((account) => ({ ...account, balance: balances.get(account.id) ?? 0n }));
+  });
+}
+
+/** The funds and accounts an entry is checked against. */
+async function loadMovementCatalogs(tx: Tx) {
+  return { funds: await loadFunds(tx), accounts: await loadAccounts(tx) };
+}
+
+/** Records an income (story 22) in the account chosen: pending until a reconciliation takes it. */
 export function recordIncome(db: Db, userId: string, input: IncomeInput): Promise<Entry> {
   return asTreasurer(db, userId, async (context) => {
-    const { entry } = orThrow(planIncome(await loadFunds(context.tx), input, await loadMembers(context.tx)));
+    const catalogs = await loadMovementCatalogs(context.tx);
+    const { entry } = orThrow(planIncome({ ...catalogs, members: await loadMembers(context.tx) }, input));
     return saveEntry(context, userId, entry);
   });
 }
@@ -240,31 +279,43 @@ export function recordIncome(db: Db, userId: string, input: IncomeInput): Promis
  */
 export function recordExpense(db: Db, userId: string, input: ExpenseInput): Promise<Entry & { warnings: Warning[] }> {
   return asTreasurer(db, userId, async (context) => {
-    const funds = await loadFunds(context.tx);
+    const { funds, accounts } = await loadMovementCatalogs(context.tx);
     const catalogs = await loadEntryCatalogs(context.tx);
-    const { entry } = orThrow(planExpense({ funds, ...catalogs }, input));
-    const warnings = expenseWarnings({ funds, ministries: catalogs.ministries, entries: await loadEntries(context.tx) }, entry);
+    const { entry } = orThrow(planExpense({ funds, accounts, ...catalogs }, input));
+    const entries = await loadEntries(context.tx);
+    const warnings = [
+      ...expenseWarnings({ funds, ministries: catalogs.ministries, entries }, entry),
+      ...accountWarnings({ accounts, entries }, entry),
+    ];
     return { ...(await saveEntry(context, userId, entry)), warnings };
   });
 }
 
 /**
  * Records a transfer between funds (story 28): one entry with the fund of
- * origin and the fund of destination, neither income nor expense. Pending
- * until a reconciliation takes it; a fund left below zero is not a reason to refuse it.
+ * origin and the fund of destination, in the account where the money is,
+ * neither income nor expense. Pending until a reconciliation takes it; a fund
+ * left below zero is not a reason to refuse it.
  */
 export function recordFundTransfer(db: Db, userId: string, input: FundTransferInput): Promise<Entry> {
   return asTreasurer(db, userId, async (context) => {
-    const { entry } = orThrow(planFundTransfer(await loadFunds(context.tx), input));
+    const { entry } = orThrow(planFundTransfer(await loadMovementCatalogs(context.tx), input));
     return saveEntry(context, userId, entry);
   });
 }
 
-/** Records a transfer between channels (story 29): one entry that moves money from one channel to the other inside one fund. */
-export function recordChannelTransfer(db: Db, userId: string, input: ChannelTransferInput): Promise<Entry> {
+/**
+ * Records a transfer between accounts (spec 155): one entry that moves money
+ * of one fund from one account to another; the fund and the total do not
+ * change. It comes back with the warning of an account left below zero, which
+ * never refuses it.
+ */
+export function recordAccountTransfer(db: Db, userId: string, input: AccountTransferInput): Promise<Entry & { warnings: Warning[] }> {
   return asTreasurer(db, userId, async (context) => {
-    const { entry } = orThrow(planChannelTransfer(await loadFunds(context.tx), input));
-    return saveEntry(context, userId, entry);
+    const catalogs = await loadMovementCatalogs(context.tx);
+    const { entry } = orThrow(planAccountTransfer(catalogs, input));
+    const warnings = accountWarnings({ accounts: catalogs.accounts, entries: await loadEntries(context.tx) }, entry);
+    return { ...(await saveEntry(context, userId, entry)), warnings };
   });
 }
 
@@ -276,13 +327,15 @@ export function recordChannelTransfer(db: Db, userId: string, input: ChannelTran
 export function editEntry(db: Db, userId: string, entryId: string, input: ExpenseInput): Promise<Entry & { warnings: Warning[] }> {
   return asTreasurer(db, userId, async ({ tx, log }) => {
     const current = await findEntry(tx, entryId);
-    const funds = await loadFunds(tx);
+    const { funds, accounts } = await loadMovementCatalogs(tx);
     const catalogs = await loadEntryCatalogs(tx);
-    const { entry } = orThrow(planEdit({ funds, members: await loadMembers(tx), ...catalogs }, current, input));
+    const { entry } = orThrow(planEdit({ funds, accounts, members: await loadMembers(tx), ...catalogs }, current, input));
     // The entry as it was does not count: the edited one takes its place in the book.
     const others = (await loadEntries(tx)).filter((other) => other.id !== entryId);
-    const warnings = expenseWarnings({ funds, ministries: catalogs.ministries, entries: others }, entry);
-    const accounts = await loadChannelAccounts(tx);
+    const warnings = [
+      ...expenseWarnings({ funds, ministries: catalogs.ministries, entries: others }, entry),
+      ...accountWarnings({ accounts, entries: others }, entry),
+    ];
     const row = await tx.entry.update({
       where: { id: entryId },
       data: {
@@ -290,14 +343,15 @@ export function editEntry(db: Db, userId: string, entryId: string, input: Expens
         concept: entry.concept,
         amount: decimalFromCents(entry.amount),
         fundId: entry.fundId,
+        // The account and its channel together, while the channel lives (issue 161).
+        accountId: entry.accountId,
         channel: entry.channel,
-        accountId: accounts[entry.channel],
         memberId: entry.memberId,
         anonymous: entry.anonymous ?? false,
         ministryId: entry.ministryId,
         lineItemId: entry.lineItemId,
         relatedParty: entry.relatedParty,
-        // Moved to another fund or channel, it is no longer loose cash of the meeting.
+        // Moved to another fund or account, it is no longer loose cash of the meeting.
         looseCashOfId: isCashOffering(funds, entry) ? current.looseCashOfId : null,
         // Likewise, only a transfer keeps saying that it was recorded in the count.
         countedTransferOfId: entry.channel === 'TRANSFER' ? current.countedTransferOfId : null,

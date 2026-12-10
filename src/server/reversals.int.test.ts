@@ -38,7 +38,7 @@ afterAll(async () => {
 
 const NOW = new Date('2026-12-12T23:00:00Z');
 const income = (date = '2026-12-04', concept = 'Ofrenda del jueves') =>
-  recordIncome(db, a.treasurerId, { date, concept, amount: '100.000', fundId: offerings.id, channel: 'CASH' });
+  recordIncome(db, a.treasurerId, { date, concept, amount: '100.000', fundId: offerings.id, accountId: a.cashId });
 
 async function closeNow(day: string) {
   const { id } = await openReconciliation(db, a.treasurerId, new Date(`${day}T20:00:00Z`));
@@ -68,7 +68,7 @@ describe('reverseEntry', () => {
       expect.objectContaining({ id: reversal.id, reconciled: false, expense: 10_000_000n, reversal: { reason: WHY.reason } }),
     ]);
     expect(book.total).toBe(0n);
-    expect(book.byChannel.map((item) => item.balance)).toEqual([0n, 0n]);
+    expect(book.byAccount.map((item) => item.balance)).toEqual([0n, 0n]);
     expect(await reversalLog(a.churchId)).toEqual([
       expect.objectContaining({
         userId: a.treasurerId,
@@ -133,7 +133,7 @@ describe('reverseEntry', () => {
   it('is not edited while pending, but can be deleted and made again', async () => {
     const original = await reconciled();
     const reversal = await reverseEntry(db, a.treasurerId, original.id, WHY, NOW);
-    const input = { date: '2026-12-12', concept: 'Otra', amount: '1', fundId: offerings.id, channel: 'CASH', memberId: '', ministryId: '', lineItemId: '', relatedParty: false };
+    const input = { date: '2026-12-12', concept: 'Otra', amount: '1', fundId: offerings.id, accountId: a.cashId, memberId: '', ministryId: '', lineItemId: '', relatedParty: false };
     await expect(editEntry(db, a.treasurerId, reversal.id, input)).rejects.toThrow(/no se edita/);
 
     await deleteEntry(db, a.treasurerId, reversal.id);

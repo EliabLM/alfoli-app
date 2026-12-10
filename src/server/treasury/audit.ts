@@ -34,7 +34,7 @@ export type AuditPage = { rows: AuditRow[]; /** Pass it as `before` for the next
 export const AUDIT_PAGE_SIZE = 30;
 const GONE = 'Ya no existe';
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-const REFERENCES = ['fundId', 'toFundId', 'memberId', 'ministryId', 'lineItemId'] as const;
+const REFERENCES = ['fundId', 'toFundId', 'accountId', 'toAccountId', 'memberId', 'ministryId', 'lineItemId'] as const;
 
 type Log = Awaited<ReturnType<typeof loadLogs>>[number];
 
@@ -54,7 +54,7 @@ async function toRows(tx: Tx, logs: Log[]): Promise<AuditRow[]> {
     }
   }
   const where = { id: { in: [...ids] } };
-  const [funds, members, ministries, lineItems, invitations, memberships, reconciliations, churches] = await Promise.all([
+  const [funds, members, ministries, lineItems, invitations, memberships, reconciliations, churches, accounts] = await Promise.all([
     tx.fund.findMany({ where, select: { id: true, name: true } }),
     tx.member.findMany({ where, select: { id: true, name: true } }),
     tx.ministry.findMany({ where, select: { id: true, name: true } }),
@@ -63,9 +63,10 @@ async function toRows(tx: Tx, logs: Log[]): Promise<AuditRow[]> {
     tx.membership.findMany({ where, select: { id: true, user: { select: { name: true } } } }),
     tx.reconciliation.findMany({ where, select: { id: true, fortnight: true, opening: true } }),
     tx.church.findMany({ where, select: { id: true, name: true } }),
+    tx.moneyAccount.findMany({ where, select: { id: true, name: true } }),
   ]);
   const names: Record<string, string> = {};
-  for (const item of [...funds, ...members, ...ministries, ...lineItems, ...churches]) names[item.id] = item.name;
+  for (const item of [...funds, ...members, ...ministries, ...lineItems, ...churches, ...accounts]) names[item.id] = item.name;
   for (const item of invitations) names[item.id] = item.email;
   for (const item of memberships) names[item.id] = item.user.name;
   // The opening one has a fortnight too, but it is not the reconciliation of that fortnight.

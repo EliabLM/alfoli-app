@@ -189,7 +189,7 @@ describe('correcting and deleting a cash offering', () => {
       concept: 'Ofrenda del culto',
       amount: '20.000',
       fundId: fundId.OFFERINGS,
-      channel: 'CASH',
+      accountId: a.cashId,
     });
 
     for (const entry of [tithe, fromBook]) {
@@ -233,7 +233,7 @@ describe('correcting and deleting a cash offering', () => {
       concept: first.concept,
       amount: '300.000',
       fundId: fundId.TITHES,
-      channel: 'CASH',
+      accountId: a.cashId,
       memberId,
       ministryId: '',
       lineItemId: '',
@@ -257,7 +257,7 @@ describe('correcting and deleting a cash offering', () => {
 
 describe('closing after the count', () => {
   it('takes what was counted at the meeting and the transfers recorded before, which keep their total', async () => {
-    await recordIncome(db, a.treasurerId, { date: '2026-12-02', concept: 'Diezmo', amount: '200.000', fundId: fundId.TITHES, channel: 'TRANSFER', memberId });
+    await recordIncome(db, a.treasurerId, { date: '2026-12-02', concept: 'Diezmo', amount: '200.000', fundId: fundId.TITHES, accountId: a.nequiId, memberId });
     expect((await sheet()).transfers.total).toBe(20_000_000n);
 
     await envelope();
@@ -286,12 +286,12 @@ describe('closing after the count', () => {
 describe('recordCountTransfer (spec 128, stories 18 to 24)', () => {
   const transfer = (input: { kind: string; memberId?: string; anonymous?: boolean; concept?: string; amount: string }) =>
     recordCountTransfer(db, a.treasurerId, { reconciliationId: meeting.id, memberId: '', concept: '', ...input });
-  const asEdit = (entry: { date: string; concept: string; fundId: string }, channel: 'CASH' | 'TRANSFER') => ({
+  const asEdit = (entry: { date: string; concept: string; fundId: string }, accountId: string) => ({
     date: entry.date,
     concept: entry.concept,
     amount: '90.000',
     fundId: entry.fundId,
-    channel,
+    accountId,
     memberId: '',
     ministryId: '',
     lineItemId: '',
@@ -316,7 +316,7 @@ describe('recordCountTransfer (spec 128, stories 18 to 24)', () => {
       ],
     });
     expect(await entryLog()).toEqual([
-      expect.objectContaining({ action: 'entry.created', entityId: tithe.id, after: expect.objectContaining({ memberId, channel: 'TRANSFER' }) }),
+      expect.objectContaining({ action: 'entry.created', entityId: tithe.id, after: expect.objectContaining({ memberId, accountId: a.nequiId }) }),
       expect.objectContaining({ action: 'entry.created', entityId: anonymous.id }),
       expect.objectContaining({ action: 'entry.created', entityId: offering.id }),
     ]);
@@ -325,10 +325,10 @@ describe('recordCountTransfer (spec 128, stories 18 to 24)', () => {
   it('keeps its origin when corrected, and loses it if it stops being a transfer', async () => {
     const offering = await transfer({ kind: 'OFFERING', amount: '95.000' });
 
-    await editEntry(db, a.treasurerId, offering.id, asEdit(offering, 'TRANSFER'));
+    await editEntry(db, a.treasurerId, offering.id, asEdit(offering, a.nequiId));
     expect((await sheet()).transfers.lines).toMatchObject([{ id: offering.id, amount: 9_000_000n, fromCount: true }]);
 
-    const moved = await editEntry(db, a.treasurerId, offering.id, asEdit(offering, 'CASH'));
+    const moved = await editEntry(db, a.treasurerId, offering.id, asEdit(offering, a.cashId));
     expect(moved.countedTransferOfId).toBeNull();
     expect((await sheet()).transfers.lines).toEqual([]);
   });

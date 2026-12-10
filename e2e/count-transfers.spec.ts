@@ -1,7 +1,7 @@
 import { expect, test, type Locator } from '@playwright/test';
 import { addMember, showPart } from './count-page';
 import { expectNoSidewaysScroll } from './layout';
-import { entryLine, openRecord, pickFund, save } from './ledger-page';
+import { entryLine, openRecord, pickAccount, pickFund, save } from './ledger-page';
 import { goTo } from './navigation';
 import { bothThemes } from './offline';
 import { registerChurch, signInAndAccept } from './own-church';
@@ -29,7 +29,7 @@ test('transferencias: se registran desde el conteo, se ven con las del libro, se
   const income = await openRecord(page, 'Ingreso');
   await income.getByLabel('Monto').pressSequentially('20000');
   await pickFund(income, 'Ofrendas');
-  await income.getByRole('radio', { name: 'Transferencia' }).check({ force: true });
+  await pickAccount(income, 'Nequi del tesorero');
   await save(income, 'Ingreso');
 
   await goTo(page, 'Conciliar');
@@ -104,9 +104,9 @@ test('transferencias: se registran desde el conteo, se ven con las del libro, se
   await expect(transfers.getByTestId('transfers-tithes')).toHaveText('$290.000');
   await expect(lines.filter({ hasText: 'Marta Inventada' })).toContainText('Desde el conteo');
 
-  // They are in the book, by transfer.
+  // They are in the book, in the treasurer's Nequi.
   await page.goto('/libro');
-  await expect(entryLine(page, 'Ofrenda misionera')).toContainText('Transferencia');
+  await expect(entryLine(page, 'Ofrenda misionera')).toContainText('Nequi del tesorero');
 
   // The pastor sees the list and the totals, without the form.
   const pastor = { email: `pastor-${tag.replace(/\W+/g, '-')}@ejemplo.test`, password: 'clave-del-pastor-1' };

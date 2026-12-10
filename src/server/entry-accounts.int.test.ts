@@ -12,7 +12,7 @@ import {
   noteRealMoney,
   openOpeningBalances,
   openReconciliation,
-  recordChannelTransfer,
+  recordAccountTransfer,
   recordCountTransfer,
   recordEnvelope,
   recordExpense,
@@ -59,8 +59,8 @@ const accountsByConcept = ({ churchId }: Church) =>
 const accountId = async ({ churchId }: Church, name: string) =>
   asApp({ churchId }, async (client) => (await client.query('SELECT id FROM money_accounts WHERE name = $1', [name])).rows[0].id as string);
 
-const income = (concept: string, channel: string, kind = 'OFFERINGS') =>
-  recordIncome(db, a.treasurerId, { date: '2026-12-04', concept, amount: '100.000', fundId: fund(kind), channel });
+const income = (concept: string, accountId: string, kind = 'OFFERINGS') =>
+  recordIncome(db, a.treasurerId, { date: '2026-12-04', concept, amount: '100.000', fundId: fund(kind), accountId });
 
 describe('a new entry', () => {
   it('keeps the account of its channel, whichever way it is recorded', async () => {
@@ -80,16 +80,16 @@ describe('a new entry', () => {
     await noteRealMoney(db, a.treasurerId, { reconciliationId: opening.id, channel: 'TRANSFER', amount: '200.000', note: '' });
     await closeReconciliation(db, a.treasurerId, { reconciliationId: opening.id, attendeeIds: [a.treasurerId] });
 
-    const reconciled = await income('Ingreso anulado', 'TRANSFER');
+    const reconciled = await income('Ingreso anulado', a.nequiId);
     await recordExpense(db, a.treasurerId, {
-      date: '2026-12-04', concept: 'Gasto', amount: '10.000', fundId: fund('OFFERINGS'), channel: 'TRANSFER',
+      date: '2026-12-04', concept: 'Gasto', amount: '10.000', fundId: fund('OFFERINGS'), accountId: a.nequiId,
       ministryId, lineItemId: '', relatedParty: false,
     });
-    await recordChannelTransfer(db, a.treasurerId, {
-      date: '2026-12-04', concept: 'Traslado entre medios', amount: '50.000', fundId: fund('TITHES'), fromChannel: 'CASH', toChannel: 'TRANSFER',
+    await recordAccountTransfer(db, a.treasurerId, {
+      date: '2026-12-04', concept: 'Traslado entre medios', amount: '50.000', fundId: fund('TITHES'), fromAccountId: a.cashId, toAccountId: a.nequiId,
     });
     await recordFundTransfer(db, a.treasurerId, {
-      date: '2026-12-04', concept: 'Traslado entre fondos', amount: '20.000', fromFundId: fund('OFFERINGS'), toFundId: fund('TITHE_OF_TITHES'), channel: 'CASH',
+      date: '2026-12-04', concept: 'Traslado entre fondos', amount: '20.000', fromFundId: fund('OFFERINGS'), toFundId: fund('TITHE_OF_TITHES'), accountId: a.cashId,
     });
     const meeting = await openReconciliation(db, a.treasurerId, new Date('2026-12-06T20:00:00Z'));
     await recordEnvelope(db, a.treasurerId, { reconciliationId: meeting.id, memberId, amount: '120.000' });
@@ -117,16 +117,57 @@ describe('a new entry', () => {
     }
   });
 
-  it('moves to the account of its new channel when it is corrected', async () => {
+  it('moves to another account, and to its channel, when it is corrected', async () => {
     const ministryId = (await listMinistries(db, a.treasurerId)).find((ministry) => ministry.kind === 'ADMINISTRATION')!.id;
     const expense = { date: '2026-12-04', concept: 'Gasto', amount: '10.000', fundId: fund('OFFERINGS'), ministryId, lineItemId: '', relatedParty: false };
-    const saved = await recordExpense(db, a.treasurerId, { ...expense, channel: 'CASH' });
+    const saved = await recordExpense(db, a.treasurerId, { ...expense, accountId: a.cashId });
 
-    await editEntry(db, a.treasurerId, saved.id, { ...expense, channel: 'TRANSFER' });
+    await editEntry(db, a.treasurerId, saved.id, { ...expense, accountId: a.nequiId });
 
     expect(await accountsByConcept(a)).toEqual([
       { concept: 'Gasto', channel: 'TRANSFER', account: 'Nequi del tesorero', toChannel: null, toAccount: null },
     ]);
+  });
+
+  it('gets the account of its channel when it is written straight in SQL with only the channel', async () => {
+    await asApp({ churchId: a.churchId }, (client) =>
+      client.query(
+        `INSERT INTO entries (id, church_id, type, date, concept, amount, fund_id, channel, to_channel, recorded_by)
+         VALUES ($1, $2, 'INCOME', '2026-12-06', 'Solo efectivo', 1000, $3, 'CASH', NULL, $4),
+                ($5, $2, 'INCOME', '2026-12-06', 'Solo transferencia', 1000, $3, 'TRANSFER', NULL, $4),
+                ($6, $2, 'CHANNEL_TRANSFER', '2026-12-06', 'Solo los medios', 1000, $3, 'CASH', 'TRANSFER', $4)`,
+        [randomUUID(), a.churchId, fund('OFFERINGS'), a.treasurerId, randomUUID(), randomUUID()],
+      ),
+    );
+
+    expect(await accountsByConcept(a)).toEqual([
+      { concept: 'Solo efectivo', channel: 'CASH', account: 'Efectivo', toChannel: null, toAccount: null },
+      { concept: 'Solo los medios', channel: 'CASH', account: 'Efectivo', toChannel: 'TRANSFER', toAccount: 'Nequi del tesorero' },
+      { concept: 'Solo transferencia', channel: 'TRANSFER', account: 'Nequi del tesorero', toChannel: null, toAccount: null },
+    ]);
+  });
+
+  it('follows its channel when a writer changes only the channel, and keeps an account changed with it', async () => {
+    const cash = await income('Cambia de medio', a.cashId);
+    const moved = await recordAccountTransfer(db, a.treasurerId, {
+      date: '2026-12-04', concept: 'Cambia el destino', amount: '1.000', fundId: fund('OFFERINGS'), fromAccountId: a.nequiId, toAccountId: a.cashId,
+    });
+    const update = (sql: string, id: string) => asApp({ churchId: a.churchId }, (client) => client.query(sql, [id]));
+
+    await update(`UPDATE entries SET channel = 'TRANSFER' WHERE id = $1`, cash.id);
+    await update(`UPDATE entries SET channel = 'CASH', to_channel = 'TRANSFER' WHERE id = $1`, moved.id);
+
+    expect(await accountsByConcept(a)).toEqual([
+      { concept: 'Cambia de medio', channel: 'TRANSFER', account: 'Nequi del tesorero', toChannel: null, toAccount: null },
+      { concept: 'Cambia el destino', channel: 'CASH', account: 'Efectivo', toChannel: 'TRANSFER', toAccount: 'Nequi del tesorero' },
+    ]);
+    // Changed together, the account written is kept (and checked).
+    await update(`UPDATE entries SET channel = 'CASH', account_id = '${a.cashId}' WHERE id = $1`, cash.id);
+    expect((await accountsByConcept(a))[0]).toMatchObject({ channel: 'CASH', account: 'Efectivo' });
+    // An account changed without its channel does not match.
+    await expect(update(`UPDATE entries SET account_id = '${a.nequiId}' WHERE id = $1`, cash.id)).rejects.toThrow(
+      'does not match its channel',
+    );
   });
 
   it('is refused by the database with an account that does not match its channel, or of another church', async () => {

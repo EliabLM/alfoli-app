@@ -36,7 +36,7 @@ const tithe = async (amount: string, church = a) =>
     concept: '',
     amount,
     fundId: await fundId('TITHES', church),
-    channel: 'CASH',
+    accountId: church.cashId,
     anonymous: true,
   });
 const meet = (church = a) => openReconciliation(db, church.treasurerId, new Date('2026-12-06T20:00:00Z'));

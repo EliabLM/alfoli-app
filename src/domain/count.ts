@@ -10,8 +10,9 @@
  * the incomes recorded in cash.
  */
 
+import { cashAccount, firstDigitalAccount, type MoneyAccount } from './accounts';
 import type { Fund, Rejection } from './funds';
-import { bookAmount, incomeKind, isCashOffering, planIncome, type Entry, type IncomeKind, type NewEntry } from './ledger';
+import { bookAmount, incomeKind, isCashOffering, planIncome, type Entry, type IncomeKind, type PlannedEntry } from './ledger';
 import type { Member } from './members';
 import { formatPesos, parsePesos, type Cents } from './money';
 import { openRejection, pendingEntries, type Reconciliation } from './reconciliation';
@@ -26,21 +27,34 @@ export const LOOSE_CASH_CONCEPT = 'Ofrenda suelta';
 
 const fundOfKind = (funds: readonly Fund[], kind: Fund['kind']) => funds.find((fund) => fund.kind === kind)?.id ?? '';
 
+/** The cash of the count goes to Efectivo. */
+const cashOf = (accounts: readonly MoneyAccount[]) => cashAccount(accounts)?.id ?? '';
+
 /** The envelope of one member, or an anonymous one: a cash tithe dated the fortnight, as the paper book (story 44; spec 113, story 22). */
 export function planEnvelope(
   funds: readonly Fund[],
   members: readonly Member[],
   meeting: Meeting | null,
   input: { memberId: string; anonymous?: boolean; amount: string },
-): { ok: true; entry: NewEntry } | Rejection {
+  accounts: readonly MoneyAccount[],
+): { ok: true; entry: PlannedEntry } | Rejection {
   const rejection = openRejection(meeting);
   if (rejection || !meeting) return rejection!;
   return planIncome(
-    funds,
-    { date: meeting.fortnight, concept: '', amount: input.amount, fundId: fundOfKind(funds, 'TITHES'), channel: 'CASH', memberId: input.memberId, anonymous: input.anonymous },
-    members,
+    { funds, accounts, members },
+    {
+      date: meeting.fortnight,
+      concept: '',
+      amount: input.amount,
+      fundId: fundOfKind(funds, 'TITHES'),
+      accountId: cashOf(accounts),
+      memberId: input.memberId,
+      anonymous: input.anonymous,
+    },
   );
 }
+
+const NO_DIGITAL_ACCOUNT_ERROR = 'No hay cuentas digitales activas, así que no se puede anotar una transferencia.';
 
 const NO_AMOUNT_ERROR = 'Escriba un monto mayor que cero.';
 
@@ -58,33 +72,37 @@ export function countTransferProblems(input: CountTransferInput): { member?: str
 /**
  * A transfer seen in the meeting (spec 128, stories 18 to 22): a tithe of a
  * member or anonymous, or an offering, planned as an income of the book, dated
- * the fortnight and marked as recorded in the meeting.
+ * the fortnight and marked as recorded in the meeting. It goes to the first
+ * digital account, «Nequi del tesorero», until the count asks where it came
+ * (issue 159).
  */
 export function planCountTransfer(
   funds: readonly Fund[],
   members: readonly Member[],
   meeting: Meeting | null,
   input: CountTransferInput,
-): { ok: true; entry: NewEntry } | Rejection {
+  accounts: readonly MoneyAccount[],
+): { ok: true; entry: PlannedEntry } | Rejection {
   const rejection = openRejection(meeting);
   if (rejection || !meeting) return rejection!;
   if (input.kind !== 'TITHE' && input.kind !== 'OFFERING') return { ok: false, errors: ['Elija Diezmo u Ofrenda.'] };
   const problems = Object.values(countTransferProblems(input));
   if (problems.length > 0) return { ok: false, errors: problems };
+  const digital = firstDigitalAccount(accounts);
+  if (!digital) return { ok: false, errors: [NO_DIGITAL_ACCOUNT_ERROR] };
   const tithe = input.kind === 'TITHE';
   const planned = planIncome(
-    funds,
+    { funds, accounts, members },
     {
       date: meeting.fortnight,
       concept: tithe ? '' : input.concept,
       amount: input.amount,
       fundId: fundOfKind(funds, tithe ? 'TITHES' : 'OFFERINGS'),
-      channel: 'TRANSFER',
+      accountId: digital.id,
       // An offering carries nobody, whatever was left chosen in the form.
       memberId: tithe ? input.memberId : '',
       anonymous: tithe && input.anonymous,
     },
-    members,
   );
   return planned.ok ? { ok: true, entry: { ...planned.entry, countedTransferOfId: meeting.id } } : planned;
 }
@@ -96,18 +114,22 @@ export function planLooseCash(
   funds: readonly Fund[],
   meeting: Meeting | null,
   input: LooseCashInput,
-): { ok: true; entry: NewEntry } | Rejection {
+  accounts: readonly MoneyAccount[],
+): { ok: true; entry: PlannedEntry } | Rejection {
   const rejection = openRejection(meeting);
   if (rejection || !meeting) return rejection!;
   // The block says what to write.
   if (NOTHING.test(input.amount)) return { ok: false, errors: [NO_AMOUNT_ERROR] };
-  const planned = planIncome(funds, {
-    date: meeting.fortnight,
-    concept: input.concept.trim() || LOOSE_CASH_CONCEPT,
-    amount: input.amount,
-    fundId: fundOfKind(funds, 'OFFERINGS'),
-    channel: 'CASH',
-  });
+  const planned = planIncome(
+    { funds, accounts },
+    {
+      date: meeting.fortnight,
+      concept: input.concept.trim() || LOOSE_CASH_CONCEPT,
+      amount: input.amount,
+      fundId: fundOfKind(funds, 'OFFERINGS'),
+      accountId: cashOf(accounts),
+    },
+  );
   return planned.ok ? { ok: true, entry: { ...planned.entry, looseCashOfId: meeting.id } } : planned;
 }
 
@@ -141,11 +163,12 @@ export function planLooseCashCorrection(
   meeting: Meeting | null,
   current: Entry | null,
   input: LooseCashInput,
+  accounts: readonly MoneyAccount[],
 ): { ok: true; entry: Entry } | Rejection {
   const rejection = openRejection(meeting);
   if (rejection || !meeting) return rejection!;
   if (!current || looseCashEntries(funds, [current], meeting.id).length === 0) return NOT_IN_THE_COUNT;
-  const planned = planLooseCash(funds, meeting, input);
+  const planned = planLooseCash(funds, meeting, input, accounts);
   if (!planned.ok) return planned;
   const { amount, concept } = planned.entry;
   return { ok: true, entry: { ...current, amount, concept } };

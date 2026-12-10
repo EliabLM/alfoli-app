@@ -1,8 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import type { CatalogItem, MinistryKind } from './catalog';
 import type { Fund } from './funds';
-import { ledger, planExpense, planIncome, type Entry, type NewEntry } from './ledger';
-import { expenseWarnings, restrictedOverdrawn } from './warnings';
+import type { MoneyAccount } from './accounts';
+import { ledger, planAccountTransfer, planExpense, planIncome, type Entry, type NewEntry, type PlannedEntry } from './ledger';
+import { accountWarnings, expenseWarnings, outflowWarning, overdrawnAccounts, restrictedOverdrawn } from './warnings';
 
 const fund = (id: string, name: string, extra: Partial<Fund> = {}): Fund => ({
   id,
@@ -30,10 +31,18 @@ const praise = item('m-al', 'Alabanzas', 'PRAISE');
 const infantil = item('m-in', 'Infantil');
 const ministries = [praise, infantil];
 
-const expense = (fundId: string, ministryId: string, amount: string): NewEntry => {
+const account = (id: string, name: string, extra: Partial<MoneyAccount> = {}): MoneyAccount => ({ id, name, kind: 'REGULAR', active: true, ...extra });
+const accounts = [
+  account('a-ef', 'Efectivo', { kind: 'CASH' }),
+  account('a-nt', 'Nequi del tesorero'),
+  account('a-np', 'Nequi del pastor'),
+  account('a-old', 'Cuenta vieja', { active: false }),
+];
+
+const expense = (fundId: string, ministryId: string, amount: string, accountId = 'a-ef'): PlannedEntry => {
   const planned = planExpense(
-    { funds, ministries, lineItems: [] },
-    { date: '2026-12-08', concept: 'Gasto de prueba', amount, fundId, channel: 'CASH', ministryId, lineItemId: '', relatedParty: false },
+    { funds, accounts, ministries, lineItems: [] },
+    { date: '2026-12-08', concept: 'Gasto de prueba', amount, fundId, accountId, ministryId, lineItemId: '', relatedParty: false },
   );
   if (!planned.ok) throw new Error(planned.errors.join(' '));
   return planned.entry;
@@ -41,10 +50,10 @@ const expense = (fundId: string, ministryId: string, amount: string): NewEntry =
 
 let sequence = 0;
 /** A saved entry from a planned one: a test only needs it in the book. */
-const saved = (entry: NewEntry): Entry => ({ ...entry, id: `e-${++sequence}`, recordedAt: new Date(2026, 11, 6, 12, 0, sequence) });
+const saved = (entry: PlannedEntry): Entry => ({ ...entry, id: `e-${++sequence}`, recordedAt: new Date(2026, 11, 6, 12, 0, sequence) });
 
-const income = (fundId: string, amount: string): Entry => {
-  const planned = planIncome(funds, { date: '2026-12-06', concept: 'Ingreso de prueba', amount, fundId, channel: 'CASH' });
+const income = (fundId: string, amount: string, accountId = 'a-ef'): Entry => {
+  const planned = planIncome({ funds, accounts }, { date: '2026-12-06', concept: 'Ingreso de prueba', amount, fundId, accountId });
   if (!planned.ok) throw new Error(planned.errors.join(' '));
   return saved(planned.entry);
 };
@@ -151,7 +160,7 @@ describe('warning: Alabanzas and the Diezmo de diezmos (story 34)', () => {
 
 describe('warnings only look at expenses', () => {
   it('gives none for an income, a transfer or an entry of a fund the church does not have', () => {
-    const planned = planIncome(funds, { date: '2026-12-06', concept: 'Ingreso', amount: '1.000', fundId: 'f-pt', channel: 'CASH' });
+    const planned = planIncome({ funds, accounts }, { date: '2026-12-06', concept: 'Ingreso', amount: '1.000', fundId: 'f-pt', accountId: 'a-ef' });
     if (!planned.ok) throw new Error('invalid');
 
     expect(warn([], planned.entry)).toEqual([]);
@@ -169,5 +178,65 @@ describe('restricted funds below zero in the ledger (story 33)', () => {
 
   it('is empty when no restricted fund is below zero', () => {
     expect(restrictedOverdrawn(funds, [income('f-pt', '30.000')])).toEqual([]);
+  });
+});
+
+const transfer = (fromAccountId: string, toAccountId: string, amount: string): PlannedEntry => {
+  const planned = planAccountTransfer({ funds, accounts }, { date: '2026-12-08', concept: '', amount, fundId: 'f-of', fromAccountId, toAccountId });
+  if (!planned.ok) throw new Error(planned.errors.join(' '));
+  return planned.entry;
+};
+
+describe('warning: an expense or a transfer leaves an account below zero (spec 155, story 18)', () => {
+  const book = (entries: Entry[]) => ({ accounts, entries });
+  const inThree = [income('f-of', '100.000', 'a-ef'), income('f-of', '200.000', 'a-nt'), income('f-of', '50.000', 'a-np')];
+
+  it('warns when the account of an expense does not hold the amount, naming it and how far below zero it ends', () => {
+    expect(accountWarnings(book(inThree), expense('f-of', 'm-in', '110.000', 'a-np'))).toEqual([
+      {
+        code: 'ACCOUNT_NEGATIVE',
+        message: 'Este gasto deja «Nequi del pastor» en \u2212$60.000. Revise que la plata salió de esa cuenta.',
+      },
+    ]);
+  });
+
+  it('looks only at the account the money leaves: the others holding enough does not matter', () => {
+    expect(accountWarnings(book(inThree), expense('f-of', 'm-in', '150.000', 'a-ef')).map((w) => w.message)).toEqual([
+      'Este gasto deja «Efectivo» en \u2212$50.000. Revise que la plata salió de esa cuenta.',
+    ]);
+    expect(accountWarnings(book(inThree), expense('f-of', 'm-in', '200.000', 'a-nt'))).toEqual([]);
+  });
+
+  it('warns when a transfer leaves its account of origin below zero, and never for the destination', () => {
+    expect(accountWarnings(book(inThree), transfer('a-np', 'a-nt', '80.000'))).toEqual([
+      { code: 'ACCOUNT_NEGATIVE', message: 'Este traslado deja «Nequi del pastor» en \u2212$30.000.' },
+    ]);
+    expect(accountWarnings(book(inThree), transfer('a-nt', 'a-np', '80.000'))).toEqual([]);
+  });
+
+  it('gives none for an income, nor for a transfer between funds, which stays in its account', () => {
+    const fundTransfer: NewEntry = { ...expense('f-of', 'm-in', '1.000', 'a-np'), type: 'FUND_TRANSFER', toFundId: 'f-pt', ministryId: null };
+    expect(accountWarnings(book([]), income('f-of', '1.000', 'a-np'))).toEqual([]);
+    expect(accountWarnings(book([]), fundTransfer)).toEqual([]);
+  });
+
+  it('says the same words the form shows before saving', () => {
+    expect(outflowWarning('EXPENSE', 'Nequi del pastor', -6_000_000n)).toBe(
+      'Este gasto deja «Nequi del pastor» en \u2212$60.000. Revise que la plata salió de esa cuenta.',
+    );
+    expect(outflowWarning('CHANNEL_TRANSFER', 'Efectivo', -100n)).toBe('Este traslado deja «Efectivo» en \u2212$1.');
+    expect(outflowWarning('EXPENSE', 'Efectivo', 0n)).toBeNull();
+  });
+});
+
+describe('accounts below zero in the ledger (spec 155, story 18)', () => {
+  it('lists every account whose balance is negative, the third one included, in the order of the accounts', () => {
+    const entries = [income('f-of', '10.000', 'a-ef'), saved(expense('f-of', 'm-in', '30.000', 'a-np')), saved(transfer('a-nt', 'a-ef', '5.000'))];
+
+    expect(overdrawnAccounts(accounts, entries)).toEqual(['a-nt', 'a-np']);
+  });
+
+  it('is empty when every account holds its money', () => {
+    expect(overdrawnAccounts(accounts, [income('f-of', '10.000', 'a-np')])).toEqual([]);
   });
 });

@@ -5,12 +5,17 @@
  * Balances are always added up from the entries, never stored.
  */
 
+import { channelOf, type MoneyAccount } from './accounts';
 import type { CatalogItem } from './catalog';
 import type { Fund, Rejection } from './funds';
 import type { Member } from './members';
 import { groupPesos, parsePesos, type Cents } from './money';
 
-/** How the money moved: cash, kept by the pastors, or a transfer to the treasurer's account. */
+/**
+ * How the money moved: cash, kept by the pastors, or a transfer to a digital
+ * account. The book goes by account (spec 155); the channel stays, taken from
+ * the account, for the count and the reconciliation until issue 161.
+ */
 export type Channel = 'CASH' | 'TRANSFER';
 
 export const CHANNELS: readonly Channel[] = ['CASH', 'TRANSFER'];
@@ -37,11 +42,15 @@ export type Entry = {
   amount: Cents;
   /** The fund of the entry; for a fund transfer, the fund of origin. */
   fundId: string;
-  /** The channel of the entry; for a channel transfer, the channel of origin. */
+  /** The account where the money is; for a transfer between accounts, the account of origin. */
+  accountId: string;
+  /** Only a transfer between accounts has an account of destination. */
+  toAccountId: string | null;
+  /** The channel of its account (see Channel). */
   channel: Channel;
   /** Only a fund transfer has a fund of destination. */
   toFundId: string | null;
-  /** Only a channel transfer has a channel of destination. */
+  /** The channel of the account of destination. */
   toChannel: Channel | null;
   /** The member who gave it: only a tithe has one. */
   memberId: string | null;
@@ -71,7 +80,15 @@ export type Entry = {
   reversalReason?: string | null;
 };
 
-export type NewEntry = Omit<Entry, 'id' | 'recordedAt'>;
+/**
+ * An entry about to be saved. The opening balances still say only their
+ * channel (issue 159): the service puts them in the account of that channel.
+ */
+export type NewEntry = Omit<Entry, 'id' | 'recordedAt' | 'accountId' | 'toAccountId'> &
+  Partial<Pick<Entry, 'accountId' | 'toAccountId'>>;
+
+/** An entry of the book about to be saved, already in its account: all but the opening balances. */
+export type PlannedEntry = Omit<Entry, 'id' | 'recordedAt'>;
 
 /** What the treasurer typed in the form. */
 export type IncomeInput = {
@@ -79,7 +96,7 @@ export type IncomeInput = {
   concept: string;
   amount: string;
   fundId: string;
-  channel: string;
+  accountId: string;
   /** Empty or missing when nobody is identified. */
   memberId?: string;
   /** The «Anónimo» box: a tithe without a member. */
@@ -101,7 +118,7 @@ export function incomeKind(fund: Fund): IncomeKind {
 }
 
 /** A cash offering: an income without a member, in cash, of the fund of offerings. */
-export function isCashOffering(funds: readonly Fund[], entry: Pick<Entry, 'type' | 'channel' | 'fundId'>): boolean {
+export function isCashOffering(funds: readonly Fund[], entry: Pick<NewEntry, 'type' | 'channel' | 'fundId'>): boolean {
   const fund = funds.find((candidate) => candidate.id === entry.fundId);
   return entry.type === 'INCOME' && entry.channel === 'CASH' && fund?.kind === 'OFFERINGS';
 }
@@ -141,8 +158,6 @@ export function isCalendarDate(date: string): boolean {
   return !Number.isNaN(parsed.getTime()) && parsed.toISOString().slice(0, 10) === date;
 }
 
-const isChannel = (value: string): value is Channel => (CHANNELS as readonly string[]).includes(value);
-
 type Basics = Pick<NewEntry, 'date' | 'concept' | 'amount'>;
 
 /** The rules every money movement shares: real date, concept and whole pesos. */
@@ -181,38 +196,61 @@ function checkFund(funds: readonly Fund[], id: string, errors: string[], which =
   return null;
 }
 
-const NO_CHANNEL_ERROR = 'Elija el medio: efectivo o transferencia.';
-
-type Checked = { errors: string[]; common: Pick<NewEntry, 'date' | 'concept' | 'amount' | 'fundId' | 'channel'> | null };
+const NO_ACCOUNT_ERROR = 'Elija la cuenta.';
 
 /**
- * The rules of an income or an expense: the shared ones, an active fund and a
- * channel. `defaultConcept` fills an empty concept from the fund (the income
- * of tithes and offerings).
+ * The account must be one of the church of the user (one of another church is
+ * not there) and active. `which` names it when a movement has two ('de origen').
  */
-function checkMovement(funds: readonly Fund[], input: IncomeInput, defaultConcept?: (fund: Fund) => string): Checked {
-  const errors: string[] = [];
-  const known = funds.find((candidate) => candidate.id === input.fundId);
-  const basics = checkBasics(input, errors, known && defaultConcept ? defaultConcept(known) : '');
-  const fund = checkFund(funds, input.fundId, errors);
-  if (!isChannel(input.channel)) errors.push(NO_CHANNEL_ERROR);
+function checkAccount(accounts: readonly MoneyAccount[], id: string, errors: string[], which = ''): MoneyAccount | null {
+  const suffix = which ? ` ${which}` : '';
+  const account = accounts.find((candidate) => candidate.id === id);
+  if (!id) errors.push(`Elija la cuenta${suffix}.`);
+  else if (!account) errors.push(`La cuenta${suffix} no existe.`);
+  else if (!account.active) errors.push(`La cuenta «${account.name}» está desactivada: reactívela o elija otra.`);
+  else return account;
+  return null;
+}
 
-  if (errors.length > 0 || !basics || !fund || !isChannel(input.channel)) return { errors, common: null };
-  return { errors, common: { ...basics, fundId: fund.id, channel: input.channel } };
+/** Where the money of an entry is: its account and, while it lives, the channel of that account. */
+const inAccount = (account: MoneyAccount) => ({ accountId: account.id, toAccountId: null, channel: channelOf(account) });
+
+/** What an income or an expense is checked against: the catalogs of the church of the user. */
+export type EntryCatalogs = { funds: readonly Fund[]; accounts: readonly MoneyAccount[] };
+
+type Checked = {
+  errors: string[];
+  common: Pick<PlannedEntry, 'date' | 'concept' | 'amount' | 'fundId' | 'accountId' | 'toAccountId' | 'channel'> | null;
+};
+
+/**
+ * The rules of an income or an expense: the shared ones, an active fund and an
+ * active account. `defaultConcept` fills an empty concept from the fund (the
+ * income of tithes and offerings).
+ */
+function checkMovement(catalogs: EntryCatalogs, input: IncomeInput, defaultConcept?: (fund: Fund) => string): Checked {
+  const errors: string[] = [];
+  const known = catalogs.funds.find((candidate) => candidate.id === input.fundId);
+  const basics = checkBasics(input, errors, known && defaultConcept ? defaultConcept(known) : '');
+  const fund = checkFund(catalogs.funds, input.fundId, errors);
+  const account = checkAccount(catalogs.accounts, input.accountId, errors);
+
+  if (errors.length > 0 || !basics || !fund || !account) return { errors, common: null };
+  return { errors, common: { ...basics, fundId: fund.id, ...inAccount(account) } };
 }
 
 const NO_GIVER_ERROR = 'Elija el miembro o marque Anónimo.';
 
 /** Checks an income before it is saved; every problem is reported at once. */
 export function planIncome(
-  funds: readonly Fund[],
+  catalogs: EntryCatalogs & { members?: readonly Member[] },
   input: IncomeInput,
-  members: readonly Member[] = [],
-): { ok: true; entry: NewEntry } | Rejection {
+): { ok: true; entry: PlannedEntry } | Rejection {
+  const { funds, members = [] } = catalogs;
   const anonymous = input.anonymous === true;
   const isTithe = funds.some((candidate) => candidate.id === input.fundId && incomeKind(candidate) === 'TITHE');
   const concept = isTithe ? titheConcept(input.concept, anonymous) : input.concept;
-  const { errors, common } = checkMovement(funds, { ...input, concept }, (fund) => DEFAULT_CONCEPT[incomeKind(fund)]);
+  const { errors, common } = checkMovement(catalogs, { ...input, concept }, (fund) => DEFAULT_CONCEPT[incomeKind(fund)]);
 
   // Only the income carries a member; an expense of the fund of tithes asks for none.
   const fund = funds.find((candidate) => candidate.id === input.fundId);
@@ -267,10 +305,10 @@ function catalogError(noun: 'ministerio' | 'rubro', items: readonly CatalogItem[
 
 /** Checks an expense before it is saved: an income's rules plus the ministry and the optional line item. */
 export function planExpense(
-  catalogs: { funds: readonly Fund[]; ministries: readonly CatalogItem[]; lineItems: readonly CatalogItem[] },
+  catalogs: EntryCatalogs & { ministries: readonly CatalogItem[]; lineItems: readonly CatalogItem[] },
   input: ExpenseInput,
-): { ok: true; entry: NewEntry } | Rejection {
-  const { errors, common } = checkMovement(catalogs.funds, input);
+): { ok: true; entry: PlannedEntry } | Rejection {
+  const { errors, common } = checkMovement(catalogs, input);
 
   if (!input.ministryId) errors.push('Elija el ministerio.');
   else {
@@ -298,42 +336,42 @@ export function planExpense(
   };
 }
 
-/** What the treasurer typed to move money from one fund to another, in the channel where it sits. */
+/** What the treasurer typed to move money from one fund to another, in the account where it sits. */
 export type FundTransferInput = {
   date: string;
   concept: string;
   amount: string;
   fromFundId: string;
   toFundId: string;
-  channel: string;
+  accountId: string;
 };
 
-/** What the treasurer typed to move money from one channel to the other, inside one fund. */
-export type ChannelTransferInput = {
+/** What the treasurer typed to move money from one account to another, inside one fund. */
+export type AccountTransferInput = {
   date: string;
   concept: string;
   amount: string;
   fundId: string;
-  fromChannel: string;
-  toChannel: string;
+  fromAccountId: string;
+  toAccountId: string;
 };
 
 /**
  * Checks a transfer between funds (story 28): one entry with the fund of
- * origin and the fund of destination. The channel is where the money sits, so
- * the channels' balances do not change. A fund left below zero is no reason to refuse it.
+ * origin and the fund of destination. The account is where the money sits, so
+ * the accounts' balances do not change. A fund left below zero is no reason to refuse it.
  */
-export function planFundTransfer(funds: readonly Fund[], input: FundTransferInput): { ok: true; entry: NewEntry } | Rejection {
+export function planFundTransfer(catalogs: EntryCatalogs, input: FundTransferInput): { ok: true; entry: PlannedEntry } | Rejection {
   const errors: string[] = [];
   const basics = checkBasics(input, errors);
-  const from = checkFund(funds, input.fromFundId, errors, 'de origen');
-  const to = checkFund(funds, input.toFundId, errors, 'de destino');
+  const from = checkFund(catalogs.funds, input.fromFundId, errors, 'de origen');
+  const to = checkFund(catalogs.funds, input.toFundId, errors, 'de destino');
   if (input.fromFundId && input.fromFundId === input.toFundId) {
     errors.push('El fondo de origen y el de destino deben ser distintos.');
   }
-  if (!isChannel(input.channel)) errors.push(NO_CHANNEL_ERROR);
+  const account = checkAccount(catalogs.accounts, input.accountId, errors);
 
-  if (errors.length > 0 || !basics || !from || !to || !isChannel(input.channel)) return { ok: false, errors };
+  if (errors.length > 0 || !basics || !from || !to || !account) return { ok: false, errors };
   return {
     ok: true,
     entry: {
@@ -341,7 +379,7 @@ export function planFundTransfer(funds: readonly Fund[], input: FundTransferInpu
       ...basics,
       fundId: from.id,
       toFundId: to.id,
-      channel: input.channel,
+      ...inAccount(account),
       toChannel: null,
       memberId: null,
       ministryId: null,
@@ -351,25 +389,23 @@ export function planFundTransfer(funds: readonly Fund[], input: FundTransferInpu
   };
 }
 
-/**
- * Checks a transfer between channels (story 29): one entry with the channel
- * of origin and the channel of destination, without changing the fund.
- */
-export function planChannelTransfer(funds: readonly Fund[], input: ChannelTransferInput): { ok: true; entry: NewEntry } | Rejection {
-  const errors: string[] = [];
-  const basics = checkBasics(input, errors);
-  const fund = checkFund(funds, input.fundId, errors);
-  if (!input.fromChannel) errors.push('Elija el medio de origen.');
-  else if (!isChannel(input.fromChannel)) errors.push('El medio de origen no existe.');
-  if (!input.toChannel) errors.push('Elija el medio de destino.');
-  else if (!isChannel(input.toChannel)) errors.push('El medio de destino no existe.');
-  if (input.fromChannel && input.fromChannel === input.toChannel) {
-    errors.push('El medio de origen y el de destino deben ser distintos.');
-  }
+/** The concept of a transfer between accounts left without one. */
+export const ACCOUNT_TRANSFER_CONCEPT = 'Traslado entre cuentas';
 
-  if (errors.length > 0 || !basics || !fund || !isChannel(input.fromChannel) || !isChannel(input.toChannel)) {
-    return { ok: false, errors };
-  }
+/**
+ * Checks a transfer between accounts (story 29; spec 155, stories 16 and 17):
+ * one entry with the account of origin and the account of destination, two
+ * different active accounts, without changing the fund nor the total.
+ */
+export function planAccountTransfer(catalogs: EntryCatalogs, input: AccountTransferInput): { ok: true; entry: PlannedEntry } | Rejection {
+  const errors: string[] = [];
+  const basics = checkBasics(input, errors, ACCOUNT_TRANSFER_CONCEPT);
+  const fund = checkFund(catalogs.funds, input.fundId, errors);
+  const from = checkAccount(catalogs.accounts, input.fromAccountId, errors, 'de origen');
+  const to = checkAccount(catalogs.accounts, input.toAccountId, errors, 'de destino');
+  if (from && to && from.id === to.id) errors.push('La cuenta de origen y la de destino deben ser distintas.');
+
+  if (errors.length > 0 || !basics || !fund || !from || !to) return { ok: false, errors };
   return {
     ok: true,
     entry: {
@@ -377,8 +413,10 @@ export function planChannelTransfer(funds: readonly Fund[], input: ChannelTransf
       ...basics,
       fundId: fund.id,
       toFundId: null,
-      channel: input.fromChannel,
-      toChannel: input.toChannel,
+      accountId: from.id,
+      toAccountId: to.id,
+      channel: channelOf(from),
+      toChannel: channelOf(to),
       memberId: null,
       ministryId: null,
       lineItemId: null,
@@ -394,7 +432,7 @@ export function entryInput(entry: Entry): ExpenseInput {
     concept: entry.concept,
     amount: groupPesos((entry.amount / 100n).toString()),
     fundId: entry.fundId,
-    channel: entry.channel,
+    accountId: entry.accountId,
     memberId: entry.memberId ?? '',
     ...(entry.anonymous && { anonymous: true }),
     ministryId: entry.ministryId ?? '',
@@ -410,15 +448,14 @@ export function entryInput(entry: Entry): ExpenseInput {
  * A reconciled entry is not edited at all, only reversed (ADR 0002).
  */
 export function planEdit(
-  catalogs: {
-    funds: readonly Fund[];
+  catalogs: EntryCatalogs & {
     members: readonly Member[];
     ministries: readonly CatalogItem[];
     lineItems: readonly CatalogItem[];
   },
   entry: Entry,
   input: ExpenseInput,
-): { ok: true; entry: NewEntry } | Rejection {
+): { ok: true; entry: PlannedEntry } | Rejection {
   const reconciled = reconciledRejection(entry);
   if (reconciled) return reconciled;
   if (entry.type === 'REVERSAL') return { ok: false, errors: ['Una anulación no se edita: si hay un error, bórrela y anule de nuevo.'] };
@@ -430,11 +467,12 @@ export function planEdit(
     items.map((item) => (item.id === id && id !== null ? { ...item, active: true } : item));
   const current = {
     funds: keep(catalogs.funds, entry.fundId),
+    accounts: keep(catalogs.accounts, entry.accountId),
     members: keep(catalogs.members, entry.memberId),
     ministries: keep(catalogs.ministries, entry.ministryId),
     lineItems: keep(catalogs.lineItems, entry.lineItemId),
   };
-  if (entry.type === 'INCOME') return planIncome(current.funds, input, current.members);
+  if (entry.type === 'INCOME') return planIncome(current, input);
   if (entry.type === 'EXPENSE') return planExpense(current, input);
   return { ok: false, errors: ['Un traslado no se edita: bórrelo y regístrelo de nuevo.'] };
 }
@@ -463,7 +501,7 @@ export function planReversal(
   entries: readonly Entry[],
   original: Entry,
   input: { reason: string; date: string },
-): { ok: true; entry: NewEntry } | Rejection {
+): { ok: true; entry: PlannedEntry } | Rejection {
   const reject = (error: string): Rejection => ({ ok: false, errors: [error] });
   if (original.type === 'REVERSAL') return reject('Una anulación no se anula: registre de nuevo el movimiento.');
   if (!original.reconciliationId) return reject('El movimiento está pendiente: no se anula, se edita o se borra.');
@@ -472,7 +510,7 @@ export function planReversal(
   if (!reason) return reject('Escriba el motivo de la anulación.');
   if (reason.length > MAX_REASON_LENGTH) return reject(`El motivo debe tener como máximo ${MAX_REASON_LENGTH} caracteres.`);
 
-  const { fundId, channel, toFundId, toChannel, memberId, ministryId, lineItemId, relatedParty, amount } = original;
+  const { fundId, accountId, toAccountId, channel, toFundId, toChannel, memberId, ministryId, lineItemId, relatedParty, amount } = original;
   return {
     ok: true,
     entry: {
@@ -481,6 +519,8 @@ export function planReversal(
       concept: `Anulación: ${original.concept}`.slice(0, MAX_CONCEPT_LENGTH),
       amount,
       fundId,
+      accountId,
+      toAccountId,
       channel,
       toFundId,
       toChannel,
@@ -513,7 +553,8 @@ export type LedgerRow = {
   fundName: string;
   /** The fund of destination of a fund transfer; null for the rest. */
   toFundId: string | null;
-  channel: Channel;
+  accountId: string;
+  accountName: string;
   ministryId: string | null;
   ministryName: string | null;
   lineItemId: string | null;
@@ -521,8 +562,8 @@ export type LedgerRow = {
   relatedParty: boolean;
   /** What the entry moves, always positive: the only figure of a transfer, which is neither income nor expense. */
   amount: Cents;
-  /** Where a transfer sends the money (the row's fund and channel are its origin); null for the rest. */
-  transfer: { toFundName: string | null; toChannel: Channel | null } | null;
+  /** Where a transfer sends the money (the row's fund and account are its origin); null for the rest. */
+  transfer: { toFundName: string | null; toAccountId: string | null; toAccountName: string | null } | null;
   /** A transfer or an opening balance is neither income nor expense. The reversal of an income is money going out, and the other way round. */
   income: Cents | null;
   expense: Cents | null;
@@ -549,14 +590,15 @@ export type Ledger = {
   rows: LedgerRow[];
   /** Active funds, and inactive ones that still hold money, by name. */
   byFund: { fundId: string; name: string; balance: Cents }[];
-  byChannel: { channel: Channel; balance: Cents }[];
+  /** Active accounts, and deactivated ones that still hold money, in the order of the catalog. */
+  byAccount: { accountId: string; name: string; active: boolean; balance: Cents }[];
   total: Cents;
   /** The payments to related parties, listed apart (story 27), with what they add up to. */
   relatedParty: { rows: LedgerRow[]; total: Cents };
 };
 
-/** A change in the balance of one fund and one channel. */
-type Effect = { fundId: string; channel: Channel; amount: Cents };
+/** A change in the balance of one fund and one account (and its channel, while it lives). */
+type Effect = { fundId: string; accountId: string; channel: Channel; amount: Cents };
 
 /** The type that says which way the money of an entry goes, and its sign: a reversal is its original backwards. */
 function direction(entry: Pick<Entry, 'type' | 'reversedType' | 'amount'>): { type: ReversibleType; amount: Cents } {
@@ -565,25 +607,25 @@ function direction(entry: Pick<Entry, 'type' | 'reversedType' | 'amount'>): { ty
   return { type: entry.reversedType!, amount: -entry.amount };
 }
 
-/** What an entry adds to the funds and the channels; a transfer takes from one place and gives to another. */
+/** What an entry adds to the funds and the accounts; a transfer takes from one place and gives to another. */
 function effects(entry: Entry): Effect[] {
-  const { fundId, channel } = entry;
+  const { fundId, accountId, channel } = entry;
   const { type, amount } = direction(entry);
   switch (type) {
     case 'INCOME':
     case 'OPENING_BALANCE':
-      return [{ fundId, channel, amount }];
+      return [{ fundId, accountId, channel, amount }];
     case 'EXPENSE':
-      return [{ fundId, channel, amount: -amount }];
+      return [{ fundId, accountId, channel, amount: -amount }];
     case 'FUND_TRANSFER':
       return [
-        { fundId, channel, amount: -amount },
-        { fundId: entry.toFundId ?? fundId, channel, amount },
+        { fundId, accountId, channel, amount: -amount },
+        { fundId: entry.toFundId ?? fundId, accountId, channel, amount },
       ];
     case 'CHANNEL_TRANSFER':
       return [
-        { fundId, channel, amount: -amount },
-        { fundId, channel: entry.toChannel ?? channel, amount },
+        { fundId, accountId, channel, amount: -amount },
+        { fundId, accountId: entry.toAccountId ?? accountId, channel: entry.toChannel ?? channel, amount },
       ];
   }
 }
@@ -599,7 +641,18 @@ export function fundBalances(entries: readonly Entry[]): Map<string, Cents> {
   return balances;
 }
 
-/** What the book says there is in each channel, added up from the entries. */
+/** What the book says there is in each account that has entries, added up from them. */
+export function accountBalances(entries: readonly Entry[]): Map<string, Cents> {
+  const balances = new Map<string, Cents>();
+  for (const entry of entries) {
+    for (const effect of effects(entry)) {
+      balances.set(effect.accountId, (balances.get(effect.accountId) ?? 0n) + effect.amount);
+    }
+  }
+  return balances;
+}
+
+/** What the book says there is in each channel; the reconciliation compares it until it goes by account (issue 159). */
 export function channelBalances(entries: readonly Entry[]): Map<Channel, Cents> {
   const balances = new Map<Channel, Cents>(CHANNELS.map((channel) => [channel, 0n]));
   for (const entry of entries) {
@@ -639,11 +692,14 @@ export function ledger(
     ministries?: readonly CatalogItem[];
     lineItems?: readonly CatalogItem[];
     members?: readonly Member[];
+    accounts?: readonly MoneyAccount[];
   } = {},
 ): Ledger {
   const fundBalance = new Map<string, Cents>();
-  const channelBalance = channelBalances(entries);
+  const accountBalance = accountBalances(entries);
+  const accounts = names.accounts ?? [];
   const fundName = new Map(funds.map((fund) => [fund.id, fund.name]));
+  const accountName = new Map(accounts.map((account) => [account.id, account.name]));
   const ministryName = new Map((names.ministries ?? []).map((item) => [item.id, item.name]));
   const lineItemName = new Map((names.lineItems ?? []).map((item) => [item.id, item.name]));
   const memberName = new Map((names.members ?? []).map((member) => [member.id, member.name]));
@@ -664,8 +720,8 @@ export function ledger(
     const back = isReversal && isTransfer;
     const fundId = (back && entry.toFundId) || entry.fundId;
     const toFundId = back && entry.toFundId ? entry.fundId : entry.toFundId;
-    const channel = (back && entry.toChannel) || entry.channel;
-    const toChannel = back && entry.toChannel ? entry.channel : entry.toChannel;
+    const accountId = (back && entry.toAccountId) || entry.accountId;
+    const toAccountId = back && entry.toAccountId ? entry.accountId : entry.toAccountId;
     const reconciled = Boolean(entry.reconciliationId);
     return {
       id: entry.id,
@@ -676,14 +732,19 @@ export function ledger(
       fundId,
       fundName: fundName.get(fundId) ?? '',
       toFundId,
-      channel,
+      accountId,
+      accountName: accountName.get(accountId) ?? '',
       ministryId: entry.ministryId,
       ministryName: (entry.ministryId && ministryName.get(entry.ministryId)) || null,
       lineItemId: entry.lineItemId,
       lineItemName: (entry.lineItemId && lineItemName.get(entry.lineItemId)) || null,
       relatedParty: entry.relatedParty,
       transfer: isTransfer
-        ? { toFundName: (toFundId && fundName.get(toFundId)) || null, toChannel }
+        ? {
+            toFundName: (toFundId && fundName.get(toFundId)) || null,
+            toAccountId,
+            toAccountName: (toAccountId && accountName.get(toAccountId)) || null,
+          }
         : null,
       income: amount > 0n && type !== 'OPENING_BALANCE' ? amount : null,
       expense: amount < 0n && type !== 'OPENING_BALANCE' ? -amount : null,
@@ -709,14 +770,16 @@ export function ledger(
   return {
     rows,
     byFund,
-    byChannel: CHANNELS.map((channel) => ({ channel, balance: channelBalance.get(channel) ?? 0n })),
+    byAccount: [...accounts.filter((account) => account.active), ...accounts.filter((account) => !account.active)]
+      .filter((account) => account.active || (accountBalance.get(account.id) ?? 0n) !== 0n)
+      .map((account) => ({ accountId: account.id, name: account.name, active: account.active, balance: accountBalance.get(account.id) ?? 0n })),
     total,
     relatedParty: { rows: relatedRows, total: relatedRows.reduce((sum, row) => sum - row.net, 0n) },
   };
 }
 
 /** A field of the income or expense form that can be marked in red. */
-export type FormField = 'amount' | 'fund' | 'member' | 'ministry' | 'channel' | 'concept';
+export type FormField = 'amount' | 'fund' | 'member' | 'ministry' | 'account' | 'concept';
 
 /**
  * What the income or expense form marks in red when the treasurer taps Save,
@@ -740,7 +803,7 @@ export function formProblems(
   const kind = type === 'INCOME' && fund ? incomeKind(fund) : 'OTHER';
   if (kind === 'TITHE' && !input.anonymous && !input.memberId?.trim()) problems.member = NO_GIVER_ERROR;
   if (type === 'EXPENSE' && !input.ministryId) problems.ministry = 'Elija el ministerio que gasta.';
-  if (!isChannel(input.channel)) problems.channel = NO_CHANNEL_ERROR;
+  if (!input.accountId) problems.account = NO_ACCOUNT_ERROR;
   if (!input.concept.trim() && kind === 'OTHER') problems.concept = 'Escriba el concepto.';
   return problems;
 }

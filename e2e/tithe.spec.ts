@@ -37,7 +37,7 @@ test('diezmo con miembro: the treasurer records a tithe under the member who gav
   // A tithe asks for its member, or to be marked as anonymous.
   await fund('Diezmos').click();
   await form.getByLabel('Monto').pressSequentially('350000');
-  await form.getByLabel('Transferencia').check({ force: true });
+  await form.getByRole('radio', { name: /^Nequi del tesorero/ }).check({ force: true });
   // The concept fills itself in, and can be changed.
   await expect(form.getByLabel('Concepto')).toHaveValue('Diezmo');
   await form.getByRole('button', { name: 'Guardar ingreso' }).click();
@@ -59,7 +59,7 @@ test('diezmo con miembro: the treasurer records a tithe under the member who gav
   const tithe = entryLine(page, member);
   await expect(tithe).toContainText(`Diezmo de diciembre ${tag}`);
   await expect(tithe).toContainText('Diezmos');
-  await expect(tithe).toContainText('Transferencia');
+  await expect(tithe).toContainText('Nequi del tesorero');
   await expect(tithe).toContainText('$350.000');
 
   // An offering carries nobody, even if it came in an envelope: no member field.

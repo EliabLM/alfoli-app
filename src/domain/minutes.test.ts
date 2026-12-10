@@ -26,6 +26,8 @@ const entry = (extra: Partial<Entry> = {}): Entry => ({
   concept: 'Movimiento de prueba',
   amount: 10_000_000n,
   fundId: 'offerings',
+  accountId: 'a-ef',
+  toAccountId: null,
   channel: 'CASH',
   toFundId: null,
   toChannel: null,

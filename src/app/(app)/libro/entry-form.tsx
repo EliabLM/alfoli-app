@@ -29,6 +29,9 @@ import { useMemberCatalog } from './member-catalog';
 import { NewMemberDialog } from './new-member-dialog';
 import { LoadFailed } from '../load-state';
 import { TitheTotalsCard } from './tithe-totals';
+import { AccountPicker, OutflowWarning, type AccountOption } from './account-picker';
+
+export type { AccountOption } from './account-picker';
 
 // "Registrar movimiento" of the Alfolí Design (phone and desktop), also used to
 // edit a pending entry: 44 px touch targets, 16 px in fields, fund chips, the
@@ -378,6 +381,7 @@ export function EntryForm({
   reloading,
   hidden,
   funds,
+  accounts,
   ministries,
   lineItems,
   members,
@@ -399,6 +403,8 @@ export function EntryForm({
   /** Extra hidden fields, such as the entry being edited. */
   hidden?: Record<string, string>;
   funds: FundOption[];
+  /** Every account of the church with its balance: the active ones are offered, and the entry's own. */
+  accounts: AccountOption[];
   ministries: Option[];
   lineItems: Option[];
   members: Member[];
@@ -429,7 +435,7 @@ export function EntryForm({
   const [concept, setConcept] = useState(initial.concept);
   const [amount, setAmount] = useState(initial.amount);
   const [fundId, setFundId] = useState(initial.fundId);
-  const [channel, setChannel] = useState(initial.channel);
+  const [accountId, setAccountId] = useState(initial.accountId);
   const ownMember = members.find((candidate) => candidate.id === initial.memberId) ?? null;
   const [member, setMember] = useState<Member | null>(ownMember);
   const [anonymous, setAnonymous] = useState(initial.anonymous ?? false);
@@ -444,7 +450,7 @@ export function EntryForm({
   const fund = allFunds.find((candidate) => candidate.id === fundId) ?? null;
   const isIncome = type === 'INCOME';
   const kind = isIncome && fund ? incomeKind(fund) : 'OTHER';
-  const values: ExpenseInput = { date, concept, amount, fundId, channel, memberId: member?.id ?? '', anonymous, ministryId, lineItemId, relatedParty };
+  const values: ExpenseInput = { date, concept, amount, fundId, accountId, memberId: member?.id ?? '', anonymous, ministryId, lineItemId, relatedParty };
   const problems: Partial<Record<FormField, string>> = tried ? formProblems(type, values, allFunds) : {};
   const hasProblems = Object.keys(problems).length > 0;
   const errorId = (field: FormField) => `${id}-${field}-error`;
@@ -495,7 +501,7 @@ export function EntryForm({
     if (!state.done || state.done <= reported.current) return;
     reported.current = state.done;
     // In the panel a tithe is followed by the next one (spec 113, story 5): the
-    // fund, the channel and the date stay, and the empty search gets the cursor.
+    // fund, the account and the date stay, and the empty search gets the cursor.
     const another = layout === 'sheet' && kind === 'TITHE' && fund !== null;
     if (another) {
       setMember(null);
@@ -549,7 +555,7 @@ export function EntryForm({
         <fieldset aria-describedby={problems.fund ? errorId('fund') : undefined}>
           <legend className="mb-2 text-sm font-medium">Fondo</legend>
           {/*
-            `defaultChecked` so the form reset after a refusal keeps the choice (also the channel below).
+            `defaultChecked` so the form reset after a refusal keeps the choice (also the account below).
             Changing kind clears the fund, and a radio already clicked ignores its new default: the `key` draws them again.
           */}
           <div key={type} className="flex flex-wrap gap-2">
@@ -630,30 +636,17 @@ export function EntryForm({
           </div>
         )}
 
-        <fieldset aria-describedby={problems.channel ? errorId('channel') : undefined}>
-          <legend className="mb-2 text-sm font-medium">Medio</legend>
-          <Segmented>
-            {[
-              { value: 'CASH', label: 'Efectivo' },
-              { value: 'TRANSFER', label: 'Transferencia' },
-            ].map((option) => (
-              <label key={option.value} className={segmentedItemClassName(channel === option.value)}>
-                <input
-                  type="radio"
-                  name="channel"
-                  value={option.value}
-                  defaultChecked={channel === option.value}
-                  onChange={() => setChannel(option.value)}
-                  className="sr-only"
-                />
-                {option.label}
-              </label>
-            ))}
-          </Segmented>
-          <span className="mt-1.5 block">
-            <FieldError id={errorId('channel')} message={problems.channel} />
-          </span>
-        </fieldset>
+        <AccountPicker
+          accounts={accounts}
+          value={accountId}
+          onChange={setAccountId}
+          name="accountId"
+          legend="Cuenta"
+          label="Cuenta"
+          own={initial.accountId}
+          error={problems.account}
+        />
+        {!isIncome && <OutflowWarning type="EXPENSE" accounts={accounts} accountId={accountId} amount={amount} />}
 
         <div className="grid gap-[18px] sm:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)] sm:gap-3">
           <div className="space-y-1.5">
@@ -689,7 +682,7 @@ export function EntryForm({
             <input
               type="checkbox"
               name="relatedParty"
-              // `defaultChecked`, as the fund and the channel: the reset after a refusal keeps it.
+              // `defaultChecked`, as the fund and the account: the reset after a refusal keeps it.
               defaultChecked={relatedParty}
               onChange={(event) => setRelatedParty(event.target.checked)}
               className="mt-0.5 size-[22px] shrink-0 accent-primary"

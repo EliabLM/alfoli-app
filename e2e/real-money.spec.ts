@@ -1,14 +1,14 @@
 import { expect, test, type Page } from '@playwright/test';
 import { expectNoSidewaysScroll } from './layout';
-import { openRecord, pickFund, save } from './ledger-page';
+import { openRecord, pickAccount, pickFund, save } from './ledger-page';
 import { goTo } from './navigation';
 import { registerChurch, signInAndAccept } from './own-church';
 
-async function recordOffering(page: Page, amount: string, channel: 'Efectivo' | 'Transferencia') {
+async function recordOffering(page: Page, amount: string, account: 'Efectivo' | 'Nequi del tesorero') {
   const form = await openRecord(page, 'Ingreso');
   await form.getByLabel('Monto').pressSequentially(amount);
   await pickFund(form, 'Ofrendas');
-  await form.getByRole('radio', { name: channel }).check({ force: true });
+  await pickAccount(form, account);
   await save(form, 'Ingreso');
 }
 
@@ -17,7 +17,7 @@ test('plata real: the difference of each channel shows, and it closes with a dif
   await signInAndAccept(page, church);
   await page.goto('/libro');
   await recordOffering(page, '500000', 'Efectivo');
-  await recordOffering(page, '200000', 'Transferencia');
+  await recordOffering(page, '200000', 'Nequi del tesorero');
 
   await goTo(page, 'Conciliar');
   await page.getByRole('button', { name: 'Abrir conciliación' }).click();

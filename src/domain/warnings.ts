@@ -1,16 +1,19 @@
 /**
- * Warnings (avisos) of an expense (spec #1, stories 33 and 34). Pure: no
- * database or framework. A warning informs the treasurer and never blocks:
- * the expense is saved anyway.
+ * Warnings (avisos) of an expense (spec #1, stories 33 and 34) and of an
+ * account left below zero (spec 155, story 18). Pure: no database or
+ * framework. A warning informs the treasurer and never blocks: the entry is
+ * saved anyway.
  */
 
+import type { MoneyAccount } from './accounts';
 import type { CatalogItem } from './catalog';
 import type { Fund } from './funds';
-import { fundBalances, type Entry, type NewEntry } from './ledger';
+import { accountBalances, fundBalances, type Entry, type NewEntry } from './ledger';
 import { formatPesos, type Cents } from './money';
 
 export type WarningCode =
   | 'RESTRICTED_FUND_NEGATIVE'
+  | 'ACCOUNT_NEGATIVE'
   | 'PRAISE_NOT_FROM_TITHE_OF_TITHES'
   | 'TITHE_OF_TITHES_NOT_FOR_PRAISE';
 
@@ -60,4 +63,38 @@ export function expenseWarnings(
 export function restrictedOverdrawn(funds: readonly Fund[], entries: readonly Entry[]): string[] {
   const balances: Map<string, Cents> = fundBalances(entries);
   return funds.filter((fund) => fund.restricted && (balances.get(fund.id) ?? 0n) < 0n).map((fund) => fund.id);
+}
+
+/** Entries that take money out of an account: the expense, and the transfer between accounts out of its origin. */
+type Outflow = 'EXPENSE' | 'CHANNEL_TRANSFER';
+
+/**
+ * What the treasurer reads when money leaves an account that does not hold
+ * it, with the words of the Design: before saving in the form, and after
+ * saving. Null when the account ends at zero or above.
+ */
+export function outflowWarning(type: Outflow, accountName: string, after: Cents): string | null {
+  if (after >= 0n) return null;
+  return type === 'EXPENSE'
+    ? `Este gasto deja «${accountName}» en ${formatPesos(after)}. Revise que la plata salió de esa cuenta.`
+    : `Este traslado deja «${accountName}» en ${formatPesos(after)}.`;
+}
+
+/** The warning of an expense or a transfer between accounts that leaves its account below zero; none for the rest. */
+export function accountWarnings(
+  book: { accounts: readonly MoneyAccount[]; entries: readonly Entry[] },
+  entry: NewEntry,
+): Warning[] {
+  if (entry.type !== 'EXPENSE' && entry.type !== 'CHANNEL_TRANSFER') return [];
+  const account = book.accounts.find((candidate) => candidate.id === entry.accountId);
+  if (!account) return [];
+  const after = (accountBalances(book.entries).get(account.id) ?? 0n) - entry.amount;
+  const message = outflowWarning(entry.type, account.name, after);
+  return message ? [{ code: 'ACCOUNT_NEGATIVE', message }] : [];
+}
+
+/** The accounts below zero, in the order of the catalog, which the ledger shows in red. */
+export function overdrawnAccounts(accounts: readonly MoneyAccount[], entries: readonly Entry[]): string[] {
+  const balances = accountBalances(entries);
+  return accounts.filter((account) => (balances.get(account.id) ?? 0n) < 0n).map((account) => account.id);
 }

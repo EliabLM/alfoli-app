@@ -38,7 +38,7 @@ const expense = (fundId: string, ministryId: string, extra: Record<string, unkno
   concept: 'Pago del aseo del templo',
   amount: '120.000',
   fundId,
-  channel: 'CASH',
+  accountId: a.cashId,
   ministryId,
   lineItemId: '',
   relatedParty: false,
@@ -53,7 +53,7 @@ describe('listAuditLog', () => {
     const offerings = (await listFunds(db, a.treasurerId)).find((fund) => fund.kind === 'OFFERINGS')!;
     const [ministry] = await listMinistries(db, a.treasurerId);
     const saved = await recordExpense(db, a.treasurerId, expense(offerings.id, ministry.id));
-    await editEntry(db, a.treasurerId, saved.id, expense(offerings.id, ministry.id, { amount: '150.000', channel: 'TRANSFER' }));
+    await editEntry(db, a.treasurerId, saved.id, expense(offerings.id, ministry.id, { amount: '150.000', accountId: a.nequiId }));
 
     const [edited, created] = await rows(a.treasurerId);
 
@@ -64,7 +64,7 @@ describe('listAuditLog', () => {
       what: 'Pago del aseo del templo',
       changes: [
         { field: 'Monto', before: '$120.000', after: '$150.000' },
-        { field: 'Medio', before: 'Efectivo', after: 'Transferencia' },
+        { field: 'Cuenta', before: 'Efectivo', after: 'Nequi del tesorero' },
       ],
     });
     expect(edited.at).toBeInstanceOf(Date);

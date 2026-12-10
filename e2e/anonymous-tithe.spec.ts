@@ -73,7 +73,7 @@ test('sobre anónimo: counted from the keyboard, given its member and named in t
   await page.goto('/libro');
   const form = await openRecord(page, 'Ingreso');
   await pickFund(form, 'Diezmos');
-  await form.getByRole('radio', { name: 'Transferencia' }).check({ force: true });
+  await form.getByRole('radio', { name: /^Nequi del tesorero/ }).check({ force: true });
   await box(form).check();
   await expect(form.getByLabel('Concepto')).toHaveValue('Diezmo anónimo');
   await form.getByLabel('Monto').pressSequentially('20000');
@@ -81,7 +81,7 @@ test('sobre anónimo: counted from the keyboard, given its member and named in t
   await form.getByRole('button', { name: 'Guardar ingreso' }).click();
   await expect(form.getByRole('status')).toHaveText(/Ingreso guardado/);
   await form.getByRole('button', { name: 'Cerrar sin guardar' }).click();
-  await expect(entryLine(page, 'Diezmo anónimo').filter({ hasText: 'Transferencia' })).toContainText('$20.000');
+  await expect(entryLine(page, 'Diezmo anónimo').filter({ hasText: 'Nequi del tesorero' })).toContainText('$20.000');
   await bothThemes(page, shot, 'libro', true);
 
   // The 10 % counts them, and the minutes call them by their name.

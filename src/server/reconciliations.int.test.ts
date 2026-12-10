@@ -35,14 +35,14 @@ afterAll(async () => {
 });
 
 const income = (date: string, concept = `Ofrenda del ${date}`) =>
-  recordIncome(db, a.treasurerId, { date, concept, amount: '100.000', fundId: offerings.id, channel: 'CASH' });
+  recordIncome(db, a.treasurerId, { date, concept, amount: '100.000', fundId: offerings.id, accountId: a.cashId });
 
 const form = (concept: string) => ({
   date: '2026-12-04',
   concept,
   amount: '100.000',
   fundId: offerings.id,
-  channel: 'CASH',
+  accountId: a.cashId,
   memberId: '',
   ministryId: '',
   lineItemId: '',

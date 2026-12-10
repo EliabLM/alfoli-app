@@ -47,7 +47,7 @@ const income = (fundId: string, extra: Partial<Parameters<typeof recordIncome>[2
   concept: 'Ofrenda culto dominical',
   amount: '500.000',
   fundId,
-  channel: 'CASH',
+  accountId: a.cashId,
   ...extra,
 });
 
@@ -56,7 +56,7 @@ const expense = (fundId: string, ministryId: string, extra: Partial<Parameters<t
   concept: 'Pago del aseo del templo',
   amount: '120.000',
   fundId,
-  channel: 'CASH',
+  accountId: a.cashId,
   ministryId,
   lineItemId: '',
   relatedParty: false,
@@ -88,15 +88,15 @@ describe('an expense and the member', () => {
 });
 
 describe('recordExpense', () => {
-  it('records an expense and the ledger lowers the balance of its fund and its channel', async () => {
+  it('records an expense and the ledger lowers the balance of its fund and its account', async () => {
     await recordIncome(db, a.treasurerId, income(offerings.id));
-    await recordIncome(db, a.treasurerId, income(offerings.id, { concept: 'Transferencia', amount: '200.000', channel: 'TRANSFER' }));
+    await recordIncome(db, a.treasurerId, income(offerings.id, { concept: 'Transferencia', amount: '200.000', accountId: a.nequiId }));
 
     await recordExpense(db, a.treasurerId, expense(offerings.id, infantil.id, { lineItemId: cleaning.id }));
     await recordExpense(
       db,
       a.treasurerId,
-      expense(offerings.id, infantil.id, { concept: 'Materiales', amount: '50.000', channel: 'TRANSFER', date: '2026-12-09' }),
+      expense(offerings.id, infantil.id, { concept: 'Materiales', amount: '50.000', accountId: a.nequiId, date: '2026-12-09' }),
     );
 
     const book = await getLedger(db, a.treasurerId);
@@ -112,9 +112,9 @@ describe('recordExpense', () => {
       balance: 58_000_000n,
     });
     expect(book.byFund).toContainEqual({ fundId: offerings.id, name: 'Ofrendas', balance: 53_000_000n });
-    expect(book.byChannel).toEqual([
-      { channel: 'CASH', balance: 38_000_000n },
-      { channel: 'TRANSFER', balance: 15_000_000n },
+    expect(book.byAccount.map((item) => [item.name, item.balance])).toEqual([
+      ['Efectivo', 38_000_000n],
+      ['Nequi del tesorero', 15_000_000n],
     ]);
     expect(book.total).toBe(53_000_000n);
   });
@@ -161,7 +161,7 @@ describe('recordExpense', () => {
           concept: 'Pago del aseo del templo',
           amount: '120000.00',
           fundId: offerings.id,
-          channel: 'CASH',
+          accountId: a.cashId,
           memberId: null,
           ministryId: infantil.id,
           lineItemId: cleaning.id,
@@ -265,7 +265,7 @@ describe('with two churches', () => {
     fundOfB = (await listFunds(db, b.treasurerId)).find((fund) => fund.kind === 'OFFERINGS')!;
     ministryOfB = await createMinistry(db, b.treasurerId, { name: 'Infantil' });
     lineItemOfB = await createLineItem(db, b.treasurerId, { name: 'Aseo' });
-    await recordExpense(db, b.treasurerId, expense(fundOfB.id, ministryOfB.id, { concept: 'Gasto de B', amount: '70.000' }));
+    await recordExpense(db, b.treasurerId, expense(fundOfB.id, ministryOfB.id, { concept: 'Gasto de B', amount: '70.000', accountId: b.cashId }));
   });
 
   it('each church sees only its own expenses and related-party payments', async () => {

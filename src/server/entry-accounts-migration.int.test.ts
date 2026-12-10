@@ -14,7 +14,7 @@ import {
   noteRealMoney,
   openOpeningBalances,
   openReconciliation,
-  recordChannelTransfer,
+  recordAccountTransfer,
   recordCountTransfer,
   recordEnvelope,
   recordExpense,
@@ -30,8 +30,13 @@ import {
 // Nequi del tesorero for the transfers. Nothing the treasurer or the pastors
 // see changes, not even in the minutes already closed.
 
-const migrate = async () =>
-  ownerPool.query(await readFile('prisma/migrations/20261210100000_entry_accounts/migration.sql', 'utf8'));
+const migration = (name: string) => readFile(`prisma/migrations/${name}/migration.sql`, 'utf8');
+
+/** This migration, then the later ones that replace its functions, as `prisma migrate deploy` leaves them. */
+const migrate = async () => {
+  await ownerPool.query(await migration('20261210100000_entry_accounts'));
+  await ownerPool.query(await migration('20261211000000_account_follows_channel'));
+};
 
 /**
  * The tables as they were before the migration: the entries had only their
@@ -92,7 +97,7 @@ async function whatIsSeen({ treasurerId }: Church) {
  * real money and notes, and a reversal of an entry it took.
  */
 async function churchWithHistory(church: Church): Promise<void> {
-  const { treasurerId: userId, pastorId } = church;
+  const { treasurerId: userId, pastorId, cashId, nequiId } = church;
   const funds = await listFunds(db, userId);
   const fund = (kind: string) => funds.find((candidate) => candidate.kind === kind)!.id;
   const ministryId = (await listMinistries(db, userId)).find((ministry) => ministry.kind === 'ADMINISTRATION')!.id;
@@ -111,17 +116,17 @@ async function churchWithHistory(church: Church): Promise<void> {
   await noteRealMoney(db, userId, { reconciliationId: opening.id, channel: 'TRANSFER', amount: '200.000', note: 'Extracto de Nequi' });
   await closeReconciliation(db, userId, { reconciliationId: opening.id, attendeeIds: [userId, pastorId] });
 
-  await recordIncome(db, userId, { date: '2026-11-12', concept: 'Diezmo', amount: '150.000', fundId: fund('TITHES'), channel: 'TRANSFER', memberId });
-  await recordIncome(db, userId, { date: '2026-11-13', concept: 'Ofrenda', amount: '80.000', fundId: fund('OFFERINGS'), channel: 'CASH' });
+  await recordIncome(db, userId, { date: '2026-11-12', concept: 'Diezmo', amount: '150.000', fundId: fund('TITHES'), accountId: nequiId, memberId });
+  await recordIncome(db, userId, { date: '2026-11-13', concept: 'Ofrenda', amount: '80.000', fundId: fund('OFFERINGS'), accountId: cashId });
   const expense = await recordExpense(db, userId, {
-    date: '2026-11-14', concept: 'Aseo', amount: '30.000', fundId: fund('OFFERINGS'), channel: 'CASH',
+    date: '2026-11-14', concept: 'Aseo', amount: '30.000', fundId: fund('OFFERINGS'), accountId: cashId,
     ministryId, lineItemId: '', relatedParty: false,
   });
-  const moved = await recordChannelTransfer(db, userId, {
-    date: '2026-11-15', concept: 'Consignación', amount: '50.000', fundId: fund('TITHES'), fromChannel: 'CASH', toChannel: 'TRANSFER',
+  const moved = await recordAccountTransfer(db, userId, {
+    date: '2026-11-15', concept: 'Consignación', amount: '50.000', fundId: fund('TITHES'), fromAccountId: cashId, toAccountId: nequiId,
   });
   await recordFundTransfer(db, userId, {
-    date: '2026-11-16', concept: 'Traslado', amount: '20.000', fromFundId: fund('OFFERINGS'), toFundId: fund('TITHE_OF_TITHES'), channel: 'TRANSFER',
+    date: '2026-11-16', concept: 'Traslado', amount: '20.000', fromFundId: fund('OFFERINGS'), toFundId: fund('TITHE_OF_TITHES'), accountId: nequiId,
   });
 
   const meeting = await openReconciliation(db, userId, new Date('2026-11-22T20:00:00Z'));
@@ -173,8 +178,9 @@ afterAll(async () => {
 
 describe('the migration of the entries to the accounts', () => {
   it('leaves the ledger, the reconciliations and the minutes as they were', async () => {
-    await withoutEntryAccounts();
+    // Read while the app keeps the accounts: without them the service no longer reads the book.
     const before = await whatIsSeen(a);
+    await withoutEntryAccounts();
 
     await migrate();
 
@@ -223,6 +229,32 @@ describe('the migration of the entries to the accounts', () => {
       { meeting: '2026-11-22', account: 'Efectivo', amount: '600000.00', note: 'Faltan unos billetes' },
       { meeting: '2026-11-22', account: 'Nequi del tesorero', amount: '470000.00', note: null },
     ]);
+  });
+
+  it('leaves in each closed minutes, account by account, the same real money and notes the reconciliation kept', async () => {
+    await withoutEntryAccounts();
+
+    await migrate();
+
+    for (const church of [a, b]) {
+      const { kept, byAccount } = await asApp({ churchId: church.churchId }, async (client) => ({
+        kept: (await client.query(`
+          SELECT id, real_cash::text AS "realCash", cash_note AS "cashNote", real_transfer::text AS "realTransfer", transfer_note AS "transferNote"
+          FROM reconciliations WHERE status = 'CLOSED' ORDER BY meeting_date`)).rows,
+        byAccount: (await client.query(`
+          SELECT m.reconciliation_id AS id, a.kind::text, m.amount::text, m.note
+          FROM reconciliation_real_money m JOIN money_accounts a ON a.id = m.account_id`)).rows,
+      }));
+      expect(kept).toHaveLength(2);
+      for (const reconciliation of kept) {
+        const of = (kind: string) => byAccount.find((row) => row.id === reconciliation.id && row.kind === kind);
+        expect({ cash: of('CASH'), transfer: of('REGULAR') }).toEqual({
+          cash: { id: reconciliation.id, kind: 'CASH', amount: reconciliation.realCash, note: reconciliation.cashNote },
+          transfer: { id: reconciliation.id, kind: 'REGULAR', amount: reconciliation.realTransfer, note: reconciliation.transferNote },
+        });
+      }
+      expect(byAccount).toHaveLength(4);
+    }
   });
 
   it('changes nothing when run again, and leaves RLS forced and what is reconciled frozen', async () => {

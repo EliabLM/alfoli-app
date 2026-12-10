@@ -10,6 +10,7 @@ import {
 import type { Entry } from '@/domain/ledger';
 import { decimalFromCents } from '@/domain/money';
 import type { Db } from '../db';
+import { loadAccounts } from './accounts';
 import { asTreasurer, orThrow } from './context';
 import { loadFunds } from './funds';
 import { entrySnapshot, loadEntries, removeEntry, saveEntry } from './ledger';
@@ -32,7 +33,7 @@ export function recordEnvelope(
   return asTreasurer(db, userId, async (context) => {
     const meeting = await lockReconciliation(context.tx, input.reconciliationId);
     const members = await loadMembers(context.tx);
-    const { entry } = orThrow(planEnvelope(await loadFunds(context.tx), members, meeting, input));
+    const { entry } = orThrow(planEnvelope(await loadFunds(context.tx), members, meeting, input, await loadAccounts(context.tx)));
     return saveEntry(context, userId, entry);
   });
 }
@@ -42,7 +43,7 @@ export function recordCountTransfer(db: Db, userId: string, input: CountTransfer
   return asTreasurer(db, userId, async (context) => {
     const meeting = await lockReconciliation(context.tx, input.reconciliationId);
     const members = await loadMembers(context.tx);
-    const { entry } = orThrow(planCountTransfer(await loadFunds(context.tx), members, meeting, input));
+    const { entry } = orThrow(planCountTransfer(await loadFunds(context.tx), members, meeting, input, await loadAccounts(context.tx)));
     return saveEntry(context, userId, entry);
   });
 }
@@ -51,7 +52,7 @@ export function recordCountTransfer(db: Db, userId: string, input: CountTransfer
 export function recordLooseCash(db: Db, userId: string, input: LooseCashInput & { reconciliationId: string }): Promise<Entry> {
   return asTreasurer(db, userId, async (context) => {
     const meeting = await lockReconciliation(context.tx, input.reconciliationId);
-    const { entry } = orThrow(planLooseCash(await loadFunds(context.tx), meeting, input));
+    const { entry } = orThrow(planLooseCash(await loadFunds(context.tx), meeting, input, await loadAccounts(context.tx)));
     return saveEntry(context, userId, entry);
   });
 }
@@ -65,7 +66,7 @@ export function correctLooseCash(
   return asTreasurer(db, userId, async ({ tx, log }) => {
     const meeting = await lockReconciliation(tx, input.reconciliationId);
     const current = (await loadEntries(tx)).find((entry) => entry.id === input.entryId) ?? null;
-    const { entry } = orThrow(planLooseCashCorrection(await loadFunds(tx), meeting, current, input));
+    const { entry } = orThrow(planLooseCashCorrection(await loadFunds(tx), meeting, current, input, await loadAccounts(tx)));
     if (current!.amount === entry.amount && current!.concept === entry.concept) return current!;
     await tx.entry.update({ where: { id: entry.id }, data: { amount: decimalFromCents(entry.amount), concept: entry.concept } });
     await log({

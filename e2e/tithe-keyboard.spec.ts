@@ -65,7 +65,7 @@ test('teclado en Nuevo ingreso: the panel stays open for the next tithe, and Esc
   await page.goto('/libro');
   const form = await openRecord(page, 'Ingreso');
   await pickFund(form, 'Diezmos');
-  await form.getByRole('radio', { name: 'Transferencia' }).check({ force: true });
+  await form.getByRole('radio', { name: /^Nequi del tesorero/ }).check({ force: true });
   const search = form.getByLabel('Miembro que diezma');
   await search.focus();
 
@@ -76,7 +76,7 @@ test('teclado en Nuevo ingreso: the panel stays open for the next tithe, and Esc
   await expect(form.getByLabel('Monto')).toHaveValue('');
   // What is the same for the next envelope stays.
   await expect(form.getByRole('radio', { name: 'Diezmos', exact: true })).toBeChecked();
-  await expect(form.getByRole('radio', { name: 'Transferencia' })).toBeChecked();
+  await expect(form.getByRole('radio', { name: /^Nequi del tesorero/ })).toBeChecked();
   await expect(form.getByLabel('Concepto')).toHaveValue('Diezmo');
   await page.screenshot({ path: testInfo.outputPath('ingreso-guardado.png') });
 
@@ -96,5 +96,5 @@ test('teclado en Nuevo ingreso: the panel stays open for the next tithe, and Esc
 
   await expect(entryLine(page, 'Familia Ríos Prueba')).toContainText('$210.000');
   await expect(entryLine(page, 'Marta Inventada')).toContainText('$40.000');
-  await expect(entryLine(page, 'Marta Inventada')).toContainText('Transferencia');
+  await expect(entryLine(page, 'Marta Inventada')).toContainText('Nequi del tesorero');
 });

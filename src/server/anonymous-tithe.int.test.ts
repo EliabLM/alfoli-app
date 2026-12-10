@@ -42,8 +42,8 @@ afterAll(async () => {
   await Promise.all([db.$disconnect(), ownerPool.end(), appPool.end()]);
 });
 
-const income = { date: '2026-12-04', concept: '', amount: '50.000', channel: 'TRANSFER' };
-const anonymous = () => recordIncome(db, a.treasurerId, { ...income, fundId: tithes, anonymous: true });
+const income = () => ({ date: '2026-12-04', concept: '', amount: '50.000', accountId: a.nequiId });
+const anonymous = () => recordIncome(db, a.treasurerId, { ...income(), fundId: tithes, anonymous: true });
 
 async function openMeeting() {
   return openReconciliation(db, a.treasurerId, new Date('2026-12-06T20:00:00Z'));
@@ -82,7 +82,7 @@ describe('recording an anonymous tithe', () => {
     const saved = await anonymous();
 
     await editEntry(db, a.treasurerId, saved.id, {
-      ...income, concept: saved.concept, fundId: tithes, memberId, anonymous: false, ministryId: '', lineItemId: '', relatedParty: false,
+      ...income(), concept: saved.concept, fundId: tithes, memberId, anonymous: false, ministryId: '', lineItemId: '', relatedParty: false,
     });
 
     expect((await getLedger(db, a.treasurerId)).rows).toMatchObject([{ concept: 'Diezmo', memberId, anonymous: false }]);
@@ -132,7 +132,7 @@ describe('the database keeps the rule even without the service', () => {
   });
 
   it('refuses to turn a saved offering into one with a member', async () => {
-    const saved = await recordIncome(db, a.treasurerId, { ...income, fundId: offerings });
+    const saved = await recordIncome(db, a.treasurerId, { ...income(), fundId: offerings });
 
     const update = asApp({ churchId: a.churchId }, (client) =>
       client.query('UPDATE entries SET member_id = $1 WHERE id = $2', [memberId, saved.id]),

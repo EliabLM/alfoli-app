@@ -3,7 +3,8 @@
 import { useState } from 'react';
 import { usePathname, useSearchParams } from 'next/navigation';
 import { BookOpen } from 'lucide-react';
-import { ledgerByDay, type Channel, type Ledger } from '@/domain/ledger';
+import type { MoneyAccount } from '@/domain/accounts';
+import { ledgerByDay, type Ledger } from '@/domain/ledger';
 import { filterOptions, filterRows, filtersFromQuery, filtersToQuery, type LedgerFilters } from '@/domain/ledger-filters';
 import type { Member } from '@/domain/members';
 import { formatPesos } from '@/domain/money';
@@ -13,17 +14,16 @@ import { Alert } from '@/components/ui/alert';
 import { Card } from '@/components/ui/card';
 import { NotLoaded } from '../load-state';
 import { useReloadable } from '../use-reloadable';
-import { Balances } from './balances';
+import type { AccountOption } from './account-picker';
+import { Balances, OverdrawnAccounts } from './balances';
 import { EntriesByDay, EntriesTable, NO_MATCH } from './entries';
 import type { FundOption } from './entry-form';
 import { FilterPills, FilterSheet, FilterSummary } from './filters';
 import { RecordButtons, RecordEntryProvider, RecordFirstButton } from './record-entry';
-import { ChannelTransferForm, FundTransferForm } from './transfer-forms';
+import { FundTransferForm } from './transfer-forms';
 
-const CHANNEL_LABEL: Record<Channel, string> = { CASH: 'Efectivo', TRANSFER: 'Transferencia' };
-
-/** The book with the restricted funds that are below zero and the totals of tithes. */
-export type LedgerBook = Ledger & { overdrawn: string[]; titheTotals: TitheTotals };
+/** The book with the restricted funds and the accounts that are below zero, every account and the totals of tithes. */
+export type LedgerBook = Ledger & { overdrawn: string[]; overdrawnAccounts: string[]; accounts: MoneyAccount[]; titheTotals: TitheTotals };
 
 type Option = { id: string; name: string };
 
@@ -79,7 +79,7 @@ export function LedgerView({
 
   const params = useSearchParams();
   const pathname = usePathname();
-  const options = filterOptions(book.rows);
+  const options = filterOptions(book.rows, book.accounts);
   const filters = filtersFromQuery(params, options);
   const filtering = Object.keys(filters).length > 0;
   const shown = filterRows(book.rows, filters);
@@ -88,6 +88,17 @@ export function LedgerView({
     const query = filtersToQuery(next);
     window.history.replaceState(null, '', query ? `${pathname}?${query}` : pathname);
   };
+  // Touching an account filters the book by it; touching it again shows the whole book.
+  const pickAccount = (accountId: string) => setFilters({ ...filters, accountId: filters.accountId === accountId ? undefined : accountId });
+
+  // The forms show every account with what the book says it holds; without the
+  // book, no balance: it would be the one of before the save.
+  const balance = new Map(book.byAccount.map((item) => [item.accountId, item.balance]));
+  const accounts: AccountOption[] = book.accounts.map((account) => ({ ...account, balance: current ? (balance.get(account.id) ?? 0n) : null }));
+  const overdrawnAccounts = book.overdrawnAccounts.flatMap((id) => {
+    const account = book.accounts.find((candidate) => candidate.id === id);
+    return account ? [{ name: account.name, amount: formatPesos(balance.get(id) ?? 0n) }] : [];
+  });
 
   const page = (
     <main className="mx-auto flex max-w-[1240px] flex-col gap-4 px-4 pt-4 pb-24 md:gap-5 md:px-8 md:pt-7 md:pb-12">
@@ -127,6 +138,7 @@ export function LedgerView({
         </Card>
       ) : (
         <>
+          <OverdrawnAccounts accounts={overdrawnAccounts} />
           <Balances
             total={formatPesos(book.total)}
             pending={book.rows.filter((row) => !row.reconciled).length}
@@ -136,15 +148,23 @@ export function LedgerView({
               amount: formatPesos(fund.balance),
               negative: book.overdrawn.includes(fund.fundId),
             }))}
-            byChannel={book.byChannel.map((item) => ({ key: item.channel, label: CHANNEL_LABEL[item.channel], amount: formatPesos(item.balance) }))}
+            byAccount={book.byAccount.map((item) => ({
+              key: item.accountId,
+              label: item.active ? item.name : `${item.name} (desactivada)`,
+              amount: formatPesos(item.balance),
+              negative: item.balance < 0n,
+            }))}
+            accountId={filters.accountId}
+            onPickAccount={pickAccount}
           />
           {filtering && <FilterSummary shown={shown.length} total={book.rows.length} onClear={() => setFilters({})} />}
           {shown.length === 0 && <Card className="border-dashed px-5 py-8 text-center text-[15px] text-muted-foreground md:hidden">{NO_MATCH}</Card>}
-          <EntriesByDay days={ledgerByDay(shown)} today={today} canWrite={canWrite} newId={newId} />
+          <EntriesByDay days={ledgerByDay(shown)} today={today} canWrite={canWrite} newId={newId} accountId={filters.accountId} />
           <EntriesTable
             rows={[...shown].reverse()}
             canWrite={canWrite}
             newId={newId}
+            accountId={filters.accountId}
             filters={<FilterPills options={options} filters={filters} onChange={setFilters} />}
           />
         </>
@@ -194,8 +214,7 @@ export function LedgerView({
 
       {canWrite && !empty && (
         <section aria-label="Traslados">
-          <FundTransferForm funds={funds} today={today} onSaved={reload} />
-          <ChannelTransferForm funds={funds} today={today} onSaved={reload} />
+          <FundTransferForm funds={funds} accounts={accounts} today={today} onSaved={reload} />
         </section>
       )}
     </main>
@@ -205,7 +224,7 @@ export function LedgerView({
   // book loads again after saving, even when the empty book's card goes away.
   if (!canWrite) return page;
   return (
-    <RecordEntryProvider funds={funds} ministries={ministries} lineItems={lineItems} members={members} today={today} incomeDate={incomeDate} titheTotals={book.titheTotals} reloading={reloading} onSaved={showSaved}>
+    <RecordEntryProvider funds={funds} accounts={accounts} ministries={ministries} lineItems={lineItems} members={members} today={today} incomeDate={incomeDate} titheTotals={book.titheTotals} reloading={reloading} onSaved={showSaved}>
       {page}
     </RecordEntryProvider>
   );

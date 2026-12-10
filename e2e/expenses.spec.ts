@@ -1,7 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
 import { TEST_CHURCH } from './fixtures';
 import { goTo } from './navigation';
-import { entryLine, fundBalances, openRecord, pickFund, save } from './ledger-page';
+import { entryLine, fundBalances, openRecord, pickAccount, pickFund, save } from './ledger-page';
 
 async function signIn(page: Page) {
   await page.goto('/login');
@@ -61,12 +61,12 @@ test('registrar un gasto: the treasurer records expenses, sees the balances go d
   await expect(row).toContainText('$120.000');
   await expect(page.getByText('8-dic-2026').filter({ visible: true }).first()).toBeVisible();
 
-  // A second expense that is not a related-party payment, by transfer.
+  // A second expense that is not a related-party payment, from the Nequi.
   form = await openRecord(page, 'Gasto');
   await form.getByLabel('Monto').pressSequentially('30000');
   await pickFund(form, fund);
   await form.getByLabel('Ministerio').selectOption({ label: 'Administración' });
-  await form.getByLabel('Transferencia').check({ force: true });
+  await pickAccount(form, 'Nequi del tesorero');
   await form.getByLabel('Concepto').fill(`Papelería ${tag}`);
   await save(form, 'Gasto');
   await expect(entryLine(page, `Papelería ${tag}`)).toBeVisible();
