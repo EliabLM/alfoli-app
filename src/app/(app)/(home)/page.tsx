@@ -1,6 +1,4 @@
-import { Download } from 'lucide-react';
 import { BrandMark } from '@/components/brand-mark';
-import { Button } from '@/components/ui/button';
 import { requireAppAccess } from '@/server/current';
 import { getDb } from '@/server/db';
 import { getHome } from '@/server/treasury';
@@ -38,16 +36,6 @@ export default async function HomePage() {
       <div className="grid items-start gap-3.5 md:grid-cols-[repeat(auto-fit,minmax(420px,1fr))] md:gap-5">
         <NextMeetingBlock nextMeeting={nextMeeting} canWrite={canWrite} />
       </div>
-      {church.role === 'TREASURER' && (
-        <p>
-          <Button asChild variant="outline">
-            <a href="/privacidad/plantilla">
-              <Download aria-hidden="true" />
-              Descargar plantilla de autorización
-            </a>
-          </Button>
-        </p>
-      )}
     </main>
   );
 }
