@@ -54,12 +54,8 @@ _Avoid_: diezmo, donación
 Plata que llega a una cuenta digital, como el Nequi del tesorero. Se entra una a una, con la cuenta a la que llegó y con la persona cuando es diezmo.
 _Avoid_: consignación, depósito, pago
 
-**Medio**:
-Cómo se movió la plata: efectivo o transferencia. Lo reemplazó la cuenta: ninguna pantalla lo pide ni lo muestra, y se deduce de ella (la cuenta Efectivo es efectivo; una cuenta digital, transferencia). Sigue en la base de datos hasta que se quite.
-_Avoid_: forma de pago, método
-
 **Cuenta**:
-El lugar donde está la plata, con su propio saldo: la cuenta Efectivo, que tienen los pastores, o una cuenta digital como un Nequi. Toda iglesia tiene la cuenta Efectivo, una sola y fija (no se renombra ni se desactiva); las demás las crea el tesorero en el catálogo de Cuentas, y la iglesia nace con una, «Nequi del tesorero». El tesorero las renombra, las desactiva solo cuando su saldo está en cero y las reactiva; una desactivada no se ofrece en movimientos nuevos y ninguna cuenta con movimientos se borra. Dos cuentas de una iglesia no se llaman igual, sin contar mayúsculas ni tildes, estén activas o desactivadas. El fondo dice para qué es la plata; la cuenta, dónde está. Reemplaza al medio: cada movimiento sale de una cuenta o llega a ella, el libro muestra el saldo de cada una y avisa, sin bloquear, si una queda en negativo. La conciliación compara cada cuenta con su plata real.
+El lugar donde está la plata, con su propio saldo: la cuenta Efectivo, que tienen los pastores, o una cuenta digital como un Nequi. Toda iglesia tiene la cuenta Efectivo, una sola y fija (no se renombra ni se desactiva); las demás las crea el tesorero en el catálogo de Cuentas, y la iglesia nace con una, «Nequi del tesorero». El tesorero las renombra, las desactiva solo cuando su saldo está en cero y las reactiva; una desactivada no se ofrece en movimientos nuevos y ninguna cuenta con movimientos se borra. Dos cuentas de una iglesia no se llaman igual, sin contar mayúsculas ni tildes, estén activas o desactivadas. El fondo dice para qué es la plata; la cuenta, dónde está. Cada movimiento sale de una cuenta o llega a ella, el libro muestra el saldo de cada una y avisa, sin bloquear, si una queda en negativo. La conciliación compara cada cuenta con su plata real.
 _Avoid_: medio, forma de pago, método
 
 **Traslado entre fondos**:
@@ -67,7 +63,7 @@ Movimiento que pasa plata de un fondo a otro por decisión de los pastores. Es u
 _Avoid_: préstamo, transferencia, traslado entre cuentas
 
 **Traslado entre cuentas**:
-Movimiento que pasa plata de una cuenta a otra sin cambiar de fondo: un pastor consigna efectivo al Nequi, el tesorero saca del Nequi para pagar en efectivo o pasa plata de su Nequi al del pastor. Ni el fondo ni el total cambian. Reemplaza al traslado entre medios.
+Movimiento que pasa plata de una cuenta a otra sin cambiar de fondo: un pastor consigna efectivo al Nequi, el tesorero saca del Nequi para pagar en efectivo o pasa plata de su Nequi al del pastor. Ni el fondo ni el total cambian.
 _Avoid_: consignación, retiro, traslado entre fondos, traslado entre medios
 
 **Rubro**:

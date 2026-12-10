@@ -46,9 +46,6 @@ Antes de trabajar, lee `GLOSSARY.md`, los ADR de `docs/adr/` y `docs/agents/` (i
 | Fondo restringido | `restricted` (atributo de `Fund`) |
 | Ministerio | `Ministry` |
 | Rubro | `LineItem` |
-| Medio | `Channel` |
-| Efectivo | `CASH` (valor de `Channel`) |
-| Transferencia | `TRANSFER` (valor de `Channel`) |
 | Cuenta | `MoneyAccount` |
 | Cuenta Efectivo | `CASH` (tipo de `MoneyAccount`) |
 | Diezmo | `Tithe` |
@@ -59,7 +56,7 @@ Antes de trabajar, lee `GLOSSARY.md`, los ADR de `docs/adr/` y `docs/agents/` (i
 | Fondo de ofrendas | `OFFERINGS` (tipo de `Fund`) |
 | Persona vinculada | `relatedParty` (marca del gasto) |
 | Traslado entre fondos | `FundTransfer` |
-| Traslado entre cuentas | `AccountTransfer` (movimiento `CHANNEL_TRANSFER`) |
+| Traslado entre cuentas | `AccountTransfer` (movimiento `ACCOUNT_TRANSFER`) |
 | Conciliación | `Reconciliation` |
 | Conteo | `Count` |
 | Sobre | `Envelope` |
