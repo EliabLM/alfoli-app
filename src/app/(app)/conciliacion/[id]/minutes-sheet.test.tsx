@@ -51,6 +51,7 @@ const line = (extra: Partial<MinutesLine>): MinutesLine => ({
   reversedType: null,
   earlier: false,
   reverses: null,
+  laterReversal: null,
   ...extra,
 });
 const money = (amount: number) => ({ amount: pesos(Math.abs(amount)), net: pesos(amount) });
@@ -229,6 +230,57 @@ describe('MinutesBlocks', () => {
     expect(balances.textContent).toContain('Lo que había en cada cuenta al empezar a usar Alfolí.');
     // Only the tithes have a subtotal by account under their rows.
     expect(within(balances).queryByRole('group', { name: 'Subtotal por cuenta' })).toBeNull();
+  });
+
+  describe('an entry reversed after the meeting (ticket #178)', () => {
+    const december = { takenBy: { id: 'r-dic', fortnight: '2026-12-31', opening: false } };
+    const rowsWith = (laterReversal: MinutesLine['laterReversal']) => [
+      line({ memberName: 'Álvarez Inventado', ...money(50_000), laterReversal }),
+      line({ memberName: 'Familia Ríos Prueba', ...money(80_000) }),
+    ];
+
+    it('keeps its row, with the mark and the link to the minutes that took the reversal', () => {
+      render(<MinutesBlocks sheet={{ summary, blocks: [block('TITHES', rowsWith(december), 130_000)] }} />);
+      const [reversed, other] = within(region('Diezmos')).getAllByRole('listitem');
+
+      expect(reversed.textContent).toBe('Álvarez InventadoAnulado en la quincena del 31 de diciembre · Ver acta$50.000Efectivo');
+      const link = within(reversed).getByRole('link', { name: 'Anulado en la quincena del 31 de diciembre · Ver acta' });
+      expect(link.getAttribute('href')).toBe('/conciliacion/r-dic');
+      expect(other.textContent).toBe('Familia Ríos Prueba$80.000Efectivo');
+      // The subtotal is the one of the meeting.
+      expect(within(region('Diezmos')).getByTestId('block-head').textContent).toContain('$130.000');
+    });
+
+    it('says it is pending while no meeting has taken the reversal, with nowhere to go', () => {
+      render(<MinutesBlocks sheet={{ summary, blocks: [block('TITHES', rowsWith({ takenBy: null }), 130_000)] }} />);
+      const [reversed] = within(region('Diezmos')).getAllByRole('listitem');
+
+      expect(reversed.textContent).toBe('Álvarez InventadoAnulado · pendiente de conciliar$50.000Efectivo');
+      expect(within(region('Diezmos')).queryByRole('link')).toBeNull();
+    });
+
+    it('marks an opening balance on the line of its account', () => {
+      const balance = line({ type: 'OPENING_BALANCE', ...money(1_250_000), laterReversal: december });
+      const opening = block('OPENING', [balance], 1_250_000, [{ accountId: 'a-ef', name: 'Efectivo', amount: pesos(1_250_000) }]);
+      render(<MinutesBlocks sheet={{ summary, blocks: [opening] }} />);
+
+      expect(within(region('Saldos iniciales')).getByRole('listitem').textContent).toBe(
+        'EfectivoAnulado en la quincena del 31 de diciembre · Ver acta$1.250.000',
+      );
+    });
+
+    it('says which balance was reversed when the account has more than one', () => {
+      const rows = [
+        line({ type: 'OPENING_BALANCE', fundName: 'Diezmos', ...money(1_000_000) }),
+        line({ type: 'OPENING_BALANCE', fundName: 'Ofrendas', ...money(250_000), laterReversal: { takenBy: null } }),
+      ];
+      const opening = block('OPENING', rows, 1_250_000, [{ accountId: 'a-ef', name: 'Efectivo', amount: pesos(1_250_000) }]);
+      render(<MinutesBlocks sheet={{ summary, blocks: [opening] }} />);
+
+      expect(within(region('Saldos iniciales')).getByRole('listitem').textContent).toBe(
+        'EfectivoSaldo de Ofrendas: $250.000Anulado · pendiente de conciliar$1.250.000',
+      );
+    });
   });
 
   it('shows nothing of a block that is not there', () => {

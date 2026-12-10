@@ -80,6 +80,7 @@ Antes de trabajar, lee `GLOSSARY.md`, los ADR de `docs/adr/` y `docs/agents/` (i
 | Pendiente | `Pending` |
 | Conciliado | `Reconciled` |
 | Anulación | `Reversal` |
+| Anulado después | `LaterReversal` |
 | Aviso | `Warning` |
 | Bitácora | `AuditLog` |
 | Aviso de privacidad | `PrivacyNotice` |

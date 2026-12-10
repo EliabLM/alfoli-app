@@ -19,7 +19,7 @@ import {
   type Reconciliation,
 } from '@/domain/reconciliation';
 import { fortnightSummary, type FortnightSummary } from '@/domain/fortnight-summary';
-import { isLateEntry, minutesSheet, minutesTotals, type MinutesRow, type MinutesSheet, type MinutesTotals } from '@/domain/minutes';
+import { isLateEntry, laterReversals, minutesSheet, minutesTotals, type LaterReversal, type MinutesRow, type MinutesSheet, type MinutesTotals } from '@/domain/minutes';
 import { openingBalanceSheet, planOpenOpening, type OpeningSheet } from '@/domain/opening-balance';
 import {
   planTitheAdjustment,
@@ -225,6 +225,8 @@ export type MinutesLine = LedgerRow &
     earlier: boolean;
     /** On a reversal: the reconciliation that took the entry it undoes. */
     reverses: Pick<Reconciliation, 'fortnight' | 'opening'> | null;
+    /** Set when it was reversed after this meeting (spec 175, ticket 178). It changes no figure of these minutes. */
+    laterReversal: LaterReversal | null;
   };
 
 /** What it takes to link and name another minutes. */
@@ -272,6 +274,8 @@ export function getMinutes(db: Db, userId: string, reconciliationId: string): Pr
     const book = ledger(funds, taken, { ...(await loadEntryCatalogs(tx)), members: await loadMembers(tx), accounts });
     const byId = new Map(entries.map((entry) => [entry.id, entry]));
     const closedById = new Map(closedRows.map((closed) => [closed.id, toReconciliation(closed)]));
+    // Read from the whole book: the reversal is not among what this one took.
+    const reversedLater = laterReversals(entries, [...closedById.values()]);
     const lines = book.rows.map((line): MinutesLine => {
       const entry = byId.get(line.id)!;
       const original = entry.reversesId ? byId.get(entry.reversesId) : undefined;
@@ -281,6 +285,7 @@ export function getMinutes(db: Db, userId: string, reconciliationId: string): Pr
         earlier: isLateEntry(line, summary.fortnight),
         reversedType: entry.reversedType ?? null,
         reverses: took ? { fortnight: took.fortnight, opening: took.opening } : null,
+        laterReversal: reversedLater.get(line.id) ?? null,
       };
     });
     const countedCash = row.countedCash ? countedCashCheck(funds, taken, row.id, toCents(row.countedCash), accounts) : null;

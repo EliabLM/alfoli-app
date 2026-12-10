@@ -9,7 +9,7 @@ import type { Fund } from './funds';
 import { accountBalances, bookAmount, fundBalances, incomeKind, type Entry, type LedgerRow, type ReversibleType } from './ledger';
 import type { CountedCash } from './count';
 import type { Cents } from './money';
-import type { AccountDifference } from './reconciliation';
+import type { AccountDifference, Reconciliation } from './reconciliation';
 
 /**
  * Whether the date of an entry belongs to a fortnight before the one of the
@@ -26,6 +26,25 @@ export function isEarlierDated(date: string, fortnight: string): boolean {
 /** Whether the minutes mark an entry as late: an opening balance never is, it dates from before the book. */
 export function isLateEntry({ type, date }: Pick<Entry, 'type' | 'date'>, fortnight: string): boolean {
   return type !== 'OPENING_BALANCE' && isEarlierDated(date, fortnight);
+}
+
+/** The reversal of an entry, made after the meeting that took it. */
+export type LaterReversal = {
+  /** The closed reconciliation that took the reversal; null while it is pending. */
+  takenBy: Pick<Reconciliation, 'id' | 'fortnight' | 'opening'> | null;
+};
+
+/** The reversed entries of the book, by id. `closed` are the closed reconciliations of the church. */
+export function laterReversals(
+  entries: readonly Entry[],
+  closed: readonly Pick<Reconciliation, 'id' | 'fortnight' | 'opening'>[],
+): Map<string, LaterReversal> {
+  const taken = new Map(closed.map((reconciliation) => [reconciliation.id, reconciliation]));
+  return new Map(
+    entries.flatMap(({ reversesId, reconciliationId }) =>
+      reversesId ? [[reversesId, { takenBy: taken.get(reconciliationId ?? '') ?? null }] as const] : [],
+    ),
+  );
 }
 
 export type TotalsLine = {

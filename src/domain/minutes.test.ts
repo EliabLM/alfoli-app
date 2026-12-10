@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { Fund } from './funds';
 import { ledger, type Entry } from './ledger';
 import type { Member } from './members';
-import { isEarlierDated, minutesSheet, minutesTotals, type MinutesBlockKind, type MinutesClosing } from './minutes';
+import { isEarlierDated, laterReversals, minutesSheet, minutesTotals, type MinutesBlockKind, type MinutesClosing } from './minutes';
 import { countedCashCheck } from './count';
 import { closingDifferences } from './reconciliation';
 
@@ -425,5 +425,33 @@ describe('minutesSheet: the minutes read as the sheet of the meeting (spec #175,
       expect(block(withTithe, 'TRANSFERS').subtotal).toBe(pesos(10_000));
       expect(withTithe.summary.distributed).toBe(0n);
     });
+  });
+});
+
+describe('an entry reversed after its meeting (spec 175, ticket 178)', () => {
+  const closed = [
+    { id: 'november', fortnight: '2026-11-30', opening: false },
+    { id: 'december', fortnight: '2026-12-15', opening: false },
+  ];
+  const tithe = entry({ id: 'tithe', fundId: 'tithes', memberId: 'm', reconciliationId: 'november' });
+  const reversal = (reconciliationId: string | null) =>
+    entry({ type: 'REVERSAL', reversedType: 'INCOME', reversesId: 'tithe', fundId: 'tithes', reconciliationId });
+
+  it('says which closed reconciliation took the reversal of each one', () => {
+    expect(laterReversals([tithe, reversal('december'), entry()], closed)).toEqual(
+      new Map([['tithe', { takenBy: { id: 'december', fortnight: '2026-12-15', opening: false } }]]),
+    );
+  });
+
+  it('is pending while no reconciliation has taken the reversal', () => {
+    expect(laterReversals([tithe, reversal(null)], closed)).toEqual(new Map([['tithe', { takenBy: null }]]));
+  });
+
+  it('is still pending while the reconciliation that has it is not closed', () => {
+    expect(laterReversals([tithe, reversal('open')], closed)).toEqual(new Map([['tithe', { takenBy: null }]]));
+  });
+
+  it('says nothing of what nobody reversed', () => {
+    expect(laterReversals([tithe, entry()], closed)).toEqual(new Map());
   });
 });

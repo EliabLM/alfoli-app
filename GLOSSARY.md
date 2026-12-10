@@ -124,6 +124,10 @@ _Avoid_: quincena vencida, atraso
 Lo que queda de una conciliación cerrada y se lee como la hoja de la reunión: arriba, el resumen de la quincena en siete líneas (diezmos, ofrendas, total quincena, saldo anterior, total, repartido y lo que queda, que es el total menos lo repartido) junto a los presentes; debajo, los movimientos por bloques, cada uno con su subtotal y solo si tiene algo (diezmos por miembro en orden alfabético con los anónimos al final y el subtotal por cuenta, ofrendas, reparto con el diezmo de diezmos como primera línea, otros gastos, traslados y anulaciones); al final, el **Control**. Los otros gastos y las anulaciones no cambian el resumen: solo salen en su bloque. Desde un acta se pasa al **Acta anterior** y al **Acta siguiente**: las conciliaciones cerradas de la iglesia, por la fecha de la reunión. No se guarda aparte: se arma con los movimientos que tomó, así que un acta ya cerrada se lee igual sin migrar datos. De cada presente guarda el nombre que tenía al cerrarse la conciliación, para que el acta no cambie si luego lo cambia.
 _Avoid_: informe, reporte
 
+**Anulado después**:
+Movimiento de un acta que se anuló más tarde. Sigue en su acta tal cual, sin cambiar ninguna cifra, con la marca «Anulado en la quincena del …» y el enlace al acta que tomó la **Anulación**; mientras ninguna la haya tomado, dice «Anulado · pendiente de conciliar».
+_Avoid_: borrado, tachado
+
 **Control**:
 La última sección del acta, la constancia del cuadre: por cada cuenta, lo que decía el libro al cerrar, la plata real, la diferencia y su nota; y el efectivo contado con su diferencia, si se anotó. Muestra la cuenta Efectivo, la primera cuenta digital y cualquier otra que tuviera plata anotada o saldo: una cuenta creada después no aparece en un acta ya cerrada.
 _Avoid_: arqueo, cuadre (como título)
