@@ -15,13 +15,13 @@ const RECONCILIATION_HREF = '/conciliacion';
 
 const BUTTON = 'h-11 min-w-[140px] flex-1';
 
+/** A line of the sheet: one row, so the line above the total runs under both columns. */
 function Figure({ label, amount, total = false }: { label: string; amount: bigint; total?: boolean }) {
-  const line = total ? 'border-t border-border pt-1.5' : '';
   return (
-    <>
-      <dt className={cn(line, total && 'font-semibold')}>{label}</dt>
-      <dd className={cn(line, 'text-right tabular-nums', total && 'font-serif text-2xl font-bold')}>{formatPesos(amount)}</dd>
-    </>
+    <div className={cn('col-span-2 grid grid-cols-subgrid items-baseline gap-x-3', total && 'border-t border-border pt-1.5')}>
+      <dt className={cn(total && 'font-semibold')}>{label}</dt>
+      <dd className={cn('text-right tabular-nums', total && 'font-serif text-2xl font-bold')}>{formatPesos(amount)}</dd>
+    </div>
   );
 }
 
@@ -54,7 +54,7 @@ export function NextMeetingBlock({ nextMeeting, canWrite }: { nextMeeting: NextM
 
       {pending ? (
         <>
-          <dl className="grid grid-cols-[1fr_auto] gap-x-3 gap-y-1.5 text-[15px]">
+          <dl className="grid grid-cols-[1fr_auto] gap-y-1.5 text-[15px]">
             <Figure label="Diezmo" amount={pending.tithes} />
             <Figure label="Ofrenda" amount={pending.offerings} />
             <Figure label="Total" amount={pending.total} total />

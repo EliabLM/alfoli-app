@@ -32,8 +32,8 @@ export default async function HomePage() {
           </span>
         </div>
       </header>
-      {/* Two columns on a desktop, read in the same order; one on a phone (Design, decision 2). */}
-      <div className="grid items-start gap-3.5 md:grid-cols-[repeat(auto-fit,minmax(420px,1fr))] md:gap-5">
+      {/* Two columns on a desktop, read in the same order; one on a phone or a narrow screen (Design, decision 2). */}
+      <div className="grid items-start gap-3.5 md:grid-cols-[repeat(auto-fill,minmax(420px,1fr))] md:gap-5">
         <NextMeetingBlock nextMeeting={nextMeeting} canWrite={canWrite} />
       </div>
     </main>
