@@ -7,7 +7,9 @@
 import { originalAccounts, type MoneyAccount } from './accounts';
 import type { Fund } from './funds';
 import { accountBalances, bookAmount, fundBalances, incomeKind, type Entry, type LedgerRow, type ReversibleType } from './ledger';
+import type { CountedCash } from './count';
 import type { Cents } from './money';
+import type { AccountDifference } from './reconciliation';
 
 /**
  * Whether the date of an entry belongs to a fortnight before the one of the
@@ -143,8 +145,36 @@ export type MinutesBlock<R extends MinutesRow = MinutesRow> = {
    * transfers add up what they move.
    */
   subtotal: Cents;
-  /** Only the tithes: the subtotal of each account that took any, in the order of the accounts. */
-  byAccount: { accountId: string; name: string; amount: Cents }[];
+  /**
+   * Only the tithes (the subtotal of each account that took any) and the opening
+   * balances (every account of the closing, even with nothing), in the order of
+   * the accounts.
+   */
+  byAccount: MinutesAccountLine[];
+};
+
+export type MinutesAccountLine = {
+  accountId: string;
+  name: string;
+  amount: Cents;
+  /** Only on the opening balances: the real money of an account that did not square or has a note. */
+  check?: AccountDifference;
+};
+
+/** The control at the end of the minutes (ticket 177): what the book said and the money there was at the closing. */
+export type MinutesControl = {
+  accounts: AccountDifference[];
+  /** Null when it was not noted. */
+  countedCash: CountedCash | null;
+};
+
+/** What the closing saved or left, besides the entries it took. */
+export type MinutesClosing = {
+  /** The opening reconciliation, that of the opening balances. */
+  opening: boolean;
+  /** Each account as it was at the closing (`closingDifferences`). */
+  differences: readonly AccountDifference[];
+  countedCash: CountedCash | null;
 };
 
 /** The summary of the fortnight on top of the minutes, the seven lines of the sheet of the meeting. */
@@ -165,7 +195,12 @@ export type MinutesSummary = {
   left: Cents;
 };
 
-export type MinutesSheet<R extends MinutesRow = MinutesRow> = { summary: MinutesSummary; blocks: MinutesBlock<R>[] };
+export type MinutesSheet<R extends MinutesRow = MinutesRow> = {
+  summary: MinutesSummary;
+  blocks: MinutesBlock<R>[];
+  /** Null on the opening one: there was no count. */
+  control: MinutesControl | null;
+};
 
 /**
  * The minutes read as the sheet of the meeting: the summary of the fortnight
@@ -178,6 +213,7 @@ export function minutesSheet<R extends MinutesRow>(
   accounts: readonly Pick<MoneyAccount, 'id' | 'name'>[],
   rows: readonly R[],
   before: readonly Entry[],
+  closing: MinutesClosing,
 ): MinutesSheet<R> {
   const fundKind = new Map(funds.map((fund) => [fund.id, fund]));
   const incomeOf = (row: MinutesRow) => {
@@ -190,7 +226,8 @@ export function minutesSheet<R extends MinutesRow>(
   const blockOf = (row: R): MinutesBlockKind => {
     if (row.type === 'REVERSAL') return 'REVERSALS';
     if (row.type === 'OPENING_BALANCE') return 'OPENING';
-    if (row.distribution || isTitheOfTithes(row)) return 'DISTRIBUTION';
+    // The opening one has no distribution: what it moved is read as any transfer or expense.
+    if (!closing.opening && (row.distribution || isTitheOfTithes(row))) return 'DISTRIBUTION';
     if (row.type === 'INCOME') {
       const kind = incomeOf(row);
       return kind === 'TITHE' ? 'TITHES' : kind === 'OFFERING' ? 'OFFERINGS' : 'OTHER_INCOMES';
@@ -204,14 +241,21 @@ export function minutesSheet<R extends MinutesRow>(
   grouped.get('DISTRIBUTION')!.sort((a, b) => Number(isTitheOfTithes(b)) - Number(isTitheOfTithes(a)));
   grouped.get('TITHES')!.sort(byMember);
 
-  const blocks = BLOCK_ORDER.filter((kind) => grouped.get(kind)!.length > 0).map((kind): MinutesBlock<R> => {
+  // The opening one always reads its balances by account, even if they are all zero.
+  const shown = (kind: MinutesBlockKind) => grouped.get(kind)!.length > 0 || (closing.opening && kind === 'OPENING');
+  const blocks = BLOCK_ORDER.filter(shown).map((kind): MinutesBlock<R> => {
     const blockRows = grouped.get(kind)!;
     const moves = kind === 'DISTRIBUTION' || kind === 'TRANSFERS';
     return {
       kind,
       rows: blockRows,
       subtotal: sum(blockRows.map((row) => (moves ? row.amount : row.net))),
-      byAccount: kind === 'TITHES' ? subtotalByAccount(blockRows, accounts) : [],
+      byAccount:
+        kind === 'TITHES'
+          ? subtotalByAccount(blockRows, accounts)
+          : kind === 'OPENING'
+            ? openingByAccount(blockRows, accounts, closing.differences)
+            : [],
     };
   });
 
@@ -231,6 +275,7 @@ export function minutesSheet<R extends MinutesRow>(
   return {
     summary: { tithes, offerings, fortnight: tithes + offerings, previous, total, distributed, left: total - distributed },
     blocks,
+    control: closing.opening ? null : { accounts: [...closing.differences], countedCash: closing.countedCash },
   };
 }
 
@@ -259,4 +304,30 @@ function subtotalByAccount(rows: readonly MinutesRow[], accounts: readonly Pick<
   return accounts
     .filter((account) => amounts.has(account.id))
     .map((account) => ({ accountId: account.id, name: account.name, amount: amounts.get(account.id)! }));
+}
+
+/**
+ * What each account held when the book started: every account of the closing,
+ * with nothing too. The opening one has no control, so a real money that did
+ * not square, or its note, stays on the line of its account.
+ */
+function openingByAccount(
+  rows: readonly MinutesRow[],
+  accounts: readonly Pick<MoneyAccount, 'id' | 'name'>[],
+  differences: readonly AccountDifference[],
+): MinutesAccountLine[] {
+  const amounts = new Map<string, Cents>();
+  for (const row of rows) add(amounts, row.accountId, row.net);
+  const atClosing = new Map(differences.map((line) => [line.accountId, line]));
+  return accounts
+    .filter((account) => amounts.has(account.id) || atClosing.has(account.id))
+    .map((account) => {
+      const line = atClosing.get(account.id);
+      return {
+        accountId: account.id,
+        name: account.name,
+        amount: amounts.get(account.id) ?? 0n,
+        ...(line && (line.difference || line.note) ? { check: line } : {}),
+      };
+    });
 }

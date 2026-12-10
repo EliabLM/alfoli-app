@@ -1,7 +1,7 @@
 import { useId } from 'react';
-import type { MinutesBlock, MinutesBlockKind, MinutesSheet } from '@/domain/minutes';
+import type { MinutesAccountLine, MinutesBlock, MinutesBlockKind, MinutesSheet } from '@/domain/minutes';
 import { formatPesos } from '@/domain/money';
-import { reconciliationName } from '@/domain/reconciliation';
+import { differenceLabel, reconciliationName } from '@/domain/reconciliation';
 import { dayLabel } from '@/domain/time';
 import { Badge } from '@/components/ui/badge';
 import { Card } from '@/components/ui/card';
@@ -9,7 +9,7 @@ import { cn } from '@/lib/utils';
 import type { MinutesLine } from '@/server/treasury';
 
 // The minutes read as the sheet of the meeting, as the Design (spec 175,
-// ticket 176): the summary of the fortnight and the entries by blocks. The
+// tickets 176 and 177): the summary of the fortnight and the entries by blocks. The
 // figures come from the domain; this only words them.
 
 function SummaryLine({ label, amount, className, big = false }: { label: string; amount: bigint; className?: string; big?: boolean }) {
@@ -59,7 +59,7 @@ const TITLE: Record<MinutesBlockKind, string> = {
 };
 
 const COUNTED: Record<MinutesBlockKind, [string, string]> = {
-  OPENING: ['saldo', 'saldos'],
+  OPENING: ['cuenta', 'cuentas'],
   TITHES: ['diezmo', 'diezmos'],
   OFFERINGS: ['ofrenda', 'ofrendas'],
   OTHER_INCOMES: ['ingreso', 'ingresos'],
@@ -75,8 +75,6 @@ const count = (kind: MinutesBlockKind, n: number) => `${n} ${COUNTED[kind][n ===
 function words(kind: MinutesBlockKind, row: MinutesLine): { title: string; detail?: string; amount: bigint; account?: string } {
   const withDate = (...parts: (string | null)[]) => [...parts, dayLabel(row.date)].filter(Boolean).join(' · ');
   switch (kind) {
-    case 'OPENING':
-      return { title: row.fundName, amount: row.net, account: row.accountName };
     case 'TITHES':
       return { title: row.memberName ?? 'Anónimo', amount: row.net, account: row.accountName };
     case 'OTHER_INCOMES':
@@ -131,11 +129,32 @@ function Row({ kind, row }: { kind: MinutesBlockKind; row: MinutesLine }) {
   );
 }
 
+/** An account of the opening balances: what it held and, if its real money did not square, why. */
+function OpeningRow({ line: { name, amount, check } }: { line: MinutesAccountLine }) {
+  return (
+    <li className="flex items-start gap-3 py-2.5">
+      <div className="flex min-w-0 flex-1 flex-col gap-0.5">
+        <span className="text-[15px] font-semibold break-words">{name}</span>
+        {check && check.real !== null && (
+          <span className="text-[13px] break-words text-muted-foreground">
+            Plata real {formatPesos(check.real)} · {differenceLabel(check.difference)}
+          </span>
+        )}
+        {check?.note && <span className="text-[13px] break-words text-muted-foreground">Nota: {check.note}</span>}
+      </div>
+      <span className="text-[15px] font-bold whitespace-nowrap tabular-nums">{formatPesos(amount)}</span>
+    </li>
+  );
+}
+
 function Block({ block, left }: { block: MinutesBlock<MinutesLine>; left: bigint }) {
   const id = useId();
   const accountsId = useId();
-  const foot =
-    block.kind === 'DISTRIBUTION'
+  // The opening balances read by account, not entry by entry.
+  const opening = block.kind === 'OPENING';
+  const foot = opening
+    ? 'Lo que había en cada cuenta al empezar a usar Alfolí.'
+    : block.kind === 'DISTRIBUTION'
       ? `Total repartido ${formatPesos(block.subtotal)} · Queda ${formatPesos(left)}`
       : block.kind === 'TRANSFERS' && block.rows.every((row) => !row.transfer?.toFundName)
         ? 'Entre cuentas: no cambian el total.'
@@ -150,16 +169,16 @@ function Block({ block, left }: { block: MinutesBlock<MinutesLine>; left: bigint
             <h2 id={id} className="font-serif text-xl font-semibold">
               {TITLE[block.kind]}
             </h2>
-            <span className="text-[13px] text-muted-foreground">{count(block.kind, block.rows.length)}</span>
+            <span className="text-[13px] text-muted-foreground">{count(block.kind, opening ? block.byAccount.length : block.rows.length)}</span>
           </div>
           <b className="text-[17px] whitespace-nowrap tabular-nums">{formatPesos(block.subtotal)}</b>
         </div>
         <ul className="divide-y divide-border border-t border-border">
-          {block.rows.map((row) => (
-            <Row key={row.id} kind={block.kind} row={row} />
-          ))}
+          {opening
+            ? block.byAccount.map((line) => <OpeningRow key={line.accountId} line={line} />)
+            : block.rows.map((row) => <Row key={row.id} kind={block.kind} row={row} />)}
         </ul>
-        {block.byAccount.length > 0 && (
+        {block.kind === 'TITHES' && block.byAccount.length > 0 && (
           <div role="group" aria-labelledby={accountsId} className="-mx-4 flex flex-col gap-1 border-t border-border bg-muted px-4 py-2.5">
             <span id={accountsId} className="text-[13px] font-semibold text-muted-foreground">
               Subtotal por cuenta
@@ -180,7 +199,7 @@ function Block({ block, left }: { block: MinutesBlock<MinutesLine>; left: bigint
 }
 
 /** The entries of the minutes by blocks, each with its subtotal; an empty one is not there. */
-export function MinutesBlocks({ sheet }: { sheet: MinutesSheet<MinutesLine> }) {
+export function MinutesBlocks({ sheet }: { sheet: Pick<MinutesSheet<MinutesLine>, 'summary' | 'blocks'> }) {
   return (
     <>
       {sheet.blocks.map((block) => (

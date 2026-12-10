@@ -121,8 +121,16 @@ Una quincena que quedó sin conciliación: las que hay entre la última concilia
 _Avoid_: quincena vencida, atraso
 
 **Acta**:
-Lo que queda de una conciliación cerrada y se lee como la hoja de la reunión: arriba, el resumen de la quincena en siete líneas (diezmos, ofrendas, total quincena, saldo anterior, total, repartido y lo que queda, que es el total menos lo repartido) junto a los presentes; debajo, los movimientos por bloques, cada uno con su subtotal y solo si tiene algo (diezmos por miembro en orden alfabético con los anónimos al final y el subtotal por cuenta, ofrendas, reparto con el diezmo de diezmos como primera línea, otros gastos, traslados y anulaciones); al final, el control por cuenta: la plata real y la diferencia de cada cuenta con sus notas, y el efectivo contado con su diferencia, si se anotó. Los otros gastos y las anulaciones no cambian el resumen: solo salen en su bloque. No se guarda aparte: se arma con los movimientos que tomó, así que un acta ya cerrada se lee igual sin migrar datos. El control muestra la cuenta Efectivo, la primera cuenta digital y cualquier otra que tuviera plata anotada, saldo o movimientos: una cuenta creada después no aparece en un acta ya cerrada. De cada presente guarda el nombre que tenía al cerrarse la conciliación, para que el acta no cambie si luego lo cambia.
+Lo que queda de una conciliación cerrada y se lee como la hoja de la reunión: arriba, el resumen de la quincena en siete líneas (diezmos, ofrendas, total quincena, saldo anterior, total, repartido y lo que queda, que es el total menos lo repartido) junto a los presentes; debajo, los movimientos por bloques, cada uno con su subtotal y solo si tiene algo (diezmos por miembro en orden alfabético con los anónimos al final y el subtotal por cuenta, ofrendas, reparto con el diezmo de diezmos como primera línea, otros gastos, traslados y anulaciones); al final, el **Control**. Los otros gastos y las anulaciones no cambian el resumen: solo salen en su bloque. No se guarda aparte: se arma con los movimientos que tomó, así que un acta ya cerrada se lee igual sin migrar datos. De cada presente guarda el nombre que tenía al cerrarse la conciliación, para que el acta no cambie si luego lo cambia.
 _Avoid_: informe, reporte
+
+**Control**:
+La última sección del acta, la constancia del cuadre: por cada cuenta, lo que decía el libro al cerrar, la plata real, la diferencia y su nota; y el efectivo contado con su diferencia, si se anotó. Muestra la cuenta Efectivo, la primera cuenta digital y cualquier otra que tuviera plata anotada o saldo: una cuenta creada después no aparece en un acta ya cerrada.
+_Avoid_: arqueo, cuadre (como título)
+
+**Acta de apertura**:
+El acta de la conciliación de los saldos iniciales. Tiene los presentes y el bloque «Saldos iniciales» con lo que había en cada cuenta; si la plata real de una cuenta no cuadró o tiene nota, lo dice en su línea. No hubo conteo, así que no tiene resumen de la quincena, reparto ni Control. Si tomó otros movimientos, salen en sus bloques como en cualquier acta.
+_Avoid_: acta inicial, acta de saldos
 
 **Movimiento de fecha anterior**:
 Movimiento con fecha de una quincena anterior a la de la conciliación que lo tomó, es decir, que entró tarde. Para la quincena del 30 son los fechados hasta el 15; para la del 15, hasta el fin del mes anterior. El acta lo marca.

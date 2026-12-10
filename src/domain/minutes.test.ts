@@ -2,7 +2,9 @@ import { describe, expect, it } from 'vitest';
 import type { Fund } from './funds';
 import { ledger, type Entry } from './ledger';
 import type { Member } from './members';
-import { isEarlierDated, minutesSheet, minutesTotals, type MinutesBlockKind } from './minutes';
+import { isEarlierDated, minutesSheet, minutesTotals, type MinutesBlockKind, type MinutesClosing } from './minutes';
+import { countedCashCheck } from './count';
+import { closingDifferences } from './reconciliation';
 
 const fund = (id: string, name: string, extra: Partial<Fund> = {}): Fund => ({
   id,
@@ -162,7 +164,7 @@ describe('minutesSheet: the minutes read as the sheet of the meeting (spec #175,
     });
 
   /** The rows of the book the service hands over: `distribution` marks what the reparto of the closing created. */
-  function sheetOf(taken: Entry[], before: Entry[] = [], distribution: Entry[] = []) {
+  function sheetOf(taken: Entry[], before: Entry[] = [], distribution: Entry[] = [], closing: Partial<MinutesClosing> = {}) {
     const byId = new Map(taken.map((one) => [one.id, one]));
     const marked = new Set(distribution.map((one) => one.id));
     const rows = ledger(sheetFunds, taken, { members, accounts }).rows.map((row) => ({
@@ -171,7 +173,7 @@ describe('minutesSheet: the minutes read as the sheet of the meeting (spec #175,
       earlier: row.date < '2026-11-16',
       distribution: marked.has(row.id),
     }));
-    return minutesSheet(sheetFunds, accounts, rows, before);
+    return minutesSheet(sheetFunds, accounts, rows, before, { opening: false, differences: [], countedCash: null, ...closing });
   }
   const kinds = (sheet: ReturnType<typeof sheetOf>) => sheet.blocks.map((block) => block.kind);
   const block = (sheet: ReturnType<typeof sheetOf>, kind: MinutesBlockKind) => sheet.blocks.find((one) => one.kind === kind)!;
@@ -288,8 +290,8 @@ describe('minutesSheet: the minutes read as the sheet of the meeting (spec #175,
       ['TRANSFERS', pesos(310_000), 2],
       ['REVERSALS', pesos(40_000), 1],
     ]);
-    // Only the tithes have a subtotal by account.
-    expect(sheet.blocks.every((one) => one.byAccount.length === 0)).toBe(true);
+    // None of these has amounts by account: only the tithes and the opening balances of the opening one.
+    expect(sheet.blocks.filter((one) => one.kind !== 'OPENING').every((one) => one.byAccount.length === 0)).toBe(true);
   });
 
   it('a reversal of a tithe goes in its block and takes it back from the tithes of the summary', () => {
@@ -336,5 +338,92 @@ describe('minutesSheet: the minutes read as the sheet of the meeting (spec #175,
     expect(all.map((row) => row.id).sort()).toEqual(taken.map((one) => one.id).sort());
     expect(all.reduce((sum, row) => sum + row.net, 0n)).toBe(total.income - total.expense);
     expect(sheet.summary.tithes + sheet.summary.offerings).toBe(pesos(147_000));
+  });
+
+  describe('the control at the end of the minutes (ticket #177)', () => {
+    const taken = [tithe('m-zea', 100_000), offering(40_000, 'Ofrenda', inNequi)];
+    const differences = closingDifferences(taken, accounts, {
+      'a-ef': { amount: pesos(80_000), note: 'Se dio vuelto de más' },
+      'a-nt': { amount: pesos(40_000), note: null },
+    });
+
+    it('has each account of the closing with the book, the real money, the difference and its note', () => {
+      const { control } = sheetOf(taken, [], [], { differences });
+
+      expect(control!.accounts.map((one) => [one.name, one.expected, one.real, one.difference, one.note])).toEqual([
+        ['Efectivo', pesos(100_000), pesos(80_000), -pesos(20_000), 'Se dio vuelto de más'],
+        ['Nequi del tesorero', pesos(40_000), pesos(40_000), 0n, null],
+      ]);
+      expect(control!.countedCash).toBeNull();
+    });
+
+    it('has the counted cash and its difference when it was noted', () => {
+      const countedCash = countedCashCheck(sheetFunds, taken, 'now', pesos(90_000), accounts);
+      const { control } = sheetOf(taken, [], [], { differences, countedCash });
+
+      expect(control!.countedCash).toEqual(countedCash);
+    });
+  });
+
+  describe('the minutes of the opening (ticket #177)', () => {
+    const opening = (fundId: string, accountId: string, amount: number) =>
+      entry({ type: 'OPENING_BALANCE', fundId, accountId, amount: pesos(amount), concept: 'Saldo inicial', date: '2026-09-30' });
+    const balances = [
+      opening('tithes', 'a-ef', 500_000),
+      opening('offerings', 'a-ef', 750_000),
+      opening('building', 'a-nt', 2_340_000),
+    ];
+    const square = closingDifferences(balances, accounts, {
+      'a-ef': { amount: pesos(1_250_000), note: null },
+      'a-nt': { amount: pesos(2_340_000), note: null },
+      'a-np': { amount: 0n, note: null },
+    });
+    const sheet = sheetOf(balances, [], [], { opening: true, differences: square });
+
+    it('has the block of the opening balances by account, one with nothing in it too', () => {
+      expect(kinds(sheet)).toEqual(['OPENING']);
+      expect(block(sheet, 'OPENING').byAccount).toEqual([
+        { accountId: 'a-ef', name: 'Efectivo', amount: pesos(1_250_000) },
+        { accountId: 'a-nt', name: 'Nequi del tesorero', amount: pesos(2_340_000) },
+        { accountId: 'a-np', name: 'Nequi del pastor', amount: 0n },
+      ]);
+    });
+
+    it('gives the same figures as before: the block and its accounts add up what was loaded', () => {
+      const { total, byAccount } = minutesTotals(sheetFunds, balances, balances, accounts);
+      const opened = block(sheet, 'OPENING');
+
+      expect(opened.subtotal).toBe(total.balance);
+      expect(opened.byAccount.reduce((sum, line) => sum + line.amount, 0n)).toBe(total.balance);
+      expect(opened.byAccount.filter((line) => line.amount).map((line) => [line.accountId, line.amount])).toEqual(
+        byAccount.filter((line) => line.balance).map((line) => [line.id, line.balance]),
+      );
+      expect(opened.rows).toHaveLength(balances.length);
+    });
+
+    it('has no control: there was no count', () => {
+      expect(sheet.control).toBeNull();
+    });
+
+    it('keeps on its account a real money that did not square, with its note', () => {
+      const differences = closingDifferences(balances, accounts, {
+        'a-ef': { amount: pesos(1_230_000), note: 'Faltan dos billetes' },
+        'a-nt': { amount: pesos(2_340_000), note: null },
+      });
+      const [cash, nequi] = block(sheetOf(balances, [], [], { opening: true, differences }), 'OPENING').byAccount;
+
+      expect(cash.check).toMatchObject({ real: pesos(1_230_000), difference: -pesos(20_000), note: 'Faltan dos billetes' });
+      expect(nequi.check).toBeUndefined();
+    });
+
+    it('has no distribution: a transfer to the tithe of tithes it took is one more transfer', () => {
+      const taken = [...balances, tithe('m-zea', 100_000), titheOfTithes(10_000)];
+      const withTithe = sheetOf(taken, [], [], { opening: true, differences: square });
+
+      // What else it took reads as in any minutes.
+      expect(kinds(withTithe)).toEqual(['OPENING', 'TITHES', 'TRANSFERS']);
+      expect(block(withTithe, 'TRANSFERS').subtotal).toBe(pesos(10_000));
+      expect(withTithe.summary.distributed).toBe(0n);
+    });
   });
 });

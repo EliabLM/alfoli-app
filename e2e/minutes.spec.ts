@@ -65,9 +65,14 @@ async function expectMinutes(page: Page, treasurer: string) {
   await expect(page.getByRole('region', { name: 'Totales por fondo' })).toHaveCount(0);
   await expect(page.getByRole('region', { name: 'Diezmo de diezmos' })).toHaveCount(0);
 
-  const money = page.getByRole('region', { name: 'Plata real y diferencias' });
-  await expect(money).toContainText('Falta $20.000');
-  await expect(money).toContainText('Falta un recibo del aseo');
+  // At the end, the control: what the book said and the money there was.
+  const control = page.getByRole('region', { name: 'Control' });
+  const cash = control.getByRole('group', { name: 'Efectivo' });
+  await expect(cash).toContainText('Según el libro$300.000');
+  await expect(cash).toContainText('Plata real$280.000');
+  await expect(cash).toContainText('Falta $20.000');
+  await expect(cash).toContainText('Nota: Falta un recibo del aseo');
+  await expect(page.getByRole('main').getByRole('region').last()).toHaveAccessibleName('Control');
   await expectNoSidewaysScroll(page);
 }
 

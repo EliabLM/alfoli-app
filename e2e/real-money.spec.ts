@@ -81,7 +81,7 @@ test('plata real: the difference of each account shows, and it closes with a dif
   await page.screenshot({ path: testInfo.outputPath('cerrada.png'), fullPage: true });
 
   await minutes.getByRole('link', { name: /ver acta/i }).click();
-  const real = page.getByRole('region', { name: 'Plata real y diferencias' });
+  const real = page.getByRole('region', { name: 'Control' });
   await expect(real.getByRole('group', { name: 'Nequi del pastor' })).toContainText('Cuadra');
   await expect(real.getByRole('group', { name: 'Nequi del tesorero' })).toContainText('Sobra $5.000');
   await expectNoSidewaysScroll(page);

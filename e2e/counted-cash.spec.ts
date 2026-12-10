@@ -98,7 +98,7 @@ test('efectivo contado: faltan, cuadra al registrar el sobre, sobran, queda en e
   // A difference does not keep it from closing, and the minutes keep it.
   await closeMeeting(page, church.treasurer);
   await page.getByRole('region', { name: 'Conciliaciones cerradas' }).getByRole('link', { name: /Ver acta/ }).click();
-  const minutes = page.getByRole('region', { name: 'Efectivo contado' });
+  const minutes = page.getByRole('region', { name: 'Control' }).getByRole('group', { name: 'Efectivo contado' });
   await expect(minutes).toContainText('$460.000');
   await expect(minutes).toContainText('$470.000');
   await expect(minutes).toContainText('Sobran $10.000');
