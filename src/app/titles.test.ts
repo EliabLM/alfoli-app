@@ -10,7 +10,7 @@ import { describe, expect, it } from 'vitest';
 const APP_DIR = join(process.cwd(), 'src', 'app');
 
 /** Login and home keep the default title of the app. */
-const DEFAULT_TITLE = ['login/page.tsx', '(app)/page.tsx'];
+const DEFAULT_TITLE = ['login/page.tsx', '(app)/(home)/page.tsx'];
 
 function pages(dir: string): string[] {
   return readdirSync(dir, { withFileTypes: true }).flatMap((entry) => {
