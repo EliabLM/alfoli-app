@@ -32,7 +32,7 @@ test.describe('laptop', () => {
     await sideMenu(page).getByRole('button', { name: 'Ocultar menú' }).click();
     await expect(sideMenu(page).getByRole('button', { name: 'Mostrar menú' })).toBeVisible();
     await expect.poll(() => widthOf(page)).toBe(72);
-    await expect(page.getByRole('navigation', { name: 'Principal' }).getByRole('link')).toHaveCount(9);
+    await expect(page.getByRole('navigation', { name: 'Principal' }).getByRole('link')).toHaveCount(10);
 
     await page.reload();
     await expect(sideMenu(page).getByRole('button', { name: 'Mostrar menú' })).toBeVisible();
