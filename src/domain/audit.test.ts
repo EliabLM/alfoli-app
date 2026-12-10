@@ -18,9 +18,11 @@ describe('describeAction', () => {
       sentence: 'borró un traslado entre fondos',
       title: 'Traslado entre fondos borrado',
     });
-    expect(describeAction({ action: 'entry.created', after: { type: 'CHANNEL_TRANSFER' } }).sentence).toBe(
-      'registró un traslado entre cuentas',
-    );
+    // ACCOUNT_TRANSFER today; the older logs, which are never rewritten, say CHANNEL_TRANSFER.
+    for (const type of ['ACCOUNT_TRANSFER', 'CHANNEL_TRANSFER']) {
+      expect(describeAction({ action: 'entry.created', after: { type } }).sentence).toBe('registró un traslado entre cuentas');
+      expect(describeChanges(null, { type }, {})).toEqual([{ field: 'Tipo', before: null, after: 'Traslado entre cuentas' }]);
+    }
   });
 
   it('gives a label in Spanish to every action the treasury service writes', () => {
