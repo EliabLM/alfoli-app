@@ -58,8 +58,13 @@ test('cuentas: a new Nequi gets a tithe and a transfer, and the real money of th
   const transfers = page.getByRole('region', { name: 'Transferencias' });
   await transfers.getByLabel('Miembro que diezma').fill('Marta');
   await transfers.getByLabel('Miembro que diezma').press('Enter');
+  // The member is chosen once the amount has the focus.
+  await expect(transfers.getByLabel('Monto')).toBeFocused();
   await transfers.getByLabel('Monto').pressSequentially('80000');
-  await pickAccount(transfers.getByRole('radiogroup', { name: 'Cuenta a la que llegó' }), 'Nequi del pastor');
+  const arrivedAt = transfers.getByRole('radiogroup', { name: 'Cuenta a la que llegó' });
+  // On a phone the bottom bar may cover it, and the forced click of the hidden radio would land there.
+  await arrivedAt.evaluate((element) => element.scrollIntoView({ block: 'center' }));
+  await pickAccount(arrivedAt, 'Nequi del pastor');
   await transfers.getByRole('button', { name: 'Guardar transferencia' }).click();
   await expect(transfers.getByRole('listitem').filter({ hasText: 'Llegó a Nequi del pastor' })).toBeVisible();
 
