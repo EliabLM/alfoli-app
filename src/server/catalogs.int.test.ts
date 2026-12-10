@@ -170,35 +170,32 @@ describe('the ministry Administración', () => {
   });
 });
 
-describe('the ministry of praise', () => {
-  const praiseOf = async (church: Church) =>
-    (await listMinistries(db, church.treasurerId)).find((ministry) => ministry.kind === 'PRAISE')!;
-
-  it('exists from the start: it can be renamed but never deactivated or deleted', async () => {
-    const praise = await praiseOf(a);
-    expect(praise).toMatchObject({ name: 'Alabanzas', active: true, protected: true });
-
-    await renameMinistry(db, a.treasurerId, praise.id, 'Música');
-
-    await expect(setMinistryActive(db, a.treasurerId, praise.id, false)).rejects.toMatchObject({
-      errors: ['El ministerio Música no se puede desactivar.'],
-    });
-    await expect(deleteMinistry(db, a.treasurerId, praise.id)).rejects.toMatchObject({
-      errors: ['El ministerio Música no se puede borrar.'],
-    });
-    expect(await praiseOf(a)).toEqual({ ...praise, name: 'Música' });
-  });
-
-  it('is only one per church, even for the database', async () => {
-    const insert = asApp({ churchId: a.churchId }, (client) =>
-      client.query(`INSERT INTO ministries (id, church_id, name, kind) VALUES ($1, $2, 'Coro', 'PRAISE')`, [
-        randomUUID(),
-        a.churchId,
+describe('the ministry of praise is one more ministry (issue 171)', () => {
+  /** The churches registered before have it, with the kind it was given then. */
+  const oldPraise = async (church: Church) => {
+    const id = randomUUID();
+    await asApp({ churchId: church.churchId }, (client) =>
+      client.query(`INSERT INTO ministries (id, church_id, name, kind) VALUES ($1, $2, 'Alabanzas', 'PRAISE')`, [
+        id,
+        church.churchId,
       ]),
     );
+    return id;
+  };
 
-    await expect(insert).rejects.toThrow('ministries_one_praise_per_church');
-    expect(await praiseOf(b)).toMatchObject({ name: 'Alabanzas' });
+  it('is not among the ministries of a new church', async () => {
+    expect((await listMinistries(db, a.treasurerId)).map((ministry) => ministry.name)).toEqual(['Administración']);
+  });
+
+  it('can be deactivated, activated again and deleted without movements in a church that already had it', async () => {
+    const id = await oldPraise(a);
+    expect(await listMinistries(db, a.treasurerId)).toContainEqual(expect.objectContaining({ id, protected: false }));
+
+    expect(await setMinistryActive(db, a.treasurerId, id, false)).toMatchObject({ active: false });
+    expect(await setMinistryActive(db, a.treasurerId, id, true)).toMatchObject({ active: true });
+    await deleteMinistry(db, a.treasurerId, id);
+
+    expect((await listMinistries(db, a.treasurerId)).map((ministry) => ministry.name)).toEqual(['Administración']);
   });
 });
 

@@ -105,9 +105,7 @@ test('avisos al editar: correcting an expense so a restricted fund goes below ze
   await expect(line).toContainText('En negativo');
 });
 
-test('avisos: Alabanzas paid from another fund, and the Diezmo de diezmos paying another ministry, warn without blocking', async ({
-  page,
-}, testInfo) => {
+test('avisos: the ministry of an expense gives none, whatever fund pays it', async ({ page }, testInfo) => {
   const tag = `${testInfo.project.name} ${testInfo.retry}`;
   await signIn(page);
   await goTo(page, 'Ministerios');
@@ -119,13 +117,13 @@ test('avisos: Alabanzas paid from another fund, and the Diezmo de diezmos paying
   }
 
   await goTo(page, 'Libro');
-  await recordExpense(page, { fund: 'Ofrendas', ministry: 'Alabanzas', concept: `Instrumentos ${tag}`, amount: '10000' });
-  await expect(page.getByRole('status')).toContainText(
-    'El ministerio «Alabanzas» se paga con el Diezmo de diezmos y este gasto sale de «Ofrendas».',
-  );
+  // The account may go below zero, which has its own warning: only the ministry is checked here.
+  const notice = page.getByRole('status');
+  await recordExpense(page, { fund: 'Ofrendas', ministry: 'Alabanzas', concept: `Concierto ${tag}`, amount: '10000' });
+  await expect(notice).toContainText('Gasto guardado');
+  await expect(notice).not.toContainText('Diezmo de diezmos');
 
   await recordExpense(page, { fund: 'Diezmo de diezmos', ministry: 'Administración', concept: `Pago de otro ministerio ${tag}`, amount: '5000' });
-  await expect(page.getByRole('status')).toContainText(
-    'El Diezmo de diezmos se usa para el ministerio «Alabanzas» y este gasto es de «Administración».',
-  );
+  await expect(notice).toContainText('Gasto guardado');
+  await expect(notice).not.toContainText('Diezmo de diezmos');
 });

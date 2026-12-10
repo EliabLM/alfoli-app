@@ -267,7 +267,7 @@ export function recordIncome(db: Db, userId: string, input: IncomeInput): Promis
 /**
  * Records an expense (story 26) with its ministry and, if any, its line item
  * and related-party mark (story 27). Pending until a reconciliation takes it.
- * It comes back with its warnings (stories 33 and 34): they inform the
+ * It comes back with its warnings (story 33): they inform the
  * treasurer and never refuse the expense.
  */
 export function recordExpense(db: Db, userId: string, input: ExpenseInput): Promise<Entry & { warnings: Warning[] }> {
@@ -277,7 +277,7 @@ export function recordExpense(db: Db, userId: string, input: ExpenseInput): Prom
     const { entry } = orThrow(planExpense({ funds, accounts, ...catalogs }, input));
     const entries = await loadEntries(context.tx);
     const warnings = [
-      ...expenseWarnings({ funds, ministries: catalogs.ministries, entries }, entry),
+      ...expenseWarnings({ funds, entries }, entry),
       ...accountWarnings({ accounts, entries }, entry),
     ];
     return { ...(await saveEntry(context, userId, entry)), warnings };
@@ -326,7 +326,7 @@ export function editEntry(db: Db, userId: string, entryId: string, input: Expens
     // The entry as it was does not count: the edited one takes its place in the book.
     const others = (await loadEntries(tx)).filter((other) => other.id !== entryId);
     const warnings = [
-      ...expenseWarnings({ funds, ministries: catalogs.ministries, entries: others }, entry),
+      ...expenseWarnings({ funds, entries: others }, entry),
       ...accountWarnings({ accounts, entries: others }, entry),
     ];
     const row = await tx.entry.update({

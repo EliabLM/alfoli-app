@@ -88,7 +88,6 @@ export function CatalogItemRow({
         <span className={`font-medium break-words ${item.active ? '' : 'text-muted-foreground line-through'}`}>{item.name}</span>
         {!item.active && <Badge variant="restricted">Inactivo</Badge>}
       </div>
-      {item.kind === 'PRAISE' && <p className="mt-1 text-sm text-muted-foreground">Se paga con el Diezmo de diezmos.</p>}
       {canWrite &&
         (renaming ? (
           <RenameForm item={item} action={actions.rename} onDone={() => setRenaming(false)} />

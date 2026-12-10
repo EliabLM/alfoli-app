@@ -44,7 +44,6 @@ describe('createChurch', () => {
       ],
       ministries: [
         { name: 'Administración', kind: 'ADMINISTRATION' },
-        { name: 'Alabanzas', kind: 'PRAISE' },
       ],
       accounts: [
         { name: 'Efectivo', kind: 'CASH', active: true },
@@ -70,7 +69,7 @@ describe('createChurch', () => {
           name: 'Iglesia Monte de Prueba',
           treasurer: 'ana@ejemplo.test',
           funds: ['Diezmos', 'Ofrendas', 'Diezmo de diezmos'],
-          ministries: ['Administración', 'Alabanzas'],
+          ministries: ['Administración'],
           accounts: ['Efectivo', 'Nequi del tesorero'],
         },
       },

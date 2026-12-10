@@ -5,8 +5,6 @@ import { createDb } from './db';
 import {
   createFund,
   createMinistry,
-  listMinistries,
-  renameMinistry,
   getLedger,
   listFunds,
   recordExpense,
@@ -33,13 +31,12 @@ beforeEach(async () => {
   protemplo = await createFund(db, a.treasurerId, { name: 'Protemplo', restricted: true });
   offerings = await kindOf(a, 'OFFERINGS');
   titheOfTithes = await kindOf(a, 'TITHE_OF_TITHES');
-  // The ministry of praise comes with the church.
-  alabanzas = (await listMinistries(db, a.treasurerId)).find((ministry) => ministry.name === 'Alabanzas')!;
+  alabanzas = await createMinistry(db, a.treasurerId, { name: 'Alabanzas' });
   infantil = await createMinistry(db, a.treasurerId, { name: 'Infantil' });
 });
 
 /**
- * The warnings about funds and ministries. The expenses here go out of an
+ * The warnings about funds. The expenses here go out of an
  * Efectivo with no money, so they also warn about the account: that warning
  * has its own tests (ledger-accounts.int.test.ts).
  */
@@ -92,30 +89,13 @@ describe('the warnings of recordExpense never block', () => {
     expect((await getLedger(db, a.treasurerId)).overdrawn).toEqual([]);
   });
 
-  it('keeps warning the same after the ministry of praise is renamed, and ignores a new one called Alabanzas', async () => {
-    await renameMinistry(db, a.treasurerId, alabanzas.id, 'Música');
-    const impostor = await createMinistry(db, a.treasurerId, { name: 'Alabanzas' });
-
-    const praise = await recordExpense(db, a.treasurerId, expense(offerings.id, alabanzas.id, '10.000'));
-    const right = await recordExpense(db, a.treasurerId, expense(titheOfTithes.id, alabanzas.id, '10.000'));
-    const other = await recordExpense(db, a.treasurerId, expense(titheOfTithes.id, impostor.id, '10.000'));
-    const plain = await recordExpense(db, a.treasurerId, expense(offerings.id, impostor.id, '10.000'));
-
-    expect(fundWarnings(praise).map((warning) => warning.code)).toEqual(['PRAISE_NOT_FROM_TITHE_OF_TITHES']);
-    expect(fundWarnings(right)).toEqual([]);
-    expect(fundWarnings(other).map((warning) => warning.code)).toEqual(['TITHE_OF_TITHES_NOT_FOR_PRAISE']);
-    expect(fundWarnings(plain)).toEqual([]);
-  });
-
-  it('warns about Alabanzas paid from another fund and about the Diezmo de diezmos paying another ministry', async () => {
+  it('gives no warning for Alabanzas paid from another fund, nor for the Diezmo de diezmos paying another ministry', async () => {
     const praise = await recordExpense(db, a.treasurerId, expense(offerings.id, alabanzas.id, '10.000'));
     const other = await recordExpense(db, a.treasurerId, expense(titheOfTithes.id, infantil.id, '10.000'));
-    const right = await recordExpense(db, a.treasurerId, expense(titheOfTithes.id, alabanzas.id, '10.000'));
 
-    expect(fundWarnings(praise).map((warning) => warning.code)).toEqual(['PRAISE_NOT_FROM_TITHE_OF_TITHES']);
-    expect(fundWarnings(other).map((warning) => warning.code)).toEqual(['TITHE_OF_TITHES_NOT_FOR_PRAISE']);
-    expect(fundWarnings(right)).toEqual([]);
-    expect((await getLedger(db, a.treasurerId)).rows).toHaveLength(3);
+    expect(fundWarnings(praise)).toEqual([]);
+    expect(fundWarnings(other)).toEqual([]);
+    expect((await getLedger(db, a.treasurerId)).rows).toHaveLength(2);
   });
 
   it('reads the restriction as it is when the expense is recorded', async () => {

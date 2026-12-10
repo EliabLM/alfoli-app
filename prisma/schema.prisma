@@ -88,9 +88,10 @@ model Fund {
   @@map("funds")
 }
 
-/// ADMINISTRATION marks the ministry for what belongs to no ministry and PRAISE
-/// the one the Diezmo de diezmos pays, so they can be renamed. A partial unique
-/// index per kind in the migrations allows one of each per church.
+/// ADMINISTRATION marks the ministry for what belongs to no ministry, so it can
+/// be renamed. PRAISE has no rules (issue 171): only the churches registered
+/// before have a ministry of that kind. A partial unique index per kind in the
+/// migrations allows one of each per church.
 enum MinistryKind {
   REGULAR
   ADMINISTRATION

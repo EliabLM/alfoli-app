@@ -1,35 +1,27 @@
 /**
- * Warnings (avisos) of an expense (spec #1, stories 33 and 34) and of an
+ * Warnings (avisos) of an expense (spec #1, story 33) and of an
  * account left below zero (spec 155, story 18). Pure: no database or
  * framework. A warning informs the treasurer and never blocks: the entry is
  * saved anyway.
  */
 
 import type { MoneyAccount } from './accounts';
-import type { CatalogItem } from './catalog';
 import type { Fund } from './funds';
 import { accountBalances, fundBalances, type Entry, type PlannedEntry } from './ledger';
 import { formatPesos, type Cents } from './money';
 
-export type WarningCode =
-  | 'RESTRICTED_FUND_NEGATIVE'
-  | 'ACCOUNT_NEGATIVE'
-  | 'PRAISE_NOT_FROM_TITHE_OF_TITHES'
-  | 'TITHE_OF_TITHES_NOT_FOR_PRAISE';
+export type WarningCode = 'RESTRICTED_FUND_NEGATIVE' | 'ACCOUNT_NEGATIVE';
 
 export type Warning = { code: WarningCode; message: string };
 
-const isPraise = (ministry: CatalogItem) => ministry.kind === 'PRAISE';
-
 /** The warnings of an expense about to be saved; any other entry has none. */
 export function expenseWarnings(
-  book: { funds: readonly Fund[]; ministries: readonly CatalogItem[]; entries: readonly Entry[] },
+  book: { funds: readonly Fund[]; entries: readonly Entry[] },
   entry: PlannedEntry,
 ): Warning[] {
   if (entry.type !== 'EXPENSE') return [];
   const fund = book.funds.find((candidate) => candidate.id === entry.fundId);
   if (!fund) return [];
-  const ministry = book.ministries.find((candidate) => candidate.id === entry.ministryId);
   const warnings: Warning[] = [];
 
   if (fund.restricted) {
@@ -38,21 +30,6 @@ export function expenseWarnings(
       warnings.push({
         code: 'RESTRICTED_FUND_NEGATIVE',
         message: `El fondo restringido «${fund.name}» queda en negativo: ${formatPesos(after)}.`,
-      });
-    }
-  }
-
-  if (ministry) {
-    const paidByTitheOfTithes = fund.kind === 'TITHE_OF_TITHES';
-    if (isPraise(ministry) && !paidByTitheOfTithes) {
-      warnings.push({
-        code: 'PRAISE_NOT_FROM_TITHE_OF_TITHES',
-        message: `El ministerio «${ministry.name}» se paga con el Diezmo de diezmos y este gasto sale de «${fund.name}».`,
-      });
-    } else if (paidByTitheOfTithes && !isPraise(ministry)) {
-      warnings.push({
-        code: 'TITHE_OF_TITHES_NOT_FOR_PRAISE',
-        message: `El Diezmo de diezmos se usa para el ministerio «${book.ministries.find(isPraise)?.name ?? 'Alabanzas'}» y este gasto es de «${ministry.name}».`,
       });
     }
   }

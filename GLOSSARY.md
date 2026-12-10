@@ -35,12 +35,8 @@ El destino o el origen de la plata: el fondo dice para qué es la plata y la **C
 _Avoid_: categoría, rubro, cuenta
 
 **Ministerio**:
-El área de la iglesia que gasta. Hoy: junta ministerial, evangelístico, infantil (gabinete infantil), caballeros, damas, alabanzas, ujieres o diáconos, eventos. Cada gasto pertenece a un ministerio y el presupuesto es anual por ministerio. Los ministerios de Administración y de alabanzas existen en toda iglesia, se reconocen por su tipo (se pueden renombrar) y no se desactivan ni se borran.
+La etiqueta que dice quién gastó: no tiene plata ni saldo y no cambia de qué fondo sale un gasto. Por ejemplo: junta ministerial, evangelístico, infantil (gabinete infantil), caballeros, damas, alabanzas, ujieres o diáconos, eventos. Cada gasto pertenece a un ministerio y el presupuesto es anual por ministerio. Administración es el ministerio por defecto, para lo que no es de ninguno en particular: existe en toda iglesia, se reconoce por su tipo (se puede renombrar) y no se desactiva ni se borra. Los demás los crea, desactiva y borra el tesorero; uno con movimientos no se borra.
 _Avoid_: departamento, área, proyecto
-
-**Ministerio de alabanzas**:
-El ministerio que se paga con el diezmo de diezmos. Hay uno por iglesia y se reconoce por su tipo, no por su nombre: renombrarlo no cambia los avisos, y otro ministerio llamado «Alabanzas» no lo reemplaza.
-_Avoid_: ministerio de música, de adoración
 
 **Diezmo**:
 Ingreso que se identifica con la persona o familia que lo dio. Regla del sistema: es un ingreso del fondo de diezmos (que se reconoce por su tipo, no por su nombre) y siempre lleva su miembro, salvo que sea un diezmo anónimo. En la quincena es la suma de los sobres y de las transferencias identificadas.
@@ -79,7 +75,7 @@ La partida del reparto de la plata: pastor principal, pastora, pastor de jóvene
 _Avoid_: categoría, partida, fondo
 
 **Diezmo de diezmos**:
-Fondo propio que recibe el 10 % de los diezmos en cada conciliación. Con él se pagan los gastos del ministerio de alabanzas. La app propone el 10 % del total de diezmos de la conciliación, truncado al peso; el tesorero puede cambiarlo o dejarlo en cero, y al cerrar queda como un traslado entre fondos. Lo no trasladado no queda pendiente.
+Fondo propio que recibe el 10 % de los diezmos en cada conciliación. La app propone el 10 % del total de diezmos de la conciliación, truncado al peso; el tesorero puede cambiarlo o dejarlo en cero, y al cerrar queda como un traslado entre fondos. Lo no trasladado no queda pendiente.
 _Avoid_: ofrenda de alabanzas, diezmo del diezmo
 
 ## Control

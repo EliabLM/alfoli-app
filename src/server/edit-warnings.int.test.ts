@@ -5,7 +5,6 @@ import { createDb } from './db';
 import {
   createFund,
   createMinistry,
-  listMinistries,
   editEntry,
   getLedger,
   listFunds,
@@ -31,13 +30,12 @@ beforeEach(async () => {
   offerings = funds.find((fund) => fund.kind === 'OFFERINGS')!;
   titheOfTithes = funds.find((fund) => fund.kind === 'TITHE_OF_TITHES')!;
   protemplo = await createFund(db, a.treasurerId, { name: 'Protemplo', restricted: true });
-  // The ministry of praise comes with the church.
-  alabanzas = (await listMinistries(db, a.treasurerId)).find((ministry) => ministry.name === 'Alabanzas')!;
+  alabanzas = await createMinistry(db, a.treasurerId, { name: 'Alabanzas' });
   infantil = await createMinistry(db, a.treasurerId, { name: 'Infantil' });
 });
 
 /**
- * The warnings about funds and ministries. The expenses here go out of an
+ * The warnings about funds. The expenses here go out of an
  * Efectivo with no money, so they also warn about the account: that warning
  * has its own tests (ledger-accounts.int.test.ts).
  */
@@ -99,16 +97,14 @@ describe('editEntry hands back the same warnings as recordExpense', () => {
     expect(fundWarnings(edited).map((warning) => warning.code)).toEqual(['RESTRICTED_FUND_NEGATIVE']);
   });
 
-  it('warns when the ministry changes to Alabanzas or the fund to the Diezmo de diezmos', async () => {
+  it('gives none when the ministry changes to Alabanzas or the fund to the Diezmo de diezmos', async () => {
     const saved = await recordExpense(db, a.treasurerId, expense(offerings.id, infantil.id, '10.000'));
 
     const praise = await editEntry(db, a.treasurerId, saved.id, expense(offerings.id, alabanzas.id, '10.000'));
     const other = await editEntry(db, a.treasurerId, saved.id, expense(titheOfTithes.id, infantil.id, '10.000'));
-    const right = await editEntry(db, a.treasurerId, saved.id, expense(titheOfTithes.id, alabanzas.id, '10.000'));
 
-    expect(fundWarnings(praise).map((warning) => warning.code)).toEqual(['PRAISE_NOT_FROM_TITHE_OF_TITHES']);
-    expect(fundWarnings(other).map((warning) => warning.code)).toEqual(['TITHE_OF_TITHES_NOT_FOR_PRAISE']);
-    expect(fundWarnings(right)).toEqual([]);
+    expect(fundWarnings(praise)).toEqual([]);
+    expect(fundWarnings(other)).toEqual([]);
   });
 
   it('saves the edit and logs it in the same transaction, warned or not', async () => {
@@ -116,7 +112,7 @@ describe('editEntry hands back the same warnings as recordExpense', () => {
 
     const edited = await editEntry(db, a.treasurerId, saved.id, expense(offerings.id, alabanzas.id, '25.000'));
 
-    expect(fundWarnings(edited)).toHaveLength(1);
+    expect(fundWarnings(edited)).toEqual([]);
     expect((await getLedger(db, a.treasurerId)).rows[0]).toMatchObject({ expense: 2_500_000n, ministryName: 'Alabanzas' });
     const log = (await auditLog(a.churchId)).filter((entry) => entry.entity === 'Entry');
     expect(log.map((entry) => entry.action)).toEqual(['entry.created', 'entry.updated']);
