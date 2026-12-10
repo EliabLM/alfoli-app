@@ -2,12 +2,13 @@
 
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { Banknote, BookOpen, ClipboardCheck, History, FileText, Landmark, Menu, Tags, Users, UsersRound, Wallet, type LucideIcon } from 'lucide-react';
+import { Banknote, BookOpen, ClipboardCheck, History, FileText, House, Landmark, Menu, Tags, Users, UsersRound, Wallet, type LucideIcon } from 'lucide-react';
 import { SidebarTooltip, useSidebar } from '@/components/ui/sidebar';
 import { cn } from '@/lib/utils';
 import { isActive, MORE_HREF, PROFILE_HREF, type NavIcon, type NavItem } from './navigation';
 
 export const ICONS: Record<NavIcon, LucideIcon> = {
+  home: House,
   ledger: BookOpen,
   reconcile: ClipboardCheck,
   minutes: FileText,
