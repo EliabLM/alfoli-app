@@ -10,6 +10,7 @@ import { getDb } from '@/server/db';
 import { getMinutes } from '@/server/treasury';
 import { BackLink } from '../../bitacora/back-link';
 import { MinutesControl } from './minutes-control';
+import { MinutesNav } from './minutes-nav';
 import { MinutesBlocks, MinutesSummary } from './minutes-sheet';
 
 export const metadata: Metadata = { title: 'Acta' };
@@ -53,6 +54,8 @@ export default async function MinutesPage({ params }: { params: Promise<{ id: st
           <Badge variant="reconciled">{opening ? 'Apertura' : 'Cerrada'}</Badge>
         </div>
       </header>
+
+      <MinutesNav neighbours={minutes.neighbours} />
 
       <div className={cn('grid items-start gap-4', !opening && 'md:grid-cols-2')}>
         {/* The opening one has no fortnight: only its opening balances. */}
