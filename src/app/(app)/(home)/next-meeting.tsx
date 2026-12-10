@@ -13,7 +13,8 @@ import { cn } from '@/lib/utils';
 export const RECORD_TITHE_HREF = '/libro?registrar=diezmo';
 const RECONCILIATION_HREF = '/conciliacion';
 
-const BUTTON = 'h-11 min-w-[140px] flex-1';
+// Each button starts at the width of its text: side by side while both fit, one per row when they do not.
+const BUTTON = 'h-11 flex-auto';
 
 /** A line of the sheet: one row, so the line above the total runs under both columns. */
 function Figure({ label, amount, total = false }: { label: string; amount: bigint; total?: boolean }) {

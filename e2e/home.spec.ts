@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { expectNoSidewaysScroll } from './layout';
+import { expectContentToFit, expectNoSidewaysScroll } from './layout';
 import { goTo } from './navigation';
 import { registerChurch, signInAndAccept } from './own-church';
 
@@ -57,4 +57,29 @@ test('para la próxima reunión: from the first step to a reconciliation in cour
   await bothThemes(page, shot, 'inicio-en-curso');
   await block.getByRole('link', { name: 'Continuar' }).click();
   await expect(page.getByRole('region', { name: /conciliación abierta/i })).toBeVisible();
+});
+
+test('en un celular angosto los botones del Inicio se ven completos (issue 194)', async ({ page }, testInfo) => {
+  test.slow();
+  const church = registerChurch('Angosto', 'Rosa Angosto', `${testInfo.project.name} ${testInfo.retry} ${Date.now()}`);
+  await signInAndAccept(page, church);
+  const block = page.getByRole('region', { name: 'Para la próxima reunión' });
+  const widths = [360, 320, 390];
+
+  const allFit = async (state: string, names: string[]) => {
+    for (const width of widths) {
+      await page.setViewportSize({ width, height: 740 });
+      for (const name of names) await expectContentToFit(block.getByRole('link', { name }));
+      await expectNoSidewaysScroll(page);
+      await page.screenshot({ path: testInfo.outputPath(`inicio-${state}-${width}.png`), fullPage: true });
+    }
+  };
+
+  await allFit('sin-conciliacion', ['Registrar diezmo', 'Empezar conteo']);
+
+  await block.getByRole('link', { name: 'Empezar conteo' }).click();
+  await page.getByRole('button', { name: 'Abrir conciliación' }).click();
+  await expect(page.getByRole('region', { name: /conciliación abierta/i })).toBeVisible();
+  await page.goto('/');
+  await allFit('en-curso', ['Continuar', 'Registrar diezmo']);
 });
