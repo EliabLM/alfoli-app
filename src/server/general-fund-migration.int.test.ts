@@ -448,23 +448,23 @@ describe('the fund General', () => {
     );
   });
 
-  it('marks each income, reversal and opening balance of the fund of tithes as a tithe, and of the fund of offerings as an offering', async () => {
+  it('marks each income and its reversal of the fund of tithes as a tithe, and of the fund of offerings as an offering', async () => {
     await migrateAdding();
     await migrateMoving();
 
     for (const key of ['envelope', 'anonymous', 'secondEnvelope', 'pendingTithe', 'pendingAnonymous', 'reversedEnvelope']) {
       expect(await classOf(a, a.ids[key])).toBe('TITHE');
     }
-    for (const key of ['looseCash', 'offeringTransfer', 'pendingLooseCash', 'reversedOffering', 'openingNequi']) {
+    for (const key of ['looseCash', 'offeringTransfer', 'pendingLooseCash', 'reversedOffering']) {
       expect(await classOf(a, a.ids[key])).toBe('OFFERING');
     }
-    // Neither an expense, a transfer nor an income of another fund has a class.
-    for (const key of ['expense', 'pendingExpense', 'firstTransfer', 'temple', 'openingTemple']) {
+    // Neither an expense, a transfer, an income of another fund nor an opening balance has a class.
+    for (const key of ['expense', 'pendingExpense', 'firstTransfer', 'temple', 'openingTemple', 'openingNequi']) {
       expect(await classOf(a, a.ids[key])).toBeNull();
     }
   });
 
-  it('adds up in one the opening balances that both funds had in the same account', async () => {
+  it('adds up in one the opening balances that both funds had in the same account, and leaves every one without a class', async () => {
     await migrateAdding();
     await migrateMoving();
 
@@ -474,11 +474,12 @@ describe('the fund General', () => {
         FROM entries e JOIN funds f ON f.id = e.fund_id JOIN money_accounts a ON a.id = e.account_id
         WHERE e.type = 'OPENING_BALANCE' ORDER BY a.created_at, f.name`)).rows,
     );
-    // Efectivo had 500.000 of tithes and 200.000 of offerings: one of 700.000, which is neither.
+    // Efectivo had 500.000 of tithes and 200.000 of offerings: one of 700.000, which is neither. An opening
+    // balance is not a tithe nor an offering, added up or not: the one of Nequi has no class either.
     expect(openings).toEqual([
       { account: 'Efectivo', fund: 'General', amount: '700000.00', class: null, reconciliation_id: a.closedIds[0] },
       { account: 'Efectivo', fund: 'Protemplo', amount: '50000.00', class: null, reconciliation_id: a.closedIds[0] },
-      { account: 'Nequi del tesorero', fund: 'General', amount: '100000.00', class: 'OFFERING', reconciliation_id: a.closedIds[0] },
+      { account: 'Nequi del tesorero', fund: 'General', amount: '100000.00', class: null, reconciliation_id: a.closedIds[0] },
     ]);
   });
 
