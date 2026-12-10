@@ -57,13 +57,13 @@ test('editar y borrar un pendiente: the treasurer corrects an income and then de
   await edit.getByLabel('Concepto').fill(`${concept} corregida`);
   await edit.getByLabel('Monto').fill('');
   await edit.getByLabel('Monto').pressSequentially('95000');
-  await edit.getByLabel('Transferencia').check({ force: true });
+  await edit.getByRole('radio', { name: /^Nequi del tesorero/ }).check({ force: true });
   await edit.getByRole('button', { name: 'Guardar cambios' }).click();
 
   await expect(page.getByRole('heading', { name: 'Libro', exact: true })).toBeVisible();
   const corrected = entryLine(page, `${concept} corregida`);
   await expect(corrected).toContainText('$95.000');
-  await expect(corrected).toContainText('Transferencia');
+  await expect(corrected).toContainText('Nequi del tesorero');
   await expect((await fundBalances(page)).getByRole('listitem').filter({ hasText: fund })).toContainText('$105.000');
 
   // Delete: asks first, and cancelling keeps it.

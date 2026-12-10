@@ -8,6 +8,7 @@ import {
   invitePastor,
   listFunds,
   listMinistries,
+  listMoneyAccounts,
   openReconciliation,
   recordExpense,
   recordIncome,
@@ -29,13 +30,15 @@ async function seed(email: string, pastorEmail: string) {
     const ministry = (await listMinistries(db, userId, { activeOnly: true }))[0];
     const lineItem = await createLineItem(db, userId, { name: 'Aseo' });
     const member = await createMember(db, userId, { name: 'Familia Inventada', type: 'FAMILY' });
+    const accounts = await listMoneyAccounts(db, userId);
+    const account = (name: string) => accounts.find((candidate) => candidate.name === name)!.id;
 
     await recordIncome(db, userId, {
       date: '2026-12-04',
       concept: 'Diezmo de prueba',
       amount: '100.000',
       fundId: fund('TITHES'),
-      channel: 'TRANSFER',
+      accountId: account('Nequi del tesorero'),
       memberId: member.id,
     });
     const { id: reconciliationId } = await openReconciliation(db, userId);
@@ -46,14 +49,14 @@ async function seed(email: string, pastorEmail: string) {
       concept: 'Ofrenda de prueba',
       amount: '50.000',
       fundId: fund('OFFERINGS'),
-      channel: 'CASH',
+      accountId: account('Efectivo'),
     });
     await recordExpense(db, userId, {
       date: '2026-12-06',
       concept: 'Escobas de prueba',
       amount: '20.000',
       fundId: fund('OFFERINGS'),
-      channel: 'CASH',
+      accountId: account('Efectivo'),
       ministryId: ministry.id,
       lineItemId: lineItem.id,
       relatedParty: false,
@@ -67,7 +70,7 @@ async function seed(email: string, pastorEmail: string) {
   }
 }
 
-type Name = 'Fondo' | 'Ministerio' | 'Rubro' | 'Medio' | 'Miembro' | 'Estado';
+type Name = 'Fondo' | 'Ministerio' | 'Rubro' | 'Cuenta' | 'Miembro' | 'Estado';
 
 /**
  * Picks filters the way the user does: in the pills above the table on a
@@ -110,12 +113,12 @@ async function filterTheBook(page: Page, ministry: string, total: number) {
   await expectLines(page, CONCEPTS);
   await expect(page).toHaveURL(/\/libro$/);
 
-  await filterBy(page, { Miembro: 'Familia Inventada', Medio: 'Transferencia' });
+  await filterBy(page, { Miembro: 'Familia Inventada', Cuenta: 'Nequi del tesorero' });
   await expectLines(page, ['Diezmo de prueba']);
   await clear(page);
 
   // Combined: each one narrows what the others left.
-  await filterBy(page, { Fondo: 'Ofrendas', Medio: 'Efectivo', Estado: 'Pendientes' });
+  await filterBy(page, { Fondo: 'Ofrendas', Cuenta: 'Efectivo', Estado: 'Pendientes' });
   await expectLines(page, ['Ofrenda de prueba', 'Escobas de prueba']);
   await filterBy(page, { Ministerio: ministry, Rubro: 'Aseo' });
   await expectLines(page, ['Escobas de prueba']);

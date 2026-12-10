@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { useState } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { EntryForm, type EntryKind } from './entry-form';
@@ -9,7 +9,15 @@ vi.mock('../miembros/actions', () => ({}));
 
 afterEach(cleanup);
 
-const NOTHING = { date: '2026-12-08', concept: '', amount: '', fundId: '', channel: 'CASH', memberId: '', ministryId: '', lineItemId: '', relatedParty: false };
+const NOTHING = { date: '2026-12-08', concept: '', amount: '', fundId: '', accountId: 'a-ef', memberId: '', ministryId: '', lineItemId: '', relatedParty: false };
+
+/** Efectivo and two digital accounts, with their balances; a deactivated one is not offered. */
+const ACCOUNTS = [
+  { id: 'a-ef', name: 'Efectivo', kind: 'CASH' as const, active: true, balance: 10_000_000n },
+  { id: 'a-nt', name: 'Nequi del tesorero', kind: 'REGULAR' as const, active: true, balance: 25_000_000n },
+  { id: 'a-np', name: 'Nequi del pastor', kind: 'REGULAR' as const, active: true, balance: 0n },
+  { id: 'a-old', name: 'Cuenta vieja', kind: 'REGULAR' as const, active: false, balance: 0n },
+];
 
 /** The panel of "Registrar movimiento", with the tabs of the phone. */
 function Panel({ onDone, incomeDate }: { onDone: () => void; incomeDate?: string }) {
@@ -22,6 +30,7 @@ function Panel({ onDone, incomeDate }: { onDone: () => void; incomeDate?: string
       initial={NOTHING}
       incomeDate={incomeDate}
       funds={[{ id: 'f1', name: 'Diezmos', kind: 'TITHES' }]}
+      accounts={ACCOUNTS}
       ministries={[]}
       lineItems={[]}
       members={[{ id: 'm1', name: 'Ana Prueba', type: 'PERSON', active: true }]}
@@ -122,7 +131,7 @@ describe('the anonymous tithe in the form (spec 113, stories 27 and 28)', () => 
   });
 });
 
-describe('the fund and the channel of an entry (#147)', () => {
+describe('the fund and the account of an entry (#147)', () => {
   const FUNDS = [
     { id: 'f1', name: 'Protemplo', kind: 'REGULAR' as const },
     { id: 'f2', name: 'Eventos', kind: 'REGULAR' as const },
@@ -140,6 +149,7 @@ describe('the fund and the channel of an entry (#147)', () => {
         onTypeChange={setType}
         initial={initial}
         funds={FUNDS}
+        accounts={ACCOUNTS}
         ministries={[]}
         lineItems={[]}
         members={[]}
@@ -152,9 +162,9 @@ describe('the fund and the channel of an entry (#147)', () => {
     );
   }
 
-  async function refusedWith(fund: string, channel: string) {
+  async function refusedWith(fund: string, account: string) {
     fireEvent.click(radio(fund));
-    fireEvent.click(radio(channel));
+    fireEvent.click(radio(account));
     fireEvent.change(screen.getByLabelText('Monto'), { target: { value: '1000' } });
     fireEvent.change(screen.getByLabelText('Concepto'), { target: { value: 'Ingreso inventado' } });
     fireEvent.click(screen.getByRole('button', { name: 'Guardar' }));
@@ -163,21 +173,21 @@ describe('the fund and the channel of an entry (#147)', () => {
 
   it('stay as chosen after a refused new entry', async () => {
     render(<Form />);
-    await refusedWith('Protemplo', 'Transferencia');
-    expect(checked()).toEqual(['f1', 'TRANSFER']);
+    await refusedWith('Protemplo', 'Nequi del tesorero Saldo $250.000');
+    expect(checked()).toEqual(['f1', 'a-nt']);
   });
 
   it('stay as chosen after a refused correction, not as the entry had them', async () => {
-    render(<Form initial={{ ...NOTHING, fundId: 'f1', channel: 'CASH' }} />);
-    await refusedWith('Eventos', 'Transferencia');
-    expect(checked()).toEqual(['f2', 'TRANSFER']);
+    render(<Form initial={{ ...NOTHING, fundId: 'f1', accountId: 'a-ef' }} />);
+    await refusedWith('Eventos', 'Nequi del pastor Saldo $0');
+    expect(checked()).toEqual(['f2', 'a-np']);
   });
 
   it('leave no fund checked after going to the other kind', () => {
     render(<Form />);
     fireEvent.click(radio('Protemplo'));
     fireEvent.click(screen.getByRole('tab', { name: 'Gasto' }));
-    expect(checked()).toEqual(['CASH']);
+    expect(checked()).toEqual(['a-ef']);
   });
 });
 
@@ -200,6 +210,7 @@ describe('the lists and the boxes of a refused entry (#152)', () => {
         type={type}
         initial={initial}
         funds={[{ id: 'f1', name: 'Diezmos', kind: 'TITHES' }]}
+        accounts={ACCOUNTS}
         ministries={MINISTRIES}
         lineItems={LINE_ITEMS}
         members={[]}
@@ -234,5 +245,102 @@ describe('the lists and the boxes of a refused entry (#152)', () => {
     fireEvent.click(screen.getByRole('option', { name: /Diezmo anónimo/ }));
     await save(1);
     expect(screen.getByRole<HTMLInputElement>('checkbox', { name: 'Anónimo' }).checked).toBe(true);
+  });
+});
+
+describe('the account of an entry (spec 155, issue 158)', () => {
+  const FUNDS = [{ id: 'f1', name: 'Ofrendas', kind: 'OFFERINGS' as const }];
+  const MINISTRIES = [{ id: 'n1', name: 'Administración' }];
+  const WARNING = 'Este gasto deja «Nequi del pastor» en −$60.000. Revise que la plata salió de esa cuenta. Puede registrarlo igual.';
+  const accounts = () => within(screen.getByRole('radiogroup', { name: 'Cuenta' })).getAllByRole<HTMLInputElement>('radio');
+
+  function renderForm(type: EntryKind, { initial = NOTHING, accounts: offered = ACCOUNTS } = {}) {
+    const sent: Record<string, FormDataEntryValue>[] = [];
+    const save = async (_state: unknown, form: FormData) => {
+      sent.push(Object.fromEntries(form));
+      return { error: 'Rechazo', done: 0 };
+    };
+    render(
+      <EntryForm
+        type={type}
+        initial={initial}
+        funds={FUNDS}
+        accounts={offered}
+        ministries={MINISTRIES}
+        lineItems={[]}
+        members={[]}
+        actions={{ INCOME: save, EXPENSE: save }}
+        label="Registrar"
+        layout="sheet"
+        footer={() => <button type="submit">Guardar</button>}
+        onDone={vi.fn()}
+      />,
+    );
+    return sent;
+  }
+
+  it('offers the active accounts with their balances, Efectivo proposed', () => {
+    renderForm('INCOME');
+
+    expect(accounts().map((input) => [input.labels?.[0]?.textContent, input.checked])).toEqual([
+      ['Efectivo Saldo $100.000', true],
+      ['Nequi del tesorero Saldo $250.000', false],
+      ['Nequi del pastor Saldo $0', false],
+    ]);
+  });
+
+  it('sends the account chosen', async () => {
+    const sent = renderForm('INCOME');
+    fireEvent.click(screen.getByRole('radio', { name: /Nequi del pastor/ }));
+    fireEvent.click(screen.getByRole('radio', { name: 'Ofrendas' }));
+    fireEvent.change(screen.getByLabelText('Monto'), { target: { value: '40000' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Guardar' }));
+
+    await screen.findByText('Rechazo');
+    expect(sent[0]).toMatchObject({ accountId: 'a-np', fundId: 'f1' });
+  });
+
+  it('keeps the own account of an entry being corrected, even if it was deactivated since', () => {
+    renderForm('INCOME', { initial: { ...NOTHING, accountId: 'a-old' } });
+
+    expect(screen.getByRole<HTMLInputElement>('radio', { name: /Cuenta vieja \(desactivada\)/ }).checked).toBe(true);
+  });
+
+  it('warns before an expense leaves its account below zero, and lets it be saved', async () => {
+    const sent = renderForm('EXPENSE');
+    fireEvent.click(screen.getByRole('radio', { name: /Nequi del pastor/ }));
+    fireEvent.change(screen.getByLabelText('Monto'), { target: { value: '60000' } });
+
+    expect(screen.getByText(WARNING)).toBeTruthy();
+    fireEvent.click(screen.getByRole('radio', { name: /Nequi del tesorero/ }));
+    expect(screen.queryByText(WARNING)).toBeNull();
+
+    fireEvent.click(screen.getByRole('radio', { name: /Nequi del pastor/ }));
+    fireEvent.click(screen.getByRole('radio', { name: 'Ofrendas' }));
+    fireEvent.change(screen.getByLabelText(/^Ministerio/), { target: { value: 'n1' } });
+    fireEvent.change(screen.getByLabelText('Concepto'), { target: { value: 'Compra inventada' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Guardar' }));
+    await screen.findByText('Rechazo');
+    expect(sent).toHaveLength(1);
+  });
+
+  it('never warns about an income', () => {
+    renderForm('INCOME');
+    fireEvent.click(screen.getByRole('radio', { name: /Nequi del pastor/ }));
+    fireEvent.change(screen.getByLabelText('Monto'), { target: { value: '60000' } });
+
+    expect(screen.queryByText(/Este gasto deja/)).toBeNull();
+  });
+
+  it('becomes a list with more than six active accounts', () => {
+    const many = Array.from({ length: 7 }, (_, index) => ({
+      id: `a-${index}`, name: index === 0 ? 'Efectivo' : `Cuenta ${index}`, kind: index === 0 ? ('CASH' as const) : ('REGULAR' as const), active: true, balance: 0n,
+    }));
+    renderForm('INCOME', { initial: { ...NOTHING, accountId: 'a-0' }, accounts: many });
+
+    expect(screen.queryByRole('radiogroup', { name: 'Cuenta' })).toBeNull();
+    const list = screen.getByLabelText<HTMLSelectElement>('Cuenta');
+    expect(list.value).toBe('a-0');
+    expect([...list.options].map((option) => option.textContent)).toContain('Cuenta 6 · Saldo $0');
   });
 });

@@ -1,7 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
 import { TEST_CHURCH } from './fixtures';
 import { goTo } from './navigation';
-import { channelBalances, entryLine, fundBalances, openRecord, pickFund, save } from './ledger-page';
+import { accountBalances, entryLine, fundBalances, openRecord, pickAccount, pickFund, save } from './ledger-page';
 
 async function signIn(page: Page) {
   await page.goto('/login');
@@ -13,12 +13,12 @@ async function signIn(page: Page) {
 
 async function recordIncome(
   page: Page,
-  income: { date: string; concept: string; amount: string; fund: string; channel: 'Efectivo' | 'Transferencia' },
+  income: { date: string; concept: string; amount: string; fund: string; account: 'Efectivo' | 'Nequi del tesorero' },
 ) {
   const form = await openRecord(page, 'Ingreso');
   await form.getByLabel('Monto').pressSequentially(income.amount);
   await pickFund(form, income.fund);
-  await form.getByLabel(income.channel).check({ force: true });
+  await pickAccount(form, income.account);
   await form.getByLabel('Concepto').fill(income.concept);
   await form.getByLabel('Fecha').fill(income.date);
   await save(form, 'Ingreso');
@@ -50,15 +50,15 @@ test('registrar un movimiento: the treasurer records a cash offering and a trans
   await form.getByRole('button', { name: 'Cerrar sin guardar' }).click();
   await expect(form).toHaveCount(0);
 
-  await recordIncome(page, { date: '2026-12-06', concept: `Ofrenda culto ${tag}`, amount: '150000', fund, channel: 'Efectivo' });
-  await recordIncome(page, { date: '2026-12-07', concept: `Transferencia ${tag}`, amount: '80000', fund, channel: 'Transferencia' });
+  await recordIncome(page, { date: '2026-12-06', concept: `Ofrenda culto ${tag}`, amount: '150000', fund, account: 'Efectivo' });
+  await recordIncome(page, { date: '2026-12-07', concept: `Transferencia ${tag}`, amount: '80000', fund, account: 'Nequi del tesorero' });
 
   const offering = entryLine(page, `Ofrenda culto ${tag}`);
   await expect(offering).toContainText(fund);
   await expect(offering).toContainText('Efectivo');
   await expect(offering).toContainText('$150.000');
   const transfer = entryLine(page, `Transferencia ${tag}`);
-  await expect(transfer).toContainText('Transferencia');
+  await expect(transfer).toContainText('Nequi del tesorero');
   await expect(transfer).toContainText('$80.000');
   await expect(page.getByText('6-dic-2026').filter({ visible: true }).first()).toBeVisible();
 
@@ -71,9 +71,9 @@ test('registrar un movimiento: the treasurer records a cash offering and a trans
 
   const byFund = await fundBalances(page);
   await expect(byFund.getByRole('listitem').filter({ hasText: fund })).toContainText('$230.000');
-  const byChannel = await channelBalances(page);
-  await expect(byChannel.getByRole('listitem').filter({ hasText: 'Efectivo' })).toBeVisible();
-  await expect(byChannel.getByRole('listitem').filter({ hasText: 'Transferencia' })).toBeVisible();
+  const byAccount = await accountBalances(page);
+  await expect(byAccount.getByRole('listitem').filter({ hasText: 'Efectivo' })).toBeVisible();
+  await expect(byAccount.getByRole('listitem').filter({ hasText: 'Nequi del tesorero' })).toBeVisible();
 
   // Fits the screen: no sideways scroll on a phone or a laptop.
   const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);

@@ -62,7 +62,7 @@ test('totales de diezmos sin conexión: says they did not load, and retrying bri
   await pickFund(form, 'Diezmos');
   await expect(totalsOf(form).getByTestId('fortnight-tithes')).toHaveText('$200.000');
   restore = await cutAfterSaving(page);
-  await form.getByRole('radio', { name: 'Transferencia' }).check({ force: true });
+  await form.getByRole('radio', { name: /^Nequi del tesorero/ }).check({ force: true });
   await form.getByLabel('Miembro que diezma').fill('rios');
   await form.getByRole('option', { name: /Familia Ríos Prueba/ }).click();
   await form.getByLabel('Monto').pressSequentially('50000');

@@ -47,11 +47,22 @@ export function entryLine(page: Page, text: string): Locator {
   return page.getByRole('row').or(page.getByRole('listitem')).filter({ hasText: text });
 }
 
-/** The balances of a fund or a channel; on a phone, behind their tab. */
-async function balances(page: Page, tab: 'Por fondo' | 'Por medio', region: string): Promise<Locator> {
+/** Picks an account of the form: a visually hidden radio whose label also says its balance. */
+export async function pickAccount(form: Locator, name: string) {
+  await form.getByRole('radio', { name: new RegExp(`^${name}( |$)`) }).check({ force: true });
+}
+
+/** The balances of a fund or an account; on a phone, behind their tab. */
+async function balances(page: Page, tab: 'Por fondo' | 'Por cuenta', region: string): Promise<Locator> {
   if (isPhone(page)) await page.getByRole('tab', { name: tab }).click();
   return page.getByRole('region', { name: region });
 }
 
 export const fundBalances = (page: Page) => balances(page, 'Por fondo', 'Saldos por fondo');
-export const channelBalances = (page: Page) => balances(page, 'Por medio', 'Saldos por medio');
+export const accountBalances = (page: Page) => balances(page, 'Por cuenta', 'Saldos por cuenta');
+
+/** Opens «Trasladar entre cuentas»: a full screen on a phone, the side panel on a laptop. */
+export async function openAccountTransfer(page: Page): Promise<Locator> {
+  await page.getByRole('button', { name: 'Trasladar entre cuentas' }).click();
+  return page.getByRole('dialog', { name: 'Trasladar entre cuentas' });
+}
