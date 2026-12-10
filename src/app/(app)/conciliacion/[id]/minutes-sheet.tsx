@@ -8,7 +8,7 @@ import type {
   MinutesBlockKind,
   MinutesSheet,
 } from '@/domain/minutes';
-import { reversedConcept } from '@/domain/ledger';
+import { reversedTitle } from '@/domain/ledger';
 import { formatPesos } from '@/domain/money';
 import { differenceLabel, reconciliationName } from '@/domain/reconciliation';
 import { dayLabel } from '@/domain/time';
@@ -117,7 +117,7 @@ export function rowWords(kind: MinutesBlockKind, row: MinutesLine): { title: str
       const reason = row.reversal?.reason;
       const of = row.reverses && (row.reverses.opening ? 'de los saldos iniciales' : `de la ${reconciliationName(row.reverses)}`);
       return {
-        title: `Anula «${reversedConcept(row.concept)}»${reason ? ` (${reason})` : ''}`,
+        title: `Anula «${reversedTitle(row)}»${reason ? ` (${reason})` : ''}`,
         detail: of ? `Movimiento ${of}` : undefined,
         // A transfer moves nothing in the total: its reversal reads what it moved.
         amount: row.net === 0n ? row.amount : row.net,

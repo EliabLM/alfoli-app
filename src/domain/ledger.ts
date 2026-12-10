@@ -477,9 +477,12 @@ export function reversedConcept(concept: string): string {
   return concept.startsWith(REVERSAL_PREFIX) ? concept.slice(REVERSAL_PREFIX.length) : concept;
 }
 
-/** How a reversal names the entry it undoes. */
-export function reversedTitle({ concept }: Pick<LedgerRow, 'concept' | 'memberName' | 'anonymous'>): string {
-  return reversedConcept(concept);
+/** How a reversal names the entry it undoes: the one of a tithe also says who gave it, or «Anónimo». */
+export function reversedTitle({ concept, memberName, anonymous }: Pick<LedgerRow, 'concept' | 'memberName' | 'anonymous'>): string {
+  const original = reversedConcept(concept);
+  if (memberName) return `${original} · ${memberName}`;
+  // «Diezmo anónimo · Anónimo» would say it twice.
+  return anonymous ? `${titheConcept(original, false)} · Anónimo` : original;
 }
 
 /**
