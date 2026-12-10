@@ -91,70 +91,20 @@ describe('warning: an expense leaves a restricted fund below zero (story 33)', (
   });
 });
 
-describe('warning: Alabanzas and the Diezmo de diezmos (story 34)', () => {
-  it('warns when an expense of the ministry Alabanzas comes from another fund', () => {
-    const warnings = warn([income('f-of', '200.000')], expense('f-of', 'm-al', '50.000'));
-
-    expect(warnings).toEqual([
-      {
-        code: 'PRAISE_NOT_FROM_TITHE_OF_TITHES',
-        message: 'El ministerio «Alabanzas» se paga con el Diezmo de diezmos y este gasto sale de «Ofrendas».',
-      },
-    ]);
+describe('the ministry of an expense gives no warning: it only says who spent (issue 171)', () => {
+  it('does not warn when the ministry of praise is paid from another fund', () => {
+    expect(warn([income('f-of', '200.000')], expense('f-of', 'm-al', '50.000'))).toEqual([]);
   });
 
-  it('warns when the Diezmo de diezmos pays another ministry', () => {
-    const warnings = warn([income('f-dd', '200.000')], expense('f-dd', 'm-in', '50.000'));
+  it('does not warn when the Diezmo de diezmos pays any ministry', () => {
+    const entries = [income('f-dd', '200.000')];
 
-    expect(warnings).toEqual([
-      {
-        code: 'TITHE_OF_TITHES_NOT_FOR_PRAISE',
-        message: 'El Diezmo de diezmos se usa para el ministerio «Alabanzas» y este gasto es de «Infantil».',
-      },
-    ]);
+    expect(warn(entries, expense('f-dd', 'm-in', '50.000'))).toEqual([]);
+    expect(warn(entries, expense('f-dd', 'm-al', '50.000'))).toEqual([]);
   });
 
-  it('does not warn when Alabanzas is paid from the Diezmo de diezmos', () => {
-    expect(warn([income('f-dd', '200.000')], expense('f-dd', 'm-al', '50.000'))).toEqual([]);
-  });
-
-  it('finds the ministry by its kind, so renaming it changes no warning, and names it as it is called now', () => {
-    const renamed = [item('m-al', 'Música', 'PRAISE'), infantil];
-    const book = { funds, ministries: renamed, entries: [] };
-
-    expect(expenseWarnings(book, expense('f-of', 'm-al', '1.000'))).toEqual([
-      {
-        code: 'PRAISE_NOT_FROM_TITHE_OF_TITHES',
-        message: 'El ministerio «Música» se paga con el Diezmo de diezmos y este gasto sale de «Ofrendas».',
-      },
-    ]);
-    expect(expenseWarnings(book, expense('f-dd', 'm-al', '1.000'))).toEqual([]);
-    expect(expenseWarnings(book, expense('f-dd', 'm-in', '1.000'))).toEqual([
-      {
-        code: 'TITHE_OF_TITHES_NOT_FOR_PRAISE',
-        message: 'El Diezmo de diezmos se usa para el ministerio «Música» y este gasto es de «Infantil».',
-      },
-    ]);
-  });
-
-  it('does not take another ministry called Alabanzas as the one of praise when one is already marked', () => {
-    const book = {
-      funds,
-      ministries: [item('m-al', 'Música', 'PRAISE'), item('m-new', 'Alabanzas')],
-      entries: [],
-    };
-    const fromOfferings = { ...expense('f-of', 'm-al', '1.000'), ministryId: 'm-new' };
-    const fromTitheOfTithes = { ...expense('f-dd', 'm-al', '1.000'), ministryId: 'm-new' };
-
-    expect(expenseWarnings(book, fromOfferings)).toEqual([]);
-    expect(expenseWarnings(book, fromTitheOfTithes).map((w) => w.code)).toEqual(['TITHE_OF_TITHES_NOT_FOR_PRAISE']);
-  });
-
-  it('reports each warning that applies at once', () => {
-    const restricted = [building, titheOfTithes, offerings];
-    const warnings = expenseWarnings({ funds: restricted, ministries, entries: [] }, expense('f-pt', 'm-al', '10.000'));
-
-    expect(warnings.map((w) => w.code)).toEqual(['RESTRICTED_FUND_NEGATIVE', 'PRAISE_NOT_FROM_TITHE_OF_TITHES']);
+  it('still warns about a restricted fund below zero, and only about that', () => {
+    expect(warn([], expense('f-pt', 'm-al', '10.000')).map((w) => w.code)).toEqual(['RESTRICTED_FUND_NEGATIVE']);
   });
 });
 
