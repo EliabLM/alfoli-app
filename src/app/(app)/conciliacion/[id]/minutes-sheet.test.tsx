@@ -1,0 +1,210 @@
+import { cleanup, render, screen, within } from '@testing-library/react';
+import { afterEach, describe, expect, it } from 'vitest';
+import type { MinutesBlock, MinutesSummary as Summary } from '@/domain/minutes';
+import type { MinutesLine } from '@/server/treasury';
+import { MinutesBlocks, MinutesSummary } from './minutes-sheet';
+
+afterEach(cleanup);
+
+const pesos = (amount: number) => BigInt(amount) * 100n;
+
+// Invented figures with the totals of the sheet of the 30th of November.
+const summary: Summary = {
+  tithes: pesos(15_024_000),
+  offerings: pesos(781_000),
+  fortnight: pesos(15_805_000),
+  previous: 0n,
+  total: pesos(15_805_000),
+  distributed: pesos(14_202_000),
+  left: pesos(1_603_000),
+};
+
+let sequence = 0;
+const line = (extra: Partial<MinutesLine>): MinutesLine => ({
+  id: `l-${++sequence}`,
+  type: 'INCOME',
+  date: '2026-11-28',
+  concept: 'Movimiento',
+  fundId: 'f',
+  fundName: 'Ofrendas',
+  toFundId: null,
+  accountId: 'a-ef',
+  accountName: 'Efectivo',
+  ministryId: null,
+  ministryName: null,
+  lineItemId: null,
+  lineItemName: null,
+  relatedParty: false,
+  amount: pesos(1_000),
+  transfer: null,
+  income: pesos(1_000),
+  expense: null,
+  net: pesos(1_000),
+  memberId: null,
+  memberName: null,
+  anonymous: false,
+  balance: 0n,
+  reconciled: true,
+  reversal: null,
+  reversed: false,
+  reversible: true,
+  reversedType: null,
+  earlier: false,
+  reverses: null,
+  ...extra,
+});
+const money = (amount: number) => ({ amount: pesos(Math.abs(amount)), net: pesos(amount) });
+const block = (kind: MinutesBlock['kind'], rows: MinutesLine[], subtotal: number, byAccount: MinutesBlock['byAccount'] = []) => ({
+  kind,
+  rows,
+  subtotal: pesos(subtotal),
+  byAccount,
+});
+
+describe('MinutesSummary', () => {
+  it('reads the seven lines of the sheet, what was distributed as money going out', () => {
+    render(<MinutesSummary summary={summary} />);
+    const region = screen.getByRole('region', { name: 'Resumen de la quincena' });
+    const lines = within(region)
+      .getAllByRole('term')
+      .map((term) => [term.textContent, term.nextElementSibling?.textContent]);
+
+    expect(lines).toEqual([
+      ['Diezmos', '$15.024.000'],
+      ['Ofrendas', '$781.000'],
+      ['Total quincena', '$15.805.000'],
+      ['Saldo anterior', '$0'],
+      ['Total', '$15.805.000'],
+      ['Repartido', '−$14.202.000'],
+      ['Queda', '$1.603.000'],
+    ]);
+  });
+});
+
+describe('MinutesBlocks', () => {
+  const tithes = block(
+    'TITHES',
+    [
+      line({ memberName: 'Álvarez Inventado', ...money(3_024_000), accountName: 'Nequi del pastor' }),
+      line({ memberName: 'Familia Ríos Prueba', ...money(5_000_000), earlier: true, date: '2026-11-02' }),
+      line({ anonymous: true, ...money(1_000_000) }),
+    ],
+    9_024_000,
+    [
+      { accountId: 'a-ef', name: 'Efectivo', amount: pesos(6_000_000) },
+      { accountId: 'a-np', name: 'Nequi del pastor', amount: pesos(3_024_000) },
+    ],
+  );
+  const distribution = block(
+    'DISTRIBUTION',
+    [
+      line({
+        type: 'FUND_TRANSFER',
+        concept: 'Traslado al Diezmo de diezmos',
+        ...money(1_502_000),
+        net: 0n,
+        transfer: { toFundName: 'Diezmo de diezmos', toAccountId: null, toAccountName: null },
+      }),
+      line({ type: 'EXPENSE', concept: 'Pastor principal', lineItemName: 'Nómina', ...money(-12_700_000) }),
+    ],
+    14_202_000,
+  );
+  const others = block(
+    'OTHER_EXPENSES',
+    [line({ type: 'EXPENSE', concept: 'Compra de bombillos', ministryName: 'Administración', lineItemName: 'Mantenimiento', date: '2026-11-25', ...money(-45_000) })],
+    -45_000,
+  );
+  const transfers = block(
+    'TRANSFERS',
+    [
+      line({
+        type: 'ACCOUNT_TRANSFER',
+        concept: 'Consignación del efectivo',
+        date: '2026-11-27',
+        ...money(300_000),
+        net: 0n,
+        transfer: { toFundName: null, toAccountId: 'a-nt', toAccountName: 'Nequi del tesorero' },
+      }),
+    ],
+    300_000,
+  );
+  const reversals = block(
+    'REVERSALS',
+    [
+      line({
+        type: 'REVERSAL',
+        reversedType: 'EXPENSE',
+        concept: 'Compra de escobas',
+        reversal: { reason: 'se registró dos veces' },
+        reverses: { fortnight: '2026-11-15', opening: false },
+        ...money(40_000),
+      }),
+    ],
+    40_000,
+  );
+  const sheet = { summary, blocks: [tithes, block('OFFERINGS', [line({ concept: 'Ofrenda del culto', ...money(781_000) })], 781_000), distribution, others, transfers, reversals] };
+
+  const region = (name: string) => screen.getByRole('region', { name });
+
+  it('shows each block with how many it has and its subtotal', () => {
+    render(<MinutesBlocks sheet={sheet} />);
+
+    expect(screen.getAllByRole('region').map((one) => one.getAttribute('aria-label') ?? one.querySelector('h2')?.textContent)).toEqual([
+      'Diezmos',
+      'Ofrendas',
+      'Reparto',
+      'Otros gastos',
+      'Traslados',
+      'Anulaciones',
+    ]);
+    expect(within(region('Diezmos')).getByTestId('block-head').textContent).toBe('Diezmos3 diezmos$9.024.000');
+    expect(within(region('Ofrendas')).getByTestId('block-head').textContent).toBe('Ofrendas1 ofrenda$781.000');
+    expect(within(region('Otros gastos')).getByTestId('block-head').textContent).toBe('Otros gastos1 gasto−$45.000');
+  });
+
+  it('lists the tithes by member with their account, the anonymous ones as «Anónimo», and the subtotal by account', () => {
+    render(<MinutesBlocks sheet={sheet} />);
+    const rows = within(region('Diezmos')).getAllByRole('listitem');
+
+    expect(rows.map((row) => row.textContent)).toEqual([
+      'Álvarez Inventado$3.024.000Nequi del pastor',
+      'Familia Ríos PruebaFecha anterior · 2-nov-2026$5.000.000Efectivo',
+      'Anónimo$1.000.000Efectivo',
+    ]);
+    const byAccount = within(region('Diezmos')).getByRole('group', { name: 'Subtotal por cuenta' });
+    expect(byAccount.textContent).toBe('Subtotal por cuentaEfectivo$6.000.000Nequi del pastor$3.024.000');
+  });
+
+  it('reads the distribution with the tithe of tithes as a transfer to its fund, what was distributed and what is left', () => {
+    render(<MinutesBlocks sheet={sheet} />);
+    const reparto = region('Reparto');
+
+    expect(within(reparto).getAllByRole('listitem').map((row) => row.textContent)).toEqual([
+      'Diezmo de diezmosTraslado al fondo Diezmo de diezmos$1.502.000Efectivo',
+      'Pastor principalNómina$12.700.000Efectivo',
+    ]);
+    expect(reparto.textContent).toContain('Total repartido $14.202.000 · Queda $1.603.000');
+  });
+
+  it('tells the other expenses, the transfers and the reversals with their detail', () => {
+    render(<MinutesBlocks sheet={sheet} />);
+
+    expect(within(region('Otros gastos')).getByRole('listitem').textContent).toBe(
+      'Compra de bombillosAdministración · Mantenimiento · 25-nov-2026−$45.000Efectivo',
+    );
+    expect(within(region('Traslados')).getByRole('listitem').textContent).toBe(
+      'Consignación del efectivoEfectivo → Nequi del tesorero · 27-nov-2026$300.000',
+    );
+    expect(region('Traslados').textContent).toContain('Entre cuentas: no cambian el total.');
+    expect(within(region('Anulaciones')).getByRole('listitem').textContent).toBe(
+      'Anula «Compra de escobas» (se registró dos veces)Movimiento de la quincena del 15 de noviembre$40.000Efectivo',
+    );
+  });
+
+  it('shows nothing of a block that is not there', () => {
+    render(<MinutesBlocks sheet={{ summary, blocks: [tithes] }} />);
+
+    expect(screen.getAllByRole('region')).toHaveLength(1);
+    expect(screen.queryByText('Reparto')).toBeNull();
+  });
+});

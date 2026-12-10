@@ -39,19 +39,35 @@ async function expectMinutes(page: Page, treasurer: string) {
   await expect(page.getByText(/^Reunión del /)).toBeVisible();
   await expect(page.getByRole('region', { name: 'Presentes' })).toContainText(treasurer);
 
-  const funds = page.getByRole('region', { name: 'Totales por fondo' });
-  await expect(funds.getByRole('listitem').filter({ hasText: 'Ofrendas' })).toContainText('$300.000');
-  const accounts = page.getByRole('region', { name: 'Totales por cuenta' });
-  await expect(accounts.getByRole('listitem').filter({ hasText: 'Efectivo' })).toContainText('$300.000');
+  // On top, the summary of the fortnight as the sheet of the meeting.
+  const summary = page.getByRole('region', { name: 'Resumen de la quincena' });
+  for (const [term, amount] of [
+    ['Diezmos', '$0'],
+    ['Ofrendas', '$300.000'],
+    ['Total quincena', '$300.000'],
+    ['Saldo anterior', '$0'],
+    ['Total', '$300.000'],
+    ['Repartido', '$0'],
+    ['Queda', '$300.000'],
+  ]) {
+    await expect(summary.getByRole('term').filter({ hasText: new RegExp(`^${term}$`) }).locator('xpath=following-sibling::dd[1]')).toHaveText(amount);
+  }
+
+  // The entries by blocks, each with its subtotal; an empty block is not there.
+  const offerings = page.getByRole('region', { name: 'Ofrendas', exact: true });
+  await expect(offerings.getByTestId('block-head')).toContainText('2 ofrendas');
+  await expect(offerings.getByTestId('block-head')).toContainText('$300.000');
+  await expect(offerings.getByRole('listitem').filter({ hasText: 'Ofrenda olvidada' })).toContainText('Fecha anterior');
+  await expect(offerings.getByRole('listitem').filter({ hasText: 'Ofrenda del culto' })).not.toContainText('Fecha anterior');
+  await expect(page.getByRole('region', { name: 'Diezmos', exact: true })).toHaveCount(0);
+  await expect(page.getByRole('region', { name: 'Reparto' })).toHaveCount(0);
+  // The totals by fund and the section of the tithe of tithes are gone.
+  await expect(page.getByRole('region', { name: 'Totales por fondo' })).toHaveCount(0);
+  await expect(page.getByRole('region', { name: 'Diezmo de diezmos' })).toHaveCount(0);
 
   const money = page.getByRole('region', { name: 'Plata real y diferencias' });
   await expect(money).toContainText('Falta $20.000');
   await expect(money).toContainText('Falta un recibo del aseo');
-  await expect(page.getByRole('region', { name: 'Diezmo de diezmos' })).toContainText('$0');
-
-  const movements = page.getByRole('region', { name: 'Movimientos' });
-  await expect(movements.getByRole('listitem').filter({ hasText: 'Ofrenda olvidada' })).toContainText('Fecha anterior');
-  await expect(movements.getByRole('listitem').filter({ hasText: 'Ofrenda del culto' })).not.toContainText('Fecha anterior');
   await expectNoSidewaysScroll(page);
 }
 

@@ -18,7 +18,7 @@ import {
   type Reconciliation,
 } from '@/domain/reconciliation';
 import { fortnightSummary, type FortnightSummary } from '@/domain/fortnight-summary';
-import { isLateEntry, minutesTotals, type MinutesTotals } from '@/domain/minutes';
+import { isLateEntry, minutesSheet, minutesTotals, type MinutesRow, type MinutesSheet, type MinutesTotals } from '@/domain/minutes';
 import { openingBalanceSheet, planOpenOpening, type OpeningSheet } from '@/domain/opening-balance';
 import {
   planTitheAdjustment,
@@ -217,7 +217,18 @@ export function getReconciliations(db: Db, userId: string, now: Date = new Date(
   });
 }
 
+/** A line of the minutes: the row of the book with what the blocks read. */
+export type MinutesLine = LedgerRow &
+  MinutesRow & {
+    /** Dated in a fortnight before (story 56). */
+    earlier: boolean;
+    /** On a reversal: the reconciliation that took the entry it undoes. */
+    reverses: Pick<Reconciliation, 'fortnight' | 'opening'> | null;
+  };
+
 export type Minutes = ClosedReconciliation & {
+  /** Read as the sheet of the meeting: the summary of the fortnight and the entries by blocks (spec 175). */
+  sheet: MinutesSheet<MinutesLine>;
   totals: MinutesTotals;
   /** The counted cash and its difference; null when it was not noted (spec 128, story 7). */
   countedCash: CountedCash | null;
@@ -247,6 +258,7 @@ export function getMinutes(db: Db, userId: string, reconciliationId: string): Pr
     return {
       ...summary,
       countedCash: row.countedCash ? countedCashCheck(funds, taken, row.id, toCents(row.countedCash), accounts) : null,
+      sheet: minutesSheet<MinutesLine>(funds, accounts, [], []),
       totals: minutesTotals(funds, taken, entriesAtClosing(entries, closedRows, row.id), accounts),
       tithe: { ...takenTithes(funds, taken), transferred: summary.titheTransfer },
       movements: book.rows.map((line) => ({ ...line, earlier: isLateEntry(line, summary.fortnight) })),

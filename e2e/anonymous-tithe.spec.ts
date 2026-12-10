@@ -84,7 +84,7 @@ test('sobre anónimo: counted from the keyboard, given its member and named in t
   await expect(entryLine(page, 'Diezmo anónimo').filter({ hasText: 'Nequi del tesorero' })).toContainText('$20.000');
   await bothThemes(page, shot, 'libro', true);
 
-  // The 10 % counts them, and the minutes call them by their name.
+  // The 10 % counts them, and the minutes list them last in the block of tithes.
   await goTo(page, 'Conciliar');
   const open = page.getByRole('region', { name: /conciliación abierta/i });
   await expect(open.getByRole('region', { name: 'Diezmo de diezmos' })).toContainText('$10.000');
@@ -92,7 +92,10 @@ test('sobre anónimo: counted from the keyboard, given its member and named in t
   await open.getByRole('button', { name: 'Cerrar conciliación' }).click();
   await page.getByRole('alertdialog', { name: 'Cerrar conciliación' }).getByRole('button', { name: 'Cerrar', exact: true }).click();
   await page.getByRole('region', { name: 'Conciliaciones cerradas' }).getByRole('link', { name: /Ver acta/ }).click();
-  await expect(page.getByRole('main').getByText('Diezmo anónimo', { exact: true })).toHaveCount(2);
-  await expect(page.getByRole('main').getByText('Diezmo · Marta Inventada')).toBeVisible();
+  // In the block of tithes, by member, and the anonymous ones last.
+  const tithesBlock = page.getByRole('region', { name: 'Diezmos', exact: true });
+  await expect(tithesBlock.getByText('Anónimo', { exact: true })).toHaveCount(2);
+  await expect(tithesBlock.getByRole('listitem').filter({ hasText: 'Marta Inventada' })).toContainText('$30.000');
+  await expect(tithesBlock.getByRole('listitem').last()).toContainText('Anónimo');
   await bothThemes(page, shot, 'acta', true);
 });

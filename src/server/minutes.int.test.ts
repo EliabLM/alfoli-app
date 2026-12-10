@@ -12,9 +12,13 @@ import {
   getReconciliations,
   listAuditLog,
   listFunds,
+  listMinistries,
   noteRealMoney,
   openReconciliation,
+  recordAccountTransfer,
+  recordExpense,
   recordIncome,
+  reverseEntry,
 } from './treasury';
 
 const db = createDb(process.env.DATABASE_URL_APP!);
@@ -125,6 +129,111 @@ describe('getMinutes', () => {
     expect(await getMinutes(db, a.treasurerId, open)).toBeNull();
     expect(await getMinutes(db, a.treasurerId, randomUUID())).toBeNull();
     expect(await getMinutes(db, a.treasurerId, 'no-es-un-id')).toBeNull();
+  });
+});
+
+describe('the minutes by blocks, with the summary of the fortnight on top (spec #175, ticket #176)', () => {
+  const kinds = (sheet: { blocks: { kind: string }[] }) => sheet.blocks.map((block) => block.kind);
+
+  it('reads the second meeting as its sheet: the first one is its previous balance', async () => {
+    const minutes = (await getMinutes(db, a.pastorId, second))!;
+    const { summary, blocks } = minutes.sheet;
+
+    expect(summary).toEqual({
+      tithes: 20_000_000n,
+      offerings: 3_000_000n,
+      fortnight: 23_000_000n,
+      previous: 10_000_000n,
+      total: 33_000_000n,
+      distributed: 1_500_000n,
+      left: 31_500_000n,
+    });
+    expect(blocks.map((block) => [block.kind, block.subtotal, block.rows.map((row) => row.concept)])).toEqual([
+      ['TITHES', 20_000_000n, ['Diezmo']],
+      ['OFFERINGS', 3_000_000n, ['Ofrenda que se había olvidado']],
+      ['DISTRIBUTION', 1_500_000n, ['Traslado al Diezmo de diezmos']],
+    ]);
+    expect(blocks[0].rows[0]).toMatchObject({ memberName: 'Familia Inventada', accountName: 'Nequi del tesorero' });
+    expect(blocks[0].byAccount).toEqual([{ accountId: a.nequiId, name: 'Nequi del tesorero', amount: 20_000_000n }]);
+    // The mark of an earlier date stays on its row.
+    expect(blocks[1].rows[0].earlier).toBe(true);
+    // The same figures as before: the tithes of the 10 % and the income of the totals.
+    expect(summary.tithes).toBe(minutes.tithe.tithes);
+    expect(summary.fortnight).toBe(minutes.totals.total.income);
+  });
+
+  it('gives each entry of a meeting with a distribution its block, and the figures of the totals do not change', async () => {
+    const ministryId = (await listMinistries(db, a.treasurerId))[0].id;
+    const tithes = await fund(a, 'TITHES');
+    const offerings = await fund(a, 'OFFERINGS');
+    const zea = await createMember(db, a.treasurerId, { name: 'Zea Inventada', type: 'FAMILY' });
+    const alvarez = await createMember(db, a.treasurerId, { name: 'Álvarez Inventado', type: 'FAMILY' });
+    const tithe = (memberId: string, amount: string, accountId: string) =>
+      recordIncome(db, a.treasurerId, { date: '2026-12-12', concept: '', amount, fundId: tithes, accountId, memberId });
+    await tithe(zea.id, '60.000', a.nequiId);
+    await recordIncome(db, a.treasurerId, { date: '2026-12-12', concept: '', amount: '50.000', fundId: tithes, accountId: a.cashId, anonymous: true });
+    await tithe(alvarez.id, '40.000', a.cashId);
+    await recordExpense(db, a.treasurerId, {
+      date: '2026-12-13',
+      concept: 'Compra de bombillos',
+      amount: '20.000',
+      fundId: offerings,
+      accountId: a.cashId,
+      memberId: '',
+      ministryId,
+      lineItemId: '',
+      relatedParty: false,
+    });
+    await recordAccountTransfer(db, a.treasurerId, {
+      date: '2026-12-14',
+      concept: 'Consignación del efectivo',
+      amount: '10.000',
+      fundId: offerings,
+      fromAccountId: a.cashId,
+      toAccountId: a.nequiId,
+    });
+    const [firstOffering] = (await getMinutes(db, a.treasurerId, first))!.movements;
+    await reverseEntry(db, a.treasurerId, firstOffering.id, { reason: 'Se registró dos veces' }, new Date('2026-12-15T15:00:00Z'));
+    const third = await meeting(a, '2026-12-20T20:00:00Z');
+    await close(a, third);
+
+    const minutes = (await getMinutes(db, a.treasurerId, third))!;
+    const { summary, blocks } = minutes.sheet;
+
+    expect(summary).toEqual({
+      tithes: 15_000_000n,
+      offerings: -10_000_000n,
+      fortnight: 5_000_000n,
+      // What the second meeting left.
+      previous: 31_500_000n,
+      total: 36_500_000n,
+      distributed: 1_500_000n,
+      left: 35_000_000n,
+    });
+    expect(kinds(minutes.sheet)).toEqual(['TITHES', 'DISTRIBUTION', 'OTHER_EXPENSES', 'TRANSFERS', 'REVERSALS']);
+    const [titheBlock, , expenses, transfers, reversals] = blocks;
+    expect(titheBlock.rows.map((row) => (row.anonymous ? 'Anónimo' : row.memberName))).toEqual([
+      'Álvarez Inventado',
+      'Zea Inventada',
+      'Anónimo',
+    ]);
+    expect(titheBlock.byAccount.map((line) => [line.name, line.amount])).toEqual([
+      ['Efectivo', 9_000_000n],
+      ['Nequi del tesorero', 6_000_000n],
+    ]);
+    expect(expenses).toMatchObject({ subtotal: -2_000_000n, rows: [{ concept: 'Compra de bombillos', ministryName: expect.any(String) }] });
+    expect(transfers).toMatchObject({ subtotal: 1_000_000n, rows: [{ accountName: 'Efectivo', transfer: { toAccountName: 'Nequi del tesorero' } }] });
+    // The reversal says which meeting took what it undoes.
+    expect(reversals).toMatchObject({
+      subtotal: -10_000_000n,
+      rows: [{ reversal: { reason: 'Se registró dos veces' }, reverses: { fortnight: '2026-11-15', opening: false } }],
+    });
+
+    // Every entry it took, once; and they add up what the totals by fund did.
+    const rows = blocks.flatMap((block) => block.rows);
+    expect(rows).toHaveLength(minutes.entryCount);
+    expect(rows.reduce((sum, row) => sum + row.net, 0n)).toBe(minutes.totals.total.income - minutes.totals.total.expense);
+    expect(summary.tithes).toBe(minutes.tithe.tithes);
   });
 });
 
