@@ -130,3 +130,25 @@
     font-size: 16px;
   }
 }
+
+/*
+ * Printing: a letter sheet in black on white, whatever the theme of the device.
+ * `html.dark` wins over the tokens of the dark theme.
+ */
+@page {
+  size: letter;
+  margin: 15mm 17mm 13mm;
+}
+
+@media print {
+  :root,
+  html.dark {
+    color-scheme: light;
+    --background: #ffffff;
+    --foreground: #000000;
+    --border: #bbbbbb;
+  }
+  body {
+    min-height: 0;
+  }
+}

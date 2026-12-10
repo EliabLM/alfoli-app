@@ -10,8 +10,8 @@ import {
   openReconciliation,
   reverseEntry,
 } from '../src/server/treasury';
-import { showPart } from './count-page';
-import { expectNoSidewaysScroll } from './layout';
+import { addMember, countEnvelope, countOffering, showPart } from './count-page';
+import { expectContentToFit, expectNoSidewaysScroll } from './layout';
 import { entryLine, openRecord, pickFund, save } from './ledger-page';
 import { goTo, signOut } from './navigation';
 import { registerChurch, signInAndAccept } from './own-church';
@@ -40,10 +40,20 @@ async function recordOffering(page: Page, concept: string, amount: string, date?
   await expect(entryLine(page, concept)).toBeVisible();
 }
 
+async function recordExpense(page: Page, concept: string, amount: string) {
+  const form = await openRecord(page, 'Gasto');
+  await form.getByLabel('Monto').pressSequentially(amount);
+  await pickFund(form, 'Ofrendas');
+  await form.getByLabel('Ministerio').selectOption({ label: 'Administración' });
+  await form.getByLabel('Concepto').fill(concept);
+  await save(form, 'Gasto');
+  await expect(entryLine(page, concept)).toBeVisible();
+}
+
 async function expectMinutes(page: Page, treasurer: string) {
   const fortnight = fortnightName(fortnightOf(localDate(new Date())));
   await expect(page.getByRole('heading', { level: 1, name: new RegExp(`Acta · ${fortnight}`, 'i') })).toBeVisible();
-  await expect(page.getByText(/^Reunión del /)).toBeVisible();
+  await expect(page.getByRole('main').getByText(/^Reunión del /)).toBeVisible();
   await expect(page.getByRole('region', { name: 'Presentes' })).toContainText(treasurer);
 
   // On top, the summary of the fortnight as the sheet of the meeting.
@@ -130,7 +140,8 @@ test('acta: the treasurer and the pastor read the minutes of a closed reconcilia
   await goTo(page, 'Actas');
   await page.getByRole('link', { name: /Ver acta/ }).click();
   await expectMinutes(page, church.treasurer);
-  await expect(page.getByRole('main').getByRole('button')).toHaveCount(0);
+  // Nothing to change: the only button prints.
+  await expect(page.getByRole('main').getByRole('button')).toHaveText(['Imprimir / guardar PDF']);
   await expect(page.getByRole('main').getByRole('textbox')).toHaveCount(0);
   await page.screenshot({ path: testInfo.outputPath('acta-pastor.png'), fullPage: true });
 });
@@ -212,6 +223,145 @@ test('anulado después: the minutes keep the entry, say it was reversed and lead
   await link.click();
   await expect(page).toHaveURL(new RegExp(`/conciliacion/${second}$`));
   await expect(page.getByRole('region', { name: 'Anulaciones' })).toContainText('Se registró dos veces');
+});
+
+/** The amount of a line of the summary of the fortnight on screen. */
+async function expectSummary(page: Page, lines: [string, string][]) {
+  const summary = page.getByRole('region', { name: 'Resumen de la quincena' });
+  for (const [term, amount] of lines) {
+    await expect(summary.getByRole('term').filter({ hasText: new RegExp(`^${term}$`) }).locator('xpath=following-sibling::dd[1]')).toHaveText(amount);
+  }
+}
+
+/** Every colour on the sheet is a gray: it prints in black and white. */
+async function expectBlackAndWhite(page: Page) {
+  const coloured = await page.evaluate(() =>
+    [...document.querySelectorAll('html, body, article, article *')].flatMap((element) => {
+      const style = getComputedStyle(element);
+      const painted = [style.color, style.backgroundColor];
+      if (parseFloat(style.borderTopWidth)) painted.push(style.borderTopColor);
+      if (parseFloat(style.borderBottomWidth)) painted.push(style.borderBottomColor);
+      return painted.filter((colour) => {
+        const [red, green, blue, alpha] = colour.match(/[\d.]+/g)!.map(Number);
+        return alpha !== 0 && !(colour.startsWith('rgb') && red === green && green === blue);
+      });
+    }),
+  );
+  expect(coloured).toEqual([]);
+}
+
+// The whole spec 175 from end to end.
+test('acta completa: close with a distribution, read the minutes, print them and go to the one before', async ({ page }, testInfo) => {
+  const church = registerChurch('Acta completa', 'Rosa Completa', `${testInfo.project.name} ${testInfo.retry} ${Date.now()}`);
+  await signInAndAccept(page, church);
+  await addMember(page, 'Familia Ríos Prueba');
+
+  // The meeting before took an offering and an expense of the same amount, so it left nothing.
+  await page.goto('/libro');
+  await recordOffering(page, 'Ofrenda anterior', '10000');
+  await recordExpense(page, 'Recibo repetido', '10000');
+  const before = daysAgo(20);
+  await withService(church.email, async (db, userId) => {
+    const { id } = await openReconciliation(db, userId, before);
+    await closeReconciliation(db, userId, { reconciliationId: id, attendeeIds: [userId] });
+    // The expense is reversed afterwards: this fortnight takes the reversal.
+    const receipt = (await getMinutes(db, userId, id))!.movements.find((row) => row.concept === 'Recibo repetido')!;
+    await reverseEntry(db, userId, receipt.id, { reason: 'Se registró dos veces' });
+  });
+  await page.reload();
+  await recordExpense(page, 'Compra de bombillos', '30000');
+
+  await goTo(page, 'Conciliar');
+  await page.getByRole('button', { name: 'Abrir conciliación' }).click();
+  await countEnvelope(page.getByRole('region', { name: 'Sobres' }), 'Familia Ríos Prueba', '200000');
+  await countOffering(page.getByRole('region', { name: 'Ofrendas en efectivo' }), '50000');
+  // The distribution of the meeting: the 10 % of the tithes goes to the Diezmo de diezmos.
+  await expect(page.getByRole('region', { name: 'Diezmo de diezmos' }).getByLabel('Monto a trasladar')).toHaveValue('20.000');
+  await showPart(page, 'Plata real');
+  const cash = page.getByRole('region', { name: 'Plata real' }).getByRole('group', { name: 'Efectivo' });
+  await cash.getByLabel('Efectivo que tienen los pastores').pressSequentially('230000');
+  await cash.getByRole('button', { name: 'Guardar' }).click();
+  await expect(cash.getByTestId('difference')).toHaveText('Cuadra');
+  const open = page.getByRole('region', { name: /conciliación abierta/i });
+  await open.getByRole('checkbox', { name: church.treasurer }).check();
+  await open.getByRole('button', { name: 'Cerrar conciliación' }).click();
+  await page.getByRole('alertdialog', { name: 'Cerrar conciliación' }).getByRole('button', { name: 'Cerrar', exact: true }).click();
+  await expect(open).toHaveCount(0);
+  await page.getByRole('region', { name: 'Conciliaciones cerradas' }).getByRole('link', { name: /Ver acta/ }).first().click();
+
+  const [older, newer] = [before, new Date()].map((instant) => fortnightName(fortnightOf(localDate(instant))));
+  const title = (fortnight: string) => page.getByRole('heading', { level: 1, name: new RegExp(`Acta · ${fortnight}`, 'i') });
+  await expect(title(newer)).toBeVisible();
+  await expectSummary(page, [
+    ['Diezmos', '$200.000'],
+    ['Ofrendas', '$50.000'],
+    ['Total quincena', '$250.000'],
+    ['Saldo anterior', '$0'],
+    ['Total', '$250.000'],
+    ['Repartido', '−$20.000'],
+    ['Queda', '$230.000'],
+  ]);
+  const block = (name: string) => page.getByRole('region', { name, exact: true });
+  await expect(block('Diezmos').getByRole('listitem')).toContainText(['Familia Ríos Prueba']);
+  await expect(block('Diezmos').getByTestId('block-head')).toContainText('$200.000');
+  await expect(block('Ofrendas').getByTestId('block-head')).toContainText('$50.000');
+  await expect(block('Reparto')).toContainText('Total repartido $20.000 · Queda $230.000');
+  await expect(block('Otros gastos').getByRole('listitem')).toContainText(['Compra de bombillos']);
+  await expect(block('Anulaciones')).toContainText(/Recibo repetido.*Se registró dos veces/);
+  await expect(block('Control').getByRole('group', { name: 'Efectivo', exact: true })).toContainText('Cuadra');
+
+  // The button opens the printing of the browser.
+  const print = page.getByRole('button', { name: 'Imprimir / guardar PDF' });
+  await expect(print).toBeVisible();
+  await expectContentToFit(print);
+  await expectNoSidewaysScroll(page);
+  await page.screenshot({ path: testInfo.outputPath('acta-completa.png'), fullPage: true });
+  await page.evaluate(() => {
+    window.print = () => {
+      document.body.dataset.printed = 'yes';
+    };
+  });
+  await print.click();
+  await expect(page.locator('body')).toHaveAttribute('data-printed', 'yes');
+
+  // The sheet is only on paper: no menu, no buttons and in black and white, whatever the theme.
+  const sheet = page.getByRole('article', { name: 'Hoja de impresión' });
+  await expect(sheet).toBeHidden();
+  await page.emulateMedia({ media: 'print', colorScheme: 'dark' });
+  await expect(sheet).toBeVisible();
+  await expect(page.getByRole('navigation')).toHaveCount(0);
+  await expect(page.getByRole('button')).toHaveCount(0);
+  await expect(page.getByRole('link')).toHaveCount(0);
+  await expect(page.getByRole('main')).toHaveCount(0);
+  await expect(sheet.locator('header')).toContainText(church.name);
+  for (const name of ['Resumen de la quincena', 'Presentes', 'Diezmos', 'Ofrendas', 'Reparto', 'Otros gastos', 'Anulaciones', 'Control']) {
+    await expect(sheet.getByRole('region', { name, exact: true })).toBeVisible();
+  }
+  await expect(sheet.getByRole('region', { name: 'Diezmos', exact: true })).toContainText('Familia Ríos Prueba');
+  await expect(sheet.getByRole('region', { name: 'Firmas' }).getByRole('listitem')).toHaveCount(3);
+  await expect(sheet.locator('footer')).toContainText('Documento interno de la iglesia: contiene datos personales.');
+  await expectBlackAndWhite(page);
+  await page.screenshot({ path: testInfo.outputPath('acta-impresa.png'), fullPage: true });
+  await page.pdf({ path: testInfo.outputPath('acta-impresa.pdf'), preferCSSPageSize: true });
+  await page.emulateMedia({ media: null, colorScheme: null });
+
+  // And from there to the minutes before.
+  await page.getByRole('navigation', { name: 'Otras actas' }).getByRole('link', { name: `Acta anterior: ${older}` }).click();
+  await expect(title(older)).toBeVisible();
+  await expect(print).toBeVisible();
+  // It keeps the expense that was reversed later, says where and leads there; on paper, without the link.
+  const reversed = `Anulado en la ${newer}`;
+  const link = block('Otros gastos').getByRole('listitem').filter({ hasText: 'Recibo repetido' }).getByRole('link', { name: `${reversed} · Ver acta` });
+  await expect(link).toBeVisible();
+  await page.emulateMedia({ media: 'print' });
+  await expect(sheet.getByRole('region', { name: 'Otros gastos', exact: true }).getByRole('row').filter({ hasText: 'Recibo repetido' })).toContainText(
+    `(${reversed})`,
+  );
+  await expect(page.getByRole('link')).toHaveCount(0);
+  await page.emulateMedia({ media: null });
+
+  await link.click();
+  await expect(title(newer)).toBeVisible();
 });
 
 test('quincena saltada: the treasurer is told which fortnight was left without a reconciliation', async ({ page }, testInfo) => {
