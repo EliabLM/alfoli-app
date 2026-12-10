@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { Fund } from './funds';
 import { home, type HomeInput } from './home';
 import type { Entry } from './ledger';
-import type { Reconciliation } from './reconciliation';
+import { fortnightName, planOpen, type Reconciliation } from './reconciliation';
 
 const fund = (id: string, name: string, kind: Fund['kind']): Fund => ({ id, name, kind, active: true, restricted: false });
 const tithes = fund('f-ti', 'Diezmos', 'TITHES');
@@ -82,10 +82,25 @@ describe('home: Para la próxima reunión (issue 182)', () => {
     });
   });
 
-  it('is named after the fortnight a meeting held today would close: the next one, when that one is already closed', () => {
-    expect(home(input()).nextMeeting).toMatchObject({ fortnight: 'Quincena del 31 de diciembre', skippedWarning: null });
-    expect(home(input({ today: '2027-01-04' })).nextMeeting.fortnight).toBe('Quincena del 31 de diciembre');
-    expect(home(input({ today: '2027-01-17' })).nextMeeting.fortnight).toBe('Quincena del 15 de enero');
+  it('is named after the fortnight a meeting held today would close, even when that one is already closed', () => {
+    const named = (today: string) => home(input({ today })).nextMeeting.fortnight;
+
+    expect(named('2026-12-22')).toBe('Quincena del 15 de diciembre');
+    expect(named('2027-01-04')).toBe('Quincena del 31 de diciembre');
+    expect(named('2027-01-17')).toBe('Quincena del 15 de enero');
+  });
+
+  it('is the same fortnight as the reconciliation opened that day (issue 194)', () => {
+    // 10-dic, with the quincena del 30-nov already closed at the meeting of 6-dic.
+    const reconciliations = [openingOne, reconciliation('r-1', '2026-11-30', '2026-12-06')];
+    const opened = planOpen(reconciliations, new Date('2026-12-10T15:00:00Z'));
+    if (!opened.ok) throw new Error(opened.errors.join(' '));
+
+    const { fortnight, skippedWarning } = home(input({ today: '2026-12-10', reconciliations })).nextMeeting;
+
+    expect(fortnight).toBe('Quincena del 30 de noviembre');
+    expect(fortnight.toLowerCase()).toBe(fortnightName(opened.reconciliation.fortnight));
+    expect(skippedWarning).toBeNull();
   });
 
   it('warns of the fortnights left without a reconciliation', () => {
