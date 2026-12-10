@@ -13,22 +13,29 @@ export function isPhone(page: Page): boolean {
 /**
  * Opens "Registrar movimiento" for an income or an expense: on a laptop with
  * its own button, on a phone with the Registrar button and the kind's tab.
+ * Returns once the panel shows the form of that kind.
  */
 export async function openRecord(page: Page, kind: 'Ingreso' | 'Gasto'): Promise<Locator> {
   await expect(page.getByRole('heading', { name: 'Libro', exact: true })).toBeVisible();
   if (isPhone(page)) {
     // The empty book has no Registrar button: its card offers "Registrar un movimiento".
+    // One locator for both, so the click finds whichever is there when it happens:
+    // after the first save the card stays until the book loads again (issue 195).
     const button = page.getByRole('button', { name: 'Registrar', exact: true });
     const first = page.getByRole('button', { name: 'Registrar un movimiento' });
-    await expect(button.or(first)).toBeVisible();
-    if (await button.isVisible()) await button.click();
-    else await first.click();
+    await button.or(first).click();
     const dialog = page.getByRole('dialog', { name: 'Registrar movimiento' });
     await dialog.getByRole('tab', { name: kind }).click();
-    return dialog;
+    return ready(dialog, kind);
   }
   await page.getByRole('button', { name: `Registrar ${kind.toLowerCase()}` }).click();
-  return page.getByRole('dialog', { name: `Registrar ${kind.toLowerCase()}` });
+  return ready(page.getByRole('dialog', { name: `Registrar ${kind.toLowerCase()}` }), kind);
+}
+
+/** Waits for the save button of the kind: the panel is open on its form. */
+async function ready(dialog: Locator, kind: 'Ingreso' | 'Gasto'): Promise<Locator> {
+  await expect(dialog.getByRole('button', { name: `Guardar ${kind.toLowerCase()}` })).toBeVisible();
+  return dialog;
 }
 
 /** Picks a fund chip: the label of a visually hidden radio. */

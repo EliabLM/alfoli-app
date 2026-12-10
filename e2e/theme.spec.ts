@@ -1,6 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
 import { TEST_CHURCH } from './fixtures';
 import { signOut } from './navigation';
+import { isPhone } from './ledger-page';
 
 /**
  * Tema oscuro (ALF-33, spec #78): Sistema by default, the choice is kept on
@@ -48,7 +49,8 @@ async function signIn(page: Page) {
 /** The selector is in the side menu on a laptop and in Más on a phone. */
 async function themeSelector(page: Page) {
   const selector = page.getByRole('radiogroup', { name: 'Tema' });
-  if (!(await selector.isVisible())) {
+  // Only a phone has to go to Más; `isVisible` does not wait, so a laptop never asks it.
+  if (isPhone(page) && !(await selector.isVisible())) {
     await page.getByRole('link', { name: 'Más', exact: true }).click();
     await expect(page.getByRole('heading', { name: 'Más' })).toBeVisible();
   }

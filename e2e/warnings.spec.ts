@@ -110,6 +110,8 @@ test('avisos: the ministry of an expense gives none, whatever fund pays it', asy
   await signIn(page);
   await goTo(page, 'Ministerios');
   // The ministry is shared by both projects: only the first one creates it.
+  // `count` does not wait: the list is there once the form to add one is.
+  await expect(page.getByLabel('Nombre del ministerio nuevo')).toBeVisible();
   if ((await page.getByRole('listitem').filter({ hasText: 'Alabanzas' }).count()) === 0) {
     await page.getByLabel('Nombre del ministerio nuevo').fill('Alabanzas');
     await page.getByRole('button', { name: 'Crear ministerio' }).click();
