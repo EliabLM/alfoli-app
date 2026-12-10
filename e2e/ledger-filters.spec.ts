@@ -37,7 +37,8 @@ async function seed(email: string, pastorEmail: string) {
       date: '2026-12-04',
       concept: 'Diezmo de prueba',
       amount: '100.000',
-      fundId: fund('TITHES'),
+      fundId: fund('GENERAL'),
+      incomeClass: 'TITHE',
       accountId: account('Nequi del tesorero'),
       memberId: member.id,
     });
@@ -48,14 +49,15 @@ async function seed(email: string, pastorEmail: string) {
       date: '2026-12-05',
       concept: 'Ofrenda de prueba',
       amount: '50.000',
-      fundId: fund('OFFERINGS'),
+      fundId: fund('GENERAL'),
+      incomeClass: 'OFFERING',
       accountId: account('Efectivo'),
     });
     await recordExpense(db, userId, {
       date: '2026-12-06',
       concept: 'Escobas de prueba',
       amount: '20.000',
-      fundId: fund('OFFERINGS'),
+      fundId: fund('GENERAL'),
       accountId: account('Efectivo'),
       ministryId: ministry.id,
       lineItemId: lineItem.id,
@@ -158,8 +160,9 @@ test('filtros del libro: the treasurer and the pastor combine them, and the addr
   await expect(page.getByText('Ningún movimiento coincide con los filtros.').filter({ visible: true })).toBeVisible();
   await clear(page);
 
-  // Recording while filtered loads the book again and keeps the filter.
-  await filterBy(page, { Fondo: 'General' });
+  // Recording while filtered loads the book again and keeps the filter. Everything is in the fund
+  // General now (issue 162), so the pending ones are what narrows the book.
+  await filterBy(page, { Estado: 'Pendientes' });
   const form = await openRecord(page, 'Ingreso');
   await form.getByLabel('Monto').pressSequentially('10000');
   await pickFund(form, 'Ofrenda');
@@ -167,7 +170,7 @@ test('filtros del libro: the treasurer and the pastor combine them, and the addr
   await save(form, 'Ingreso');
   await expect(entryLine(page, 'Ofrenda nueva')).toBeVisible();
   await expect(page.getByText('3 de 5 movimientos')).toBeVisible();
-  await expect(page).toHaveURL(/\?fondo=/);
+  await expect(page).toHaveURL(/\?estado=pendiente/);
 
   // The pastor opens the link the treasurer shared, and filters too.
   await signOut(page);
