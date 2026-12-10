@@ -221,7 +221,7 @@ export function getReconciliations(db: Db, userId: string, now: Date = new Date(
     const today = localDate(now);
     const skipped = skippedFortnights(rows.map(toReconciliation), open?.meetingDate ?? today);
     const incomeDate = proposedIncomeDate(today, open?.fortnight ?? null, closed[0]?.fortnight ?? null);
-    const totals = titheTotals(await loadFunds(tx), entries, closed[0] ?? null);
+    const totals = titheTotals(await loadFunds(tx), entries, closed[0] ?? null, accounts);
     return { open, closed, people, skipped, canLoadOpening: rows.length === 0, incomeDate, titheTotals: totals };
   });
 }

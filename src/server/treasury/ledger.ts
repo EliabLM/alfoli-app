@@ -221,6 +221,7 @@ export function getLedger(
         entries,
         // A DATE column comes back as midnight UTC of that day.
         lastClosed && { fortnight: lastClosed.fortnight.toISOString().slice(0, 10), opening: lastClosed.opening },
+        accounts,
       ),
     };
   });
