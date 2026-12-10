@@ -5,7 +5,7 @@
  * Balances are always added up from the entries, never stored.
  */
 
-import { channelOf, type MoneyAccount } from './accounts';
+import { cashAccount, channelOf, type MoneyAccount } from './accounts';
 import type { CatalogItem } from './catalog';
 import type { Fund, Rejection } from './funds';
 import type { Member } from './members';
@@ -117,10 +117,14 @@ export function incomeKind(fund: Fund): IncomeKind {
   return 'OTHER';
 }
 
-/** A cash offering: an income without a member, in cash, of the fund of offerings. */
-export function isCashOffering(funds: readonly Fund[], entry: Pick<NewEntry, 'type' | 'channel' | 'fundId'>): boolean {
+/** A cash offering: an income without a member, in the account Efectivo, of the fund of offerings. */
+export function isCashOffering(
+  funds: readonly Fund[],
+  entry: Pick<Entry, 'type' | 'accountId' | 'fundId'>,
+  accounts: readonly MoneyAccount[],
+): boolean {
   const fund = funds.find((candidate) => candidate.id === entry.fundId);
-  return entry.type === 'INCOME' && entry.channel === 'CASH' && fund?.kind === 'OFFERINGS';
+  return entry.type === 'INCOME' && entry.accountId === cashAccount(accounts)?.id && fund?.kind === 'OFFERINGS';
 }
 
 const DEFAULT_CONCEPT: Record<IncomeKind, string> = { TITHE: 'Diezmo', OFFERING: 'Ofrenda', OTHER: '' };

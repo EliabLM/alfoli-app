@@ -35,7 +35,7 @@ import type { Rejection } from '@/domain/funds';
 import { localDate } from '@/domain/time';
 import type { Db } from '../db';
 import type { Tx } from '../tenancy';
-import { loadAccounts, loadChannelAccounts } from './accounts';
+import { loadAccounts, loadChannelAccounts, withBalances, type AccountWithBalance } from './accounts';
 import { asTreasurer, inChurchOf, orThrow, TreasuryError } from './context';
 import { loadEntryCatalogs } from './catalogs';
 import { loadFunds } from './funds';
@@ -142,7 +142,7 @@ export type Reconciliations = {
         pending: Entry[];
         count: CountSheet;
         /** The accounts with what the book says each holds, for the transfers of the count. */
-        accounts: (MoneyAccount & { balance: bigint })[];
+        accounts: AccountWithBalance[];
         differences: ChannelDifference[];
         /** The counted cash against what was recorded in cash (spec 128, stories 1 to 9). */
         countedCash: CountedCash;
@@ -199,15 +199,16 @@ export function getReconciliations(db: Db, userId: string, now: Date = new Date(
     const people = await loadPeople(tx);
     const rows = await loadSummaries(tx);
     const entries = await loadEntries(tx);
+    const accounts = await loadAccounts(tx);
     const openRow = rows.find((row) => row.status === 'OPEN');
     const closedRows = rows.filter((row) => row.status === 'CLOSED');
     const closed = closedRows.map((row) => toClosed(row, closedRows, entries));
     const open = openRow
       ? {
-          ...(await withCount(tx, toReconciliation(openRow), entries)),
-          accounts: [],
+          ...(await withCount(tx, toReconciliation(openRow), entries, accounts)),
+          accounts: withBalances(accounts, entries),
           differences: channelDifferences(entries, notedMoney(openRow)),
-          countedCash: countedCashCheck(await loadFunds(tx), pendingEntries(entries), openRow.id, toCents(openRow.countedCash)),
+          countedCash: countedCashCheck(await loadFunds(tx), pendingEntries(entries), openRow.id, toCents(openRow.countedCash), accounts),
           summary: fortnightSummary(await loadFunds(tx), entries, closed[0] ?? null),
           titheTransfer: titheTransferSummary(await loadFunds(tx), entries, toCents(openRow.titheTransfer)),
           openingSheet: openRow.opening ? openingBalanceSheet(await loadFunds(tx), entries) : null,
@@ -246,10 +247,11 @@ export function getMinutes(db: Db, userId: string, reconciliationId: string): Pr
     const summary = toClosed(row, closedRows, entries);
     const funds = (await loadFunds(tx)).sort((a, b) => a.name.localeCompare(b.name, 'es'));
     const taken = entries.filter((entry) => entry.reconciliationId === row.id);
-    const book = ledger(funds, taken, { ...(await loadEntryCatalogs(tx)), members: await loadMembers(tx), accounts: await loadAccounts(tx) });
+    const accounts = await loadAccounts(tx);
+    const book = ledger(funds, taken, { ...(await loadEntryCatalogs(tx)), members: await loadMembers(tx), accounts });
     return {
       ...summary,
-      countedCash: row.countedCash ? countedCashCheck(funds, taken, row.id, toCents(row.countedCash)) : null,
+      countedCash: row.countedCash ? countedCashCheck(funds, taken, row.id, toCents(row.countedCash), accounts) : null,
       totals: minutesTotals(funds, taken, entriesAtClosing(entries, closedRows, row.id)),
       tithe: { ...takenTithes(funds, taken), transferred: summary.titheTransfer },
       movements: book.rows.map((line) => ({ ...line, earlier: isLateEntry(line, summary.fortnight) })),
@@ -257,8 +259,8 @@ export function getMinutes(db: Db, userId: string, reconciliationId: string): Pr
   });
 }
 
-async function withCount(tx: Tx, reconciliation: Reconciliation, entries: Entry[]) {
-  const count = countSheet(await loadFunds(tx), await loadMembers(tx), entries, reconciliation.id);
+async function withCount(tx: Tx, reconciliation: Reconciliation, entries: Entry[], accounts: MoneyAccount[]) {
+  const count = countSheet(await loadFunds(tx), await loadMembers(tx), entries, reconciliation.id, accounts);
   return { ...reconciliation, pending: pendingEntries(entries), count };
 }
 

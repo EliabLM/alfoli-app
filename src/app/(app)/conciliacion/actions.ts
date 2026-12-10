@@ -70,6 +70,7 @@ export async function recordCountTransferAction(_state: FormState, form: FormDat
       anonymous: form.get('anonymous') === 'on',
       concept: text(form, 'concept'),
       amount: text(form, 'amount'),
+      accountId: text(form, 'accountId'),
     }),
   );
 }

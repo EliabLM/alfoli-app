@@ -1,7 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { titheTotals, type TitheTotals } from '@/domain/tithe-of-tithes';
 import {
-  accountBalances,
   isCashOffering,
   ledger,
   planAccountTransfer,
@@ -20,13 +19,13 @@ import {
   type NewEntry,
   type ReversibleType,
 } from '@/domain/ledger';
-import { centsFromDecimal, decimalFromCents, type Cents } from '@/domain/money';
+import { centsFromDecimal, decimalFromCents } from '@/domain/money';
 import { localDate } from '@/domain/time';
 import type { MoneyAccount } from '@/domain/accounts';
 import { accountWarnings, expenseWarnings, overdrawnAccounts, restrictedOverdrawn, type Warning } from '@/domain/warnings';
 import type { Db } from '../db';
 import type { Tx } from '../tenancy';
-import { loadAccounts, loadChannelAccounts } from './accounts';
+import { loadAccounts, loadChannelAccounts, withBalances, type AccountWithBalance } from './accounts';
 import { asTreasurer, inChurchOf, orTaken, orThrow, TreasuryError, type WriteContext } from './context';
 import { loadEntryCatalogs } from './catalogs';
 import { loadFunds } from './funds';
@@ -241,7 +240,7 @@ export function getEntry(db: Db, userId: string, entryId: string): Promise<Entry
   });
 }
 
-export type AccountWithBalance = MoneyAccount & { balance: Cents };
+export type { AccountWithBalance };
 
 /**
  * The accounts of the user's church with their balances, for the forms: the
@@ -252,8 +251,7 @@ export function listMoneyAccounts(db: Db, userId: string, options: { withoutEntr
   return inChurchOf(db, userId, async ({ tx }) => {
     const accounts = await loadAccounts(tx);
     const entries = (await loadEntries(tx)).filter((entry) => entry.id !== options.withoutEntryId);
-    const balances = accountBalances(entries);
-    return accounts.map((account) => ({ ...account, balance: balances.get(account.id) ?? 0n }));
+    return withBalances(accounts, entries);
   });
 }
 
@@ -352,7 +350,7 @@ export function editEntry(db: Db, userId: string, entryId: string, input: Expens
         lineItemId: entry.lineItemId,
         relatedParty: entry.relatedParty,
         // Moved to another fund or account, it is no longer loose cash of the meeting.
-        looseCashOfId: isCashOffering(funds, entry) ? current.looseCashOfId : null,
+        looseCashOfId: isCashOffering(funds, entry, accounts) ? current.looseCashOfId : null,
         // Likewise, only a transfer keeps saying that it was recorded in the count.
         countedTransferOfId: entry.channel === 'TRANSFER' ? current.countedTransferOfId : null,
       },

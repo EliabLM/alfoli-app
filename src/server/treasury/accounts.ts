@@ -1,5 +1,6 @@
 import type { MoneyAccount } from '@/domain/accounts';
-import type { Channel } from '@/domain/ledger';
+import type { Cents } from '@/domain/money';
+import { accountBalances, type Channel, type Entry } from '@/domain/ledger';
 import type { Tx } from '../tenancy';
 
 // ---------------------------------------------------------------------------
@@ -16,6 +17,15 @@ export async function loadAccounts(tx: Tx): Promise<MoneyAccount[]> {
     orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
   });
   return [...accounts.filter((account) => account.kind === 'CASH'), ...accounts.filter((account) => account.kind !== 'CASH')];
+}
+
+/** An account with what the book says it holds. */
+export type AccountWithBalance = MoneyAccount & { balance: Cents };
+
+/** Each account with what the book says it holds. */
+export function withBalances(accounts: readonly MoneyAccount[], entries: readonly Entry[]): AccountWithBalance[] {
+  const balances = accountBalances(entries);
+  return accounts.map((account) => ({ ...account, balance: balances.get(account.id) ?? 0n }));
 }
 
 /**

@@ -85,7 +85,7 @@ export function deleteLooseCash(db: Db, userId: string, input: { reconciliationI
   return asTreasurer(db, userId, async (context) => {
     const meeting = await lockReconciliation(context.tx, input.reconciliationId);
     const current = (await loadEntries(context.tx)).find((entry) => entry.id === input.entryId) ?? null;
-    const { entry } = orThrow(planLooseCashDeletion(await loadFunds(context.tx), meeting, current));
+    const { entry } = orThrow(planLooseCashDeletion(await loadFunds(context.tx), meeting, current, await loadAccounts(context.tx)));
     await removeEntry(context, entry);
   });
 }

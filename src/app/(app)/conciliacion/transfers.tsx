@@ -15,7 +15,7 @@ import { Segmented, segmentedItemClassName } from '@/components/ui/segmented';
 import { SavedToast } from '@/components/ui/toast';
 import { cn } from '@/lib/utils';
 import { INITIAL_FORM_STATE } from '../form-state';
-import type { AccountOption } from '../libro/account-picker';
+import { AccountPicker, proposedAccount, type AccountOption } from '../libro/account-picker';
 import { AmountField, MemberPicker } from '../libro/entry-form';
 import { NotLoaded } from '../load-state';
 import type { Reloading } from '../use-reloadable';
@@ -23,9 +23,10 @@ import { recordCountTransferAction } from './actions';
 import { orOffline } from './or-offline';
 import { TitheKeysHelp } from './tithe-keys-help';
 
-// The transfers of the count, as the Design (spec 128): one form for a tithe or
-// an offering, with the search and the keys of the envelopes, and the list of
-// those of the book and those of the count.
+// The transfers of the count, as the Design (specs 128 and 155): one form for a
+// tithe or an offering, with the search and the keys of the envelopes and the
+// digital account it arrived in; the list of those of the book and those of the
+// count, and what arrived in each account.
 
 type Kind = 'TITHE' | 'OFFERING';
 
@@ -39,12 +40,15 @@ const record = orOffline(recordCountTransferAction, 'No se guardó. Revise la co
 /** One transfer after another: saving leaves the form empty, on the same kind. */
 function TransferForm({
   reconciliationId,
+  accounts,
   members,
   onSaved,
 }: {
   reconciliationId: string;
+  /** The active digital accounts. */
+  accounts: AccountOption[];
   members: Member[];
-  onSaved: (savedId: string | undefined) => void;
+  onSaved: (savedId: string | undefined, accountName: string) => void;
 }) {
   const id = useId();
   const [state, action, pending] = useActionState(record, INITIAL_FORM_STATE);
@@ -53,12 +57,16 @@ function TransferForm({
   const [anonymous, setAnonymous] = useState(false);
   const [concept, setConcept] = useState('');
   const [amount, setAmount] = useState('');
+  // The first one is «Nequi del tesorero», which every transfer proposes.
+  const proposed = proposedAccount(accounts);
+  const [chosen, setChosen] = useState('');
+  const accountId = accounts.some((account) => account.id === chosen) ? chosen : proposed;
   // What is missing is marked only after Save, never before.
   const [tried, setTried] = useState(false);
   const amountInput = useRef<HTMLInputElement>(null);
   const conceptInput = useRef<HTMLInputElement>(null);
 
-  const values = { kind, memberId: member?.id ?? '', anonymous, concept, amount };
+  const values = { kind, memberId: member?.id ?? '', anonymous, concept, amount, accountId };
   const problems = tried ? countTransferProblems(values) : {};
 
   function pickKind(next: Kind) {
@@ -102,10 +110,11 @@ function TransferForm({
     setAnonymous(false);
     setConcept('');
     setAmount('');
+    setChosen('');
     setTried(false);
     // An offering has no search: the cursor goes back to its first field.
     conceptInput.current?.focus();
-    onSaved(state.savedId);
+    onSaved(state.savedId, accounts.find((account) => account.id === accountId)?.name ?? '');
     // `onSaved` is a fresh function each render; only a new `done` counts.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [state.done]);
@@ -157,6 +166,17 @@ function TransferForm({
         </div>
       )}
       <AmountField value={amount} onChange={setAmount} inputRef={amountInput} error={problems.amount} />
+      {/* Its radios are not controlled: a new one after each save goes back to the proposed account. */}
+      <AccountPicker
+        key={state.done}
+        accounts={accounts}
+        value={accountId}
+        onChange={setChosen}
+        name="accountId"
+        legend="Cuenta a la que llegó"
+        label="Cuenta a la que llegó"
+        error={problems.account}
+      />
       {kind === 'TITHE' && <TitheKeysHelp />}
       {state.error && (
         <Alert variant="destructive" role="alert">
@@ -183,7 +203,7 @@ function TransferList({ lines, canWrite, newId }: { lines: TransferLine[]; canWr
           <span className="min-w-0 flex-1">
             <span className={cn('block text-[15px] font-semibold break-words', line.anonymous && 'italic')}>{transferName(line)}</span>
             <span className="flex flex-wrap items-center gap-x-2 gap-y-1 text-[13px] text-muted-foreground">
-              {kindName(line)} · transferencia
+              {kindName(line)} · Llegó a {line.accountName}
               <Badge variant={line.fromCount ? 'reconciled' : 'restricted'}>{line.fromCount ? 'Desde el conteo' : 'Desde el libro'}</Badge>
             </span>
           </span>
@@ -213,9 +233,26 @@ function Subtotal({ label, amount, testId }: { label: string; amount: bigint; te
   );
 }
 
+/** What arrived in each digital account, and all of it (Design, spec 155). */
+function ByAccount({ transfers }: { transfers: CountSheet['transfers'] }) {
+  return (
+    <dl data-testid="transfers-by-account" className="grid grid-cols-[1fr_auto] gap-x-3 gap-y-1 border-t border-border pt-3 text-sm">
+      {transfers.byAccount.map((line) => (
+        <div key={line.accountId} className="contents">
+          <dt className="min-w-0 break-words text-muted-foreground">En {line.name}</dt>
+          <dd className="text-right font-semibold tabular-nums">{formatPesos(line.total)}</dd>
+        </div>
+      ))}
+      <dt className="font-semibold">Total transferencias</dt>
+      <dd className="text-right font-serif text-lg font-bold tabular-nums">{formatPesos(transfers.total)}</dd>
+    </dl>
+  );
+}
+
 export function Transfers({
   reconciliationId,
   transfers,
+  accounts,
   members,
   canWrite,
   reloading,
@@ -223,7 +260,8 @@ export function Transfers({
 }: {
   reconciliationId: string;
   transfers: CountSheet['transfers'];
-  accounts?: AccountOption[];
+  /** Every account of the church with its balance; the form offers the active digital ones. */
+  accounts: AccountOption[];
   members: Member[];
   canWrite: boolean;
   reloading: Reloading;
@@ -231,18 +269,30 @@ export function Transfers({
 }) {
   const [newId, setNewId] = useState<string>();
   const [saved, setSaved] = useState(0);
+  const [savedIn, setSavedIn] = useState('');
   const current = reloading.status === 'ready';
+  const digital = accounts.filter((account) => account.active && account.kind !== 'CASH');
 
   return (
     <>
-      {canWrite && (
+      {canWrite && digital.length === 0 && (
+        <Alert variant="warning" role="alert">
+          <p>No hay cuentas digitales activas, así que no se puede anotar una transferencia.</p>
+          <Link href="/cuentas" className="font-semibold underline">
+            Crear o reactivar una en Cuentas
+          </Link>
+        </Alert>
+      )}
+      {canWrite && digital.length > 0 && (
         // Without the list it is not offered: saving again would record it twice.
         <div hidden={!current}>
           <TransferForm
             reconciliationId={reconciliationId}
+            accounts={digital}
             members={members}
-            onSaved={(savedId) => {
+            onSaved={(savedId, accountName) => {
               setNewId(savedId);
+              setSavedIn(accountName);
               setSaved((count) => count + 1);
               onSaved();
             }}
@@ -263,11 +313,12 @@ export function Transfers({
             {/* The Design does not draw them: without this line, what went to another fund would be in no total. */}
             {transfers.others > 0n && <Subtotal label="Otros fondos" amount={transfers.others} testId="transfers-others" />}
           </div>
+          <ByAccount transfers={transfers} />
         </>
       )}
       {saved > 0 && (
         <SavedToast key={saved} onDone={() => setSaved(0)}>
-          Transferencia guardada.
+          {`Transferencia guardada en ${savedIn}.`}
         </SavedToast>
       )}
     </>

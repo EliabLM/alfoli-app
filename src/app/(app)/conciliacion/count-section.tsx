@@ -15,6 +15,7 @@ import { Button } from '@/components/ui/button';
 import { SavedToast } from '@/components/ui/toast';
 import { cn } from '@/lib/utils';
 import { INITIAL_FORM_STATE } from '../form-state';
+import type { AccountOption } from '../libro/account-picker';
 import { AmountField, MemberPicker } from '../libro/entry-form';
 import { RecordExpenseButton } from '../libro/record-entry';
 import { TitheTotalsCard } from '../libro/tithe-totals';
@@ -166,23 +167,22 @@ const TAB_BLOCK = 'max-md:border-t-0 max-md:pt-0';
 /** What the meeting counts. A pastor sees the same figures, without the forms. */
 export function CountSection({
   reconciliationId,
-  fortnight,
   count,
   titheTotals,
   countedCash,
   summary,
+  accounts,
   members,
   canWrite,
   reloading,
   onSaved,
 }: {
   reconciliationId: string;
-  /** The date of what is recorded in the count. */
-  fortnight: string;
   count: CountSheet;
   titheTotals: TitheTotals;
   countedCash: CountedCash;
   summary: FortnightSummary;
+  accounts: AccountOption[];
   members: Member[];
   canWrite: boolean;
   /** Whether the figures could be loaded again after the last save. */
@@ -235,10 +235,11 @@ export function CountSection({
           </div>
 
           <div {...tabs.panel('transfers')}>
-            <Block title="Transferencias" hint={`Lo que llegó al Nequi. Las que registre aquí van al libro como transferencia, con fecha ${dayLabel(fortnight)}.`} className={TAB_BLOCK}>
+            <Block title="Transferencias" hint="Lo que llegó a las cuentas digitales. Cada una queda en la cuenta a la que llegó." className={TAB_BLOCK}>
               <Transfers
                 reconciliationId={reconciliationId}
                 transfers={transfers}
+                accounts={accounts}
                 members={members}
                 canWrite={canWrite}
                 reloading={reloading}
