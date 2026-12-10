@@ -89,29 +89,30 @@ export type IncomeInput = {
 
 /**
  * The rule of tithe and offering (spec #1, stories 23 and 24; spec 113,
- * stories 27 to 33): a tithe is an income of the fund of tithes, and it carries
- * the member who gave it unless it is marked as anonymous; an offering is an income of the fund of offerings, and it carries nobody, even
- * if it came in an envelope. Told by the kind of the fund, never by its name.
+ * stories 27 to 33; issue #162): tithes and offerings are incomes of the fund
+ * General, and the class of the income tells them apart. A tithe carries the
+ * member who gave it unless it is marked as anonymous; an offering carries
+ * nobody, even if it came in an envelope. The fund General is told by its
+ * kind, never by its name; the incomes of any other fund have no class.
  */
 export type IncomeKind = 'TITHE' | 'OFFERING' | 'OTHER';
 
 /** The class of an income of the fund General (issue #162). */
 export type IncomeClass = Exclude<IncomeKind, 'OTHER'>;
 
-export function incomeKind(fund: Fund): IncomeKind {
-  if (fund.kind === 'TITHES') return 'TITHE';
-  if (fund.kind === 'OFFERINGS') return 'OFFERING';
-  return 'OTHER';
+/** Whether an entry is a tithe, an offering or anything else, by its class; its reversal copies it. */
+export function incomeKind(entry: Pick<Entry, 'incomeClass'>): IncomeKind {
+  return entry.incomeClass ?? 'OTHER';
 }
 
-/** A cash offering: an income without a member, in the account Efectivo, of the fund of offerings. */
-export function isCashOffering(
-  funds: readonly Fund[],
-  entry: Pick<Entry, 'type' | 'accountId' | 'fundId'>,
-  accounts: readonly MoneyAccount[],
-): boolean {
-  const fund = funds.find((candidate) => candidate.id === entry.fundId);
-  return entry.type === 'INCOME' && entry.accountId === cashAccount(accounts)?.id && fund?.kind === 'OFFERINGS';
+/** The fund General of the church: where the tithes and the offerings go. */
+export const generalFund = (funds: readonly Fund[]): Fund | undefined => funds.find((fund) => fund.kind === 'GENERAL');
+
+const isIncomeClass = (value: string): value is IncomeClass => value === 'TITHE' || value === 'OFFERING';
+
+/** A cash offering: an offering in the account Efectivo. */
+export function isCashOffering(entry: Pick<Entry, 'type' | 'accountId' | 'incomeClass'>, accounts: readonly MoneyAccount[]): boolean {
+  return entry.type === 'INCOME' && entry.accountId === cashAccount(accounts)?.id && entry.incomeClass === 'OFFERING';
 }
 
 const DEFAULT_CONCEPT: Record<IncomeKind, string> = { TITHE: 'Diezmo', OFFERING: 'Ofrenda', OTHER: '' };
@@ -126,20 +127,17 @@ export function titheConcept(concept: string, anonymous: boolean): string {
 }
 
 /**
- * The concept after the treasurer picks a fund in the income form: an empty
- * concept, or one the form wrote itself, becomes «Diezmo» or «Ofrenda» (or
- * empty again for another fund). One the treasurer typed is kept.
+ * The concept after the treasurer picks Diezmo, Ofrenda or another fund in the
+ * income form: an empty concept, or one the form wrote itself, becomes
+ * «Diezmo» or «Ofrenda» (or empty again for another fund). One the treasurer
+ * typed is kept.
  */
-export function conceptForFund(concept: string, previous: Fund | null, next: Fund): string {
+export function conceptForKind(concept: string, previous: IncomeKind | null, next: IncomeKind): string {
   const written = concept.trim();
-  const auto = previous ? DEFAULT_CONCEPT[incomeKind(previous)] : '';
-  const wasAnonymous = written === ANONYMOUS_TITHE && previous !== null && incomeKind(previous) === 'TITHE';
+  const auto = previous ? DEFAULT_CONCEPT[previous] : '';
+  const wasAnonymous = written === ANONYMOUS_TITHE && previous === 'TITHE';
   if (written && written !== auto && !wasAnonymous) return concept;
-  return DEFAULT_CONCEPT[incomeKind(next)];
-}
-
-export function conceptForKind(concept: string, _previous: IncomeKind | null, _next: IncomeKind): string {
-  return concept;
+  return DEFAULT_CONCEPT[next];
 }
 
 /** What the treasurer typed in the expense form; `lineItemId` is empty when there is none. */
@@ -220,13 +218,11 @@ type Checked = {
 
 /**
  * The rules of an income or an expense: the shared ones, an active fund and an
- * active account. `defaultConcept` fills an empty concept from the fund (the
- * income of tithes and offerings).
+ * active account. `defaultConcept` fills an empty concept (that of a tithe or an offering).
  */
-function checkMovement(catalogs: EntryCatalogs, input: IncomeInput, defaultConcept?: (fund: Fund) => string): Checked {
+function checkMovement(catalogs: EntryCatalogs, input: IncomeInput, defaultConcept = ''): Checked {
   const errors: string[] = [];
-  const known = catalogs.funds.find((candidate) => candidate.id === input.fundId);
-  const basics = checkBasics(input, errors, known && defaultConcept ? defaultConcept(known) : '');
+  const basics = checkBasics(input, errors, defaultConcept);
   const fund = checkFund(catalogs.funds, input.fundId, errors);
   const account = checkAccount(catalogs.accounts, input.accountId, errors);
 
@@ -236,6 +232,8 @@ function checkMovement(catalogs: EntryCatalogs, input: IncomeInput, defaultConce
 
 const NO_GIVER_ERROR = 'Elija el miembro o marque Anónimo.';
 
+const NO_CLASS_ERROR = 'Elija Diezmo u Ofrenda.';
+
 /** Checks an income before it is saved; every problem is reported at once. */
 export function planIncome(
   catalogs: EntryCatalogs & { members?: readonly Member[] },
@@ -243,16 +241,19 @@ export function planIncome(
 ): { ok: true; entry: PlannedEntry } | Rejection {
   const { funds, members = [] } = catalogs;
   const anonymous = input.anonymous === true;
-  const isTithe = funds.some((candidate) => candidate.id === input.fundId && incomeKind(candidate) === 'TITHE');
-  const concept = isTithe ? titheConcept(input.concept, anonymous) : input.concept;
-  const { errors, common } = checkMovement(catalogs, { ...input, concept }, (fund) => DEFAULT_CONCEPT[incomeKind(fund)]);
+  const typed = input.incomeClass?.trim() ?? '';
+  const incomeClass = isIncomeClass(typed) ? typed : null;
+  const kind = incomeKind({ incomeClass });
+  const concept = kind === 'TITHE' ? titheConcept(input.concept, anonymous) : input.concept;
+  const { errors, common } = checkMovement(catalogs, { ...input, concept }, DEFAULT_CONCEPT[kind]);
 
-  // Only the income carries a member; an expense of the fund of tithes asks for none.
+  // Only the income carries a class and a member; an expense of the fund General asks for neither.
   const fund = funds.find((candidate) => candidate.id === input.fundId);
-  const kind = fund ? incomeKind(fund) : 'OTHER';
   const memberId = input.memberId?.trim() || null;
-  if (fund) {
-    if (anonymous && kind !== 'TITHE') {
+  if (fund?.active) {
+    if (fund.kind === 'GENERAL' ? !incomeClass : typed) {
+      errors.push(fund.kind === 'GENERAL' ? NO_CLASS_ERROR : 'El diezmo y la ofrenda van al fondo General.');
+    } else if (anonymous && kind !== 'TITHE') {
       errors.push('Solo un diezmo puede ser anónimo.');
     } else if (kind === 'TITHE') {
       if (anonymous) {
@@ -280,6 +281,7 @@ export function planIncome(
     entry: {
       type: 'INCOME',
       ...common,
+      incomeClass,
       toFundId: null,
       memberId,
       ...(anonymous && { anonymous }),
@@ -425,6 +427,7 @@ export function entryInput(entry: Entry): ExpenseInput {
     accountId: entry.accountId,
     memberId: entry.memberId ?? '',
     ...(entry.anonymous && { anonymous: true }),
+    incomeClass: entry.incomeClass ?? '',
     ministryId: entry.ministryId ?? '',
     lineItemId: entry.lineItemId ?? '',
     relatedParty: entry.relatedParty,
@@ -507,7 +510,7 @@ export function planReversal(
   if (!reason) return reject('Escriba el motivo de la anulación.');
   if (reason.length > MAX_REASON_LENGTH) return reject(`El motivo debe tener como máximo ${MAX_REASON_LENGTH} caracteres.`);
 
-  const { fundId, accountId, toAccountId, toFundId, memberId, ministryId, lineItemId, relatedParty, amount } = original;
+  const { fundId, accountId, toAccountId, toFundId, memberId, ministryId, lineItemId, relatedParty, amount, incomeClass } = original;
   return {
     ok: true,
     entry: {
@@ -521,6 +524,7 @@ export function planReversal(
       toFundId,
       memberId,
       ...(original.anonymous && { anonymous: true }),
+      ...(incomeClass && { incomeClass }),
       ministryId,
       lineItemId,
       relatedParty,
@@ -546,6 +550,8 @@ export type LedgerRow = {
   /** The ids are what the filters of the book compare; the names, what it shows. */
   fundId: string;
   fundName: string;
+  /** Tithe or offering, in the fund General (issue 162); missing for the rest. */
+  incomeClass?: IncomeClass | null;
   /** The fund of destination of a fund transfer; null for the rest. */
   toFundId: string | null;
   accountId: string;
@@ -715,6 +721,8 @@ export function ledger(
       concept: entry.concept,
       fundId,
       fundName: fundName.get(fundId) ?? '',
+      // Only where there is one: the other rows stay as they were.
+      ...(entry.incomeClass && { incomeClass: entry.incomeClass }),
       toFundId,
       accountId,
       accountName: accountName.get(accountId) ?? '',
@@ -783,8 +791,10 @@ export function formProblems(
   }
 
   const fund = funds.find((candidate) => candidate.id === input.fundId);
-  if (!fund) problems.fund = 'Elija el fondo.';
-  const kind = type === 'INCOME' && fund ? incomeKind(fund) : 'OTHER';
+  const incomeClass = type === 'INCOME' && input.incomeClass && isIncomeClass(input.incomeClass) ? input.incomeClass : null;
+  // The fund General takes an income only as Diezmo or Ofrenda, which the form offers where the fund is chosen.
+  if (!fund || (type === 'INCOME' && fund.kind === 'GENERAL' && !incomeClass)) problems.fund = 'Elija el fondo.';
+  const kind = incomeKind({ incomeClass });
   if (kind === 'TITHE' && !input.anonymous && !input.memberId?.trim()) problems.member = NO_GIVER_ERROR;
   if (type === 'EXPENSE' && !input.ministryId) problems.ministry = 'Elija el ministerio que gasta.';
   if (!input.accountId) problems.account = NO_ACCOUNT_ERROR;

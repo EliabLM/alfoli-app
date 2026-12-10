@@ -6,12 +6,12 @@ import { X, Search, UserPlus } from 'lucide-react';
 import type { Fund } from '@/domain/funds';
 import {
   ANONYMOUS_TITHE,
-  conceptForFund,
+  conceptForKind,
   formProblems,
-  incomeKind,
   titheConcept,
   type ExpenseInput,
   type FormField,
+  type IncomeKind,
 } from '@/domain/ledger';
 import { searchTitheMembers, type Member } from '@/domain/members';
 import { groupPesos } from '@/domain/money';
@@ -50,6 +50,7 @@ const optionClassName = (marked: boolean, extra: string) =>
     extra,
   );
 const asFund = (fund: FundOption): Fund => ({ ...fund, active: true, restricted: false });
+const kindOfFund = (fund: Fund | null): IncomeKind => (fund?.kind === 'TITHES' ? 'TITHE' : fund?.kind === 'OFFERINGS' ? 'OFFERING' : 'OTHER');
 
 /**
  * On a phone the refusal of the server lands below the fields, out of sight under
@@ -449,7 +450,7 @@ export function EntryForm({
   const allFunds = useMemo(() => funds.map(asFund), [funds]);
   const fund = allFunds.find((candidate) => candidate.id === fundId) ?? null;
   const isIncome = type === 'INCOME';
-  const kind = isIncome && fund ? incomeKind(fund) : 'OTHER';
+  const kind = isIncome ? kindOfFund(fund) : 'OTHER';
   const values: ExpenseInput = { date, concept, amount, fundId, accountId, memberId: member?.id ?? '', anonymous, ministryId, lineItemId, relatedParty };
   const problems: Partial<Record<FormField, string>> = tried ? formProblems(type, values, allFunds) : {};
   const hasProblems = Object.keys(problems).length > 0;
@@ -474,7 +475,7 @@ export function EntryForm({
 
   function pickFund(next: string) {
     const nextFund = allFunds.find((candidate) => candidate.id === next);
-    if (isIncome && nextFund) setConcept(conceptForFund(concept, fund, nextFund));
+    if (isIncome && nextFund) setConcept(conceptForKind(concept, fund && kindOfFund(fund), kindOfFund(nextFund)));
     setFundId(next);
     // Going back to the fund it had brings its member, or its mark, back.
     setMember(next === initial.fundId ? ownMember : null);
@@ -507,7 +508,7 @@ export function EntryForm({
       setMember(null);
       setAnonymous(false);
       setAmount('');
-      setConcept(conceptForFund('', null, fund));
+      setConcept(conceptForKind('', null, kind));
       setTried(false);
     }
     onDone(state, another);

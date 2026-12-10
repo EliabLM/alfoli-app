@@ -13,7 +13,7 @@
 
 import { cashAccount, type MoneyAccount } from './accounts';
 import type { Fund, Rejection } from './funds';
-import { bookAmount, incomeKind, isCashOffering, planIncome, type Entry, type IncomeKind, type PlannedEntry } from './ledger';
+import { bookAmount, generalFund, incomeKind, isCashOffering, planIncome, type Entry, type IncomeKind, type PlannedEntry } from './ledger';
 import type { Member } from './members';
 import { formatPesos, parsePesos, type Cents } from './money';
 import { openRejection, pendingEntries, type Reconciliation } from './reconciliation';
@@ -26,7 +26,8 @@ const NOTHING = /^[\s$0.]*$/;
 /** The concept of a cash offering of the count that was not given one (spec 128, story 12). */
 export const LOOSE_CASH_CONCEPT = 'Ofrenda suelta';
 
-const fundOfKind = (funds: readonly Fund[], kind: Fund['kind']) => funds.find((fund) => fund.kind === kind)?.id ?? '';
+/** Tithes and offerings go to the fund General (issue #162). */
+const general = (funds: readonly Fund[]) => generalFund(funds)?.id ?? '';
 
 /** The cash of the count goes to Efectivo. */
 const cashOf = (accounts: readonly MoneyAccount[]) => cashAccount(accounts)?.id ?? '';
@@ -47,7 +48,8 @@ export function planEnvelope(
       date: meeting.fortnight,
       concept: '',
       amount: input.amount,
-      fundId: fundOfKind(funds, 'TITHES'),
+      fundId: general(funds),
+      incomeClass: 'TITHE',
       accountId: cashOf(accounts),
       memberId: input.memberId,
       anonymous: input.anonymous,
@@ -106,7 +108,8 @@ export function planCountTransfer(
       date: meeting.fortnight,
       concept: tithe ? '' : input.concept,
       amount: input.amount,
-      fundId: fundOfKind(funds, tithe ? 'TITHES' : 'OFFERINGS'),
+      fundId: general(funds),
+      incomeClass: input.kind,
       accountId: digital.id,
       // An offering carries nobody, whatever was left chosen in the form.
       memberId: tithe ? input.memberId : '',
@@ -135,7 +138,8 @@ export function planLooseCash(
       date: meeting.fortnight,
       concept: input.concept.trim() || LOOSE_CASH_CONCEPT,
       amount: input.amount,
-      fundId: fundOfKind(funds, 'OFFERINGS'),
+      fundId: general(funds),
+      incomeClass: 'OFFERING',
       accountId: cashOf(accounts),
     },
   );
@@ -153,7 +157,7 @@ export function looseCashEntries(
   accounts: readonly MoneyAccount[],
 ): Entry[] {
   return entries
-    .filter((entry) => entry.looseCashOfId === reconciliationId && !entry.reconciliationId && isCashOffering(funds, entry, accounts))
+    .filter((entry) => entry.looseCashOfId === reconciliationId && !entry.reconciliationId && isCashOffering(entry, accounts))
     .sort((a, b) => a.recordedAt.getTime() - b.recordedAt.getTime());
 }
 
@@ -228,7 +232,6 @@ export function countSheet(
   accounts: readonly MoneyAccount[],
 ): CountSheet {
   const memberName = new Map(members.map((member) => [member.id, member.name]));
-  const kinds = new Map(funds.map((fund) => [fund.id, incomeKind(fund)]));
   const fundName = new Map(funds.map((fund) => [fund.id, fund.name]));
   const line = ({ id, date, concept, amount, memberId, anonymous }: Entry): CountLine => ({
     id,
@@ -245,14 +248,14 @@ export function countSheet(
   const pending = pendingEntries(entries);
   const incomes = pending.filter((entry) => entry.type === 'INCOME');
   const envelopes = incomes
-    .filter((entry) => entry.accountId === cash && kinds.get(entry.fundId) === 'TITHE')
+    .filter((entry) => entry.accountId === cash && incomeKind(entry) === 'TITHE')
     .sort((a, b) => b.recordedAt.getTime() - a.recordedAt.getTime());
   const transfers = incomes
     .filter((entry) => entry.accountId !== cash)
     .sort((a, b) => b.recordedAt.getTime() - a.recordedAt.getTime());
   const transferLine = (entry: Entry): TransferLine => ({
     ...line(entry),
-    kind: kinds.get(entry.fundId) ?? 'OTHER',
+    kind: incomeKind(entry),
     fundName: fundName.get(entry.fundId) ?? '',
     fromCount: entry.countedTransferOfId === reconciliationId,
     accountName: accountName.get(entry.accountId) ?? '',
@@ -265,7 +268,7 @@ export function countSheet(
     })
     .filter(({ account, arrived }) => account.active || arrived.length > 0)
     .map(({ account, arrived }) => ({ accountId: account.id, name: account.name, total: sum(arrived) }));
-  const ofKind = (kind: 'TITHE' | 'OFFERING' | 'OTHER') => sum(transfers.filter((entry) => kinds.get(entry.fundId) === kind));
+  const ofKind = (kind: IncomeKind) => sum(transfers.filter((entry) => incomeKind(entry) === kind));
 
   return {
     envelopes: block(envelopes),
@@ -334,8 +337,8 @@ export function countedCashCheck(
     if (entry.type === 'REVERSAL' && entry.reversedType === 'INCOME') reversals += bookAmount(entry);
     if (entry.type !== 'INCOME') continue;
     const fund = byId.get(entry.fundId);
-    if (fund && incomeKind(fund) === 'TITHE') envelopes += entry.amount;
-    else if (entry.looseCashOfId === reconciliationId && isCashOffering(funds, entry, accounts)) offerings += entry.amount;
+    if (incomeKind(entry) === 'TITHE') envelopes += entry.amount;
+    else if (entry.looseCashOfId === reconciliationId && isCashOffering(entry, accounts)) offerings += entry.amount;
     else {
       others.total += entry.amount;
       others.names.push(`${entry.concept} · ${fund?.name ?? ''}`);

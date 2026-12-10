@@ -338,7 +338,7 @@ export function editEntry(db: Db, userId: string, entryId: string, input: Expens
         lineItemId: entry.lineItemId,
         relatedParty: entry.relatedParty,
         // Moved to another fund or account, it is no longer loose cash of the meeting.
-        looseCashOfId: isCashOffering(funds, entry, accounts) ? current.looseCashOfId : null,
+        looseCashOfId: isCashOffering(entry, accounts) ? current.looseCashOfId : null,
         // Likewise, only a transfer keeps saying that it was recorded in the count.
         countedTransferOfId: entry.accountId !== cashAccount(accounts)?.id ? current.countedTransferOfId : null,
       },

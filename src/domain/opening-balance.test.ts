@@ -132,7 +132,7 @@ describe('planOpeningBalances', () => {
   it('refuses an amount that is not whole pesos, an unknown or inactive fund and a repeated line', () => {
     expect(plan([line(general.id, pastorNequi.id, '10,5')])).toEqual({
       ok: false,
-      errors: ['Diezmos, Nequi del pastor: El monto debe ser en pesos enteros, como 150.000.'],
+      errors: ['General, Nequi del pastor: El monto debe ser en pesos enteros, como 150.000.'],
     });
     expect(plan([line('f-of-another-church', cash.id, '10')])).toEqual({ ok: false, errors: ['El fondo no existe.'] });
     expect(plan([line(old.id, cash.id, '10')])).toEqual({
@@ -176,9 +176,9 @@ describe('openingBalanceSheet', () => {
       date: '2026-12-27',
       accounts: [cash, nequi, pastorNequi],
       lines: [
-        { fundId: general.id, name: 'General', balances: { ...none, 'a-ef': 100n, 'a-np': 200n }, total: 300n },
         { fundId: old.id, name: 'Fondo viejo', balances: { ...none, 'a-ef': 400n }, total: 400n },
         { fundId: children.id, name: 'Gabinete infantil', balances: none, total: 0n },
+        { fundId: general.id, name: 'General', balances: { ...none, 'a-ef': 100n, 'a-np': 200n }, total: 300n },
         { fundId: building.id, name: 'Protemplo', balances: none, total: 0n },
       ],
       totals: { byAccount: { 'a-ef': 500n, 'a-nt': 0n, 'a-np': 200n }, total: 700n },

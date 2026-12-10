@@ -6,7 +6,16 @@
 
 import { originalAccounts, type MoneyAccount } from './accounts';
 import type { Fund } from './funds';
-import { accountBalances, bookAmount, fundBalances, incomeKind, type Entry, type LedgerRow, type ReversibleType } from './ledger';
+import {
+  accountBalances,
+  bookAmount,
+  fundBalances,
+  generalFund,
+  incomeKind,
+  type Entry,
+  type LedgerRow,
+  type ReversibleType,
+} from './ledger';
 import type { CountedCash } from './count';
 import type { Cents } from './money';
 import type { AccountDifference, Reconciliation } from './reconciliation';
@@ -136,7 +145,7 @@ export function minutesTotals(
  */
 export type MinutesRow = Pick<
   LedgerRow,
-  'id' | 'type' | 'fundId' | 'toFundId' | 'accountId' | 'amount' | 'net' | 'memberName' | 'anonymous'
+  'id' | 'type' | 'fundId' | 'incomeClass' | 'toFundId' | 'accountId' | 'amount' | 'net' | 'memberName' | 'anonymous'
 > & {
   /** On a reversal, the type of the entry it undoes. */
   reversedType: ReversibleType | null;
@@ -204,7 +213,7 @@ export type MinutesSummary = {
   offerings: Cents;
   /** Tithes plus offerings. */
   fortnight: Cents;
-  /** The tithes and offerings funds together, as the closing before this one left them. */
+  /** The fund General, tithes and offerings, as the closing before this one left it (issue 162). */
   previous: Cents;
   /** The fortnight plus the previous balance. */
   total: Cents;
@@ -235,10 +244,8 @@ export function minutesSheet<R extends MinutesRow>(
   closing: MinutesClosing,
 ): MinutesSheet<R> {
   const fundKind = new Map(funds.map((fund) => [fund.id, fund]));
-  const incomeOf = (row: MinutesRow) => {
-    const fund = fundKind.get(row.fundId);
-    return fund ? incomeKind(fund) : 'OTHER';
-  };
+  // Tithe or offering by the class of the income, in the fund General (issue 162).
+  const incomeOf = (row: MinutesRow) => incomeKind(row);
   const isTitheOfTithes = (row: MinutesRow) =>
     row.type === 'FUND_TRANSFER' && fundKind.get(row.toFundId ?? '')?.kind === 'TITHE_OF_TITHES';
 
@@ -283,12 +290,8 @@ export function minutesSheet<R extends MinutesRow>(
     sum(rows.filter((row) => kindOf(row) === 'INCOME' && incomeOf(row) === kind).map((row) => row.net));
   const tithes = incomes('TITHE');
   const offerings = incomes('OFFERING');
-  const balances = fundBalances(before);
-  const previous = sum(
-    funds
-      .filter((fund) => fund.kind === 'TITHES' || fund.kind === 'OFFERINGS')
-      .map((fund) => balances.get(fund.id) ?? 0n),
-  );
+  const general = generalFund(funds);
+  const previous = (general && fundBalances(before).get(general.id)) || 0n;
   const total = tithes + offerings + previous;
   const distributed = blocks.find((one) => one.kind === 'DISTRIBUTION')?.subtotal ?? 0n;
   return {

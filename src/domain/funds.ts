@@ -6,8 +6,10 @@
 
 /**
  * The kind marks the funds the rules rely on, so they can be renamed: they are
- * found by kind, never by name. TITHES takes the tithes (with their member),
- * OFFERINGS the offerings (without one), TITHE_OF_TITHES the Diezmo de diezmos.
+ * found by kind, never by name. GENERAL takes the tithes and the offerings,
+ * told apart by the class of the income (issue #162); TITHE_OF_TITHES is the
+ * Diezmo de diezmos. TITHES and OFFERINGS were the funds of tithes and of
+ * offerings before the fund General.
  */
 export type FundKind = 'REGULAR' | 'TITHE_OF_TITHES' | 'TITHES' | 'OFFERINGS' | 'GENERAL';
 
@@ -70,7 +72,7 @@ function findFund(funds: readonly Fund[], fundId: string): Fund | null {
 export function planFundActive(funds: readonly Fund[], fundId: string, active: boolean): FundChangeResult {
   const fund = findFund(funds, fundId);
   if (!fund) return reject('El fondo no existe.');
-  // Every reconciliation moves 10 % of the tithes into it (story 12); every tithe and offering is recorded in the other two.
+  // Every reconciliation moves 10 % of the tithes into it (story 12); every tithe and offering is recorded in the General.
   if (!active && fund.kind !== 'REGULAR') return reject(`El fondo ${fund.name} no se puede desactivar.`);
   return { ok: true, before: fund, after: { ...fund, active } };
 }
