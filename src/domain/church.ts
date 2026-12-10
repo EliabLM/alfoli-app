@@ -37,7 +37,6 @@ const INITIAL_FUNDS: { name: string; kind: FundKind }[] = [
 ];
 const INITIAL_MINISTRIES: { name: string; kind: MinistryKind }[] = [
   { name: 'Administración', kind: 'ADMINISTRATION' },
-  { name: 'Alabanzas', kind: 'PRAISE' },
 ];
 /** Efectivo, and the account where the transfers arrived before there were accounts (spec 155). */
 const INITIAL_ACCOUNTS: { name: string; kind: MoneyAccountKind }[] = [

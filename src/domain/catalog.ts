@@ -12,8 +12,9 @@ import type { Rejection } from './funds';
 export type CatalogNoun = 'ministerio' | 'rubro';
 
 /**
- * ADMINISTRATION marks the ministry for what belongs to no ministry and PRAISE
- * the one the Diezmo de diezmos pays: both are found by kind, never by name.
+ * ADMINISTRATION marks the ministry for what belongs to no ministry: it is
+ * found by kind, never by name. PRAISE has no rules (issue 171); it stays
+ * because the churches registered before still have a ministry of that kind.
  */
 export type MinistryKind = 'REGULAR' | 'ADMINISTRATION' | 'PRAISE';
 
@@ -21,7 +22,7 @@ export type CatalogItem = {
   id: string;
   name: string;
   active: boolean;
-  /** An item the church cannot do without (the ministries Administración and Alabanzas). */
+  /** An item the church cannot do without (the ministry Administración). */
   protected: boolean;
   /** Only ministries have a kind. */
   kind?: MinistryKind;

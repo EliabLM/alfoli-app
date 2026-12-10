@@ -38,7 +38,7 @@ const MINISTRY_FIELDS = { id: true, name: true, kind: true, active: true } as co
 
 const toMinistry = (row: { id: string; name: string; kind: MinistryKind; active: boolean }): CatalogItem => ({
   ...row,
-  protected: row.kind !== 'REGULAR',
+  protected: row.kind === 'ADMINISTRATION',
 });
 
 const ministries: Catalog = {
