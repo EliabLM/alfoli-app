@@ -29,7 +29,7 @@ function Panel({ onDone, incomeDate }: { onDone: () => void; incomeDate?: string
       onTypeChange={setType}
       initial={NOTHING}
       incomeDate={incomeDate}
-      funds={[{ id: 'f1', name: 'Diezmos', kind: 'TITHES' }]}
+      funds={[{ id: 'f1', name: 'Diezmos', kind: 'GENERAL' }]}
       accounts={ACCOUNTS}
       ministries={[]}
       lineItems={[]}
@@ -209,7 +209,7 @@ describe('the lists and the boxes of a refused entry (#152)', () => {
       <EntryForm
         type={type}
         initial={initial}
-        funds={[{ id: 'f1', name: 'Diezmos', kind: 'TITHES' }]}
+        funds={[{ id: 'f1', name: 'Diezmos', kind: 'GENERAL' }]}
         accounts={ACCOUNTS}
         ministries={MINISTRIES}
         lineItems={LINE_ITEMS}
@@ -249,7 +249,7 @@ describe('the lists and the boxes of a refused entry (#152)', () => {
 });
 
 describe('the account of an entry (spec 155, issue 158)', () => {
-  const FUNDS = [{ id: 'f1', name: 'Ofrendas', kind: 'OFFERINGS' as const }];
+  const FUNDS = [{ id: 'f1', name: 'Ofrendas', kind: 'REGULAR' as const }];
   const MINISTRIES = [{ id: 'n1', name: 'Administración' }];
   const WARNING = 'Este gasto deja «Nequi del pastor» en −$60.000. Revise que la plata salió de esa cuenta. Puede registrarlo igual.';
   const accounts = () => within(screen.getByRole('radiogroup', { name: 'Cuenta' })).getAllByRole<HTMLInputElement>('radio');

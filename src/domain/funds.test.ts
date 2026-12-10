@@ -107,7 +107,7 @@ describe('planFundActive', () => {
   });
 });
 
-describe('the fund General, where the tithes and the offerings live (issue #162)', () => {
+describe('the fund General, where the tithes and the offerings live (issue 162)', () => {
   const general: Fund = { id: 'f-3', name: 'General', kind: 'GENERAL', active: true, restricted: false };
   const all = [...funds, general];
 

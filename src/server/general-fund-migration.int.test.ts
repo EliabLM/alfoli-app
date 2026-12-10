@@ -7,7 +7,7 @@ import { createDb, type Db } from './db';
 import { getLedger, getMinutes, getReconciliations, listFunds, recordIncome } from './treasury';
 
 // The migrations that join the funds of tithes and of offerings in one fund
-// General (issue #162): the first two only add (the kind, the class of the
+// General (issue 162): the first two only add (the kind, the class of the
 // income); the third, which cannot be undone, moves the entries of both funds
 // to the General and leaves those funds deactivated and empty. They run over a
 // database of their own, built with the migrations that came before and filled
@@ -437,7 +437,7 @@ describe('the fund General', () => {
     expect(await fundsOf(a)).toEqual([
       { name: 'Diezmo de diezmos', kind: 'TITHE_OF_TITHES', active: true, entries: 2 },
       { name: 'Diezmos', kind: 'REGULAR', active: false, entries: 0 },
-      { name: 'General', kind: 'GENERAL', active: true, entries: 15 },
+      { name: 'General', kind: 'GENERAL', active: true, entries: 16 },
       { name: 'Ofrendas', kind: 'REGULAR', active: false, entries: 0 },
       { name: 'Protemplo', kind: 'REGULAR', active: true, entries: 2 },
     ]);
@@ -487,7 +487,7 @@ describe('the fund General', () => {
     await migrateMoving();
 
     expect((await fundsOf(b)).filter((fund) => fund.kind === 'GENERAL')).toEqual([
-      { name: 'Fondo General', kind: 'GENERAL', active: true, entries: 15 },
+      { name: 'Fondo General', kind: 'GENERAL', active: true, entries: 16 },
     ]);
     expect(await listFunds(db, a.userId)).toContainEqual(expect.objectContaining({ name: 'General', kind: 'GENERAL' }));
     expect((await listFunds(db, a.userId)).filter((fund) => fund.kind === 'GENERAL')).toHaveLength(1);

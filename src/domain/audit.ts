@@ -170,7 +170,7 @@ const TYPE = {
   FAMILY: 'Familia',
   REGULAR: 'Fondo',
   GENERAL: 'Fondo General',
-  // The logs written before the fund General (issue #162) keep these two.
+  // The logs written before the fund General (issue 162) keep these two.
   TITHES: 'Fondo de diezmos',
   OFFERINGS: 'Fondo de ofrendas',
   TITHE_OF_TITHES: 'Diezmo de diezmos',

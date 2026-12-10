@@ -18,7 +18,7 @@ export type FortnightSummary = {
   /** Tithes plus offerings. */
   fortnight: Cents;
   previous: {
-    /** The fund General, as the last closing left it: the same Saldo anterior of the totals of tithes (issue #162). */
+    /** The fund General, as the last closing left it: the same Saldo anterior of the totals of tithes (issue 162). */
     balance: Cents;
     /** As in the totals of tithes: null before the first closing, when the balance is the opening one. */
     closed: TitheTotals['previous']['closed'];

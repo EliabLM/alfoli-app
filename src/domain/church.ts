@@ -29,7 +29,7 @@ export type PlanResult = { ok: true; plan: NewChurchPlan } | { ok: false; errors
 export const MIN_PASSWORD_LENGTH = 8;
 export const MAX_PASSWORD_LENGTH = 128;
 
-/** Catalogs every church starts with (spec #1, stories 12 and 13; the fund General, issue #162). */
+/** Catalogs every church starts with (spec #1, stories 12 and 13; the fund General, issue 162). */
 const INITIAL_FUNDS: { name: string; kind: FundKind }[] = [
   { name: 'General', kind: 'GENERAL' },
   { name: 'Diezmo de diezmos', kind: 'TITHE_OF_TITHES' },

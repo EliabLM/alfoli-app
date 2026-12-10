@@ -26,7 +26,7 @@ const NOTHING = /^[\s$0.]*$/;
 /** The concept of a cash offering of the count that was not given one (spec 128, story 12). */
 export const LOOSE_CASH_CONCEPT = 'Ofrenda suelta';
 
-/** Tithes and offerings go to the fund General (issue #162). */
+/** Tithes and offerings go to the fund General (issue 162). */
 const general = (funds: readonly Fund[]) => generalFund(funds)?.id ?? '';
 
 /** The cash of the count goes to Efectivo. */

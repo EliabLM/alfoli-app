@@ -20,7 +20,7 @@ const open = (initial: typeof tithe & { anonymous?: boolean }) =>
       returnTo="/libro"
       type="INCOME"
       initial={initial}
-      funds={[{ id: 'f1', name: 'Diezmos', kind: 'TITHES' }]}
+      funds={[{ id: 'f1', name: 'Diezmos', kind: 'GENERAL' }]}
       accounts={[{ id: 'a-ef', name: 'Efectivo', kind: 'CASH', active: true, balance: 0n }]}
       ministries={[]}
       lineItems={[]}

@@ -62,7 +62,7 @@ describe('createFund', () => {
 
     await expect(attempt).rejects.toThrow(NotAllowedError);
     await expect(attempt).rejects.toMatchObject({ errors: ['Solo el tesorero puede hacer cambios.'] });
-    expect(await listFunds(db, a.pastorId)).toHaveLength(3);
+    expect(await listFunds(db, a.pastorId)).toHaveLength(2);
     expect(await auditLog(a.churchId)).toEqual([]);
   });
 
@@ -144,7 +144,7 @@ describe('changing a fund', () => {
       await expect(attempt()).rejects.toThrow(NotAllowedError);
     }
     expect(await listFunds(db, a.pastorId)).toContainEqual(titheOfTithes);
-    expect(await listFunds(db, a.pastorId)).toHaveLength(3);
+    expect(await listFunds(db, a.pastorId)).toHaveLength(2);
   });
 });
 

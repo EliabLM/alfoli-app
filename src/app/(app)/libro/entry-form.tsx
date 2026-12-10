@@ -50,7 +50,8 @@ const optionClassName = (marked: boolean, extra: string) =>
     extra,
   );
 const asFund = (fund: FundOption): Fund => ({ ...fund, active: true, restricted: false });
-const kindOfFund = (fund: Fund | null): IncomeKind => (fund?.kind === 'TITHES' ? 'TITHE' : fund?.kind === 'OFFERINGS' ? 'OFFERING' : 'OTHER');
+// Until the form chooses the class (issue 162): the fund General is taken for a tithe.
+const kindOfFund = (fund: Fund | null): IncomeKind => (fund?.kind === 'GENERAL' ? 'TITHE' : 'OTHER');
 
 /**
  * On a phone the refusal of the server lands below the fields, out of sight under

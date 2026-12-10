@@ -22,7 +22,7 @@ export function titheOfTithes(tithes: Cents): Cents {
   return (tithes / 1000n) * 100n;
 }
 
-/** The tithes among some entries, cash and transfer, with the reversals of tithes: told by the class of the income (issue #162). */
+/** The tithes among some entries, cash and transfer, with the reversals of tithes: told by the class of the income (issue 162). */
 function tithesAmong(entries: readonly Entry[]): Entry[] {
   return entries.filter((entry) => (entry.type === 'INCOME' || entry.reversedType === 'INCOME') && incomeKind(entry) === 'TITHE');
 }
@@ -40,7 +40,7 @@ export type TitheTotals = {
   /** The pending tithes, what the next closing takes: `total` is the one the 10 % is proposed on. */
   fortnight: { total: Cents; envelopes: Cents; transfers: Cents; /** Of tithes, pending: zero or negative. */ reversals: Cents };
   previous: {
-    /** The fund General, tithes and offerings, in every account, as the last closing left it (issue #162). */
+    /** The fund General, tithes and offerings, in every account, as the last closing left it (issue 162). */
     balance: Cents;
     /** The last closed reconciliation; null before the first one, when the balance is the opening one. */
     closed: Pick<Reconciliation, 'fortnight' | 'opening'> | null;

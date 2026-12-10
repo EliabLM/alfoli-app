@@ -30,7 +30,7 @@ const fund = (id: string, name: string, extra: Partial<Fund> = {}): Fund => ({
 });
 
 const titheOfTithes = fund('f-dd', 'Diezmo de diezmos', { kind: 'TITHE_OF_TITHES' });
-/** Tithes and offerings live together in it: the class of the income tells them apart (issue #162). */
+/** Tithes and offerings live together in it: the class of the income tells them apart (issue 162). */
 const general = fund('f-gn', 'General', { kind: 'GENERAL' });
 const building = fund('f-pt', 'Protemplo');
 const closed = fund('f-cl', 'Fondo viejo', { active: false });
@@ -498,7 +498,7 @@ describe('ledger with expenses', () => {
 describe('the rule of tithe and offering (story 23 and 24)', () => {
   const tithe = { ...valid, incomeClass: 'TITHE', concept: '', memberId: 'm-1' };
 
-  it('asks an income of the fund General whether it is a tithe or an offering (issue #162)', () => {
+  it('asks an income of the fund General whether it is a tithe or an offering (issue 162)', () => {
     for (const incomeClass of [undefined, '', 'OTRA']) {
       expect(planIncome({ ...book, members }, { ...valid, incomeClass })).toEqual({ ok: false, errors: ['Elija Diezmo u Ofrenda.'] });
     }

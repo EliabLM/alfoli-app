@@ -7,11 +7,10 @@
 /**
  * The kind marks the funds the rules rely on, so they can be renamed: they are
  * found by kind, never by name. GENERAL takes the tithes and the offerings,
- * told apart by the class of the income (issue #162); TITHE_OF_TITHES is the
- * Diezmo de diezmos. TITHES and OFFERINGS were the funds of tithes and of
- * offerings before the fund General.
+ * told apart by the class of the income (issue 162, ADR 0003); TITHE_OF_TITHES
+ * is the Diezmo de diezmos.
  */
-export type FundKind = 'REGULAR' | 'TITHE_OF_TITHES' | 'TITHES' | 'OFFERINGS' | 'GENERAL';
+export type FundKind = 'REGULAR' | 'TITHE_OF_TITHES' | 'GENERAL';
 
 export type Fund = {
   id: string;

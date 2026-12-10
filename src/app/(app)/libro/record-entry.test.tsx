@@ -18,8 +18,8 @@ const ACCOUNTS = [
 ];
 
 const FUNDS = [
-  { id: 'f-ti', name: 'Diezmos', kind: 'TITHES' as const },
-  { id: 'f-of', name: 'Ofrendas', kind: 'OFFERINGS' as const },
+  { id: 'f-ti', name: 'Diezmos', kind: 'GENERAL' as const },
+  { id: 'f-of', name: 'Ofrendas', kind: 'REGULAR' as const },
 ];
 
 function open(transferWith?: string, recordTithe = false) {

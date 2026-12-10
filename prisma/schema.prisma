@@ -58,18 +58,21 @@ model Membership {
   @@map("memberships")
 }
 
-/// TITHE_OF_TITHES, TITHES and OFFERINGS mark the funds the rules rely on, so
-/// they can be renamed. A partial unique index per kind in the migrations
+/// TITHE_OF_TITHES and GENERAL mark the funds the rules rely on, so they can
+/// be renamed. The funds of tithes and of offerings (TITHES, OFFERINGS) were
+/// joined in the fund General (issue #162, ADR 0003). A partial unique index per kind in the migrations
 /// allows one of each per church.
 enum FundKind {
   REGULAR
   TITHE_OF_TITHES
-  /// The fund that takes the tithes, each with its member. One per church.
-  TITHES
-  /// The fund that takes the offerings, which carry no member. One per church.
-  OFFERINGS
-  /// The fund where the tithes and the offerings live together (issue #162). One per church.
+  /// The fund where the tithes and the offerings live together (issue #162, ADR 0003). One per church.
   GENERAL
+}
+
+/// The class of an income of the fund General: tithe or offering (issue #162).
+enum IncomeClass {
+  TITHE
+  OFFERING
 }
 
 model Fund {
@@ -190,6 +193,9 @@ model Entry {
   amount              Decimal         @db.Decimal(14, 2)
   /// The fund of the entry; the fund of origin of a fund transfer.
   fundId              String          @map("fund_id") @db.Uuid
+  /// Tithe or offering: every income of the fund General has one, and only it
+  /// (a trigger in the migration checks it); its reversal copies it.
+  incomeClass         IncomeClass?    @map("income_class")
   /// Fund of destination: only a fund transfer has one (CHECK in the migration).
   toFundId            String?         @map("to_fund_id") @db.Uuid
   /// The account of the entry; the account of origin of a transfer between

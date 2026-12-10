@@ -43,7 +43,7 @@ export type Entry = {
   memberId: string | null;
   /** A tithe whose giver is not identified: it carries no member (spec 113, stories 27 to 33). */
   anonymous?: boolean;
-  /** Whether an income of the fund General is a tithe or an offering (issue #162); its reversal copies it. */
+  /** Whether an income of the fund General is a tithe or an offering (issue 162); its reversal copies it. */
   incomeClass?: IncomeClass | null;
   /** Only an expense has a ministry (the one that spends). */
   ministryId: string | null;
@@ -89,7 +89,7 @@ export type IncomeInput = {
 
 /**
  * The rule of tithe and offering (spec #1, stories 23 and 24; spec 113,
- * stories 27 to 33; issue #162): tithes and offerings are incomes of the fund
+ * stories 27 to 33; issue 162): tithes and offerings are incomes of the fund
  * General, and the class of the income tells them apart. A tithe carries the
  * member who gave it unless it is marked as anonymous; an offering carries
  * nobody, even if it came in an envelope. The fund General is told by its
@@ -97,7 +97,7 @@ export type IncomeInput = {
  */
 export type IncomeKind = 'TITHE' | 'OFFERING' | 'OTHER';
 
-/** The class of an income of the fund General (issue #162). */
+/** The class of an income of the fund General (issue 162). */
 export type IncomeClass = Exclude<IncomeKind, 'OTHER'>;
 
 /** Whether an entry is a tithe, an offering or anything else, by its class; its reversal copies it. */

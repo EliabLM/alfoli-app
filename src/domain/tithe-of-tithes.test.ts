@@ -5,7 +5,7 @@ import type { Entry } from './ledger';
 import { planTitheAdjustment, planTitheTransfer, titheOfTithes, titheTotals, titheTransferSummary } from './tithe-of-tithes';
 
 const fund = (id: string, kind: Fund['kind']): Fund => ({ id, name: id, kind, active: true, restricted: false });
-/** Tithes and offerings live together in the fund General: the class of the income tells them apart (issue #162). */
+/** Tithes and offerings live together in the fund General: the class of the income tells them apart (issue 162). */
 const funds = [fund('general', 'GENERAL'), fund('protemplo', 'REGULAR'), fund('ddd', 'TITHE_OF_TITHES')];
 const OFFERING = { incomeClass: 'OFFERING' } as const;
 const accounts: MoneyAccount[] = [
@@ -218,7 +218,7 @@ describe('titheTotals: what the treasurer sees while recording (spec 113, storie
     expect(fortnight.total).toBe(titheTransferSummary(funds, entries, null).tithes);
   });
 
-  it('gives as previous balance that of the fund General, offerings included, in every account, with what was reconciled (issue #162)', () => {
+  it('gives as previous balance that of the fund General, offerings included, in every account, with what was reconciled (issue 162)', () => {
     const entries = [
       entry({ amount: 300_000_00n, ...taken }),
       entry({ amount: 200_000_00n, accountId: 'nequi-tesorero', ...taken }),

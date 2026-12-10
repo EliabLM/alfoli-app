@@ -42,6 +42,7 @@ const form = (concept: string) => ({
   concept,
   amount: '100.000',
   fundId: offerings.id,
+  incomeClass: 'OFFERING',
   accountId: a.cashId,
   memberId: '',
   ministryId: '',

@@ -18,7 +18,7 @@ import type { Entry } from './ledger';
 import type { Member } from './members';
 
 const fund = (id: string, name: string, kind: Fund['kind']): Fund => ({ id, name, kind, active: true, restricted: false });
-/** Tithes and offerings live together in it: the class of the income tells them apart (issue #162). */
+/** Tithes and offerings live together in it: the class of the income tells them apart (issue 162). */
 const general = fund('f-gn', 'General', 'GENERAL');
 const temple = fund('f-te', 'Protemplo', 'REGULAR');
 const funds = [general, temple];

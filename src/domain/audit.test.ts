@@ -145,7 +145,7 @@ describe('describeChanges', () => {
     expect(describeChanges(null, { kind: 'GENERAL' }, names, 'Fund')).toEqual([{ field: 'Tipo', before: null, after: 'Fondo General' }]);
   });
 
-  it('says whether an income of the fund General is a tithe or an offering (issue #162)', () => {
+  it('says whether an income of the fund General is a tithe or an offering (issue 162)', () => {
     expect(describeChanges({ incomeClass: 'OFFERING' }, { incomeClass: 'TITHE' }, names)).toEqual([
       { field: 'Clase', before: 'Ofrenda', after: 'Diezmo' },
     ]);
