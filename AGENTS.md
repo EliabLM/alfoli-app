@@ -52,6 +52,10 @@ Antes de trabajar, lee `GLOSSARY.md`, los ADR de `docs/adr/` y `docs/agents/` (i
 | Diezmo anónimo | `anonymous` (marca del movimiento) |
 | Ofrenda | `Offering` |
 | Diezmo de diezmos | `TitheOfTithes` |
+| Reparto | `Distribution` (bloque `DISTRIBUTION` del acta) |
+| Repartido | `distributed` (del resumen del acta) |
+| Queda | `left` (del resumen del acta) |
+| Otros gastos | `OTHER_EXPENSES` (bloque del acta) |
 | Fondo de diezmos | `TITHES` (tipo de `Fund`) |
 | Fondo de ofrendas | `OFFERINGS` (tipo de `Fund`) |
 | Persona vinculada | `relatedParty` (marca del gasto) |

@@ -18,7 +18,7 @@ import {
   type Reconciliation,
 } from '@/domain/reconciliation';
 import { fortnightSummary, type FortnightSummary } from '@/domain/fortnight-summary';
-import { isLateEntry, minutesTotals, type MinutesTotals } from '@/domain/minutes';
+import { isLateEntry, minutesSheet, minutesTotals, type MinutesRow, type MinutesSheet, type MinutesTotals } from '@/domain/minutes';
 import { openingBalanceSheet, planOpenOpening, type OpeningSheet } from '@/domain/opening-balance';
 import {
   planTitheAdjustment,
@@ -217,14 +217,25 @@ export function getReconciliations(db: Db, userId: string, now: Date = new Date(
   });
 }
 
+/** A line of the minutes: the row of the book with what the blocks read. */
+export type MinutesLine = LedgerRow &
+  MinutesRow & {
+    /** Dated in a fortnight before (story 56). */
+    earlier: boolean;
+    /** On a reversal: the reconciliation that took the entry it undoes. */
+    reverses: Pick<Reconciliation, 'fortnight' | 'opening'> | null;
+  };
+
 export type Minutes = ClosedReconciliation & {
+  /** Read as the sheet of the meeting: the summary of the fortnight and the entries by blocks (spec 175). */
+  sheet: MinutesSheet<MinutesLine>;
   totals: MinutesTotals;
   /** The counted cash and its difference; null when it was not noted (spec 128, story 7). */
   countedCash: CountedCash | null;
   /** The tithes it took, the 10 % proposed on them and what was moved. */
   tithe: { tithes: bigint; proposal: bigint; transferred: bigint | null };
   /** What it took, by real date; `earlier` marks what is dated in a fortnight before (story 56). */
-  movements: (LedgerRow & { earlier: boolean })[];
+  movements: MinutesLine[];
 };
 
 /**
@@ -243,13 +254,29 @@ export function getMinutes(db: Db, userId: string, reconciliationId: string): Pr
     const summary = toClosed(row, closedRows, entries, accounts);
     const funds = (await loadFunds(tx)).sort((a, b) => a.name.localeCompare(b.name, 'es'));
     const taken = entries.filter((entry) => entry.reconciliationId === row.id);
+    const atClosing = entriesAtClosing(entries, closedRows, row.id);
     const book = ledger(funds, taken, { ...(await loadEntryCatalogs(tx)), members: await loadMembers(tx), accounts });
+    const byId = new Map(entries.map((entry) => [entry.id, entry]));
+    const closedById = new Map(closedRows.map((closed) => [closed.id, toReconciliation(closed)]));
+    const lines = book.rows.map((line): MinutesLine => {
+      const entry = byId.get(line.id)!;
+      const original = entry.reversesId ? byId.get(entry.reversesId) : undefined;
+      const took = original?.reconciliationId ? closedById.get(original.reconciliationId) : undefined;
+      return {
+        ...line,
+        earlier: isLateEntry(line, summary.fortnight),
+        reversedType: entry.reversedType ?? null,
+        reverses: took ? { fortnight: took.fortnight, opening: took.opening } : null,
+      };
+    });
     return {
       ...summary,
       countedCash: row.countedCash ? countedCashCheck(funds, taken, row.id, toCents(row.countedCash), accounts) : null,
-      totals: minutesTotals(funds, taken, entriesAtClosing(entries, closedRows, row.id), accounts),
+      // The previous balance is what the closings before this one took.
+      sheet: minutesSheet(funds, accounts, lines, atClosing.filter((entry) => entry.reconciliationId !== row.id)),
+      totals: minutesTotals(funds, taken, atClosing, accounts),
       tithe: { ...takenTithes(funds, taken), transferred: summary.titheTransfer },
-      movements: book.rows.map((line) => ({ ...line, earlier: isLateEntry(line, summary.fortnight) })),
+      movements: lines,
     };
   });
 }

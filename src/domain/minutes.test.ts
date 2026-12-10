@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import type { Fund } from './funds';
-import type { Entry } from './ledger';
-import { isEarlierDated, minutesTotals } from './minutes';
+import { ledger, type Entry } from './ledger';
+import type { Member } from './members';
+import { isEarlierDated, minutesSheet, minutesTotals, type MinutesBlockKind } from './minutes';
 
 const fund = (id: string, name: string, extra: Partial<Fund> = {}): Fund => ({
   id,
@@ -124,5 +125,216 @@ describe('minutesTotals: the totals by fund and by account of the minutes (story
     });
     expect(byFund.find((line) => line.id === 'building')).toMatchObject({ transfers: -10_000_000n, balance: 0n });
     expect(total).toMatchObject({ income: -20_000_000n, expense: -5_000_000n });
+  });
+});
+
+describe('minutesSheet: the minutes read as the sheet of the meeting (spec #175, ticket #176)', () => {
+  const pesos = (amount: number) => BigInt(amount) * 100n;
+  const sheetFunds = [
+    ...funds,
+    fund('tot', 'Diezmo de diezmos', { kind: 'TITHE_OF_TITHES' }),
+    fund('kids', 'Gabinete infantil'),
+  ];
+  const member = (id: string, name: string): Member => ({ id, name, type: 'FAMILY', active: true });
+  const members = [
+    member('m-rios', 'Familia Ríos Prueba'),
+    member('m-alvarez', 'Álvarez Inventado'),
+    member('m-bernal', 'Bernal Castro'),
+    member('m-zea', 'Zea Ficticia'),
+  ];
+
+  const tithe = (memberId: string | null, amount: number, extra: Partial<Entry> = {}) =>
+    entry({ fundId: 'tithes', memberId, anonymous: memberId === null, amount: pesos(amount), concept: 'Diezmo', ...extra });
+  const offering = (amount: number, concept: string, extra: Partial<Entry> = {}) =>
+    entry({ fundId: 'offerings', amount: pesos(amount), concept, ...extra });
+  const expense = (amount: number, concept: string, extra: Partial<Entry> = {}) =>
+    entry({ type: 'EXPENSE', fundId: 'tithes', amount: pesos(amount), concept, ...extra });
+  const titheOfTithes = (amount: number) =>
+    entry({
+      type: 'FUND_TRANSFER',
+      fundId: 'tithes',
+      toFundId: 'tot',
+      amount: pesos(amount),
+      date: '2026-12-06',
+      concept: 'Traslado al Diezmo de diezmos',
+      // Recorded at the closing, after everything else.
+      recordedAt: new Date('2026-12-06T23:00:00Z'),
+    });
+
+  /** The rows of the book the service hands over: `distribution` marks what the reparto of the closing created. */
+  function sheetOf(taken: Entry[], before: Entry[] = [], distribution: Entry[] = []) {
+    const byId = new Map(taken.map((one) => [one.id, one]));
+    const marked = new Set(distribution.map((one) => one.id));
+    const rows = ledger(sheetFunds, taken, { members, accounts }).rows.map((row) => ({
+      ...row,
+      reversedType: byId.get(row.id)?.reversedType ?? null,
+      earlier: row.date < '2026-11-16',
+      distribution: marked.has(row.id),
+    }));
+    return minutesSheet(sheetFunds, accounts, rows, before);
+  }
+  const kinds = (sheet: ReturnType<typeof sheetOf>) => sheet.blocks.map((block) => block.kind);
+  const block = (sheet: ReturnType<typeof sheetOf>, kind: MinutesBlockKind) => sheet.blocks.find((one) => one.kind === kind)!;
+
+  describe('the sheet of the 30th of November', () => {
+    // Invented figures with the totals of the sheet: 15.024.000 + 781.000 = 15.805.000.
+    const tithes = [
+      tithe('m-rios', 5_000_000),
+      tithe('m-bernal', 6_000_000, inNequi),
+      tithe(null, 1_000_000),
+      tithe('m-alvarez', 3_024_000, { accountId: 'a-np' }),
+    ];
+    const offerings = [offering(500_000, 'Ofrenda del culto'), offering(281_000, 'Ofrenda por transferencia', inNequi)];
+    const distribution = [
+      titheOfTithes(1_502_000),
+      expense(8_000_000, 'Pastor principal', { date: '2026-12-06' }),
+      expense(3_000_000, 'Pastora', { date: '2026-12-06', ...inNequi }),
+      expense(1_200_000, 'Arriendo del templo', { date: '2026-12-06' }),
+      entry({ type: 'FUND_TRANSFER', fundId: 'tithes', toFundId: 'kids', amount: pesos(500_000), date: '2026-12-06', concept: 'Gabinete infantil' }),
+    ];
+    const bulbs = expense(45_000, 'Compra de bombillos', { date: '2026-11-25' });
+    const sheet = sheetOf([...tithes, ...offerings, ...distribution, bulbs], [], distribution);
+
+    it('adds up the summary as the sheet: total, distributed and what is left', () => {
+      expect(sheet.summary).toEqual({
+        tithes: pesos(15_024_000),
+        offerings: pesos(781_000),
+        fortnight: pesos(15_805_000),
+        previous: 0n,
+        total: pesos(15_805_000),
+        distributed: pesos(14_202_000),
+        left: pesos(1_603_000),
+      });
+    });
+
+    it('reads its blocks in the order of the sheet, each with its subtotal', () => {
+      expect(sheet.blocks.map((one) => [one.kind, one.subtotal])).toEqual([
+        ['TITHES', pesos(15_024_000)],
+        ['OFFERINGS', pesos(781_000)],
+        ['DISTRIBUTION', pesos(14_202_000)],
+        ['OTHER_EXPENSES', -pesos(45_000)],
+      ]);
+    });
+
+    it('lists the tithes by member in alphabetical order, the anonymous ones last, with the subtotal of each account', () => {
+      const block_ = block(sheet, 'TITHES');
+      expect(block_.rows.map((row) => row.memberName ?? 'Anónimo')).toEqual([
+        'Álvarez Inventado',
+        'Bernal Castro',
+        'Familia Ríos Prueba',
+        'Anónimo',
+      ]);
+      expect(block_.byAccount).toEqual([
+        { accountId: 'a-ef', name: 'Efectivo', amount: pesos(6_000_000) },
+        { accountId: 'a-nt', name: 'Nequi del tesorero', amount: pesos(6_000_000) },
+        { accountId: 'a-np', name: 'Nequi del pastor', amount: pesos(3_024_000) },
+      ]);
+    });
+
+    it('puts the tithe of tithes first in the distribution, and keeps the other expenses apart', () => {
+      expect(block(sheet, 'DISTRIBUTION').rows.map((row) => row.concept)).toEqual([
+        'Traslado al Diezmo de diezmos',
+        'Pastor principal',
+        'Pastora',
+        'Arriendo del templo',
+        'Gabinete infantil',
+      ]);
+      expect(block(sheet, 'OTHER_EXPENSES').rows.map((row) => row.concept)).toEqual(['Compra de bombillos']);
+    });
+  });
+
+  it('a closing of before the distribution: its transfer to the tithe of tithes is the distribution', () => {
+    const sheet = sheetOf([tithe('m-zea', 100_000), titheOfTithes(10_000), expense(20_000, 'Aseo')]);
+
+    expect(kinds(sheet)).toEqual(['TITHES', 'DISTRIBUTION', 'OTHER_EXPENSES']);
+    expect(block(sheet, 'DISTRIBUTION').rows.map((row) => row.concept)).toEqual(['Traslado al Diezmo de diezmos']);
+    expect(sheet.summary).toMatchObject({ total: pesos(100_000), distributed: pesos(10_000), left: pesos(90_000) });
+  });
+
+  it('the previous balance is the one of the tithes and offerings funds as the closing before left them', () => {
+    const before = [
+      tithe('m-zea', 300_000, { reconciliationId: 'before' }),
+      offering(50_000, 'Ofrenda de antes', { reconciliationId: 'before' }),
+      expense(100_000, 'Pago de antes', { reconciliationId: 'before' }),
+      // Another fund is not part of it.
+      entry({ fundId: 'building', amount: pesos(999_000), reconciliationId: 'before' }),
+    ];
+    const sheet = sheetOf([offering(40_000, 'Ofrenda')], before);
+
+    expect(sheet.summary).toEqual({
+      tithes: 0n,
+      offerings: pesos(40_000),
+      fortnight: pesos(40_000),
+      previous: pesos(250_000),
+      total: pesos(290_000),
+      distributed: 0n,
+      left: pesos(290_000),
+    });
+  });
+
+  it('has a block for the incomes of other funds, the transfers, the reversals and the opening balances', () => {
+    const transfer = entry({ type: 'ACCOUNT_TRANSFER', amount: pesos(300_000), toAccountId: 'a-nt', concept: 'Consignación' });
+    const sheet = sheetOf([
+      entry({ type: 'OPENING_BALANCE', fundId: 'building', amount: pesos(70_000), concept: 'Saldo inicial' }),
+      entry({ fundId: 'building', amount: pesos(25_000), concept: 'Rifa del protemplo' }),
+      transfer,
+      entry({ type: 'FUND_TRANSFER', fundId: 'offerings', toFundId: 'building', amount: pesos(10_000), concept: 'Al protemplo' }),
+      entry({ type: 'REVERSAL', reversedType: 'EXPENSE', amount: pesos(40_000), concept: 'Compra de escobas', reversesId: 'x' }),
+    ]);
+
+    expect(sheet.blocks.map((one) => [one.kind, one.subtotal, one.rows.length])).toEqual([
+      ['OPENING', pesos(70_000), 1],
+      ['OTHER_INCOMES', pesos(25_000), 1],
+      ['TRANSFERS', pesos(310_000), 2],
+      ['REVERSALS', pesos(40_000), 1],
+    ]);
+    // Only the tithes have a subtotal by account.
+    expect(sheet.blocks.every((one) => one.byAccount.length === 0)).toBe(true);
+  });
+
+  it('a reversal of a tithe goes in its block and takes it back from the tithes of the summary', () => {
+    const sheet = sheetOf([
+      tithe('m-zea', 100_000),
+      entry({ type: 'REVERSAL', reversedType: 'INCOME', fundId: 'tithes', memberId: 'm-bernal', amount: pesos(30_000), reversesId: 'x' }),
+    ]);
+
+    expect(sheet.summary).toMatchObject({ tithes: pesos(70_000), fortnight: pesos(70_000) });
+    expect(block(sheet, 'TITHES').subtotal).toBe(pesos(100_000));
+    expect(block(sheet, 'REVERSALS').subtotal).toBe(-pesos(30_000));
+  });
+
+  it('keeps the mark of an earlier date on the row, in the block it belongs to', () => {
+    const late = offering(30_000, 'Ofrenda olvidada', { date: '2026-11-02' });
+    const sheet = sheetOf([late, offering(10_000, 'Ofrenda del culto')]);
+
+    expect(block(sheet, 'OFFERINGS').rows.map((row) => [row.concept, row.earlier])).toEqual([
+      ['Ofrenda olvidada', true],
+      ['Ofrenda del culto', false],
+    ]);
+  });
+
+  it('with nothing taken there are no blocks', () => {
+    expect(sheetOf([]).blocks).toEqual([]);
+  });
+
+  it('gives the same figures as the minutes before: every entry once, and the same income and expense', () => {
+    const taken = [
+      tithe('m-rios', 100_000),
+      tithe(null, 20_000, inNequi),
+      offering(30_000, 'Ofrenda'),
+      entry({ fundId: 'building', amount: pesos(5_000), concept: 'Rifa' }),
+      expense(15_000, 'Aseo'),
+      titheOfTithes(12_000),
+      entry({ type: 'ACCOUNT_TRANSFER', amount: pesos(8_000), toAccountId: 'a-nt' }),
+      entry({ type: 'REVERSAL', reversedType: 'INCOME', fundId: 'offerings', amount: pesos(3_000), reversesId: 'x' }),
+      entry({ type: 'REVERSAL', reversedType: 'EXPENSE', amount: pesos(2_000), reversesId: 'y' }),
+    ];
+    const sheet = sheetOf(taken);
+    const { total } = minutesTotals(sheetFunds, taken, taken, accounts);
+    const all = sheet.blocks.flatMap((one) => one.rows);
+
+    expect(all.map((row) => row.id).sort()).toEqual(taken.map((one) => one.id).sort());
+    expect(all.reduce((sum, row) => sum + row.net, 0n)).toBe(total.income - total.expense);
+    expect(sheet.summary.tithes + sheet.summary.offerings).toBe(pesos(147_000));
   });
 });

@@ -74,6 +74,10 @@ _Avoid_: categoría, partida, fondo
 Fondo propio que recibe el 10 % de los diezmos en cada conciliación. La app propone el 10 % del total de diezmos de la conciliación, truncado al peso; el tesorero puede cambiarlo o dejarlo en cero, y al cerrar queda como un traslado entre fondos. Lo no trasladado no queda pendiente.
 _Avoid_: ofrenda de alabanzas, diezmo del diezmo
 
+**Reparto**:
+Lo que deciden los pastores en la reunión con la plata de la quincena: primero el diezmo de diezmos y luego los pagos y los traslados a otros fondos. En el acta, lo repartido se resta del total y lo que queda es el saldo anterior de la próxima reunión. Las conciliaciones cerradas antes de que la app tuviera el paso del reparto muestran como reparto solo su traslado al diezmo de diezmos.
+_Avoid_: ejecución de presupuesto, presupuesto, distribución
+
 ## Control
 
 **Conteo**:
@@ -117,7 +121,7 @@ Una quincena que quedó sin conciliación: las que hay entre la última concilia
 _Avoid_: quincena vencida, atraso
 
 **Acta**:
-Lo que queda de una conciliación cerrada y leen el tesorero y los pastores: quincena, fecha de la reunión, presentes, totales por fondo y por cuenta, plata real y diferencia de cada cuenta con sus notas, efectivo contado con su diferencia (si se anotó), traslado del diezmo de diezmos y movimientos. No se guarda aparte: se arma con los movimientos que tomó. Muestra la cuenta Efectivo, la primera cuenta digital y cualquier otra que tuviera plata anotada, saldo o movimientos: una cuenta creada después no aparece en un acta ya cerrada. De cada presente guarda el nombre que tenía al cerrarse la conciliación, para que el acta no cambie si luego lo cambia.
+Lo que queda de una conciliación cerrada y se lee como la hoja de la reunión: arriba, el resumen de la quincena en siete líneas (diezmos, ofrendas, total quincena, saldo anterior, total, repartido y lo que queda, que es el total menos lo repartido) junto a los presentes; debajo, los movimientos por bloques, cada uno con su subtotal y solo si tiene algo (diezmos por miembro en orden alfabético con los anónimos al final y el subtotal por cuenta, ofrendas, reparto con el diezmo de diezmos como primera línea, otros gastos, traslados y anulaciones); al final, el control por cuenta: la plata real y la diferencia de cada cuenta con sus notas, y el efectivo contado con su diferencia, si se anotó. Los otros gastos y las anulaciones no cambian el resumen: solo salen en su bloque. No se guarda aparte: se arma con los movimientos que tomó, así que un acta ya cerrada se lee igual sin migrar datos. El control muestra la cuenta Efectivo, la primera cuenta digital y cualquier otra que tuviera plata anotada, saldo o movimientos: una cuenta creada después no aparece en un acta ya cerrada. De cada presente guarda el nombre que tenía al cerrarse la conciliación, para que el acta no cambie si luego lo cambia.
 _Avoid_: informe, reporte
 
 **Movimiento de fecha anterior**:
