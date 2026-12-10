@@ -21,7 +21,8 @@ Single-context repo:
 ├── GLOSSARY.md
 └── docs/adr/
     ├── 0001-sin-partida-doble-en-v1.md
-    └── 0002-el-corte-es-la-reunion.md
+    ├── 0002-el-corte-es-la-reunion.md
+    └── 0003-un-solo-fondo-general.md
 ```
 
 ## Use the glossary's vocabulary
