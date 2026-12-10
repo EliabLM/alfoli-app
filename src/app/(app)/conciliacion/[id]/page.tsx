@@ -11,10 +11,8 @@ import { requireAppAccess } from '@/server/current';
 import { getDb } from '@/server/db';
 import { getMinutes } from '@/server/treasury';
 import { BackLink } from '../../bitacora/back-link';
-import { entryTitle } from '@/domain/ledger';
-import { entryDetail, signedAmount } from '../../libro/entries';
+import { MinutesBlocks, MinutesSummary } from './minutes-sheet';
 import { RealMoneyTable } from './real-money-table';
-import { Totals } from './totals';
 
 export const metadata: Metadata = { title: 'Acta' };
 
@@ -43,9 +41,10 @@ function Line({ label, children }: { label: string; children: React.ReactNode })
 }
 
 /**
- * The minutes (Acta) of one closed reconciliation (spec #1, stories 55 and
- * 56). Treasurer and pastors read the same screen: nothing here writes. The
- * approved Design has no board for it, so it uses its cards and badges.
+ * The minutes (Acta) of one closed reconciliation, read as the sheet of the
+ * meeting (spec 175, ticket 176): the summary of the fortnight next to the
+ * attendees, the entries by blocks, then the real money and the counted cash.
+ * Treasurer and pastors read the same screen: nothing here writes.
  */
 export default async function MinutesPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
@@ -53,8 +52,7 @@ export default async function MinutesPage({ params }: { params: Promise<{ id: st
   if (!current.church) redirect('/');
   const minutes = await getMinutes(getDb(), current.user.id, id);
   if (!minutes) notFound();
-  const { totals, tithe, movements, countedCash } = minutes;
-  const earlier = movements.filter((row) => row.earlier).length;
+  const { sheet, countedCash } = minutes;
 
   return (
     <main className="mx-auto flex max-w-3xl flex-col gap-6 px-4 pt-2 pb-8 md:pt-7">
@@ -73,26 +71,31 @@ export default async function MinutesPage({ params }: { params: Promise<{ id: st
         </div>
       </header>
 
-      <Section id="attendees-title" title="Presentes">
-        <Card asChild className="divide-y divide-secondary px-3.5">
-          <ul>
-            {minutes.attendees.map((person) => (
-              <li key={person.userId} className="flex justify-between gap-3 py-2.5 text-sm">
-                <span className="min-w-0 break-words">{person.name}</span>
-                <span className="text-muted-foreground">{ROLE_LABEL[person.role]}</span>
-              </li>
-            ))}
-          </ul>
+      <div className={cn('grid items-start gap-4', !minutes.opening && 'md:grid-cols-2')}>
+        {/* The opening one has no fortnight: only its opening balances. */}
+        {!minutes.opening && <MinutesSummary summary={sheet.summary} />}
+        <Card asChild className="flex flex-col gap-2 p-4">
+          <section aria-labelledby="attendees-title">
+            <h2 id="attendees-title" className="font-serif text-xl font-semibold">
+              Presentes
+            </h2>
+            <ul className="flex flex-col">
+              {minutes.attendees.map((person) => (
+                <li key={person.userId} className="flex justify-between gap-3 border-t border-border py-2 text-[15px]">
+                  <span className="min-w-0 font-semibold break-words">{person.name}</span>
+                  <span className="text-muted-foreground">{ROLE_LABEL[person.role]}</span>
+                </li>
+              ))}
+            </ul>
+          </section>
         </Card>
-      </Section>
+      </div>
 
-      <Section id="funds-title" title="Totales por fondo">
-        <Totals lines={[...totals.byFund, { id: 'total', name: 'Total', ...totals.total, transfers: null }]} />
-      </Section>
-
-      <Section id="accounts-title" title="Totales por cuenta">
-        <Totals lines={totals.byAccount} />
-      </Section>
+      {sheet.blocks.length === 0 ? (
+        <p className="text-sm text-muted-foreground">Esta conciliación no se llevó movimientos.</p>
+      ) : (
+        <MinutesBlocks sheet={sheet} />
+      )}
 
       <Section id="money-title" title="Plata real y diferencias">
         <RealMoneyTable differences={minutes.differences} />
@@ -113,54 +116,6 @@ export default async function MinutesPage({ params }: { params: Promise<{ id: st
           </Card>
         </Section>
       )}
-
-      {/* The opening one only has this when it also took tithes. */}
-      {(!minutes.opening || tithe.tithes !== 0n || Boolean(tithe.transferred)) && (
-        <Section id="tithe-title" title="Diezmo de diezmos">
-          <Card className="px-3.5 py-3 text-sm">
-            <dl className="space-y-1">
-              <Line label="Diezmos de la conciliación">{formatPesos(tithe.tithes)}</Line>
-              <Line label="10 % propuesto">{formatPesos(tithe.proposal)}</Line>
-              <Line label="Trasladado">{tithe.transferred === null ? 'No se registró' : formatPesos(tithe.transferred)}</Line>
-            </dl>
-          </Card>
-        </Section>
-      )}
-
-      <Section id="movements-title" title="Movimientos">
-        {earlier > 0 && (
-          <p className="text-sm text-muted-foreground">
-            {earlier === 1 ? '1 tiene' : `${earlier} tienen`} fecha anterior a la quincena: {earlier === 1 ? 'entró' : 'entraron'} tarde.
-          </p>
-        )}
-        {movements.length === 0 ? (
-          <p className="text-sm text-muted-foreground">Esta conciliación no se llevó movimientos.</p>
-        ) : (
-          <Card asChild className="divide-y divide-secondary px-3.5">
-            <ul>
-              {movements.map((row) => (
-                <li key={row.id} className="flex items-start justify-between gap-3 py-3 text-sm">
-                  <div className="flex min-w-0 flex-col items-start gap-0.5">
-                    <span className="font-semibold break-words">{entryTitle(row)}</span>
-                    <span className="break-words text-muted-foreground">
-                      {dayLabel(row.date)} · {entryDetail(row)}
-                    </span>
-                    {row.reversal && <span className="break-words text-muted-foreground">Motivo: {row.reversal.reason}</span>}
-                    {row.earlier && (
-                      <Badge variant="pending" className="mt-1">
-                        Fecha anterior
-                      </Badge>
-                    )}
-                  </div>
-                  <span className={cn('font-bold whitespace-nowrap tabular-nums', row.net > 0n && 'text-income')}>
-                    {signedAmount(row)}
-                  </span>
-                </li>
-              ))}
-            </ul>
-          </Card>
-        )}
-      </Section>
     </main>
   );
 }

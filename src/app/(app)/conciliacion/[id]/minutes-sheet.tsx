@@ -1,14 +1,191 @@
-import type { MinutesSheet } from '@/domain/minutes';
+import { useId } from 'react';
+import type { MinutesBlock, MinutesBlockKind, MinutesSheet } from '@/domain/minutes';
+import { formatPesos } from '@/domain/money';
+import { reconciliationName } from '@/domain/reconciliation';
+import { dayLabel } from '@/domain/time';
+import { Badge } from '@/components/ui/badge';
+import { Card } from '@/components/ui/card';
+import { cn } from '@/lib/utils';
 import type { MinutesLine } from '@/server/treasury';
+
+// The minutes read as the sheet of the meeting, as the Design (spec 175,
+// ticket 176): the summary of the fortnight and the entries by blocks. The
+// figures come from the domain; this only words them.
+
+function SummaryLine({ label, amount, className, big = false }: { label: string; amount: bigint; className?: string; big?: boolean }) {
+  return (
+    <div className={cn('flex items-baseline justify-between gap-3 py-1', className)}>
+      <dt className="text-[15px]">{label}</dt>
+      <dd className={cn('text-right whitespace-nowrap tabular-nums', big ? 'font-serif text-2xl font-bold' : 'text-[15px]')}>
+        {formatPesos(amount)}
+      </dd>
+    </div>
+  );
+}
 
 /** The summary of the fortnight on top of the minutes: the seven lines of the sheet of the meeting. */
 export function MinutesSummary({ summary }: { summary: MinutesSheet['summary'] }) {
-  void summary;
-  return null;
+  const id = useId();
+  return (
+    <Card asChild className="flex flex-col gap-2 p-4">
+      <section aria-labelledby={id}>
+        <h2 id={id} className="font-serif text-xl font-semibold">
+          Resumen de la quincena
+        </h2>
+        <dl>
+          <SummaryLine label="Diezmos" amount={summary.tithes} />
+          <SummaryLine label="Ofrendas" amount={summary.offerings} />
+          <SummaryLine label="Total quincena" amount={summary.fortnight} className="mt-1 border-t border-border pt-2 font-semibold" />
+          <SummaryLine label="Saldo anterior" amount={summary.previous} />
+          <SummaryLine label="Total" amount={summary.total} className="mt-1 border-t-[3px] border-double border-border pt-2 font-semibold" />
+          {/* What was distributed goes out of the total. */}
+          <SummaryLine label="Repartido" amount={-summary.distributed} />
+          <SummaryLine label="Queda" amount={summary.left} className="font-semibold" big />
+        </dl>
+      </section>
+    </Card>
+  );
+}
+
+const TITLE: Record<MinutesBlockKind, string> = {
+  OPENING: 'Saldos iniciales',
+  TITHES: 'Diezmos',
+  OFFERINGS: 'Ofrendas',
+  OTHER_INCOMES: 'Otros ingresos',
+  DISTRIBUTION: 'Reparto',
+  OTHER_EXPENSES: 'Otros gastos',
+  TRANSFERS: 'Traslados',
+  REVERSALS: 'Anulaciones',
+};
+
+const COUNTED: Record<MinutesBlockKind, [string, string]> = {
+  OPENING: ['saldo', 'saldos'],
+  TITHES: ['diezmo', 'diezmos'],
+  OFFERINGS: ['ofrenda', 'ofrendas'],
+  OTHER_INCOMES: ['ingreso', 'ingresos'],
+  DISTRIBUTION: ['rubro', 'rubros'],
+  OTHER_EXPENSES: ['gasto', 'gastos'],
+  TRANSFERS: ['traslado', 'traslados'],
+  REVERSALS: ['anulación', 'anulaciones'],
+};
+
+const count = (kind: MinutesBlockKind, n: number) => `${n} ${COUNTED[kind][n === 1 ? 0 : 1]}`;
+
+/** What a row reads: its name, the detail under it, the amount and the account on the right. */
+function words(kind: MinutesBlockKind, row: MinutesLine): { title: string; detail?: string; amount: bigint; account?: string } {
+  const withDate = (...parts: (string | null)[]) => [...parts, dayLabel(row.date)].filter(Boolean).join(' · ');
+  switch (kind) {
+    case 'OPENING':
+      return { title: row.fundName, amount: row.net, account: row.accountName };
+    case 'TITHES':
+      return { title: row.memberName ?? 'Anónimo', amount: row.net, account: row.accountName };
+    case 'OTHER_INCOMES':
+      return { title: row.concept, detail: row.fundName, amount: row.net, account: row.accountName };
+    case 'DISTRIBUTION': {
+      const toFund = row.transfer?.toFundName;
+      return toFund
+        ? { title: toFund, detail: `Traslado al fondo ${toFund}`, amount: row.amount, account: row.accountName }
+        : { title: row.concept, detail: row.lineItemName ?? undefined, amount: row.amount, account: row.accountName };
+    }
+    case 'OTHER_EXPENSES':
+      return { title: row.concept, detail: withDate(row.ministryName, row.lineItemName), amount: row.net, account: row.accountName };
+    case 'TRANSFERS':
+      return row.transfer?.toFundName
+        ? { title: row.concept, detail: withDate(`${row.fundName} → ${row.transfer.toFundName}`), amount: row.amount, account: row.accountName }
+        : { title: row.concept, detail: withDate(`${row.accountName} → ${row.transfer?.toAccountName ?? ''}`), amount: row.amount };
+    case 'REVERSALS': {
+      const reason = row.reversal?.reason;
+      const of = row.reverses && (row.reverses.opening ? 'de los saldos iniciales' : `de la ${reconciliationName(row.reverses)}`);
+      return {
+        title: `Anula «${row.concept}»${reason ? ` (${reason})` : ''}`,
+        detail: of ? `Movimiento ${of}` : undefined,
+        // A transfer moves nothing in the total: its reversal reads what it moved.
+        amount: row.net === 0n ? row.amount : row.net,
+        account: row.accountName,
+      };
+    }
+    default:
+      return { title: row.concept, amount: row.net, account: row.accountName };
+  }
+}
+
+function Row({ kind, row }: { kind: MinutesBlockKind; row: MinutesLine }) {
+  const { title, detail, amount, account } = words(kind, row);
+  const nameless = kind === 'TITHES' && !row.memberName;
+  return (
+    <li className="flex items-start gap-3 py-2.5">
+      <div className="flex min-w-0 flex-1 flex-col items-start gap-0.5">
+        <span className={cn('text-[15px] break-words', nameless ? 'font-medium italic' : 'font-semibold')}>{title}</span>
+        {detail && <span className="text-[13px] break-words text-muted-foreground">{detail}</span>}
+        {row.earlier && (
+          <Badge variant="info" className="mt-0.5">
+            Fecha anterior · {dayLabel(row.date)}
+          </Badge>
+        )}
+      </div>
+      <div className="flex flex-none flex-col items-end gap-0.5">
+        <span className="text-[15px] font-bold whitespace-nowrap tabular-nums">{formatPesos(amount)}</span>
+        {account && <span className="text-[13px] whitespace-nowrap text-muted-foreground">{account}</span>}
+      </div>
+    </li>
+  );
+}
+
+function Block({ block, left }: { block: MinutesBlock<MinutesLine>; left: bigint }) {
+  const id = useId();
+  const accountsId = useId();
+  const foot =
+    block.kind === 'DISTRIBUTION'
+      ? `Total repartido ${formatPesos(block.subtotal)} · Queda ${formatPesos(left)}`
+      : block.kind === 'TRANSFERS' && block.rows.every((row) => !row.transfer?.toFundName)
+        ? 'Entre cuentas: no cambian el total.'
+        : block.kind === 'TRANSFERS'
+          ? 'No cambian el total.'
+          : null;
+  return (
+    <Card asChild className="flex flex-col px-4 pt-4">
+      <section aria-labelledby={id}>
+        <div data-testid="block-head" className="flex items-baseline gap-3 pb-2">
+          <div className="flex min-w-0 flex-1 flex-col">
+            <h2 id={id} className="font-serif text-xl font-semibold">
+              {TITLE[block.kind]}
+            </h2>
+            <span className="text-[13px] text-muted-foreground">{count(block.kind, block.rows.length)}</span>
+          </div>
+          <b className="text-[17px] whitespace-nowrap tabular-nums">{formatPesos(block.subtotal)}</b>
+        </div>
+        <ul className="divide-y divide-border border-t border-border">
+          {block.rows.map((row) => (
+            <Row key={row.id} kind={block.kind} row={row} />
+          ))}
+        </ul>
+        {block.byAccount.length > 0 && (
+          <div role="group" aria-labelledby={accountsId} className="-mx-4 flex flex-col gap-1 border-t border-border bg-muted px-4 py-2.5">
+            <span id={accountsId} className="text-[13px] font-semibold text-muted-foreground">
+              Subtotal por cuenta
+            </span>
+            {block.byAccount.map((line) => (
+              <div key={line.accountId} className="flex justify-between gap-3 text-sm">
+                <span className="min-w-0 break-words">{line.name}</span>
+                <span className="font-semibold tabular-nums">{formatPesos(line.amount)}</span>
+              </div>
+            ))}
+          </div>
+        )}
+        {foot && <p className="-mx-4 border-t border-border px-4 py-2.5 text-sm font-semibold">{foot}</p>}
+        <div className="h-2" />
+      </section>
+    </Card>
+  );
 }
 
 /** The entries of the minutes by blocks, each with its subtotal; an empty one is not there. */
 export function MinutesBlocks({ sheet }: { sheet: MinutesSheet<MinutesLine> }) {
-  void sheet;
-  return null;
+  return (
+    <>
+      {sheet.blocks.map((block) => (
+        <Block key={block.kind} block={block} left={sheet.summary.left} />
+      ))}
+    </>
+  );
 }
