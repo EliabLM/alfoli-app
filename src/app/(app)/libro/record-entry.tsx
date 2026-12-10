@@ -69,6 +69,7 @@ export function RecordEntryProvider({
   reloading,
   onSaved,
   transferWith,
+  recordTithe: _recordTithe = false,
   children,
 }: {
   funds: FundOption[];
@@ -88,6 +89,8 @@ export function RecordEntryProvider({
   onSaved: (entryId?: string) => void;
   /** An account to move money out of (or into): the panel opens on that transfer (issue 160). */
   transferWith?: string;
+  /** «Registrar diezmo» of the home page: the panel opens on an income of the tithes fund (issue 182). */
+  recordTithe?: boolean;
   children: ReactNode;
 }) {
   // How the screen was opened, read once: the accounts of the transfer the panel starts with.
