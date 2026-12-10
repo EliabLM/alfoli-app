@@ -40,7 +40,7 @@ const row = (over: Partial<LedgerRow>): LedgerRow => ({
 
 const moved = row({
   id: 'e2',
-  type: 'CHANNEL_TRANSFER',
+  type: 'ACCOUNT_TRANSFER',
   concept: 'Traslado entre cuentas',
   accountId: 'a-nt',
   accountName: 'Nequi del tesorero',

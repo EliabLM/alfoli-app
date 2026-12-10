@@ -6,7 +6,7 @@ import { church as makeChurch } from '@/test/church';
 import { createDb } from './db';
 
 // Cuentas (spec #155, issue #157): where the money is. Every church has the
-// account Efectivo and, migrated from the channel Transferencia, «Nequi del
+// account Efectivo and, for the transfers it already had, «Nequi del
 // tesorero».
 
 /** The migration that creates the accounts, run again over churches registered before it. */

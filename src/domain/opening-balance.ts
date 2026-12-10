@@ -6,7 +6,7 @@
  * and closing it leaves them reconciled, like any other.
  */
 
-import { channelOf, type MoneyAccount } from './accounts';
+import type { MoneyAccount } from './accounts';
 import type { Fund, Rejection } from './funds';
 import { isCalendarDate, type Entry, type PlannedEntry } from './ledger';
 import { parsePesos, type Cents } from './money';
@@ -49,9 +49,7 @@ const newBalance = (date: string, fundId: string, account: MoneyAccount, amount:
   fundId,
   accountId: account.id,
   toAccountId: null,
-  channel: channelOf(account),
   toFundId: null,
-  toChannel: null,
   memberId: null,
   ministryId: null,
   lineItemId: null,

@@ -77,8 +77,8 @@ describe('an expense and the member', () => {
 
     const insert = asApp({ churchId: a.churchId }, (client) =>
       client.query(
-        `INSERT INTO entries (id, church_id, type, date, concept, amount, fund_id, channel, ministry_id, member_id, recorded_by)
-         VALUES ($1, $2, 'EXPENSE', '2026-12-06', 'Gasto con miembro', 1000, $3, 'CASH', $4, $5, $6)`,
+        `INSERT INTO entries (id, church_id, type, date, concept, amount, fund_id, account_id, ministry_id, member_id, recorded_by)
+         VALUES ($1, $2, 'EXPENSE', '2026-12-06', 'Gasto con miembro', 1000, $3, (SELECT id FROM money_accounts WHERE kind = 'CASH'), $4, $5, $6)`,
         [randomUUID(), a.churchId, offerings.id, infantil.id, member.id, a.treasurerId],
       ),
     );
@@ -239,8 +239,8 @@ describe('the entries table', () => {
   const insert = (churchId: string, values: { type: string; ministryId: string | null; fundId: string; recordedBy: string; lineItemId?: string | null }) =>
     asApp({ churchId: a.churchId }, (client) =>
       client.query(
-        `INSERT INTO entries (id, church_id, type, date, concept, amount, fund_id, channel, recorded_by, ministry_id, line_item_id)
-         VALUES ($1, $2, $3::"EntryType", '2026-12-08', 'Directo', 1000, $4, 'CASH', $5, $6, $7)`,
+        `INSERT INTO entries (id, church_id, type, date, concept, amount, fund_id, account_id, recorded_by, ministry_id, line_item_id)
+         VALUES ($1, $2, $3::"EntryType", '2026-12-08', 'Directo', 1000, $4, (SELECT id FROM money_accounts WHERE kind = 'CASH'), $5, $6, $7)`,
         [randomUUID(), churchId, values.type, values.fundId, values.recordedBy, values.ministryId, values.lineItemId ?? null],
       ),
     );
@@ -298,8 +298,8 @@ describe('with two churches', () => {
     const insert = (ministryId: string, lineItemId: string | null) =>
       asApp({ churchId: a.churchId }, (client) =>
         client.query(
-          `INSERT INTO entries (id, church_id, type, date, concept, amount, fund_id, channel, recorded_by, ministry_id, line_item_id)
-           VALUES ($1, $2, 'EXPENSE', '2026-12-08', 'Cruzado', 1000, $3, 'CASH', $4, $5, $6)`,
+          `INSERT INTO entries (id, church_id, type, date, concept, amount, fund_id, account_id, recorded_by, ministry_id, line_item_id)
+           VALUES ($1, $2, 'EXPENSE', '2026-12-08', 'Cruzado', 1000, $3, (SELECT id FROM money_accounts WHERE kind = 'CASH'), $4, $5, $6)`,
           [randomUUID(), a.churchId, offerings.id, a.treasurerId, ministryId, lineItemId],
         ),
       );

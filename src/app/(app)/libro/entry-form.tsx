@@ -84,7 +84,7 @@ export function AmountField({
   onChange: (value: string) => void;
   error?: string;
   label?: string;
-  /** For the real money of a channel, which can be nothing. */
+  /** For the real money of an account, which can be nothing. */
   allowZero?: boolean;
   /** For a form that moves the cursor to the amount, once the member of a tithe is chosen. */
   inputRef?: Ref<HTMLInputElement>;

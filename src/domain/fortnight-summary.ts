@@ -9,7 +9,7 @@ import type { Entry } from './ledger';
 import { minutesTotals } from './minutes';
 import type { Cents } from './money';
 import { pendingEntries } from './reconciliation';
-import { entriesBehind, titheTotals, type TitheTotals } from './tithe-of-tithes';
+import { entriesBehind, previousTithes, titheTransferSummary, type TitheTotals } from './tithe-of-tithes';
 
 export type FortnightSummary = {
   /** The pending tithes, cash and transfer, anonymous ones included, net of their reversals. */
@@ -33,20 +33,21 @@ export function fortnightSummary(
   entries: readonly Entry[],
   lastClosed: TitheTotals['previous']['closed'],
 ): FortnightSummary {
-  const tithe = titheTotals(funds, entries, lastClosed);
+  const previous = previousTithes(funds, entries, lastClosed);
   // The offerings are added up as the minutes do it, fund by fund.
   const offeringsId = funds.find((fund) => fund.kind === 'OFFERINGS')?.id;
   const offering = minutesTotals(funds, pendingEntries(entries), entriesBehind(entries, lastClosed)).byFund.find(
     (line) => line.id === offeringsId,
   );
-  const tithes = tithe.fortnight.total;
+  // The pending tithes: the same figure the 10 % is proposed on.
+  const { tithes } = titheTransferSummary(funds, entries, null);
   const offerings = offering?.income ?? 0n;
-  const balance = tithe.previous.balance + (offering?.balance ?? 0n);
+  const balance = previous.balance + (offering?.balance ?? 0n);
   return {
     tithes,
     offerings,
     fortnight: tithes + offerings,
-    previous: { balance, closed: tithe.previous.closed },
+    previous: { balance, closed: previous.closed },
     total: tithes + offerings + balance,
   };
 }

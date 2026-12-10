@@ -294,7 +294,7 @@ export function AccountTransferForm({
         disabledId={fromAccountId}
         error={missing.to}
       />
-      <OutflowWarning type="CHANNEL_TRANSFER" accounts={accounts} accountId={fromAccountId} amount={amount} />
+      <OutflowWarning type="ACCOUNT_TRANSFER" accounts={accounts} accountId={fromAccountId} amount={amount} />
       <FormError error={state.error} />
       <div className="flex flex-col-reverse gap-2.5 md:flex-row md:justify-end">
         {footer}

@@ -31,9 +31,7 @@ const entry = (date: string, extra: Partial<Entry> = {}): Entry => ({
   fundId: offerings.id,
   accountId: 'a-ef',
   toAccountId: null,
-  channel: 'CASH',
   toFundId: null,
-  toChannel: null,
   memberId: null,
   ministryId: null,
   lineItemId: null,
@@ -193,13 +191,13 @@ const pastorNequi = { id: 'a-np', name: 'Nequi del pastor', kind: 'REGULAR' as c
 const old = { id: 'a-old', name: 'Cuenta vieja', kind: 'REGULAR' as const, active: false };
 const accounts = [cash, nequi, pastorNequi, old];
 
-const inNequi = { accountId: nequi.id, channel: 'TRANSFER' as const };
+const inNequi = { accountId: nequi.id };
 const book = [
   entry('2026-12-04', { amount: 50_000_000n }),
   entry('2026-12-05', { type: 'EXPENSE', amount: 8_000_000n }),
   entry('2026-12-05', { amount: 20_000_000n, ...inNequi }),
-  entry('2026-12-05', { amount: 7_000_000n, accountId: pastorNequi.id, channel: 'TRANSFER' }),
-  entry('2026-12-06', { type: 'CHANNEL_TRANSFER', amount: 10_000_000n, toAccountId: nequi.id, toChannel: 'TRANSFER' }),
+  entry('2026-12-05', { amount: 7_000_000n, accountId: pastorNequi.id }),
+  entry('2026-12-06', { type: 'ACCOUNT_TRANSFER', amount: 10_000_000n, toAccountId: nequi.id }),
   entry('2026-11-20', { amount: 3_000_000n, reconciliationId: 'c-1' }),
 ];
 const line = (account: { id: string; name: string; kind: 'CASH' | 'REGULAR'; active: boolean }, expected: bigint) => ({
@@ -236,7 +234,7 @@ describe('accountDifferences: the real money against the book, account by accoun
   });
 
   it('shows a deactivated account only while it has a balance', () => {
-    const left = [...book, entry('2026-12-05', { amount: 100n, accountId: old.id, channel: 'TRANSFER' })];
+    const left = [...book, entry('2026-12-05', { amount: 100n, accountId: old.id })];
 
     expect(accountDifferences(left, accounts, {}).at(-1)).toEqual(line(old, 100n));
     expect(accountDifferences(book, accounts, {}).map(({ accountId }) => accountId)).not.toContain(old.id);
@@ -261,7 +259,7 @@ describe('closingDifferences: what a closed reconciliation shows', () => {
   });
 
   it('adds any other with money noted or with a balance at the closing, and not one created later', () => {
-    const left = [...cashOnly, entry('2026-12-04', { amount: 5n, accountId: old.id, channel: 'TRANSFER' })];
+    const left = [...cashOnly, entry('2026-12-04', { amount: 5n, accountId: old.id })];
 
     expect(closingDifferences(left, accounts, noted).map(({ accountId }) => accountId)).toEqual([cash.id, nequi.id, pastorNequi.id, old.id]);
     expect(closingDifferences(cashOnly, accounts, {}).map(({ accountId }) => accountId)).toEqual([cash.id, nequi.id]);
@@ -329,7 +327,7 @@ describe('planRealMoney (stories 47 and 49)', () => {
   });
 
   it('takes a deactivated account that still has a balance', () => {
-    expect(plan({ accountId: old.id }, [entry('2026-12-05', { accountId: old.id, channel: 'TRANSFER' })])).toMatchObject({ ok: true });
+    expect(plan({ accountId: old.id }, [entry('2026-12-05', { accountId: old.id })])).toMatchObject({ ok: true });
   });
 
   it('rejects a closed reconciliation and none at all', () => {

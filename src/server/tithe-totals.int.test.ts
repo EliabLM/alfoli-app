@@ -35,9 +35,9 @@ afterAll(async () => {
 
 const tithesFund = async (church = a) => (await listFunds(db, church.treasurerId)).find((fund) => fund.kind === 'TITHES')!.id;
 const member = (church = a) => createMember(db, church.treasurerId, { name: 'Familia Inventada', type: 'FAMILY' });
-const tithe = async (amount: string, channel: string, memberId: string, church = a) =>
+const tithe = async (amount: string, where: 'cash' | 'nequi', memberId: string, church = a) =>
   recordIncome(db, church.treasurerId, {
-    date: '2026-12-15', concept: '', amount, fundId: await tithesFund(church), accountId: channel === 'CASH' ? church.cashId : church.nequiId, memberId,
+    date: '2026-12-15', concept: '', amount, fundId: await tithesFund(church), accountId: where === 'cash' ? church.cashId : church.nequiId, memberId,
   });
 const meet = () => openReconciliation(db, a.treasurerId, new Date('2026-12-06T20:00:00Z'));
 const close = (reconciliationId: string) => closeReconciliation(db, a.treasurerId, { reconciliationId, attendeeIds: [a.treasurerId] });
@@ -61,7 +61,7 @@ async function loadOpening(amount: string) {
 describe('with no closed reconciliation', () => {
   it('the previous balance is zero without opening balances', async () => {
     const family = await member();
-    await tithe('80.000', 'CASH', family.id);
+    await tithe('80.000', 'cash', family.id);
 
     expect(await totals()).toEqual({
       fortnight: { total: 8_000_000n, envelopes: 8_000_000n, transfers: 0n, reversals: 0n },
@@ -79,8 +79,8 @@ describe('with no closed reconciliation', () => {
 describe('with closed reconciliations', () => {
   it('keeps the balance the last closing left, and the fortnight follows each envelope', async () => {
     const family = await member();
-    await tithe('300.000', 'CASH', family.id);
-    await tithe('200.000', 'TRANSFER', family.id);
+    await tithe('300.000', 'cash', family.id);
+    await tithe('200.000', 'nequi', family.id);
     await close((await meet()).id);
 
     const meeting = await meet();
@@ -93,7 +93,7 @@ describe('with closed reconciliations', () => {
     expect(left).toBe(45_000_000n);
 
     await recordEnvelope(db, a.treasurerId, { reconciliationId: meeting.id, memberId: family.id, amount: '120.000' });
-    await tithe('30.000', 'TRANSFER', family.id);
+    await tithe('30.000', 'nequi', family.id);
 
     expect(await totals()).toMatchObject({
       fortnight: { total: 15_000_000n, envelopes: 12_000_000n, transfers: 3_000_000n },
@@ -114,9 +114,9 @@ describe('with closed reconciliations', () => {
 
 it('the pastor reads them, and another church sees none of it', async () => {
   const family = await member();
-  await tithe('300.000', 'CASH', family.id);
+  await tithe('300.000', 'cash', family.id);
   await close((await meet()).id);
-  await tithe('70.000', 'CASH', family.id);
+  await tithe('70.000', 'cash', family.id);
 
   expect(await totals(a.pastorId)).toMatchObject({ fortnight: { total: 7_000_000n }, previous: { balance: 27_000_000n } });
   expect(await totals(b.treasurerId)).toEqual({

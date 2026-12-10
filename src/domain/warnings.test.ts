@@ -84,7 +84,7 @@ describe('warning: an expense leaves a restricted fund below zero (story 33)', (
     expect(warn([], expense('f-gi', 'm-in', '50.000'))).toEqual([]);
   });
 
-  it('counts the whole book of the fund, transfers included, not only what the same channel holds', () => {
+  it('counts the whole book of the fund, transfers included, not only what the same account holds', () => {
     const entries = [income('f-pt', '100.000'), income('f-of', '100.000')];
 
     expect(warn(entries, expense('f-pt', 'm-in', '100.000'))).toEqual([]);
@@ -174,7 +174,7 @@ describe('warning: an expense or a transfer leaves an account below zero (spec 1
     expect(outflowWarning('EXPENSE', 'Nequi del pastor', -6_000_000n)).toBe(
       'Este gasto deja «Nequi del pastor» en \u2212$60.000. Revise que la plata salió de esa cuenta.',
     );
-    expect(outflowWarning('CHANNEL_TRANSFER', 'Efectivo', -100n)).toBe('Este traslado deja «Efectivo» en \u2212$1.');
+    expect(outflowWarning('ACCOUNT_TRANSFER', 'Efectivo', -100n)).toBe('Este traslado deja «Efectivo» en \u2212$1.');
     expect(outflowWarning('EXPENSE', 'Efectivo', 0n)).toBeNull();
   });
 });

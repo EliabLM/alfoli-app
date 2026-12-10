@@ -5,29 +5,20 @@
  * Balances are always added up from the entries, never stored.
  */
 
-import { cashAccount, channelOf, type MoneyAccount } from './accounts';
+import { cashAccount, type MoneyAccount } from './accounts';
 import type { CatalogItem } from './catalog';
 import type { Fund, Rejection } from './funds';
 import type { Member } from './members';
 import { groupPesos, parsePesos, type Cents } from './money';
 
 /**
- * How the money moved: cash, kept by the pastors, or a transfer to a digital
- * account. Everything goes by account (spec 155); the channel stays, taken from
- * the account, until issue 161 takes it out.
- */
-export type Channel = 'CASH' | 'TRANSFER';
-
-export const CHANNELS: readonly Channel[] = ['CASH', 'TRANSFER'];
-
-/**
  * Income, expense and the two transfers (traslados). A transfer is one entry
  * that moves money inside the books: it never counts as income or expense.
  * A reversal (anulación) is the inverse of one of them (stories 37 and 38).
  * An opening balance (saldo inicial) is the money the book starts with (story
- * 19): it adds to its fund and channel without being an income of any day.
+ * 19): it adds to its fund and account without being an income of any day.
  */
-export type EntryType = 'INCOME' | 'EXPENSE' | 'FUND_TRANSFER' | 'CHANNEL_TRANSFER' | 'OPENING_BALANCE' | 'REVERSAL';
+export type EntryType = 'INCOME' | 'EXPENSE' | 'FUND_TRANSFER' | 'ACCOUNT_TRANSFER' | 'OPENING_BALANCE' | 'REVERSAL';
 
 /** What can be reversed: anything but a reversal. */
 export type ReversibleType = Exclude<EntryType, 'REVERSAL'>;
@@ -46,12 +37,8 @@ export type Entry = {
   accountId: string;
   /** Only a transfer between accounts has an account of destination. */
   toAccountId: string | null;
-  /** The channel of its account (see Channel). */
-  channel: Channel;
   /** Only a fund transfer has a fund of destination. */
   toFundId: string | null;
-  /** The channel of the account of destination. */
-  toChannel: Channel | null;
   /** The member who gave it: only a tithe has one. */
   memberId: string | null;
   /** A tithe whose giver is not identified: it carries no member (spec 113, stories 27 to 33). */
@@ -209,15 +196,15 @@ function checkAccount(accounts: readonly MoneyAccount[], id: string, errors: str
   return null;
 }
 
-/** Where the money of an entry is: its account and, while it lives, the channel of that account. */
-const inAccount = (account: MoneyAccount) => ({ accountId: account.id, toAccountId: null, channel: channelOf(account) });
+/** Where the money of an entry is: its account, with no destination. */
+const inAccount = (account: MoneyAccount) => ({ accountId: account.id, toAccountId: null });
 
 /** What an income or an expense is checked against: the catalogs of the church of the user. */
 export type EntryCatalogs = { funds: readonly Fund[]; accounts: readonly MoneyAccount[] };
 
 type Checked = {
   errors: string[];
-  common: Pick<PlannedEntry, 'date' | 'concept' | 'amount' | 'fundId' | 'accountId' | 'toAccountId' | 'channel'> | null;
+  common: Pick<PlannedEntry, 'date' | 'concept' | 'amount' | 'fundId' | 'accountId' | 'toAccountId'> | null;
 };
 
 /**
@@ -283,7 +270,6 @@ export function planIncome(
       type: 'INCOME',
       ...common,
       toFundId: null,
-      toChannel: null,
       memberId,
       ...(anonymous && { anonymous }),
       ministryId: null,
@@ -324,7 +310,6 @@ export function planExpense(
       type: 'EXPENSE',
       ...common,
       toFundId: null,
-      toChannel: null,
       memberId: null,
       ministryId: input.ministryId,
       lineItemId: input.lineItemId || null,
@@ -377,7 +362,6 @@ export function planFundTransfer(catalogs: EntryCatalogs, input: FundTransferInp
       fundId: from.id,
       toFundId: to.id,
       ...inAccount(account),
-      toChannel: null,
       memberId: null,
       ministryId: null,
       lineItemId: null,
@@ -406,14 +390,12 @@ export function planAccountTransfer(catalogs: EntryCatalogs, input: AccountTrans
   return {
     ok: true,
     entry: {
-      type: 'CHANNEL_TRANSFER',
+      type: 'ACCOUNT_TRANSFER',
       ...basics,
       fundId: fund.id,
       toFundId: null,
       accountId: from.id,
       toAccountId: to.id,
-      channel: channelOf(from),
-      toChannel: channelOf(to),
       memberId: null,
       ministryId: null,
       lineItemId: null,
@@ -507,7 +489,7 @@ export function planReversal(
   if (!reason) return reject('Escriba el motivo de la anulación.');
   if (reason.length > MAX_REASON_LENGTH) return reject(`El motivo debe tener como máximo ${MAX_REASON_LENGTH} caracteres.`);
 
-  const { fundId, accountId, toAccountId, channel, toFundId, toChannel, memberId, ministryId, lineItemId, relatedParty, amount } = original;
+  const { fundId, accountId, toAccountId, toFundId, memberId, ministryId, lineItemId, relatedParty, amount } = original;
   return {
     ok: true,
     entry: {
@@ -518,9 +500,7 @@ export function planReversal(
       fundId,
       accountId,
       toAccountId,
-      channel,
       toFundId,
-      toChannel,
       memberId,
       ...(original.anonymous && { anonymous: true }),
       ministryId,
@@ -619,7 +599,7 @@ function effects(entry: Entry): Effect[] {
         { fundId, accountId, amount: -amount },
         { fundId: entry.toFundId ?? fundId, accountId, amount },
       ];
-    case 'CHANNEL_TRANSFER':
+    case 'ACCOUNT_TRANSFER':
       return [
         { fundId, accountId, amount: -amount },
         { fundId, accountId: entry.toAccountId ?? accountId, amount },
@@ -700,7 +680,7 @@ export function ledger(
       fundBalance.set(effect.fundId, (fundBalance.get(effect.fundId) ?? 0n) + effect.amount);
     }
     const { type } = direction(entry);
-    const isTransfer = type === 'FUND_TRANSFER' || type === 'CHANNEL_TRANSFER';
+    const isTransfer = type === 'FUND_TRANSFER' || type === 'ACCOUNT_TRANSFER';
     const isReversal = entry.type === 'REVERSAL';
     // A reversed transfer goes back: its row reads from the destination to the origin.
     const back = isReversal && isTransfer;

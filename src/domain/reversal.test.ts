@@ -16,9 +16,7 @@ const entry = (over: Partial<Entry> = {}): Entry => ({
   fundId: 'of',
   accountId: 'efectivo',
   toAccountId: null,
-  channel: 'CASH',
   toFundId: null,
-  toChannel: null,
   memberId: null,
   ministryId: null,
   lineItemId: null,
@@ -29,7 +27,7 @@ const entry = (over: Partial<Entry> = {}): Entry => ({
 });
 
 const expense = (over: Partial<Entry> = {}) =>
-  entry({ type: 'EXPENSE', concept: 'Compra de sillas', ministryId: 'm1', lineItemId: 'li1', relatedParty: true, accountId: 'nequi-pastor', channel: 'TRANSFER', ...over });
+  entry({ type: 'EXPENSE', concept: 'Compra de sillas', ministryId: 'm1', lineItemId: 'li1', relatedParty: true, accountId: 'nequi-pastor', ...over });
 
 const WHY = { reason: 'Se registró dos veces.', date: '2026-12-12' };
 
@@ -53,9 +51,7 @@ describe('planReversal', () => {
         fundId: 'of',
         accountId: 'nequi-pastor',
         toAccountId: null,
-        channel: 'TRANSFER',
         toFundId: null,
-        toChannel: null,
         memberId: null,
         ministryId: 'm1',
         lineItemId: 'li1',
@@ -69,7 +65,7 @@ describe('planReversal', () => {
   });
 
   it('stays in the accounts of the entry it reverses, a transfer between accounts included', () => {
-    const moved = entry({ type: 'CHANNEL_TRANSFER', accountId: 'nequi-tesorero', toAccountId: 'nequi-pastor', channel: 'TRANSFER', toChannel: 'TRANSFER' });
+    const moved = entry({ type: 'ACCOUNT_TRANSFER', accountId: 'nequi-tesorero', toAccountId: 'nequi-pastor' });
     expect(planReversal([moved], moved, WHY)).toMatchObject({ ok: true, entry: { accountId: 'nequi-tesorero', toAccountId: 'nequi-pastor' } });
   });
 
@@ -131,7 +127,7 @@ describe('the book with a reversal', () => {
       entry(),
       expense({ amount: 30_000_00n }),
       entry({ type: 'FUND_TRANSFER', toFundId: 'pt', amount: 20_000_00n }),
-      entry({ type: 'CHANNEL_TRANSFER', accountId: 'nequi-tesorero', toAccountId: 'nequi-pastor', amount: 5_000_00n }),
+      entry({ type: 'ACCOUNT_TRANSFER', accountId: 'nequi-tesorero', toAccountId: 'nequi-pastor', amount: 5_000_00n }),
     ];
     const all = [...originals, ...originals.map((original) => reverse(original))];
     expect([...fundBalances(all).values()].every((balance) => balance === 0n)).toBe(true);
@@ -160,7 +156,7 @@ describe('the book with a reversal', () => {
   it('shows the reversal of an expense as money coming back and that of a transfer going the other way', () => {
     const spent = expense();
     const moved = entry({ type: 'FUND_TRANSFER', toFundId: 'pt' });
-    const accounts = entry({ type: 'CHANNEL_TRANSFER', toAccountId: 'nequi-pastor', toChannel: 'TRANSFER' });
+    const accounts = entry({ type: 'ACCOUNT_TRANSFER', toAccountId: 'nequi-pastor' });
     const [back, funded, between] = ledger(funds, [reverse(spent), reverse(moved), reverse(accounts)]).rows.sort((a, b) =>
       a.id.localeCompare(b.id),
     );

@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import { originalAccounts, type MoneyAccount } from '@/domain/accounts';
+import type { MoneyAccount } from '@/domain/accounts';
 import { countedCashCheck, countSheet, planCountedCash, type CountedCash, type CountSheet } from '@/domain/count';
 import {
   accountDifferences,
@@ -66,15 +66,6 @@ const toRealMoney = ({ amount, note }: RealMoneyRow): RealMoney => ({ amount: ce
 
 const notedMoney = (rows: readonly RealMoneyRow[]): NotedMoney =>
   Object.fromEntries(rows.map((row) => [row.accountId, toRealMoney(row)]));
-
-/**
- * The columns of the reconciliation that still keep the real money of the two
- * original accounts, by their channel, until the channel goes (issue 161).
- */
-const REAL_MONEY_COLUMNS = [
-  { amount: 'realCash', note: 'cashNote' },
-  { amount: 'realTransfer', note: 'transferNote' },
-] as const;
 
 /** An optional amount of the reconciliation, as its column keeps it. */
 const toCents = (amount: Prisma.Decimal | null) => (amount ? centsFromDecimal(amount.toFixed(2)) : null);
@@ -221,7 +212,7 @@ export function getReconciliations(db: Db, userId: string, now: Date = new Date(
     const today = localDate(now);
     const skipped = skippedFortnights(rows.map(toReconciliation), open?.meetingDate ?? today);
     const incomeDate = proposedIncomeDate(today, open?.fortnight ?? null, closed[0]?.fortnight ?? null);
-    const totals = titheTotals(await loadFunds(tx), entries, closed[0] ?? null);
+    const totals = titheTotals(await loadFunds(tx), entries, closed[0] ?? null, accounts);
     return { open, closed, people, skipped, canLoadOpening: rows.length === 0, incomeDate, titheTotals: totals };
   });
 }
@@ -416,13 +407,6 @@ export function noteRealMoney(
       create: { churchId, reconciliationId, accountId, ...values },
       update: values,
     });
-    const columns = REAL_MONEY_COLUMNS[originalAccounts(accounts).findIndex((account) => account.id === accountId)];
-    if (columns) {
-      await tx.reconciliation.update({
-        where: { id: reconciliationId },
-        data: { [columns.amount]: values.amount, [columns.note]: values.note },
-      });
-    }
 
     const snapshot = (money: RealMoney | null) => ({
       accountId,

@@ -67,7 +67,7 @@ export function minutesTotals(
     add(column.account, entry.accountId, amount);
   }
   // A transfer only moves money, so its balances alone are what it brought and took.
-  const transfers = taken.filter((entry) => kindOf(entry) === 'FUND_TRANSFER' || kindOf(entry) === 'CHANNEL_TRANSFER');
+  const transfers = taken.filter((entry) => kindOf(entry) === 'FUND_TRANSFER' || kindOf(entry) === 'ACCOUNT_TRANSFER');
   const movedFunds = fundBalances(transfers);
   const movedAccounts = accountBalances(transfers);
   const fundBalance = fundBalances(atClosing);

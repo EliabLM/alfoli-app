@@ -160,8 +160,8 @@ describe('the database keeps reversals honest, even if the service is skipped', 
   const insert = (church: Church, over: { reversesId: string | null; amount?: string; reason?: string | null; fundId: string }) =>
     asApp({ churchId: church.churchId }, (client) =>
       client.query(
-        `INSERT INTO entries (id, church_id, type, date, concept, amount, fund_id, channel, recorded_by, reverses_id, reversal_reason)
-         VALUES ($1, $2, 'REVERSAL', '2026-12-12', 'Anulación', $3, $4, 'CASH', $5, $6, $7)`,
+        `INSERT INTO entries (id, church_id, type, date, concept, amount, fund_id, account_id, recorded_by, reverses_id, reversal_reason)
+         VALUES ($1, $2, 'REVERSAL', '2026-12-12', 'Anulación', $3, $4, (SELECT id FROM money_accounts WHERE kind = 'CASH'), $5, $6, $7)`,
         [randomUUID(), church.churchId, over.amount ?? '100000', over.fundId, church.treasurerId, over.reversesId, over.reason === undefined ? 'x' : over.reason],
       ),
     );

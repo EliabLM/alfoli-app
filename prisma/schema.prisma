@@ -139,8 +139,6 @@ enum MoneyAccountKind {
 /// a Nequi), with its own balance (spec 155). Every church has Efectivo; the
 /// others are created by the treasurer. The name is unique per church whatever
 /// the capitals, accents or spaces (an expression index in the migration).
-/// While the app still uses the channel, each entry also points to the account
-/// of its channel (issue 157).
 model MoneyAccount {
   id          String                    @id @db.Uuid
   churchId    String                    @map("church_id") @db.Uuid
@@ -166,19 +164,13 @@ enum EntryType {
   INCOME
   EXPENSE
   FUND_TRANSFER
-  CHANNEL_TRANSFER
-  /// Saldo inicial: what a fund held in a channel when the book started (story
-  /// 19). One per fund and channel, written only while the opening
+  ACCOUNT_TRANSFER
+  /// Saldo inicial: what a fund held in an account when the book started (story
+  /// 19). One per fund and account, written only while the opening
   /// reconciliation is open (index and trigger in the migration).
   OPENING_BALANCE
   /// Anulación: the inverse of a reconciled entry (stories 37 and 38).
   REVERSAL
-}
-
-/// Medio: cash, kept by the pastors, or a transfer to the treasurer's account.
-enum Channel {
-  CASH
-  TRANSFER
 }
 
 /// Movimiento of the ledger (spec #1, stories 22 to 40). Balances are added
@@ -196,16 +188,13 @@ model Entry {
   amount              Decimal         @db.Decimal(14, 2)
   /// The fund of the entry; the fund of origin of a fund transfer.
   fundId              String          @map("fund_id") @db.Uuid
-  /// The channel of the entry; the channel of origin of a channel transfer.
-  channel             Channel
   /// Fund of destination: only a fund transfer has one (CHECK in the migration).
   toFundId            String?         @map("to_fund_id") @db.Uuid
-  /// Channel of destination: only a channel transfer has one (CHECK in the migration).
-  toChannel           Channel?        @map("to_channel")
-  /// The account of the entry, the one of its channel while both live (a
-  /// trigger in the migration checks it); the account of origin of a channel transfer.
+  /// The account of the entry; the account of origin of a transfer between
+  /// accounts. Loose cash is in Efectivo and a transfer of the count in a
+  /// digital one (a trigger in the migration checks it).
   accountId           String          @map("account_id") @db.Uuid
-  /// Account of destination: only a channel transfer has one (CHECK in the migration).
+  /// Account of destination: only a transfer between accounts has one, another one (CHECK in the migration).
   toAccountId         String?         @map("to_account_id") @db.Uuid
   /// Only an expense has a ministry (CHECK in the migration).
   ministryId          String?         @map("ministry_id") @db.Uuid
@@ -285,11 +274,6 @@ model Reconciliation {
   closedAt         DateTime?                 @map("closed_at") @db.Timestamptz(3)
   /// Saldos iniciales: the first one of the church (story 21). One per church (partial unique index).
   opening          Boolean                   @default(false)
-  /// Plata real by channel, and the note that explains its difference with the book. Null until noted.
-  realCash         Decimal?                  @map("real_cash") @db.Decimal(14, 2)
-  cashNote         String?                   @map("cash_note")
-  realTransfer     Decimal?                  @map("real_transfer") @db.Decimal(14, 2)
-  transferNote     String?                   @map("transfer_note")
   /// Efectivo contado: the total of bills counted at the meeting. Null until noted.
   countedCash      Decimal?                  @map("counted_cash") @db.Decimal(14, 2)
   /// Traslado al Diezmo de diezmos: while open, the amount the treasurer chose (null: the proposed 10 %); once closed, what was moved.
@@ -301,7 +285,7 @@ model Reconciliation {
   looseCash        Entry[]                   @relation("ReconciliationLooseCash")
   countedTransfers Entry[]                   @relation("ReconciliationCountedTransfers")
   attendees        ReconciliationAttendee[]
-  /// The plata real by account; while the channels live, also kept in the columns above.
+  /// Plata real by account.
   realMoney        ReconciliationRealMoney[]
 
   /// Target of the foreign keys, so nothing points to a reconciliation of another church.

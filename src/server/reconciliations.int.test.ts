@@ -239,8 +239,8 @@ describe('what is closed, straight in the database', () => {
     const { closedId, openId } = await closedAndOpen();
     const insert = (reconciliationId: string) =>
       sql(
-        `INSERT INTO entries (id, church_id, type, date, concept, amount, fund_id, channel, recorded_by, reconciliation_id)
-         VALUES ($1, $2, 'INCOME', '2026-12-04', 'Ofrenda', 1000, $3, 'CASH', $4, $5)`,
+        `INSERT INTO entries (id, church_id, type, date, concept, amount, fund_id, account_id, recorded_by, reconciliation_id)
+         VALUES ($1, $2, 'INCOME', '2026-12-04', 'Ofrenda', 1000, $3, (SELECT id FROM money_accounts WHERE kind = 'CASH'), $4, $5)`,
         [randomUUID(), a.churchId, offerings.id, a.treasurerId, reconciliationId],
       );
 

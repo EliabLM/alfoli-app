@@ -17,7 +17,7 @@ function Figure({ label, children, strong = false }: { label: string; children: 
   );
 }
 
-/** The totals by fund or by channel: a block per line on a phone, columns on a laptop. */
+/** The totals by fund or by account: a block per line on a phone, columns on a laptop. */
 export function Totals({ lines }: { lines: (Omit<TotalsLine, 'transfers'> & { name: string; transfers: Cents | null })[] }) {
   return (
     <Card className="px-3.5 py-1">

@@ -9,7 +9,7 @@
 
 import type { Fund, Rejection } from './funds';
 import { cashAccount, type MoneyAccount } from './accounts';
-import { bookAmount, fundBalances, incomeKind, planFundTransfer, type Channel, type Entry, type PlannedEntry } from './ledger';
+import { bookAmount, fundBalances, incomeKind, planFundTransfer, type Entry, type PlannedEntry } from './ledger';
 import { parsePesos, type Cents } from './money';
 import { openRejection, pendingEntries, type Reconciliation } from './reconciliation';
 
@@ -55,23 +55,35 @@ export function titheTotals(
   funds: readonly Fund[],
   entries: readonly Entry[],
   lastClosed: TitheTotals['previous']['closed'],
+  accounts: readonly MoneyAccount[],
 ): TitheTotals {
   const pending = pendingTithes(funds, entries);
-  const incomes = (channel: Channel) => sum(pending.filter((entry) => entry.type === 'INCOME' && entry.channel === channel));
-  const behind = entriesBehind(entries, lastClosed);
-  const fund = funds.find((candidate) => candidate.kind === 'TITHES');
+  const cash = cashAccount(accounts)?.id;
+  // In Efectivo it came in an envelope; in any other account, by transfer.
+  const incomes = (inCash: boolean) =>
+    sum(pending.filter((entry) => entry.type === 'INCOME' && (entry.accountId === cash) === inCash));
   return {
     fortnight: {
       total: sum(pending),
-      envelopes: incomes('CASH'),
-      transfers: incomes('TRANSFER'),
+      envelopes: incomes(true),
+      transfers: incomes(false),
       reversals: sum(pending.filter((entry) => entry.type === 'REVERSAL')),
     },
-    previous: {
-      balance: (fund && fundBalances(behind).get(fund.id)) ?? 0n,
-      // Only its name: the caller may pass the whole reconciliation.
-      closed: lastClosed && { fortnight: lastClosed.fortnight, opening: lastClosed.opening ?? false },
-    },
+    previous: previousTithes(funds, entries, lastClosed),
+  };
+}
+
+/** The tithes fund as the last closing left it. */
+export function previousTithes(
+  funds: readonly Fund[],
+  entries: readonly Entry[],
+  lastClosed: TitheTotals['previous']['closed'],
+): TitheTotals['previous'] {
+  const fund = funds.find((candidate) => candidate.kind === 'TITHES');
+  return {
+    balance: (fund && fundBalances(entriesBehind(entries, lastClosed)).get(fund.id)) ?? 0n,
+    // Only its name: the caller may pass the whole reconciliation.
+    closed: lastClosed && { fortnight: lastClosed.fortnight, opening: lastClosed.opening ?? false },
   };
 }
 

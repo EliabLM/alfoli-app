@@ -59,11 +59,11 @@ const transfer = (fromAccountId: string, toAccountId: string, amount: string, us
 
 const balances = async (userId = a.treasurerId) => (await getLedger(db, userId)).byAccount.map((item) => [item.name, item.balance]);
 
-/** The account and channel of an entry as the database keeps them. */
+/** The accounts of an entry as the database keeps them. */
 const stored = (entryId: string) =>
   asApp({ churchId: a.churchId }, async (client) =>
     (await client.query(
-      `SELECT a.name AS account, e.channel::text, d.name AS "toAccount", e.to_channel::text AS "toChannel"
+      `SELECT a.name AS account, d.name AS "toAccount"
        FROM entries e JOIN money_accounts a ON a.id = e.account_id LEFT JOIN money_accounts d ON d.id = e.to_account_id
        WHERE e.id = $1`,
       [entryId],
@@ -138,11 +138,11 @@ describe('the accounts the forms offer', () => {
 });
 
 describe('an income or an expense in the account chosen', () => {
-  it('is saved in that account, with the channel of the account while it lives', async () => {
+  it('is saved in that account', async () => {
     const saved = await income(pastorNequi, '40.000');
 
-    expect(saved).toMatchObject({ accountId: pastorNequi, channel: 'TRANSFER' });
-    expect(await stored(saved.id)).toEqual({ account: 'Nequi del pastor', channel: 'TRANSFER', toAccount: null, toChannel: null });
+    expect(saved).toMatchObject({ accountId: pastorNequi });
+    expect(await stored(saved.id)).toEqual({ account: 'Nequi del pastor', toAccount: null });
   });
 
   it('refuses an account of another church or a deactivated one', async () => {
@@ -161,11 +161,10 @@ describe('an income or an expense in the account chosen', () => {
       ministryId, lineItemId: '', relatedParty: false,
     });
 
-    expect(await stored(saved.id)).toEqual({ account: 'Nequi del pastor', channel: 'TRANSFER', toAccount: null, toChannel: null });
+    expect(await stored(saved.id)).toEqual({ account: 'Nequi del pastor', toAccount: null });
     const updated = (await auditLog(a.churchId)).find((entry) => entry.action === 'entry.updated');
     expect(updated.before).toMatchObject({ accountId: a.cashId });
     expect(updated.after).toMatchObject({ accountId: pastorNequi });
-    expect(updated.after).not.toHaveProperty('channel');
   });
 
   it('warns when an expense leaves its account below zero, and saves it anyway', async () => {
@@ -205,7 +204,7 @@ describe('a transfer between accounts', () => {
     expect(after.total).toBe(before.total);
     expect(after.byFund).toEqual(before.byFund);
     expect(saved).toMatchObject({ concept: 'Traslado entre cuentas', warnings: [] });
-    expect(await stored(saved.id)).toEqual({ account: 'Nequi del tesorero', channel: 'TRANSFER', toAccount: 'Nequi del pastor', toChannel: 'TRANSFER' });
+    expect(await stored(saved.id)).toEqual({ account: 'Nequi del tesorero', toAccount: 'Nequi del pastor' });
     expect(after.rows.at(-1)).toMatchObject({ transfer: { toAccountName: 'Nequi del pastor' }, accountName: 'Nequi del tesorero' });
   });
 
@@ -214,7 +213,7 @@ describe('a transfer between accounts', () => {
 
     const saved = await transfer(a.cashId, pastorNequi, '50.000');
 
-    expect(await stored(saved.id)).toEqual({ account: 'Efectivo', channel: 'CASH', toAccount: 'Nequi del pastor', toChannel: 'TRANSFER' });
+    expect(await stored(saved.id)).toEqual({ account: 'Efectivo', toAccount: 'Nequi del pastor' });
     expect(await balances()).toEqual([
       ['Efectivo', 0n],
       ['Nequi del tesorero', 0n],
@@ -238,7 +237,7 @@ describe('a transfer between accounts', () => {
     const saved = await transfer(a.nequiId, pastorNequi, '1.000');
 
     const created = (await auditLog(a.churchId)).find((entry) => entry.action === 'entry.created' && entry.entityId === saved.id);
-    expect(created.after).toMatchObject({ type: 'CHANNEL_TRANSFER', accountId: a.nequiId, toAccountId: pastorNequi });
+    expect(created.after).toMatchObject({ type: 'ACCOUNT_TRANSFER', accountId: a.nequiId, toAccountId: pastorNequi });
   });
 });
 
@@ -253,7 +252,7 @@ describe('a reversal', () => {
     const back = await reverseEntry(db, a.treasurerId, moved.id, { reason: 'Era a otra cuenta' }, new Date('2026-12-08T15:00:00Z'));
     const refund = await reverseEntry(db, a.treasurerId, spent.id, { reason: 'Se devolvió' }, new Date('2026-12-08T15:00:00Z'));
 
-    expect(await stored(back.id)).toEqual({ account: 'Nequi del tesorero', channel: 'TRANSFER', toAccount: 'Nequi del pastor', toChannel: 'TRANSFER' });
+    expect(await stored(back.id)).toEqual({ account: 'Nequi del tesorero', toAccount: 'Nequi del pastor' });
     expect(await stored(refund.id)).toMatchObject({ account: 'Nequi del pastor' });
     expect(await balances()).toEqual([
       ['Efectivo', 0n],
