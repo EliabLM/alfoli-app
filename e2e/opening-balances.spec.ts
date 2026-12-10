@@ -65,8 +65,19 @@ test('saldos iniciales: se cargan por fondo y cuenta, se anota la diferencia y q
   await expectNoSidewaysScroll(page);
 
   await first.getByRole('link', { name: /ver acta/i }).click();
-  await expect(page.getByRole('heading', { name: 'Acta · saldos iniciales' })).toBeVisible();
-  await expect(page.getByRole('region', { name: 'Saldos iniciales' }).getByTestId('block-head')).toContainText('$700.000');
+  await expect(page.getByRole('heading', { name: 'Acta de apertura', level: 1 })).toBeVisible();
+  await expect(page.getByText(/^Saldos iniciales · \d{1,2}-[a-z]{3}-\d{4}$/)).toBeVisible();
+  await expect(page.getByRole('main').getByText('Apertura', { exact: true })).toBeVisible();
+  const loadedBalances = page.getByRole('region', { name: 'Saldos iniciales' });
+  await expect(loadedBalances.getByTestId('block-head')).toContainText('2 cuentas');
+  await expect(loadedBalances.getByTestId('block-head')).toContainText('$700.000');
+  await expect(loadedBalances.getByRole('listitem').filter({ hasText: 'Efectivo' })).toContainText('Falta $20.000');
+  await expect(loadedBalances.getByRole('listitem').filter({ hasText: 'Efectivo' })).toContainText('Faltan dos billetes');
+  await expect(loadedBalances.getByRole('listitem').filter({ hasText: 'Nequi del tesorero' })).toContainText('$200.000');
+  // There was no count: no summary, no distribution and no control.
+  for (const name of ['Resumen de la quincena', 'Reparto', 'Control']) {
+    await expect(page.getByRole('region', { name })).toHaveCount(0);
+  }
   await expectNoSidewaysScroll(page);
   await page.screenshot({ path: testInfo.outputPath('acta-saldos.png'), fullPage: true });
 

@@ -201,6 +201,36 @@ describe('MinutesBlocks', () => {
     );
   });
 
+  it('reads the opening balances by account, with a real money that did not square on its line (ticket #177)', () => {
+    const check = {
+      accountId: 'a-nt',
+      name: 'Nequi del tesorero',
+      kind: 'REGULAR' as const,
+      active: true,
+      expected: pesos(2_340_000),
+      real: pesos(2_320_000),
+      difference: -pesos(20_000),
+      note: 'Falta un recibo',
+    };
+    const opening = block('OPENING', [line({ type: 'OPENING_BALANCE', concept: 'Saldo inicial' })], 3_590_000, [
+      { accountId: 'a-ef', name: 'Efectivo', amount: pesos(1_250_000) },
+      { accountId: 'a-nt', name: 'Nequi del tesorero', amount: pesos(2_340_000), check },
+      { accountId: 'a-np', name: 'Nequi del pastor', amount: 0n },
+    ]);
+    render(<MinutesBlocks sheet={{ summary, blocks: [opening] }} />);
+    const balances = region('Saldos iniciales');
+
+    expect(within(balances).getByTestId('block-head').textContent).toBe('Saldos iniciales3 cuentas$3.590.000');
+    expect(within(balances).getAllByRole('listitem').map((row) => row.textContent)).toEqual([
+      'Efectivo$1.250.000',
+      'Nequi del tesoreroPlata real $2.320.000 · Falta $20.000Nota: Falta un recibo$2.340.000',
+      'Nequi del pastor$0',
+    ]);
+    expect(balances.textContent).toContain('Lo que había en cada cuenta al empezar a usar Alfolí.');
+    // Only the tithes have a subtotal by account under their rows.
+    expect(within(balances).queryByRole('group', { name: 'Subtotal por cuenta' })).toBeNull();
+  });
+
   it('shows nothing of a block that is not there', () => {
     render(<MinutesBlocks sheet={{ summary, blocks: [tithes] }} />);
 
