@@ -6,21 +6,11 @@
  */
 
 import type { Rejection } from './funds';
-import type { Channel } from './ledger';
 import { formatPesos, type Cents } from './money';
 
 export type MoneyAccountKind = 'CASH' | 'REGULAR';
 
 export type MoneyAccount = { id: string; name: string; kind: MoneyAccountKind; active: boolean };
-
-/**
- * The channel an entry in this account still carries while the channel lives
- * in the database (it goes with issue 161): cash for Efectivo, a transfer for
- * any other. Only the tithe totals still read it.
- */
-export function channelOf(account: Pick<MoneyAccount, 'kind'>): Channel {
-  return account.kind === 'CASH' ? 'CASH' : 'TRANSFER';
-}
 
 /** Efectivo, the account a new income or expense proposes. */
 export function cashAccount<T extends Pick<MoneyAccount, 'kind'>>(accounts: readonly T[]): T | null {

@@ -19,7 +19,7 @@ const WHOLE_PESOS = /^(\d+|\d{1,3}(\.\d{3})+)$/;
 
 /**
  * Reads what the treasurer typed: whole pesos, with or without thousands separators.
- * A movement is never zero; the real money of a channel can be (`allowZero`).
+ * A movement is never zero; the real money of an account can be (`allowZero`).
  */
 export function parsePesos(text: string, options: { allowZero?: boolean } = {}): { ok: true; cents: Cents } | Rejection {
   const cleaned = text.replace(/[\s$]/g, '');

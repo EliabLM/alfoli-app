@@ -175,7 +175,7 @@ describe('recordAccountTransfer', () => {
     const { rows } = await getLedger(db, a.pastorId);
 
     expect(rows[2]).toMatchObject({
-      type: 'CHANNEL_TRANSFER',
+      type: 'ACCOUNT_TRANSFER',
       amount: 5_000_000n,
       fundName: 'Origen',
       accountId: a.nequiId,
@@ -197,7 +197,7 @@ describe('recordAccountTransfer', () => {
         entityId: entry.id,
         before: null,
         after: {
-          type: 'CHANNEL_TRANSFER',
+          type: 'ACCOUNT_TRANSFER',
           date: '2026-12-09',
           concept: 'Consignación del efectivo',
           amount: '300000.00',
@@ -223,32 +223,32 @@ describe('recordAccountTransfer', () => {
 });
 
 describe('the entries table, for transfers', () => {
-  const insert = (values: { type: string; fundId: string; toFundId?: string | null; channel?: string; toChannel?: string | null }) =>
+  const insert = (values: { type: string; fundId: string; toFundId?: string | null; toAccountId?: string | null }) =>
     asApp({ churchId: a.churchId }, (client) =>
       client.query(
-        `INSERT INTO entries (id, church_id, type, date, concept, amount, fund_id, channel, recorded_by, to_fund_id, to_channel)
-         VALUES ($1, $2, $3::"EntryType", '2026-12-09', 'Directo', 1000, $4, $5::"Channel", $6, $7, $8::"Channel")`,
-        [randomUUID(), a.churchId, values.type, values.fundId, values.channel ?? 'CASH', a.treasurerId, values.toFundId ?? null, values.toChannel ?? null],
+        `INSERT INTO entries (id, church_id, type, date, concept, amount, fund_id, account_id, recorded_by, to_fund_id, to_account_id)
+         VALUES ($1, $2, $3::"EntryType", '2026-12-09', 'Directo', 1000, $4, $5, $6, $7, $8)`,
+        [randomUUID(), a.churchId, values.type, values.fundId, a.cashId, a.treasurerId, values.toFundId ?? null, values.toAccountId ?? null],
       ),
     );
 
   it('refuses a transfer without its destination, to the same place, or with the destination of the other kind', async () => {
     await expect(insert({ type: 'FUND_TRANSFER', fundId: offerings.id })).rejects.toThrow(/check constraint/);
     await expect(insert({ type: 'FUND_TRANSFER', fundId: offerings.id, toFundId: offerings.id })).rejects.toThrow(/check constraint/);
-    await expect(insert({ type: 'FUND_TRANSFER', fundId: offerings.id, toFundId: building.id, toChannel: 'TRANSFER' })).rejects.toThrow(/check constraint/);
-    await expect(insert({ type: 'CHANNEL_TRANSFER', fundId: offerings.id })).rejects.toThrow(/check constraint/);
-    await expect(insert({ type: 'CHANNEL_TRANSFER', fundId: offerings.id, toChannel: 'CASH' })).rejects.toThrow(/check constraint/);
-    await expect(insert({ type: 'CHANNEL_TRANSFER', fundId: offerings.id, toChannel: 'TRANSFER', toFundId: building.id })).rejects.toThrow(/check constraint/);
+    await expect(insert({ type: 'FUND_TRANSFER', fundId: offerings.id, toFundId: building.id, toAccountId: a.nequiId })).rejects.toThrow(/check constraint/);
+    await expect(insert({ type: 'ACCOUNT_TRANSFER', fundId: offerings.id })).rejects.toThrow(/check constraint/);
+    await expect(insert({ type: 'ACCOUNT_TRANSFER', fundId: offerings.id, toAccountId: a.cashId })).rejects.toThrow(/check constraint/);
+    await expect(insert({ type: 'ACCOUNT_TRANSFER', fundId: offerings.id, toAccountId: a.nequiId, toFundId: building.id })).rejects.toThrow(/check constraint/);
   });
 
   it('refuses a destination on an income', async () => {
     await expect(insert({ type: 'INCOME', fundId: offerings.id, toFundId: building.id })).rejects.toThrow(/check constraint/);
-    await expect(insert({ type: 'INCOME', fundId: offerings.id, toChannel: 'TRANSFER' })).rejects.toThrow(/check constraint/);
+    await expect(insert({ type: 'INCOME', fundId: offerings.id, toAccountId: a.nequiId })).rejects.toThrow(/check constraint/);
   });
 
   it('accepts the two transfers when they are well formed', async () => {
     await insert({ type: 'FUND_TRANSFER', fundId: offerings.id, toFundId: building.id });
-    await insert({ type: 'CHANNEL_TRANSFER', fundId: offerings.id, toChannel: 'TRANSFER' });
+    await insert({ type: 'ACCOUNT_TRANSFER', fundId: offerings.id, toAccountId: a.nequiId });
   });
 
   it('a fund with transfers into it cannot be deleted in the database (ON DELETE RESTRICT)', async () => {
@@ -299,8 +299,8 @@ describe('with two churches', () => {
   it('the database refuses a transfer of one church pointing to a fund of destination of another', async () => {
     const attempt = asApp({ churchId: a.churchId }, (client) =>
       client.query(
-        `INSERT INTO entries (id, church_id, type, date, concept, amount, fund_id, channel, recorded_by, to_fund_id)
-         VALUES ($1, $2, 'FUND_TRANSFER', '2026-12-09', 'Cruzado', 1000, $3, 'CASH', $4, $5)`,
+        `INSERT INTO entries (id, church_id, type, date, concept, amount, fund_id, account_id, recorded_by, to_fund_id)
+         VALUES ($1, $2, 'FUND_TRANSFER', '2026-12-09', 'Cruzado', 1000, $3, (SELECT id FROM money_accounts WHERE kind = 'CASH'), $4, $5)`,
         [randomUUID(), a.churchId, offerings.id, a.treasurerId, fundOfB.id],
       ),
     );

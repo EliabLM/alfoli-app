@@ -108,8 +108,8 @@ describe('the database keeps the rule even without the service', () => {
   const insert = (fundId: string, member: string | null, isAnonymous: boolean) =>
     asApp({ churchId: a.churchId }, (client) =>
       client.query(
-        `INSERT INTO entries (id, church_id, type, date, concept, amount, fund_id, channel, member_id, anonymous, recorded_by)
-         VALUES ($1, $2, 'INCOME', '2026-12-06', 'Directo', 1000, $3, 'CASH', $4, $5, $6)`,
+        `INSERT INTO entries (id, church_id, type, date, concept, amount, fund_id, account_id, member_id, anonymous, recorded_by)
+         VALUES ($1, $2, 'INCOME', '2026-12-06', 'Directo', 1000, $3, (SELECT id FROM money_accounts WHERE kind = 'CASH'), $4, $5, $6)`,
         [randomUUID(), a.churchId, fundId, member, isAnonymous, a.treasurerId],
       ),
     );
@@ -147,8 +147,8 @@ describe('the database keeps the rule even without the service', () => {
 
     const forged = asApp({ churchId: a.churchId }, (client) =>
       client.query(
-        `INSERT INTO entries (id, church_id, type, date, concept, amount, fund_id, channel, recorded_by, reverses_id, reversal_reason)
-         VALUES ($1, $2, 'REVERSAL', '2026-12-12', 'Anulación', 50000, $3, 'TRANSFER', $4, $5, 'Motivo')`,
+        `INSERT INTO entries (id, church_id, type, date, concept, amount, fund_id, account_id, recorded_by, reverses_id, reversal_reason)
+         VALUES ($1, $2, 'REVERSAL', '2026-12-12', 'Anulación', 50000, $3, (SELECT id FROM money_accounts WHERE kind = 'REGULAR'), $4, $5, 'Motivo')`,
         [randomUUID(), a.churchId, tithes, a.treasurerId, saved.id],
       ),
     );

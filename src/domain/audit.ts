@@ -27,6 +27,8 @@ const ENTRY_NOUN: Record<string, string> = {
   INCOME: 'un ingreso',
   EXPENSE: 'un gasto',
   FUND_TRANSFER: 'un traslado entre fondos',
+  ACCOUNT_TRANSFER: 'un traslado entre cuentas',
+  // The name it had in the logs written before (spec 155): they are never rewritten.
   CHANNEL_TRANSFER: 'un traslado entre cuentas',
   OPENING_BALANCE: 'un saldo inicial',
   REVERSAL: 'una anulación',
@@ -160,6 +162,7 @@ const TYPE = {
   INCOME: 'Ingreso',
   EXPENSE: 'Gasto',
   FUND_TRANSFER: 'Traslado entre fondos',
+  ACCOUNT_TRANSFER: 'Traslado entre cuentas',
   CHANNEL_TRANSFER: 'Traslado entre cuentas',
   OPENING_BALANCE: 'Saldo inicial',
   REVERSAL: 'Anulación',
@@ -200,7 +203,7 @@ const FIELDS: Record<string, Field> = {
   toFundId: named('Fondo de destino'),
   accountId: named('Cuenta'),
   toAccountId: named('Cuenta de destino'),
-  // The logs written before the accounts (spec 155) keep the channel.
+  // The logs written before the accounts (spec 155) keep the channel, then called «Medio».
   channel: mapped('Medio', CHANNEL),
   toChannel: mapped('Medio de destino', CHANNEL),
   anonymous: { label: 'Diezmo anónimo', text: YES_NO },
@@ -302,7 +305,7 @@ export function describeReversal(after: AuditSnapshot): Change[] {
   return describeChanges(null, { amount: after?.amount, reversalReason: after?.reversalReason }, {});
 }
 
-/** One line for what changed, to read before opening the detail: «2 datos cambiaron: monto, medio». */
+/** One line for what changed, to read before opening the detail: «2 datos cambiaron: monto, cuenta». */
 export function summarizeChanges(all: readonly Change[], action?: string): string {
   // What is there only to say what it is about did not change.
   const changes = all.filter((change) => change.before === null || change.before !== change.after);

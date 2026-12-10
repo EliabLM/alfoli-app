@@ -245,19 +245,19 @@ describe('opening balances between churches', () => {
 });
 
 describe('the database, even without the service', () => {
-  const insert = (fundId: string, channel = 'CASH') =>
+  const insert = (fundId: string, accountId = a.cashId) =>
     asApp({ churchId: a.churchId }, (client) =>
       client.query(
-        `INSERT INTO entries (id, church_id, type, date, concept, amount, fund_id, channel, recorded_by)
+        `INSERT INTO entries (id, church_id, type, date, concept, amount, fund_id, account_id, recorded_by)
          VALUES ($1, $2, 'OPENING_BALANCE', '2026-12-27', 'Saldo inicial', 1000, $3, $4, $5)`,
-        [randomUUID(), a.churchId, fundId, channel, a.treasurerId],
+        [randomUUID(), a.churchId, fundId, accountId, a.treasurerId],
       ),
     );
 
   it('takes an opening balance only while the opening reconciliation is open', async () => {
     await expect(insert(tithesId)).rejects.toThrow('opening reconciliation');
     await closedOpening();
-    await expect(insert(tithesId, 'TRANSFER')).rejects.toThrow('opening reconciliation');
+    await expect(insert(tithesId, a.nequiId)).rejects.toThrow('opening reconciliation');
   });
 
   it('keeps one balance per fund and account', async () => {

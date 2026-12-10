@@ -156,7 +156,7 @@ describe('closing with a difference', () => {
     await expect(note(a.cashId, '500.000')).rejects.toThrow('La conciliación ya está cerrada');
     await expect(
       asApp({ churchId: a.churchId }, (client) =>
-        client.query('UPDATE reconciliations SET real_cash = 1 WHERE id = $1', [meeting.id]),
+        client.query('UPDATE reconciliations SET counted_cash = 1 WHERE id = $1', [meeting.id]),
       ),
     ).rejects.toThrow('is closed');
   });

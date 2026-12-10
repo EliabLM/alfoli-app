@@ -27,8 +27,8 @@ async function oldOpening(church: Church, dates: string[], close = true): Promis
     const funds = (await client.query('SELECT id FROM funds ORDER BY name')).rows;
     for (const [index, date] of dates.entries()) {
       await client.query(
-        `INSERT INTO entries (id, church_id, type, date, concept, amount, fund_id, channel, recorded_by)
-         VALUES ($1, $2, 'OPENING_BALANCE', $3, 'Saldo inicial', 1000, $4, 'CASH', $5)`,
+        `INSERT INTO entries (id, church_id, type, date, concept, amount, fund_id, account_id, recorded_by)
+         VALUES ($1, $2, 'OPENING_BALANCE', $3, 'Saldo inicial', 1000, $4, (SELECT id FROM money_accounts WHERE kind = 'CASH'), $5)`,
         [randomUUID(), churchId, date, funds[index].id, treasurerId],
       );
     }

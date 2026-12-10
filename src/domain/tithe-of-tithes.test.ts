@@ -22,9 +22,7 @@ const entry = (over: Partial<Entry>): Entry => ({
   fundId: 'diezmos',
   accountId: 'efectivo',
   toAccountId: null,
-  channel: 'CASH',
   toFundId: null,
-  toChannel: null,
   memberId: null,
   ministryId: null,
   lineItemId: null,
@@ -61,8 +59,8 @@ describe('titheOfTithes', () => {
 });
 
 describe('titheTransferSummary', () => {
-  it('adds up the tithes of both channels and takes 10 % of the total, not of each one', () => {
-    const entries = [entry({ amount: 15_00n }), entry({ amount: 15_00n, channel: 'TRANSFER' })];
+  it('adds up the tithes in every account and takes 10 % of the total, not of each one', () => {
+    const entries = [entry({ amount: 15_00n }), entry({ amount: 15_00n, accountId: 'nequi-tesorero' })];
 
     expect(titheTransferSummary(funds, entries, null)).toEqual({
       tithes: 30_00n,
@@ -126,7 +124,6 @@ describe('planTitheTransfer', () => {
         fundId: 'diezmos',
         toFundId: 'ddd',
         accountId: 'efectivo',
-        channel: 'CASH',
       },
     });
   });
@@ -147,17 +144,17 @@ describe('planTitheTransfer', () => {
   it('takes the account where most of the tithes came, among all of them', () => {
     const entries = [
       entry({ amount: 40_000_00n }),
-      entry({ amount: 30_000_00n, accountId: 'nequi-tesorero', channel: 'TRANSFER' }),
-      entry({ amount: 50_000_00n, accountId: 'nequi-pastor', channel: 'TRANSFER' }),
+      entry({ amount: 30_000_00n, accountId: 'nequi-tesorero' }),
+      entry({ amount: 50_000_00n, accountId: 'nequi-pastor' }),
     ];
 
-    expect(planTitheTransfer(funds, entries, meeting, null, accounts)).toMatchObject({ entry: { accountId: 'nequi-pastor', channel: 'TRANSFER' } });
+    expect(planTitheTransfer(funds, entries, meeting, null, accounts)).toMatchObject({ entry: { accountId: 'nequi-pastor' } });
   });
 
   it('takes Efectivo when it is even', () => {
-    const entries = [entry({ amount: 50_000_00n, accountId: 'nequi-pastor', channel: 'TRANSFER' }), entry({ amount: 50_000_00n })];
+    const entries = [entry({ amount: 50_000_00n, accountId: 'nequi-pastor' }), entry({ amount: 50_000_00n })];
 
-    expect(planTitheTransfer(funds, entries, meeting, null, accounts)).toMatchObject({ entry: { accountId: 'efectivo', channel: 'CASH' } });
+    expect(planTitheTransfer(funds, entries, meeting, null, accounts)).toMatchObject({ entry: { accountId: 'efectivo' } });
   });
 });
 
@@ -217,13 +214,13 @@ describe('titheTotals: what the treasurer sees while recording (spec 113, storie
     expect(fortnight.total).toBe(titheTransferSummary(funds, entries, null).tithes);
   });
 
-  it('gives as previous balance that of the tithes fund, both channels, with what was reconciled', () => {
+  it('gives as previous balance that of the tithes fund, in every account, with what was reconciled', () => {
     const entries = [
       entry({ amount: 300_000_00n, ...taken }),
-      entry({ amount: 200_000_00n, channel: 'TRANSFER', ...taken }),
+      entry({ amount: 200_000_00n, accountId: 'nequi-tesorero', ...taken }),
       entry({ type: 'EXPENSE', amount: 80_000_00n, ...taken }),
       entry({ type: 'FUND_TRANSFER', toFundId: 'ddd', amount: 50_000_00n, ...taken }),
-      entry({ type: 'CHANNEL_TRANSFER', toChannel: 'TRANSFER', amount: 10_000_00n, ...taken }),
+      entry({ type: 'ACCOUNT_TRANSFER', toAccountId: 'nequi-tesorero', amount: 10_000_00n, ...taken }),
       entry({ fundId: 'ofrendas', amount: 9_000_00n, ...taken }),
       // Pending: it does not move the balance the last meeting left.
       entry({ amount: 999_000_00n }),
@@ -236,7 +233,7 @@ describe('titheTotals: what the treasurer sees while recording (spec 113, storie
   it('with no closed reconciliation, the previous balance is the opening balance of the fund', () => {
     const entries = [
       entry({ type: 'OPENING_BALANCE', amount: 500_000_00n }),
-      entry({ type: 'OPENING_BALANCE', amount: 40_000_00n, channel: 'TRANSFER' }),
+      entry({ type: 'OPENING_BALANCE', amount: 40_000_00n, accountId: 'nequi-tesorero' }),
       entry({ type: 'OPENING_BALANCE', amount: 8_000_00n, fundId: 'ofrendas' }),
       entry({ amount: 100_000_00n }),
     ];

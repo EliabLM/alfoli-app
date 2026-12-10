@@ -244,8 +244,8 @@ describe('a tithe with its member (stories 23 and 24)', () => {
     it('the database refuses an entry of one church pointing to a member of another', async () => {
       const insert = asApp({ churchId: a.churchId }, (client) =>
         client.query(
-          `INSERT INTO entries (id, church_id, type, date, concept, amount, fund_id, channel, member_id, recorded_by)
-           VALUES ($1, $2, 'INCOME', '2026-12-06', 'Cruzado', 1000, $3, 'CASH', $4, $5)`,
+          `INSERT INTO entries (id, church_id, type, date, concept, amount, fund_id, account_id, member_id, recorded_by)
+           VALUES ($1, $2, 'INCOME', '2026-12-06', 'Cruzado', 1000, $3, (SELECT id FROM money_accounts WHERE kind = 'CASH'), $4, $5)`,
           [randomUUID(), a.churchId, tithes.id, memberOfB.id, a.treasurerId],
         ),
       );
@@ -292,8 +292,8 @@ describe('the entries table', () => {
   it('refuses an amount of zero or less, whatever the app sends', async () => {
     const insert = asApp({ churchId: a.churchId }, (client) =>
       client.query(
-        `INSERT INTO entries (id, church_id, type, date, concept, amount, fund_id, channel, recorded_by)
-         VALUES ($1, $2, 'INCOME', '2026-12-06', 'Cero', 0, $3, 'CASH', $4)`,
+        `INSERT INTO entries (id, church_id, type, date, concept, amount, fund_id, account_id, recorded_by)
+         VALUES ($1, $2, 'INCOME', '2026-12-06', 'Cero', 0, $3, (SELECT id FROM money_accounts WHERE kind = 'CASH'), $4)`,
         [randomUUID(), a.churchId, offerings.id, a.treasurerId],
       ),
     );
@@ -339,8 +339,8 @@ describe('with two churches', () => {
   it('the database refuses an entry of one church pointing to a fund of another', async () => {
     const insert = asApp({ churchId: a.churchId }, (client) =>
       client.query(
-        `INSERT INTO entries (id, church_id, type, date, concept, amount, fund_id, channel, recorded_by)
-         VALUES ($1, $2, 'INCOME', '2026-12-06', 'Cruzado', 1000, $3, 'CASH', $4)`,
+        `INSERT INTO entries (id, church_id, type, date, concept, amount, fund_id, account_id, recorded_by)
+         VALUES ($1, $2, 'INCOME', '2026-12-06', 'Cruzado', 1000, $3, (SELECT id FROM money_accounts WHERE kind = 'CASH'), $4)`,
         [randomUUID(), a.churchId, fundOfB.id, a.treasurerId],
       ),
     );
@@ -351,8 +351,8 @@ describe('with two churches', () => {
   it('cannot insert entries for the other church', async () => {
     const insert = asApp({ churchId: a.churchId }, (client) =>
       client.query(
-        `INSERT INTO entries (id, church_id, type, date, concept, amount, fund_id, channel, recorded_by)
-         VALUES ($1, $2, 'INCOME', '2026-12-06', 'Intruso', 1000, $3, 'CASH', $4)`,
+        `INSERT INTO entries (id, church_id, type, date, concept, amount, fund_id, account_id, recorded_by)
+         VALUES ($1, $2, 'INCOME', '2026-12-06', 'Intruso', 1000, $3, (SELECT id FROM money_accounts WHERE kind = 'CASH'), $4)`,
         [randomUUID(), b.churchId, fundOfB.id, a.treasurerId],
       ),
     );

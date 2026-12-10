@@ -20,9 +20,7 @@ const entry = (extra: Partial<Entry> = {}): Entry => ({
   fundId: offerings.id,
   accountId: 'a-ef',
   toAccountId: null,
-  channel: 'CASH',
   toFundId: null,
-  toChannel: null,
   memberId: null,
   ministryId: null,
   lineItemId: null,
@@ -46,10 +44,10 @@ describe('fortnightSummary (spec 128, stories 25 to 34)', () => {
     const entries = [
       tithe(700_000),
       tithe(130_000, { anonymous: true }),
-      tithe(250_000, { channel: 'TRANSFER' }),
+      tithe(250_000, { accountId: 'a-nt' }),
       offering(60_000),
       offering(15_000),
-      offering(45_000, { channel: 'TRANSFER' }),
+      offering(45_000, { accountId: 'a-nt' }),
     ];
 
     expect(fortnightSummary(funds, entries, null)).toEqual({
@@ -77,11 +75,11 @@ describe('fortnightSummary (spec 128, stories 25 to 34)', () => {
     });
   });
 
-  it('the previous balance is the tithes and offerings funds as the last closing left them, in both channels', () => {
+  it('the previous balance is the tithes and offerings funds as the last closing left them, in every account', () => {
     const taken = { reconciliationId: 'c-1' };
     const entries = [
       tithe(500_000, taken),
-      offering(200_000, { ...taken, channel: 'TRANSFER' }),
+      offering(200_000, { ...taken, accountId: 'a-nt' }),
       entry({ ...taken, type: 'EXPENSE', amount: pesos(30_000) }),
       // What the closing moved to the Diezmo de diezmos is no longer of the tithes.
       entry({ ...taken, type: 'FUND_TRANSFER', fundId: tithes.id, toFundId: titheOfTithes.id, amount: pesos(50_000) }),
@@ -100,7 +98,7 @@ describe('fortnightSummary (spec 128, stories 25 to 34)', () => {
   });
 
   it('without a closed reconciliation the previous balance is the opening balances of those two funds', () => {
-    const entries = [opening(tithes.id, 300_000), opening(offerings.id, 80_000, { channel: 'TRANSFER' }), opening(temple.id, 999_000)];
+    const entries = [opening(tithes.id, 300_000), opening(offerings.id, 80_000, { accountId: 'a-nt' }), opening(temple.id, 999_000)];
 
     expect(fortnightSummary(funds, entries, null)).toMatchObject({
       tithes: 0n,
@@ -130,7 +128,7 @@ describe('fortnightSummary (spec 128, stories 25 to 34)', () => {
         reversedType: 'INCOME',
         reversesId: original.id,
         fundId: original.fundId,
-        channel: original.channel,
+        accountId: original.accountId,
         amount: original.amount,
       });
     const entries = [reversed, given, reversal(reversed), reversal(given), tithe(100_000), offering(40_000)];

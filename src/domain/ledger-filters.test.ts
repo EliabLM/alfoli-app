@@ -31,9 +31,7 @@ const entry = (id: string, extra: Partial<Entry> = {}): Entry => ({
   fundId: 'f-of',
   accountId: 'a-ef',
   toAccountId: null,
-  channel: 'CASH',
   toFundId: null,
-  toChannel: null,
   memberId: null,
   ministryId: null,
   lineItemId: null,
@@ -45,21 +43,20 @@ const entry = (id: string, extra: Partial<Entry> = {}): Entry => ({
 
 const entries = [
   entry('offering', { reconciliationId: 'r-1' }),
-  entry('tithe', { fundId: 'f-di', accountId: 'a-nt', channel: 'TRANSFER', memberId: 'm-1' }),
+  entry('tithe', { fundId: 'f-di', accountId: 'a-nt', memberId: 'm-1' }),
   entry('cleaning', { type: 'EXPENSE', ministryId: 'mi-adm', lineItemId: 'li-aseo' }),
-  entry('instruments', { type: 'EXPENSE', accountId: 'a-nt', channel: 'TRANSFER', ministryId: 'mi-ala', reconciliationId: 'r-1' }),
+  entry('instruments', { type: 'EXPENSE', accountId: 'a-nt', ministryId: 'mi-ala', reconciliationId: 'r-1' }),
   entry('to building', { type: 'FUND_TRANSFER', toFundId: 'f-pt' }),
-  entry('to account', { type: 'CHANNEL_TRANSFER', fundId: 'f-pt', toAccountId: 'a-np', toChannel: 'TRANSFER' }),
+  entry('to account', { type: 'ACCOUNT_TRANSFER', fundId: 'f-pt', toAccountId: 'a-np' }),
   entry('undo instruments', {
     type: 'REVERSAL',
     reversedType: 'EXPENSE',
     reversesId: 'instruments',
     reversalReason: 'Cobro repetido',
     accountId: 'a-nt',
-    channel: 'TRANSFER',
     ministryId: 'mi-ala',
   }),
-  entry('pastor offering', { accountId: 'a-np', channel: 'TRANSFER' }),
+  entry('pastor offering', { accountId: 'a-np' }),
 ];
 const catalog = (id: string, name: string) => ({ id, name, active: false, protected: false });
 const { rows } = ledger(funds, entries, {
@@ -188,6 +185,6 @@ describe('the filters in the address', () => {
   });
 
   it('ignores what the book does not have: another church, an old link or a typo', () => {
-    expect(read('fondo=f-otra&ministerio=x&rubro=x&cuenta=a-otra&medio=efectivo&miembro=x&estado=anulado&otro=1')).toEqual({});
+    expect(read('fondo=f-otra&ministerio=x&rubro=x&cuenta=a-otra&miembro=x&estado=anulado&otro=1')).toEqual({});
   });
 });

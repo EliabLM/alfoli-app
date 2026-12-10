@@ -60,16 +60,17 @@ export async function insertChurch(name: string) {
       churchId,
       userId,
     ]);
+    const cashId = randomUUID();
     await client.query(
       `INSERT INTO money_accounts (id, church_id, name, kind) VALUES ($1, $3, $4, 'CASH'), ($2, $3, $5, 'REGULAR')`,
-      [randomUUID(), randomUUID(), churchId, `Efectivo ${name}`, `Nequi ${name}`],
+      [cashId, randomUUID(), churchId, `Efectivo ${name}`, `Nequi ${name}`],
     );
     const fundId = randomUUID();
     await client.query(`INSERT INTO funds (id, church_id, name) VALUES ($1, $2, $3)`, [fundId, churchId, `Fondo ${name}`]);
     await client.query(
-      `INSERT INTO entries (id, church_id, type, date, concept, amount, fund_id, channel, recorded_by)
-       VALUES ($1, $2, 'INCOME', '2026-12-06', $3, 1000, $4, 'CASH', $5)`,
-      [randomUUID(), churchId, `Ingreso ${name}`, fundId, userId],
+      `INSERT INTO entries (id, church_id, type, date, concept, amount, fund_id, account_id, recorded_by)
+       VALUES ($1, $2, 'INCOME', '2026-12-06', $3, 1000, $4, $5, $6)`,
+      [randomUUID(), churchId, `Ingreso ${name}`, fundId, cashId, userId],
     );
     await client.query(`INSERT INTO ministries (id, church_id, name) VALUES ($1, $2, $3)`, [
       randomUUID(),

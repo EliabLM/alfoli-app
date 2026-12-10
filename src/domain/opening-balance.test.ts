@@ -28,18 +28,16 @@ const closedAccount = { id: 'a-old', name: 'Cuenta vieja', kind: 'REGULAR' as co
 const accounts = [cash, nequi, pastorNequi, closedAccount];
 
 let sequence = 0;
-const opening = (fundId: string, channel: Entry['channel'], amount: bigint, extra: Partial<Entry> = {}): Entry => ({
+const opening = (fundId: string, accountId: string, amount: bigint, extra: Partial<Entry> = {}): Entry => ({
   id: `e-${++sequence}`,
   type: 'OPENING_BALANCE',
   date: '2026-12-27',
   concept: 'Saldo inicial',
   amount,
   fundId,
-  accountId: channel === 'CASH' ? 'a-ef' : 'a-nt',
+  accountId,
   toAccountId: null,
-  channel,
   toFundId: null,
-  toChannel: null,
   memberId: null,
   ministryId: null,
   lineItemId: null,
@@ -94,12 +92,11 @@ describe('planOpeningBalances', () => {
         amount: 120_000_000n,
         fundId: tithes.id,
         accountId: cash.id,
-        channel: 'CASH',
         memberId: null,
         ministryId: null,
       }),
-      expect.objectContaining({ amount: 35_000_000n, fundId: building.id, accountId: nequi.id, channel: 'TRANSFER' }),
-      expect.objectContaining({ amount: 8_000_000n, fundId: building.id, accountId: pastorNequi.id, channel: 'TRANSFER' }),
+      expect.objectContaining({ amount: 35_000_000n, fundId: building.id, accountId: nequi.id }),
+      expect.objectContaining({ amount: 8_000_000n, fundId: building.id, accountId: pastorNequi.id }),
     ]);
   });
 
@@ -200,7 +197,7 @@ describe('openingBalanceSheet', () => {
 });
 
 describe('opening balances in the book', () => {
-  const entries = [opening(tithes.id, 'CASH', 100_000n), opening(building.id, 'TRANSFER', 50_000n)];
+  const entries = [opening(tithes.id, 'a-ef', 100_000n), opening(building.id, 'a-nt', 50_000n)];
 
   it('add to the balances of fund and account without counting as income or expense', () => {
     const accounts = [
@@ -253,7 +250,7 @@ describe('opening balances in the book', () => {
       ok: true,
       entry: { type: 'REVERSAL', reversedType: 'OPENING_BALANCE' },
     });
-    const reversal = opening(tithes.id, 'CASH', 100_000n, { type: 'REVERSAL', reversedType: 'OPENING_BALANCE' });
+    const reversal = opening(tithes.id, 'a-ef', 100_000n, { type: 'REVERSAL', reversedType: 'OPENING_BALANCE' });
     const book = ledger(funds, [reconciled, reversal]);
     expect(book.total).toBe(0n);
     expect(book.rows[1]).toMatchObject({ income: null, expense: null, net: -100_000n });
@@ -262,7 +259,7 @@ describe('opening balances in the book', () => {
 
 describe('closing the opening reconciliation', () => {
   const people: ChurchPerson[] = [{ userId: 'u-1', name: 'Tesorera de Prueba', role: 'TREASURER' }];
-  const entries = [opening(tithes.id, 'CASH', 100_000n)];
+  const entries = [opening(tithes.id, 'a-ef', 100_000n)];
   const money = { amount: 90_000n, note: null };
 
   const all = { [cash.id]: money, [nequi.id]: { amount: 0n, note: null }, [pastorNequi.id]: { amount: 0n, note: null } };
@@ -309,15 +306,15 @@ describe('the fortnight of the opening reconciliation (issue #76)', () => {
   const close = (entries: Entry[]) => planClose(current, entries, people, ['u-1'], noted, accounts);
 
   it('is the one of the date of the balances, not of the day they are loaded', () => {
-    const entries = [opening(tithes.id, 'CASH', 1n, { date: '2026-10-05' })];
+    const entries = [opening(tithes.id, 'a-ef', 1n, { date: '2026-10-05' })];
 
     expect(close(entries)).toMatchObject({ ok: true, fortnight: '2026-09-30', balancesDate: '2026-10-05' });
   });
 
   it('follows the latest date when the balances do not share it, as the form shows it', () => {
     const entries = [
-      opening(tithes.id, 'CASH', 1n, { date: '2026-10-05' }),
-      opening(offerings.id, 'CASH', 1n, { date: '2026-10-20' }),
+      opening(tithes.id, 'a-ef', 1n, { date: '2026-10-05' }),
+      opening(offerings.id, 'a-ef', 1n, { date: '2026-10-20' }),
     ];
 
     expect(close(entries)).toMatchObject({ fortnight: '2026-10-15', balancesDate: '2026-10-20' });
@@ -328,7 +325,7 @@ describe('the fortnight of the opening reconciliation (issue #76)', () => {
   });
 
   it('does not move in any other reconciliation', () => {
-    const entries = [opening(tithes.id, 'CASH', 1n, { date: '2026-10-05' })];
+    const entries = [opening(tithes.id, 'a-ef', 1n, { date: '2026-10-05' })];
 
     expect(planClose({ ...current, opening: false }, entries, people, ['u-1'])).toMatchObject({
       fortnight: '2026-11-30',
@@ -337,7 +334,7 @@ describe('the fortnight of the opening reconciliation (issue #76)', () => {
   });
 
   it('is where the skipped fortnights are counted from', () => {
-    const result = close([opening(tithes.id, 'CASH', 1n, { date: '2026-10-05' })]);
+    const result = close([opening(tithes.id, 'a-ef', 1n, { date: '2026-10-05' })]);
     const fortnight = result.ok ? result.fortnight : '';
 
     expect(skippedFortnights([{ status: 'CLOSED', fortnight }], '2026-12-07')).toEqual([

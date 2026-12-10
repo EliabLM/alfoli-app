@@ -28,9 +28,7 @@ const entry = (extra: Partial<Entry> = {}): Entry => ({
   fundId: 'offerings',
   accountId: 'a-ef',
   toAccountId: null,
-  channel: 'CASH',
   toFundId: null,
-  toChannel: null,
   memberId: null,
   ministryId: null,
   lineItemId: null,
@@ -63,7 +61,7 @@ const accounts = [
   { id: 'a-np', name: 'Nequi del pastor', kind: 'REGULAR' as const, active: true },
   { id: 'a-later', name: 'Cuenta creada después', kind: 'REGULAR' as const, active: true },
 ];
-const inNequi = { accountId: 'a-nt', channel: 'TRANSFER' as const };
+const inNequi = { accountId: 'a-nt' };
 
 describe('minutesTotals: the totals by fund and by account of the minutes (story 55, spec 155)', () => {
   const before = entry({ amount: 50_000_000n, reconciliationId: 'before' });
@@ -71,8 +69,8 @@ describe('minutesTotals: the totals by fund and by account of the minutes (story
   const offering = entry({ amount: 20_000_000n });
   const expense = entry({ type: 'EXPENSE', amount: 5_000_000n });
   const toBuilding = entry({ type: 'FUND_TRANSFER', amount: 10_000_000n, toFundId: 'building' });
-  const deposit = entry({ type: 'CHANNEL_TRANSFER', amount: 30_000_000n, toAccountId: 'a-nt', toChannel: 'TRANSFER' });
-  const toPastor = entry({ type: 'CHANNEL_TRANSFER', amount: 40_000_000n, ...inNequi, toAccountId: 'a-np', toChannel: 'TRANSFER' });
+  const deposit = entry({ type: 'ACCOUNT_TRANSFER', amount: 30_000_000n, toAccountId: 'a-nt' });
+  const toPastor = entry({ type: 'ACCOUNT_TRANSFER', amount: 40_000_000n, ...inNequi, toAccountId: 'a-np' });
   const taken = [tithe, offering, expense, toBuilding, deposit, toPastor];
   const totals = minutesTotals(funds, taken, [before, ...taken], accounts);
 

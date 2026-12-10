@@ -43,7 +43,7 @@ export function restrictedOverdrawn(funds: readonly Fund[], entries: readonly En
 }
 
 /** Entries that take money out of an account: the expense, and the transfer between accounts out of its origin. */
-type Outflow = 'EXPENSE' | 'CHANNEL_TRANSFER';
+type Outflow = 'EXPENSE' | 'ACCOUNT_TRANSFER';
 
 /**
  * What the treasurer reads when money leaves an account that does not hold
@@ -62,7 +62,7 @@ export function accountWarnings(
   book: { accounts: readonly MoneyAccount[]; entries: readonly Entry[] },
   entry: PlannedEntry,
 ): Warning[] {
-  if (entry.type !== 'EXPENSE' && entry.type !== 'CHANNEL_TRANSFER') return [];
+  if (entry.type !== 'EXPENSE' && entry.type !== 'ACCOUNT_TRANSFER') return [];
   const account = book.accounts.find((candidate) => candidate.id === entry.accountId);
   if (!account) return [];
   const after = (accountBalances(book.entries).get(account.id) ?? 0n) - entry.amount;

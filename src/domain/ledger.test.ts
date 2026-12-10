@@ -49,7 +49,6 @@ const treasurerNequi = account('a-nt', 'Nequi del tesorero');
 const pastorNequi = account('a-np', 'Nequi del pastor');
 const oldAccount = account('a-old', 'Cuenta vieja', { active: false });
 const accounts = [cash, treasurerNequi, pastorNequi, oldAccount];
-const channelOf = (accountId: string): Entry['channel'] => (accountId === cash.id ? 'CASH' : 'TRANSFER');
 const book = { funds, accounts };
 
 const valid = { date: '2026-12-06', concept: 'Ofrenda culto dominical', amount: '150.000', fundId: 'f-of', accountId: 'a-ef' };
@@ -66,8 +65,6 @@ describe('planIncome', () => {
         fundId: 'f-of',
         accountId: 'a-ef',
         toAccountId: null,
-        channel: 'CASH',
-        toChannel: null,
         toFundId: null,
         memberId: null,
         ministryId: null,
@@ -77,9 +74,9 @@ describe('planIncome', () => {
     });
   });
 
-  it('takes any active account of the church, Efectivo or a digital one, and keeps its channel while both live', () => {
-    expect(planIncome(book, { ...valid, accountId: 'a-nt' })).toMatchObject({ ok: true, entry: { accountId: 'a-nt', channel: 'TRANSFER' } });
-    expect(planIncome(book, { ...valid, accountId: 'a-np' })).toMatchObject({ ok: true, entry: { accountId: 'a-np', channel: 'TRANSFER' } });
+  it('takes any active account of the church, Efectivo or a digital one', () => {
+    expect(planIncome(book, { ...valid, accountId: 'a-nt' })).toMatchObject({ ok: true, entry: { accountId: 'a-nt' } });
+    expect(planIncome(book, { ...valid, accountId: 'a-np' })).toMatchObject({ ok: true, entry: { accountId: 'a-np' } });
   });
 
   it('takes a date of a fortnight already past (story 39)', () => {
@@ -149,10 +146,8 @@ const income = (date: string, amount: bigint, fundId: string, accountId: string,
   amount,
   fundId,
   accountId,
-  channel: channelOf(accountId),
   toFundId: null,
   toAccountId: null,
-  toChannel: null,
   memberId,
   ministryId: null,
   lineItemId: null,
@@ -363,9 +358,7 @@ describe('planExpense', () => {
         fundId: 'f-of',
         accountId: 'a-ef',
         toAccountId: null,
-        channel: 'CASH',
         toFundId: null,
-        toChannel: null,
         memberId: null,
         ministryId: 'm-adm',
         lineItemId: 'r-aseo',
@@ -526,9 +519,7 @@ describe('the rule of tithe and offering (story 23 and 24)', () => {
         fundId: 'f-di',
         accountId: 'a-ef',
         toAccountId: null,
-        channel: 'CASH',
         toFundId: null,
-        toChannel: null,
         memberId: 'm-1',
         ministryId: null,
         lineItemId: null,
@@ -632,8 +623,6 @@ describe('planFundTransfer', () => {
         toFundId: 'f-pt',
         accountId: 'a-np',
         toAccountId: null,
-        channel: 'TRANSFER',
-        toChannel: null,
         memberId: null,
         ministryId: null,
         lineItemId: null,
@@ -694,7 +683,7 @@ describe('planAccountTransfer', () => {
     expect(planAccountTransfer(book, validAccountTransfer)).toEqual({
       ok: true,
       entry: {
-        type: 'CHANNEL_TRANSFER',
+        type: 'ACCOUNT_TRANSFER',
         date: '2026-12-09',
         concept: 'Paso al Nequi del pastor',
         amount: 30_000_000n,
@@ -702,8 +691,6 @@ describe('planAccountTransfer', () => {
         toFundId: null,
         accountId: 'a-nt',
         toAccountId: 'a-np',
-        channel: 'TRANSFER',
-        toChannel: 'TRANSFER',
         memberId: null,
         ministryId: null,
         lineItemId: null,
@@ -715,11 +702,11 @@ describe('planAccountTransfer', () => {
   it('takes the cash to a digital account, and back', () => {
     expect(planAccountTransfer(book, { ...validAccountTransfer, fromAccountId: 'a-ef' })).toMatchObject({
       ok: true,
-      entry: { accountId: 'a-ef', toAccountId: 'a-np', channel: 'CASH', toChannel: 'TRANSFER' },
+      entry: { accountId: 'a-ef', toAccountId: 'a-np' },
     });
     expect(planAccountTransfer(book, { ...validAccountTransfer, toAccountId: 'a-ef' })).toMatchObject({
       ok: true,
-      entry: { accountId: 'a-nt', toAccountId: 'a-ef', channel: 'TRANSFER', toChannel: 'CASH' },
+      entry: { accountId: 'a-nt', toAccountId: 'a-ef' },
     });
   });
 
@@ -762,9 +749,8 @@ const fundTransfer = (date: string, amount: bigint, fundId: string, toFundId: st
 
 const accountTransfer = (date: string, amount: bigint, fundId: string, accountId: string, toAccountId: string): Entry => ({
   ...income(date, amount, fundId, accountId, 'Traslado entre cuentas'),
-  type: 'CHANNEL_TRANSFER',
+  type: 'ACCOUNT_TRANSFER',
   toAccountId,
-  toChannel: channelOf(toAccountId),
 });
 
 describe('ledger with transfers', () => {
@@ -813,7 +799,7 @@ describe('ledger with transfers', () => {
       transfer: { toFundName: 'Protemplo', toAccountId: null, toAccountName: null },
     });
     expect(rows[3]).toMatchObject({
-      type: 'CHANNEL_TRANSFER',
+      type: 'ACCOUNT_TRANSFER',
       amount: 1_000_000n,
       income: null,
       expense: null,
@@ -828,7 +814,7 @@ describe('ledger with transfers', () => {
 
   it('reads a reversed transfer between accounts from the destination back to the origin', () => {
     const original = { ...accountTransfer('2026-12-09', 4_000_000n, 'f-pt', 'a-nt', 'a-np'), reconciliationId: 'c-1' };
-    const reversal: Entry = { ...original, id: 'rev-1', type: 'REVERSAL', reconciliationId: null, reversesId: original.id, reversedType: 'CHANNEL_TRANSFER' };
+    const reversal: Entry = { ...original, id: 'rev-1', type: 'REVERSAL', reconciliationId: null, reversesId: original.id, reversedType: 'ACCOUNT_TRANSFER' };
     const after = ledger(funds, [...base, original, reversal], { accounts });
 
     expect(after.rows.at(-1)).toMatchObject({ accountId: 'a-np', transfer: { toAccountId: 'a-nt', toAccountName: 'Nequi del tesorero' } });
@@ -860,7 +846,7 @@ describe('editing a pending entry (story 35)', () => {
   const recordedAt = new Date('2026-12-06T15:00:00Z');
   const income: Entry = {
     id: 'e-1', type: 'INCOME', date: '2026-12-06', concept: 'Ofrenda culto dominical', amount: 15_000_000n,
-    fundId: 'f-of', accountId: 'a-ef', toAccountId: null, channel: 'CASH', toFundId: null, toChannel: null, memberId: null, ministryId: null,
+    fundId: 'f-of', accountId: 'a-ef', toAccountId: null, toFundId: null, memberId: null, ministryId: null,
     lineItemId: null, relatedParty: false, recordedAt,
   };
   const expense: Entry = {
@@ -883,7 +869,7 @@ describe('editing a pending entry (story 35)', () => {
       ok: true,
       entry: {
         type: 'INCOME', date: '2026-12-06', concept: 'Ofrenda corregida', amount: 20_000_000n, fundId: 'f-of',
-        accountId: 'a-np', toAccountId: null, channel: 'TRANSFER', toFundId: null, toChannel: null, memberId: null, ministryId: null,
+        accountId: 'a-np', toAccountId: null, toFundId: null, memberId: null, ministryId: null,
         lineItemId: null, relatedParty: false,
       },
     });
@@ -909,7 +895,7 @@ describe('editing a pending entry (story 35)', () => {
   });
 
   it('keeps what the entry already has even if it was deactivated since: only a new choice must be active', () => {
-    const old: Entry = { ...expense, fundId: 'f-cl', ministryId: 'mi-2', accountId: 'a-old', channel: 'TRANSFER' };
+    const old: Entry = { ...expense, fundId: 'f-cl', ministryId: 'mi-2', accountId: 'a-old' };
     expect(planEdit(catalogs, old, { ...entryInput(old), amount: '50.000' })).toMatchObject({
       ok: true,
       entry: { fundId: 'f-cl', ministryId: 'mi-2', accountId: 'a-old' },
@@ -1020,7 +1006,7 @@ describe('the anonymous tithe (spec 113, stories 27 to 33)', () => {
   const anonymous = { ...valid, fundId: 'f-di', concept: '', memberId: '', anonymous: true };
   const saved = (extra: Partial<Entry> = {}): Entry => ({
     id: 'a-1', type: 'INCOME', date: '2026-12-06', concept: 'Diezmo anónimo', amount: 15_000_000n, fundId: 'f-di',
-    accountId: 'a-ef', toAccountId: null, channel: 'CASH', toFundId: null, toChannel: null, memberId: null, anonymous: true, ministryId: null,
+    accountId: 'a-ef', toAccountId: null, toFundId: null, memberId: null, anonymous: true, ministryId: null,
     lineItemId: null, relatedParty: false, recordedAt: new Date('2026-12-06T15:00:00Z'), ...extra,
   });
   const catalogs = { funds, accounts, members, ministries: [], lineItems: [] };

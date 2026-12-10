@@ -34,8 +34,8 @@ afterAll(async () => {
   await Promise.all([db.$disconnect(), ownerPool.end(), appPool.end()]);
 });
 
-const income = (amount: string, channel = 'CASH') =>
-  recordIncome(db, a.treasurerId, { date: '2026-12-04', concept: 'Ofrenda del culto', amount, fundId: offeringsId, accountId: channel === 'CASH' ? a.cashId : a.nequiId });
+const income = (amount: string, where: 'cash' | 'nequi' = 'cash') =>
+  recordIncome(db, a.treasurerId, { date: '2026-12-04', concept: 'Ofrenda del culto', amount, fundId: offeringsId, accountId: where === 'cash' ? a.cashId : a.nequiId });
 const offering = (amount: string) => recordLooseCash(db, a.treasurerId, { reconciliationId: meeting.id, amount, concept: '' });
 const note = (amount: string, userId = a.treasurerId, reconciliationId = meeting.id) =>
   noteCountedCash(db, userId, { reconciliationId, amount });
@@ -48,7 +48,7 @@ describe('noteCountedCash', () => {
   it('keeps the counted cash and compares it with what was recorded in cash', async () => {
     await offering('300.000');
     await income('20.000');
-    await income('90.000', 'TRANSFER');
+    await income('90.000', 'nequi');
 
     expect((await open()).countedCash).toMatchObject({ counted: null, status: 'UNNOTED', registered: 32_000_000n });
     await note('370.000');

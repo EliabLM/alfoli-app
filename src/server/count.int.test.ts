@@ -58,7 +58,7 @@ describe('recordEnvelope', () => {
   it('records a pending cash tithe with its member and writes the audit log', async () => {
     const saved = await envelope();
 
-    expect(saved).toMatchObject({ date: '2026-11-30', fundId: fundId.TITHES, channel: 'CASH', memberId, reconciliationId: null });
+    expect(saved).toMatchObject({ date: '2026-11-30', fundId: fundId.TITHES, accountId: a.cashId, memberId, reconciliationId: null });
     expect((await sheet()).envelopes).toMatchObject({ total: 12_000_000n, lines: [{ id: saved.id, memberName: 'Familia Ríos Prueba' }] });
     expect(await entryLog()).toEqual([
       expect.objectContaining({ action: 'entry.created', entityId: saved.id, after: expect.objectContaining({ amount: '120000.00', memberId }) }),
@@ -91,7 +91,7 @@ describe('recordLooseCash', () => {
 
     expect(second.id).not.toBe(first.id);
     for (const saved of [first, second]) {
-      expect(saved).toMatchObject({ date: '2026-11-30', fundId: fundId.OFFERINGS, channel: 'CASH', looseCashOfId: meeting.id });
+      expect(saved).toMatchObject({ date: '2026-11-30', fundId: fundId.OFFERINGS, accountId: a.cashId, looseCashOfId: meeting.id });
     }
     expect((await sheet()).looseCash).toMatchObject({
       total: 35_000_000n,
@@ -110,8 +110,8 @@ describe('recordLooseCash', () => {
     // As the previous version saved it: the one marked entry of the meeting.
     await asApp({ churchId: a.churchId }, (client) =>
       client.query(
-        `INSERT INTO entries (id, church_id, type, date, concept, amount, fund_id, channel, recorded_by, loose_cash_of_id, recorded_at)
-         VALUES (gen_random_uuid(), $1, 'INCOME', '2026-11-30', 'Ofrenda suelta', 7000, $2, 'CASH', $3, $4, '2026-12-06T10:00:00Z')`,
+        `INSERT INTO entries (id, church_id, type, date, concept, amount, fund_id, account_id, recorded_by, loose_cash_of_id, recorded_at)
+         VALUES (gen_random_uuid(), $1, 'INCOME', '2026-11-30', 'Ofrenda suelta', 7000, $2, (SELECT id FROM money_accounts WHERE kind = 'CASH'), $3, $4, '2026-12-06T10:00:00Z')`,
         [a.churchId, fundId.OFFERINGS, a.treasurerId, meeting.id],
       ),
     );
@@ -124,8 +124,8 @@ describe('recordLooseCash', () => {
     const other = await openReconciliation(db, b.treasurerId, new Date('2026-12-06T20:00:00Z'));
     const insert = asApp({ churchId: a.churchId }, (client) =>
       client.query(
-        `INSERT INTO entries (id, church_id, type, date, concept, amount, fund_id, channel, recorded_by, loose_cash_of_id)
-         VALUES (gen_random_uuid(), $1, 'INCOME', '2026-12-06', 'Otra', 1000, $2, 'CASH', $3, $4)`,
+        `INSERT INTO entries (id, church_id, type, date, concept, amount, fund_id, account_id, recorded_by, loose_cash_of_id)
+         VALUES (gen_random_uuid(), $1, 'INCOME', '2026-12-06', 'Otra', 1000, $2, (SELECT id FROM money_accounts WHERE kind = 'CASH'), $3, $4)`,
         [a.churchId, fundId.OFFERINGS, a.treasurerId, other.id],
       ),
     );
@@ -304,7 +304,7 @@ describe('recordCountTransfer (spec 128, stories 18 to 24)', () => {
     const offering = await transfer({ kind: 'OFFERING', amount: '95.000' });
 
     for (const saved of [tithe, anonymous, offering]) {
-      expect(saved).toMatchObject({ date: '2026-11-30', channel: 'TRANSFER', countedTransferOfId: meeting.id, reconciliationId: null });
+      expect(saved).toMatchObject({ date: '2026-11-30', accountId: a.nequiId, countedTransferOfId: meeting.id, reconciliationId: null });
     }
     expect((await sheet()).transfers).toMatchObject({
       tithes: 28_000_000n,
@@ -327,7 +327,7 @@ describe('recordCountTransfer (spec 128, stories 18 to 24)', () => {
     const toPastor = await transfer({ kind: 'TITHE', memberId, amount: '200.000', accountId: pastorNequi });
     const toTreasurer = await transfer({ kind: 'OFFERING', amount: '95.000' });
 
-    expect(toPastor).toMatchObject({ accountId: pastorNequi, channel: 'TRANSFER' });
+    expect(toPastor).toMatchObject({ accountId: pastorNequi });
     expect(toTreasurer).toMatchObject({ accountId: a.nequiId });
     expect((await sheet()).transfers.lines).toMatchObject([{ accountName: 'Nequi del tesorero' }, { accountName: 'Nequi del pastor' }]);
     expect((await sheet()).transfers.byAccount).toEqual([
@@ -371,8 +371,8 @@ describe('recordCountTransfer (spec 128, stories 18 to 24)', () => {
     await expect(transfer({ kind: 'TITHE', memberId: stranger, amount: '1.000' })).rejects.toThrow('El miembro no existe.');
     const insert = asApp({ churchId: a.churchId }, (client) =>
       client.query(
-        `INSERT INTO entries (id, church_id, type, date, concept, amount, fund_id, channel, recorded_by, counted_transfer_of_id)
-         VALUES (gen_random_uuid(), $1, 'INCOME', '2026-12-06', 'Otra', 1000, $2, 'TRANSFER', $3, $4)`,
+        `INSERT INTO entries (id, church_id, type, date, concept, amount, fund_id, account_id, recorded_by, counted_transfer_of_id)
+         VALUES (gen_random_uuid(), $1, 'INCOME', '2026-12-06', 'Otra', 1000, $2, (SELECT id FROM money_accounts WHERE kind = 'REGULAR'), $3, $4)`,
         [a.churchId, fundId.OFFERINGS, a.treasurerId, other.id],
       ),
     );
@@ -383,12 +383,12 @@ describe('recordCountTransfer (spec 128, stories 18 to 24)', () => {
   it('the database only marks an income by transfer', async () => {
     const insert = asApp({ churchId: a.churchId }, (client) =>
       client.query(
-        `INSERT INTO entries (id, church_id, type, date, concept, amount, fund_id, channel, recorded_by, counted_transfer_of_id)
-         VALUES (gen_random_uuid(), $1, 'INCOME', '2026-12-06', 'Otra', 1000, $2, 'CASH', $3, $4)`,
+        `INSERT INTO entries (id, church_id, type, date, concept, amount, fund_id, account_id, recorded_by, counted_transfer_of_id)
+         VALUES (gen_random_uuid(), $1, 'INCOME', '2026-12-06', 'Otra', 1000, $2, (SELECT id FROM money_accounts WHERE kind = 'CASH'), $3, $4)`,
         [a.churchId, fundId.OFFERINGS, a.treasurerId, meeting.id],
       ),
     );
-    await expect(insert).rejects.toThrow(/entries_counted_transfer_fields/);
+    await expect(insert).rejects.toThrow('a transfer of the count is in a digital account');
   });
 
   it('another church sees none of them, and none is recorded once the meeting is closed', async () => {

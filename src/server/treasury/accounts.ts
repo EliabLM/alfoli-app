@@ -4,10 +4,7 @@ import { accountBalances, type Entry } from '@/domain/ledger';
 import type { Tx } from '../tenancy';
 
 // ---------------------------------------------------------------------------
-// Cuentas (spec 155). Every entry is in one account; while the channel lives
-// (until issue 161) it also keeps the channel of its account. The migration
-// 20261210100000_entry_accounts follows the same rule in the database
-// (channel_account), and refuses an account that does not match.
+// Cuentas (spec 155). Every entry is in one account.
 // ---------------------------------------------------------------------------
 
 /** The accounts of the church: Efectivo first, then the others in the order they were created. */

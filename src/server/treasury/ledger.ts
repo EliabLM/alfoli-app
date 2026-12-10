@@ -21,7 +21,7 @@ import {
 } from '@/domain/ledger';
 import { centsFromDecimal, decimalFromCents } from '@/domain/money';
 import { localDate } from '@/domain/time';
-import type { MoneyAccount } from '@/domain/accounts';
+import { cashAccount, type MoneyAccount } from '@/domain/accounts';
 import { accountWarnings, expenseWarnings, overdrawnAccounts, restrictedOverdrawn, type Warning } from '@/domain/warnings';
 import type { Db } from '../db';
 import type { Tx } from '../tenancy';
@@ -43,10 +43,8 @@ const ENTRY_FIELDS = {
   concept: true,
   amount: true,
   fundId: true,
-  channel: true,
   accountId: true,
   toFundId: true,
-  toChannel: true,
   toAccountId: true,
   memberId: true,
   anonymous: true,
@@ -72,10 +70,8 @@ type EntryRow = {
   concept: string;
   amount: { toFixed(digits: number): string };
   fundId: string;
-  channel: Entry['channel'];
   accountId: string;
   toFundId: string | null;
-  toChannel: Entry['channel'] | null;
   toAccountId: string | null;
   memberId: string | null;
   anonymous: boolean;
@@ -133,7 +129,7 @@ export function entrySnapshot({
       return { ...base, accountId, memberId, ministryId, lineItemId, relatedParty };
     case 'FUND_TRANSFER':
       return { ...base, toFundId, accountId };
-    case 'CHANNEL_TRANSFER':
+    case 'ACCOUNT_TRANSFER':
       return { ...base, accountId, toAccountId };
     case 'INCOME':
       // The mark only where it is: the log of an identified tithe says nothing of it.
@@ -165,9 +161,7 @@ async function insertEntry({ tx, churchId }: WriteContext, userId: string, plann
       concept: planned.concept,
       amount: decimalFromCents(planned.amount),
       fundId: planned.fundId,
-      channel: planned.channel,
       toFundId: planned.toFundId,
-      toChannel: planned.toChannel,
       accountId: planned.accountId,
       toAccountId: planned.toAccountId,
       memberId: planned.memberId,
@@ -337,9 +331,7 @@ export function editEntry(db: Db, userId: string, entryId: string, input: Expens
         concept: entry.concept,
         amount: decimalFromCents(entry.amount),
         fundId: entry.fundId,
-        // The account and its channel together, while the channel lives (issue 161).
         accountId: entry.accountId,
-        channel: entry.channel,
         memberId: entry.memberId,
         anonymous: entry.anonymous ?? false,
         ministryId: entry.ministryId,
@@ -348,7 +340,7 @@ export function editEntry(db: Db, userId: string, entryId: string, input: Expens
         // Moved to another fund or account, it is no longer loose cash of the meeting.
         looseCashOfId: isCashOffering(funds, entry, accounts) ? current.looseCashOfId : null,
         // Likewise, only a transfer keeps saying that it was recorded in the count.
-        countedTransferOfId: entry.channel === 'TRANSFER' ? current.countedTransferOfId : null,
+        countedTransferOfId: entry.accountId !== cashAccount(accounts)?.id ? current.countedTransferOfId : null,
       },
       select: ENTRY_FIELDS,
     });

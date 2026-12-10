@@ -29,7 +29,7 @@ export function OutflowWarning({
   accountId,
   amount,
 }: {
-  type: 'EXPENSE' | 'CHANNEL_TRANSFER';
+  type: 'EXPENSE' | 'ACCOUNT_TRANSFER';
   accounts: readonly AccountOption[];
   accountId: string;
   amount: string;
