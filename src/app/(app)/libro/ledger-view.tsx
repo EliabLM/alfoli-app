@@ -20,6 +20,7 @@ import { EntriesByDay, EntriesTable, NO_MATCH } from './entries';
 import type { FundOption } from './entry-form';
 import { FilterPills, FilterSheet, FilterSummary } from './filters';
 import { RecordButtons, RecordEntryProvider, RecordFirstButton } from './record-entry';
+import { RECORD_TITHE_PATH } from './record-tithe-path';
 import { FundTransferForm } from './transfer-forms';
 
 /** The book with the restricted funds and the accounts that are below zero, every account and the totals of tithes. */
@@ -85,14 +86,15 @@ export function LedgerView({
   // «Trasladar entre cuentas» of the catalog of accounts comes here with the
   // account in the address: it is read once and taken out, so a reload does not open it again.
   const [transferWith] = useState(() => params.get('trasladar') ?? undefined);
-  // «Registrar diezmo» of the home page comes with `registrar=diezmo`, read and taken out the same way.
-  const [recordTithe] = useState(() => params.get('registrar') === 'diezmo');
+  // «Registrar diezmo» of the home page comes to /libro/diezmo, read and taken out the same way.
+  const [recordTithe] = useState(() => pathname === RECORD_TITHE_PATH);
   useEffect(() => {
-    if (!params.has('trasladar') && !params.has('registrar')) return;
+    const onTithePath = pathname === RECORD_TITHE_PATH;
+    if (!params.has('trasladar') && !onTithePath) return;
     const rest = new URLSearchParams(params);
     rest.delete('trasladar');
-    rest.delete('registrar');
-    window.history.replaceState(null, '', rest.size > 0 ? `${pathname}?${rest}` : pathname);
+    const path = onTithePath ? '/libro' : pathname;
+    window.history.replaceState(null, '', rest.size > 0 ? `${path}?${rest}` : path);
   }, [params, pathname]);
   const shown = filterRows(book.rows, filters);
   // The whole book is already here: only the address changes, without asking the server again.
