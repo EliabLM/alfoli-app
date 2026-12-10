@@ -45,7 +45,7 @@ export async function asApp<T>(context: Context, fn: (client: pg.PoolClient) => 
   }
 }
 
-/** Inserts a church with one treasurer, one fund with one entry, one ministry, one line item and one audit entry, as the app role. */
+/** Inserts a church with one treasurer, its two accounts, one fund with one entry, one ministry, one line item and one audit entry, as the app role. */
 export async function insertChurch(name: string) {
   const churchId = randomUUID();
   const userId = randomUUID();
@@ -60,6 +60,10 @@ export async function insertChurch(name: string) {
       churchId,
       userId,
     ]);
+    await client.query(
+      `INSERT INTO money_accounts (id, church_id, name, kind) VALUES ($1, $3, $4, 'CASH'), ($2, $3, $5, 'REGULAR')`,
+      [randomUUID(), randomUUID(), churchId, `Efectivo ${name}`, `Nequi ${name}`],
+    );
     const fundId = randomUUID();
     await client.query(`INSERT INTO funds (id, church_id, name) VALUES ($1, $2, $3)`, [fundId, churchId, `Fondo ${name}`]);
     await client.query(

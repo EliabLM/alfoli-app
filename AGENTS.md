@@ -50,6 +50,8 @@ Antes de trabajar, lee `GLOSSARY.md`, los ADR de `docs/adr/` y `docs/agents/` (i
 | Medio | `Channel` |
 | Efectivo | `CASH` (valor de `Channel`) |
 | Transferencia | `TRANSFER` (valor de `Channel`) |
+| Cuenta | `MoneyAccount` |
+| Cuenta Efectivo | `CASH` (tipo de `MoneyAccount`) |
 | Diezmo | `Tithe` |
 | Diezmo anónimo | `anonymous` (marca del movimiento) |
 | Ofrenda | `Offering` |

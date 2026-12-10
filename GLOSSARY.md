@@ -62,6 +62,10 @@ _Avoid_: consignación, depósito, pago
 Cómo se movió la plata: efectivo, que lo custodian los pastores, o transferencia, que llega al Nequi del tesorero. Cada movimiento lleva uno y cada medio tiene su saldo, que se compara con la plata real en la conciliación.
 _Avoid_: forma de pago, método
 
+**Cuenta**:
+El lugar donde está la plata, con su propio saldo: la cuenta Efectivo, que tienen los pastores, o una cuenta digital como un Nequi. Toda iglesia tiene la cuenta Efectivo y una sola; nace también con «Nequi del tesorero», a donde llegaban las transferencias. Dos cuentas de una iglesia no se llaman igual, sin contar mayúsculas ni tildes. Reemplaza al medio: mientras la app lo siga mostrando, cada movimiento lleva también la cuenta de su medio (Efectivo para el efectivo, Nequi del tesorero para la transferencia).
+_Avoid_: medio, forma de pago, método
+
 **Traslado entre fondos**:
 Movimiento que pasa plata de un fondo a otro por decisión de los pastores. Es un solo registro con fondo de origen y de destino; no es un ingreso ni un gasto, así que el total no cambia.
 _Avoid_: préstamo, transferencia, traslado entre medios

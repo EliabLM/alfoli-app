@@ -22,6 +22,10 @@ describe('planNewChurch', () => {
           { name: 'Administración', kind: 'ADMINISTRATION' },
           { name: 'Alabanzas', kind: 'PRAISE' },
         ],
+        accounts: [
+          { name: 'Efectivo', kind: 'CASH' },
+          { name: 'Nequi del tesorero', kind: 'REGULAR' },
+        ],
       },
     });
   });

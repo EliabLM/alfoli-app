@@ -96,6 +96,16 @@ describe('describeChanges', () => {
     ]);
   });
 
+  it('lists the catalogs and the accounts a new church starts with', () => {
+    const after = { name: 'Iglesia Prueba', funds: ['Diezmos', 'Ofrendas'], ministries: ['Administración'], accounts: ['Efectivo', 'Nequi del tesorero'] };
+    expect(describeChanges(null, after, names, 'Church')).toEqual([
+      { field: 'Nombre', before: null, after: 'Iglesia Prueba' },
+      { field: 'Fondos', before: null, after: 'Diezmos, Ofrendas' },
+      { field: 'Ministerios', before: null, after: 'Administración' },
+      { field: 'Cuentas', before: null, after: 'Efectivo, Nequi del tesorero' },
+    ]);
+  });
+
   it('reads the kind of a ministry with its own words, never with those of a fund', () => {
     const kindOf = (kind: string) =>
       describeChanges(null, { name: 'Música', kind, active: true }, names, 'Ministry').filter((change) => change.field === 'Tipo');
