@@ -5,7 +5,9 @@
  * Pure: no database or framework. The balances are added up in ./ledger.ts.
  */
 
+import type { Rejection } from './funds';
 import type { Channel } from './ledger';
+import type { Cents } from './money';
 
 export type MoneyAccountKind = 'CASH' | 'REGULAR';
 
@@ -39,4 +41,28 @@ export function originalAccounts<T extends Pick<MoneyAccount, 'kind'>>(accounts:
 /** Where a transfer of the count goes: the first active account that is not Efectivo («Nequi del tesorero»). */
 export function firstDigitalAccount<T extends Pick<MoneyAccount, 'kind' | 'active'>>(accounts: readonly T[]): T | null {
   return accounts.find((account) => account.kind !== 'CASH' && account.active) ?? null;
+}
+
+// ---------------------------------------------------------------------------
+// The catalog of accounts (issue 160): the treasurer creates, renames,
+// deactivates and reactivates them. None is deleted.
+// ---------------------------------------------------------------------------
+
+export type NewAccountResult = { ok: true; account: Pick<MoneyAccount, 'name' | 'kind' | 'active'> } | Rejection;
+/** A change to one account: the service saves `after` and logs both. */
+export type AccountChangeResult = { ok: true; before: MoneyAccount; after: MoneyAccount } | Rejection;
+
+export const MAX_ACCOUNT_NAME_LENGTH = 60;
+
+export function planNewAccount(_accounts: readonly MoneyAccount[], _input: { name: string }): NewAccountResult {
+  throw new Error('Not implemented');
+}
+
+export function planAccountRename(_accounts: readonly MoneyAccount[], _id: string, _newName: string): AccountChangeResult {
+  throw new Error('Not implemented');
+}
+
+/** `balance` is what the book says the account holds. */
+export function planAccountActive(_accounts: readonly MoneyAccount[], _id: string, _active: boolean, _balance: Cents): AccountChangeResult {
+  throw new Error('Not implemented');
 }
