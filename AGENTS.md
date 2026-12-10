@@ -60,7 +60,7 @@ Antes de trabajar, lee `GLOSSARY.md`, los ADR de `docs/adr/` y `docs/agents/` (i
 | Fondo de ofrendas | `OFFERINGS` (tipo de `Fund`) |
 | Persona vinculada | `relatedParty` (marca del gasto) |
 | Traslado entre fondos | `FundTransfer` |
-| Traslado entre medios | `ChannelTransfer` |
+| Traslado entre cuentas | `AccountTransfer` (movimiento `CHANNEL_TRANSFER`) |
 | Conciliación | `Reconciliation` |
 | Conteo | `Count` |
 | Sobre | `Envelope` |
