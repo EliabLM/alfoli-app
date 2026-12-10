@@ -93,7 +93,7 @@ describe('a new entry', () => {
     });
     const meeting = await openReconciliation(db, a.treasurerId, new Date('2026-12-06T20:00:00Z'));
     await recordEnvelope(db, a.treasurerId, { reconciliationId: meeting.id, memberId, amount: '120.000' });
-    await recordCountTransfer(db, a.treasurerId, { reconciliationId: meeting.id, kind: 'OFFERING', memberId: '', concept: 'Ofrenda por Nequi', amount: '40.000' });
+    await recordCountTransfer(db, a.treasurerId, { reconciliationId: meeting.id, kind: 'OFFERING', memberId: '', concept: 'Ofrenda por Nequi', amount: '40.000', accountId: a.nequiId });
     await recordLooseCash(db, a.treasurerId, { reconciliationId: meeting.id, amount: '35.000', concept: 'Ofrenda suelta' });
     await closeReconciliation(db, a.treasurerId, { reconciliationId: meeting.id, attendeeIds: [a.treasurerId] });
     await reverseEntry(db, a.treasurerId, reconciled.id, { reason: 'Se registró dos veces' }, new Date('2026-12-08T15:00:00Z'));

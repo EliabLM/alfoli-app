@@ -15,6 +15,7 @@ import { Segmented, segmentedItemClassName } from '@/components/ui/segmented';
 import { SavedToast } from '@/components/ui/toast';
 import { cn } from '@/lib/utils';
 import { INITIAL_FORM_STATE } from '../form-state';
+import type { AccountOption } from '../libro/account-picker';
 import { AmountField, MemberPicker } from '../libro/entry-form';
 import { NotLoaded } from '../load-state';
 import type { Reloading } from '../use-reloadable';
@@ -222,6 +223,7 @@ export function Transfers({
 }: {
   reconciliationId: string;
   transfers: CountSheet['transfers'];
+  accounts?: AccountOption[];
   members: Member[];
   canWrite: boolean;
   reloading: Reloading;

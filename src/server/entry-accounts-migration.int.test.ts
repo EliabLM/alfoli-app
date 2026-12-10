@@ -131,7 +131,7 @@ async function churchWithHistory(church: Church): Promise<void> {
 
   const meeting = await openReconciliation(db, userId, new Date('2026-11-22T20:00:00Z'));
   await recordEnvelope(db, userId, { reconciliationId: meeting.id, memberId, amount: '120.000' });
-  await recordCountTransfer(db, userId, { reconciliationId: meeting.id, kind: 'OFFERING', memberId: '', concept: 'Ofrenda por Nequi', amount: '40.000' });
+  await recordCountTransfer(db, userId, { reconciliationId: meeting.id, kind: 'OFFERING', memberId: '', concept: 'Ofrenda por Nequi', amount: '40.000', accountId: nequiId });
   await recordLooseCash(db, userId, { reconciliationId: meeting.id, amount: '35.000', concept: 'Ofrenda suelta' });
   await noteRealMoney(db, userId, { reconciliationId: meeting.id, channel: 'CASH', amount: '600.000', note: 'Faltan unos billetes' });
   await noteRealMoney(db, userId, { reconciliationId: meeting.id, channel: 'TRANSFER', amount: '470.000', note: '' });

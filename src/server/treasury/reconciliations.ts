@@ -1,4 +1,5 @@
 import { randomUUID } from 'node:crypto';
+import type { MoneyAccount } from '@/domain/accounts';
 import { countedCashCheck, countSheet, planCountedCash, type CountedCash, type CountSheet } from '@/domain/count';
 import {
   channelDifferences,
@@ -140,6 +141,8 @@ export type Reconciliations = {
     | (Reconciliation & {
         pending: Entry[];
         count: CountSheet;
+        /** The accounts with what the book says each holds, for the transfers of the count. */
+        accounts: (MoneyAccount & { balance: bigint })[];
         differences: ChannelDifference[];
         /** The counted cash against what was recorded in cash (spec 128, stories 1 to 9). */
         countedCash: CountedCash;
@@ -202,6 +205,7 @@ export function getReconciliations(db: Db, userId: string, now: Date = new Date(
     const open = openRow
       ? {
           ...(await withCount(tx, toReconciliation(openRow), entries)),
+          accounts: [],
           differences: channelDifferences(entries, notedMoney(openRow)),
           countedCash: countedCashCheck(await loadFunds(tx), pendingEntries(entries), openRow.id, toCents(openRow.countedCash)),
           summary: fortnightSummary(await loadFunds(tx), entries, closed[0] ?? null),

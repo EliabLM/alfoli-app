@@ -35,6 +35,10 @@ const accounts: MoneyAccount[] = [
 
 const meeting = { id: 'c-1', status: 'OPEN' as const, meetingDate: '2026-12-06', fortnight: '2026-11-30' };
 
+/** An entry in «Nequi del tesorero», or in the other digital account. */
+const NEQUI = { accountId: 'a-nt', channel: 'TRANSFER' as const };
+const PASTOR_NEQUI = { accountId: 'a-np', channel: 'TRANSFER' as const };
+
 let sequence = 0;
 const entry = (extra: Partial<Entry> = {}): Entry => ({
   id: `e-${++sequence}`,
@@ -143,7 +147,7 @@ describe('looseCashEntries', () => {
     const first = entry({ looseCashOfId: meeting.id });
     const second = entry({ looseCashOfId: meeting.id });
 
-    expect(looseCashEntries(funds, [second, entry(), first], meeting.id)).toEqual([first, second]);
+    expect(looseCashEntries(funds, [second, entry(), first], meeting.id, accounts)).toEqual([first, second]);
   });
 
   it('leaves out those of another meeting, the reconciled ones and those moved to another fund in the book', () => {
@@ -153,7 +157,7 @@ describe('looseCashEntries', () => {
       entry({ looseCashOfId: meeting.id, reconciliationId: 'c-0' }),
     ];
 
-    expect(looseCashEntries(funds, others, meeting.id)).toEqual([]);
+    expect(looseCashEntries(funds, others, meeting.id, accounts)).toEqual([]);
   });
 });
 
@@ -190,8 +194,8 @@ describe('planLooseCashCorrection (spec 128, story 15)', () => {
 });
 
 describe('planCountTransfer (spec 128, stories 18 to 22)', () => {
-  const tithe = { kind: 'TITHE', memberId: marta.id, concept: '', amount: '200.000' };
-  const offering = { kind: 'OFFERING', memberId: '', concept: '', amount: '95.000' };
+  const tithe = { kind: 'TITHE', memberId: marta.id, concept: '', amount: '200.000', accountId: 'a-nt' };
+  const offering = { kind: 'OFFERING', memberId: '', concept: '', amount: '95.000', accountId: 'a-nt' };
 
   it('is a tithe of the member by transfer, dated the fortnight and marked as recorded in the count', () => {
     expect(planCountTransfer(funds, members, meeting, tithe, accounts)).toMatchObject({
@@ -199,7 +203,6 @@ describe('planCountTransfer (spec 128, stories 18 to 22)', () => {
       entry: {
         type: 'INCOME',
         fundId: tithes.id,
-        // The first digital account, «Nequi del tesorero», until the count lets the treasurer choose (issue 159).
         accountId: 'a-nt',
         channel: 'TRANSFER',
         memberId: marta.id,
@@ -211,16 +214,22 @@ describe('planCountTransfer (spec 128, stories 18 to 22)', () => {
     });
   });
 
-  it('goes to the first active digital account, and says so when there is none', () => {
+  it('goes to the account it came into, whichever digital one is chosen', () => {
+    for (const given of [tithe, offering]) {
+      expect(planCountTransfer(funds, members, meeting, { ...given, accountId: 'a-np' }, accounts)).toMatchObject({
+        ok: true,
+        entry: { accountId: 'a-np', channel: 'TRANSFER' },
+      });
+    }
+  });
+
+  it('asks for an active digital account of the church: never Efectivo, a deactivated one or one that is not there', () => {
     const [cash, treasurerNequi, pastorNequi] = accounts;
-    expect(planCountTransfer(funds, members, meeting, tithe, [cash, { ...treasurerNequi, active: false }, pastorNequi])).toMatchObject({
-      ok: true,
-      entry: { accountId: 'a-np' },
-    });
-    expect(planCountTransfer(funds, members, meeting, tithe, [cash])).toEqual({
-      ok: false,
-      errors: ['No hay cuentas digitales activas, así que no se puede anotar una transferencia.'],
-    });
+    const choose = { ok: false, errors: ['Elija la cuenta a la que llegó.'] };
+    for (const accountId of ['', 'a-ef', 'a-of-another-church']) {
+      expect(planCountTransfer(funds, members, meeting, { ...tithe, accountId }, accounts)).toEqual(choose);
+    }
+    expect(planCountTransfer(funds, members, meeting, tithe, [cash, { ...treasurerNequi, active: false }, pastorNequi])).toEqual(choose);
   });
 
   it('can be an anonymous tithe', () => {
@@ -250,9 +259,10 @@ describe('planCountTransfer (spec 128, stories 18 to 22)', () => {
       ok: false,
       errors: ['Elija el miembro o marque Anónimo.', 'Escriba un monto mayor que cero.'],
     });
-    expect(countTransferProblems({ ...tithe, memberId: '', amount: '' })).toEqual({
+    expect(countTransferProblems({ ...tithe, memberId: '', amount: '', accountId: '' })).toEqual({
       member: 'Elija el miembro o marque Anónimo.',
       amount: 'Escriba un monto mayor que cero.',
+      account: 'Elija la cuenta a la que llegó.',
     });
     expect(countTransferProblems({ ...offering, amount: '1.000' })).toEqual({});
   });
@@ -276,18 +286,38 @@ describe('planCountTransfer (spec 128, stories 18 to 22)', () => {
 
 describe('countSheet: transfers of the count and of the book (spec 128, story 23)', () => {
   it('lists them together, the last one recorded first, each with its kind, its fund and where it came from', () => {
-    const inBook = entry({ fundId: tithes.id, memberId: marta.id, channel: 'TRANSFER', amount: 20_000_000n });
-    const inCount = entry({ channel: 'TRANSFER', countedTransferOfId: meeting.id, amount: 3_000_000n });
-    const toTemple = entry({ fundId: temple.id, channel: 'TRANSFER', amount: 1_000_000n });
+    const inBook = entry({ fundId: tithes.id, memberId: marta.id, ...NEQUI, amount: 20_000_000n });
+    const inCount = entry({ ...PASTOR_NEQUI, countedTransferOfId: meeting.id, amount: 3_000_000n });
+    const toTemple = entry({ fundId: temple.id, ...NEQUI, amount: 1_000_000n });
 
-    const { transfers } = countSheet(funds, members, [inBook, inCount, toTemple], meeting.id);
+    const { transfers } = countSheet(funds, members, [inBook, inCount, toTemple], meeting.id, accounts);
 
     expect(transfers.lines).toMatchObject([
-      { id: toTemple.id, kind: 'OTHER', fundName: 'Protemplo', fromCount: false },
-      { id: inCount.id, kind: 'OFFERING', fundName: 'Ofrendas', fromCount: true },
+      { id: toTemple.id, kind: 'OTHER', fundName: 'Protemplo', fromCount: false, accountName: 'Nequi del tesorero' },
+      { id: inCount.id, kind: 'OFFERING', fundName: 'Ofrendas', fromCount: true, accountName: 'Nequi del pastor' },
       { id: inBook.id, kind: 'TITHE', fundName: 'Diezmos', fromCount: false, memberName: 'Marta Inventada' },
     ]);
     expect(transfers).toMatchObject({ tithes: 20_000_000n, offerings: 3_000_000n, others: 1_000_000n });
+  });
+
+  it('adds up what arrived in each digital account, with a line for every active one', () => {
+    const arrived = [entry({ ...NEQUI, amount: 2_000_000n }), entry({ ...NEQUI, amount: 3_000_000n })];
+
+    expect(countSheet(funds, members, arrived, meeting.id, accounts).transfers.byAccount).toEqual([
+      { accountId: 'a-nt', name: 'Nequi del tesorero', total: 5_000_000n },
+      { accountId: 'a-np', name: 'Nequi del pastor', total: 0n },
+    ]);
+  });
+
+  it('keeps the line of a deactivated account only while something arrived in it', () => {
+    const [cash, treasurerNequi, pastorNequi] = accounts;
+    const off = [cash, treasurerNequi, { ...pastorNequi, active: false }];
+
+    expect(countSheet(funds, members, [], meeting.id, off).transfers.byAccount.map((line) => line.accountId)).toEqual(['a-nt']);
+    expect(countSheet(funds, members, [entry(PASTOR_NEQUI)], meeting.id, off).transfers.byAccount.map((line) => line.accountId)).toEqual([
+      'a-nt',
+      'a-np',
+    ]);
   });
 });
 
@@ -297,19 +327,20 @@ describe('countSheet', () => {
   const loose = entry({ looseCashOfId: meeting.id, amount: 35_000_000n });
   const special = entry({ looseCashOfId: meeting.id, amount: 5_000_000n });
   const offeringInBook = entry({ amount: 2_000_000n });
-  const titheTransfer = entry({ fundId: tithes.id, memberId: marta.id, channel: 'TRANSFER', amount: 20_000_000n });
-  const offeringTransfer = entry({ channel: 'TRANSFER', amount: 3_000_000n });
-  const templeTransfer = entry({ fundId: temple.id, channel: 'TRANSFER', amount: 1_000_000n });
+  const titheTransfer = entry({ fundId: tithes.id, memberId: marta.id, ...NEQUI, amount: 20_000_000n });
+  const offeringTransfer = entry({ ...PASTOR_NEQUI, amount: 3_000_000n });
+  const templeTransfer = entry({ fundId: temple.id, ...NEQUI, amount: 1_000_000n });
   const cashExpense = entry({ type: 'EXPENSE', ministryId: 'min', amount: 8_000_000n });
-  const transferExpense = entry({ type: 'EXPENSE', ministryId: 'min', channel: 'TRANSFER', amount: 4_000_000n });
-  const deposit = entry({ type: 'CHANNEL_TRANSFER', toChannel: 'TRANSFER', amount: 9_000_000n });
-  const reconciled = entry({ fundId: tithes.id, memberId: rios.id, channel: 'TRANSFER', reconciliationId: 'c-0' });
+  const transferExpense = entry({ type: 'EXPENSE', ministryId: 'min', ...NEQUI, amount: 4_000_000n });
+  const deposit = entry({ type: 'CHANNEL_TRANSFER', toAccountId: 'a-nt', toChannel: 'TRANSFER', amount: 9_000_000n });
+  const reconciled = entry({ fundId: tithes.id, memberId: rios.id, ...NEQUI, reconciliationId: 'c-0' });
 
   const sheet = countSheet(
     funds,
     members,
     [envelope, second, special, loose, offeringInBook, titheTransfer, offeringTransfer, templeTransfer, cashExpense, transferExpense, deposit, reconciled],
     meeting.id,
+    accounts,
   );
 
   it('lists the envelopes, the last one first, with who gave each', () => {
@@ -341,7 +372,7 @@ describe('countSheet with an anonymous envelope', () => {
   it('counts it with the envelopes and tells it apart', () => {
     const anonymous = entry({ fundId: tithes.id, concept: 'Diezmo anónimo', anonymous: true, amount: 5_000_000n });
 
-    const { envelopes } = countSheet(funds, members, [anonymous], meeting.id);
+    const { envelopes } = countSheet(funds, members, [anonymous], meeting.id, accounts);
 
     expect(envelopes.total).toBe(5_000_000n);
     expect(envelopes.lines).toMatchObject([{ memberName: null, anonymous: true }]);
@@ -356,7 +387,7 @@ describe('countedCashCheck (spec 128, stories 1 to 9)', () => {
     entry({ concept: 'Ofrenda Ferretería de Prueba', amount: 30_000_000n, looseCashOfId: meeting.id }),
     entry({ concept: 'Venta de empanadas', fundId: temple.id, amount: 12_000_000n }),
   ];
-  const check = (counted: bigint | null, entries: Entry[] = pending) => countedCashCheck(funds, entries, meeting.id, counted);
+  const check = (counted: bigint | null, entries: Entry[] = pending) => countedCashCheck(funds, entries, meeting.id, counted, accounts);
 
   it('squares when the bills are what was recorded in cash, of any fund', () => {
     expect(check(170_600_000n)).toMatchObject({
@@ -396,12 +427,13 @@ describe('countedCashCheck (spec 128, stories 1 to 9)', () => {
   it('takes away the cash incomes reversed, and leaves out what is not a cash income', () => {
     const extra = [
       entry({ type: 'REVERSAL', reversedType: 'INCOME', amount: 1_000_000n }),
-      entry({ type: 'REVERSAL', reversedType: 'INCOME', channel: 'TRANSFER', amount: 900_000n }),
+      entry({ type: 'REVERSAL', reversedType: 'INCOME', ...NEQUI, amount: 900_000n }),
       entry({ type: 'REVERSAL', reversedType: 'EXPENSE', amount: 800_000n }),
-      entry({ channel: 'TRANSFER' }),
+      entry(NEQUI),
+      entry(PASTOR_NEQUI),
       entry({ type: 'EXPENSE' }),
       entry({ type: 'OPENING_BALANCE' }),
-      entry({ type: 'CHANNEL_TRANSFER', toChannel: 'TRANSFER' }),
+      entry({ type: 'CHANNEL_TRANSFER', toAccountId: 'a-nt', toChannel: 'TRANSFER' }),
     ];
 
     expect(check(170_600_000n, [...pending, ...extra])).toMatchObject({
@@ -410,6 +442,12 @@ describe('countedCashCheck (spec 128, stories 1 to 9)', () => {
       status: 'MISSING',
       difference: 1_000_000n,
     });
+  });
+
+  it('compares only with the account Efectivo: what arrived in any digital account is left out', () => {
+    const digital = [entry({ ...NEQUI, amount: 7_000_000n }), entry({ ...PASTOR_NEQUI, fundId: tithes.id, amount: 9_000_000n })];
+
+    expect(check(170_600_000n, [...pending, ...digital])).toMatchObject({ registered: 170_600_000n, status: 'SQUARE' });
   });
 
   it.each([
@@ -451,7 +489,7 @@ describe('planLooseCashDeletion', () => {
   it('allows deleting a cash offering of the count', () => {
     const current = entry({ looseCashOfId: meeting.id });
 
-    expect(planLooseCashDeletion(funds, meeting, current)).toEqual({ ok: true, entry: current });
+    expect(planLooseCashDeletion(funds, meeting, current, accounts)).toEqual({ ok: true, entry: current });
   });
 
   it.each([
@@ -459,16 +497,16 @@ describe('planLooseCashDeletion', () => {
     ['an envelope', { fundId: tithes.id, memberId: rios.id }],
     ['an expense', { type: 'EXPENSE' as const }],
     ['an offering of another meeting', { looseCashOfId: 'c-other' }],
-    ['one moved to another channel', { looseCashOfId: meeting.id, channel: 'TRANSFER' as const }],
+    ['one moved to another account', { looseCashOfId: meeting.id, ...NEQUI }],
     ['one already reconciled', { looseCashOfId: meeting.id, reconciliationId: meeting.id }],
   ])('does not delete %s', (_name, extra) => {
-    expect(planLooseCashDeletion(funds, meeting, entry(extra))).toEqual(gone);
+    expect(planLooseCashDeletion(funds, meeting, entry(extra), accounts)).toEqual(gone);
   });
 
   it('does not delete in a closed one, nor what does not exist', () => {
-    expect(planLooseCashDeletion(funds, { ...meeting, status: 'CLOSED' }, entry({ looseCashOfId: meeting.id }))).toMatchObject({
+    expect(planLooseCashDeletion(funds, { ...meeting, status: 'CLOSED' }, entry({ looseCashOfId: meeting.id }), accounts)).toMatchObject({
       ok: false,
     });
-    expect(planLooseCashDeletion(funds, meeting, null)).toEqual(gone);
+    expect(planLooseCashDeletion(funds, meeting, null, accounts)).toEqual(gone);
   });
 });
