@@ -226,7 +226,8 @@ export function minutesSheet<R extends MinutesRow>(
   const blockOf = (row: R): MinutesBlockKind => {
     if (row.type === 'REVERSAL') return 'REVERSALS';
     if (row.type === 'OPENING_BALANCE') return 'OPENING';
-    if (row.distribution || isTitheOfTithes(row)) return 'DISTRIBUTION';
+    // The opening one has no distribution: what it moved is read as any transfer or expense.
+    if (!closing.opening && (row.distribution || isTitheOfTithes(row))) return 'DISTRIBUTION';
     if (row.type === 'INCOME') {
       const kind = incomeOf(row);
       return kind === 'TITHE' ? 'TITHES' : kind === 'OFFERING' ? 'OFFERINGS' : 'OTHER_INCOMES';
@@ -240,14 +241,21 @@ export function minutesSheet<R extends MinutesRow>(
   grouped.get('DISTRIBUTION')!.sort((a, b) => Number(isTitheOfTithes(b)) - Number(isTitheOfTithes(a)));
   grouped.get('TITHES')!.sort(byMember);
 
-  const blocks = BLOCK_ORDER.filter((kind) => grouped.get(kind)!.length > 0).map((kind): MinutesBlock<R> => {
+  // The opening one always reads its balances by account, even if they are all zero.
+  const shown = (kind: MinutesBlockKind) => grouped.get(kind)!.length > 0 || (closing.opening && kind === 'OPENING');
+  const blocks = BLOCK_ORDER.filter(shown).map((kind): MinutesBlock<R> => {
     const blockRows = grouped.get(kind)!;
     const moves = kind === 'DISTRIBUTION' || kind === 'TRANSFERS';
     return {
       kind,
       rows: blockRows,
       subtotal: sum(blockRows.map((row) => (moves ? row.amount : row.net))),
-      byAccount: kind === 'TITHES' ? subtotalByAccount(blockRows, accounts) : [],
+      byAccount:
+        kind === 'TITHES'
+          ? subtotalByAccount(blockRows, accounts)
+          : kind === 'OPENING'
+            ? openingByAccount(blockRows, accounts, closing.differences)
+            : [],
     };
   });
 
@@ -267,7 +275,7 @@ export function minutesSheet<R extends MinutesRow>(
   return {
     summary: { tithes, offerings, fortnight: tithes + offerings, previous, total, distributed, left: total - distributed },
     blocks,
-    control: closing.opening ? null : null,
+    control: closing.opening ? null : { accounts: [...closing.differences], countedCash: closing.countedCash },
   };
 }
 
@@ -296,4 +304,30 @@ function subtotalByAccount(rows: readonly MinutesRow[], accounts: readonly Pick<
   return accounts
     .filter((account) => amounts.has(account.id))
     .map((account) => ({ accountId: account.id, name: account.name, amount: amounts.get(account.id)! }));
+}
+
+/**
+ * What each account held when the book started: every account of the closing,
+ * with nothing too. The opening one has no control, so a real money that did
+ * not square, or its note, stays on the line of its account.
+ */
+function openingByAccount(
+  rows: readonly MinutesRow[],
+  accounts: readonly Pick<MoneyAccount, 'id' | 'name'>[],
+  differences: readonly AccountDifference[],
+): MinutesAccountLine[] {
+  const amounts = new Map<string, Cents>();
+  for (const row of rows) add(amounts, row.accountId, row.net);
+  const atClosing = new Map(differences.map((line) => [line.accountId, line]));
+  return accounts
+    .filter((account) => amounts.has(account.id) || atClosing.has(account.id))
+    .map((account) => {
+      const line = atClosing.get(account.id);
+      return {
+        accountId: account.id,
+        name: account.name,
+        amount: amounts.get(account.id) ?? 0n,
+        ...(line && (line.difference || line.note) ? { check: line } : {}),
+      };
+    });
 }
