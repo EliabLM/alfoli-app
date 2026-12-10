@@ -57,7 +57,7 @@ export function TitheTotalsCard({ totals, status = 'ready', className }: { total
         label="Saldo anterior del fondo de diezmos"
         amount={totals.previous.balance}
         testId="previous-tithes-balance"
-        detail={`Efectivo y transferencia, ${previousMoment(totals.previous.closed)}`}
+        detail={`En todas las cuentas, ${previousMoment(totals.previous.closed)}`}
       />
     </section>
   );
