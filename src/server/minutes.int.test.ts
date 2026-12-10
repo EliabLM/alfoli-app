@@ -29,7 +29,7 @@ const fund = async (church: Church, kind: 'TITHES' | 'OFFERINGS') =>
   (await listFunds(db, church.treasurerId)).find((candidate) => candidate.kind === kind)!.id;
 
 const offering = async (church: Church, date: string, amount: string, concept: string) =>
-  recordIncome(db, church.treasurerId, { date, concept, amount, fundId: await fund(church, 'OFFERINGS'), channel: 'CASH' });
+  recordIncome(db, church.treasurerId, { date, concept, amount, fundId: await fund(church, 'OFFERINGS'), accountId: church.cashId });
 
 const close = (church: Church, reconciliationId: string) =>
   closeReconciliation(db, church.treasurerId, { reconciliationId, attendeeIds: [church.treasurerId, church.pastorId] });
@@ -54,7 +54,7 @@ beforeEach(async () => {
     concept: '',
     amount: '200.000',
     fundId: await fund(a, 'TITHES'),
-    channel: 'TRANSFER',
+    accountId: a.nequiId,
     memberId: member.id,
   });
   await offering(a, '2026-11-02', '30.000', 'Ofrenda que se había olvidado');

@@ -293,7 +293,7 @@ describe('listMemberSummaries', () => {
     const ana = await createMember(db, a.treasurerId, { name: 'Ana Gómez', type: 'PERSON' });
     const caleb = await createMember(db, a.treasurerId, { name: 'Caleb Ríos', type: 'PERSON' });
     const tithe = (memberId: string, date: string) =>
-      recordIncome(db, a.treasurerId, { date, concept: '', amount: '50.000', fundId: tithes.id, channel: 'CASH', memberId });
+      recordIncome(db, a.treasurerId, { date, concept: '', amount: '50.000', fundId: tithes.id, accountId: a.cashId, memberId });
     await tithe(ana.id, '2026-11-15');
     await tithe(ana.id, '2026-12-06');
     await tithe(ana.id, '2026-11-29');

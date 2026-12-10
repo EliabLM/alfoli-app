@@ -3,7 +3,8 @@ import { createChurch } from '@/server/churches';
 import type { Db } from '@/server/db';
 import { appPool, asApp } from './db';
 
-export type Church = { churchId: string; treasurerId: string; pastorId: string };
+/** `cashId` and `nequiId`: its accounts Efectivo and «Nequi del tesorero», which the onboarding makes. */
+export type Church = { churchId: string; treasurerId: string; pastorId: string; cashId: string; nequiId: string };
 
 /** A church made by the onboarding script, plus a pastor. */
 export async function church(db: Db, name: string): Promise<Church> {
@@ -24,7 +25,18 @@ export async function church(db: Db, name: string): Promise<Church> {
       pastorId,
     ]),
   );
-  return { churchId, treasurerId: userId, pastorId };
+  const accounts = await asApp({ churchId }, async (client) => (await client.query(`SELECT id, kind::text FROM money_accounts`)).rows);
+  const accountOf = (kind: string) => accounts.find((account) => account.kind === kind)!.id as string;
+  return { churchId, treasurerId: userId, pastorId, cashId: accountOf('CASH'), nequiId: accountOf('REGULAR') };
+}
+
+/** Creates one more account in the church, as the catalog of accounts will (issue 160). */
+export async function addAccount({ churchId }: Pick<Church, 'churchId'>, name: string, active = true): Promise<string> {
+  const id = randomUUID();
+  await asApp({ churchId }, (client) =>
+    client.query(`INSERT INTO money_accounts (id, church_id, name, active) VALUES ($1, $2, $3, $4)`, [id, churchId, name, active]),
+  );
+  return id;
 }
 
 /** Audit entries of a church other than its onboarding, oldest first. */

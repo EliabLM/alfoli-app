@@ -46,7 +46,7 @@ const WRITES: Record<string, (userId: string) => Promise<unknown>> = {
   recordIncome: (u) => treasury.recordIncome(db, u, {} as never),
   recordExpense: (u) => treasury.recordExpense(db, u, {} as never),
   recordFundTransfer: (u) => treasury.recordFundTransfer(db, u, {} as never),
-  recordChannelTransfer: (u) => treasury.recordChannelTransfer(db, u, {} as never),
+  recordAccountTransfer: (u) => treasury.recordAccountTransfer(db, u, {} as never),
   editEntry: (u) => treasury.editEntry(db, u, ID, {} as never),
   deleteEntry: (u) => treasury.deleteEntry(db, u, ID),
   reverseEntry: (u) => treasury.reverseEntry(db, u, ID, { reason: 'x' }),

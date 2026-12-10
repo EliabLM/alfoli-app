@@ -7,7 +7,7 @@ import {
   createFund,
   getLedger,
   NotAllowedError,
-  recordChannelTransfer,
+  recordAccountTransfer,
   recordFundTransfer,
   recordIncome,
   setFundActive,
@@ -24,8 +24,8 @@ beforeEach(async () => {
   a = await makeChurch(db, 'Iglesia A');
   offerings = await createFund(db, a.treasurerId, { name: 'Origen' });
   building = await createFund(db, a.treasurerId, { name: 'Destino' });
-  await recordIncome(db, a.treasurerId, { date: '2026-12-06', concept: 'Ofrenda en efectivo', amount: '500.000', fundId: offerings.id, channel: 'CASH' });
-  await recordIncome(db, a.treasurerId, { date: '2026-12-06', concept: 'Ofrenda por transferencia', amount: '200.000', fundId: offerings.id, channel: 'TRANSFER' });
+  await recordIncome(db, a.treasurerId, { date: '2026-12-06', concept: 'Ofrenda en efectivo', amount: '500.000', fundId: offerings.id, accountId: a.cashId });
+  await recordIncome(db, a.treasurerId, { date: '2026-12-06', concept: 'Ofrenda por transferencia', amount: '200.000', fundId: offerings.id, accountId: a.nequiId });
 });
 
 afterAll(async () => {
@@ -41,22 +41,22 @@ const fundTransfer = (fromFundId: string, toFundId: string, extra: Partial<Param
   amount: '100.000',
   fromFundId,
   toFundId,
-  channel: 'CASH',
+  accountId: a.cashId,
   ...extra,
 });
 
-const channelTransfer = (fundId: string, extra: Partial<Parameters<typeof recordChannelTransfer>[2]> = {}) => ({
+const accountTransfer = (fundId: string, extra: Partial<Parameters<typeof recordAccountTransfer>[2]> = {}) => ({
   date: '2026-12-09',
   concept: 'Consignación del efectivo',
   amount: '300.000',
   fundId,
-  fromChannel: 'CASH',
-  toChannel: 'TRANSFER',
+  fromAccountId: a.cashId,
+  toAccountId: a.nequiId,
   ...extra,
 });
 
 describe('recordFundTransfer', () => {
-  it('moves money between two funds: their balances change, the total and the channels do not', async () => {
+  it('moves money between two funds: their balances change, the total and the accounts do not', async () => {
     const before = await getLedger(db, a.treasurerId);
 
     await recordFundTransfer(db, a.treasurerId, fundTransfer(offerings.id, building.id));
@@ -65,7 +65,7 @@ describe('recordFundTransfer', () => {
     expect(book.byFund).toContainEqual({ fundId: offerings.id, name: 'Origen', balance: 60_000_000n });
     expect(book.byFund).toContainEqual({ fundId: building.id, name: 'Destino', balance: 10_000_000n });
     expect(book.total).toBe(before.total);
-    expect(book.byChannel).toEqual(before.byChannel);
+    expect(book.byAccount).toEqual(before.byAccount);
   });
 
   it('is one row of the ledger, neither income nor expense, with its origin and destination', async () => {
@@ -83,7 +83,7 @@ describe('recordFundTransfer', () => {
       income: null,
       expense: null,
       balance: 70_000_000n,
-      transfer: { toFundName: 'Destino', toChannel: null },
+      transfer: { toFundName: 'Destino', toAccountId: null, toAccountName: null },
     });
   });
 
@@ -119,7 +119,7 @@ describe('recordFundTransfer', () => {
           amount: '100000.00',
           fundId: offerings.id,
           toFundId: building.id,
-          channel: 'CASH',
+          accountId: a.cashId,
         },
       },
     ]);
@@ -154,23 +154,23 @@ describe('recordFundTransfer', () => {
   });
 });
 
-describe('recordChannelTransfer', () => {
-  it('moves money between two channels: their balances change, the fund and the total do not', async () => {
+describe('recordAccountTransfer', () => {
+  it('moves money between two accounts: their balances change, the fund and the total do not', async () => {
     const before = await getLedger(db, a.treasurerId);
 
-    await recordChannelTransfer(db, a.treasurerId, channelTransfer(offerings.id));
+    await recordAccountTransfer(db, a.treasurerId, accountTransfer(offerings.id));
 
     const book = await getLedger(db, a.treasurerId);
-    expect(book.byChannel).toEqual([
-      { channel: 'CASH', balance: 20_000_000n },
-      { channel: 'TRANSFER', balance: 50_000_000n },
+    expect(book.byAccount).toEqual([
+      { accountId: a.cashId, name: 'Efectivo', active: true, balance: 20_000_000n },
+      { accountId: a.nequiId, name: 'Nequi del tesorero', active: true, balance: 50_000_000n },
     ]);
     expect(book.byFund).toEqual(before.byFund);
     expect(book.total).toBe(before.total);
   });
 
-  it('is one row of the ledger with the channel of origin and the channel of destination', async () => {
-    await recordChannelTransfer(db, a.treasurerId, channelTransfer(offerings.id, { fromChannel: 'TRANSFER', toChannel: 'CASH', amount: '50.000' }));
+  it('is one row of the ledger with the account of origin and the account of destination', async () => {
+    await recordAccountTransfer(db, a.treasurerId, accountTransfer(offerings.id, { fromAccountId: a.nequiId, toAccountId: a.cashId, amount: '50.000' }));
 
     const { rows } = await getLedger(db, a.pastorId);
 
@@ -178,15 +178,16 @@ describe('recordChannelTransfer', () => {
       type: 'CHANNEL_TRANSFER',
       amount: 5_000_000n,
       fundName: 'Origen',
-      channel: 'TRANSFER',
+      accountId: a.nequiId,
+      accountName: 'Nequi del tesorero',
       income: null,
       expense: null,
-      transfer: { toFundName: null, toChannel: 'CASH' },
+      transfer: { toFundName: null, toAccountId: a.cashId, toAccountName: 'Efectivo' },
     });
   });
 
   it('records the transfer in the audit log, in the same transaction', async () => {
-    const entry = await recordChannelTransfer(db, a.treasurerId, channelTransfer(offerings.id));
+    const { entry } = await recordAccountTransfer(db, a.treasurerId, accountTransfer(offerings.id));
 
     expect(await transferLog(a.churchId)).toEqual([
       {
@@ -201,22 +202,22 @@ describe('recordChannelTransfer', () => {
           concept: 'Consignación del efectivo',
           amount: '300000.00',
           fundId: offerings.id,
-          channel: 'CASH',
-          toChannel: 'TRANSFER',
+          accountId: a.cashId,
+          toAccountId: a.nequiId,
         },
       },
     ]);
   });
 
-  it('rejects a transfer from a channel to itself without saving it or logging it', async () => {
-    await expect(recordChannelTransfer(db, a.treasurerId, channelTransfer(offerings.id, { toChannel: 'CASH' }))).rejects.toMatchObject({
-      errors: ['El medio de origen y el de destino deben ser distintos.'],
+  it('rejects a transfer from an account to itself without saving it or logging it', async () => {
+    await expect(recordAccountTransfer(db, a.treasurerId, accountTransfer(offerings.id, { toAccountId: a.cashId }))).rejects.toMatchObject({
+      errors: ['La cuenta de origen y la de destino deben ser distintas.'],
     });
     expect(await transferLog(a.churchId)).toEqual([]);
   });
 
   it('does not let a pastor record', async () => {
-    await expect(recordChannelTransfer(db, a.pastorId, channelTransfer(offerings.id))).rejects.toThrow(NotAllowedError);
+    await expect(recordAccountTransfer(db, a.pastorId, accountTransfer(offerings.id))).rejects.toThrow(NotAllowedError);
     expect(await transferLog(a.churchId)).toEqual([]);
   });
 });
@@ -269,7 +270,7 @@ describe('with two churches', () => {
     fundOfB = await createFund(db, b.treasurerId, { name: 'Origen' });
     otherFundOfB = await createFund(db, b.treasurerId, { name: 'Destino' });
     await recordFundTransfer(db, b.treasurerId, fundTransfer(fundOfB.id, otherFundOfB.id, { concept: 'Traslado de B', amount: '70.000' }));
-    await recordChannelTransfer(db, b.treasurerId, channelTransfer(fundOfB.id, { concept: 'Consignación de B' }));
+    await recordAccountTransfer(db, b.treasurerId, accountTransfer(fundOfB.id, { concept: 'Consignación de B', fromAccountId: b.cashId, toAccountId: b.nequiId }));
   });
 
   it('each church sees only its own transfers and balances', async () => {
@@ -289,7 +290,7 @@ describe('with two churches', () => {
     await expect(recordFundTransfer(db, a.treasurerId, fundTransfer(fundOfB.id, offerings.id))).rejects.toMatchObject({
       errors: ['El fondo de origen no existe.'],
     });
-    await expect(recordChannelTransfer(db, a.treasurerId, channelTransfer(fundOfB.id))).rejects.toMatchObject({
+    await expect(recordAccountTransfer(db, a.treasurerId, accountTransfer(fundOfB.id))).rejects.toMatchObject({
       errors: ['El fondo no existe.'],
     });
     expect(await transferLog(a.churchId)).toEqual([]);

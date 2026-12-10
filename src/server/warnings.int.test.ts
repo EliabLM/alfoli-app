@@ -47,7 +47,7 @@ const income = (fundId: string, amount: string) => ({
   concept: 'Ingreso de prueba',
   amount,
   fundId,
-  channel: 'CASH',
+  accountId: a.cashId,
 });
 
 const expense = (fundId: string, ministryId: string, amount: string) => ({
@@ -55,7 +55,7 @@ const expense = (fundId: string, ministryId: string, amount: string) => ({
   concept: 'Gasto de prueba',
   amount,
   fundId,
-  channel: 'CASH',
+  accountId: a.cashId,
   ministryId,
   lineItemId: '',
   relatedParty: false,

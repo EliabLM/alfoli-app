@@ -48,7 +48,7 @@ const incomeInput = (fundId: string, extra: Record<string, unknown> = {}) => ({
   concept: 'Ofrenda culto dominical',
   amount: '500.000',
   fundId,
-  channel: 'CASH',
+  accountId: a.cashId,
   ...extra,
 });
 
@@ -65,16 +65,16 @@ describe('editEntry', () => {
   it('corrects a pending income: the ledger and the balances follow, and the audit log keeps before and after', async () => {
     const entry = await recordIncome(db, a.treasurerId, incomeInput(offerings.id));
 
-    await editEntry(db, a.treasurerId, entry.id, form(building.id, { amount: '350.000', channel: 'TRANSFER', concept: 'Ofrenda corregida' }));
+    await editEntry(db, a.treasurerId, entry.id, form(building.id, { amount: '350.000', accountId: a.nequiId, concept: 'Ofrenda corregida' }));
 
     const book = await getLedger(db, a.treasurerId);
     expect(book.rows).toEqual([
-      expect.objectContaining({ id: entry.id, concept: 'Ofrenda corregida', fundName: 'Protemplo', channel: 'TRANSFER', income: 35_000_000n }),
+      expect.objectContaining({ id: entry.id, concept: 'Ofrenda corregida', fundName: 'Protemplo', accountName: 'Nequi del tesorero', income: 35_000_000n }),
     ]);
     expect(book.total).toBe(35_000_000n);
-    expect(book.byChannel).toEqual([
-      { channel: 'CASH', balance: 0n },
-      { channel: 'TRANSFER', balance: 35_000_000n },
+    expect(book.byAccount.map((item) => [item.name, item.balance])).toEqual([
+      ['Efectivo', 0n],
+      ['Nequi del tesorero', 35_000_000n],
     ]);
     const log = await entryLog(a.churchId);
     expect(log).toHaveLength(2);
@@ -82,8 +82,8 @@ describe('editEntry', () => {
       userId: a.treasurerId,
       action: 'entry.updated',
       entityId: entry.id,
-      before: { type: 'INCOME', amount: '500000.00', fundId: offerings.id, channel: 'CASH', concept: 'Ofrenda culto dominical' },
-      after: { type: 'INCOME', amount: '350000.00', fundId: building.id, channel: 'TRANSFER', concept: 'Ofrenda corregida' },
+      before: { type: 'INCOME', amount: '500000.00', fundId: offerings.id, accountId: a.cashId, concept: 'Ofrenda culto dominical' },
+      after: { type: 'INCOME', amount: '350000.00', fundId: building.id, accountId: a.nequiId, concept: 'Ofrenda corregida' },
     });
   });
 
@@ -229,7 +229,7 @@ describe('a transfer', () => {
       amount: '100.000',
       fromFundId: offerings.id,
       toFundId: building.id,
-      channel: 'CASH',
+      accountId: a.cashId,
     });
 
   it('is deleted like any pending entry: both funds go back and the audit log keeps it', async () => {

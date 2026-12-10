@@ -34,7 +34,7 @@ afterAll(async () => {
 });
 
 const income = (amount: string, channel: string) =>
-  recordIncome(db, a.treasurerId, { date: '2026-12-04', concept: 'Ofrenda', amount, fundId: offeringsId, channel });
+  recordIncome(db, a.treasurerId, { date: '2026-12-04', concept: 'Ofrenda', amount, fundId: offeringsId, accountId: channel === 'CASH' ? a.cashId : a.nequiId });
 const note = (channel: string, amount: string, text = '', reconciliationId = meeting.id) =>
   noteRealMoney(db, a.treasurerId, { reconciliationId, channel, amount, note: text });
 const openDifferences = async (userId = a.treasurerId) => (await getReconciliations(db, userId)).open!.differences;

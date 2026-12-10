@@ -163,7 +163,7 @@ describe('opening balances', () => {
         concept: 'Otro',
         amount: '1',
         fundId: tithesId,
-        channel: 'CASH',
+        accountId: a.cashId,
         ministryId: '',
         lineItemId: '',
         relatedParty: false,
