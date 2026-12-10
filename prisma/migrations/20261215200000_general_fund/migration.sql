@@ -12,7 +12,7 @@
 --     and DELETES the one of the offerings;
 --   moves every entry of those funds to the fund General, without changing an
 --     amount, a date or an account;
---   leaves those funds deactivated, regular and without entries;
+--   leaves those funds RETIRED: deactivated for good and without entries;
 --   takes the kinds TITHES and OFFERINGS out of the type FundKind.
 -- The reconciled entries are written here, and only here: the triggers that
 -- keep them frozen are lifted while the entries move, and come back after.
@@ -120,16 +120,19 @@ BEGIN
 END
 $$;
 
--- The funds of before stay, deactivated, as any other fund without use.
-UPDATE "funds" SET "active" = false, "kind" = 'REGULAR' WHERE "id" IN (SELECT "id" FROM "funds_before");
+-- The funds of before stay, deactivated: the log still names them. Their kind
+-- becomes RETIRED when the type is made again, below.
+UPDATE "funds" SET "active" = false WHERE "id" IN (SELECT "id" FROM "funds_before");
 
 ALTER TABLE "entries" FORCE ROW LEVEL SECURITY;
 ALTER TABLE "funds" FORCE ROW LEVEL SECURITY;
 ALTER TABLE "churches" FORCE ROW LEVEL SECURITY;
 
 -- ---------------------------------------------------------------------------
--- The kinds TITHES and OFFERINGS go: no fund has them now. A value is not
--- taken out of an enum: the type is made again.
+-- The kinds TITHES and OFFERINGS go: their funds are RETIRED now, and a
+-- retired fund is never active again (what were recorded in it would not be a
+-- tithe nor an offering). A value is not taken out of an enum: the type is
+-- made again.
 -- ---------------------------------------------------------------------------
 
 DROP INDEX "funds_one_tithes_per_church";
@@ -138,12 +141,14 @@ DROP INDEX "funds_one_tithe_of_tithes_per_church";
 DROP INDEX "funds_one_general_per_church";
 ALTER TABLE "funds" ALTER COLUMN "kind" DROP DEFAULT;
 ALTER TYPE "FundKind" RENAME TO "FundKind_before";
-CREATE TYPE "FundKind" AS ENUM ('REGULAR', 'TITHE_OF_TITHES', 'GENERAL');
-ALTER TABLE "funds" ALTER COLUMN "kind" TYPE "FundKind" USING "kind"::text::"FundKind";
+CREATE TYPE "FundKind" AS ENUM ('REGULAR', 'TITHE_OF_TITHES', 'GENERAL', 'RETIRED');
+ALTER TABLE "funds" ALTER COLUMN "kind" TYPE "FundKind"
+  USING (CASE WHEN "kind" IN ('TITHES', 'OFFERINGS') THEN 'RETIRED' ELSE "kind"::text END)::"FundKind";
 ALTER TABLE "funds" ALTER COLUMN "kind" SET DEFAULT 'REGULAR';
 DROP TYPE "FundKind_before";
 CREATE UNIQUE INDEX "funds_one_tithe_of_tithes_per_church" ON "funds"("church_id") WHERE "kind" = 'TITHE_OF_TITHES';
 CREATE UNIQUE INDEX "funds_one_general_per_church" ON "funds"("church_id") WHERE "kind" = 'GENERAL';
+ALTER TABLE "funds" ADD CONSTRAINT "funds_retired_inactive" CHECK ("kind" <> 'RETIRED' OR NOT "active");
 
 -- ---------------------------------------------------------------------------
 -- The rule of tithe and offering goes by the class: an income of the fund
