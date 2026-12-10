@@ -197,6 +197,18 @@ describe('MinutesPrintSheet', () => {
     ]);
   });
 
+  it('names who gave the tithe a reversal undoes, or that nobody is identified (issue #212)', () => {
+    const reversal = (concept: string, who: Partial<MinutesLine>) =>
+      line({ type: 'REVERSAL', reversedType: 'INCOME', concept, ...who, ...money(-40_000) });
+    const rows_ = [
+      reversal('Anulación: Diezmo', { memberName: 'Familia Ríos Prueba' }),
+      reversal('Anulación: Diezmo anónimo', { anonymous: true }),
+    ];
+    render(<MinutesPrintSheet {...props} minutes={{ ...props.minutes, sheet: { ...sheet, blocks: [block('REVERSALS', rows_, -80_000)] } }} />);
+
+    expect(rows('Anulaciones').map(([name]) => name)).toEqual(['Anula «Diezmo · Familia Ríos Prueba»', 'Anula «Diezmo · Anónimo»']);
+  });
+
   it('says between parentheses what was reversed after the meeting, with no link on paper', () => {
     const rows_ = [
       line({ concept: 'Ofrenda repetida', laterReversal: { takenBy: { id: 'dec', fortnight: '2026-12-31', opening: false } } }),

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { Fund } from './funds';
-import { accountBalances, fundBalances, ledger, planDelete, planEdit, planReversal, type Entry } from './ledger';
+import { accountBalances, fundBalances, ledger, planDelete, planEdit, planReversal, reversedTitle, type Entry } from './ledger';
 import { pendingEntries } from './reconciliation';
 
 const fund = (id: string, name: string, extra: Partial<Fund> = {}): Fund => ({ id, name, kind: 'REGULAR', active: true, restricted: false, ...extra });
@@ -118,6 +118,30 @@ describe('planReversal', () => {
       errors: ['Una anulación no se edita: si hay un error, bórrela y anule de nuevo.'],
     });
     expect(planDelete(reversal)).toEqual({ ok: true });
+  });
+});
+
+describe('reversedTitle: how a reversal names what it undoes (issue #212)', () => {
+  const withTithes = [...funds, fund('di', 'Diezmos', { kind: 'TITHES' })];
+  const members = [{ id: 'm1', name: 'Familia Ríos Prueba', type: 'FAMILY' as const, active: true }];
+  const tithe = (over: Partial<Entry> = {}) => entry({ fundId: 'di', memberId: 'm1', concept: 'Diezmo', ...over });
+  const anonymous = (over: Partial<Entry> = {}) => tithe({ memberId: null, anonymous: true, concept: 'Diezmo anónimo', ...over });
+  /** The title read from the row of the book of the reversal of an entry. */
+  const titleOf = (original: Entry) => reversedTitle(ledger(withTithes, [reverse(original)], { members }).rows[0]);
+
+  it('names the member of a tithe', () => {
+    expect(titleOf(tithe())).toBe('Diezmo · Familia Ríos Prueba');
+    expect(titleOf(tithe({ concept: 'Diezmo de la prima' }))).toBe('Diezmo de la prima · Familia Ríos Prueba');
+  });
+
+  it('says «Anónimo» of an anonymous tithe, without saying it twice', () => {
+    expect(titleOf(anonymous())).toBe('Diezmo · Anónimo');
+    expect(titleOf(anonymous({ concept: 'Sobre sin nombre' }))).toBe('Sobre sin nombre · Anónimo');
+  });
+
+  it('only says the concept of anything else', () => {
+    expect(titleOf(expense())).toBe('Compra de sillas');
+    expect(titleOf(entry())).toBe('Ofrenda del jueves');
   });
 });
 

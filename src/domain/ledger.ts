@@ -477,6 +477,11 @@ export function reversedConcept(concept: string): string {
   return concept.startsWith(REVERSAL_PREFIX) ? concept.slice(REVERSAL_PREFIX.length) : concept;
 }
 
+/** How a reversal names the entry it undoes. */
+export function reversedTitle({ concept }: Pick<LedgerRow, 'concept' | 'memberName' | 'anonymous'>): string {
+  return reversedConcept(concept);
+}
+
 /**
  * The inverse movement of a reconciled one (stories 37 and 38): the same money
  * going back, pointing to the original, with the reason. It is born pending
