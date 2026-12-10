@@ -13,7 +13,8 @@ import { NotLoaded } from '../load-state';
 import type { Reloading } from '../use-reloadable';
 import { saveOpeningBalancesAction } from './actions';
 import { Block } from './count-section';
-import { CHANNEL_LABEL, typed } from './real-money-section';
+import { CHANNEL_LABEL } from './channel-label';
+import { typed } from './real-money-section';
 
 // The opening balances (Saldos iniciales) of the first reconciliation. The
 // Design has no screen for them: it uses its fields, in a group per fund with

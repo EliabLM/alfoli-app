@@ -11,7 +11,7 @@ import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { INITIAL_FORM_STATE } from '../../../form-state';
 import { deleteEntryAction, editEntryAction } from '../../actions';
-import { EntryForm, type FundOption } from '../../entry-form';
+import { EntryForm, type AccountOption, type FundOption } from '../../entry-form';
 
 // The Design has no screen to edit or delete an entry: it uses the form of
 // "Registrar movimiento" and the confirmation dialog of "Miembros".
@@ -73,6 +73,7 @@ export function EntryEditForm({
   type,
   initial,
   funds,
+  accounts,
   ministries,
   lineItems,
   members,
@@ -83,6 +84,7 @@ export function EntryEditForm({
   type: EntryType;
   initial: ExpenseInput;
   funds: FundOption[];
+  accounts: AccountOption[];
   ministries: Option[];
   lineItems: Option[];
   members: Member[];
@@ -98,7 +100,7 @@ export function EntryEditForm({
     // a reversal too, so it is always the inverse of its original.
     const [heading, advice] = {
       FUND_TRANSFER: ['Traslado entre fondos', 'Un traslado no se edita: si hay un error, bórrelo y regístrelo de nuevo.'],
-      CHANNEL_TRANSFER: ['Traslado entre medios', 'Un traslado no se edita: si hay un error, bórrelo y regístrelo de nuevo.'],
+      CHANNEL_TRANSFER: ['Traslado entre cuentas', 'Un traslado no se edita: si hay un error, bórrelo y regístrelo de nuevo.'],
       OPENING_BALANCE: ['Saldo inicial', 'Un saldo inicial no se edita aquí: corríjalo en la conciliación.'],
       REVERSAL: ['Anulación', 'Una anulación no se edita: si hay un error, bórrela y anule de nuevo.'],
     }[type];
@@ -157,6 +159,7 @@ export function EntryEditForm({
           initial={initial}
           hidden={{ entryId }}
           funds={funds}
+          accounts={accounts}
           ministries={ministries}
           lineItems={lineItems}
           members={members}

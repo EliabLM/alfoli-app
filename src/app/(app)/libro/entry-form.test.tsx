@@ -1,7 +1,7 @@
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { useState } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { EntryForm, type EntryKind } from './entry-form';
+import { EntryForm, type AccountOption, type EntryKind } from './entry-form';
 
 // The form takes its actions as props; the module they come from is never loaded.
 vi.mock('./actions', () => ({}));
@@ -254,7 +254,7 @@ describe('the account of an entry (spec 155, issue 158)', () => {
   const WARNING = 'Este gasto deja «Nequi del pastor» en −$60.000. Revise que la plata salió de esa cuenta. Puede registrarlo igual.';
   const accounts = () => within(screen.getByRole('radiogroup', { name: 'Cuenta' })).getAllByRole<HTMLInputElement>('radio');
 
-  function renderForm(type: EntryKind, { initial = NOTHING, accounts: offered = ACCOUNTS } = {}) {
+  function renderForm(type: EntryKind, { initial = NOTHING, accounts: offered = ACCOUNTS as AccountOption[] } = {}) {
     const sent: Record<string, FormDataEntryValue>[] = [];
     const save = async (_state: unknown, form: FormData) => {
       sent.push(Object.fromEntries(form));
@@ -329,6 +329,16 @@ describe('the account of an entry (spec 155, issue 158)', () => {
     fireEvent.click(screen.getByRole('radio', { name: /Nequi del pastor/ }));
     fireEvent.change(screen.getByLabelText('Monto'), { target: { value: '60000' } });
 
+    expect(screen.queryByText(/Este gasto deja/)).toBeNull();
+  });
+
+  it('shows no balance and no warning when the book did not load', () => {
+    renderForm('EXPENSE', { accounts: ACCOUNTS.map((account) => ({ ...account, balance: null })) });
+    fireEvent.click(screen.getByRole('radio', { name: /Nequi del pastor/ }));
+    fireEvent.change(screen.getByLabelText('Monto'), { target: { value: '60000' } });
+
+    expect(accounts().map((input) => input.labels?.[0]?.textContent)).toEqual(['Efectivo', 'Nequi del tesorero', 'Nequi del pastor']);
+    expect(screen.queryByText(/Saldo/)).toBeNull();
     expect(screen.queryByText(/Este gasto deja/)).toBeNull();
   });
 

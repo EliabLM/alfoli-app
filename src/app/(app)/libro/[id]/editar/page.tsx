@@ -3,7 +3,7 @@ import { redirect } from 'next/navigation';
 import { entryInput } from '@/domain/ledger';
 import { requireAppAccess } from '@/server/current';
 import { getDb } from '@/server/db';
-import { getEntry, listFunds, listLineItems, listMembers, listMinistries } from '@/server/treasury';
+import { getEntry, listFunds, listLineItems, listMembers, listMinistries, listMoneyAccounts } from '@/server/treasury';
 import { EntryEditForm } from './entry-edit-form';
 
 export const metadata: Metadata = { title: 'Editar movimiento' };
@@ -27,11 +27,13 @@ export default async function EditEntryPage({
   // A reconciled entry is not edited or deleted: it is only reversed (story 36).
   if (!entry || entry.reconciliationId) redirect('/libro');
 
-  const [funds, ministries, lineItems, members] = await Promise.all([
+  const [funds, ministries, lineItems, members, accounts] = await Promise.all([
     listFunds(db, userId),
     listMinistries(db, userId),
     listLineItems(db, userId),
     listMembers(db, userId),
+    // Without this entry, so the form warns as if it were recorded again.
+    listMoneyAccounts(db, userId, { withoutEntryId: entry.id }),
   ]);
   // An inactive one is offered only if the entry already has it.
   const options = (items: { id: string; name: string; active: boolean }[], own: string | null) =>
@@ -51,6 +53,8 @@ export default async function EditEntryPage({
         type={entry.type}
         initial={entryInput(entry)}
         funds={funds.filter((fund) => fund.active || fund.id === entry.fundId).map(({ id: fundId, name, kind }) => ({ id: fundId, name, kind }))}
+        // All of them: the form offers the active ones, and the entry's own even if it was deactivated.
+        accounts={accounts}
         ministries={options(ministries, entry.ministryId)}
         lineItems={options(lineItems, entry.lineItemId)}
         // All of them: a deactivated one is not offered, but the form says it is deactivated; the entry keeps its own.

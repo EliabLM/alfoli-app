@@ -10,8 +10,6 @@ import { ReversalForm } from './reversal-form';
 
 export const metadata: Metadata = { title: 'Anular movimiento' };
 
-const CHANNEL_LABEL = { CASH: 'Efectivo', TRANSFER: 'Transferencia' } as const;
-
 /** What is about to be reversed, and why (stories 37 and 38). */
 export default async function ReverseEntryPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
@@ -26,10 +24,7 @@ export default async function ReverseEntryPage({ params }: { params: Promise<{ i
     ['Fecha', dayLabel(row.date)],
     ['Monto', formatPesos(row.amount)],
     ['Fondo', row.transfer?.toFundName ? `${row.fundName} → ${row.transfer.toFundName}` : row.fundName],
-    [
-      'Medio',
-      row.transfer?.toChannel ? `${CHANNEL_LABEL[row.channel]} → ${CHANNEL_LABEL[row.transfer.toChannel]}` : CHANNEL_LABEL[row.channel],
-    ],
+    ['Cuenta', row.transfer?.toAccountName ? `${row.accountName} → ${row.transfer.toAccountName}` : row.accountName],
   ];
 
   return (

@@ -1,15 +1,16 @@
 'use client';
 
-import { useActionState, useEffect, useState } from 'react';
-import { groupPesos } from '@/domain/money';
+import { useActionState, useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
+import { formatPesos, groupPesos, parsePesos } from '@/domain/money';
 import { INITIAL_FORM_STATE } from '../form-state';
-import { recordChannelTransferAction, recordFundTransferAction } from './actions';
+import { AccountPicker, OutflowWarning, proposedAccount, type AccountOption } from './account-picker';
+import { recordAccountTransferAction, recordFundTransferAction } from './actions';
+import { AmountField } from './entry-form';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { FormError } from '@/components/ui/form-error';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import { Segmented, segmentedItemClassName } from '@/components/ui/segmented';
 import { Select } from '@/components/ui/select';
 
 type Option = { id: string; name: string };
@@ -107,13 +108,18 @@ function SelectField({
   );
 }
 
-const CHANNEL_OPTIONS: Option[] = [
-  { id: 'CASH', name: 'Efectivo' },
-  { id: 'TRANSFER', name: 'Transferencia' },
-];
-
 /** The form to move money from one fund to another; the service checks everything and reports every problem at once. */
-export function FundTransferForm({ funds, today, onSaved }: { funds: Option[]; today: string; onSaved: () => void }) {
+export function FundTransferForm({
+  funds,
+  accounts,
+  today,
+  onSaved,
+}: {
+  funds: Option[];
+  accounts: AccountOption[];
+  today: string;
+  onSaved: () => void;
+}) {
   const [state, action, pending] = useActionState(recordFundTransferAction, INITIAL_FORM_STATE);
   // Controlled, so a rejected transfer keeps what was typed (React resets the form after each action).
   const [date, setDate] = useState(today);
@@ -121,7 +127,8 @@ export function FundTransferForm({ funds, today, onSaved }: { funds: Option[]; t
   const [amount, setAmount] = useState('');
   const [fromFundId, setFromFundId] = useState('');
   const [toFundId, setToFundId] = useState('');
-  const [channel, setChannel] = useState('');
+  // The money stays in one account: Efectivo is proposed, as for a new entry.
+  const [accountId, setAccountId] = useState(() => proposedAccount(accounts));
 
   useEffect(() => {
     if (!state.done) return;
@@ -129,7 +136,7 @@ export function FundTransferForm({ funds, today, onSaved }: { funds: Option[]; t
     setAmount('');
     setFromFundId('');
     setToFundId('');
-    setChannel('');
+    setAccountId(proposedAccount(accounts));
     onSaved();
     // `onSaved` is a fresh function each render; only a new `done` counts.
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -158,25 +165,14 @@ export function FundTransferForm({ funds, today, onSaved }: { funds: Option[]; t
         <SelectField id="from-fund" label="Fondo de origen" name="fromFundId" value={fromFundId} onChange={setFromFundId} empty="Elija el fondo de origen" options={funds} />
         <SelectField id="to-fund" label="Fondo de destino" name="toFundId" value={toFundId} onChange={setToFundId} empty="Elija el fondo de destino" options={funds} />
       </div>
-      <fieldset>
-        <legend className="mb-1.5 text-sm font-medium">Medio donde está el dinero</legend>
-        <Segmented>
-          {/* `defaultChecked`: the form reset after a refusal goes back to the default, which follows the choice. */}
-          {CHANNEL_OPTIONS.map((option) => (
-            <label key={option.id} className={segmentedItemClassName(channel === option.id)}>
-              <input
-                type="radio"
-                name="channel"
-                value={option.id}
-                defaultChecked={channel === option.id}
-                onChange={() => setChannel(option.id)}
-                className="sr-only"
-              />
-              {option.name}
-            </label>
-          ))}
-        </Segmented>
-      </fieldset>
+      <AccountPicker
+        accounts={accounts}
+        value={accountId}
+        onChange={setAccountId}
+        name="accountId"
+        legend="Cuenta donde está el dinero"
+        label="Cuenta donde está el dinero"
+      />
       <FormError error={state.error} />
       <Button type="submit" size="lg" disabled={pending} className="w-full sm:w-auto sm:self-start">
         {pending ? 'Registrando…' : 'Registrar traslado entre fondos'}
@@ -186,57 +182,123 @@ export function FundTransferForm({ funds, today, onSaved }: { funds: Option[]; t
   );
 }
 
-/** The form to move money from one channel to the other inside one fund. */
-export function ChannelTransferForm({ funds, today, onSaved }: { funds: Option[]; today: string; onSaved: () => void }) {
-  const [state, action, pending] = useActionState(recordChannelTransferAction, INITIAL_FORM_STATE);
-  const [date, setDate] = useState(today);
+/**
+ * «Trasladar entre cuentas» of the Design (spec 155): money of one fund goes
+ * from one account to another, as passing it from the treasurer's Nequi to the
+ * pastor's or depositing the cash. The fund and the total do not change. It is
+ * dated today. Before going to the server it asks for both accounts, and warns
+ * when the account of origin would be left below zero, which never blocks.
+ */
+export function AccountTransferForm({
+  funds,
+  accounts,
+  today,
+  onSaved,
+  footer,
+}: {
+  funds: Option[];
+  accounts: AccountOption[];
+  today: string;
+  /** What was moved, in the words of the Design, and the warnings of the server. */
+  onSaved: (message: string, warnings: string[]) => void;
+  /** Besides the button that saves: the panel adds Cancelar. */
+  footer?: ReactNode;
+}) {
+  const [state, action, pending] = useActionState(recordAccountTransferAction, INITIAL_FORM_STATE);
   const [concept, setConcept] = useState('');
   const [amount, setAmount] = useState('');
   const [fundId, setFundId] = useState('');
-  const [fromChannel, setFromChannel] = useState('');
-  const [toChannel, setToChannel] = useState('');
+  const [fromAccountId, setFrom] = useState('');
+  const [toAccountId, setTo] = useState('');
+  // Marked only after a Save without them, never before.
+  const [missing, setMissing] = useState<{ from?: string; to?: string }>({});
+  // What was sent, for the message once it is saved.
+  const sent = useRef('');
 
   useEffect(() => {
     if (!state.done) return;
     setConcept('');
     setAmount('');
     setFundId('');
-    setFromChannel('');
-    setToChannel('');
-    onSaved();
+    setFrom('');
+    setTo('');
+    onSaved(sent.current, state.warnings ?? []);
     // `onSaved` is a fresh function each render; only a new `done` counts.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [state.done]);
 
+  const name = (id: string) => accounts.find((account) => account.id === id)?.name ?? '';
+
+  function pickFrom(id: string) {
+    setFrom(id);
+    setMissing((current) => ({ ...current, from: undefined }));
+    // The account of origin cannot be the destination.
+    if (id === toAccountId) setTo('');
+  }
+
+  function pickTo(id: string) {
+    setTo(id);
+    setMissing((current) => ({ ...current, to: undefined }));
+  }
+
+  function check(event: FormEvent<HTMLFormElement>) {
+    const next = {
+      from: fromAccountId ? undefined : 'Elija la cuenta de origen.',
+      to: toAccountId ? undefined : 'Elija la cuenta de destino.',
+    };
+    if (next.from || next.to) {
+      event.preventDefault();
+      setMissing(next);
+      return;
+    }
+    const parsed = parsePesos(amount);
+    sent.current = `Traslado registrado: ${parsed.ok ? formatPesos(parsed.cents) : `$${amount}`} de ${name(fromAccountId)} a ${name(toAccountId)}.`;
+  }
+
   return (
-    <Card asChild>
-    <form action={action} noValidate aria-labelledby="channel-transfer-title" className={FORM}>
-      <div className="flex flex-col gap-1">
-        <h2 id="channel-transfer-title" className="font-serif text-xl leading-[26px] font-semibold">
-          Trasladar entre medios
-        </h2>
-        <p className="text-sm text-muted-foreground">Consignar el efectivo o sacar del Nequi: el dinero cambia de medio y el fondo sigue igual.</p>
+    <form action={action} onSubmit={check} noValidate aria-label="Trasladar entre cuentas" className="flex flex-col gap-[18px]">
+      <p className="text-sm text-muted-foreground">De su Nequi al del pastor, o consignar el efectivo. El fondo y el total no cambian.</p>
+      <input type="hidden" name="date" value={today} />
+      <AmountField value={amount} onChange={setAmount} />
+      <div className="flex flex-col gap-1.5">
+        <Label htmlFor="account-transfer-concept">Concepto (opcional)</Label>
+        <Input
+          id="account-transfer-concept"
+          name="concept"
+          autoComplete="off"
+          placeholder="Ej.: paso del Nequi del tesorero al del pastor"
+          value={concept}
+          onChange={(event) => setConcept(event.target.value)}
+        />
       </div>
-      <CommonFields
-        date={date}
-        setDate={setDate}
-        amount={amount}
-        setAmount={setAmount}
-        concept={concept}
-        setConcept={setConcept}
-        placeholder="Ej.: consignación del efectivo al Nequi"
-        idPrefix="channel-transfer"
+      <SelectField id="account-transfer-fund" label="Fondo" name="fundId" value={fundId} onChange={setFundId} empty="Elija el fondo" options={funds} />
+      <AccountPicker
+        accounts={accounts}
+        value={fromAccountId}
+        onChange={pickFrom}
+        name="fromAccountId"
+        legend="Sale de"
+        label="Cuenta de origen"
+        error={missing.from}
       />
-      <SelectField id="channel-fund" label="Fondo" name="fundId" value={fundId} onChange={setFundId} empty="Elija un fondo" options={funds} />
-      <div className="grid gap-4 sm:grid-cols-2">
-        <SelectField id="from-channel" label="Medio de origen" name="fromChannel" value={fromChannel} onChange={setFromChannel} empty="Elija el medio de origen" options={CHANNEL_OPTIONS} />
-        <SelectField id="to-channel" label="Medio de destino" name="toChannel" value={toChannel} onChange={setToChannel} empty="Elija el medio de destino" options={CHANNEL_OPTIONS} />
-      </div>
+      <AccountPicker
+        accounts={accounts}
+        value={toAccountId}
+        onChange={pickTo}
+        name="toAccountId"
+        legend="Llega a"
+        label="Cuenta de destino"
+        disabledId={fromAccountId}
+        error={missing.to}
+      />
+      <OutflowWarning type="CHANNEL_TRANSFER" accounts={accounts} accountId={fromAccountId} amount={amount} />
       <FormError error={state.error} />
-      <Button type="submit" size="lg" disabled={pending} className="w-full sm:w-auto sm:self-start">
-        {pending ? 'Registrando…' : 'Registrar traslado entre medios'}
-      </Button>
+      <div className="flex flex-col-reverse gap-2.5 md:flex-row md:justify-end">
+        {footer}
+        <Button type="submit" size="lg" disabled={pending} className="h-[52px] w-full md:h-11 md:w-auto md:text-[15px]">
+          {pending ? 'Registrando…' : 'Registrar traslado entre cuentas'}
+        </Button>
+      </div>
     </form>
-    </Card>
   );
 }

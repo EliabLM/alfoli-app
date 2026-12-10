@@ -3,7 +3,7 @@ import { redirect } from 'next/navigation';
 import { localDate } from '@/domain/time';
 import { requireAppAccess } from '@/server/current';
 import { getDb } from '@/server/db';
-import { getReconciliations, listFunds, listLineItems, listMembers, listMinistries } from '@/server/treasury';
+import { getReconciliations, listFunds, listLineItems, listMembers, listMinistries, listMoneyAccounts } from '@/server/treasury';
 import { loadReconciliationAction } from './actions';
 import { ReconciliationView } from './reconciliation-view';
 
@@ -23,12 +23,14 @@ export default async function ReconciliationPage() {
   const db = getDb();
   const userId = current.user.id;
   // The catalogs feed the forms of the count, which only the treasurer has.
-  const [reconciliations, funds, ministries, lineItems, members] = await Promise.all([
+  const [reconciliations, funds, ministries, lineItems, members, accounts] = await Promise.all([
     getReconciliations(db, userId),
     canWrite ? listFunds(db, userId) : [],
     canWrite ? listMinistries(db, userId, { activeOnly: true }) : [],
     canWrite ? listLineItems(db, userId, { activeOnly: true }) : [],
     canWrite ? listMembers(db, userId) : [],
+    // For the expense of the distribution: the account it goes out of, with its balance.
+    canWrite ? listMoneyAccounts(db, userId) : [],
   ]);
   const options = (items: { id: string; name: string }[]) => items.map(({ id, name }) => ({ id, name }));
 
@@ -40,6 +42,7 @@ export default async function ReconciliationPage() {
       ministries={options(ministries)}
       lineItems={options(lineItems)}
       members={members}
+      accounts={accounts}
       today={localDate(new Date())}
       load={loadReconciliationAction}
     />

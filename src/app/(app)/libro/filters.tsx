@@ -2,14 +2,12 @@
 
 import { useId, useState } from 'react';
 import { ListFilter } from 'lucide-react';
-import { CHANNELS, type Channel } from '@/domain/ledger';
 import type { EntryStatus, FilterOptions, LedgerFilters } from '@/domain/ledger-filters';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Label } from '@/components/ui/label';
 import { PillSelect, Select } from '@/components/ui/select';
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from '@/components/ui/sheet';
-import { CHANNEL_LABEL } from './entries';
 
 const STATUS_LABEL: Record<EntryStatus, string> = { PENDING: 'Pendientes', RECONCILED: 'Conciliados' };
 
@@ -25,11 +23,12 @@ function fields({ options, filters }: Props) {
   return [
     { key: 'fundId', name: 'Fondo', all: 'Todos los fondos', value: filters.fundId, choices: named(options.funds) },
     {
-      key: 'channel',
-      name: 'Medio',
-      all: 'Todos los medios',
-      value: filters.channel,
-      choices: CHANNELS.map((channel: Channel) => ({ value: channel, label: CHANNEL_LABEL[channel] })),
+      key: 'accountId',
+      name: 'Cuenta',
+      all: 'Todas las cuentas',
+      value: filters.accountId,
+      // A deactivated one is offered too, saying so: its entries stay in the book.
+      choices: options.accounts.map((account) => ({ value: account.id, label: account.active ? account.name : `${account.name} (desactivada)` })),
     },
     { key: 'ministryId', name: 'Ministerio', all: 'Todos los ministerios', value: filters.ministryId, choices: named(options.ministries) },
     { key: 'lineItemId', name: 'Rubro', all: 'Todos los rubros', value: filters.lineItemId, choices: named(options.lineItems) },

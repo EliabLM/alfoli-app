@@ -1,29 +1,41 @@
 import type { ReactNode } from 'react';
 import Link from 'next/link';
 import { ArrowDown, ArrowLeftRight, ArrowUp, Pencil, Undo2, Wallet } from 'lucide-react';
-import { entryTitle, type Channel, type LedgerDay, type LedgerRow } from '@/domain/ledger';
+import { entryTitle, type LedgerDay, type LedgerRow } from '@/domain/ledger';
+import { accountNet } from '@/domain/ledger-filters';
 import { formatPesos } from '@/domain/money';
 import { dayLabel } from '@/domain/time';
 import { Badge } from '@/components/ui/badge';
 import { Card } from '@/components/ui/card';
 import { cn } from '@/lib/utils';
 
-export const CHANNEL_LABEL: Record<Channel, string> = { CASH: 'Efectivo', TRANSFER: 'Transferencia' };
+/** The account of a row; for a transfer between accounts, where it comes from and where it goes. */
+export const accountText = (row: LedgerRow): string =>
+  row.transfer?.toAccountName ? `${row.accountName} → ${row.transfer.toAccountName}` : row.accountName;
 
 /** Where the money is and, for an expense, who spent it; for a transfer, where it goes. */
 export function entryDetail(row: LedgerRow): string {
   if (row.transfer?.toFundName) {
-    return [`${row.fundName} → ${row.transfer.toFundName}`, CHANNEL_LABEL[row.channel]].join(' · ');
+    return [`${row.fundName} → ${row.transfer.toFundName}`, row.accountName].join(' · ');
   }
-  if (row.transfer?.toChannel) {
-    return [row.fundName, `${CHANNEL_LABEL[row.channel]} → ${CHANNEL_LABEL[row.transfer.toChannel]}`].join(' · ');
-  }
-  return [row.fundName, row.ministryName, row.lineItemName, CHANNEL_LABEL[row.channel], row.relatedParty ? 'Persona vinculada' : null]
+  if (row.transfer?.toAccountName) return [row.fundName, accountText(row)].join(' · ');
+  return [row.fundName, row.ministryName, row.lineItemName, row.accountName, row.relatedParty ? 'Persona vinculada' : null]
     .filter(Boolean)
     .join(' · ');
 }
 
-/** Under the concept on a desktop, where fund and channel have their own columns. */
+/**
+ * What a transfer between accounts moves in the account the book is filtered
+ * by: with its sign, as money that comes in or goes out of it (Design,
+ * decision 10). Null otherwise: without that filter it is gray and unsigned.
+ */
+function accountMove(row: LedgerRow, accountId: string | undefined): bigint | null {
+  if (!accountId || !row.transfer?.toAccountId) return null;
+  const net = accountNet(row, accountId);
+  return net === 0n ? null : net;
+}
+
+/** Under the concept on a desktop, where fund and account have their own columns. */
 function sub(row: LedgerRow): string {
   if (row.transfer) return entryDetail(row);
   return [row.ministryName, row.lineItemName, row.relatedParty ? 'Persona vinculada' : null].filter(Boolean).join(' · ');
@@ -70,14 +82,32 @@ function Icon({ row }: { row: LedgerRow }) {
   );
 }
 
-/** The amount on a phone: + for an income, − for an expense, plain for a transfer. */
-export function signedAmount(row: LedgerRow): string {
-  if (row.net > 0n) return `+${formatPesos(row.net)}`;
-  return formatPesos(row.net < 0n ? row.net : row.amount);
+/**
+ * The amount on a phone: + for an income, − for an expense, plain for a
+ * transfer; a transfer between accounts with its sign when the book is
+ * filtered by one of them.
+ */
+export function signedAmount(row: LedgerRow, accountId?: string): string {
+  const net = accountMove(row, accountId) ?? row.net;
+  if (net > 0n) return `+${formatPesos(net)}`;
+  return formatPesos(net < 0n ? net : row.amount);
 }
 
 /** Phone: the book by day, the most recent first; a pending entry opens to be edited, a reconciled one to be reversed. */
-export function EntriesByDay({ days, today, canWrite, newId }: { days: LedgerDay[]; today: string; canWrite: boolean; newId?: string }) {
+export function EntriesByDay({
+  days,
+  today,
+  canWrite,
+  newId,
+  accountId,
+}: {
+  days: LedgerDay[];
+  today: string;
+  canWrite: boolean;
+  newId?: string;
+  /** The account the book is filtered by, if any. */
+  accountId?: string;
+}) {
   return (
     <div className="flex flex-col gap-4 md:hidden">
       {days.map((day) => (
@@ -102,7 +132,15 @@ export function EntriesByDay({ days, today, canWrite, newId }: { days: LedgerDay
                       <span className="sr-only">{status(row)}</span>
                     </span>
                     <span className="flex shrink-0 flex-col items-end gap-0.5">
-                      <span className={cn('text-[15px] font-bold tabular-nums', row.income !== null && 'text-income')}>{signedAmount(row)}</span>
+                      <span
+                        className={cn(
+                          'text-[15px] font-bold tabular-nums',
+                          (row.income !== null || (accountMove(row, accountId) ?? 0n) > 0n) && 'text-income',
+                          row.transfer && accountMove(row, accountId) === null && 'font-semibold text-muted-foreground',
+                        )}
+                      >
+                        {signedAmount(row, accountId)}
+                      </span>
                       <span className="text-xs text-muted-foreground tabular-nums">Saldo {formatPesos(row.balance)}</span>
                     </span>
                   </>
@@ -147,11 +185,14 @@ export function EntriesTable({
   canWrite,
   newId,
   filters,
+  accountId,
 }: {
   rows: LedgerRow[];
   canWrite: boolean;
   newId?: string;
   filters: ReactNode;
+  /** The account the book is filtered by, if any. */
+  accountId?: string;
 }) {
   return (
     <Card asChild>
@@ -169,7 +210,7 @@ export function EntriesTable({
                 <th scope="col" className="px-3 py-2.5">Fecha</th>
                 <th scope="col" className="px-3 py-2.5">Concepto</th>
                 <th scope="col" className="px-3 py-2.5">Fondo</th>
-                <th scope="col" className="px-3 py-2.5">Medio</th>
+                <th scope="col" className="px-3 py-2.5">Cuenta</th>
                 <th scope="col" className="px-3 py-2.5">Estado</th>
                 <th scope="col" className="px-3 py-2.5 text-right">Ingreso</th>
                 <th scope="col" className="px-3 py-2.5 text-right">Gasto</th>
@@ -179,6 +220,9 @@ export function EntriesTable({
             <tbody>
               {rows.map((row) => {
                 const action = rowAction(row, canWrite);
+                const move = accountMove(row, accountId);
+                const income = move !== null ? (move > 0n ? move : null) : row.income;
+                const expense = move !== null ? (move < 0n ? -move : null) : row.expense;
                 return (
                   <tr key={row.id} className={cn('border-b border-border last:border-b-0', row.id === newId && 'bg-new-row')}>
                     <td className="px-3 py-3 whitespace-nowrap text-muted-foreground tabular-nums">{dayLabel(row.date)}</td>
@@ -187,16 +231,14 @@ export function EntriesTable({
                         <span className="font-semibold break-words">{entryTitle(row)}</span>
                         {sub(row) && <span className="text-xs text-muted-foreground">{sub(row)}</span>}
                         {row.reversal && <span className="text-xs break-words text-muted-foreground">Motivo: {row.reversal.reason}</span>}
-                        {row.transfer && <span className="text-xs text-muted-foreground tabular-nums">Traslado de {formatPesos(row.amount)}</span>}
+                        {row.transfer && move === null && (
+                          <span className="text-xs text-muted-foreground tabular-nums">Traslado de {formatPesos(row.amount)}</span>
+                        )}
                         {balanceNote(row) && <span className="text-xs text-muted-foreground tabular-nums">{balanceNote(row)}</span>}
                       </span>
                     </td>
                     <td className="px-3 py-3">{row.transfer?.toFundName ? `${row.fundName} → ${row.transfer.toFundName}` : row.fundName}</td>
-                    <td className="px-3 py-3 whitespace-nowrap">
-                      {row.transfer?.toChannel
-                        ? `${CHANNEL_LABEL[row.channel]} → ${CHANNEL_LABEL[row.transfer.toChannel]}`
-                        : CHANNEL_LABEL[row.channel]}
-                    </td>
+                    <td className="px-3 py-3">{accountText(row)}</td>
                     <td className="px-3 py-3">
                       <span className="flex items-center gap-1">
                         <Badge variant={row.reconciled ? 'reconciled' : 'pending'}>{status(row)}</Badge>
@@ -214,10 +256,10 @@ export function EntriesTable({
                       </span>
                     </td>
                     <td className="px-3 py-3 text-right font-bold whitespace-nowrap text-income tabular-nums">
-                      {row.income === null ? '' : formatPesos(row.income)}
+                      {income === null ? '' : formatPesos(income)}
                     </td>
                     <td className="px-3 py-3 text-right font-bold whitespace-nowrap tabular-nums">
-                      {row.expense === null ? '' : formatPesos(row.expense)}
+                      {expense === null ? '' : formatPesos(expense)}
                     </td>
                     <td className="px-3 py-3 text-right whitespace-nowrap tabular-nums">{formatPesos(row.balance)}</td>
                   </tr>

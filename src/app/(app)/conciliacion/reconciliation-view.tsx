@@ -12,13 +12,14 @@ import { formatPesos } from '@/domain/money';
 import { reconciliationName, skippedFortnightWarning } from '@/domain/reconciliation';
 import { cn } from '@/lib/utils';
 import type { Reconciliations } from '@/server/treasury';
-import type { FundOption } from '../libro/entry-form';
+import type { AccountOption, FundOption } from '../libro/entry-form';
 import { RecordEntryProvider } from '../libro/record-entry';
 import { NotLoaded } from '../load-state';
 import { useReloadable } from '../use-reloadable';
 import { CountSection } from './count-section';
 import { OpeningSection } from './opening-section';
-import { CHANNEL_LABEL, DifferenceBadge, RealMoneySection } from './real-money-section';
+import { CHANNEL_LABEL } from './channel-label';
+import { DifferenceBadge, RealMoneySection } from './real-money-section';
 import { CloseReconciliationForm, OpenReconciliationForm } from './reconciliation-forms';
 import { TitheSection } from './tithe-section';
 
@@ -47,6 +48,7 @@ export function ReconciliationView({
   ministries,
   lineItems,
   members,
+  accounts,
   today,
   load,
 }: {
@@ -56,6 +58,8 @@ export function ReconciliationView({
   ministries: Option[];
   lineItems: Option[];
   members: Member[];
+  /** The accounts and their balances when the screen opened, for the expense of the distribution. */
+  accounts: AccountOption[];
   today: string;
   load: () => Promise<Reconciliations>;
 }) {
@@ -304,7 +308,7 @@ export function ReconciliationView({
   // The provider holds the panel of the distribution's expense.
   if (!canWrite) return page;
   return (
-    <RecordEntryProvider funds={funds} ministries={ministries} lineItems={lineItems} members={members} today={today} incomeDate={incomeDate} titheTotals={titheTotals} reloading={reloading} onSaved={reload}>
+    <RecordEntryProvider funds={funds} accounts={accounts} ministries={ministries} lineItems={lineItems} members={members} today={today} incomeDate={incomeDate} titheTotals={titheTotals} reloading={reloading} onSaved={reload}>
       {page}
     </RecordEntryProvider>
   );

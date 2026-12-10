@@ -79,7 +79,7 @@ test('traslados: moving money between funds and between accounts changes those b
   await pickAccount(accounts.getByRole('radiogroup', { name: 'Cuenta de destino' }), 'Nequi del tesorero');
   await accounts.getByRole('button', { name: 'Registrar traslado entre cuentas' }).click();
   await expect(accounts).toHaveCount(0);
-  await expect(page.getByRole('status')).toHaveText('Traslado registrado: $100.000 de Efectivo a Nequi del tesorero.');
+  await expect(page.getByRole('status')).toContainText('Traslado registrado: $100.000 de Efectivo a Nequi del tesorero.');
 
   const accountRow = entryLine(page, `Consignación ${tag}`);
   await expect(accountRow).toBeVisible();

@@ -1,24 +1,31 @@
 'use client';
 
 import { createContext, useCallback, useContext, useState, type ReactNode } from 'react';
-import { ArrowDown, ArrowUp, Plus } from 'lucide-react';
+import { ArrowDown, ArrowLeftRight, ArrowUp, Plus } from 'lucide-react';
 import type { Member } from '@/domain/members';
 import type { TitheTotals } from '@/domain/tithe-of-tithes';
 import { Button } from '@/components/ui/button';
+import { Segmented, segmentedItemClassName } from '@/components/ui/segmented';
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from '@/components/ui/sheet';
 import { SavedToast, Toast } from '@/components/ui/toast';
 import type { FormState } from '../form-state';
 import type { Reloading } from '../use-reloadable';
 import { recordExpenseAction, recordIncomeAction } from './actions';
+import { proposedAccount, type AccountOption } from './account-picker';
 import { EntryForm, type EntryKind, type FundOption } from './entry-form';
+import { AccountTransferForm } from './transfer-forms';
 
 type Option = { id: string; name: string };
-type Notice = { id: number; kind: EntryKind; warnings: string[] };
+/** What was saved: the message the toast says, and the warnings, which never block. */
+type Notice = { id: number; message: string; warnings: string[] };
 
 const ACTIONS = { INCOME: recordIncomeAction, EXPENSE: recordExpenseAction };
 const TITLE: Record<EntryKind, string> = { INCOME: 'Registrar ingreso', EXPENSE: 'Registrar gasto' };
+const ACCOUNT_TRANSFER = 'Trasladar entre cuentas';
 
-type Start = (kind: EntryKind) => void;
+/** What the panel opens to: an income, an expense or a transfer between accounts. */
+type Opening = EntryKind | 'ACCOUNT_TRANSFER';
+type Start = (opening: Opening) => void;
 const RecordContext = createContext<Start | null>(null);
 
 function useStart(): Start {
@@ -29,10 +36,12 @@ function useStart(): Start {
 
 /**
  * "Registrar movimiento" of the Design. On a desktop, a button for each kind
- * opens the side panel; on a phone, the Registrar button opens the whole
- * screen with the Ingreso | Gasto tabs. After saving it closes and says so,
- * with the warnings of the funds when there are any: they never block. After a
- * tithe it stays open for the next one and says so inside.
+ * opens the side panel, with the Registrar | Trasladar entre cuentas tabs; on
+ * a phone, the Registrar button opens the whole screen with the Ingreso | Gasto
+ * tabs, and the button of the header «Trasladar entre cuentas» a screen of its
+ * own (spec 155). After saving it closes and says so, with the warnings when
+ * there are any: they never block. After a tithe it stays open for the next
+ * one and says so inside.
  *
  * The provider wraps the whole page and holds the panel, so it stays open and
  * mounted while the page refreshes after saving, even when the button that
@@ -40,6 +49,7 @@ function useStart(): Start {
  */
 export function RecordEntryProvider({
   funds,
+  accounts,
   ministries,
   lineItems,
   members,
@@ -51,6 +61,8 @@ export function RecordEntryProvider({
   children,
 }: {
   funds: FundOption[];
+  /** Every account of the church with its balance in the book. */
+  accounts: AccountOption[];
   ministries: Option[];
   lineItems: Option[];
   members: Member[];
@@ -67,26 +79,32 @@ export function RecordEntryProvider({
 }) {
   const [open, setOpen] = useState(false);
   const [type, setType] = useState<EntryKind>('INCOME');
+  const [transferring, setTransferring] = useState(false);
   const [notice, setNotice] = useState<Notice | null>(null);
 
-  const start = useCallback((kind: EntryKind) => {
-    setType(kind);
+  const start = useCallback((opening: Opening) => {
+    setTransferring(opening === 'ACCOUNT_TRANSFER');
+    if (opening !== 'ACCOUNT_TRANSFER') setType(opening);
     setNotice(null);
     setOpen(true);
   }, []);
   const done = (state: FormState, another: boolean) => {
     if (!another) setOpen(false);
     onSaved(state.savedId);
-    setNotice({ id: state.done, kind: type, warnings: state.warnings ?? [] });
+    setNotice({ id: state.done, message: type === 'EXPENSE' ? 'Gasto guardado.' : 'Ingreso guardado.', warnings: state.warnings ?? [] });
   };
-  const saved = notice?.kind === 'EXPENSE' ? 'Gasto guardado' : 'Ingreso guardado';
+  const transferred = (message: string, warnings: string[]) => {
+    setOpen(false);
+    onSaved();
+    setNotice({ id: Date.now(), message, warnings });
+  };
   const close = () => setNotice(null);
   // Inside the panel while it is open: outside it, the modal panel takes the clicks and the screen reader.
   const toast =
     notice &&
     (notice.warnings.length > 0 ? (
       <Toast variant="warning" onClose={close}>
-        <p className="font-semibold">{saved}, con avisos.</p>
+        <p className="font-semibold">{notice.message.replace(/\.$/, '')}, con avisos.</p>
         <ul className="mt-1 list-disc space-y-1 pl-5">
           {notice.warnings.map((warning) => (
             <li key={warning}>{warning}</li>
@@ -95,11 +113,16 @@ export function RecordEntryProvider({
       </Toast>
     ) : open ? (
       <SavedToast key={notice.id} onDone={close}>
-        {saved}.
+        {notice.message}
       </SavedToast>
     ) : (
-      <Toast onClose={close}>{saved}.</Toast>
+      <Toast onClose={close}>{notice.message}</Toast>
     ));
+  const cancel = (
+    <Button variant="outline" type="button" onClick={() => setOpen(false)} className="hidden md:inline-flex">
+      Cancelar
+    </Button>
+  );
 
   return (
     <RecordContext.Provider value={start}>
@@ -114,37 +137,59 @@ export function RecordEntryProvider({
         >
           <SheetHeader>
             <SheetTitle>
-              <span className="md:hidden">Registrar movimiento</span>
-              <span className="hidden md:inline">{TITLE[type]}</span>
+              {transferring ? (
+                ACCOUNT_TRANSFER
+              ) : (
+                <>
+                  <span className="md:hidden">Registrar movimiento</span>
+                  <span className="hidden md:inline">{TITLE[type]}</span>
+                </>
+              )}
             </SheetTitle>
           </SheetHeader>
-          <SheetDescription>Monto, fondo, medio, concepto y fecha del movimiento.</SheetDescription>
-          <EntryForm
-            type={type}
-            onTypeChange={setType}
-            initial={{ date: today, concept: '', amount: '', fundId: '', channel: 'CASH', memberId: '', ministryId: '', lineItemId: '', relatedParty: false }}
-            incomeDate={incomeDate}
-            titheTotals={titheTotals}
-            reloading={reloading}
-            funds={funds}
-            ministries={ministries}
-            lineItems={lineItems}
-            members={members}
-            actions={ACTIONS}
-            label={TITLE[type]}
-            layout="sheet"
-            onDone={done}
-            footer={(pending) => (
-              <div className="flex justify-end gap-2.5">
-                <Button variant="outline" type="button" onClick={() => setOpen(false)} className="hidden md:inline-flex">
-                  Cancelar
-                </Button>
-                <Button size="lg" type="submit" disabled={pending} className="h-[52px] w-full md:h-11 md:w-auto md:text-[15px]">
-                  {pending ? 'Guardando…' : type === 'INCOME' ? 'Guardar ingreso' : 'Guardar gasto'}
-                </Button>
-              </div>
-            )}
-          />
+          <SheetDescription>
+            {transferring ? 'Monto, fondo y las dos cuentas del traslado.' : 'Monto, fondo, cuenta, concepto y fecha del movimiento.'}
+          </SheetDescription>
+          {/* On a desktop the panel goes from one to the other (Design); on a phone each one is a screen of its own. */}
+          <Segmented role="tablist" aria-label="Qué registrar" className="mx-4 mt-3 hidden md:mx-6 md:grid">
+            <button type="button" role="tab" aria-selected={!transferring} onClick={() => setTransferring(false)} className={segmentedItemClassName(!transferring)}>
+              Registrar
+            </button>
+            <button type="button" role="tab" aria-selected={transferring} onClick={() => setTransferring(true)} className={segmentedItemClassName(transferring)}>
+              {ACCOUNT_TRANSFER}
+            </button>
+          </Segmented>
+          {transferring ? (
+            <div className="flex-1 overflow-y-auto p-4 md:px-6 md:py-5">
+              <AccountTransferForm funds={funds} accounts={accounts} today={today} onSaved={transferred} footer={cancel} />
+            </div>
+          ) : (
+            <EntryForm
+              type={type}
+              onTypeChange={setType}
+              initial={{ date: today, concept: '', amount: '', fundId: '', accountId: proposedAccount(accounts), memberId: '', ministryId: '', lineItemId: '', relatedParty: false }}
+              incomeDate={incomeDate}
+              titheTotals={titheTotals}
+              reloading={reloading}
+              funds={funds}
+              accounts={accounts}
+              ministries={ministries}
+              lineItems={lineItems}
+              members={members}
+              actions={ACTIONS}
+              label={TITLE[type]}
+              layout="sheet"
+              onDone={done}
+              footer={(pending) => (
+                <div className="flex justify-end gap-2.5">
+                  {cancel}
+                  <Button size="lg" type="submit" disabled={pending} className="h-[52px] w-full md:h-11 md:w-auto md:text-[15px]">
+                    {pending ? 'Guardando…' : type === 'INCOME' ? 'Guardar ingreso' : 'Guardar gasto'}
+                  </Button>
+                </div>
+              )}
+            />
+          )}
           {open && toast}
         </SheetContent>
       </Sheet>
@@ -154,11 +199,19 @@ export function RecordEntryProvider({
   );
 }
 
-/** The desktop buttons and, unless the book is empty, the phone's Registrar button. */
+/**
+ * The desktop buttons and, unless the book is empty, the phone's Registrar
+ * button; and on both, the button of «Trasladar entre cuentas».
+ */
 export function RecordButtons({ bookEmpty }: { bookEmpty: boolean }) {
   const start = useStart();
   return (
     <>
+      {!bookEmpty && (
+        <Button variant="outline" size="icon" aria-label={ACCOUNT_TRANSFER} title={ACCOUNT_TRANSFER} onClick={() => start('ACCOUNT_TRANSFER')} className="size-11 shrink-0">
+          <ArrowLeftRight aria-hidden="true" className="size-5" />
+        </Button>
+      )}
       <div className="hidden gap-2.5 md:flex">
         <Button variant="outline" onClick={() => start('EXPENSE')}>
           <ArrowDown aria-hidden="true" />

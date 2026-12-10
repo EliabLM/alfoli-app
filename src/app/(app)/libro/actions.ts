@@ -6,7 +6,7 @@ import {
   deleteEntry,
   editEntry,
   getLedger,
-  recordChannelTransfer,
+  recordAccountTransfer,
   recordExpense,
   recordFundTransfer,
   recordIncome,
@@ -32,7 +32,7 @@ export async function recordIncomeAction(_state: FormState, form: FormData): Pro
       concept: text(form, 'concept'),
       amount: text(form, 'amount'),
       fundId: text(form, 'fundId'),
-      channel: text(form, 'channel'),
+      accountId: text(form, 'accountId'),
       memberId: text(form, 'memberId'),
       anonymous: form.get('anonymous') === 'on',
     }),
@@ -46,7 +46,7 @@ export async function recordExpenseAction(_state: FormState, form: FormData): Pr
       concept: text(form, 'concept'),
       amount: text(form, 'amount'),
       fundId: text(form, 'fundId'),
-      channel: text(form, 'channel'),
+      accountId: text(form, 'accountId'),
       ministryId: text(form, 'ministryId'),
       lineItemId: text(form, 'lineItemId'),
       relatedParty: form.get('relatedParty') === 'on',
@@ -62,20 +62,20 @@ export async function recordFundTransferAction(_state: FormState, form: FormData
       amount: text(form, 'amount'),
       fromFundId: text(form, 'fromFundId'),
       toFundId: text(form, 'toFundId'),
-      channel: text(form, 'channel'),
+      accountId: text(form, 'accountId'),
     }),
   );
 }
 
-export async function recordChannelTransferAction(_state: FormState, form: FormData): Promise<FormState> {
+export async function recordAccountTransferAction(_state: FormState, form: FormData): Promise<FormState> {
   return run((userId) =>
-    recordChannelTransfer(getDb(), userId, {
+    recordAccountTransfer(getDb(), userId, {
       date: text(form, 'date'),
       concept: text(form, 'concept'),
       amount: text(form, 'amount'),
       fundId: text(form, 'fundId'),
-      fromChannel: text(form, 'fromChannel'),
-      toChannel: text(form, 'toChannel'),
+      fromAccountId: text(form, 'fromAccountId'),
+      toAccountId: text(form, 'toAccountId'),
     }),
   );
 }
@@ -88,7 +88,7 @@ export async function editEntryAction(_state: FormState, form: FormData): Promis
       concept: text(form, 'concept'),
       amount: text(form, 'amount'),
       fundId: text(form, 'fundId'),
-      channel: text(form, 'channel'),
+      accountId: text(form, 'accountId'),
       memberId: text(form, 'memberId'),
       anonymous: form.get('anonymous') === 'on',
       ministryId: text(form, 'ministryId'),

@@ -32,6 +32,7 @@ async function enter(page: Page, tag: string) {
   const income = await openRecord(page, 'Ingreso');
   await income.getByLabel('Monto').pressSequentially('100000');
   await pickFund(income, 'Ofrendas');
+  await income.getByLabel('Concepto').fill('Ofrenda en efectivo');
   await save(income, 'Ingreso');
 }
 
@@ -65,10 +66,10 @@ test('libro por cuenta: an expense warns before leaving its account below zero, 
   await byAccount.getByRole('button', { name: /^Nequi del pastor/ }).click();
   await expect(page).toHaveURL(/cuenta=/);
   await expect(entryLine(page, 'Gasto desde el Nequi del pastor')).toBeVisible();
-  await expect(entryLine(page, 'Ofrenda')).toHaveCount(0);
+  await expect(entryLine(page, 'Ofrenda en efectivo')).toHaveCount(0);
   await page.screenshot({ path: testInfo.outputPath('libro-filtrado-por-cuenta.png'), fullPage: true });
   await (await accountBalances(page)).getByRole('button', { name: /^Nequi del pastor/ }).click();
-  await expect(entryLine(page, 'Ofrenda')).toHaveCount(1);
+  await expect(entryLine(page, 'Ofrenda en efectivo')).toHaveCount(1);
 });
 
 test('trasladar entre cuentas: the money goes from one account to the other, the fund and the total stay', async ({ page }, testInfo) => {
@@ -87,7 +88,7 @@ test('trasladar entre cuentas: the money goes from one account to the other, the
   await page.screenshot({ path: testInfo.outputPath('trasladar-entre-cuentas.png') });
   await transfer.getByRole('button', { name: 'Registrar traslado entre cuentas' }).click();
   await expect(transfer).toHaveCount(0);
-  await expect(page.getByRole('status')).toHaveText('Traslado registrado: $40.000 de Efectivo a Nequi del pastor.');
+  await expect(page.getByRole('status')).toContainText('Traslado registrado: $40.000 de Efectivo a Nequi del pastor.');
 
   const row = entryLine(page, 'Traslado entre cuentas');
   await expect(row).toContainText('Efectivo → Nequi del pastor');
@@ -98,6 +99,6 @@ test('trasladar entre cuentas: the money goes from one account to the other, the
   await expect(page.getByRole('region', { name: 'Saldos por fondo' }).getByRole('listitem').filter({ hasText: 'Ofrendas' })).toContainText('$100.000');
 
   // Filtered by the account it came into, it shows with its sign.
-  await byAccount.getByRole('button', { name: /^Nequi del pastor/ }).click();
+  await (await accountBalances(page)).getByRole('button', { name: /^Nequi del pastor/ }).click();
   await expect(entryLine(page, 'Traslado entre cuentas')).toContainText(isPhone(page) ? '+$40.000' : '$40.000');
 });
