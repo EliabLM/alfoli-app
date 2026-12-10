@@ -226,7 +226,12 @@ export type MinutesLine = LedgerRow &
     reverses: Pick<Reconciliation, 'fortnight' | 'opening'> | null;
   };
 
+/** What it takes to link and name another minutes. */
+export type MinutesLink = Pick<Reconciliation, 'id' | 'fortnight' | 'opening'>;
+
 export type Minutes = ClosedReconciliation & {
+  /** The closed ones of the church held right before and right after (spec 175, story 13). */
+  neighbours: { previous: MinutesLink | null; next: MinutesLink | null };
   /** Read as the sheet of the meeting: the summary of the fortnight and the entries by blocks (spec 175). */
   sheet: MinutesSheet<MinutesLine>;
   totals: MinutesTotals;
@@ -272,6 +277,7 @@ export function getMinutes(db: Db, userId: string, reconciliationId: string): Pr
     const countedCash = row.countedCash ? countedCashCheck(funds, taken, row.id, toCents(row.countedCash), accounts) : null;
     return {
       ...summary,
+      neighbours: { previous: null, next: null },
       countedCash,
       // The previous balance is what the closings before this one took.
       sheet: minutesSheet(funds, accounts, lines, atClosing.filter((entry) => entry.reconciliationId !== row.id), {

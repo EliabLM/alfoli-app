@@ -247,6 +247,55 @@ describe('the minutes by blocks, with the summary of the fortnight on top (spec 
   });
 });
 
+describe('the minutes before and after one (spec #175, ticket #179)', () => {
+  const neighbours = async (userId: string, reconciliationId: string) => {
+    const { previous, next } = (await getMinutes(db, userId, reconciliationId))!.neighbours;
+    return [previous?.id ?? null, next?.id ?? null];
+  };
+
+  it('links each closed one to the ones around it, for the treasurer and the pastor alike', async () => {
+    expect(await neighbours(a.treasurerId, first)).toEqual([null, second]);
+    expect(await neighbours(a.pastorId, second)).toEqual([first, null]);
+    // With what the screen needs to name them.
+    expect((await getMinutes(db, a.treasurerId, second))!.neighbours.previous).toEqual({
+      id: first,
+      fortnight: '2026-11-15',
+      opening: false,
+    });
+  });
+
+  it('never goes to the open one, only once it closes', async () => {
+    const third = await meeting(a, '2026-12-20T20:00:00Z');
+    expect(await neighbours(a.treasurerId, second)).toEqual([first, null]);
+
+    await close(a, third);
+
+    expect(await neighbours(a.treasurerId, second)).toEqual([first, third]);
+    expect(await neighbours(a.treasurerId, third)).toEqual([second, null]);
+  });
+
+  it('goes by the day of the meeting, not by when it was closed', async () => {
+    // Held before the first one, and closed after the second.
+    const older = await meeting(a, '2026-11-08T20:00:00Z');
+    await close(a, older);
+
+    expect(await neighbours(a.treasurerId, first)).toEqual([older, second]);
+    expect(await neighbours(a.treasurerId, older)).toEqual([null, first]);
+    expect(await neighbours(a.treasurerId, second)).toEqual([first, null]);
+  });
+
+  it('stays in the church: the meetings of another one are not in the way (RLS)', async () => {
+    const [own] = (await getReconciliations(db, b.treasurerId)).closed;
+    expect(await neighbours(b.treasurerId, own.id)).toEqual([null, null]);
+    expect(await neighbours(b.pastorId, own.id)).toEqual([null, null]);
+
+    // A later meeting of the other church is not the next one of this one.
+    await close(b, await meeting(b, '2026-12-20T20:00:00Z'));
+
+    expect(await neighbours(a.treasurerId, second)).toEqual([first, null]);
+  });
+});
+
 describe('the name of each attendee in the minutes (spec #79, stories 20 and 23)', () => {
   /** Someone changes their name after the meeting, from Perfil. */
   const rename = (userId: string, name: string) => changeName(db, userId, name);
