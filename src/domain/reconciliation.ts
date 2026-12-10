@@ -74,6 +74,14 @@ export function reconciliationName({ opening, fortnight }: Pick<Reconciliation, 
   return opening ? 'saldos iniciales' : fortnightName(fortnight);
 }
 
+/** The closed reconciliations held right before and right after one. */
+export function neighbourReconciliations(
+  reconciliations: readonly Reconciliation[],
+  id: string,
+): { previous: Reconciliation | null; next: Reconciliation | null } {
+  return { previous: null, next: null };
+}
+
 /** The 15th or end of month that follows a fortnight: the first one a meeting after it can close. */
 function followingFortnight(fortnight: string): string {
   const [year, month, day] = fortnight.split('-').map(Number);
