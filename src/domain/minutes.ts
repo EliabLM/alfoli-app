@@ -6,7 +6,7 @@
 
 import { originalAccounts, type MoneyAccount } from './accounts';
 import type { Fund } from './funds';
-import { accountBalances, bookAmount, fundBalances, type Entry } from './ledger';
+import { accountBalances, bookAmount, fundBalances, type Entry, type LedgerRow, type ReversibleType } from './ledger';
 import type { Cents } from './money';
 
 /**
@@ -105,5 +105,86 @@ export function minutesTotals(
       expense: sum(byFund.map((line) => line.expense)),
       balance: sum(byFund.map((line) => line.balance)),
     },
+  };
+}
+
+/**
+ * A line of the book the reconciliation took, as the minutes read it (spec
+ * 175, ticket 176). The minutes keep the whole row: what is not read here
+ * (names, the mark of an earlier date) goes through to the screen.
+ */
+export type MinutesRow = Pick<
+  LedgerRow,
+  'id' | 'type' | 'fundId' | 'toFundId' | 'accountId' | 'amount' | 'net' | 'memberName' | 'anonymous'
+> & {
+  /** On a reversal, the type of the entry it undoes. */
+  reversedType: ReversibleType | null;
+  /** Born of the distribution (reparto) of the closing. The transfer to the Diezmo de diezmos always is. */
+  distribution?: boolean;
+};
+
+/** The blocks of the minutes, in the order they are read. */
+export type MinutesBlockKind =
+  | 'OPENING'
+  | 'TITHES'
+  | 'OFFERINGS'
+  | 'OTHER_INCOMES'
+  | 'DISTRIBUTION'
+  | 'OTHER_EXPENSES'
+  | 'TRANSFERS'
+  | 'REVERSALS';
+
+export type MinutesBlock<R extends MinutesRow = MinutesRow> = {
+  kind: MinutesBlockKind;
+  rows: R[];
+  /**
+   * What the block adds up, with its sign: an expense takes away and a
+   * reversal goes the other way of its original. The distribution and the
+   * transfers add up what they move.
+   */
+  subtotal: Cents;
+  /** Only the tithes: the subtotal of each account that took any, in the order of the accounts. */
+  byAccount: { accountId: string; name: string; amount: Cents }[];
+};
+
+/** The summary of the fortnight on top of the minutes, the seven lines of the sheet of the meeting. */
+export type MinutesSummary = {
+  /** The tithes it took, net of the reversals of tithes it took. */
+  tithes: Cents;
+  /** The same of the offerings. */
+  offerings: Cents;
+  /** Tithes plus offerings. */
+  fortnight: Cents;
+  /** The tithes and offerings funds together, as the closing before this one left them. */
+  previous: Cents;
+  /** The fortnight plus the previous balance. */
+  total: Cents;
+  /** What the distribution moved (repartido). */
+  distributed: Cents;
+  /** The total less what was distributed (queda). The other expenses are only in their block. */
+  left: Cents;
+};
+
+export type MinutesSheet<R extends MinutesRow = MinutesRow> = { summary: MinutesSummary; blocks: MinutesBlock<R>[] };
+
+/**
+ * The minutes read as the sheet of the meeting: the summary of the fortnight
+ * and the entries it took by blocks, each with its subtotal; an empty block is
+ * not there. `rows` come in the order of the book; `before` are the entries
+ * the reconciliations closed before this one took.
+ */
+export function minutesSheet<R extends MinutesRow>(
+  funds: readonly Fund[],
+  accounts: readonly Pick<MoneyAccount, 'id' | 'name'>[],
+  rows: readonly R[],
+  before: readonly Entry[],
+): MinutesSheet<R> {
+  void funds;
+  void accounts;
+  void rows;
+  void before;
+  return {
+    summary: { tithes: 0n, offerings: 0n, fortnight: 0n, previous: 0n, total: 0n, distributed: 0n, left: 0n },
+    blocks: [],
   };
 }
