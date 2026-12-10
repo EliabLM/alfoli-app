@@ -39,9 +39,12 @@ export function laterReversals(
   entries: readonly Entry[],
   closed: readonly Pick<Reconciliation, 'id' | 'fortnight' | 'opening'>[],
 ): Map<string, LaterReversal> {
-  void entries;
-  void closed;
-  return new Map();
+  const taken = new Map(closed.map((reconciliation) => [reconciliation.id, reconciliation]));
+  return new Map(
+    entries.flatMap(({ reversesId, reconciliationId }) =>
+      reversesId ? [[reversesId, { takenBy: taken.get(reconciliationId ?? '') ?? null }] as const] : [],
+    ),
+  );
 }
 
 export type TotalsLine = {
