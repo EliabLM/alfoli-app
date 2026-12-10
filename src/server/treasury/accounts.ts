@@ -29,8 +29,8 @@ export function withBalances(accounts: readonly MoneyAccount[], entries: readonl
 }
 
 /**
- * The account of each channel, for what still comes by channel (the opening
- * balances and the real money, until issue 159): Efectivo for the cash; for a
+ * The account of each channel, for what still comes by channel (the real
+ * money, until issue 159): Efectivo for the cash; for a
  * transfer, the first account that is not Efectivo.
  */
 export async function loadChannelAccounts(tx: Tx): Promise<Record<Channel, string>> {

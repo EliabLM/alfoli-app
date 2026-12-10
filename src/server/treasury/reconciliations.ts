@@ -211,7 +211,7 @@ export function getReconciliations(db: Db, userId: string, now: Date = new Date(
           countedCash: countedCashCheck(await loadFunds(tx), pendingEntries(entries), openRow.id, toCents(openRow.countedCash), accounts),
           summary: fortnightSummary(await loadFunds(tx), entries, closed[0] ?? null),
           titheTransfer: titheTransferSummary(await loadFunds(tx), entries, toCents(openRow.titheTransfer)),
-          openingSheet: openRow.opening ? openingBalanceSheet(await loadFunds(tx), entries) : null,
+          openingSheet: openRow.opening ? openingBalanceSheet(await loadFunds(tx), entries, accounts) : null,
         }
       : null;
     const today = localDate(now);

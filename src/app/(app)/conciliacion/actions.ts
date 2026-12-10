@@ -113,13 +113,13 @@ export async function adjustTitheTransferAction(_state: FormState, form: FormDat
   );
 }
 
-/** One field per fund and channel, named `balance:<fundId>:<channel>`. */
+/** One field per fund and account, named `balance:<fundId>:<accountId>`. */
 export async function saveOpeningBalancesAction(_state: FormState, form: FormData): Promise<FormState> {
   const balances = [...form.keys()]
     .filter((name) => name.startsWith('balance:'))
     .map((name) => {
-      const [, fundId = '', channel = ''] = name.split(':');
-      return { fundId, channel, amount: text(form, name) };
+      const [, fundId = '', accountId = ''] = name.split(':');
+      return { fundId, accountId, amount: text(form, name) };
     });
   return inPlace((userId) =>
     saveOpeningBalances(getDb(), userId, { reconciliationId: text(form, 'reconciliationId'), date: text(form, 'date'), balances }),

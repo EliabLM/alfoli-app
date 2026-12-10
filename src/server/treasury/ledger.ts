@@ -16,7 +16,7 @@ import {
   type FundTransferInput,
   type IncomeInput,
   type Ledger,
-  type NewEntry,
+  type PlannedEntry,
   type ReversibleType,
 } from '@/domain/ledger';
 import { centsFromDecimal, decimalFromCents } from '@/domain/money';
@@ -25,7 +25,7 @@ import type { MoneyAccount } from '@/domain/accounts';
 import { accountWarnings, expenseWarnings, overdrawnAccounts, restrictedOverdrawn, type Warning } from '@/domain/warnings';
 import type { Db } from '../db';
 import type { Tx } from '../tenancy';
-import { loadAccounts, loadChannelAccounts, withBalances, type AccountWithBalance } from './accounts';
+import { loadAccounts, withBalances, type AccountWithBalance } from './accounts';
 import { asTreasurer, inChurchOf, orTaken, orThrow, TreasuryError, type WriteContext } from './context';
 import { loadEntryCatalogs } from './catalogs';
 import { loadFunds } from './funds';
@@ -108,8 +108,7 @@ export async function loadEntries(tx: Tx): Promise<Entry[]> {
 /**
  * What the audit log keeps of an entry: the amount as the database writes it,
  * the account and the member by id only. The log is append-only, so a name
- * saved there could never be removed. The opening balances still come by
- * channel, until the reconciliation goes by account (issue 159).
+ * saved there could never be removed.
  */
 export function entrySnapshot({
   type,
@@ -117,7 +116,6 @@ export function entrySnapshot({
   concept,
   amount,
   fundId,
-  channel,
   accountId,
   toFundId,
   toAccountId,
@@ -128,7 +126,7 @@ export function entrySnapshot({
   relatedParty,
   reversesId,
   reversalReason,
-}: NewEntry) {
+}: PlannedEntry) {
   const base = { type, date, concept, amount: decimalFromCents(amount), fundId };
   switch (type) {
     case 'EXPENSE':
@@ -141,7 +139,7 @@ export function entrySnapshot({
       // The mark only where it is: the log of an identified tithe says nothing of it.
       return { ...base, accountId, memberId, ...(anonymous && { anonymous }) };
     case 'OPENING_BALANCE':
-      return { ...base, channel };
+      return { ...base, accountId };
     case 'REVERSAL':
       return { ...base, accountId, ...(toAccountId && { toAccountId }), reversesId, reversalReason };
   }
@@ -157,9 +155,7 @@ async function findEntry(tx: Tx, entryId: string): Promise<Entry> {
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
-async function insertEntry({ tx, churchId }: WriteContext, userId: string, planned: NewEntry): Promise<Entry> {
-  // Only an opening balance comes without its account: it is still loaded by channel (issue 159).
-  const byChannel = planned.accountId ? null : await loadChannelAccounts(tx);
+async function insertEntry({ tx, churchId }: WriteContext, userId: string, planned: PlannedEntry): Promise<Entry> {
   const row = await tx.entry.create({
     data: {
       id: randomUUID(),
@@ -172,8 +168,8 @@ async function insertEntry({ tx, churchId }: WriteContext, userId: string, plann
       channel: planned.channel,
       toFundId: planned.toFundId,
       toChannel: planned.toChannel,
-      accountId: planned.accountId ?? byChannel![planned.channel],
-      toAccountId: planned.toAccountId ?? (planned.toChannel && byChannel ? byChannel[planned.toChannel] : null),
+      accountId: planned.accountId,
+      toAccountId: planned.toAccountId,
       memberId: planned.memberId,
       anonymous: planned.anonymous,
       ministryId: planned.ministryId,
@@ -190,9 +186,8 @@ async function insertEntry({ tx, churchId }: WriteContext, userId: string, plann
   return toEntry(row);
 }
 
-export async function saveEntry(context: WriteContext, userId: string, planned: NewEntry): Promise<Entry> {
+export async function saveEntry(context: WriteContext, userId: string, planned: PlannedEntry): Promise<Entry> {
   const entry = await insertEntry(context, userId, planned);
-  // The entry as saved: an opening balance gets its account there.
   await context.log({ action: 'entry.created', entity: 'Entry', entityId: entry.id, after: entrySnapshot(entry) });
   return entry;
 }
