@@ -8,6 +8,7 @@ import {
   entriesAtClosing,
   fortnightName,
   fortnightOf,
+  neighbourReconciliations,
   planClose,
   planOpen,
   planRealMoney,
@@ -431,5 +432,55 @@ describe('proposedIncomeDate (spec 113, stories 21 to 23)', () => {
     expect(proposedIncomeDate('2026-12-08', '2026-11-30', null)).toBe('2026-11-30');
     expect(proposedIncomeDate('2026-12-08', null, '2026-11-30')).toBe('2026-12-15');
     expect(proposedIncomeDate('2026-12-08', null, '2026-11-15')).toBe('2026-11-30');
+  });
+});
+
+describe('the minutes before and after one (spec 175, ticket #179)', () => {
+  const held = (id: string, meetingDate: string, extra: Partial<Reconciliation> = {}): Reconciliation => ({
+    id,
+    status: 'CLOSED',
+    fortnight: fortnightOf(meetingDate),
+    meetingDate,
+    openedAt: new Date(`${meetingDate}T20:00:00Z`),
+    closedAt: new Date(`${meetingDate}T22:00:00Z`),
+    ...extra,
+  });
+  const november = held('nov', '2026-11-22');
+  const early = held('dec-early', '2026-12-06');
+  const late = held('dec-late', '2026-12-20');
+  const ids = (reconciliations: Reconciliation[], id: string) => {
+    const { previous, next } = neighbourReconciliations(reconciliations, id);
+    return [previous?.id ?? null, next?.id ?? null];
+  };
+
+  it('are the ones of the meetings right before and right after, in whatever order they come', () => {
+    expect(ids([late, november, early], 'dec-early')).toEqual(['nov', 'dec-late']);
+  });
+
+  it('there is none before the first one, nor after the last one', () => {
+    expect(ids([late, november, early], 'nov')).toEqual([null, 'dec-early']);
+    expect(ids([late, november, early], 'dec-late')).toEqual(['dec-early', null]);
+    expect(ids([november], 'nov')).toEqual([null, null]);
+  });
+
+  it('go by the day of the meeting, not by when each one was closed', () => {
+    const closedWeeksLater = held('nov', '2026-11-22', { closedAt: new Date('2027-01-10T22:00:00Z') });
+
+    expect(ids([closedWeeksLater, early, late], 'dec-early')).toEqual(['nov', 'dec-late']);
+  });
+
+  it('two meetings of the same day go in the order they were closed', () => {
+    const morning = held('morning', '2026-12-06', { closedAt: new Date('2026-12-06T15:00:00Z') });
+    const night = held('night', '2026-12-06', { closedAt: new Date('2026-12-07T01:00:00Z') });
+
+    expect(ids([night, late, morning, november], 'morning')).toEqual(['nov', 'night']);
+    expect(ids([night, late, morning, november], 'night')).toEqual(['morning', 'dec-late']);
+  });
+
+  it('the open one is never one of them', () => {
+    const open = held('open', '2027-01-03', { status: 'OPEN', closedAt: null });
+
+    expect(ids([november, late, open], 'dec-late')).toEqual(['nov', null]);
+    expect(ids([november, late, open], 'open')).toEqual([null, null]);
   });
 });

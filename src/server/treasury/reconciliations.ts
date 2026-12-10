@@ -5,6 +5,7 @@ import {
   accountDifferences,
   closingDifferences,
   entriesAtClosing,
+  neighbourReconciliations,
   pendingEntries,
   planClose,
   planOpen,
@@ -226,7 +227,12 @@ export type MinutesLine = LedgerRow &
     reverses: Pick<Reconciliation, 'fortnight' | 'opening'> | null;
   };
 
+/** What it takes to link and name another minutes. */
+export type MinutesLink = Pick<Reconciliation, 'id' | 'fortnight' | 'opening'>;
+
 export type Minutes = ClosedReconciliation & {
+  /** The closed ones of the church held right before and right after (spec 175, story 13). */
+  neighbours: { previous: MinutesLink | null; next: MinutesLink | null };
   /** Read as the sheet of the meeting: the summary of the fortnight and the entries by blocks (spec 175). */
   sheet: MinutesSheet<MinutesLine>;
   totals: MinutesTotals;
@@ -237,6 +243,14 @@ export type Minutes = ClosedReconciliation & {
   /** What it took, by real date; `earlier` marks what is dated in a fortnight before (story 56). */
   movements: MinutesLine[];
 };
+
+const toLink = (reconciliation: Reconciliation | null): MinutesLink | null =>
+  reconciliation && { id: reconciliation.id, fortnight: reconciliation.fortnight, opening: reconciliation.opening };
+
+function minutesNeighbours(reconciliations: Reconciliation[], id: string): Minutes['neighbours'] {
+  const { previous, next } = neighbourReconciliations(reconciliations, id);
+  return { previous: toLink(previous), next: toLink(next) };
+}
 
 /**
  * The minutes (Acta) of one closed reconciliation of the user's church (story
@@ -272,6 +286,7 @@ export function getMinutes(db: Db, userId: string, reconciliationId: string): Pr
     const countedCash = row.countedCash ? countedCashCheck(funds, taken, row.id, toCents(row.countedCash), accounts) : null;
     return {
       ...summary,
+      neighbours: minutesNeighbours(closedRows.map(toReconciliation), row.id),
       countedCash,
       // The previous balance is what the closings before this one took.
       sheet: minutesSheet(funds, accounts, lines, atClosing.filter((entry) => entry.reconciliationId !== row.id), {

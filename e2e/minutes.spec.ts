@@ -128,6 +128,40 @@ test('acta: the treasurer and the pastor read the minutes of a closed reconcilia
   await page.screenshot({ path: testInfo.outputPath('acta-pastor.png'), fullPage: true });
 });
 
+test('acta: «Acta anterior» and «Acta siguiente» move between the closed reconciliations', async ({ page }, testInfo) => {
+  const church = registerChurch('Actas vecinas', 'Rosa Vecina', `${testInfo.project.name} ${testInfo.retry} ${Date.now()}`);
+  const instants = [daysAgo(45), daysAgo(15)];
+  await withService(church.email, async (db, userId) => {
+    for (const instant of instants) {
+      const { id } = await openReconciliation(db, userId, instant);
+      await closeReconciliation(db, userId, { reconciliationId: id, attendeeIds: [userId] });
+    }
+    // The open one is never a minutes to go to.
+    await openReconciliation(db, userId);
+  });
+  const [older, newer] = instants.map((instant) => fortnightName(fortnightOf(localDate(instant))));
+  const title = (fortnight: string) => page.getByRole('heading', { level: 1, name: new RegExp(`Acta · ${fortnight}`, 'i') });
+  const others = page.getByRole('navigation', { name: 'Otras actas' });
+
+  await signInAndAccept(page, church);
+  await goTo(page, 'Conciliar');
+  await page.getByRole('region', { name: 'Conciliaciones cerradas' }).getByRole('link', { name: /Ver acta/ }).first().click();
+
+  // The last one: there is nothing after it.
+  await expect(title(newer)).toBeVisible();
+  await expect(others.getByRole('link', { name: 'No hay un acta siguiente' })).toBeDisabled();
+  await expectNoSidewaysScroll(page);
+  await page.screenshot({ path: testInfo.outputPath('acta-ultima.png') });
+
+  await others.getByRole('link', { name: `Acta anterior: ${older}` }).click();
+  await expect(title(older)).toBeVisible();
+  await expect(others.getByRole('link', { name: 'No hay un acta anterior' })).toBeDisabled();
+  await page.screenshot({ path: testInfo.outputPath('acta-primera.png') });
+
+  await others.getByRole('link', { name: `Acta siguiente: ${newer}` }).click();
+  await expect(title(newer)).toBeVisible();
+});
+
 test('quincena saltada: the treasurer is told which fortnight was left without a reconciliation', async ({ page }, testInfo) => {
   const church = registerChurch('Quincena saltada', 'Rosa Saltada', `${testInfo.project.name} ${testInfo.retry} ${Date.now()}`);
   const then = daysAgo(60);
