@@ -3,14 +3,13 @@
 -- offerings in one fund General. In each church it
 --   creates the fund General («General», or «Fondo General» where a fund is
 --     already called General);
---   marks the class of each income, reversal of an income and opening balance
---     of those funds: tithe the ones of the fund of tithes, offering those of
---     the fund of offerings;
+--   marks the class of each income of those funds, and of its reversal: tithe
+--     the ones of the fund of tithes, offering those of the fund of offerings
+--     (an opening balance is neither: none has a class);
 --   DELETES the transfers between those two funds, and their reversals: inside
 --     the fund General they would move nothing;
 --   adds up in one the opening balances both funds had in the same account,
---     and DELETES the one of the offerings (the one left has no class: it is
---     both);
+--     and DELETES the one of the offerings;
 --   moves every entry of those funds to the fund General, without changing an
 --     amount, a date or an account;
 --   leaves those funds deactivated, regular and without entries;
@@ -69,13 +68,14 @@ WHERE NOT EXISTS (SELECT 1 FROM "funds" f WHERE f."church_id" = c."id" AND f."ki
 -- entries are lifted (the foreign keys stay).
 ALTER TABLE "entries" DISABLE TRIGGER USER;
 
--- The class, by the fund each income was in. A reversal says the class of its original.
+-- The class, by the fund each income was in. A reversal says the class of its
+-- original. An opening balance is not a tithe nor an offering: it stays without one.
 UPDATE "entries" e SET "income_class" = b."class"
 FROM "funds_before" b
 WHERE b."id" = e."fund_id"
-  AND (e."type" IN ('INCOME', 'OPENING_BALANCE')
+  AND (e."type" = 'INCOME'
        OR (e."type" = 'REVERSAL'
-           AND (SELECT o."type" FROM "entries" o WHERE o."id" = e."reverses_id") IN ('INCOME', 'OPENING_BALANCE')));
+           AND (SELECT o."type" FROM "entries" o WHERE o."id" = e."reverses_id") = 'INCOME'));
 
 -- The transfers between the two funds, and their reversals first.
 DO $$
@@ -93,8 +93,8 @@ BEGIN
 END
 $$;
 
--- One opening balance per account: the amounts added up, the class of neither.
-UPDATE "entries" e SET "amount" = j."amount", "income_class" = NULL
+-- One opening balance per account: the amounts added up.
+UPDATE "entries" e SET "amount" = j."amount"
 FROM "joined_openings" j WHERE e."id" = j."kept";
 DELETE FROM "entries" WHERE "id" IN (SELECT "dropped" FROM "joined_openings");
 
