@@ -838,7 +838,7 @@ describe('ledger with transfers', () => {
   it('lets a fund or an account go below zero: balances never block', () => {
     const { byFund, byAccount } = ledger(funds, [fundTransfer('2026-12-09', 5_000_000n, 'f-of', 'f-pt', 'a-ef'), accountTransfer('2026-12-09', 1_000n, 'f-of', 'a-np', 'a-nt')], { accounts });
 
-    expect(byFund).toContainEqual({ fundId: 'f-of', name: 'Ofrendas', balance: -5_001_000n });
+    expect(byFund).toContainEqual({ fundId: 'f-of', name: 'Ofrendas', balance: -5_000_000n });
     expect(byAccount).toContainEqual({ accountId: 'a-np', name: 'Nequi del pastor', active: true, balance: -1_000n });
   });
 

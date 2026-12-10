@@ -4,7 +4,9 @@
  * never changes a figure.
  */
 
-import type { Channel, LedgerRow } from './ledger';
+import type { MoneyAccount } from './accounts';
+import type { LedgerRow } from './ledger';
+import type { Cents } from './money';
 
 export type EntryStatus = 'PENDING' | 'RECONCILED';
 
@@ -13,23 +15,38 @@ export type LedgerFilters = {
   fundId?: string;
   ministryId?: string;
   lineItemId?: string;
-  channel?: Channel;
+  accountId?: string;
   memberId?: string;
   status?: EntryStatus;
 };
 
-/** A transfer belongs to the two funds, or the two channels, it moves money between. */
+/** A transfer belongs to the two funds, or the two accounts, it moves money between. */
 export function filterRows(rows: readonly LedgerRow[], filters: LedgerFilters): LedgerRow[] {
-  const { fundId, ministryId, lineItemId, channel, memberId, status } = filters;
+  const { fundId, ministryId, lineItemId, accountId, memberId, status } = filters;
   return rows.filter(
     (row) =>
       (!fundId || row.fundId === fundId || row.toFundId === fundId) &&
       (!ministryId || row.ministryId === ministryId) &&
       (!lineItemId || row.lineItemId === lineItemId) &&
-      (!channel || row.channel === channel || row.transfer?.toChannel === channel) &&
+      (!accountId || row.accountId === accountId || row.transfer?.toAccountId === accountId) &&
       (!memberId || row.memberId === memberId) &&
       (!status || row.reconciled === (status === 'RECONCILED')),
   );
+}
+
+/**
+ * What a row moves in one account, with its sign: its income or expense, and a
+ * transfer between accounts out of its origin and into its destination. A
+ * transfer between funds stays in its account: zero. The book shows it so
+ * when it is filtered by that account.
+ */
+export function accountNet(row: LedgerRow, accountId: string): Cents {
+  if (row.transfer) {
+    if (!row.transfer.toAccountId) return 0n;
+    if (row.transfer.toAccountId === accountId) return row.amount;
+    return row.accountId === accountId ? -row.amount : 0n;
+  }
+  return row.accountId === accountId ? row.net : 0n;
 }
 
 export type FilterOption = { id: string; name: string };
@@ -39,6 +56,8 @@ export type FilterOptions = {
   ministries: FilterOption[];
   lineItems: FilterOption[];
   members: FilterOption[];
+  /** Every account of the church, in the order of the catalog: a deactivated one says so. */
+  accounts: (FilterOption & { active: boolean })[];
 };
 
 const byName = (items: Map<string, string>): FilterOption[] =>
@@ -48,7 +67,7 @@ const byName = (items: Map<string, string>): FilterOption[] =>
  * What there is to filter by: what appears in the book. A deactivated fund or
  * member keeps its entries, and one without entries would show nothing.
  */
-export function filterOptions(rows: readonly LedgerRow[]): FilterOptions {
+export function filterOptions(rows: readonly LedgerRow[], accounts: readonly MoneyAccount[]): FilterOptions {
   const funds = new Map<string, string>();
   const ministries = new Map<string, string>();
   const lineItems = new Map<string, string>();
@@ -60,11 +79,16 @@ export function filterOptions(rows: readonly LedgerRow[]): FilterOptions {
     if (row.lineItemId) lineItems.set(row.lineItemId, row.lineItemName ?? '');
     if (row.memberId) members.set(row.memberId, row.memberName ?? '');
   }
-  return { funds: byName(funds), ministries: byName(ministries), lineItems: byName(lineItems), members: byName(members) };
+  return {
+    funds: byName(funds),
+    ministries: byName(ministries),
+    lineItems: byName(lineItems),
+    members: byName(members),
+    accounts: accounts.map(({ id, name, active }) => ({ id, name, active })),
+  };
 }
 
 /** The words of the address: the user reads and shares it. */
-export const CHANNEL_PARAM: Record<Channel, string> = { CASH: 'efectivo', TRANSFER: 'transferencia' };
 export const STATUS_PARAM: Record<EntryStatus, string> = { PENDING: 'pendiente', RECONCILED: 'conciliado' };
 
 const keyOf = <K extends string>(words: Record<K, string>, word: string | null): K | undefined =>
@@ -77,7 +101,7 @@ export function filtersToQuery(filters: LedgerFilters): string {
   add('fondo', filters.fundId);
   add('ministerio', filters.ministryId);
   add('rubro', filters.lineItemId);
-  add('medio', filters.channel && CHANNEL_PARAM[filters.channel]);
+  add('cuenta', filters.accountId);
   add('miembro', filters.memberId);
   add('estado', filters.status && STATUS_PARAM[filters.status]);
   return params.toString();
@@ -90,7 +114,7 @@ export function filtersFromQuery(params: Pick<URLSearchParams, 'get'>, options: 
     fundId: known(options.funds, 'fondo'),
     ministryId: known(options.ministries, 'ministerio'),
     lineItemId: known(options.lineItems, 'rubro'),
-    channel: keyOf(CHANNEL_PARAM, params.get('medio')),
+    accountId: known(options.accounts, 'cuenta'),
     memberId: known(options.members, 'miembro'),
     status: keyOf(STATUS_PARAM, params.get('estado')),
   };

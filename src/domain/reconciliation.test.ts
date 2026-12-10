@@ -161,7 +161,7 @@ describe('closing a reconciliation (stories 41, 53 and 54)', () => {
 });
 
 describe('a reconciled entry (story 36)', () => {
-  const catalogs = { funds: [offerings], members: [], ministries: [], lineItems: [] };
+  const catalogs = { funds: [offerings], accounts: [{ id: 'a-ef', name: 'Efectivo', kind: 'CASH' as const, active: true }], members: [], ministries: [], lineItems: [] };
   const reconciled = entry('2026-12-04', { reconciliationId: closed.id });
   const pending = entry('2026-12-04');
   const refusal = { ok: false, errors: ['El movimiento ya está conciliado: no se edita ni se borra, solo se anula.'] };

@@ -8,6 +8,7 @@
  */
 
 import type { Fund, Rejection } from './funds';
+import { cashAccount, type MoneyAccount } from './accounts';
 import { bookAmount, fundBalances, incomeKind, planFundTransfer, type Channel, type Entry, type NewEntry } from './ledger';
 import { parsePesos, type Cents } from './money';
 import { openRejection, pendingEntries, type Reconciliation } from './reconciliation';
@@ -119,33 +120,39 @@ export function planTitheAdjustment(
   return { ok: true, stored: after === proposal ? null : after, before, after, proposal };
 }
 
-/** The channel where most of the tithes came; cash when even. */
-function mainChannel(tithes: readonly Entry[]): Channel {
-  const of = (channel: Channel) => sum(tithes.filter((entry) => entry.channel === channel));
-  return of('TRANSFER') > of('CASH') ? 'TRANSFER' : 'CASH';
+/** The account where most of the tithes came; Efectivo when even. */
+function mainAccount(tithes: readonly Entry[], accounts: readonly MoneyAccount[]): string {
+  const cash = cashAccount(accounts)?.id ?? '';
+  const by = new Map<string, Cents>();
+  for (const entry of tithes) by.set(entry.accountId, (by.get(entry.accountId) ?? 0n) + bookAmount(entry));
+  let main = cash;
+  for (const [accountId, amount] of by) if (amount > (by.get(main) ?? 0n)) main = accountId;
+  return main;
 }
 
 /**
  * The transfer between funds the closing records, from the tithes to the
  * Diezmo de diezmos; none when the amount is zero. A fund transfer stays in
- * one channel and does not change the channels' balances.
+ * one account and does not change the accounts' balances.
  */
 export function planTitheTransfer(
   funds: readonly Fund[],
   entries: readonly Entry[],
   meeting: Pick<Reconciliation, 'meetingDate'>,
   stored: Cents | null,
+  accounts: readonly MoneyAccount[],
 ): { ok: true; amount: Cents; proposal: Cents; entry: NewEntry | null } | Rejection {
   const { amount, proposal } = titheTransferSummary(funds, entries, stored);
   if (amount === 0n) return { ok: true, amount, proposal, entry: null };
 
-  const planned = planFundTransfer(funds, {
+  // The account is where the tithes are, even if it was deactivated since.
+  const planned = planFundTransfer({ funds, accounts: accounts.map((account) => ({ ...account, active: true })) }, {
     date: meeting.meetingDate,
     concept: TRANSFER_CONCEPT,
     amount: (amount / 100n).toString(),
     fromFundId: funds.find((fund) => fund.kind === 'TITHES')?.id ?? '',
     toFundId: funds.find((fund) => fund.kind === 'TITHE_OF_TITHES')?.id ?? '',
-    channel: mainChannel(pendingTithes(funds, entries)),
+    accountId: mainAccount(pendingTithes(funds, entries), accounts),
   });
   return planned.ok ? { ok: true, amount, proposal, entry: planned.entry } : planned;
 }
