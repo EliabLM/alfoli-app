@@ -1,11 +1,15 @@
 import { expect, type Page } from '@playwright/test';
+import { isPhone } from './ledger-page';
 
 /**
  * Opens a section the way the user does: from the side menu on a laptop, from
  * the bottom bar on a phone, and through Más when the section is not in the bar.
  */
 export async function goTo(page: Page, section: string) {
-  const link = page.getByRole('navigation', { name: 'Principal' }).getByRole('link', { name: section, exact: true });
+  const menu = page.getByRole('navigation', { name: 'Principal' });
+  const link = menu.getByRole('link', { name: section, exact: true });
+  // `count` does not wait: without the menu on screen, every section looks missing from it.
+  await expect(menu).toBeVisible();
   if ((await link.count()) === 0) {
     await page.getByRole('link', { name: 'Más', exact: true }).click();
     await page.getByRole('main').getByRole('link', { name: section, exact: true }).click();
@@ -17,7 +21,8 @@ export async function goTo(page: Page, section: string) {
 /** Signs out with «Cerrar sesión»: in the foot of the side menu on a laptop, in Más on a phone. */
 export async function signOut(page: Page) {
   const button = page.getByRole('button', { name: 'Cerrar sesión', exact: true });
-  if ((await button.count()) === 0) {
+  // Only a phone has to go to Más; `count` does not wait, so a laptop never asks it.
+  if (isPhone(page) && (await button.count()) === 0) {
     await page.getByRole('navigation', { name: 'Principal' }).getByRole('link', { name: 'Más', exact: true }).click();
     await expect(page.getByRole('heading', { name: 'Más' })).toBeVisible();
   }
