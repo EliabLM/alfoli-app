@@ -2,7 +2,7 @@ import { expect, type Locator, type Page } from '@playwright/test';
 import { isPhone } from './ledger-page';
 
 /** On a phone the count shows one part at a time (spec 128, the tabs of the Design). */
-export async function showPart(page: Page, tab: 'Sobres' | 'Ofrendas' | 'Transferencias' | 'Efectivo contado' | 'Resumen') {
+export async function showPart(page: Page, tab: 'Sobres' | 'Ofrendas' | 'Transferencias' | 'Plata real' | 'Efectivo contado' | 'Resumen' | 'Saldos iniciales') {
   if (isPhone(page)) await page.getByRole('tab', { name: tab, exact: true }).click();
 }
 

@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { afterAll, beforeEach, describe, expect, it } from 'vitest';
 import { appPool, asApp, ownerPool, resetDatabase } from '@/test/db';
-import { auditLog, church as makeChurch, type Church } from '@/test/church';
+import { addAccount, church as makeChurch, type Church } from '@/test/church';
 import { createDb } from './db';
 import {
   closeReconciliation,
@@ -76,8 +76,8 @@ describe('a new entry', () => {
         { fundId: fund('OFFERINGS'), accountId: a.nequiId, amount: '200.000' },
       ],
     });
-    await noteRealMoney(db, a.treasurerId, { reconciliationId: opening.id, channel: 'CASH', amount: '500.000', note: '' });
-    await noteRealMoney(db, a.treasurerId, { reconciliationId: opening.id, channel: 'TRANSFER', amount: '200.000', note: '' });
+    await noteRealMoney(db, a.treasurerId, { reconciliationId: opening.id, accountId: a.cashId, amount: '500.000', note: '' });
+    await noteRealMoney(db, a.treasurerId, { reconciliationId: opening.id, accountId: a.nequiId, amount: '200.000', note: '' });
     await closeReconciliation(db, a.treasurerId, { reconciliationId: opening.id, attendeeIds: [a.treasurerId] });
 
     const reconciled = await income('Ingreso anulado', a.nequiId);
@@ -195,31 +195,37 @@ describe('the real money', () => {
         FROM reconciliation_real_money m JOIN money_accounts a ON a.id = m.account_id
         ORDER BY a.name`)).rows,
     );
-  const note = (reconciliationId: string, channel: string, amount: string, text = '') =>
-    noteRealMoney(db, a.treasurerId, { reconciliationId, channel, amount, note: text });
+  const note = (reconciliationId: string, accountId: string, amount: string, text = '') =>
+    noteRealMoney(db, a.treasurerId, { reconciliationId, accountId, amount, note: text });
+  /** The columns by channel, which stay written until the channel goes (issue 161). */
+  const columns = ({ churchId }: Church) =>
+    asApp({ churchId }, async (client) =>
+      (await client.query(`
+        SELECT real_cash::text AS cash, cash_note AS "cashNote", real_transfer::text AS transfer, transfer_note AS "transferNote"
+        FROM reconciliations`)).rows,
+    );
 
-  it('is kept also by account, and corrected there, with the audit log as before', async () => {
+  it('is kept by account and corrected there; Efectivo and Nequi del tesorero also in their columns', async () => {
     const meeting = await openReconciliation(db, a.treasurerId, new Date('2026-12-06T20:00:00Z'));
 
-    await note(meeting.id, 'CASH', '480.000', 'Falta un recibo');
-    await note(meeting.id, 'TRANSFER', '200.000');
-    await note(meeting.id, 'CASH', '500.000');
+    const pastorNequi = await addAccount(a, 'Nequi del pastor');
+    await note(meeting.id, a.cashId, '480.000', 'Falta un recibo');
+    await note(meeting.id, a.nequiId, '200.000');
+    await note(meeting.id, pastorNequi, '70.000');
+    await note(meeting.id, a.cashId, '500.000');
 
     expect(await realMoney(a)).toEqual([
       { account: 'Efectivo', amount: '500000.00', note: null },
+      { account: 'Nequi del pastor', amount: '70000.00', note: null },
       { account: 'Nequi del tesorero', amount: '200000.00', note: null },
     ]);
-    expect((await auditLog(a.churchId)).filter((entry) => entry.action === 'reconciliation.realMoneyNoted').map((entry) => entry.after)).toEqual([
-      { realCash: '480000.00', cashNote: 'Falta un recibo' },
-      { realTransfer: '200000.00', transferNote: null },
-      { realCash: '500000.00', cashNote: null },
-    ]);
+    expect(await columns(a)).toEqual([{ cash: '500000.00', cashNote: null, transfer: '200000.00', transferNote: null }]);
     expect(await realMoney(b)).toEqual([]);
   });
 
   it('does not change once its reconciliation is closed, and another church does not see it', async () => {
     const meeting = await openReconciliation(db, a.treasurerId, new Date('2026-12-06T20:00:00Z'));
-    await note(meeting.id, 'CASH', '480.000');
+    await note(meeting.id, a.cashId, '480.000');
     await closeReconciliation(db, a.treasurerId, { reconciliationId: meeting.id, attendeeIds: [a.treasurerId] });
 
     await expect(

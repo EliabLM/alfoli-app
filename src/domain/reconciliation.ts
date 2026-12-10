@@ -6,6 +6,7 @@
  * passed on the day of the meeting. A closed one is never reopened.
  */
 
+import type { MoneyAccount } from './accounts';
 import type { Rejection } from './funds';
 import { channelBalances, CHANNELS, type Channel, type Entry } from './ledger';
 import { formatPesos, parsePesos, type Cents } from './money';
@@ -174,6 +175,8 @@ export function planClose(
   people: readonly ChurchPerson[],
   attendeeIds: readonly string[],
   noted?: NotedMoney,
+  // Not read yet.
+  _accounts?: readonly MoneyAccount[],
 ):
   | { ok: true; entryIds: string[]; attendeeIds: string[]; attendees: Attendee[]; fortnight: string; balancesDate: string | null }
   | Rejection {
@@ -203,7 +206,30 @@ export function planClose(
 export type RealMoney = { amount: Cents; note: string | null };
 
 /** What has been noted in a reconciliation; a channel not noted yet is null. */
-export type NotedMoney = Record<Channel, RealMoney | null>;
+export type NotedMoney = Record<string, RealMoney | null>;
+
+export type AccountDifference = {
+  accountId: string;
+  name: string;
+  kind: MoneyAccount['kind'];
+  active: boolean;
+  expected: Cents;
+  real: Cents | null;
+  difference: Cents | null;
+  note: string | null;
+};
+
+export function accountDifferences(_entries: readonly Entry[], _accounts: readonly MoneyAccount[], _noted: NotedMoney): AccountDifference[] {
+  return [];
+}
+
+export function closingDifferences(_entries: readonly Entry[], _accounts: readonly MoneyAccount[], _noted: NotedMoney): AccountDifference[] {
+  return [];
+}
+
+export function realMoneySummary(_differences: readonly Pick<AccountDifference, 'difference'>[]): string {
+  return '';
+}
 
 export type ChannelDifference = {
   channel: Channel;
@@ -267,7 +293,9 @@ export const MAX_NOTE_LENGTH = 500;
  */
 export function planRealMoney(
   reconciliation: Pick<Reconciliation, 'status'> | null,
-  input: { channel: string; amount: string; note: string },
+  input: { channel?: string; accountId?: string; amount: string; note: string },
+  _accounts?: readonly MoneyAccount[],
+  _entries?: readonly Entry[],
 ): { ok: true; channel: Channel; realMoney: RealMoney } | Rejection {
   const rejection = openRejection(reconciliation);
   if (rejection) return rejection;

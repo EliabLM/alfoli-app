@@ -59,7 +59,7 @@ beforeEach(async () => {
   });
   await offering(a, '2026-11-02', '30.000', 'Ofrenda que se había olvidado');
   second = await meeting(a, '2026-12-06T20:00:00Z');
-  await noteRealMoney(db, a.treasurerId, { reconciliationId: second, channel: 'CASH', amount: '125.000', note: 'Falta un recibo' });
+  await noteRealMoney(db, a.treasurerId, { reconciliationId: second, accountId: a.cashId, amount: '125.000', note: 'Falta un recibo' });
   await adjustTitheTransfer(db, a.treasurerId, { reconciliationId: second, amount: '15.000' });
   await close(a, second);
 
@@ -79,8 +79,12 @@ describe('getMinutes', () => {
     expect(minutes).toMatchObject({ id: second, fortnight: '2026-11-30', meetingDate: '2026-12-06' });
     expect(minutes!.attendees.map((person) => person.name)).toEqual(['Pastor Iglesia A', 'Tesorero Iglesia A']);
     expect(minutes!.differences).toMatchObject([
-      { channel: 'CASH', expected: 13_000_000n, real: 12_500_000n, difference: -500_000n, note: 'Falta un recibo' },
-      { channel: 'TRANSFER', expected: 20_000_000n, real: null },
+      { name: 'Efectivo', expected: 13_000_000n, real: 12_500_000n, difference: -500_000n, note: 'Falta un recibo' },
+      { name: 'Nequi del tesorero', expected: 20_000_000n, real: null },
+    ]);
+    expect(minutes!.totals.byAccount.map((line) => line)).toMatchObject([
+      { name: 'Efectivo', balance: 13_000_000n },
+      { name: 'Nequi del tesorero', balance: 20_000_000n },
     ]);
     expect(minutes!.tithe).toEqual({ tithes: 20_000_000n, proposal: 2_000_000n, transferred: 1_500_000n });
     expect(minutes!.totals.total).toEqual({ income: 23_000_000n, expense: 0n, balance: 33_000_000n });

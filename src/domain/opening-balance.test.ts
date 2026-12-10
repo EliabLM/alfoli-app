@@ -4,7 +4,7 @@ import type { Fund } from './funds';
 import { entryInput, ledger, planDelete, planEdit, planReversal, type Entry } from './ledger';
 import { isLateEntry, minutesTotals } from './minutes';
 import { openingBalanceSheet, planOpeningBalances, planOpenOpening } from './opening-balance';
-import { channelDifferences, planClose, reconciliationName, skippedFortnights, type ChurchPerson, type NotedMoney } from './reconciliation';
+import { accountDifferences, planClose, reconciliationName, skippedFortnights, type ChurchPerson, type NotedMoney } from './reconciliation';
 import { takenTithes } from './tithe-of-tithes';
 
 const fund = (id: string, name: string, extra: Partial<Fund> = {}): Fund => ({
@@ -218,9 +218,9 @@ describe('opening balances in the book', () => {
   });
 
   it('are compared with the real money like any other balance', () => {
-    const noted: NotedMoney = { CASH: { amount: 90_000n, note: 'Faltó un billete' }, TRANSFER: null };
+    const noted: NotedMoney = { [cash.id]: { amount: 90_000n, note: 'Faltó un billete' } };
 
-    expect(channelDifferences(entries, noted)[0]).toMatchObject({ expected: 100_000n, difference: -10_000n });
+    expect(accountDifferences(entries, accounts, noted)[0]).toMatchObject({ expected: 100_000n, difference: -10_000n });
   });
 
   it('are not tithes: nothing goes to the Diezmo de diezmos', () => {
@@ -228,7 +228,7 @@ describe('opening balances in the book', () => {
   });
 
   it('show in the minutes as the balance left, not as income of the fortnight', () => {
-    expect(minutesTotals(funds, entries, entries).total).toEqual({ income: 0n, expense: 0n, balance: 150_000n });
+    expect(minutesTotals(funds, entries, entries, accounts).total).toEqual({ income: 0n, expense: 0n, balance: 150_000n });
   });
 
   it('are never marked as late, whatever their date', () => {
@@ -265,24 +265,23 @@ describe('closing the opening reconciliation', () => {
   const entries = [opening(tithes.id, 'CASH', 100_000n)];
   const money = { amount: 90_000n, note: null };
 
-  it('asks for the real money of both channels first: after it, the difference could not be noted', () => {
-    for (const noted of [{ CASH: null, TRANSFER: null }, { CASH: money, TRANSFER: null }]) {
-      expect(planClose(meeting, entries, people, ['u-1'], noted)).toEqual({
+  const all = { [cash.id]: money, [nequi.id]: { amount: 0n, note: null }, [pastorNequi.id]: { amount: 0n, note: null } };
+
+  it('asks for the real money of every account first: after it, the difference could not be noted', () => {
+    for (const noted of [{}, { [cash.id]: money }, { [cash.id]: money, [nequi.id]: money }]) {
+      expect(planClose(meeting, entries, people, ['u-1'], noted, accounts)).toEqual({
         ok: false,
-        errors: ['Antes de cerrar los saldos iniciales, anote la plata real de efectivo y de transferencia.'],
+        errors: ['Antes de cerrar los saldos iniciales, anote la plata real de cada cuenta.'],
       });
     }
   });
 
-  it('closes with a difference, with or without a note', () => {
-    expect(planClose(meeting, entries, people, ['u-1'], { CASH: money, TRANSFER: { amount: 0n, note: null } })).toMatchObject({
-      ok: true,
-      entryIds: [entries[0].id],
-    });
+  it('closes with a difference, with or without a note, without asking for a deactivated account with nothing', () => {
+    expect(planClose(meeting, entries, people, ['u-1'], all, accounts)).toMatchObject({ ok: true, entryIds: [entries[0].id] });
   });
 
   it('leaves the other reconciliations as they were: the real money is optional', () => {
-    expect(planClose({ status: 'OPEN', fortnight: '2026-12-31' }, entries, people, ['u-1'], { CASH: null, TRANSFER: null })).toMatchObject({ ok: true });
+    expect(planClose({ status: 'OPEN', fortnight: '2026-12-31' }, entries, people, ['u-1'], {}, accounts)).toMatchObject({ ok: true });
   });
 
   it('is named «saldos iniciales»; the others, by their fortnight', () => {
@@ -303,10 +302,11 @@ describe('opening balances in the audit log', () => {
 
 describe('the fortnight of the opening reconciliation (issue #76)', () => {
   const people: ChurchPerson[] = [{ userId: 'u-1', name: 'Tesorera', role: 'TREASURER' }];
-  const noted: NotedMoney = { CASH: { amount: 0n, note: null }, TRANSFER: { amount: 0n, note: null } };
+  const nothing = { amount: 0n, note: null };
+  const noted: NotedMoney = { [cash.id]: nothing, [nequi.id]: nothing, [pastorNequi.id]: nothing };
   // Opened on 7-dic, so until it closes it is named after the meeting: quincena del 30-nov.
   const current = { status: 'OPEN' as const, opening: true, meetingDate: '2026-12-07', fortnight: '2026-11-30' };
-  const close = (entries: Entry[]) => planClose(current, entries, people, ['u-1'], noted);
+  const close = (entries: Entry[]) => planClose(current, entries, people, ['u-1'], noted, accounts);
 
   it('is the one of the date of the balances, not of the day they are loaded', () => {
     const entries = [opening(tithes.id, 'CASH', 1n, { date: '2026-10-05' })];

@@ -389,7 +389,7 @@ export function closeReconciliation(
 export function noteRealMoney(
   db: Db,
   userId: string,
-  input: { reconciliationId: string; channel: string; amount: string; note: string },
+  input: { reconciliationId: string; channel?: string; accountId?: string; amount: string; note: string },
 ): Promise<void> {
   return asTreasurer(db, userId, async ({ tx, churchId, log }) => {
     const meeting = await lockReconciliation(tx, input.reconciliationId);

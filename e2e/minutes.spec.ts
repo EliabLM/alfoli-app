@@ -3,6 +3,7 @@ import { fortnightName, fortnightOf, skippedFortnights, skippedFortnightWarning 
 import { localDate } from '../src/domain/time';
 import { createDb } from '../src/server/db';
 import { acceptInvitation, closeReconciliation, invitePastor, openReconciliation } from '../src/server/treasury';
+import { showPart } from './count-page';
 import { expectNoSidewaysScroll } from './layout';
 import { entryLine, openRecord, pickFund, save } from './ledger-page';
 import { goTo, signOut } from './navigation';
@@ -40,8 +41,8 @@ async function expectMinutes(page: Page, treasurer: string) {
 
   const funds = page.getByRole('region', { name: 'Totales por fondo' });
   await expect(funds.getByRole('listitem').filter({ hasText: 'Ofrendas' })).toContainText('$300.000');
-  const channels = page.getByRole('region', { name: 'Totales por medio' });
-  await expect(channels.getByRole('listitem').filter({ hasText: 'Efectivo' })).toContainText('$300.000');
+  const accounts = page.getByRole('region', { name: 'Totales por cuenta' });
+  await expect(accounts.getByRole('listitem').filter({ hasText: 'Efectivo' })).toContainText('$300.000');
 
   const money = page.getByRole('region', { name: 'Plata real y diferencias' });
   await expect(money).toContainText('Falta $20.000');
@@ -65,10 +66,11 @@ test('acta: the treasurer and the pastor read the minutes of a closed reconcilia
 
   await goTo(page, 'Conciliar');
   await page.getByRole('button', { name: 'Abrir conciliación' }).click();
+  await showPart(page, 'Plata real');
   const cash = page.getByRole('region', { name: 'Plata real' }).getByRole('group', { name: 'Efectivo' });
   await cash.getByLabel('Efectivo que tienen los pastores').pressSequentially('280000');
   await cash.getByLabel('Nota de la diferencia').fill('Falta un recibo del aseo');
-  await cash.getByRole('button', { name: 'Guardar efectivo real' }).click();
+  await cash.getByRole('button', { name: 'Guardar' }).click();
   await expect(cash.getByTestId('difference')).toHaveText('Falta $20.000');
   const open = page.getByRole('region', { name: /conciliación abierta/i });
   await open.getByRole('checkbox', { name: church.treasurer }).check();

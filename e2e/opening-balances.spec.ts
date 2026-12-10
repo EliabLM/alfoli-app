@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test';
+import { showPart } from './count-page';
 import { expectNoSidewaysScroll } from './layout';
 import { goTo } from './navigation';
 import { registerChurch, signInAndAccept } from './own-church';
@@ -31,16 +32,17 @@ test('saldos iniciales: se cargan por fondo y cuenta, se anota la diferencia y q
   await expect(dialog.getByRole('button', { name: 'Cerrar', exact: true })).toBeDisabled();
   await dialog.getByRole('button', { name: 'Cancelar' }).click();
 
+  await showPart(page, 'Plata real');
   const money = open.getByRole('region', { name: 'Plata real' });
   const cash = money.getByRole('group', { name: 'Efectivo' });
-  const transfer = money.getByRole('group', { name: 'Transferencia' });
+  const transfer = money.getByRole('group', { name: 'Nequi del tesorero' });
   await expect(cash.getByTestId('book-balance')).toHaveText('$500.000');
   await cash.getByLabel('Efectivo que tienen los pastores').pressSequentially('480000');
   await cash.getByLabel('Nota de la diferencia').fill('Faltan dos billetes');
-  await cash.getByRole('button', { name: 'Guardar efectivo real' }).click();
+  await cash.getByRole('button', { name: 'Guardar' }).click();
   await expect(cash.getByTestId('difference')).toHaveText('Falta $20.000');
-  await transfer.getByLabel('Saldo de la cuenta digital').pressSequentially('200000');
-  await transfer.getByRole('button', { name: 'Guardar saldo de la cuenta' }).click();
+  await transfer.getByLabel('Saldo de Nequi del tesorero').pressSequentially('200000');
+  await transfer.getByRole('button', { name: 'Guardar' }).click();
   await expect(transfer.getByTestId('difference')).toHaveText('Cuadra');
 
   // What was saved is still there on coming back, and it can be corrected until it closes.

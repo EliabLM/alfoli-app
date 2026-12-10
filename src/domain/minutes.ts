@@ -4,6 +4,7 @@
  * again from the entries the reconciliation took and the book as it was then.
  */
 
+import type { MoneyAccount } from './accounts';
 import type { Fund } from './funds';
 import { bookAmount, channelBalances, CHANNELS, fundBalances, type Channel, type Entry } from './ledger';
 import type { Cents } from './money';
@@ -40,6 +41,7 @@ export type MinutesTotals = {
   /** The funds that moved or held money, in the order given. */
   byFund: (TotalsLine & { name: string })[];
   byChannel: TotalsLine<Channel>[];
+  byAccount: (TotalsLine & { name: string })[];
   total: { income: Cents; expense: Cents; balance: Cents };
 };
 
@@ -48,7 +50,13 @@ const kindOf = (entry: Entry) => (entry.type === 'REVERSAL' ? entry.reversedType
 const add = <K>(map: Map<K, Cents>, key: K, amount: Cents) => map.set(key, (map.get(key) ?? 0n) + amount);
 
 /** `taken` are the entries of the reconciliation; `atClosing`, the whole book as it was when it closed. */
-export function minutesTotals(funds: readonly Fund[], taken: readonly Entry[], atClosing: readonly Entry[]): MinutesTotals {
+export function minutesTotals(
+  funds: readonly Fund[],
+  taken: readonly Entry[],
+  atClosing: readonly Entry[],
+  // Not read yet.
+  _accounts?: readonly MoneyAccount[],
+): MinutesTotals {
   const income = { fund: new Map<string, Cents>(), channel: new Map<Channel, Cents>() };
   const expense = { fund: new Map<string, Cents>(), channel: new Map<Channel, Cents>() };
   for (const entry of taken) {
@@ -87,6 +95,7 @@ export function minutesTotals(funds: readonly Fund[], taken: readonly Entry[], a
   return {
     byFund,
     byChannel,
+    byAccount: [],
     total: {
       income: sum(byChannel.map((line) => line.income)),
       expense: sum(byChannel.map((line) => line.expense)),

@@ -22,14 +22,15 @@ async function loadOpening(page: Page, treasurer: string) {
   await balances.getByRole('button', { name: 'Guardar saldos iniciales' }).click();
   await expect(balances.getByRole('status')).toHaveText('Guardado');
 
+  await showPart(page, 'Plata real');
   const money = open.getByRole('region', { name: 'Plata real' });
   const cash = money.getByRole('group', { name: 'Efectivo' });
   await cash.getByLabel('Efectivo que tienen los pastores').pressSequentially('1400000');
-  await cash.getByRole('button', { name: 'Guardar efectivo real' }).click();
+  await cash.getByRole('button', { name: 'Guardar' }).click();
   await expect(cash.getByTestId('difference')).toHaveText('Cuadra');
-  const transfer = money.getByRole('group', { name: 'Transferencia' });
-  await transfer.getByLabel('Saldo de la cuenta digital').pressSequentially('100000');
-  await transfer.getByRole('button', { name: 'Guardar saldo de la cuenta' }).click();
+  const transfer = money.getByRole('group', { name: 'Nequi del tesorero' });
+  await transfer.getByLabel('Saldo de Nequi del tesorero').pressSequentially('100000');
+  await transfer.getByRole('button', { name: 'Guardar' }).click();
   await expect(transfer.getByTestId('difference')).toHaveText('Cuadra');
 
   await open.getByRole('checkbox', { name: treasurer }).check();

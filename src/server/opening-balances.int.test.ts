@@ -45,8 +45,8 @@ const open = (userId = a.treasurerId) => openOpeningBalances(db, userId, NOW);
 const line = (fundId: string, accountId: string, amount: string) => ({ fundId, accountId, amount });
 const save = (reconciliationId: string, balances: ReturnType<typeof line>[], userId = a.treasurerId) =>
   saveOpeningBalances(db, userId, { reconciliationId, date: '2026-12-27', balances });
-const note = (reconciliationId: string, channel: string, amount: string, text = '') =>
-  noteRealMoney(db, a.treasurerId, { reconciliationId, channel, amount, note: text });
+const note = (reconciliationId: string, accountId: string, amount: string, text = '') =>
+  noteRealMoney(db, a.treasurerId, { reconciliationId, accountId, amount, note: text });
 const close = (reconciliationId: string) =>
   closeReconciliation(db, a.treasurerId, { reconciliationId, attendeeIds: [a.treasurerId] });
 
@@ -54,8 +54,8 @@ const close = (reconciliationId: string) =>
 async function closedOpening() {
   const meeting = await open();
   await save(meeting.id, [line(tithesId, a.cashId, '500.000'), line(offeringsId, a.nequiId, '200.000')]);
-  await note(meeting.id, 'CASH', '480.000', 'Faltan dos billetes');
-  await note(meeting.id, 'TRANSFER', '200.000');
+  await note(meeting.id, a.cashId, '480.000', 'Faltan dos billetes');
+  await note(meeting.id, a.nequiId, '200.000');
   await close(meeting.id);
   return meeting;
 }
@@ -82,7 +82,7 @@ describe('opening balances', () => {
     expect((await getReconciliations(db, a.treasurerId)).canLoadOpening).toBe(true);
     const meeting = await open();
     await save(meeting.id, [line(tithesId, a.cashId, '500.000'), line(offeringsId, a.nequiId, '200.000')]);
-    await note(meeting.id, 'CASH', '480.000');
+    await note(meeting.id, a.cashId, '480.000');
 
     const current = (await getReconciliations(db, a.treasurerId)).open!;
     expect(current).toMatchObject({ opening: true, fortnight: '2026-12-31', meetingDate: '2027-01-03' });
@@ -127,8 +127,8 @@ describe('opening balances', () => {
       date: '2026-11-10',
       balances: [line(tithesId, a.cashId, '500.000')],
     });
-    await note(meeting.id, 'CASH', '500.000');
-    await note(meeting.id, 'TRANSFER', '0');
+    await note(meeting.id, a.cashId, '500.000');
+    await note(meeting.id, a.nequiId, '0');
     await close(meeting.id);
 
     const { closed, skipped } = await getReconciliations(db, a.treasurerId, NOW);
