@@ -133,7 +133,9 @@
 
 /*
  * Printing: a letter sheet in black on white, whatever the theme of the device.
- * `html.dark` wins over the tokens of the dark theme.
+ * `html.dark` wins over the tokens of the dark theme. next-themes also writes
+ * `color-scheme` on the style of <html>, which only `!important` beats: a dark
+ * one paints the margins black when the background graphics are printed.
  */
 @page {
   size: letter;
@@ -143,7 +145,7 @@
 @media print {
   :root,
   html.dark {
-    color-scheme: light;
+    color-scheme: light !important;
     --background: #ffffff;
     --foreground: #000000;
     --border: #bbbbbb;
