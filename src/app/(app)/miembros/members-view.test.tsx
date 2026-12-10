@@ -54,3 +54,19 @@ describe('Miembros: the type after a refused save (#141)', () => {
     expect(await saveAsFamily('Editar miembro', 'Guardar cambios')).toEqual({ person: false, family: true });
   });
 });
+
+describe('Miembros: the authorization template (issue 182)', () => {
+  const template = () => screen.queryAllByRole('link', { name: 'Descargar plantilla de autorización' });
+
+  it('the treasurer downloads it here, where members are added, even before the first one', () => {
+    render(<MembersView churchName="Iglesia de Prueba" members={[]} canWrite actions={actions} />);
+
+    expect(template().map((link) => link.getAttribute('href'))).toEqual(['/privacidad/plantilla']);
+  });
+
+  it('the pastor does not', () => {
+    renderMember('Ana Prueba');
+
+    expect(template()).toEqual([]);
+  });
+});
