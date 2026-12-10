@@ -10,8 +10,8 @@ import type { Entry } from './ledger';
 import type { Cents } from './money';
 import {
   fortnightName,
+  fortnightOf,
   pendingEntries,
-  proposedIncomeDate,
   reconciliationName,
   skippedFortnights,
   skippedFortnightWarning,
@@ -91,7 +91,8 @@ export function home({ today, funds, entries, reconciliations }: HomeInput): Hom
 
   // A church that has not held a meeting yet: the opening balances are not one.
   const isNew = !closed.some((reconciliation) => !reconciliation.opening);
-  const fortnight = proposedIncomeDate(today, open?.fortnight ?? null, lastClosed?.fortnight ?? null);
+  // The open one, or the one `planOpen` would open today: the same rule, even when that fortnight is already closed.
+  const fortnight = open?.fortnight ?? fortnightOf(today);
 
   return {
     nextMeeting: {
