@@ -1,10 +1,16 @@
 import { describe, expect, it } from 'vitest';
+import type { MoneyAccount } from './accounts';
 import type { Fund } from './funds';
 import type { Entry } from './ledger';
 import { planTitheAdjustment, planTitheTransfer, titheOfTithes, titheTotals, titheTransferSummary } from './tithe-of-tithes';
 
 const fund = (id: string, kind: Fund['kind']): Fund => ({ id, name: id, kind, active: true, restricted: false });
 const funds = [fund('diezmos', 'TITHES'), fund('ofrendas', 'OFFERINGS'), fund('ddd', 'TITHE_OF_TITHES')];
+const accounts: MoneyAccount[] = [
+  { id: 'efectivo', name: 'Efectivo', kind: 'CASH', active: true },
+  { id: 'nequi-tesorero', name: 'Nequi del tesorero', kind: 'REGULAR', active: true },
+  { id: 'nequi-pastor', name: 'Nequi del pastor', kind: 'REGULAR', active: true },
+];
 
 let sequence = 0;
 const entry = (over: Partial<Entry>): Entry => ({
@@ -14,6 +20,8 @@ const entry = (over: Partial<Entry>): Entry => ({
   concept: 'Diezmo',
   amount: 100_000_00n,
   fundId: 'diezmos',
+  accountId: 'efectivo',
+  toAccountId: null,
   channel: 'CASH',
   toFundId: null,
   toChannel: null,
@@ -104,7 +112,7 @@ describe('planTitheAdjustment', () => {
 
 describe('planTitheTransfer', () => {
   it('moves the proposal from the tithes to the Diezmo de diezmos, dated the day of the meeting', () => {
-    const planned = planTitheTransfer(funds, [entry({ amount: 123_456_00n })], meeting, null);
+    const planned = planTitheTransfer(funds, [entry({ amount: 123_456_00n })], meeting, null, accounts);
 
     expect(planned).toMatchObject({
       ok: true,
@@ -117,13 +125,14 @@ describe('planTitheTransfer', () => {
         amount: 12_345_00n,
         fundId: 'diezmos',
         toFundId: 'ddd',
+        accountId: 'efectivo',
         channel: 'CASH',
       },
     });
   });
 
   it('moves the adjusted amount', () => {
-    expect(planTitheTransfer(funds, [entry({})], meeting, 4_000_00n)).toMatchObject({
+    expect(planTitheTransfer(funds, [entry({})], meeting, 4_000_00n, accounts)).toMatchObject({
       amount: 4_000_00n,
       proposal: 10_000_00n,
       entry: { amount: 4_000_00n },
@@ -131,14 +140,24 @@ describe('planTitheTransfer', () => {
   });
 
   it('records no transfer when it is zero', () => {
-    expect(planTitheTransfer(funds, [entry({})], meeting, 0n)).toMatchObject({ ok: true, amount: 0n, entry: null });
-    expect(planTitheTransfer(funds, [], meeting, null)).toMatchObject({ ok: true, amount: 0n, entry: null });
+    expect(planTitheTransfer(funds, [entry({})], meeting, 0n, accounts)).toMatchObject({ ok: true, amount: 0n, entry: null });
+    expect(planTitheTransfer(funds, [], meeting, null, accounts)).toMatchObject({ ok: true, amount: 0n, entry: null });
   });
 
-  it('takes the channel where most of the tithes came', () => {
-    const entries = [entry({ amount: 10_000_00n }), entry({ amount: 90_000_00n, channel: 'TRANSFER' })];
+  it('takes the account where most of the tithes came, among all of them', () => {
+    const entries = [
+      entry({ amount: 40_000_00n }),
+      entry({ amount: 30_000_00n, accountId: 'nequi-tesorero', channel: 'TRANSFER' }),
+      entry({ amount: 50_000_00n, accountId: 'nequi-pastor', channel: 'TRANSFER' }),
+    ];
 
-    expect(planTitheTransfer(funds, entries, meeting, null)).toMatchObject({ entry: { channel: 'TRANSFER' } });
+    expect(planTitheTransfer(funds, entries, meeting, null, accounts)).toMatchObject({ entry: { accountId: 'nequi-pastor', channel: 'TRANSFER' } });
+  });
+
+  it('takes Efectivo when it is even', () => {
+    const entries = [entry({ amount: 50_000_00n, accountId: 'nequi-pastor', channel: 'TRANSFER' }), entry({ amount: 50_000_00n })];
+
+    expect(planTitheTransfer(funds, entries, meeting, null, accounts)).toMatchObject({ entry: { accountId: 'efectivo', channel: 'CASH' } });
   });
 });
 
@@ -153,7 +172,7 @@ describe('reversals of tithes', () => {
   it('proposes nothing, never a negative amount, when more is reversed than given', () => {
     const entries = [reversal({ amount: 100_000_00n })];
     expect(titheTransferSummary(funds, entries, null)).toMatchObject({ tithes: -100_000_00n, proposal: 0n, amount: 0n });
-    expect(planTitheTransfer(funds, entries, meeting, null)).toEqual({ ok: true, amount: 0n, proposal: 0n, entry: null });
+    expect(planTitheTransfer(funds, entries, meeting, null, accounts)).toEqual({ ok: true, amount: 0n, proposal: 0n, entry: null });
   });
 
   it('does not count the reversal of something that is not a tithe', () => {

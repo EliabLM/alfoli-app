@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { Fund } from './funds';
-import { channelBalances, fundBalances, ledger, planDelete, planEdit, planReversal, type Entry } from './ledger';
+import { accountBalances, fundBalances, ledger, planDelete, planEdit, planReversal, type Entry } from './ledger';
 import { pendingEntries } from './reconciliation';
 
 const fund = (id: string, name: string, extra: Partial<Fund> = {}): Fund => ({ id, name, kind: 'REGULAR', active: true, restricted: false, ...extra });
@@ -14,6 +14,8 @@ const entry = (over: Partial<Entry> = {}): Entry => ({
   concept: 'Ofrenda del jueves',
   amount: 100_000_00n,
   fundId: 'of',
+  accountId: 'efectivo',
+  toAccountId: null,
   channel: 'CASH',
   toFundId: null,
   toChannel: null,
@@ -27,7 +29,7 @@ const entry = (over: Partial<Entry> = {}): Entry => ({
 });
 
 const expense = (over: Partial<Entry> = {}) =>
-  entry({ type: 'EXPENSE', concept: 'Compra de sillas', ministryId: 'm1', lineItemId: 'li1', relatedParty: true, channel: 'TRANSFER', ...over });
+  entry({ type: 'EXPENSE', concept: 'Compra de sillas', ministryId: 'm1', lineItemId: 'li1', relatedParty: true, accountId: 'nequi-pastor', channel: 'TRANSFER', ...over });
 
 const WHY = { reason: 'Se registró dos veces.', date: '2026-12-12' };
 
@@ -49,6 +51,8 @@ describe('planReversal', () => {
         concept: 'Anulación: Compra de sillas',
         amount: 100_000_00n,
         fundId: 'of',
+        accountId: 'nequi-pastor',
+        toAccountId: null,
         channel: 'TRANSFER',
         toFundId: null,
         toChannel: null,
@@ -62,6 +66,11 @@ describe('planReversal', () => {
       },
     });
     expect(pendingEntries([original, reverse(original)]).map((one) => one.type)).toEqual(['REVERSAL']);
+  });
+
+  it('stays in the accounts of the entry it reverses, a transfer between accounts included', () => {
+    const moved = entry({ type: 'CHANNEL_TRANSFER', accountId: 'nequi-tesorero', toAccountId: 'nequi-pastor', channel: 'TRANSFER', toChannel: 'TRANSFER' });
+    expect(planReversal([moved], moved, WHY)).toMatchObject({ ok: true, entry: { accountId: 'nequi-tesorero', toAccountId: 'nequi-pastor' } });
   });
 
   it('keeps the concept within its limit', () => {
@@ -107,8 +116,8 @@ describe('planReversal', () => {
 
   it('does not edit a pending reversal, which is deleted and made again', () => {
     const reversal = reverse(entry());
-    const input = { date: '2026-12-12', concept: 'Otra', amount: '1', fundId: 'of', channel: 'CASH', ministryId: '', lineItemId: '', relatedParty: false };
-    expect(planEdit({ funds, members: [], ministries: [], lineItems: [] }, reversal, input)).toEqual({
+    const input = { date: '2026-12-12', concept: 'Otra', amount: '1', fundId: 'of', accountId: 'efectivo', ministryId: '', lineItemId: '', relatedParty: false };
+    expect(planEdit({ funds, accounts: [], members: [], ministries: [], lineItems: [] }, reversal, input)).toEqual({
       ok: false,
       errors: ['Una anulación no se edita: si hay un error, bórrela y anule de nuevo.'],
     });
@@ -117,16 +126,16 @@ describe('planReversal', () => {
 });
 
 describe('the book with a reversal', () => {
-  it('leaves every fund and channel as if the original did not exist, transfers included', () => {
+  it('leaves every fund and account as if the original did not exist, transfers included', () => {
     const originals = [
       entry(),
       expense({ amount: 30_000_00n }),
       entry({ type: 'FUND_TRANSFER', toFundId: 'pt', amount: 20_000_00n }),
-      entry({ type: 'CHANNEL_TRANSFER', toChannel: 'TRANSFER', amount: 5_000_00n }),
+      entry({ type: 'CHANNEL_TRANSFER', accountId: 'nequi-tesorero', toAccountId: 'nequi-pastor', amount: 5_000_00n }),
     ];
     const all = [...originals, ...originals.map((original) => reverse(original))];
     expect([...fundBalances(all).values()].every((balance) => balance === 0n)).toBe(true);
-    expect([...channelBalances(all).values()]).toEqual([0n, 0n]);
+    expect([...accountBalances(all).values()].every((balance) => balance === 0n)).toBe(true);
     const book = ledger(funds, all);
     expect(book.total).toBe(0n);
     expect(book.relatedParty.total).toBe(0n);
@@ -151,13 +160,13 @@ describe('the book with a reversal', () => {
   it('shows the reversal of an expense as money coming back and that of a transfer going the other way', () => {
     const spent = expense();
     const moved = entry({ type: 'FUND_TRANSFER', toFundId: 'pt' });
-    const channels = entry({ type: 'CHANNEL_TRANSFER', toChannel: 'TRANSFER' });
-    const [back, funded, channelled] = ledger(funds, [reverse(spent), reverse(moved), reverse(channels)]).rows.sort((a, b) =>
+    const accounts = entry({ type: 'CHANNEL_TRANSFER', toAccountId: 'nequi-pastor', toChannel: 'TRANSFER' });
+    const [back, funded, between] = ledger(funds, [reverse(spent), reverse(moved), reverse(accounts)]).rows.sort((a, b) =>
       a.id.localeCompare(b.id),
     );
     expect(back).toMatchObject({ income: 100_000_00n, expense: null, transfer: null });
-    expect(funded).toMatchObject({ income: null, expense: null, fundName: 'Protemplo', transfer: { toFundName: 'Ofrendas', toChannel: null } });
-    expect(channelled).toMatchObject({ channel: 'TRANSFER', transfer: { toFundName: null, toChannel: 'CASH' } });
+    expect(funded).toMatchObject({ income: null, expense: null, fundName: 'Protemplo', transfer: { toFundName: 'Ofrendas', toAccountId: null } });
+    expect(between).toMatchObject({ accountId: 'nequi-pastor', transfer: { toFundName: null, toAccountId: 'efectivo' } });
   });
 
   it('offers to reverse only a reconciled movement that is not reversed', () => {

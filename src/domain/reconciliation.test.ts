@@ -27,6 +27,8 @@ const entry = (date: string, extra: Partial<Entry> = {}): Entry => ({
   concept: `Ofrenda del ${date}`,
   amount: 10_000_000n,
   fundId: offerings.id,
+  accountId: 'a-ef',
+  toAccountId: null,
   channel: 'CASH',
   toFundId: null,
   toChannel: null,

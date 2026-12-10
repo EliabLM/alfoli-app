@@ -12,6 +12,7 @@ import {
   planLooseCashCorrection,
   planLooseCashDeletion,
 } from './count';
+import type { MoneyAccount } from './accounts';
 import type { Fund } from './funds';
 import type { Entry } from './ledger';
 import type { Member } from './members';
@@ -26,6 +27,12 @@ const rios: Member = { id: 'm-1', name: 'Familia Ríos Prueba', type: 'FAMILY', 
 const marta: Member = { id: 'm-2', name: 'Marta Inventada', type: 'PERSON', active: true };
 const members = [rios, marta];
 
+const accounts: MoneyAccount[] = [
+  { id: 'a-ef', name: 'Efectivo', kind: 'CASH', active: true },
+  { id: 'a-nt', name: 'Nequi del tesorero', kind: 'REGULAR', active: true },
+  { id: 'a-np', name: 'Nequi del pastor', kind: 'REGULAR', active: true },
+];
+
 const meeting = { id: 'c-1', status: 'OPEN' as const, meetingDate: '2026-12-06', fortnight: '2026-11-30' };
 
 let sequence = 0;
@@ -36,6 +43,8 @@ const entry = (extra: Partial<Entry> = {}): Entry => ({
   concept: 'Movimiento de prueba',
   amount: 1_000_000n,
   fundId: offerings.id,
+  accountId: 'a-ef',
+  toAccountId: null,
   channel: 'CASH',
   toFundId: null,
   toChannel: null,
@@ -51,13 +60,14 @@ const entry = (extra: Partial<Entry> = {}): Entry => ({
 
 describe('planEnvelope (story 44)', () => {
   it('is a cash tithe of the member, dated the fortnight of the meeting', () => {
-    const planned = planEnvelope(funds, members, meeting, { memberId: rios.id, amount: '120.000' });
+    const planned = planEnvelope(funds, members, meeting, { memberId: rios.id, amount: '120.000' }, accounts);
 
     expect(planned).toMatchObject({
       ok: true,
       entry: {
         type: 'INCOME',
         fundId: tithes.id,
+        accountId: 'a-ef',
         channel: 'CASH',
         memberId: rios.id,
         amount: 12_000_000n,
@@ -68,7 +78,7 @@ describe('planEnvelope (story 44)', () => {
   });
 
   it('needs the member and the amount', () => {
-    const planned = planEnvelope(funds, members, meeting, { memberId: '', amount: '' });
+    const planned = planEnvelope(funds, members, meeting, { memberId: '', amount: '' }, accounts);
 
     expect(planned.ok).toBe(false);
     expect(!planned.ok && planned.errors.join(' ')).toContain('Falta el monto.');
@@ -76,7 +86,7 @@ describe('planEnvelope (story 44)', () => {
   });
 
   it('can be anonymous: a cash tithe without a member (spec 113, story 27)', () => {
-    expect(planEnvelope(funds, members, meeting, { memberId: '', anonymous: true, amount: '50.000' })).toMatchObject({
+    expect(planEnvelope(funds, members, meeting, { memberId: '', anonymous: true, amount: '50.000' }, accounts)).toMatchObject({
       ok: true,
       entry: { fundId: tithes.id, channel: 'CASH', memberId: null, anonymous: true, concept: 'Diezmo anónimo' },
     });
@@ -85,8 +95,8 @@ describe('planEnvelope (story 44)', () => {
   it('is only counted inside an open reconciliation', () => {
     const input = { memberId: rios.id, amount: '120.000' };
 
-    expect(planEnvelope(funds, members, null, input)).toEqual({ ok: false, errors: ['No hay una conciliación abierta.'] });
-    expect(planEnvelope(funds, members, { ...meeting, status: 'CLOSED' }, input)).toEqual({
+    expect(planEnvelope(funds, members, null, input, accounts)).toEqual({ ok: false, errors: ['No hay una conciliación abierta.'] });
+    expect(planEnvelope(funds, members, { ...meeting, status: 'CLOSED' }, input, accounts)).toEqual({
       ok: false,
       errors: ['La conciliación ya está cerrada: no se reabre.'],
     });
@@ -95,13 +105,14 @@ describe('planEnvelope (story 44)', () => {
 
 describe('planLooseCash (spec 128, stories 10 to 13)', () => {
   it('is a cash offering without a member, dated the fortnight and marked as counted in the meeting', () => {
-    const planned = planLooseCash(funds, meeting, { amount: '350.000', concept: '' });
+    const planned = planLooseCash(funds, meeting, { amount: '350.000', concept: '' }, accounts);
 
     expect(planned).toMatchObject({
       ok: true,
       entry: {
         type: 'INCOME',
         fundId: offerings.id,
+        accountId: 'a-ef',
         channel: 'CASH',
         memberId: null,
         amount: 35_000_000n,
@@ -113,7 +124,7 @@ describe('planLooseCash (spec 128, stories 10 to 13)', () => {
   });
 
   it('keeps the concept of a special offering', () => {
-    expect(planLooseCash(funds, meeting, { amount: '300.000', concept: '  Ofrenda   Ferretería de Prueba ' })).toMatchObject({
+    expect(planLooseCash(funds, meeting, { amount: '300.000', concept: '  Ofrenda   Ferretería de Prueba ' }, accounts)).toMatchObject({
       ok: true,
       entry: { concept: 'Ofrenda Ferretería de Prueba', fundId: offerings.id, looseCashOfId: meeting.id },
     });
@@ -121,9 +132,9 @@ describe('planLooseCash (spec 128, stories 10 to 13)', () => {
 
   it('asks for an amount above zero, and an open meeting', () => {
     for (const amount of ['', '0']) {
-      expect(planLooseCash(funds, meeting, { amount, concept: '' })).toEqual({ ok: false, errors: ['Escriba un monto mayor que cero.'] });
+      expect(planLooseCash(funds, meeting, { amount, concept: '' }, accounts)).toEqual({ ok: false, errors: ['Escriba un monto mayor que cero.'] });
     }
-    expect(planLooseCash(funds, null, { amount: '350.000', concept: '' })).toEqual({ ok: false, errors: ['No hay una conciliación abierta.'] });
+    expect(planLooseCash(funds, null, { amount: '350.000', concept: '' }, accounts)).toEqual({ ok: false, errors: ['No hay una conciliación abierta.'] });
   });
 });
 
@@ -150,7 +161,7 @@ describe('planLooseCashCorrection (spec 128, story 15)', () => {
   const current = entry({ looseCashOfId: meeting.id, date: '2026-11-30', concept: 'Ofrenda suelta' });
 
   it('changes the amount and the concept, and nothing else', () => {
-    expect(planLooseCashCorrection(funds, meeting, current, { amount: '80.000', concept: 'Ofrenda de prueba' })).toEqual({
+    expect(planLooseCashCorrection(funds, meeting, current, { amount: '80.000', concept: 'Ofrenda de prueba' }, accounts)).toEqual({
       ok: true,
       entry: { ...current, amount: 8_000_000n, concept: 'Ofrenda de prueba' },
     });
@@ -159,7 +170,7 @@ describe('planLooseCashCorrection (spec 128, story 15)', () => {
   it('goes back to "Ofrenda suelta" without a concept', () => {
     const special = { ...current, concept: 'Ofrenda de prueba' };
 
-    expect(planLooseCashCorrection(funds, meeting, special, { amount: '10.000', concept: ' ' })).toMatchObject({
+    expect(planLooseCashCorrection(funds, meeting, special, { amount: '10.000', concept: ' ' }, accounts)).toMatchObject({
       ok: true,
       entry: { concept: 'Ofrenda suelta' },
     });
@@ -168,13 +179,13 @@ describe('planLooseCashCorrection (spec 128, story 15)', () => {
   it('refuses what is not an offering counted in the meeting', () => {
     const input = { amount: '1.000', concept: '' };
     for (const other of [null, entry(), { ...current, looseCashOfId: 'c-0' }, { ...current, reconciliationId: 'c-0' }]) {
-      expect(planLooseCashCorrection(funds, meeting, other, input)).toEqual({
+      expect(planLooseCashCorrection(funds, meeting, other, input, accounts)).toEqual({
         ok: false,
         errors: ['Esa ofrenda ya no está en el conteo.'],
       });
     }
-    expect(planLooseCashCorrection(funds, meeting, current, { amount: '', concept: '' }).ok).toBe(false);
-    expect(planLooseCashCorrection(funds, { ...meeting, status: 'CLOSED' }, current, input).ok).toBe(false);
+    expect(planLooseCashCorrection(funds, meeting, current, { amount: '', concept: '' }, accounts).ok).toBe(false);
+    expect(planLooseCashCorrection(funds, { ...meeting, status: 'CLOSED' }, current, input, accounts).ok).toBe(false);
   });
 });
 
@@ -183,11 +194,13 @@ describe('planCountTransfer (spec 128, stories 18 to 22)', () => {
   const offering = { kind: 'OFFERING', memberId: '', concept: '', amount: '95.000' };
 
   it('is a tithe of the member by transfer, dated the fortnight and marked as recorded in the count', () => {
-    expect(planCountTransfer(funds, members, meeting, tithe)).toMatchObject({
+    expect(planCountTransfer(funds, members, meeting, tithe, accounts)).toMatchObject({
       ok: true,
       entry: {
         type: 'INCOME',
         fundId: tithes.id,
+        // The first digital account, «Nequi del tesorero», until the count lets the treasurer choose (issue 159).
+        accountId: 'a-nt',
         channel: 'TRANSFER',
         memberId: marta.id,
         amount: 20_000_000n,
@@ -198,15 +211,27 @@ describe('planCountTransfer (spec 128, stories 18 to 22)', () => {
     });
   });
 
+  it('goes to the first active digital account, and says so when there is none', () => {
+    const [cash, treasurerNequi, pastorNequi] = accounts;
+    expect(planCountTransfer(funds, members, meeting, tithe, [cash, { ...treasurerNequi, active: false }, pastorNequi])).toMatchObject({
+      ok: true,
+      entry: { accountId: 'a-np' },
+    });
+    expect(planCountTransfer(funds, members, meeting, tithe, [cash])).toEqual({
+      ok: false,
+      errors: ['No hay cuentas digitales activas, así que no se puede anotar una transferencia.'],
+    });
+  });
+
   it('can be an anonymous tithe', () => {
-    expect(planCountTransfer(funds, members, meeting, { ...tithe, memberId: '', anonymous: true })).toMatchObject({
+    expect(planCountTransfer(funds, members, meeting, { ...tithe, memberId: '', anonymous: true }, accounts)).toMatchObject({
       ok: true,
       entry: { fundId: tithes.id, channel: 'TRANSFER', memberId: null, anonymous: true, concept: 'Diezmo anónimo' },
     });
   });
 
   it('can be an offering, "Ofrenda" without a concept as in the book, and carries nobody', () => {
-    const planned = planCountTransfer(funds, members, meeting, { ...offering, memberId: marta.id, anonymous: true });
+    const planned = planCountTransfer(funds, members, meeting, { ...offering, memberId: marta.id, anonymous: true }, accounts);
 
     expect(planned).toMatchObject({
       ok: true,
@@ -214,14 +239,14 @@ describe('planCountTransfer (spec 128, stories 18 to 22)', () => {
     });
     expect(planned.ok && planned.entry.anonymous).toBeFalsy();
     expect(planned.ok && planned.entry.looseCashOfId).toBeFalsy();
-    expect(planCountTransfer(funds, members, meeting, { ...offering, concept: ' Ofrenda misionera ' })).toMatchObject({
+    expect(planCountTransfer(funds, members, meeting, { ...offering, concept: ' Ofrenda misionera ' }, accounts)).toMatchObject({
       ok: true,
       entry: { concept: 'Ofrenda misionera' },
     });
   });
 
   it('says what is missing, the member and the amount at once', () => {
-    expect(planCountTransfer(funds, members, meeting, { ...tithe, memberId: '', amount: '0' })).toEqual({
+    expect(planCountTransfer(funds, members, meeting, { ...tithe, memberId: '', amount: '0' }, accounts)).toEqual({
       ok: false,
       errors: ['Elija el miembro o marque Anónimo.', 'Escriba un monto mayor que cero.'],
     });
@@ -233,19 +258,19 @@ describe('planCountTransfer (spec 128, stories 18 to 22)', () => {
   });
 
   it('refuses a kind that is neither tithe nor offering, and a member that is not of the church', () => {
-    expect(planCountTransfer(funds, members, meeting, { ...offering, kind: 'OTHER' })).toEqual({
+    expect(planCountTransfer(funds, members, meeting, { ...offering, kind: 'OTHER' }, accounts)).toEqual({
       ok: false,
       errors: ['Elija Diezmo u Ofrenda.'],
     });
-    expect(planCountTransfer(funds, members, meeting, { ...tithe, memberId: 'm-9' })).toEqual({
+    expect(planCountTransfer(funds, members, meeting, { ...tithe, memberId: 'm-9' }, accounts)).toEqual({
       ok: false,
       errors: ['El miembro no existe.'],
     });
   });
 
   it('is only recorded inside an open reconciliation', () => {
-    expect(planCountTransfer(funds, members, null, tithe)).toEqual({ ok: false, errors: ['No hay una conciliación abierta.'] });
-    expect(planCountTransfer(funds, members, { ...meeting, status: 'CLOSED' }, tithe).ok).toBe(false);
+    expect(planCountTransfer(funds, members, null, tithe, accounts)).toEqual({ ok: false, errors: ['No hay una conciliación abierta.'] });
+    expect(planCountTransfer(funds, members, { ...meeting, status: 'CLOSED' }, tithe, accounts).ok).toBe(false);
   });
 });
 
