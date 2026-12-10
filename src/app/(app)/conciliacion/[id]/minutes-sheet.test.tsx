@@ -135,7 +135,8 @@ describe('MinutesBlocks', () => {
       line({
         type: 'REVERSAL',
         reversedType: 'EXPENSE',
-        concept: 'Compra de escobas',
+        // As the book keeps it: the concept of a reversal already says it is one.
+        concept: 'Anulación: Compra de escobas',
         reversal: { reason: 'se registró dos veces' },
         reverses: { fortnight: '2026-11-15', opening: false },
         ...money(40_000),
