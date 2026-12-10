@@ -10,7 +10,7 @@
  * told apart by the class of the income (issue 162, ADR 0003); TITHE_OF_TITHES
  * is the Diezmo de diezmos.
  */
-export type FundKind = 'REGULAR' | 'TITHE_OF_TITHES' | 'GENERAL';
+export type FundKind = 'REGULAR' | 'TITHE_OF_TITHES' | 'GENERAL' | 'RETIRED';
 
 export type Fund = {
   id: string;

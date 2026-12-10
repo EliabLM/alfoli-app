@@ -4,7 +4,7 @@ import pg from 'pg';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { titheOfTithes } from '@/domain/tithe-of-tithes';
 import { createDb, type Db } from './db';
-import { getLedger, getMinutes, getReconciliations, listFunds, recordIncome } from './treasury';
+import { getLedger, getMinutes, getReconciliations, listFunds, recordIncome, setFundActive } from './treasury';
 
 // The migrations that join the funds of tithes and of offerings in one fund
 // General (issue 162): the first two only add (the kind, the class of the
@@ -436,9 +436,9 @@ describe('the fund General', () => {
 
     expect(await fundsOf(a)).toEqual([
       { name: 'Diezmo de diezmos', kind: 'TITHE_OF_TITHES', active: true, entries: 2 },
-      { name: 'Diezmos', kind: 'REGULAR', active: false, entries: 0 },
+      { name: 'Diezmos', kind: 'RETIRED', active: false, entries: 0 },
       { name: 'General', kind: 'GENERAL', active: true, entries: 16 },
-      { name: 'Ofrendas', kind: 'REGULAR', active: false, entries: 0 },
+      { name: 'Ofrendas', kind: 'RETIRED', active: false, entries: 0 },
       { name: 'Protemplo', kind: 'REGULAR', active: true, entries: 2 },
     ]);
     const merged = (row: { id: string }) => row.id === a.ids.openingOfferings || row.id === a.ids.openingTithes;
@@ -483,6 +483,26 @@ describe('the fund General', () => {
     ]);
   });
 
+  it('leaves the funds of before retired: they are not activated again, by the app nor in the database', async () => {
+    await migrateAdding();
+    await migrateMoving();
+    const retired = (await listFunds(db, a.userId)).filter((fund) => fund.kind === 'RETIRED');
+    expect(retired.map((fund) => [fund.name, fund.active])).toEqual([
+      ['Diezmos', false],
+      ['Ofrendas', false],
+    ]);
+
+    for (const fund of retired) {
+      // What were recorded there would not count as a tithe nor as an offering.
+      await expect(setFundActive(db, a.userId, fund.id, true)).rejects.toThrow(
+        `El fondo ${fund.name} se retiró al juntar los diezmos y las ofrendas en el fondo General: no se puede activar.`,
+      );
+      await expect(
+        asApp(a.churchId, (client) => client.query('UPDATE funds SET active = true WHERE id = $1', [fund.id])),
+      ).rejects.toThrow(/funds_retired_inactive/);
+    }
+  });
+
   it('gives each church its own fund General, named «Fondo General» where a fund is already called General', async () => {
     await migrateAdding();
     await migrateMoving();
@@ -500,7 +520,7 @@ describe('the fund General', () => {
 
     await migrateMoving();
 
-    expect(await fundKinds()).toEqual(['REGULAR', 'TITHE_OF_TITHES', 'GENERAL']);
+    expect(await fundKinds()).toEqual(['REGULAR', 'TITHE_OF_TITHES', 'GENERAL', 'RETIRED']);
     expect(await forcedRls()).toBe(4);
     await expect(
       asApp(a.churchId, (client) => client.query('UPDATE entries SET concept = $2 WHERE id = $1', [a.ids.envelope, 'Otro'])),

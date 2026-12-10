@@ -67,6 +67,9 @@ enum FundKind {
   TITHE_OF_TITHES
   /// The fund where the tithes and the offerings live together (issue #162, ADR 0003). One per church.
   GENERAL
+  /// The funds of tithes and of offerings of before, left without entries when they joined in the fund
+  /// General: deactivated for good, they are not activated again (issue #162).
+  RETIRED
 }
 
 /// The class of an income of the fund General: tithe or offering (issue #162).

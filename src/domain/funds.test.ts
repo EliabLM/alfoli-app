@@ -128,6 +128,22 @@ describe('the fund General, where the tithes and the offerings live (issue 162)'
   });
 });
 
+describe('the funds of tithes and of offerings of before, retired when they joined in the fund General (issue 162)', () => {
+  const retired: Fund = { id: 'f-4', name: 'Diezmos', kind: 'RETIRED', active: false, restricted: false };
+  const all = [...funds, retired];
+
+  it('is not activated again: what were recorded there would not be a tithe nor an offering', () => {
+    expect(planFundActive(all, 'f-4', true)).toEqual({
+      ok: false,
+      errors: ['El fondo Diezmos se retiró al juntar los diezmos y las ofrendas en el fondo General: no se puede activar.'],
+    });
+  });
+
+  it('is not deleted: the log still names it', () => {
+    expect(planFundDeletion(all, 'f-4', { entryCount: 0 })).toEqual({ ok: false, errors: ['El fondo Diezmos no se puede borrar.'] });
+  });
+});
+
 describe('planFundRestricted', () => {
   it('marks and unmarks a fund as restricted', () => {
     expect(planFundRestricted(funds, titheOfTithes.id, true)).toEqual({
