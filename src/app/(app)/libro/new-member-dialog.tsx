@@ -2,6 +2,7 @@
 
 import Link from 'next/link';
 import { useId, useState, useTransition, type FormEvent, type RefObject } from 'react';
+import { flushSync } from 'react-dom';
 import { Loader2, User, Users } from 'lucide-react';
 import { findSameName, planNewMember, type Member, type MemberType } from '@/domain/members';
 import { normalizeName } from '@/domain/user-name';
@@ -98,10 +99,12 @@ export function NewMemberDialog({
         closeLabel="Cancelar y volver al buscador"
         onCloseAutoFocus={(event) => {
           event.preventDefault();
+          // Gone before the cursor moves: an Enter that follows at once would
+          // otherwise ask this closed dialog to open, and nothing would happen (issue 199).
+          flushSync(onClose);
           // Here the dialog no longer holds the cursor, so it can go to the amount or to the search.
           if (picked) onChosen(picked.member, picked.created);
           else returnFocus.current?.focus();
-          onClose();
         }}
       >
         <span aria-hidden="true" className="absolute top-2 left-1/2 h-1 w-10 -translate-x-1/2 rounded-full bg-border sm:hidden" />
