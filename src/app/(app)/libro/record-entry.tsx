@@ -69,7 +69,7 @@ export function RecordEntryProvider({
   reloading,
   onSaved,
   transferWith,
-  recordTithe: _recordTithe = false,
+  recordTithe = false,
   children,
 }: {
   funds: FundOption[];
@@ -95,13 +95,16 @@ export function RecordEntryProvider({
 }) {
   // How the screen was opened, read once: the accounts of the transfer the panel starts with.
   const [transfer, setTransfer] = useState(() => transferOf(accounts, transferWith));
-  const [open, setOpen] = useState(Boolean(transfer));
+  // «Registrar diezmo» of the home page: the fund the first income starts on, until the panel is opened again.
+  const [startFund, setStartFund] = useState(() => (recordTithe ? (funds.find((fund) => fund.kind === 'TITHES')?.id ?? '') : ''));
+  const [open, setOpen] = useState(Boolean(transfer) || Boolean(startFund));
   const [type, setType] = useState<EntryKind>('INCOME');
   const [transferring, setTransferring] = useState(Boolean(transfer));
   const [notice, setNotice] = useState<Notice | null>(null);
 
   const start = useCallback((opening: Opening) => {
     setTransfer(undefined);
+    setStartFund('');
     setTransferring(opening === 'ACCOUNT_TRANSFER');
     if (opening !== 'ACCOUNT_TRANSFER') setType(opening);
     setNotice(null);
@@ -186,7 +189,7 @@ export function RecordEntryProvider({
             <EntryForm
               type={type}
               onTypeChange={setType}
-              initial={{ date: today, concept: '', amount: '', fundId: '', accountId: proposedAccount(accounts), memberId: '', ministryId: '', lineItemId: '', relatedParty: false }}
+              initial={{ date: today, concept: '', amount: '', fundId: startFund, accountId: proposedAccount(accounts), memberId: '', ministryId: '', lineItemId: '', relatedParty: false }}
               incomeDate={incomeDate}
               titheTotals={titheTotals}
               reloading={reloading}
