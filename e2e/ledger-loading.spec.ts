@@ -1,7 +1,8 @@
 import { expect, test, type Page } from '@playwright/test';
 import { TEST_CHURCH } from './fixtures';
 import { goTo } from './navigation';
-import { entryLine, fundBalances, openRecord, pickFund, save } from './ledger-page';
+import { entryLine, fundBalances, openRecord, pickAccount, pickFund, save } from './ledger-page';
+import { registerChurch, signInAndAccept } from './own-church';
 
 async function signIn(page: Page) {
   await page.goto('/login');
@@ -78,6 +79,37 @@ test('esqueleto de carga desde «Registrar diezmo»: the book shows its shape an
 
   await expect(page.getByRole('dialog').getByRole('button', { name: 'Guardar ingreso' })).toBeVisible();
   // The address is left clean: a reload does not open the form again.
+  await expect(page).toHaveURL(/\/libro$/);
+});
+
+test('esqueleto de carga desde «Trasladar entre cuentas»: the book shows its shape and then opens the transfer', async ({ page }, testInfo) => {
+  test.slow();
+  // A church of its own: only an account with money offers the transfer.
+  const church = registerChurch('Trasladar', 'Rosa Trasladar', `${testInfo.project.name} ${testInfo.retry} ${Date.now()}`);
+  await signInAndAccept(page, church);
+  await page.goto('/libro');
+  const income = await openRecord(page, 'Ingreso');
+  await income.getByLabel('Monto').pressSequentially('100000');
+  await pickFund(income, 'Ofrendas');
+  await pickAccount(income, 'Nequi del tesorero');
+  await save(income, 'Ingreso');
+
+  await page.goto('/cuentas', { waitUntil: 'networkidle' });
+  const account = page.getByRole('listitem', { name: 'Nequi del tesorero', exact: true });
+  await account.getByRole('button', { name: 'Desactivar' }).click();
+  const link = account.getByRole('alert').getByRole('link', { name: 'Trasladar entre cuentas' });
+  await expect(link).toBeVisible();
+  await link.scrollIntoViewIfNeeded();
+  await page.waitForLoadState('networkidle');
+  const release = await holdNavigations(page);
+
+  await link.click();
+  await expectSkeleton(page);
+  release();
+
+  const transfer = page.getByRole('dialog', { name: 'Trasladar entre cuentas' });
+  await expect(transfer.getByRole('radiogroup', { name: 'Cuenta de origen' }).getByRole('radio', { name: /^Nequi del tesorero/ })).toBeChecked();
+  // The address is left clean: a reload does not open the transfer again.
   await expect(page).toHaveURL(/\/libro$/);
 });
 

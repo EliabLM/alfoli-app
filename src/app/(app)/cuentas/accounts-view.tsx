@@ -15,6 +15,7 @@ import { Label } from '@/components/ui/label';
 import { Toast } from '@/components/ui/toast';
 import { cn } from '@/lib/utils';
 import { INITIAL_FORM_STATE, type FormState } from '../form-state';
+import { transferPath } from '../libro/transfer-path';
 import { NotLoaded } from '../load-state';
 import { MORE_HREF } from '../navigation';
 import { useReloadable } from '../use-reloadable';
@@ -233,7 +234,7 @@ function AccountRow({
           <span>{change.error}</span>
           {account.active && account.balance !== 0n && (
             <Link
-              href={`/libro?trasladar=${account.id}`}
+              href={transferPath(account.id)}
               className="mt-1 flex min-h-11 w-fit items-center gap-1.5 font-bold underline"
             >
               <ArrowLeftRight aria-hidden="true" className="size-4" />

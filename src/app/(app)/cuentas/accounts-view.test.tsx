@@ -160,7 +160,7 @@ describe('Cuentas: changing one', () => {
 
     const alert = await row('Nequi del pastor').findByRole('alert');
     expect(alert.textContent).toContain(error);
-    expect(within(alert).getByRole('link', { name: 'Trasladar entre cuentas' }).getAttribute('href')).toBe('/libro?trasladar=a-np');
+    expect(within(alert).getByRole('link', { name: 'Trasladar entre cuentas' }).getAttribute('href')).toBe('/libro/trasladar/a-np');
   });
 
   it('says it could not load the list, instead of showing the one of before the change', async () => {

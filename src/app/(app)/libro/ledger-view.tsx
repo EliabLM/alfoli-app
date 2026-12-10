@@ -22,6 +22,7 @@ import { FilterPills, FilterSheet, FilterSummary } from './filters';
 import { RecordButtons, RecordEntryProvider, RecordFirstButton } from './record-entry';
 import { RECORD_TITHE_PATH } from './record-tithe-path';
 import { FundTransferForm } from './transfer-forms';
+import { accountOfTransferPath } from './transfer-path';
 
 /** The book with the restricted funds and the accounts that are below zero, every account and the totals of tithes. */
 export type LedgerBook = Ledger & { overdrawn: string[]; overdrawnAccounts: string[]; accounts: MoneyAccount[]; titheTotals: TitheTotals };
@@ -83,18 +84,14 @@ export function LedgerView({
   const options = filterOptions(book.rows, book.accounts);
   const filters = filtersFromQuery(params, options);
   const filtering = Object.keys(filters).length > 0;
-  // «Trasladar entre cuentas» of the catalog of accounts comes here with the
-  // account in the address: it is read once and taken out, so a reload does not open it again.
-  const [transferWith] = useState(() => params.get('trasladar') ?? undefined);
-  // «Registrar diezmo» of the home page comes to /libro/diezmo, read and taken out the same way.
+  // «Registrar diezmo» of the home page and «Trasladar entre cuentas» of the
+  // catalog of accounts come here on paths of their own: each is read once and
+  // the address is left on /libro, so a reload does not open the form again.
   const [recordTithe] = useState(() => pathname === RECORD_TITHE_PATH);
+  const [transferWith] = useState(() => accountOfTransferPath(pathname));
   useEffect(() => {
-    const onTithePath = pathname === RECORD_TITHE_PATH;
-    if (!params.has('trasladar') && !onTithePath) return;
-    const rest = new URLSearchParams(params);
-    rest.delete('trasladar');
-    const path = onTithePath ? '/libro' : pathname;
-    window.history.replaceState(null, '', rest.size > 0 ? `${path}?${rest}` : path);
+    if (pathname !== RECORD_TITHE_PATH && accountOfTransferPath(pathname) === undefined) return;
+    window.history.replaceState(null, '', params.size > 0 ? `/libro?${params}` : '/libro');
   }, [params, pathname]);
   const shown = filterRows(book.rows, filters);
   // The whole book is already here: only the address changes, without asking the server again.
