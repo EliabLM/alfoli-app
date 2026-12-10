@@ -43,6 +43,8 @@ export type Entry = {
   memberId: string | null;
   /** A tithe whose giver is not identified: it carries no member (spec 113, stories 27 to 33). */
   anonymous?: boolean;
+  /** Whether an income of the fund General is a tithe or an offering (issue #162); its reversal copies it. */
+  incomeClass?: IncomeClass | null;
   /** Only an expense has a ministry (the one that spends). */
   ministryId: string | null;
   /** The optional line item (rubro) of an expense. */
@@ -81,6 +83,8 @@ export type IncomeInput = {
   memberId?: string;
   /** The «Anónimo» box: a tithe without a member. */
   anonymous?: boolean;
+  /** Diezmo or Ofrenda, chosen where the fund is: only for the fund General. */
+  incomeClass?: string;
 };
 
 /**
@@ -90,6 +94,9 @@ export type IncomeInput = {
  * if it came in an envelope. Told by the kind of the fund, never by its name.
  */
 export type IncomeKind = 'TITHE' | 'OFFERING' | 'OTHER';
+
+/** The class of an income of the fund General (issue #162). */
+export type IncomeClass = Exclude<IncomeKind, 'OTHER'>;
 
 export function incomeKind(fund: Fund): IncomeKind {
   if (fund.kind === 'TITHES') return 'TITHE';
@@ -129,6 +136,10 @@ export function conceptForFund(concept: string, previous: Fund | null, next: Fun
   const wasAnonymous = written === ANONYMOUS_TITHE && previous !== null && incomeKind(previous) === 'TITHE';
   if (written && written !== auto && !wasAnonymous) return concept;
   return DEFAULT_CONCEPT[incomeKind(next)];
+}
+
+export function conceptForKind(concept: string, _previous: IncomeKind | null, _next: IncomeKind): string {
+  return concept;
 }
 
 /** What the treasurer typed in the expense form; `lineItemId` is empty when there is none. */

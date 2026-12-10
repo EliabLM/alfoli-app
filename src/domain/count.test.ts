@@ -18,10 +18,15 @@ import type { Entry } from './ledger';
 import type { Member } from './members';
 
 const fund = (id: string, name: string, kind: Fund['kind']): Fund => ({ id, name, kind, active: true, restricted: false });
-const tithes = fund('f-ti', 'Diezmos', 'TITHES');
-const offerings = fund('f-of', 'Ofrendas', 'OFFERINGS');
+/** Tithes and offerings live together in it: the class of the income tells them apart (issue #162). */
+const general = fund('f-gn', 'General', 'GENERAL');
 const temple = fund('f-te', 'Protemplo', 'REGULAR');
-const funds = [tithes, offerings, temple];
+const funds = [general, temple];
+
+const TITHE = { fundId: general.id, incomeClass: 'TITHE' } as const;
+const OFFERING = { fundId: general.id, incomeClass: 'OFFERING' } as const;
+/** Any other income has no class. */
+const TEMPLE = { fundId: temple.id, incomeClass: null };
 
 const rios: Member = { id: 'm-1', name: 'Familia Ríos Prueba', type: 'FAMILY', active: true };
 const marta: Member = { id: 'm-2', name: 'Marta Inventada', type: 'PERSON', active: true };
@@ -46,7 +51,7 @@ const entry = (extra: Partial<Entry> = {}): Entry => ({
   date: '2026-12-04',
   concept: 'Movimiento de prueba',
   amount: 1_000_000n,
-  fundId: offerings.id,
+  ...OFFERING,
   accountId: 'a-ef',
   toAccountId: null,
   toFundId: null,
@@ -68,7 +73,7 @@ describe('planEnvelope (story 44)', () => {
       ok: true,
       entry: {
         type: 'INCOME',
-        fundId: tithes.id,
+        ...TITHE,
         accountId: 'a-ef',
         memberId: rios.id,
         amount: 12_000_000n,
@@ -89,7 +94,7 @@ describe('planEnvelope (story 44)', () => {
   it('can be anonymous: a cash tithe without a member (spec 113, story 27)', () => {
     expect(planEnvelope(funds, members, meeting, { memberId: '', anonymous: true, amount: '50.000' }, accounts)).toMatchObject({
       ok: true,
-      entry: { fundId: tithes.id, memberId: null, anonymous: true, concept: 'Diezmo anónimo' },
+      entry: { ...TITHE, memberId: null, anonymous: true, concept: 'Diezmo anónimo' },
     });
   });
 
@@ -112,7 +117,7 @@ describe('planLooseCash (spec 128, stories 10 to 13)', () => {
       ok: true,
       entry: {
         type: 'INCOME',
-        fundId: offerings.id,
+        ...OFFERING,
         accountId: 'a-ef',
         memberId: null,
         amount: 35_000_000n,
@@ -126,7 +131,7 @@ describe('planLooseCash (spec 128, stories 10 to 13)', () => {
   it('keeps the concept of a special offering', () => {
     expect(planLooseCash(funds, meeting, { amount: '300.000', concept: '  Ofrenda   Ferretería de Prueba ' }, accounts)).toMatchObject({
       ok: true,
-      entry: { concept: 'Ofrenda Ferretería de Prueba', fundId: offerings.id, looseCashOfId: meeting.id },
+      entry: { concept: 'Ofrenda Ferretería de Prueba', ...OFFERING, looseCashOfId: meeting.id },
     });
   });
 
@@ -149,7 +154,7 @@ describe('looseCashEntries', () => {
   it('leaves out those of another meeting, the reconciled ones and those moved to another fund in the book', () => {
     const others = [
       entry({ looseCashOfId: 'c-0' }),
-      entry({ looseCashOfId: meeting.id, fundId: temple.id }),
+      entry({ looseCashOfId: meeting.id, ...TEMPLE }),
       entry({ looseCashOfId: meeting.id, reconciliationId: 'c-0' }),
     ];
 
@@ -198,7 +203,7 @@ describe('planCountTransfer (spec 128, stories 18 to 22)', () => {
       ok: true,
       entry: {
         type: 'INCOME',
-        fundId: tithes.id,
+        ...TITHE,
         accountId: 'a-nt',
         memberId: marta.id,
         amount: 20_000_000n,
@@ -230,7 +235,7 @@ describe('planCountTransfer (spec 128, stories 18 to 22)', () => {
   it('can be an anonymous tithe', () => {
     expect(planCountTransfer(funds, members, meeting, { ...tithe, memberId: '', anonymous: true }, accounts)).toMatchObject({
       ok: true,
-      entry: { fundId: tithes.id, memberId: null, anonymous: true, concept: 'Diezmo anónimo' },
+      entry: { ...TITHE, memberId: null, anonymous: true, concept: 'Diezmo anónimo' },
     });
   });
 
@@ -239,7 +244,7 @@ describe('planCountTransfer (spec 128, stories 18 to 22)', () => {
 
     expect(planned).toMatchObject({
       ok: true,
-      entry: { fundId: offerings.id, memberId: null, concept: 'Ofrenda', countedTransferOfId: meeting.id },
+      entry: { ...OFFERING, memberId: null, concept: 'Ofrenda', countedTransferOfId: meeting.id },
     });
     expect(planned.ok && planned.entry.anonymous).toBeFalsy();
     expect(planned.ok && planned.entry.looseCashOfId).toBeFalsy();
@@ -281,16 +286,16 @@ describe('planCountTransfer (spec 128, stories 18 to 22)', () => {
 
 describe('countSheet: transfers of the count and of the book (spec 128, story 23)', () => {
   it('lists them together, the last one recorded first, each with its kind, its fund and where it came from', () => {
-    const inBook = entry({ fundId: tithes.id, memberId: marta.id, ...NEQUI, amount: 20_000_000n });
+    const inBook = entry({ ...TITHE, memberId: marta.id, ...NEQUI, amount: 20_000_000n });
     const inCount = entry({ ...PASTOR_NEQUI, countedTransferOfId: meeting.id, amount: 3_000_000n });
-    const toTemple = entry({ fundId: temple.id, ...NEQUI, amount: 1_000_000n });
+    const toTemple = entry({ ...TEMPLE, ...NEQUI, amount: 1_000_000n });
 
     const { transfers } = countSheet(funds, members, [inBook, inCount, toTemple], meeting.id, accounts);
 
     expect(transfers.lines).toMatchObject([
       { id: toTemple.id, kind: 'OTHER', fundName: 'Protemplo', fromCount: false, accountName: 'Nequi del tesorero' },
-      { id: inCount.id, kind: 'OFFERING', fundName: 'Ofrendas', fromCount: true, accountName: 'Nequi del pastor' },
-      { id: inBook.id, kind: 'TITHE', fundName: 'Diezmos', fromCount: false, memberName: 'Marta Inventada' },
+      { id: inCount.id, kind: 'OFFERING', fundName: 'General', fromCount: true, accountName: 'Nequi del pastor' },
+      { id: inBook.id, kind: 'TITHE', fundName: 'General', fromCount: false, memberName: 'Marta Inventada' },
     ]);
     expect(transfers).toMatchObject({ tithes: 20_000_000n, offerings: 3_000_000n, others: 1_000_000n });
   });
@@ -317,18 +322,18 @@ describe('countSheet: transfers of the count and of the book (spec 128, story 23
 });
 
 describe('countSheet', () => {
-  const envelope = entry({ fundId: tithes.id, memberId: rios.id, amount: 12_000_000n });
-  const second = entry({ fundId: tithes.id, memberId: marta.id, amount: 5_000_000n });
+  const envelope = entry({ ...TITHE, memberId: rios.id, amount: 12_000_000n });
+  const second = entry({ ...TITHE, memberId: marta.id, amount: 5_000_000n });
   const loose = entry({ looseCashOfId: meeting.id, amount: 35_000_000n });
   const special = entry({ looseCashOfId: meeting.id, amount: 5_000_000n });
   const offeringInBook = entry({ amount: 2_000_000n });
-  const titheTransfer = entry({ fundId: tithes.id, memberId: marta.id, ...NEQUI, amount: 20_000_000n });
+  const titheTransfer = entry({ ...TITHE, memberId: marta.id, ...NEQUI, amount: 20_000_000n });
   const offeringTransfer = entry({ ...PASTOR_NEQUI, amount: 3_000_000n });
-  const templeTransfer = entry({ fundId: temple.id, ...NEQUI, amount: 1_000_000n });
+  const templeTransfer = entry({ ...TEMPLE, ...NEQUI, amount: 1_000_000n });
   const cashExpense = entry({ type: 'EXPENSE', ministryId: 'min', amount: 8_000_000n });
   const transferExpense = entry({ type: 'EXPENSE', ministryId: 'min', ...NEQUI, amount: 4_000_000n });
   const deposit = entry({ type: 'ACCOUNT_TRANSFER', toAccountId: 'a-nt', amount: 9_000_000n });
-  const reconciled = entry({ fundId: tithes.id, memberId: rios.id, ...NEQUI, reconciliationId: 'c-0' });
+  const reconciled = entry({ ...TITHE, memberId: rios.id, ...NEQUI, reconciliationId: 'c-0' });
 
   const sheet = countSheet(
     funds,
@@ -365,7 +370,7 @@ describe('countSheet', () => {
 
 describe('countSheet with an anonymous envelope', () => {
   it('counts it with the envelopes and tells it apart', () => {
-    const anonymous = entry({ fundId: tithes.id, concept: 'Diezmo anónimo', anonymous: true, amount: 5_000_000n });
+    const anonymous = entry({ ...TITHE, concept: 'Diezmo anónimo', anonymous: true, amount: 5_000_000n });
 
     const { envelopes } = countSheet(funds, members, [anonymous], meeting.id, accounts);
 
@@ -377,10 +382,10 @@ describe('countSheet with an anonymous envelope', () => {
 describe('countedCashCheck (spec 128, stories 1 to 9)', () => {
   // $800.000 of envelopes, $786.000 of offerings of the count, $120.000 recorded in the book for the temple.
   const pending = [
-    entry({ fundId: tithes.id, memberId: rios.id, amount: 80_000_000n }),
+    entry({ ...TITHE, memberId: rios.id, amount: 80_000_000n }),
     entry({ concept: 'Ofrenda suelta', amount: 48_600_000n, looseCashOfId: meeting.id }),
     entry({ concept: 'Ofrenda Ferretería de Prueba', amount: 30_000_000n, looseCashOfId: meeting.id }),
-    entry({ concept: 'Venta de empanadas', fundId: temple.id, amount: 12_000_000n }),
+    entry({ concept: 'Venta de empanadas', ...TEMPLE, amount: 12_000_000n }),
   ];
   const check = (counted: bigint | null, entries: Entry[] = pending) => countedCashCheck(funds, entries, meeting.id, counted, accounts);
 
@@ -414,7 +419,7 @@ describe('countedCashCheck (spec 128, stories 1 to 9)', () => {
 
     expect(check(null, [...pending, fromBook])).toMatchObject({
       offerings: 78_600_000n,
-      others: { total: 14_000_000n, names: ['Venta de empanadas · Protemplo', 'Ofrenda del culto · Ofrendas'] },
+      others: { total: 14_000_000n, names: ['Venta de empanadas · Protemplo', 'Ofrenda del culto · General'] },
       registered: 172_600_000n,
     });
   });
@@ -440,7 +445,7 @@ describe('countedCashCheck (spec 128, stories 1 to 9)', () => {
   });
 
   it('compares only with the account Efectivo: what arrived in any digital account is left out', () => {
-    const digital = [entry({ ...NEQUI, amount: 7_000_000n }), entry({ ...PASTOR_NEQUI, fundId: tithes.id, amount: 9_000_000n })];
+    const digital = [entry({ ...NEQUI, amount: 7_000_000n }), entry({ ...PASTOR_NEQUI, ...TITHE, amount: 9_000_000n })];
 
     expect(check(170_600_000n, [...pending, ...digital])).toMatchObject({ registered: 170_600_000n, status: 'SQUARE' });
   });
@@ -489,7 +494,7 @@ describe('planLooseCashDeletion', () => {
 
   it.each([
     ['an offering recorded in the book', {}],
-    ['an envelope', { fundId: tithes.id, memberId: rios.id }],
+    ['an envelope', { ...TITHE, memberId: rios.id }],
     ['an expense', { type: 'EXPENSE' as const }],
     ['an offering of another meeting', { looseCashOfId: 'c-other' }],
     ['one moved to another account', { looseCashOfId: meeting.id, ...NEQUI }],

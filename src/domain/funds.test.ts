@@ -107,23 +107,24 @@ describe('planFundActive', () => {
   });
 });
 
-describe('the funds of tithes and offerings', () => {
-  const tithes: Fund = { id: 'f-3', name: 'Diezmos', kind: 'TITHES', active: true, restricted: false };
-  const offerings: Fund = { id: 'f-4', name: 'Ofrendas', kind: 'OFFERINGS', active: true, restricted: false };
-  const all = [...funds, tithes, offerings];
+describe('the fund General, where the tithes and the offerings live (issue #162)', () => {
+  const general: Fund = { id: 'f-3', name: 'General', kind: 'GENERAL', active: true, restricted: false };
+  const all = [...funds, general];
 
-  it('are never deactivated: every tithe and offering is recorded in them', () => {
-    expect(planFundActive(all, 'f-3', false)).toEqual({ ok: false, errors: ['El fondo Diezmos no se puede desactivar.'] });
-    expect(planFundActive(all, 'f-4', false)).toEqual({ ok: false, errors: ['El fondo Ofrendas no se puede desactivar.'] });
+  it('is never deactivated: every tithe and offering is recorded in it', () => {
+    expect(planFundActive(all, 'f-3', false)).toEqual({ ok: false, errors: ['El fondo General no se puede desactivar.'] });
   });
 
-  it('are never deleted', () => {
-    expect(planFundDeletion(all, 'f-3', { entryCount: 0 })).toEqual({ ok: false, errors: ['El fondo Diezmos no se puede borrar.'] });
-    expect(planFundDeletion(all, 'f-4', { entryCount: 0 })).toEqual({ ok: false, errors: ['El fondo Ofrendas no se puede borrar.'] });
+  it('is never deleted', () => {
+    expect(planFundDeletion(all, 'f-3', { entryCount: 0 })).toEqual({ ok: false, errors: ['El fondo General no se puede borrar.'] });
   });
 
-  it('can be renamed, because they are found by kind', () => {
-    expect(planFundRename(all, 'f-3', 'Diezmos y primicias')).toMatchObject({ ok: true, after: { kind: 'TITHES', name: 'Diezmos y primicias' } });
+  it('can be renamed, because it is found by kind', () => {
+    expect(planFundRename(all, 'f-3', 'Fondo de la iglesia')).toMatchObject({ ok: true, after: { kind: 'GENERAL', name: 'Fondo de la iglesia' } });
+  });
+
+  it('is not created again: a new fund is a regular one', () => {
+    expect(planNewFund(all, { name: 'Diezmos' })).toMatchObject({ ok: true, fund: { kind: 'REGULAR' } });
   });
 });
 

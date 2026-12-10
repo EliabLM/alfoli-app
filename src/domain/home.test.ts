@@ -5,10 +5,10 @@ import type { Entry } from './ledger';
 import { fortnightName, planOpen, type Reconciliation } from './reconciliation';
 
 const fund = (id: string, name: string, kind: Fund['kind']): Fund => ({ id, name, kind, active: true, restricted: false });
-const tithes = fund('f-ti', 'Diezmos', 'TITHES');
-const offerings = fund('f-of', 'Ofrendas', 'OFFERINGS');
+/** Tithes and offerings live together in it: the class of the income tells them apart (issue #162). */
+const general = fund('f-gn', 'General', 'GENERAL');
 const temple = fund('f-te', 'Protemplo', 'REGULAR');
-const funds = [tithes, offerings, temple];
+const funds = [general, temple];
 
 let sequence = 0;
 const entry = (extra: Partial<Entry> = {}): Entry => ({
@@ -17,7 +17,8 @@ const entry = (extra: Partial<Entry> = {}): Entry => ({
   date: '2026-12-15',
   concept: 'Movimiento de prueba',
   amount: 100n,
-  fundId: offerings.id,
+  fundId: general.id,
+  incomeClass: 'OFFERING',
   accountId: 'a-ef',
   toAccountId: null,
   toFundId: null,
@@ -32,7 +33,7 @@ const entry = (extra: Partial<Entry> = {}): Entry => ({
 });
 
 const pesos = (amount: number) => BigInt(amount) * 100n;
-const tithe = (amount: number, extra: Partial<Entry> = {}) => entry({ fundId: tithes.id, amount: pesos(amount), memberId: 'm-1', ...extra });
+const tithe = (amount: number, extra: Partial<Entry> = {}) => entry({ incomeClass: 'TITHE', amount: pesos(amount), memberId: 'm-1', ...extra });
 const offering = (amount: number, extra: Partial<Entry> = {}) => entry({ amount: pesos(amount), ...extra });
 
 const reconciliation = (id: string, fortnight: string, meetingDate: string, extra: Partial<Reconciliation> = {}): Reconciliation => ({
@@ -66,10 +67,10 @@ describe('home: Para la próxima reunión (issue 182)', () => {
       tithe(350_000, { accountId: 'a-ne' }),
       offering(60_000),
       offering(40_000, { accountId: 'a-ne' }),
-      entry({ type: 'REVERSAL', fundId: tithes.id, amount: pesos(200_000), reversesId: reversed.id, reversedType: 'INCOME' }),
+      entry({ type: 'REVERSAL', incomeClass: 'TITHE', amount: pesos(200_000), reversesId: reversed.id, reversedType: 'INCOME' }),
       // Neither tithes nor offerings: left out.
-      entry({ fundId: temple.id, amount: pesos(90_000) }),
-      entry({ type: 'EXPENSE', amount: pesos(15_000) }),
+      entry({ fundId: temple.id, incomeClass: null, amount: pesos(90_000) }),
+      entry({ type: 'EXPENSE', incomeClass: null, amount: pesos(15_000) }),
     ];
 
     expect(home(input({ entries })).nextMeeting.pending).toEqual({
@@ -132,7 +133,7 @@ describe('home: Para la próxima reunión (issue 182)', () => {
   });
 
   it('with nothing pending of tithes or offerings has no figures, even with other entries pending', () => {
-    const entries = [entry({ type: 'EXPENSE', amount: pesos(15_000) }), entry({ fundId: temple.id })];
+    const entries = [entry({ type: 'EXPENSE', incomeClass: null, amount: pesos(15_000) }), entry({ fundId: temple.id, incomeClass: null })];
 
     expect(home(input({ entries })).nextMeeting).toMatchObject({ pending: null, nextStep: null });
     expect(home(input()).nextMeeting.pending).toBeNull();
@@ -150,7 +151,7 @@ describe('home: Para la próxima reunión (issue 182)', () => {
 
   it('a pending reversal alone is not a tithe registered: it subtracts, without a count', () => {
     const reversed = tithe(200_000, { reconciliationId: lastMeeting.id });
-    const reversal = entry({ type: 'REVERSAL', fundId: tithes.id, amount: pesos(200_000), reversesId: reversed.id, reversedType: 'INCOME' });
+    const reversal = entry({ type: 'REVERSAL', incomeClass: 'TITHE', amount: pesos(200_000), reversesId: reversed.id, reversedType: 'INCOME' });
 
     expect(home(input({ entries: [reversed, reversal] })).nextMeeting.pending).toEqual({
       tithes: pesos(-200_000),

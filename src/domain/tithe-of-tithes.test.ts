@@ -5,7 +5,9 @@ import type { Entry } from './ledger';
 import { planTitheAdjustment, planTitheTransfer, titheOfTithes, titheTotals, titheTransferSummary } from './tithe-of-tithes';
 
 const fund = (id: string, kind: Fund['kind']): Fund => ({ id, name: id, kind, active: true, restricted: false });
-const funds = [fund('diezmos', 'TITHES'), fund('ofrendas', 'OFFERINGS'), fund('ddd', 'TITHE_OF_TITHES')];
+/** Tithes and offerings live together in the fund General: the class of the income tells them apart (issue #162). */
+const funds = [fund('general', 'GENERAL'), fund('protemplo', 'REGULAR'), fund('ddd', 'TITHE_OF_TITHES')];
+const OFFERING = { incomeClass: 'OFFERING' } as const;
 const accounts: MoneyAccount[] = [
   { id: 'efectivo', name: 'Efectivo', kind: 'CASH', active: true },
   { id: 'nequi-tesorero', name: 'Nequi del tesorero', kind: 'REGULAR', active: true },
@@ -19,7 +21,8 @@ const entry = (over: Partial<Entry>): Entry => ({
   date: '2026-12-04',
   concept: 'Diezmo',
   amount: 100_000_00n,
-  fundId: 'diezmos',
+  fundId: 'general',
+  incomeClass: 'TITHE',
   accountId: 'efectivo',
   toAccountId: null,
   toFundId: null,
@@ -70,10 +73,11 @@ describe('titheTransferSummary', () => {
     });
   });
 
-  it('leaves out offerings, expenses of the tithes and what an earlier reconciliation took', () => {
+  it('leaves out offerings, expenses, incomes of another fund and what an earlier reconciliation took', () => {
     const entries = [
       entry({ amount: 200_000_00n }),
-      entry({ amount: 50_000_00n, fundId: 'ofrendas' }),
+      entry({ amount: 70_000_00n, fundId: 'protemplo', incomeClass: null }),
+      entry({ amount: 50_000_00n, ...OFFERING }),
       entry({ amount: 30_000_00n, type: 'EXPENSE' }),
       entry({ amount: 900_000_00n, reconciliationId: 'anterior' }),
     ];
@@ -121,7 +125,7 @@ describe('planTitheTransfer', () => {
         date: '2026-12-06',
         concept: 'Traslado al Diezmo de diezmos',
         amount: 12_345_00n,
-        fundId: 'diezmos',
+        fundId: 'general',
         toFundId: 'ddd',
         accountId: 'efectivo',
       },
@@ -173,7 +177,7 @@ describe('reversals of tithes', () => {
   });
 
   it('does not count the reversal of something that is not a tithe', () => {
-    const entries = [entry({ amount: 300_000_00n }), reversal({ fundId: 'ofrendas' }), reversal({ reversedType: 'EXPENSE' })];
+    const entries = [entry({ amount: 300_000_00n }), reversal({ ...OFFERING }), reversal({ reversedType: 'EXPENSE' })];
     expect(titheTransferSummary(funds, entries, null)).toMatchObject({ tithes: 300_000_00n, proposal: 30_000_00n });
   });
 });
@@ -189,7 +193,7 @@ describe('titheTotals: what the treasurer sees while recording (spec 113, storie
       entry({ amount: 150_000_00n, accountId: 'nequi-tesorero' }),
       entry({ amount: 50_000_00n, accountId: 'nequi-pastor' }),
       // Neither an offering, nor what is already reconciled, nor a transfer between funds.
-      entry({ fundId: 'ofrendas', amount: 9_000_00n }),
+      entry({ ...OFFERING, amount: 9_000_00n }),
       entry({ amount: 7_000_00n, ...taken }),
       entry({ type: 'FUND_TRANSFER', toFundId: 'ddd', amount: 4_000_00n }),
     ];
@@ -214,31 +218,34 @@ describe('titheTotals: what the treasurer sees while recording (spec 113, storie
     expect(fortnight.total).toBe(titheTransferSummary(funds, entries, null).tithes);
   });
 
-  it('gives as previous balance that of the tithes fund, in every account, with what was reconciled', () => {
+  it('gives as previous balance that of the fund General, offerings included, in every account, with what was reconciled (issue #162)', () => {
     const entries = [
       entry({ amount: 300_000_00n, ...taken }),
       entry({ amount: 200_000_00n, accountId: 'nequi-tesorero', ...taken }),
       entry({ type: 'EXPENSE', amount: 80_000_00n, ...taken }),
       entry({ type: 'FUND_TRANSFER', toFundId: 'ddd', amount: 50_000_00n, ...taken }),
       entry({ type: 'ACCOUNT_TRANSFER', toAccountId: 'nequi-tesorero', amount: 10_000_00n, ...taken }),
-      entry({ fundId: 'ofrendas', amount: 9_000_00n, ...taken }),
+      entry({ ...OFFERING, amount: 9_000_00n, ...taken }),
+      // Another fund is not the General.
+      entry({ fundId: 'protemplo', incomeClass: null, amount: 60_000_00n, ...taken }),
       // Pending: it does not move the balance the last meeting left.
       entry({ amount: 999_000_00n }),
       entry({ type: 'EXPENSE', amount: 1_000_00n }),
     ];
 
-    expect(titheTotals(funds, entries, closed, accounts).previous).toEqual({ balance: 370_000_00n, closed });
+    expect(titheTotals(funds, entries, closed, accounts).previous).toEqual({ balance: 379_000_00n, closed });
   });
 
-  it('with no closed reconciliation, the previous balance is the opening balance of the fund', () => {
+  it('with no closed reconciliation, the previous balance is the opening balance of the fund General', () => {
     const entries = [
       entry({ type: 'OPENING_BALANCE', amount: 500_000_00n }),
       entry({ type: 'OPENING_BALANCE', amount: 40_000_00n, accountId: 'nequi-tesorero' }),
-      entry({ type: 'OPENING_BALANCE', amount: 8_000_00n, fundId: 'ofrendas' }),
+      entry({ type: 'OPENING_BALANCE', amount: 8_000_00n, incomeClass: null }),
+      entry({ type: 'OPENING_BALANCE', amount: 1_000_00n, fundId: 'protemplo', incomeClass: null }),
       entry({ amount: 100_000_00n }),
     ];
 
-    expect(titheTotals(funds, entries, null, accounts).previous).toEqual({ balance: 540_000_00n, closed: null });
+    expect(titheTotals(funds, entries, null, accounts).previous).toEqual({ balance: 548_000_00n, closed: null });
   });
 
   it('and zero without opening balances', () => {

@@ -15,11 +15,11 @@ const fund = (id: string, name: string, extra: Partial<Fund> = {}): Fund => ({
   restricted: false,
   ...extra,
 });
-const tithes = fund('f-di', 'Diezmos', { kind: 'TITHES' });
-const offerings = fund('f-of', 'Ofrendas', { kind: 'OFFERINGS' });
+const general = fund('f-gn', 'General', { kind: 'GENERAL' });
+const children = fund('f-gi', 'Gabinete infantil');
 const building = fund('f-pt', 'Protemplo', { restricted: true });
 const old = fund('f-old', 'Fondo viejo', { active: false });
-const funds = [tithes, offerings, building, old];
+const funds = [general, children, building, old];
 
 const cash = { id: 'a-ef', name: 'Efectivo', kind: 'CASH' as const, active: true };
 const nequi = { id: 'a-nt', name: 'Nequi del tesorero', kind: 'REGULAR' as const, active: true };
@@ -76,9 +76,9 @@ describe('planOpenOpening', () => {
 describe('planOpeningBalances', () => {
   it('makes one entry per fund and account with money, and none for what is empty or zero', () => {
     const result = plan([
-      line(tithes.id, cash.id, '1.200.000'),
-      line(tithes.id, nequi.id, ''),
-      line(offerings.id, cash.id, '0'),
+      line(general.id, cash.id, '1.200.000'),
+      line(general.id, nequi.id, ''),
+      line(children.id, cash.id, '0'),
       line(building.id, nequi.id, '350.000'),
       line(building.id, pastorNequi.id, '80.000'),
     ]);
@@ -90,7 +90,7 @@ describe('planOpeningBalances', () => {
         date: '2026-12-27',
         concept: 'Saldo inicial',
         amount: 120_000_000n,
-        fundId: tithes.id,
+        fundId: general.id,
         accountId: cash.id,
         memberId: null,
         ministryId: null,
@@ -101,13 +101,13 @@ describe('planOpeningBalances', () => {
   });
 
   it('on saving again corrects what changed, removes what was emptied and leaves the rest', () => {
-    const inCash = openingIn(tithes.id, cash.id, 100_000n);
-    const inNequi = openingIn(tithes.id, nequi.id, 200_000n);
-    const inPastorNequi = openingIn(tithes.id, pastorNequi.id, 500_000n);
+    const inCash = openingIn(general.id, cash.id, 100_000n);
+    const inNequi = openingIn(general.id, nequi.id, 200_000n);
+    const inPastorNequi = openingIn(general.id, pastorNequi.id, 500_000n);
     const untouched = openingIn(old.id, cash.id, 400_000n);
 
     const result = plan(
-      [line(tithes.id, cash.id, '1.500'), line(tithes.id, nequi.id, ''), line(tithes.id, pastorNequi.id, '5.000')],
+      [line(general.id, cash.id, '1.500'), line(general.id, nequi.id, ''), line(general.id, pastorNequi.id, '5.000')],
       [inCash, inNequi, inPastorNequi, untouched],
     );
 
@@ -117,9 +117,9 @@ describe('planOpeningBalances', () => {
   });
 
   it('moves every balance to the new date of the saldos', () => {
-    const inCash = openingIn(tithes.id, cash.id, 100_000n);
+    const inCash = openingIn(general.id, cash.id, 100_000n);
 
-    const result = plan([line(tithes.id, cash.id, '1.000')], [inCash], '2027-01-03');
+    const result = plan([line(general.id, cash.id, '1.000')], [inCash], '2027-01-03');
 
     expect(result.ok && result.update).toEqual([{ current: inCash, next: expect.objectContaining({ date: '2027-01-03' }) }]);
   });
@@ -130,7 +130,7 @@ describe('planOpeningBalances', () => {
   });
 
   it('refuses an amount that is not whole pesos, an unknown or inactive fund and a repeated line', () => {
-    expect(plan([line(tithes.id, pastorNequi.id, '10,5')])).toEqual({
+    expect(plan([line(general.id, pastorNequi.id, '10,5')])).toEqual({
       ok: false,
       errors: ['Diezmos, Nequi del pastor: El monto debe ser en pesos enteros, como 150.000.'],
     });
@@ -139,18 +139,18 @@ describe('planOpeningBalances', () => {
       ok: false,
       errors: ['El fondo «Fondo viejo» está inactivo: actívelo o elija otro.'],
     });
-    expect(plan([line(tithes.id, cash.id, '10'), line(tithes.id, cash.id, '20')])).toMatchObject({ ok: false });
+    expect(plan([line(general.id, cash.id, '10'), line(general.id, cash.id, '20')])).toMatchObject({ ok: false });
   });
 
   it('refuses an account that is not of the church, and new money in a deactivated one', () => {
-    expect(plan([line(tithes.id, 'a-of-another-church', '10')])).toEqual({ ok: false, errors: ['La cuenta no existe.'] });
-    expect(plan([line(tithes.id, closedAccount.id, '10')])).toEqual({
+    expect(plan([line(general.id, 'a-of-another-church', '10')])).toEqual({ ok: false, errors: ['La cuenta no existe.'] });
+    expect(plan([line(general.id, closedAccount.id, '10')])).toEqual({
       ok: false,
       errors: ['La cuenta «Cuenta vieja» está desactivada: reactívela o elija otra.'],
     });
     // One loaded before it was deactivated can still be corrected.
-    const loadedBefore = openingIn(tithes.id, closedAccount.id, 1_000n);
-    expect(plan([line(tithes.id, closedAccount.id, '20')], [loadedBefore])).toMatchObject({ ok: true });
+    const loadedBefore = openingIn(general.id, closedAccount.id, 1_000n);
+    expect(plan([line(general.id, closedAccount.id, '20')], [loadedBefore])).toMatchObject({ ok: true });
   });
 
   it('is only for the opening reconciliation while it is open', () => {
@@ -169,16 +169,16 @@ describe('planOpeningBalances', () => {
 
 describe('openingBalanceSheet', () => {
   it('adds up the balances by fund and account, with a line for every active fund and a column for every active account', () => {
-    const entries = [openingIn(tithes.id, cash.id, 100n), openingIn(tithes.id, pastorNequi.id, 200n), openingIn(old.id, cash.id, 400n)];
+    const entries = [openingIn(general.id, cash.id, 100n), openingIn(general.id, pastorNequi.id, 200n), openingIn(old.id, cash.id, 400n)];
     const none = { 'a-ef': 0n, 'a-nt': 0n, 'a-np': 0n };
 
     expect(openingBalanceSheet(funds, entries, accounts)).toEqual({
       date: '2026-12-27',
       accounts: [cash, nequi, pastorNequi],
       lines: [
-        { fundId: tithes.id, name: 'Diezmos', balances: { ...none, 'a-ef': 100n, 'a-np': 200n }, total: 300n },
+        { fundId: general.id, name: 'General', balances: { ...none, 'a-ef': 100n, 'a-np': 200n }, total: 300n },
         { fundId: old.id, name: 'Fondo viejo', balances: { ...none, 'a-ef': 400n }, total: 400n },
-        { fundId: offerings.id, name: 'Ofrendas', balances: none, total: 0n },
+        { fundId: children.id, name: 'Gabinete infantil', balances: none, total: 0n },
         { fundId: building.id, name: 'Protemplo', balances: none, total: 0n },
       ],
       totals: { byAccount: { 'a-ef': 500n, 'a-nt': 0n, 'a-np': 200n }, total: 700n },
@@ -186,7 +186,7 @@ describe('openingBalanceSheet', () => {
   });
 
   it('keeps the column of a deactivated account that has a balance loaded', () => {
-    const sheet = openingBalanceSheet(funds, [openingIn(tithes.id, closedAccount.id, 10n)], accounts);
+    const sheet = openingBalanceSheet(funds, [openingIn(general.id, closedAccount.id, 10n)], accounts);
 
     expect(sheet).toMatchObject({ accounts: [cash, nequi, pastorNequi, closedAccount], totals: { total: 10n } });
   });
@@ -197,7 +197,7 @@ describe('openingBalanceSheet', () => {
 });
 
 describe('opening balances in the book', () => {
-  const entries = [opening(tithes.id, 'a-ef', 100_000n), opening(building.id, 'a-nt', 50_000n)];
+  const entries = [opening(general.id, 'a-ef', 100_000n), opening(building.id, 'a-nt', 50_000n)];
 
   it('add to the balances of fund and account without counting as income or expense', () => {
     const accounts = [
@@ -250,7 +250,7 @@ describe('opening balances in the book', () => {
       ok: true,
       entry: { type: 'REVERSAL', reversedType: 'OPENING_BALANCE' },
     });
-    const reversal = opening(tithes.id, 'a-ef', 100_000n, { type: 'REVERSAL', reversedType: 'OPENING_BALANCE' });
+    const reversal = opening(general.id, 'a-ef', 100_000n, { type: 'REVERSAL', reversedType: 'OPENING_BALANCE' });
     const book = ledger(funds, [reconciled, reversal]);
     expect(book.total).toBe(0n);
     expect(book.rows[1]).toMatchObject({ income: null, expense: null, net: -100_000n });
@@ -259,7 +259,7 @@ describe('opening balances in the book', () => {
 
 describe('closing the opening reconciliation', () => {
   const people: ChurchPerson[] = [{ userId: 'u-1', name: 'Tesorera de Prueba', role: 'TREASURER' }];
-  const entries = [opening(tithes.id, 'a-ef', 100_000n)];
+  const entries = [opening(general.id, 'a-ef', 100_000n)];
   const money = { amount: 90_000n, note: null };
 
   const all = { [cash.id]: money, [nequi.id]: { amount: 0n, note: null }, [pastorNequi.id]: { amount: 0n, note: null } };
@@ -306,15 +306,15 @@ describe('the fortnight of the opening reconciliation (issue #76)', () => {
   const close = (entries: Entry[]) => planClose(current, entries, people, ['u-1'], noted, accounts);
 
   it('is the one of the date of the balances, not of the day they are loaded', () => {
-    const entries = [opening(tithes.id, 'a-ef', 1n, { date: '2026-10-05' })];
+    const entries = [opening(general.id, 'a-ef', 1n, { date: '2026-10-05' })];
 
     expect(close(entries)).toMatchObject({ ok: true, fortnight: '2026-09-30', balancesDate: '2026-10-05' });
   });
 
   it('follows the latest date when the balances do not share it, as the form shows it', () => {
     const entries = [
-      opening(tithes.id, 'a-ef', 1n, { date: '2026-10-05' }),
-      opening(offerings.id, 'a-ef', 1n, { date: '2026-10-20' }),
+      opening(general.id, 'a-ef', 1n, { date: '2026-10-05' }),
+      opening(children.id, 'a-ef', 1n, { date: '2026-10-20' }),
     ];
 
     expect(close(entries)).toMatchObject({ fortnight: '2026-10-15', balancesDate: '2026-10-20' });
@@ -325,7 +325,7 @@ describe('the fortnight of the opening reconciliation (issue #76)', () => {
   });
 
   it('does not move in any other reconciliation', () => {
-    const entries = [opening(tithes.id, 'a-ef', 1n, { date: '2026-10-05' })];
+    const entries = [opening(general.id, 'a-ef', 1n, { date: '2026-10-05' })];
 
     expect(planClose({ ...current, opening: false }, entries, people, ['u-1'])).toMatchObject({
       fortnight: '2026-11-30',
@@ -334,7 +334,7 @@ describe('the fortnight of the opening reconciliation (issue #76)', () => {
   });
 
   it('is where the skipped fortnights are counted from', () => {
-    const result = close([opening(tithes.id, 'a-ef', 1n, { date: '2026-10-05' })]);
+    const result = close([opening(general.id, 'a-ef', 1n, { date: '2026-10-05' })]);
     const fortnight = result.ok ? result.fortnight : '';
 
     expect(skippedFortnights([{ status: 'CLOSED', fortnight }], '2026-12-07')).toEqual([

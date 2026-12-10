@@ -4,11 +4,11 @@ import type { Fund } from './funds';
 import type { Entry } from './ledger';
 
 const fund = (id: string, name: string, kind: Fund['kind']): Fund => ({ id, name, kind, active: true, restricted: false });
-const tithes = fund('f-ti', 'Diezmos', 'TITHES');
-const offerings = fund('f-of', 'Ofrendas', 'OFFERINGS');
+/** Tithes and offerings live together in it: the class of the income tells them apart (issue #162). */
+const general = fund('f-gn', 'General', 'GENERAL');
 const temple = fund('f-te', 'Protemplo', 'REGULAR');
 const titheOfTithes = fund('f-dd', 'Diezmo de diezmos', 'TITHE_OF_TITHES');
-const funds = [tithes, offerings, temple, titheOfTithes];
+const funds = [general, temple, titheOfTithes];
 
 let sequence = 0;
 const entry = (extra: Partial<Entry> = {}): Entry => ({
@@ -17,7 +17,8 @@ const entry = (extra: Partial<Entry> = {}): Entry => ({
   date: '2026-11-30',
   concept: 'Movimiento de prueba',
   amount: 100n,
-  fundId: offerings.id,
+  fundId: general.id,
+  incomeClass: 'OFFERING',
   accountId: 'a-ef',
   toAccountId: null,
   toFundId: null,
@@ -32,10 +33,10 @@ const entry = (extra: Partial<Entry> = {}): Entry => ({
 });
 
 const pesos = (amount: number) => BigInt(amount) * 100n;
-const tithe = (amount: number, extra: Partial<Entry> = {}) => entry({ fundId: tithes.id, amount: pesos(amount), ...extra });
+const tithe = (amount: number, extra: Partial<Entry> = {}) => entry({ incomeClass: 'TITHE', amount: pesos(amount), ...extra });
 const offering = (amount: number, extra: Partial<Entry> = {}) => entry({ amount: pesos(amount), ...extra });
 const opening = (fundId: string, amount: number, extra: Partial<Entry> = {}) =>
-  entry({ type: 'OPENING_BALANCE', fundId, amount: pesos(amount), ...extra });
+  entry({ type: 'OPENING_BALANCE', fundId, incomeClass: null, amount: pesos(amount), ...extra });
 
 const closed = { fortnight: '2026-11-15', opening: false };
 
@@ -63,9 +64,9 @@ describe('fortnightSummary (spec 128, stories 25 to 34)', () => {
     const entries = [
       tithe(100_000),
       offering(40_000),
-      entry({ fundId: temple.id, amount: pesos(70_000) }),
-      entry({ type: 'EXPENSE', amount: pesos(15_000) }),
-      entry({ type: 'FUND_TRANSFER', fundId: tithes.id, toFundId: titheOfTithes.id, amount: pesos(10_000) }),
+      entry({ fundId: temple.id, incomeClass: null, amount: pesos(70_000) }),
+      entry({ type: 'EXPENSE', incomeClass: null, amount: pesos(15_000) }),
+      entry({ type: 'FUND_TRANSFER', incomeClass: null, toFundId: titheOfTithes.id, amount: pesos(10_000) }),
     ];
 
     expect(fortnightSummary(funds, entries, null)).toMatchObject({
@@ -75,15 +76,15 @@ describe('fortnightSummary (spec 128, stories 25 to 34)', () => {
     });
   });
 
-  it('the previous balance is the tithes and offerings funds as the last closing left them, in every account', () => {
+  it('the previous balance is the fund General as the last closing left it, in every account', () => {
     const taken = { reconciliationId: 'c-1' };
     const entries = [
       tithe(500_000, taken),
       offering(200_000, { ...taken, accountId: 'a-nt' }),
-      entry({ ...taken, type: 'EXPENSE', amount: pesos(30_000) }),
-      // What the closing moved to the Diezmo de diezmos is no longer of the tithes.
-      entry({ ...taken, type: 'FUND_TRANSFER', fundId: tithes.id, toFundId: titheOfTithes.id, amount: pesos(50_000) }),
-      entry({ ...taken, fundId: temple.id, amount: pesos(900_000) }),
+      entry({ ...taken, type: 'EXPENSE', incomeClass: null, amount: pesos(30_000) }),
+      // What the closing moved to the Diezmo de diezmos is no longer of the fund General.
+      entry({ ...taken, type: 'FUND_TRANSFER', incomeClass: null, toFundId: titheOfTithes.id, amount: pesos(50_000) }),
+      entry({ ...taken, fundId: temple.id, incomeClass: null, amount: pesos(900_000) }),
       // Pending: of this fortnight, not of the previous balance.
       tithe(10_000),
     ];
@@ -97,8 +98,8 @@ describe('fortnightSummary (spec 128, stories 25 to 34)', () => {
     });
   });
 
-  it('without a closed reconciliation the previous balance is the opening balances of those two funds', () => {
-    const entries = [opening(tithes.id, 300_000), opening(offerings.id, 80_000, { accountId: 'a-nt' }), opening(temple.id, 999_000)];
+  it('without a closed reconciliation the previous balance is the opening balances of the fund General', () => {
+    const entries = [opening(general.id, 300_000), opening(general.id, 80_000, { accountId: 'a-nt' }), opening(temple.id, 999_000)];
 
     expect(fortnightSummary(funds, entries, null)).toMatchObject({
       tithes: 0n,
@@ -128,6 +129,7 @@ describe('fortnightSummary (spec 128, stories 25 to 34)', () => {
         reversedType: 'INCOME',
         reversesId: original.id,
         fundId: original.fundId,
+        incomeClass: original.incomeClass,
         accountId: original.accountId,
         amount: original.amount,
       });

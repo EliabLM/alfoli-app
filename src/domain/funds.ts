@@ -9,7 +9,7 @@
  * found by kind, never by name. TITHES takes the tithes (with their member),
  * OFFERINGS the offerings (without one), TITHE_OF_TITHES the Diezmo de diezmos.
  */
-export type FundKind = 'REGULAR' | 'TITHE_OF_TITHES' | 'TITHES' | 'OFFERINGS';
+export type FundKind = 'REGULAR' | 'TITHE_OF_TITHES' | 'TITHES' | 'OFFERINGS' | 'GENERAL';
 
 export type Fund = {
   id: string;

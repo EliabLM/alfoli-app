@@ -15,8 +15,8 @@ const fund = (id: string, name: string, extra: Partial<Fund> = {}): Fund => ({
   ...extra,
 });
 const funds = [
-  fund('tithes', 'Diezmos', { kind: 'TITHES' }),
-  fund('offerings', 'Ofrendas', { kind: 'OFFERINGS' }),
+  fund('tithes', 'Diezmos'),
+  fund('offerings', 'Ofrendas'),
   fund('building', 'Protemplo'),
   fund('unused', 'Sin uso'),
 ];
@@ -132,8 +132,10 @@ describe('minutesTotals: the totals by fund and by account of the minutes (story
 
 describe('minutesSheet: the minutes read as the sheet of the meeting (spec #175, ticket #176)', () => {
   const pesos = (amount: number) => BigInt(amount) * 100n;
+  // The tithes and the offerings live in the fund General, told apart by their class (issue 162).
   const sheetFunds = [
     ...funds,
+    fund('gn', 'General', { kind: 'GENERAL' }),
     fund('tot', 'Diezmo de diezmos', { kind: 'TITHE_OF_TITHES' }),
     fund('kids', 'Gabinete infantil'),
   ];
@@ -146,15 +148,15 @@ describe('minutesSheet: the minutes read as the sheet of the meeting (spec #175,
   ];
 
   const tithe = (memberId: string | null, amount: number, extra: Partial<Entry> = {}) =>
-    entry({ fundId: 'tithes', memberId, anonymous: memberId === null, amount: pesos(amount), concept: 'Diezmo', ...extra });
+    entry({ fundId: 'gn', incomeClass: 'TITHE', memberId, anonymous: memberId === null, amount: pesos(amount), concept: 'Diezmo', ...extra });
   const offering = (amount: number, concept: string, extra: Partial<Entry> = {}) =>
-    entry({ fundId: 'offerings', amount: pesos(amount), concept, ...extra });
+    entry({ fundId: 'gn', incomeClass: 'OFFERING', amount: pesos(amount), concept, ...extra });
   const expense = (amount: number, concept: string, extra: Partial<Entry> = {}) =>
-    entry({ type: 'EXPENSE', fundId: 'tithes', amount: pesos(amount), concept, ...extra });
+    entry({ type: 'EXPENSE', fundId: 'gn', amount: pesos(amount), concept, ...extra });
   const titheOfTithes = (amount: number) =>
     entry({
       type: 'FUND_TRANSFER',
-      fundId: 'tithes',
+      fundId: 'gn',
       toFundId: 'tot',
       amount: pesos(amount),
       date: '2026-12-06',
@@ -192,7 +194,7 @@ describe('minutesSheet: the minutes read as the sheet of the meeting (spec #175,
       expense(8_000_000, 'Pastor principal', { date: '2026-12-06' }),
       expense(3_000_000, 'Pastora', { date: '2026-12-06', ...inNequi }),
       expense(1_200_000, 'Arriendo del templo', { date: '2026-12-06' }),
-      entry({ type: 'FUND_TRANSFER', fundId: 'tithes', toFundId: 'kids', amount: pesos(500_000), date: '2026-12-06', concept: 'Gabinete infantil' }),
+      entry({ type: 'FUND_TRANSFER', fundId: 'gn', toFundId: 'kids', amount: pesos(500_000), date: '2026-12-06', concept: 'Gabinete infantil' }),
     ];
     const bulbs = expense(45_000, 'Compra de bombillos', { date: '2026-11-25' });
     const sheet = sheetOf([...tithes, ...offerings, ...distribution, bulbs], [], distribution);
@@ -253,7 +255,7 @@ describe('minutesSheet: the minutes read as the sheet of the meeting (spec #175,
     expect(sheet.summary).toMatchObject({ total: pesos(100_000), distributed: pesos(10_000), left: pesos(90_000) });
   });
 
-  it('the previous balance is the one of the tithes and offerings funds as the closing before left them', () => {
+  it('the previous balance is the one of the fund General as the closing before left it', () => {
     const before = [
       tithe('m-zea', 300_000, { reconciliationId: 'before' }),
       offering(50_000, 'Ofrenda de antes', { reconciliationId: 'before' }),
@@ -280,7 +282,7 @@ describe('minutesSheet: the minutes read as the sheet of the meeting (spec #175,
       entry({ type: 'OPENING_BALANCE', fundId: 'building', amount: pesos(70_000), concept: 'Saldo inicial' }),
       entry({ fundId: 'building', amount: pesos(25_000), concept: 'Rifa del protemplo' }),
       transfer,
-      entry({ type: 'FUND_TRANSFER', fundId: 'offerings', toFundId: 'building', amount: pesos(10_000), concept: 'Al protemplo' }),
+      entry({ type: 'FUND_TRANSFER', fundId: 'gn', toFundId: 'building', amount: pesos(10_000), concept: 'Al protemplo' }),
       entry({ type: 'REVERSAL', reversedType: 'EXPENSE', amount: pesos(40_000), concept: 'Compra de escobas', reversesId: 'x' }),
     ]);
 
@@ -297,7 +299,7 @@ describe('minutesSheet: the minutes read as the sheet of the meeting (spec #175,
   it('a reversal of a tithe goes in its block and takes it back from the tithes of the summary', () => {
     const sheet = sheetOf([
       tithe('m-zea', 100_000),
-      entry({ type: 'REVERSAL', reversedType: 'INCOME', fundId: 'tithes', memberId: 'm-bernal', amount: pesos(30_000), reversesId: 'x' }),
+      entry({ type: 'REVERSAL', reversedType: 'INCOME', fundId: 'gn', incomeClass: 'TITHE', memberId: 'm-bernal', amount: pesos(30_000), reversesId: 'x' }),
     ]);
 
     expect(sheet.summary).toMatchObject({ tithes: pesos(70_000), fortnight: pesos(70_000) });
@@ -328,7 +330,7 @@ describe('minutesSheet: the minutes read as the sheet of the meeting (spec #175,
       expense(15_000, 'Aseo'),
       titheOfTithes(12_000),
       entry({ type: 'ACCOUNT_TRANSFER', amount: pesos(8_000), toAccountId: 'a-nt' }),
-      entry({ type: 'REVERSAL', reversedType: 'INCOME', fundId: 'offerings', amount: pesos(3_000), reversesId: 'x' }),
+      entry({ type: 'REVERSAL', reversedType: 'INCOME', fundId: 'gn', incomeClass: 'OFFERING', amount: pesos(3_000), reversesId: 'x' }),
       entry({ type: 'REVERSAL', reversedType: 'EXPENSE', amount: pesos(2_000), reversesId: 'y' }),
     ];
     const sheet = sheetOf(taken);
@@ -369,8 +371,8 @@ describe('minutesSheet: the minutes read as the sheet of the meeting (spec #175,
     const opening = (fundId: string, accountId: string, amount: number) =>
       entry({ type: 'OPENING_BALANCE', fundId, accountId, amount: pesos(amount), concept: 'Saldo inicial', date: '2026-09-30' });
     const balances = [
-      opening('tithes', 'a-ef', 500_000),
-      opening('offerings', 'a-ef', 750_000),
+      // The tithes and the offerings of before add up in one opening balance of the fund General (issue 162).
+      opening('gn', 'a-ef', 1_250_000),
       opening('building', 'a-nt', 2_340_000),
     ];
     const square = closingDifferences(balances, accounts, {

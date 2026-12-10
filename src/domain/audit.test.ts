@@ -142,6 +142,13 @@ describe('describeChanges', () => {
   it('keeps the kind of a fund as it was', () => {
     expect(describeChanges(null, { kind: 'REGULAR' }, names, 'Fund')).toEqual([{ field: 'Tipo', before: null, after: 'Fondo' }]);
     expect(describeChanges(null, { kind: 'TITHES' }, names, 'Fund')).toEqual([{ field: 'Tipo', before: null, after: 'Fondo de diezmos' }]);
+    expect(describeChanges(null, { kind: 'GENERAL' }, names, 'Fund')).toEqual([{ field: 'Tipo', before: null, after: 'Fondo General' }]);
+  });
+
+  it('says whether an income of the fund General is a tithe or an offering (issue #162)', () => {
+    expect(describeChanges({ incomeClass: 'OFFERING' }, { incomeClass: 'TITHE' }, names)).toEqual([
+      { field: 'Clase', before: 'Ofrenda', after: 'Diezmo' },
+    ]);
   });
 
   it('writes states, roles and counts in words', () => {

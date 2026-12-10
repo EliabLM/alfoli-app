@@ -68,6 +68,8 @@ enum FundKind {
   TITHES
   /// The fund that takes the offerings, which carry no member. One per church.
   OFFERINGS
+  /// The fund where the tithes and the offerings live together (issue #162). One per church.
+  GENERAL
 }
 
 model Fund {

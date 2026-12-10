@@ -4,7 +4,7 @@ import { accountBalances, fundBalances, ledger, planDelete, planEdit, planRevers
 import { pendingEntries } from './reconciliation';
 
 const fund = (id: string, name: string, extra: Partial<Fund> = {}): Fund => ({ id, name, kind: 'REGULAR', active: true, restricted: false, ...extra });
-const funds = [fund('of', 'Ofrendas', { kind: 'OFFERINGS' }), fund('pt', 'Protemplo')];
+const funds = [fund('of', 'General', { kind: 'GENERAL' }), fund('pt', 'Protemplo')];
 
 let sequence = 0;
 const entry = (over: Partial<Entry> = {}): Entry => ({
@@ -14,6 +14,7 @@ const entry = (over: Partial<Entry> = {}): Entry => ({
   concept: 'Ofrenda del jueves',
   amount: 100_000_00n,
   fundId: 'of',
+  incomeClass: 'OFFERING',
   accountId: 'efectivo',
   toAccountId: null,
   toFundId: null,
