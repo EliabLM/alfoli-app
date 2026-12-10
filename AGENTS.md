@@ -73,6 +73,8 @@ Antes de trabajar, lee `GLOSSARY.md`, los ADR de `docs/adr/` y `docs/agents/` (i
 | Quincena saltada | `skippedFortnights` |
 | Para la próxima reunión | `NextMeeting` (bloque del Inicio, `Home`) |
 | Acta | `Minutes` |
+| Acta de apertura | `opening` (de `Minutes`) |
+| Control (del acta) | `MinutesControl` |
 | Movimiento de fecha anterior | `earlier` (marca del movimiento en el acta) |
 | Presentes | `attendees` |
 | Pendiente | `Pending` |
