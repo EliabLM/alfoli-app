@@ -477,6 +477,14 @@ export function reversedConcept(concept: string): string {
   return concept.startsWith(REVERSAL_PREFIX) ? concept.slice(REVERSAL_PREFIX.length) : concept;
 }
 
+/** How a reversal names the entry it undoes: the one of a tithe also says who gave it, or «Anónimo». */
+export function reversedTitle({ concept, memberName, anonymous }: Pick<LedgerRow, 'concept' | 'memberName' | 'anonymous'>): string {
+  const original = reversedConcept(concept);
+  if (memberName) return `${original} · ${memberName}`;
+  // «Diezmo anónimo · Anónimo» would say it twice.
+  return anonymous ? `${titheConcept(original, false)} · Anónimo` : original;
+}
+
 /**
  * The inverse movement of a reconciled one (stories 37 and 38): the same money
  * going back, pointing to the original, with the reason. It is born pending

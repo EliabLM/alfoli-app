@@ -310,6 +310,13 @@ test('acta completa: close with a distribution, read the minutes, print them and
   await expect(block('Anulaciones')).toContainText('Anula «Recibo repetido» (Se registró dos veces)');
   await expect(block('Control').getByRole('group', { name: 'Efectivo', exact: true })).toContainText('Cuadra');
 
+  // The treasurer uses the dark theme: the app keeps it in this device.
+  await page.evaluate(() => localStorage.setItem('theme', 'dark'));
+  await page.reload();
+  const root = page.locator('html');
+  await expect(root).toHaveClass(/\bdark\b/);
+  await expect(root).toHaveCSS('color-scheme', 'dark');
+
   // The button opens the printing of the browser.
   const print = page.getByRole('button', { name: 'Imprimir / guardar PDF' });
   await expect(print).toBeVisible();
@@ -329,6 +336,9 @@ test('acta completa: close with a distribution, read the minutes, print them and
   await expect(sheet).toBeHidden();
   await page.emulateMedia({ media: 'print', colorScheme: 'dark' });
   await expect(sheet).toBeVisible();
+  // With «background graphics» on, a dark color scheme paints the margins of the paper black (issue #212).
+  await expect(root).toHaveClass(/\bdark\b/);
+  await expect(root).toHaveCSS('color-scheme', 'light');
   await expect(page.getByRole('navigation')).toHaveCount(0);
   await expect(page.getByRole('button')).toHaveCount(0);
   await expect(page.getByRole('link')).toHaveCount(0);

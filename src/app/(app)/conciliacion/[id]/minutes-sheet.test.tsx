@@ -203,6 +203,13 @@ describe('MinutesBlocks', () => {
     );
   });
 
+  it('names who gave the tithe a reversal undoes (issue #212)', () => {
+    const reversal = line({ type: 'REVERSAL', reversedType: 'INCOME', concept: 'Anulación: Diezmo', memberName: 'Familia Ríos Prueba', ...money(-40_000) });
+    render(<MinutesBlocks sheet={{ summary, blocks: [block('REVERSALS', [reversal], -40_000)] }} />);
+
+    expect(within(region('Anulaciones')).getByRole('listitem').textContent).toContain('Anula «Diezmo · Familia Ríos Prueba»');
+  });
+
   it('reads the opening balances by account, with a real money that did not square on its line (ticket #177)', () => {
     const check = {
       accountId: 'a-nt',
