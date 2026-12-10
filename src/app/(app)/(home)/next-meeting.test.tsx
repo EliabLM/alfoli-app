@@ -48,7 +48,7 @@ describe('Para la próxima reunión (issue 182)', () => {
 
   it('without a reconciliation open, the treasurer registers a tithe or starts the count', () => {
     expect(links(show())).toEqual([
-      ['Registrar diezmo', '/libro?registrar=diezmo'],
+      ['Registrar diezmo', '/libro/diezmo'],
       ['Empezar conteo', '/conciliacion'],
     ]);
   });
@@ -59,7 +59,7 @@ describe('Para la próxima reunión (issue 182)', () => {
     expect(within(block).getByText('Conciliación en curso: quincena del 31 de diciembre')).toBeTruthy();
     expect(links(block)).toEqual([
       ['Continuar', '/conciliacion'],
-      ['Registrar diezmo', '/libro?registrar=diezmo'],
+      ['Registrar diezmo', '/libro/diezmo'],
     ]);
   });
 
