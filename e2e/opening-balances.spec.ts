@@ -74,6 +74,7 @@ test('saldos iniciales: se cargan por fondo y cuenta, se anota la diferencia y q
   await expect(loadedBalances.getByRole('listitem').filter({ hasText: 'Efectivo' })).toContainText('Falta $20.000');
   await expect(loadedBalances.getByRole('listitem').filter({ hasText: 'Efectivo' })).toContainText('Faltan dos billetes');
   await expect(loadedBalances.getByRole('listitem').filter({ hasText: 'Nequi del tesorero' })).toContainText('$200.000');
+  await expect(loadedBalances).toContainText('Lo que había en cada cuenta al empezar a usar Alfolí. Entra al fondo General.');
   // There was no count: no summary, no distribution and no control.
   for (const name of ['Resumen de la quincena', 'Reparto', 'Control']) {
     await expect(page.getByRole('region', { name })).toHaveCount(0);
