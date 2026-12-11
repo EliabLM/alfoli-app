@@ -6,7 +6,7 @@
  */
 
 import type { Fund, Rejection } from './funds';
-import { fundBalances, isCalendarDate, MAX_CONCEPT_LENGTH, type Entry, type EntryType } from './ledger';
+import { fundBalances, isCalendarDate, MAX_CONCEPT_LENGTH, type Entry, type EntryType, type PlannedEntry } from './ledger';
 import { formatPesos, groupPesos, parsePesos, type Cents } from './money';
 import { fortnightName } from './reconciliation';
 import { dayLabel } from './time';
@@ -136,6 +136,23 @@ export function planOutflowEdit(
 export function planOutflowDeletion(fund: Fund | undefined): { ok: true } | Rejection {
   const error = fund ? inactiveError(fund, 'borrar sus salidas') : 'El fondo no existe.';
   return error ? { ok: false, errors: [error] } : { ok: true };
+}
+
+/** A change of the book: the entry as it is and as it would be. A new one has no `before`; a deleted one, no `after`. */
+export type BookChange = { before?: PlannedEntry; after?: PlannedEntry };
+
+/**
+ * Why a change of the book is refused (issue 225), or null: no change leaves
+ * money in a deactivated fund, nor takes any out. One that leaves its balance
+ * as it was, such as another concept or date, goes through.
+ */
+export function deactivatedFundRejection(funds: readonly Fund[], { before, after }: BookChange): Rejection | null {
+  const was = fundBalances(before ? [before] : []);
+  const would = fundBalances(after ? [after] : []);
+  const errors = funds
+    .filter((fund) => !fund.active && (was.get(fund.id) ?? 0n) !== (would.get(fund.id) ?? 0n))
+    .map((fund) => `El fondo «${fund.name}» está desactivado. Reactívelo para cambiar este movimiento.`);
+  return errors.length > 0 ? { ok: false, errors } : null;
 }
 
 const pesosText = (amount: Cents) => groupPesos((amount / 100n).toString());

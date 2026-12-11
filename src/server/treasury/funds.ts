@@ -1,3 +1,4 @@
+import { isSetAside } from '@/domain/fund-ledger';
 import {
   FUND_NAME_TAKEN,
   planFundDeletion,
@@ -34,6 +35,18 @@ export async function loadFunds(tx: Tx): Promise<Fund[]> {
 export async function lockFund(tx: Tx, fundId: string): Promise<void> {
   // Compared as text, so an id that is not a UUID is just a fund that is not there.
   await tx.$queryRaw`SELECT id FROM funds WHERE id::text = ${fundId} FOR UPDATE`;
+}
+
+/**
+ * Locks those of these funds that can be deactivated: not the General, which
+ * would hold back every other write. In the order of their ids, so two changes
+ * of the same funds do not wait for each other.
+ */
+export async function lockSetAsideFunds(tx: Tx, fundIds: readonly (string | null | undefined)[]): Promise<void> {
+  const setAside = new Set((await loadFunds(tx)).filter(isSetAside).map((fund) => fund.id));
+  for (const id of [...new Set(fundIds)].sort()) {
+    if (id && setAside.has(id)) await lockFund(tx, id);
+  }
 }
 
 /** The funds of the user's church, by name. Treasurer and pastors read them. */

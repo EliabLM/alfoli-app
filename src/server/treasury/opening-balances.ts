@@ -3,7 +3,7 @@ import { decimalFromCents } from '@/domain/money';
 import type { Db } from '../db';
 import { loadAccounts } from './accounts';
 import { asTreasurer, orTaken, orThrow } from './context';
-import { loadFunds } from './funds';
+import { loadFunds, lockSetAsideFunds } from './funds';
 import { entrySnapshot, loadEntries, saveEntry } from './ledger';
 import { lockReconciliation } from './reconciliations';
 
@@ -22,6 +22,8 @@ export function saveOpeningBalances(
   return asTreasurer(db, userId, async (context) => {
     const { tx, log } = context;
     const meeting = await lockReconciliation(tx, input.reconciliationId);
+    // None of them is deactivated while its balance changes (issue 225).
+    await lockSetAsideFunds(tx, input.balances.map((line) => line.fundId));
     const funds = await loadFunds(tx);
     const plan = orThrow(planOpeningBalances(funds, meeting, await loadEntries(tx), input, await loadAccounts(tx)));
 
