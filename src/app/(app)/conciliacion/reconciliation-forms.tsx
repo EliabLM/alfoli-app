@@ -56,6 +56,8 @@ export function CloseReconciliationForm({
   titheTransfer: bigint;
   /** Only in the opening one: whether any balance is saved, and whether something typed is not. */
   opening?: { loaded: boolean; unsaved: boolean };
+  /** Saves what the distribution still has waiting; false if it could not. */
+  beforeClose?: () => Promise<boolean>;
 }) {
   const [state, action, pending] = useActionState(closeReconciliationAction, INITIAL_FORM_STATE);
   // To keep what was marked after a rejected close.

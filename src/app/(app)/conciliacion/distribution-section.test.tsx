@@ -1,4 +1,5 @@
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { createRef } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { OpenDistribution } from '@/server/treasury';
 import { saveDistributionAction } from './actions';
@@ -223,6 +224,33 @@ describe('the step Reparto of the reconciliation (issue 164)', () => {
     window.dispatchEvent(new Event('pagehide'));
     await waitFor(() => expect(save).toHaveBeenCalledTimes(2));
     expect(lastSaved().lines[2].parts).toEqual([{ accountId: 'a-np', amount: '1.400.000' }]);
+  });
+
+  it('saves at once what is waiting when the reconciliation is about to close, and says whether it could', async () => {
+    const beforeClose = createRef<() => Promise<boolean>>();
+    render(
+      <DistributionSection
+        reconciliationId="r1"
+        distribution={distribution()}
+        canWrite
+        reloading={{ status: 'ready', retry: () => {} }}
+        saveDelay={60_000}
+        beforeClose={beforeClose}
+      />,
+    );
+    const amount = () => screen.getByRole('textbox', { name: 'Monto de Arriendo del templo en Nequi del pastor' });
+
+    await expect(beforeClose.current!()).resolves.toBe(true);
+    expect(save).not.toHaveBeenCalled();
+
+    fireEvent.change(amount(), { target: { value: '1300000' } });
+    await expect(beforeClose.current!()).resolves.toBe(true);
+    expect(save).toHaveBeenCalledTimes(1);
+    expect(lastSaved().lines[2].parts).toEqual([{ accountId: 'a-np', amount: '1.300.000' }]);
+
+    save.mockResolvedValueOnce({ error: 'No se pudo guardar.', done: 0 });
+    fireEvent.change(amount(), { target: { value: '1400000' } });
+    await expect(beforeClose.current!()).resolves.toBe(false);
   });
 
   it('shows no old figure when the reconciliation could not be loaded again', () => {

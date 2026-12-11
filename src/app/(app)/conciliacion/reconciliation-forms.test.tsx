@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { CloseReconciliationForm } from './reconciliation-forms';
 
@@ -42,5 +42,34 @@ describe('who was present at a refused close (#152)', () => {
     close();
     await screen.findByText('Rechazo 2');
     expect(sent[1]).toEqual(['u2']);
+  });
+});
+
+describe('the last change of the distribution at closing (issue 165)', () => {
+  const people = [{ userId: 'u1', name: 'Rosa Prueba', role: 'TREASURER' as const }];
+  const closeWith = (beforeClose: () => Promise<boolean>) => {
+    render(<CloseReconciliationForm reconciliationId="r1" people={people} pendingCount={0} differences={[]} titheTransfer={0n} beforeClose={beforeClose} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Cerrar conciliación' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Cerrar' }));
+  };
+
+  it('is saved before the close is sent', async () => {
+    let saved!: (ok: boolean) => void;
+    const beforeClose = vi.fn(() => new Promise<boolean>((resolve) => (saved = resolve)));
+    const before = sent.length;
+    closeWith(beforeClose);
+
+    await waitFor(() => expect(beforeClose).toHaveBeenCalledTimes(1));
+    expect(sent).toHaveLength(before);
+    saved(true);
+    await screen.findByText(`Rechazo ${before + 1}`);
+  });
+
+  it('does not close when it could not be saved, and says so', async () => {
+    const before = sent.length;
+    closeWith(async () => false);
+
+    await screen.findByText('No pudimos guardar el último cambio del reparto. Revise la conexión a internet y cierre otra vez.');
+    expect(sent).toHaveLength(before);
   });
 });

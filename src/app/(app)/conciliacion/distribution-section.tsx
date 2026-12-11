@@ -1,7 +1,7 @@
 'use client';
 
 import Link from 'next/link';
-import { useEffect, useId, useRef, useState } from 'react';
+import { type RefObject, useEffect, useId, useRef, useState } from 'react';
 import { Check, Plus, Split, Trash2, X } from 'lucide-react';
 import { Alert } from '@/components/ui/alert';
 import { Badge } from '@/components/ui/badge';
@@ -247,6 +247,8 @@ export function DistributionSection({
   reloading: Reloading;
   /** How long it waits after the last change before saving. */
   saveDelay?: number;
+  /** Where the section leaves how to save at once what is waiting, before the reconciliation closes. */
+  beforeClose?: RefObject<(() => Promise<boolean>) | null>;
 }) {
   const id = useId();
   const { available, lineItems, ministries, accounts, fromPrevious, saved } = distribution;
