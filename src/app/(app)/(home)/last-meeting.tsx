@@ -33,7 +33,7 @@ export function LastMeetingBlock({ lastMeeting }: { lastMeeting: LastMeeting }) 
             Última reunión
           </h2>
           <span className="text-sm text-muted-foreground">
-            {fortnight} · {meeting}
+            {fortnight} · <span className="whitespace-nowrap">{meeting}</span>
           </span>
         </div>
         <span className="flex items-center gap-0.5 text-sm font-semibold whitespace-nowrap text-primary">
