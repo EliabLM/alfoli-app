@@ -263,7 +263,7 @@ function Block({ block, left }: { block: MinutesBlock<MinutesLine>; left: bigint
 }
 
 /** The entries of the minutes by blocks, each with its subtotal; an empty one is not there. */
-export function MinutesBlocks({ sheet }: { sheet: Pick<MinutesSheet<MinutesLine>, 'summary' | 'blocks'> }) {
+export function MinutesBlocks({ sheet }: { sheet: Pick<MinutesSheet<MinutesLine>, 'summary' | 'blocks'> & Partial<Pick<MinutesSheet<MinutesLine>, 'distribution'>> }) {
   return (
     <>
       {sheet.blocks.map((block) => (

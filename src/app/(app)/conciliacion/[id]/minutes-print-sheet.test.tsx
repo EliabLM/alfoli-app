@@ -182,6 +182,43 @@ describe('MinutesPrintSheet', () => {
     expect(part('Reparto').textContent).toContain('Total repartido $14.202.000 · Queda $1.603.000');
   });
 
+  it('reads a distribution its closing passed to the book part by part, with what is left in each account (issue 165)', () => {
+    const passed = block(
+      'DISTRIBUTION',
+      [
+        line({ type: 'EXPENSE', concept: 'Pastor Samuel Ortiz', lineItemName: 'Nómina', ...money(-1_800_000), distribution: true, distributionLine: { id: 'l-1', position: 0, part: 0 } }),
+        line({
+          type: 'EXPENSE',
+          concept: 'Pastor Samuel Ortiz',
+          lineItemName: 'Nómina',
+          accountName: 'Nequi del tesorero',
+          ...money(-1_200_000),
+          distribution: true,
+          distributionLine: { id: 'l-1', position: 0, part: 1 },
+        }),
+      ],
+      3_000_000,
+    );
+    const distribution = {
+      available: pesos(4_000_000),
+      distributed: pesos(3_000_000),
+      left: pesos(1_000_000),
+      overdrafts: [],
+      accounts: [
+        { accountId: 'a-ef', name: 'Efectivo', available: pesos(2_500_000), distributed: pesos(1_800_000), left: pesos(700_000) },
+        { accountId: 'a-nt', name: 'Nequi del tesorero', available: pesos(1_500_000), distributed: pesos(1_200_000), left: pesos(300_000) },
+      ],
+    };
+    render(<MinutesPrintSheet {...props} minutes={{ ...props.minutes, sheet: { ...sheet, blocks: [passed], distribution } }} />);
+
+    expect(rows('Reparto')).toEqual([
+      ['Pastor Samuel Ortiz · Nómina · Pago', 'Efectivo', '$1.800.000'],
+      ['', 'Nequi del tesorero', '$1.200.000'],
+    ]);
+    expect(part('Reparto').textContent).toContain('Disponible $4.000.000 · Total repartido $3.000.000 · Queda $1.000.000');
+    expect(part('Reparto').textContent).toContain('Queda en Efectivo $700.000 · Queda en Nequi del tesorero $300.000');
+  });
+
   it('names what a reversal undoes, without repeating that it is one (issue #210)', () => {
     const reversal = line({
       type: 'REVERSAL',

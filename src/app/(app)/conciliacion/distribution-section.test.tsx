@@ -112,6 +112,8 @@ describe('the step Reparto of the reconciliation (issue 164)', () => {
     expect(lineOf('Nómina · Tesorera Lucía Vargas').getByText('Pago')).toBeTruthy();
     expect(lineOf('Arriendo · Arriendo del templo').getByRole<HTMLSelectElement>('combobox', { name: 'Cuenta de Arriendo del templo' }).value).toBe('a-np');
     expect(lineOf('Gabinete infantil').getByText('En cero: no se registra ni sale en el acta, pero sigue en la plantilla.')).toBeTruthy();
+    // What closing does with it (issue 165).
+    expect(screen.getByText('Al cerrar, cada línea con monto pasa al libro con la fecha de la reunión. Lo que queda sigue en el fondo General.')).toBeTruthy();
   });
 
   it('lowers what is left as the treasurer types an amount or changes the account, and saves it by itself', async () => {
