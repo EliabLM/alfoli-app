@@ -8,6 +8,7 @@ import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
+import { cn } from '@/lib/utils';
 import { INITIAL_FORM_STATE } from '../form-state';
 import { NotLoaded } from '../load-state';
 import type { Reloading } from '../use-reloadable';
@@ -166,7 +167,9 @@ export function RealMoneySection({
     <Block
       title="Plata real"
       hint="Lo que de verdad hay en cada cuenta, contra lo que dice el libro. Una diferencia no impide cerrar."
-      className={TAB_BLOCK}
+      // On a phone the bar of the tabs of the count stays at the top: the step lands below it.
+      className={cn(TAB_BLOCK, 'max-md:scroll-mt-36')}
+      anchor="plata-real"
     >
       <NotLoaded reloading={reloading} what="la plata real" />
       {current && <p className="text-sm font-medium">{realMoneySummary(differences)}</p>}

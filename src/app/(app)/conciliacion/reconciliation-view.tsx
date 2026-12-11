@@ -22,6 +22,7 @@ import { OpeningParts } from './opening-parts';
 import { OpeningSection } from './opening-section';
 import { DifferenceBadge, RealMoneySection } from './real-money-section';
 import { CloseReconciliationForm, OpenReconciliationForm } from './reconciliation-forms';
+import { ReconciliationSteps } from './reconciliation-steps';
 import { TitheSection } from './tithe-section';
 
 type Option = { id: string; name: string };
@@ -95,7 +96,7 @@ export function ReconciliationView({
 
   const page = (
     <div>
-      <main className={cn('mx-auto max-w-3xl px-4 py-8', counting && 'xl:max-w-6xl')}>
+      <main className={cn('mx-auto max-w-3xl px-4 py-8', counting && 'xl:max-w-6xl 2xl:max-w-7xl')}>
         <h1 className="text-2xl font-semibold tracking-tight">Conciliación</h1>
         <p className="mt-1 text-muted-foreground">
           La reunión con los pastores cierra la quincena: se lleva todos los movimientos pendientes, sin importar su fecha.
@@ -119,6 +120,9 @@ export function ReconciliationView({
                 {open.opening && 'Primera conciliación · '}Reunión del {showDate(open.meetingDate)}
               </p>
             </div>
+
+            {/* The opening balances have no distribution: their steps are the tabs of their parts. */}
+            {open.distribution && <ReconciliationSteps />}
 
             {open.openingSheet ? (
               <OpeningParts

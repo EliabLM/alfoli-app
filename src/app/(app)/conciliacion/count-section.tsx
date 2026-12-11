@@ -24,6 +24,7 @@ import type { Reloading } from '../use-reloadable';
 import { recordEnvelopeAction } from './actions';
 import { Block } from './block';
 import { COUNT_PARTS, PartTabs, TAB_BLOCK, usePartTabs } from './part-tabs';
+import { STEP_EVENT } from './reconciliation-steps';
 import { CountedCashBlock, CountedCashLine } from './counted-cash';
 import { FortnightSummaryLines } from './fortnight-summary';
 import { LooseCash } from './loose-cash';
@@ -179,9 +180,18 @@ export function CountSection({
   const { status } = reloading;
   const current = status === 'ready';
   const tabs = usePartTabs(COUNT_PARTS);
+  // On a phone the real money is a tab: the step «Plata real» shows it before the page goes there.
+  const { select } = tabs;
+  useEffect(() => {
+    const onStep = (event: Event) => {
+      if ((event as CustomEvent<string>).detail === 'plata-real') select('money');
+    };
+    window.addEventListener(STEP_EVENT, onStep);
+    return () => window.removeEventListener(STEP_EVENT, onStep);
+  }, [select]);
   return (
     // The tabs are fixed at the top of a phone: the field the cursor goes back to stays below them.
-    <div ref={tabs.start} className="space-y-5 max-md:[&_input]:scroll-mt-32">
+    <div id="conteo" ref={tabs.start} className="scroll-mt-4 space-y-5 max-md:[&_input]:scroll-mt-32">
       {!canWrite && <Alert variant="info">Usted ve el conteo en modo de solo lectura.</Alert>}
       <PartTabs tabs={tabs} label="Partes del conteo">
         {current && <CountedCashLine countedCash={countedCash} onClick={() => tabs.select('counted')} />}

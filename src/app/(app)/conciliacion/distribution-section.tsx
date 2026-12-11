@@ -48,6 +48,9 @@ const inCents = (line: DraftLine) => ({
   })),
 });
 
+/** The columns of the table of lines on a very wide screen (2xl): line item, concept, accounts and amounts, total and remove. */
+const TABLE_COLUMNS = '2xl:grid-cols-[8rem_minmax(0,1fr)_17rem_6.5rem_2.75rem] 2xl:gap-x-3';
+
 const OFFLINE = 'No pudimos guardar el reparto. Revise la conexión a internet; lo que cambie se guarda al volver.';
 
 type Saving = { state: 'idle' | 'saving' | 'saved' } | { state: 'failed'; error: string };
@@ -264,6 +267,7 @@ export function DistributionSection({
 
   return (
     <Block
+      anchor="reparto"
       title="Reparto"
       hint="Lo que deciden en la reunión con la plata del fondo General: cada línea es un pago o un traslado a un fondo."
     >
@@ -283,7 +287,21 @@ export function DistributionSection({
             {lines.length === 0 && (
               <p className="text-sm text-muted-foreground">No hay líneas en el reparto.{canWrite && ' Agregue una abajo.'}</p>
             )}
-            <ul aria-label="Líneas del reparto" className="space-y-3">
+            {lines.length > 0 && (
+              // On a very wide screen the lines are the rows of a table, as in the Design: below, with the menu
+              // and what is left at the side, five columns leave the concept no room.
+              <div
+                aria-hidden="true"
+                data-testid="lines-header"
+                className={cn('hidden px-3.5 text-xs font-semibold tracking-wide text-muted-foreground uppercase 2xl:grid', TABLE_COLUMNS)}
+              >
+                <span>Rubro</span>
+                <span>Concepto</span>
+                <span>Cuenta y monto</span>
+                <span className="text-right">Total</span>
+              </div>
+            )}
+            <ul aria-label="Líneas del reparto" className="space-y-3 2xl:space-y-2">
               {lines.map((line) => {
                 const item = itemOf(line.lineItemId);
                 const name = item?.name ?? '';
@@ -302,150 +320,160 @@ export function DistributionSection({
                     role="group"
                     aria-label={line.concept.trim() ? `${name} · ${line.concept.trim()}` : name}
                     className={cn(
-                      'space-y-2.5 rounded-xl border bg-card p-3 sm:p-3.5',
+                      'relative flex flex-col gap-2.5 rounded-xl border bg-card p-3 sm:p-3.5',
+                      `2xl:grid ${TABLE_COLUMNS} 2xl:items-start 2xl:gap-y-1.5`,
                       missing ? 'border-destructive' : 'border-border',
                       total === 0n && 'opacity-80',
                     )}
                   >
-                    <div className="flex items-start justify-between gap-2">
-                      <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
-                        <b className="text-[15px] break-words">{name}</b>
-                        <Badge variant={item?.type === 'TRANSFER' ? 'info' : 'restricted'}>{typeText(item)}</Badge>
-                      </div>
-                      {canWrite && (
-                        <Button
-                          type="button"
-                          variant="ghost"
-                          size="icon"
-                          className="-my-1.5 -mr-1.5"
-                          aria-label={`Quitar la línea ${label}`}
-                          onClick={() => removeLine(line, label)}
-                        >
-                          <X aria-hidden="true" />
-                        </Button>
-                      )}
+                    <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 pr-10 2xl:col-start-1 2xl:row-start-1 2xl:flex-col 2xl:items-start 2xl:pr-0 2xl:pt-2.5">
+                      <b className="text-[15px] break-words">{name}</b>
+                      <Badge variant={item?.type === 'TRANSFER' ? 'info' : 'restricted'}>{typeText(item)}</Badge>
                     </div>
+                    {canWrite && (
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="icon"
+                        className="absolute top-1.5 right-1.5 2xl:static 2xl:col-start-5 2xl:row-start-1 2xl:justify-self-end"
+                        aria-label={`Quitar la línea ${label}`}
+                        onClick={() => removeLine(line, label)}
+                      >
+                        <X aria-hidden="true" />
+                      </Button>
+                    )}
 
                     {canWrite ? (
                       <>
-                        {item && item.kind !== 'TITHE_OF_TITHES' && (
-                          <Input
-                            aria-label={`Concepto de ${name}`}
-                            aria-invalid={missing || undefined}
-                            placeholder={conceptPlaceholder(item)}
-                            value={line.concept}
-                            onChange={(event) =>
-                              update(line.id, (was) => ({
-                                ...was,
-                                concept: event.target.value,
-                              }))
-                            }
-                          />
-                        )}
-                        {missing && (
-                          <p role="alert" className="text-sm text-destructive">
-                            Escriba el concepto: en Otros gastos es obligatorio.
-                          </p>
-                        )}
-                        {line.parts.map((part, index) => (
-                          <div key={part.accountId} className="flex gap-2">
-                            <Select
-                              aria-label={`Cuenta de ${label}`}
-                              value={part.accountId}
-                              className="flex-1"
+                        <div className="space-y-2.5 empty:hidden 2xl:col-start-2 2xl:row-start-1">
+                          {item && item.kind !== 'TITHE_OF_TITHES' && (
+                            <Input
+                              aria-label={`Concepto de ${name}`}
+                              aria-invalid={missing || undefined}
+                              placeholder={conceptPlaceholder(item)}
+                              value={line.concept}
                               onChange={(event) =>
                                 update(line.id, (was) => ({
                                   ...was,
-                                  parts: was.parts.map((other, at) =>
-                                    at === index
-                                      ? {
-                                          ...other,
-                                          accountId: event.target.value,
-                                        }
-                                      : other,
-                                  ),
+                                  concept: event.target.value,
                                 }))
                               }
-                            >
-                              {accountOptions.map((account) => (
-                                <option key={account.id} value={account.id}>
-                                  {account.name}
-                                </option>
-                              ))}
-                            </Select>
-                            <label className="flex h-11 w-36 flex-none items-center gap-1 rounded-lg border border-input bg-card px-3 focus-within:border-primary focus-within:ring-[3px] focus-within:ring-ring/25">
-                              <span aria-hidden="true" className="text-muted-foreground">
-                                $
-                              </span>
-                              <input
-                                aria-label={`Monto de ${label} en ${accountName(part.accountId)}`}
-                                inputMode="numeric"
-                                autoComplete="off"
-                                placeholder="0"
-                                value={part.amount}
-                                className="w-full min-w-0 bg-transparent text-right text-base tabular-nums outline-none"
-                                onChange={(event) => {
-                                  const amount = groupPesos(event.target.value, { allowZero: true });
-                                  update(line.id, (was) => ({
-                                    ...was,
-                                    parts: was.parts.map((other, at) => (at === index ? { ...other, amount } : other)),
-                                  }));
-                                }}
-                              />
-                            </label>
-                          </div>
-                        ))}
-                        {item?.type === 'PAYMENT' &&
-                          choosesMinistry &&
-                          (ministryOpen === line.id ? (
-                            <label className="block space-y-1.5 text-sm font-medium">
-                              <span>Ministerio</span>
+                            />
+                          )}
+                          {missing && (
+                            <p role="alert" className="text-sm text-destructive">
+                              Escriba el concepto: en Otros gastos es obligatorio.
+                            </p>
+                          )}
+                        </div>
+                        <div className="space-y-2 2xl:col-start-3 2xl:row-start-1 2xl:row-span-2">
+                          {line.parts.map((part, index) => (
+                            <div key={part.accountId} className="flex gap-2">
                               <Select
-                                value={line.ministryId ?? ''}
-                                onChange={(event) => {
+                                aria-label={`Cuenta de ${label}`}
+                                value={part.accountId}
+                                className="flex-1"
+                                onChange={(event) =>
                                   update(line.id, (was) => ({
                                     ...was,
-                                    ministryId: event.target.value,
-                                  }));
-                                  setMinistryOpen(null);
-                                }}
+                                    parts: was.parts.map((other, at) =>
+                                      at === index
+                                        ? {
+                                            ...other,
+                                            accountId: event.target.value,
+                                          }
+                                        : other,
+                                    ),
+                                  }))
+                                }
                               >
-                                {ministryOptions.map((option) => (
-                                  <option key={option.id} value={option.id}>
-                                    {option.name}
+                                {accountOptions.map((account) => (
+                                  <option key={account.id} value={account.id}>
+                                    {account.name}
                                   </option>
                                 ))}
                               </Select>
-                            </label>
-                          ) : (
-                            <div className="flex items-center gap-1 text-sm text-muted-foreground">
-                              <span>Ministerio: {ministry?.name ?? ''}</span>
-                              <Button type="button" variant="ghost" size="sm" className="px-2" onClick={() => setMinistryOpen(line.id)}>
-                                Cambiar
-                              </Button>
+                              <label className="flex h-11 w-36 flex-none 2xl:w-32 items-center gap-1 rounded-lg border border-input bg-card px-3 focus-within:border-primary focus-within:ring-[3px] focus-within:ring-ring/25">
+                                <span aria-hidden="true" className="text-muted-foreground">
+                                  $
+                                </span>
+                                <input
+                                  aria-label={`Monto de ${label} en ${accountName(part.accountId)}`}
+                                  inputMode="numeric"
+                                  autoComplete="off"
+                                  placeholder="0"
+                                  value={part.amount}
+                                  className="w-full min-w-0 bg-transparent text-right text-base tabular-nums outline-none"
+                                  onChange={(event) => {
+                                    const amount = groupPesos(event.target.value, { allowZero: true });
+                                    update(line.id, (was) => ({
+                                      ...was,
+                                      parts: was.parts.map((other, at) => (at === index ? { ...other, amount } : other)),
+                                    }));
+                                  }}
+                                />
+                              </label>
                             </div>
                           ))}
-                        {item?.kind === 'OTHER_EXPENSES' && (
-                          <p className="text-sm text-muted-foreground">No pasa a la plantilla de la próxima reunión.</p>
-                        )}
-                        {total === 0n && (
-                          <p className="text-sm text-muted-foreground">
-                            En cero: no se registra ni sale en el acta, pero sigue en la plantilla.
-                          </p>
-                        )}
+                        </div>
+                        <b className="hidden text-right tabular-nums 2xl:col-start-4 2xl:row-start-1 2xl:block 2xl:pt-2.5">
+                          {formatPesos(total)}
+                        </b>
+                        <div className="space-y-2 empty:hidden 2xl:col-start-2 2xl:row-start-2">
+                          {item?.type === 'PAYMENT' &&
+                            choosesMinistry &&
+                            (ministryOpen === line.id ? (
+                              <label className="block space-y-1.5 text-sm font-medium">
+                                <span>Ministerio</span>
+                                <Select
+                                  value={line.ministryId ?? ''}
+                                  onChange={(event) => {
+                                    update(line.id, (was) => ({
+                                      ...was,
+                                      ministryId: event.target.value,
+                                    }));
+                                    setMinistryOpen(null);
+                                  }}
+                                >
+                                  {ministryOptions.map((option) => (
+                                    <option key={option.id} value={option.id}>
+                                      {option.name}
+                                    </option>
+                                  ))}
+                                </Select>
+                              </label>
+                            ) : (
+                              <div className="flex items-center gap-1 text-sm text-muted-foreground">
+                                <span>Ministerio: {ministry?.name ?? ''}</span>
+                                <Button type="button" variant="ghost" size="sm" className="px-2" onClick={() => setMinistryOpen(line.id)}>
+                                  Cambiar
+                                </Button>
+                              </div>
+                            ))}
+                          {item?.kind === 'OTHER_EXPENSES' && (
+                            <p className="text-sm text-muted-foreground">No pasa a la plantilla de la próxima reunión.</p>
+                          )}
+                          {total === 0n && (
+                            <p className="text-sm text-muted-foreground">
+                              En cero: no se registra ni sale en el acta, pero sigue en la plantilla.
+                            </p>
+                          )}
+                        </div>
                       </>
                     ) : (
-                      <div className="flex items-start justify-between gap-3">
-                        <div className="min-w-0 text-sm">
-                          {line.concept && <span className="block break-words">{line.concept}</span>}
-                          <span className="block text-muted-foreground">
+                      <div className="flex items-start justify-between gap-3 2xl:contents">
+                        <div className="min-w-0 text-sm 2xl:contents">
+                          {line.concept && (
+                            <span className="block break-words 2xl:col-start-2 2xl:row-start-1 2xl:pt-2.5">{line.concept}</span>
+                          )}
+                          <span className="block text-muted-foreground 2xl:col-start-3 2xl:row-start-1 2xl:pt-2.5">
                             {cents.parts
                               .filter((part) => part.amount > 0n)
                               .map((part) => `${accountName(part.accountId)} ${formatPesos(part.amount)}`)
                               .join(' + ') || 'En cero'}
                           </span>
                         </div>
-                        <b className="tabular-nums">{formatPesos(total)}</b>
+                        <b className="tabular-nums 2xl:col-start-4 2xl:row-start-1 2xl:pt-2.5 2xl:text-right">{formatPesos(total)}</b>
                       </div>
                     )}
                   </li>
