@@ -275,7 +275,7 @@ test('acta completa: close with a distribution, read the minutes, print them and
   await countEnvelope(page.getByRole('region', { name: 'Sobres' }), 'Familia Ríos Prueba', '200000');
   await countOffering(page.getByRole('region', { name: 'Ofrendas en efectivo' }), '50000');
   // The distribution of the meeting: the 10 % of the tithes goes to the Diezmo de diezmos.
-  await expect(page.getByRole('region', { name: 'Diezmo de diezmos' }).getByLabel('Monto a trasladar')).toHaveValue('20.000');
+  await expect(page.getByLabel('Monto de Diezmo de diezmos en Efectivo')).toHaveValue('20.000');
   await showPart(page, 'Plata real');
   const cash = page.getByRole('region', { name: 'Plata real' }).getByRole('group', { name: 'Efectivo' });
   await cash.getByLabel('Efectivo que tienen los pastores').pressSequentially('230000');
@@ -304,8 +304,8 @@ test('acta completa: close with a distribution, read the minutes, print them and
   await expect(block('Diezmos').getByRole('listitem')).toContainText(['Familia Ríos Prueba']);
   await expect(block('Diezmos').getByTestId('block-head')).toContainText('$200.000');
   await expect(block('Ofrendas').getByTestId('block-head')).toContainText('$50.000');
-  // Nothing of its distribution was marked: the foot reads as in the minutes closed before (issue 165).
-  await expect(block('Reparto')).toContainText('Total repartido $20.000 · Queda $230.000');
+  // The tithe of tithes is a line of the distribution (issue 167): what there was, less the bulbs and the reversal, and what was left.
+  await expect(block('Reparto').getByRole('group', { name: 'Lo que queda' })).toContainText('Disponible$230.000Total repartido$20.000Queda$210.000');
   await expect(block('Otros gastos').getByRole('listitem')).toContainText(['Compra de bombillos']);
   await expect(block('Anulaciones')).toContainText('Anula «Recibo repetido» (Se registró dos veces)');
   await expect(block('Control').getByRole('group', { name: 'Efectivo', exact: true })).toContainText('Cuadra');

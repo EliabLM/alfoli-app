@@ -83,7 +83,6 @@ test('conciliación sin conexión: cada bloque dice que no cargó y no se puede 
     ['Gastos sueltos', 'los gastos'],
     ['Reparto', 'el reparto'],
     ['Plata real', 'la plata real', 'Plata real'],
-    ['Diezmo de diezmos', 'el diezmo de diezmos'],
   ] as const;
   for (const [name, what, tab] of blocks) {
     if (tab) await showPart(page, tab);
@@ -113,7 +112,8 @@ test('conciliación sin conexión: cada bloque dice que no cargó y no se puede 
   await expect(money.getByRole('group', { name: 'Efectivo' }).getByTestId('book-balance')).toHaveText('$160.000');
   await showPart(page, 'Ofrendas');
   await expect(offerings.getByTestId('loose-cash-total')).toHaveText('$40.000');
-  await expect(block('Diezmo de diezmos').getByTestId('tithe-proposal')).toHaveText('$12.000');
+  // The distribution comes back with the proposal of what was counted.
+  await expect(block('Reparto').getByLabel('Monto de Diezmo de diezmos en Efectivo')).toHaveValue('12.000');
   await expect(open.getByRole('heading', { name: '2 movimientos pendientes' })).toBeVisible();
   await expect(open.getByRole('button', { name: 'Cerrar conciliación' })).toBeVisible();
 });

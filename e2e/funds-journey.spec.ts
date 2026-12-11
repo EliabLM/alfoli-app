@@ -1,8 +1,8 @@
 import { expect, test, type Page } from '@playwright/test';
 import { expectNoSidewaysScroll } from './layout';
 import { openRecord, pickAccount, pickFund, save } from './ledger-page';
-import { goTo, signOut } from './navigation';
-import { registerChurch, signInAndAccept } from './own-church';
+import { goTo } from './navigation';
+import { enterAsNewPastor, registerChurch, signInAndAccept } from './own-church';
 
 /**
  * The whole of spec 168 (issue 174): a fund created from the distribution gets
@@ -24,25 +24,6 @@ async function recordOutflow(page: Page, concept: string, amount: string) {
   await outflowForm(page).getByLabel('Monto').fill(amount);
   await outflowForm(page).getByRole('button', { name: 'Registrar salida' }).click();
   await expect(movement(page, concept).first()).toBeVisible();
-}
-
-/** The treasurer invites a pastor from Equipo, signs out, and the pastor accepts with a clave. */
-async function enterAsNewPastor(page: Page, church: ReturnType<typeof registerChurch>) {
-  const email = `pastor-de-${church.email}`;
-  await goTo(page, 'Equipo');
-  await page.getByRole('button', { name: 'Invitar a un pastor' }).filter({ visible: true }).click();
-  const invite = page.getByRole('dialog', { name: 'Invitar a un pastor' });
-  await invite.getByLabel('Correo del pastor').fill(email);
-  await invite.getByRole('button', { name: 'Crear invitación' }).click();
-  const ready = page.getByRole('dialog', { name: 'Invitación lista' });
-  const link = await ready.getByLabel('Enlace de la invitación').inputValue();
-  await ready.getByRole('button', { name: 'Listo' }).click();
-  await signOut(page);
-  await page.goto(link);
-  await page.getByLabel('Su nombre').fill('Samuel Ortiz');
-  await page.getByLabel('Cree una clave').fill('clave-del-pastor-1');
-  await page.getByRole('button', { name: 'Crear clave y entrar' }).click();
-  await expect(page.getByText('Samuel Ortiz · Pastor')).toBeVisible();
 }
 
 test('a fund created from the distribution gets money, spends it outside the book, and the pastor only reads', async ({ page }, testInfo) => {

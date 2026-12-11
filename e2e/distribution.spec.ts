@@ -103,10 +103,11 @@ test('reparto: fills the distribution from the template, keeps it while open, pa
   await expect(entryLine(page, 'Ayuda por calamidad')).toContainText('150.000');
   await goTo(page, 'Conciliar');
 
-  // The next one starts from the last closed, without Otros gastos.
+  // The next one starts from the last closed, without Otros gastos; the tithe of tithes is always first, even if it was taken out.
   await page.getByRole('button', { name: 'Abrir conciliación' }).click();
   await expect(distribution).toContainText('Sale lleno con el último reparto cerrado.');
-  await expect(distribution.getByRole('group')).toHaveCount(1);
+  await expect(distribution.getByRole('group')).toHaveCount(2);
+  await expect(distribution.getByRole('group').first()).toHaveAccessibleName('Diezmo de diezmos');
   await expect(payroll.getByLabel('Concepto de Nómina')).toHaveValue('Pastor Samuel Ortiz');
   await expect(payroll.getByLabel('Monto de Pastor Samuel Ortiz en Nequi del pastor')).toHaveValue('1.800.000');
 });

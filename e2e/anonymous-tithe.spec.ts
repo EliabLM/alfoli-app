@@ -87,7 +87,9 @@ test('sobre anónimo: counted from the keyboard, given its member and named in t
   // The 10 % counts them, and the minutes list them last in the block of tithes.
   await goTo(page, 'Conciliar');
   const open = page.getByRole('region', { name: /conciliación abierta/i });
-  await expect(open.getByRole('region', { name: 'Diezmo de diezmos' })).toContainText('$10.000');
+  const titheLine = open.getByRole('group', { name: 'Diezmo de diezmos', exact: true });
+  await expect(titheLine).toContainText('Propuesto: 10 % de los diezmos ($100.000), truncado a miles.');
+  await expect(titheLine.getByLabel('Monto de Diezmo de diezmos en Efectivo')).toHaveValue('10.000');
   await open.getByRole('checkbox', { name: church.treasurer }).check();
   await open.getByRole('button', { name: 'Cerrar conciliación' }).click();
   await page.getByRole('alertdialog', { name: 'Cerrar conciliación' }).getByRole('button', { name: 'Cerrar', exact: true }).click();
