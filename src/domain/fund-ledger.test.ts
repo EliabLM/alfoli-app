@@ -3,7 +3,9 @@ import type { Fund } from './funds';
 import { fundBalances, type Entry } from './ledger';
 import {
   fundLedger,
+  fundsOverview,
   isSetAside,
+  lastMovementText,
   outflowInput,
   outflowWarnings,
   planOutflow,
@@ -270,5 +272,91 @@ describe('outflowWarnings', () => {
   it('says nothing when the fund ends at zero or above', () => {
     const planned = { fundId: titheOfTithes.id, date: '2026-12-10', concept: 'Ayuda', amount: 33_400_000n };
     expect(outflowWarnings(book, planned)).toEqual([]);
+  });
+});
+
+describe('the opening balance a fund was created with (issue 172)', () => {
+  const start = outflow('o-start', { fundId: building.id, date: '2026-12-05', concept: 'Saldo inicial', amount: 20_000_000n });
+  const paid = outflow('o-paint', { fundId: building.id, date: '2026-12-12', concept: 'Pintura del salón', amount: 5_000_000n });
+
+  it('is its first entry: money that comes in, which is not an outflow to correct', () => {
+    const book = fundLedger(building, [], [paid], [], [start]);
+
+    expect(book.balance).toBe(15_000_000n);
+    expect(book.rows.at(-1)).toMatchObject({
+      id: 'o-start',
+      source: 'OPENING',
+      type: 'OPENING_BALANCE',
+      concept: 'Saldo inicial',
+      in: 20_000_000n,
+      out: null,
+      balance: 20_000_000n,
+      reconciled: false,
+      reversible: false,
+    });
+  });
+
+  it('counts before warning that an outflow leaves the fund below zero', () => {
+    const planned = { fundId: building.id, date: '2026-12-13', concept: 'Pago', amount: 20_000_000n };
+
+    expect(outflowWarnings({ fund: building, entries: [], outflows: [], openings: [start] }, planned)).toEqual([]);
+  });
+
+  it('is only of its fund', () => {
+    expect(fundLedger(titheOfTithes, [], [], [], [start]).rows).toEqual([]);
+  });
+});
+
+describe('what a card of the screen Fondos says of the last movement (issue 172)', () => {
+  const last = (...args: Parameters<typeof fundLedger>) => lastMovementText(fundLedger(...args).rows[0]);
+
+  it('names the fortnight a transfer came from', () => {
+    expect(last(titheOfTithes, [firstTransfer], [], reconciliations)).toBe('Entró $144.000 · quincena del 15 de noviembre');
+  });
+
+  it('says what went out, what for and when', () => {
+    const paid = outflow('o-paint', { date: '2026-12-12', concept: 'Pintura del salón', amount: 30_000_000n });
+
+    expect(last(titheOfTithes, [], [paid])).toBe('Salió $300.000 · Pintura del salón · 12-dic-2026');
+  });
+
+  it('says the opening balance with its date', () => {
+    const start = outflow('o-start', { fundId: building.id, date: '2026-12-22', concept: 'Saldo inicial', amount: 20_000_000n });
+
+    expect(last(building, [], [], [], [start])).toBe('Entró $200.000 · Saldo inicial · 22-dic-2026');
+  });
+
+  it('says so when there is none', () => {
+    expect(lastMovementText(undefined)).toBe('Sin movimientos todavía');
+  });
+});
+
+describe('fundsOverview, the screen Fondos (issue 172)', () => {
+  const missions = fund('f-ms', 'Misiones');
+  const start = outflow('o-start', { fundId: building.id, date: '2026-12-05', concept: 'Saldo inicial', amount: 20_000_000n });
+  const view = () =>
+    fundsOverview({
+      funds: [missions, general, retired, closed, building, titheOfTithes],
+      entries: [firstTransfer],
+      outflows: [],
+      openings: [start],
+      reconciliations,
+      deactivatedOn: new Map([[closed.id, '2026-11-02']]),
+    });
+
+  it('has the active set-aside funds, the Diezmo de diezmos first and the rest by name, each with its balance', () => {
+    expect(view().funds).toEqual([
+      { id: titheOfTithes.id, name: 'Diezmo de diezmos', kind: 'TITHE_OF_TITHES', balance: 14_400_000n, last: 'Entró $144.000 · quincena del 15 de noviembre' },
+      { id: missions.id, name: 'Misiones', kind: 'REGULAR', balance: 0n, last: 'Sin movimientos todavía' },
+      { id: building.id, name: 'Protemplo', kind: 'REGULAR', balance: 20_000_000n, last: 'Entró $200.000 · Saldo inicial · 5-dic-2026' },
+    ]);
+  });
+
+  it('adds up what is set aside, without the General', () => {
+    expect(view().total).toBe(34_400_000n);
+  });
+
+  it('keeps the deactivated ones apart, with the day they were, and never the General nor the retired', () => {
+    expect(view().inactive).toEqual([{ id: closed.id, name: 'Fondo viejo', balance: 0n, deactivatedOn: '2026-11-02' }]);
   });
 });

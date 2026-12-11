@@ -39,8 +39,8 @@ export type ReconciliationName = { id: string; fortnight: string; opening: boole
 /** One line of the ledger of a fund: Fecha | Concepto | Entra | Sale | Saldo. */
 export type FundLedgerRow = {
   id: string;
-  /** An outflow of the fund, or an entry of the book that moved its money. */
-  source: 'OUTFLOW' | 'ENTRY';
+  /** An outflow of the fund, the opening balance it was created with, or an entry of the book that moved its money. */
+  source: 'OUTFLOW' | 'OPENING' | 'ENTRY';
   type: EntryType | 'OUTFLOW';
   date: string;
   concept: string;
@@ -157,6 +157,7 @@ export function fundLedger(
   entries: readonly Entry[],
   outflows: readonly Outflow[],
   reconciliations: readonly ReconciliationName[] = [],
+  openings: readonly Outflow[] = [],
 ): FundLedger {
   const fortnights = new Map(reconciliations.filter((item) => !item.opening).map((item) => [item.id, fortnightName(item.fortnight)]));
   const reversed = new Set(entries.map((entry) => entry.reversesId).filter(Boolean));
@@ -236,10 +237,36 @@ export function outflowTotals(outflows: readonly Outflow[]): Map<string, Cents> 
  * the church: without the one being corrected.
  */
 export function outflowWarnings(
-  book: { fund: Fund; entries: readonly Entry[]; outflows: readonly Outflow[] },
+  book: { fund: Fund; entries: readonly Entry[]; outflows: readonly Outflow[]; openings?: readonly Outflow[] },
   outflow: PlannedOutflow,
 ): Warning[] {
   const after = fundLedger(book.fund, book.entries, book.outflows).balance - outflow.amount;
   if (after >= 0n) return [];
   return [{ code: 'FUND_NEGATIVE', message: `Esta salida deja el fondo «${book.fund.name}» en ${formatPesos(after)}.` }];
+}
+
+/** A card of the screen Fondos: a set-aside fund, what it holds and its last movement. */
+export type FundCard = { id: string; name: string; kind: Fund['kind']; balance: Cents; last: string };
+
+/** A deactivated fund, folded at the end of the screen. `deactivatedOn` is YYYY-MM-DD, if the log says. */
+export type InactiveFund = { id: string; name: string; balance: Cents; deactivatedOn: string | null };
+
+export type FundsOverview = { funds: FundCard[]; inactive: InactiveFund[]; total: Cents };
+
+/** The last movement of a fund, as its card says it. */
+export function lastMovementText(row: FundLedgerRow | undefined): string {
+  return '';
+}
+
+/** The screen Fondos (issue 172). */
+export function fundsOverview(book: {
+  funds: readonly Fund[];
+  entries: readonly Entry[];
+  outflows: readonly Outflow[];
+  /** The opening balances the funds were created with. */
+  openings: readonly Outflow[];
+  reconciliations: readonly ReconciliationName[];
+  deactivatedOn: ReadonlyMap<string, string>;
+}): FundsOverview {
+  return { funds: [], inactive: [], total: 0n };
 }

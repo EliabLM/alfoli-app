@@ -67,7 +67,7 @@ export function renameFund(db: Db, userId: string, fundId: string, name: string)
 
 export function setFundActive(db: Db, userId: string, fundId: string, active: boolean): Promise<Fund> {
   return asTreasurer(db, userId, async (context) =>
-    saveFundChange(context, planFundActive(await loadFunds(context.tx), fundId, active), (_, after) =>
+    saveFundChange(context, planFundActive(await loadFunds(context.tx), fundId, active, 0n), (_, after) =>
       after.active ? 'fund.activated' : 'fund.deactivated',
     ),
   );

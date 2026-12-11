@@ -115,3 +115,8 @@ const RANK: Record<LineItemKind, number> = { TITHE_OF_TITHES: 0, PAYROLL: 1, REG
 export function byCatalogOrder(a: LineItem, b: LineItem): number {
   return Number(b.active) - Number(a.active) || RANK[a.kind] - RANK[b.kind] || a.name.localeCompare(b.name, 'es');
 }
+
+/** The line item a new fund is born with, so it shows in the next distribution (issue 172). */
+export function planFundLineItem(items: readonly { name: string }[], fund: { id: string; name: string }): NewLineItem {
+  return { name: '', kind: 'REGULAR', type: 'TRANSFER', toFundId: fund.id, ministryId: null, active: true };
+}

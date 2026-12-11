@@ -4,6 +4,8 @@
  * asks these functions what to change and saves the result.
  */
 
+import type { Cents } from './money';
+
 /**
  * The kind marks the funds the rules rely on, so they can be renamed: they are
  * found by kind, never by name. GENERAL takes the tithes and the offerings,
@@ -25,7 +27,8 @@ export type Fund = {
 export type NewFund = Omit<Fund, 'id'>;
 
 export type Rejection = { ok: false; errors: string[] };
-export type NewFundResult = { ok: true; fund: NewFund } | Rejection;
+/** `openingBalance` is what the fund already had on paper, or null. */
+export type NewFundResult = { ok: true; fund: NewFund; openingBalance: Cents | null } | Rejection;
 /** A change to one fund: the service saves `after` and logs both. */
 export type FundChangeResult = { ok: true; before: Fund; after: Fund } | Rejection;
 
@@ -50,11 +53,14 @@ function nameError(funds: readonly Fund[], name: string, selfId?: string): strin
   return taken ? `Ya existe un fondo con el nombre «${taken.name}».` : null;
 }
 
-export function planNewFund(funds: readonly Fund[], input: { name: string; restricted?: boolean }): NewFundResult {
+export function planNewFund(
+  funds: readonly Fund[],
+  input: { name: string; restricted?: boolean; openingBalance?: string },
+): NewFundResult {
   const name = cleanName(input.name);
   const error = nameError(funds, name);
   if (error) return reject(error);
-  return { ok: true, fund: { name, kind: 'REGULAR', active: true, restricted: input.restricted ?? false } };
+  return { ok: true, fund: { name, kind: 'REGULAR', active: true, restricted: input.restricted ?? false }, openingBalance: null };
 }
 
 export function planFundRename(funds: readonly Fund[], fundId: string, newName: string): FundChangeResult {
@@ -70,7 +76,13 @@ function findFund(funds: readonly Fund[], fundId: string): Fund | null {
   return funds.find((fund) => fund.id === fundId) ?? null;
 }
 
-export function planFundActive(funds: readonly Fund[], fundId: string, active: boolean): FundChangeResult {
+export function planFundActive(
+  funds: readonly Fund[],
+  fundId: string,
+  active: boolean,
+  /** What the fund holds: it is only deactivated with nothing. */
+  balance: Cents,
+): FundChangeResult {
   const fund = findFund(funds, fundId);
   if (!fund) return reject('El fondo no existe.');
   // What were recorded in it would not count as a tithe nor as an offering.
