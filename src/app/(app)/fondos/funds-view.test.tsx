@@ -114,7 +114,7 @@ describe('creating a fund', () => {
   it('asks only for the name and, if it had money, the opening balance, and says its line item is created', async () => {
     const { sent, loads } = renderView();
     const dialog = openDialog();
-    expect(within(dialog).getByText('También se crea su rubro de traslado, con el mismo nombre, para que salga en el reparto.')).toBeDefined();
+    expect(within(dialog).getByText('Se crea también su rubro de traslado para el reparto.')).toBeDefined();
     expect(within(dialog).queryByRole('checkbox')).toBeNull();
 
     fireEvent.change(within(dialog).getByLabelText('Nombre'), { target: { value: 'Ayuda social' } });
