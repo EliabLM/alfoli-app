@@ -58,12 +58,17 @@
     "vitest": "4.1.12"
   },
   "pnpm": {
+    "//": "Quitar overrides cuando next (postcss >=8.5.23) y prisma (effect >=3.22.1) los traigan en una versión de su línea actual (next 15.x, prisma 7.x); hoy 15.5.29 y 7.10.1 fijan versiones vulnerables. Ver issue #232.",
     "onlyBuiltDependencies": [
       "@prisma/engines",
       "esbuild",
       "prisma",
       "sharp",
       "unrs-resolver"
-    ]
+    ],
+    "overrides": {
+      "postcss": "^8.5.23",
+      "effect": "^3.22.1"
+    }
   }
 }
