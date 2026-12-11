@@ -18,6 +18,8 @@ const CHURCH_TABLES = [
   'money_accounts',
   'reconciliation_real_money',
   'fund_entries',
+  'distribution_lines',
+  'distribution_parts',
 ];
 
 afterAll(async () => {

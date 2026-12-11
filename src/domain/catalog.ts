@@ -99,7 +99,7 @@ export function planItemDeletion<T extends CatalogItem>(
   items: readonly T[],
   id: string,
   /** `defaultOf`: the line items that have it as their default ministry. */
-  usage: { movementCount: number; defaultOf?: readonly string[] },
+  usage: { movementCount: number; defaultOf?: readonly string[]; distributionCount?: number },
 ): { ok: true; item: T } | Rejection {
   const item = findItem(items, id);
   if (!item) return reject(`El ${noun} no existe.`);
