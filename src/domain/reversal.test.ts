@@ -123,12 +123,11 @@ describe('planReversal', () => {
 });
 
 describe('reversedTitle: how a reversal names what it undoes (issue #212)', () => {
-  const withTithes = [...funds, fund('di', 'Diezmos', { kind: 'TITHES' })];
   const members = [{ id: 'm1', name: 'Familia Ríos Prueba', type: 'FAMILY' as const, active: true }];
-  const tithe = (over: Partial<Entry> = {}) => entry({ fundId: 'di', memberId: 'm1', concept: 'Diezmo', ...over });
+  const tithe = (over: Partial<Entry> = {}) => entry({ incomeClass: 'TITHE', memberId: 'm1', concept: 'Diezmo', ...over });
   const anonymous = (over: Partial<Entry> = {}) => tithe({ memberId: null, anonymous: true, concept: 'Diezmo anónimo', ...over });
   /** The title read from the row of the book of the reversal of an entry. */
-  const titleOf = (original: Entry) => reversedTitle(ledger(withTithes, [reverse(original)], { members }).rows[0]);
+  const titleOf = (original: Entry) => reversedTitle(ledger(funds, [reverse(original)], { members }).rows[0]);
 
   it('names the member of a tithe', () => {
     expect(titleOf(tithe())).toBe('Diezmo · Familia Ríos Prueba');
