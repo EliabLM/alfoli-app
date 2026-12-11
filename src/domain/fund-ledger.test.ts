@@ -240,12 +240,19 @@ describe('planOutflow', () => {
 });
 
 describe('planOutflowEdit', () => {
-  it('follows the rules of a new one and keeps its fund, even if it was deactivated since', () => {
-    expect(planOutflowEdit(closed, outflow('o-1', { fundId: closed.id }), { ...valid, amount: '90.000' })).toEqual({
+  it('follows the rules of a new one and keeps its fund', () => {
+    expect(planOutflowEdit(titheOfTithes, leader, { ...valid, amount: '90.000' })).toEqual({
       ok: true,
-      outflow: { fundId: 'f-cl', date: '2026-12-06', concept: 'Líder de alabanza: Ana Gómez', amount: 9_000_000n },
+      outflow: { fundId: titheOfTithes.id, date: '2026-12-06', concept: 'Líder de alabanza: Ana Gómez', amount: 9_000_000n },
     });
     expect(planOutflowEdit(titheOfTithes, leader, { ...valid, concept: '' })).toEqual({ ok: false, errors: ['Falta el concepto.'] });
+  });
+
+  it('corrects nothing of a deactivated fund, which stays with nothing', () => {
+    expect(planOutflowEdit(closed, outflow('o-1', { fundId: closed.id }), valid)).toEqual({
+      ok: false,
+      errors: ['El fondo «Fondo viejo» está desactivado: reactívelo para corregir sus salidas.'],
+    });
   });
 });
 

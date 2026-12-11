@@ -45,17 +45,19 @@ function server(answers: Partial<Record<keyof OutflowActions, FormState>> = {}) 
   return { actions, sent };
 }
 
-function renderView({ canWrite = true, rows = ROWS, balance = 6_000_000n, negative = false, answers = {} } = {} as {
+function renderView({ canWrite = true, active = true, rows = ROWS, balance = 6_000_000n, negative = false, answers = {} } = {} as {
   canWrite?: boolean;
+  active?: boolean;
   rows?: FundLedgerRow[];
   balance?: bigint;
   negative?: boolean;
   answers?: Partial<Record<keyof OutflowActions, FormState>>;
 }) {
   const fake = server(answers);
+  const fund = { id: 'f-dd', name: 'Diezmo de diezmos', active };
   render(
     <FundLedgerView
-      fund={{ id: 'f-dd', name: 'Diezmo de diezmos' }}
+      fund={fund}
       rows={rows}
       balance={balance}
       negative={negative}
@@ -103,6 +105,15 @@ describe('the ledger of a fund (issue 170)', () => {
     expect(screen.queryByRole('form')).toBeNull();
     expect(screen.queryAllByRole('button')).toEqual([]);
     expect(screen.queryByRole('link', { name: /Anular|Editar/ })).toBeNull();
+  });
+
+  it('of a deactivated fund has no form and no button that touches its outflows, and says why', () => {
+    renderView({ active: false, balance: 0n });
+
+    expect(screen.queryByRole('form')).toBeNull();
+    expect(screen.queryAllByRole('button')).toEqual([]);
+    expect(screen.getByText('Este fondo está desactivado: reactívelo en Fondos para registrar o corregir salidas.')).toBeTruthy();
+    expect(movement('Baterista: Luis Pérez').getByText('Sale $80.000')).toBeTruthy();
   });
 
   it('records an outflow dated today by default, and says that no entries are recorded here', async () => {

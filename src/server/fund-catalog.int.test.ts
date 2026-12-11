@@ -177,6 +177,48 @@ describe('deactivating a fund', () => {
   });
 });
 
+describe('the outflows of a deactivated fund', () => {
+  /** A fund deactivated once an outflow left it with nothing. */
+  async function deactivated() {
+    const fund = await createFund(db, a.treasurerId, { name: 'Misiones', openingBalance: '200.000' }, NOW);
+    const saved = await recordOutflow(db, a.treasurerId, fund.id, outflow('200.000'));
+    return { fund, saved };
+  }
+
+  const refused = (what: string) => ({ errors: [`El fondo «Misiones» está desactivado: reactívelo para ${what}.`] });
+
+  it('are not recorded, corrected nor deleted, so it stays with nothing', async () => {
+    const { fund, saved } = await deactivated();
+    await setFundActive(db, a.treasurerId, fund.id, false);
+    const logged = (await auditLog(a.churchId)).length;
+
+    await expect(recordOutflow(db, a.treasurerId, fund.id, outflow('50.000'))).rejects.toMatchObject(refused('registrar salidas'));
+    await expect(editOutflow(db, a.treasurerId, saved.id, outflow('50.000'))).rejects.toMatchObject(refused('corregir sus salidas'));
+    await expect(deleteOutflow(db, a.treasurerId, saved.id)).rejects.toMatchObject(refused('borrar sus salidas'));
+
+    expect(await getFundLedger(db, a.treasurerId, fund.id)).toMatchObject({ balance: 0n, rows: [{ id: saved.id }, { source: 'OPENING' }] });
+    expect(await auditLog(a.churchId)).toHaveLength(logged);
+  });
+
+  it('wait for a deactivation in progress, so the fund never ends deactivated with money', async () => {
+    const { fund, saved } = await deactivated();
+    let attempt: Promise<unknown> | undefined;
+
+    // Another session is deactivating the fund and has not committed yet.
+    await asApp({ churchId: a.churchId }, async (client) => {
+      await client.query('SELECT id FROM funds WHERE id = $1 FOR UPDATE', [fund.id]);
+      await client.query('UPDATE funds SET active = false WHERE id = $1', [fund.id]);
+      attempt = deleteOutflow(db, a.treasurerId, saved.id).then(
+        () => 'deleted',
+        (error: { errors: string[] }) => error,
+      );
+      await new Promise((resolve) => setTimeout(resolve, 500));
+    });
+
+    expect(await attempt).toMatchObject(refused('borrar sus salidas'));
+  });
+});
+
 describe('the screen Fondos', () => {
   it('has each set-aside fund with its balance and last movement, for the treasurer and the pastor', async () => {
     const fund = await createFund(db, a.treasurerId, { name: 'Misiones', openingBalance: '200.000' }, NOW);
