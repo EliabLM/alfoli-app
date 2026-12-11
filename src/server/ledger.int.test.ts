@@ -18,20 +18,18 @@ import {
 const db = createDb(process.env.DATABASE_URL_APP!);
 
 let a: Church;
-let offerings: { id: string };
-let tithes: { id: string };
+let general: { id: string };
 let building: { id: string };
 
-/** The funds every church starts with are found by kind, as the rules do. */
-async function fundOfKind(userId: string, kind: 'TITHES' | 'OFFERINGS') {
-  return (await listFunds(db, userId)).find((fund) => fund.kind === kind)!;
+/** The fund General every church starts with is found by kind, as the rules do. */
+async function generalOf(userId: string) {
+  return (await listFunds(db, userId)).find((fund) => fund.kind === 'GENERAL')!;
 }
 
 beforeEach(async () => {
   await resetDatabase();
   a = await makeChurch(db, 'Iglesia A');
-  offerings = await fundOfKind(a.treasurerId, 'OFFERINGS');
-  tithes = await fundOfKind(a.treasurerId, 'TITHES');
+  general = await generalOf(a.treasurerId);
   building = await createFund(db, a.treasurerId, { name: 'Protemplo' });
 });
 
@@ -48,18 +46,20 @@ const storedAmounts = (churchId: string) =>
     (await client.query(`SELECT concept, amount::text AS amount FROM entries ORDER BY concept`)).rows,
   );
 
+/** An offering of the fund General; of another fund, an income without class. */
 const offering = (fundId: string, extra: Partial<Parameters<typeof recordIncome>[2]> = {}) => ({
   date: '2026-12-06',
   concept: 'Ofrenda culto dominical',
   amount: '150.000',
   fundId,
+  ...(fundId !== building.id && { incomeClass: 'OFFERING' }),
   accountId: a.cashId,
   ...extra,
 });
 
 describe('recordIncome', () => {
   it('records a cash offering and a transfer, and the ledger shows them with their balances', async () => {
-    await recordIncome(db, a.treasurerId, offering(offerings.id));
+    await recordIncome(db, a.treasurerId, offering(general.id));
     await recordIncome(
       db,
       a.treasurerId,
@@ -69,13 +69,12 @@ describe('recordIncome', () => {
     const book = await getLedger(db, a.treasurerId);
 
     expect(book.rows).toEqual([
-      expect.objectContaining({ date: '2026-12-06', concept: 'Ofrenda culto dominical', fundName: 'Ofrendas', accountName: 'Efectivo', income: 15_000_000n, expense: null, balance: 15_000_000n }),
+      expect.objectContaining({ date: '2026-12-06', concept: 'Ofrenda culto dominical', fundName: 'General', accountName: 'Efectivo', income: 15_000_000n, expense: null, balance: 15_000_000n }),
       expect.objectContaining({ date: '2026-12-07', concept: 'Transferencia protemplo', fundName: 'Protemplo', accountName: 'Nequi del tesorero', income: 8_000_000n, expense: null, balance: 23_000_000n }),
     ]);
     expect(book.byFund).toEqual([
       { fundId: expect.any(String), name: 'Diezmo de diezmos', balance: 0n },
-      { fundId: tithes.id, name: 'Diezmos', balance: 0n },
-      { fundId: offerings.id, name: 'Ofrendas', balance: 15_000_000n },
+      { fundId: general.id, name: 'General', balance: 15_000_000n },
       { fundId: building.id, name: 'Protemplo', balance: 8_000_000n },
     ]);
     expect(book.byAccount).toEqual([
@@ -85,8 +84,8 @@ describe('recordIncome', () => {
   });
 
   it('keeps the amount written with thousands separators exact', async () => {
-    await recordIncome(db, a.treasurerId, offering(offerings.id, { concept: 'Grande', amount: '999.999.999.999' }));
-    await recordIncome(db, a.treasurerId, offering(offerings.id, { concept: 'Pequeña', amount: '1.234.567' }));
+    await recordIncome(db, a.treasurerId, offering(general.id, { concept: 'Grande', amount: '999.999.999.999' }));
+    await recordIncome(db, a.treasurerId, offering(general.id, { concept: 'Pequeña', amount: '1.234.567' }));
 
     expect(await storedAmounts(a.churchId)).toEqual([
       { concept: 'Grande', amount: '999999999999.00' },
@@ -96,7 +95,7 @@ describe('recordIncome', () => {
   });
 
   it('records the income in the audit log, in the same transaction', async () => {
-    const entry = await recordIncome(db, a.treasurerId, offering(offerings.id));
+    const entry = await recordIncome(db, a.treasurerId, offering(general.id));
 
     expect(await entryLog(a.churchId)).toEqual([
       {
@@ -110,7 +109,8 @@ describe('recordIncome', () => {
           date: '2026-12-06',
           concept: 'Ofrenda culto dominical',
           amount: '150000.00',
-          fundId: offerings.id,
+          fundId: general.id,
+          incomeClass: 'OFFERING',
           accountId: a.cashId,
           memberId: null,
         },
@@ -129,16 +129,16 @@ describe('recordIncome', () => {
   });
 
   it('does not let a pastor record, though the pastor reads the ledger', async () => {
-    await recordIncome(db, a.treasurerId, offering(offerings.id));
+    await recordIncome(db, a.treasurerId, offering(general.id));
 
-    await expect(recordIncome(db, a.pastorId, offering(offerings.id))).rejects.toThrow(NotAllowedError);
+    await expect(recordIncome(db, a.pastorId, offering(general.id))).rejects.toThrow(NotAllowedError);
 
     expect((await getLedger(db, a.pastorId)).rows).toHaveLength(1);
     expect(await entryLog(a.churchId)).toHaveLength(1);
   });
 
   it('does not let a user without a church record or read', async () => {
-    await expect(recordIncome(db, 'usuario-sin-iglesia', offering(offerings.id))).rejects.toThrow(NotAllowedError);
+    await expect(recordIncome(db, 'usuario-sin-iglesia', offering(general.id))).rejects.toThrow(NotAllowedError);
     await expect(getLedger(db, 'usuario-sin-iglesia')).rejects.toThrow(NotAllowedError);
   });
 });
@@ -151,7 +151,7 @@ describe('a tithe with its member (stories 23 and 24)', () => {
   });
 
   const tithe = (extra: Partial<Parameters<typeof recordIncome>[2]> = {}) =>
-    offering(tithes.id, { concept: '', accountId: a.nequiId, memberId: rincon.id, ...extra });
+    offering(general.id, { concept: '', incomeClass: 'TITHE', accountId: a.nequiId, memberId: rincon.id, ...extra });
 
   it('records a tithe with the member who gave it, and the ledger shows the member to the treasurer and the pastors', async () => {
     const entry = await recordIncome(db, a.treasurerId, tithe());
@@ -159,13 +159,13 @@ describe('a tithe with its member (stories 23 and 24)', () => {
     expect(entry).toMatchObject({ concept: 'Diezmo', memberId: rincon.id });
     for (const reader of [a.treasurerId, a.pastorId]) {
       expect((await getLedger(db, reader)).rows).toEqual([
-        expect.objectContaining({ concept: 'Diezmo', fundName: 'Diezmos', memberId: rincon.id, memberName: 'Rincón Ortega', income: 15_000_000n }),
+        expect.objectContaining({ concept: 'Diezmo', fundName: 'General', memberId: rincon.id, memberName: 'Rincón Ortega', income: 15_000_000n }),
       ]);
     }
   });
 
   it('records an envelope offering without a member', async () => {
-    await recordIncome(db, a.treasurerId, offering(offerings.id, { concept: '' }));
+    await recordIncome(db, a.treasurerId, offering(general.id, { concept: '' }));
 
     expect((await getLedger(db, a.treasurerId)).rows).toEqual([
       expect.objectContaining({ concept: 'Ofrenda', memberId: null, memberName: null }),
@@ -180,7 +180,7 @@ describe('a tithe with its member (stories 23 and 24)', () => {
       expect.objectContaining({
         action: 'entry.created',
         entityId: entry.id,
-        after: { type: 'INCOME', date: '2026-12-06', concept: 'Diezmo', amount: '150000.00', fundId: tithes.id, accountId: a.nequiId, memberId: rincon.id },
+        after: { type: 'INCOME', date: '2026-12-06', concept: 'Diezmo', amount: '150000.00', fundId: general.id, incomeClass: 'TITHE', accountId: a.nequiId, memberId: rincon.id },
       }),
     ]);
     expect(JSON.stringify(await auditLog(a.churchId))).not.toContain('Rincón');
@@ -192,7 +192,7 @@ describe('a tithe with its member (stories 23 and 24)', () => {
     await expect(recordIncome(db, a.treasurerId, tithe({ memberId: '' }))).rejects.toMatchObject({
       errors: ['Elija el miembro o marque Anónimo.'],
     });
-    await expect(recordIncome(db, a.treasurerId, offering(offerings.id, { memberId: rincon.id }))).rejects.toMatchObject({
+    await expect(recordIncome(db, a.treasurerId, offering(general.id, { memberId: rincon.id }))).rejects.toMatchObject({
       errors: ['La ofrenda no se identifica con un miembro: déjela sin miembro.'],
     });
     await expect(recordIncome(db, a.treasurerId, tithe())).rejects.toMatchObject({
@@ -223,8 +223,8 @@ describe('a tithe with its member (stories 23 and 24)', () => {
     beforeEach(async () => {
       b = await makeChurch(db, 'Iglesia B');
       memberOfB = await createMember(db, b.treasurerId, { name: 'Galvis Mora', type: 'FAMILY' });
-      tithesOfB = await fundOfKind(b.treasurerId, 'TITHES');
-      await recordIncome(db, b.treasurerId, offering(tithesOfB.id, { concept: '', memberId: memberOfB.id, accountId: b.cashId }));
+      tithesOfB = await generalOf(b.treasurerId);
+      await recordIncome(db, b.treasurerId, offering(tithesOfB.id, { concept: '', incomeClass: 'TITHE', memberId: memberOfB.id, accountId: b.cashId }));
     });
 
     it('a treasurer cannot record a tithe under a member of another church, even with its id', async () => {
@@ -244,9 +244,9 @@ describe('a tithe with its member (stories 23 and 24)', () => {
     it('the database refuses an entry of one church pointing to a member of another', async () => {
       const insert = asApp({ churchId: a.churchId }, (client) =>
         client.query(
-          `INSERT INTO entries (id, church_id, type, date, concept, amount, fund_id, account_id, member_id, recorded_by)
-           VALUES ($1, $2, 'INCOME', '2026-12-06', 'Cruzado', 1000, $3, (SELECT id FROM money_accounts WHERE kind = 'CASH'), $4, $5)`,
-          [randomUUID(), a.churchId, tithes.id, memberOfB.id, a.treasurerId],
+          `INSERT INTO entries (id, church_id, type, date, concept, amount, fund_id, income_class, account_id, member_id, recorded_by)
+           VALUES ($1, $2, 'INCOME', '2026-12-06', 'Cruzado', 1000, $3, 'TITHE', (SELECT id FROM money_accounts WHERE kind = 'CASH'), $4, $5)`,
+          [randomUUID(), a.churchId, general.id, memberOfB.id, a.treasurerId],
         ),
       );
 
@@ -280,11 +280,11 @@ describe('a fund with entries', () => {
   });
 
   it('a fund without entries is still deleted', async () => {
-    await recordIncome(db, a.treasurerId, offering(offerings.id));
+    await recordIncome(db, a.treasurerId, offering(general.id));
 
     await deleteFund(db, a.treasurerId, building.id);
 
-    expect((await listFunds(db, a.treasurerId)).map((fund) => fund.name)).toEqual(['Diezmo de diezmos', 'Diezmos', 'Ofrendas']);
+    expect((await listFunds(db, a.treasurerId)).map((fund) => fund.name)).toEqual(['Diezmo de diezmos', 'General']);
   });
 });
 
@@ -292,9 +292,9 @@ describe('the entries table', () => {
   it('refuses an amount of zero or less, whatever the app sends', async () => {
     const insert = asApp({ churchId: a.churchId }, (client) =>
       client.query(
-        `INSERT INTO entries (id, church_id, type, date, concept, amount, fund_id, account_id, recorded_by)
-         VALUES ($1, $2, 'INCOME', '2026-12-06', 'Cero', 0, $3, (SELECT id FROM money_accounts WHERE kind = 'CASH'), $4)`,
-        [randomUUID(), a.churchId, offerings.id, a.treasurerId],
+        `INSERT INTO entries (id, church_id, type, date, concept, amount, fund_id, income_class, account_id, recorded_by)
+         VALUES ($1, $2, 'INCOME', '2026-12-06', 'Cero', 0, $3, 'OFFERING', (SELECT id FROM money_accounts WHERE kind = 'CASH'), $4)`,
+        [randomUUID(), a.churchId, general.id, a.treasurerId],
       ),
     );
 
@@ -308,12 +308,12 @@ describe('with two churches', () => {
 
   beforeEach(async () => {
     b = await makeChurch(db, 'Iglesia B');
-    fundOfB = await fundOfKind(b.treasurerId, 'OFFERINGS');
+    fundOfB = await generalOf(b.treasurerId);
     await recordIncome(db, b.treasurerId, offering(fundOfB.id, { concept: 'Ofrenda de B', amount: '70.000', accountId: b.cashId }));
   });
 
   it('each church sees only its own entries and balances', async () => {
-    await recordIncome(db, a.treasurerId, offering(offerings.id, { concept: 'Ofrenda de A' }));
+    await recordIncome(db, a.treasurerId, offering(general.id, { concept: 'Ofrenda de A' }));
 
     const ofA = await getLedger(db, a.treasurerId);
     const ofB = await getLedger(db, b.pastorId);

@@ -25,17 +25,14 @@ let a: Church;
 let b: Church;
 let meeting: { id: string };
 let memberId: string;
-let fundId: Record<'TITHES' | 'OFFERINGS', string>;
+let general: string;
 
 beforeEach(async () => {
   await resetDatabase();
   a = await makeChurch(db, 'Iglesia A');
   b = await makeChurch(db, 'Iglesia B');
   const funds = await listFunds(db, a.treasurerId);
-  fundId = {
-    TITHES: funds.find((fund) => fund.kind === 'TITHES')!.id,
-    OFFERINGS: funds.find((fund) => fund.kind === 'OFFERINGS')!.id,
-  };
+  general = funds.find((fund) => fund.kind === 'GENERAL')!.id;
   memberId = (await createMember(db, a.treasurerId, { name: 'Familia Ríos Prueba', type: 'FAMILY' })).id;
   meeting = await openReconciliation(db, a.treasurerId, new Date('2026-12-06T20:00:00Z'));
 });
@@ -58,7 +55,7 @@ describe('recordEnvelope', () => {
   it('records a pending cash tithe with its member and writes the audit log', async () => {
     const saved = await envelope();
 
-    expect(saved).toMatchObject({ date: '2026-11-30', fundId: fundId.TITHES, accountId: a.cashId, memberId, reconciliationId: null });
+    expect(saved).toMatchObject({ date: '2026-11-30', fundId: general, incomeClass: 'TITHE', accountId: a.cashId, memberId, reconciliationId: null });
     expect((await sheet()).envelopes).toMatchObject({ total: 12_000_000n, lines: [{ id: saved.id, memberName: 'Familia Ríos Prueba' }] });
     expect(await entryLog()).toEqual([
       expect.objectContaining({ action: 'entry.created', entityId: saved.id, after: expect.objectContaining({ amount: '120000.00', memberId }) }),
@@ -91,7 +88,7 @@ describe('recordLooseCash', () => {
 
     expect(second.id).not.toBe(first.id);
     for (const saved of [first, second]) {
-      expect(saved).toMatchObject({ date: '2026-11-30', fundId: fundId.OFFERINGS, accountId: a.cashId, looseCashOfId: meeting.id });
+      expect(saved).toMatchObject({ date: '2026-11-30', fundId: general, incomeClass: 'OFFERING', accountId: a.cashId, looseCashOfId: meeting.id });
     }
     expect((await sheet()).looseCash).toMatchObject({
       total: 35_000_000n,
@@ -110,9 +107,9 @@ describe('recordLooseCash', () => {
     // As the previous version saved it: the one marked entry of the meeting.
     await asApp({ churchId: a.churchId }, (client) =>
       client.query(
-        `INSERT INTO entries (id, church_id, type, date, concept, amount, fund_id, account_id, recorded_by, loose_cash_of_id, recorded_at)
-         VALUES (gen_random_uuid(), $1, 'INCOME', '2026-11-30', 'Ofrenda suelta', 7000, $2, (SELECT id FROM money_accounts WHERE kind = 'CASH'), $3, $4, '2026-12-06T10:00:00Z')`,
-        [a.churchId, fundId.OFFERINGS, a.treasurerId, meeting.id],
+        `INSERT INTO entries (id, church_id, type, date, concept, amount, fund_id, income_class, account_id, recorded_by, loose_cash_of_id, recorded_at)
+         VALUES (gen_random_uuid(), $1, 'INCOME', '2026-11-30', 'Ofrenda suelta', 7000, $2, 'OFFERING', (SELECT id FROM money_accounts WHERE kind = 'CASH'), $3, $4, '2026-12-06T10:00:00Z')`,
+        [a.churchId, general, a.treasurerId, meeting.id],
       ),
     );
     await looseCash('1.000', 'Ofrenda nueva');
@@ -124,9 +121,9 @@ describe('recordLooseCash', () => {
     const other = await openReconciliation(db, b.treasurerId, new Date('2026-12-06T20:00:00Z'));
     const insert = asApp({ churchId: a.churchId }, (client) =>
       client.query(
-        `INSERT INTO entries (id, church_id, type, date, concept, amount, fund_id, account_id, recorded_by, loose_cash_of_id)
-         VALUES (gen_random_uuid(), $1, 'INCOME', '2026-12-06', 'Otra', 1000, $2, (SELECT id FROM money_accounts WHERE kind = 'CASH'), $3, $4)`,
-        [a.churchId, fundId.OFFERINGS, a.treasurerId, other.id],
+        `INSERT INTO entries (id, church_id, type, date, concept, amount, fund_id, income_class, account_id, recorded_by, loose_cash_of_id)
+         VALUES (gen_random_uuid(), $1, 'INCOME', '2026-12-06', 'Otra', 1000, $2, 'OFFERING', (SELECT id FROM money_accounts WHERE kind = 'CASH'), $3, $4)`,
+        [a.churchId, general, a.treasurerId, other.id],
       ),
     );
 
@@ -188,7 +185,8 @@ describe('correcting and deleting a cash offering', () => {
       date: '2026-12-04',
       concept: 'Ofrenda del culto',
       amount: '20.000',
-      fundId: fundId.OFFERINGS,
+      fundId: general,
+      incomeClass: 'OFFERING',
       accountId: a.cashId,
     });
 
@@ -226,13 +224,14 @@ describe('correcting and deleting a cash offering', () => {
     expect(deleted).toBe(true);
   });
 
-  it('leaves the list if it was moved to another fund in the book, and is not corrected from the count', async () => {
+  it('leaves the list if it was turned into a tithe in the book, and is not corrected from the count', async () => {
     const first = await looseCash('300.000');
     await editEntry(db, a.treasurerId, first.id, {
       date: first.date,
       concept: first.concept,
       amount: '300.000',
-      fundId: fundId.TITHES,
+      fundId: general,
+      incomeClass: 'TITHE',
       accountId: a.cashId,
       memberId,
       ministryId: '',
@@ -257,7 +256,7 @@ describe('correcting and deleting a cash offering', () => {
 
 describe('closing after the count', () => {
   it('takes what was counted at the meeting and the transfers recorded before, which keep their total', async () => {
-    await recordIncome(db, a.treasurerId, { date: '2026-12-02', concept: 'Diezmo', amount: '200.000', fundId: fundId.TITHES, accountId: a.nequiId, memberId });
+    await recordIncome(db, a.treasurerId, { date: '2026-12-02', concept: 'Diezmo', amount: '200.000', fundId: general, incomeClass: 'TITHE', accountId: a.nequiId, memberId });
     expect((await sheet()).transfers.total).toBe(20_000_000n);
 
     await envelope();
@@ -286,11 +285,12 @@ describe('closing after the count', () => {
 describe('recordCountTransfer (spec 128, stories 18 to 24)', () => {
   const transfer = (input: { kind: string; memberId?: string; anonymous?: boolean; concept?: string; amount: string; accountId?: string }) =>
     recordCountTransfer(db, a.treasurerId, { reconciliationId: meeting.id, memberId: '', concept: '', accountId: a.nequiId, ...input });
-  const asEdit = (entry: { date: string; concept: string; fundId: string }, accountId: string) => ({
+  const asEdit = (entry: { date: string; concept: string; fundId: string; incomeClass?: string | null }, accountId: string) => ({
     date: entry.date,
     concept: entry.concept,
     amount: '90.000',
     fundId: entry.fundId,
+    incomeClass: entry.incomeClass ?? '',
     accountId,
     memberId: '',
     ministryId: '',
@@ -371,9 +371,9 @@ describe('recordCountTransfer (spec 128, stories 18 to 24)', () => {
     await expect(transfer({ kind: 'TITHE', memberId: stranger, amount: '1.000' })).rejects.toThrow('El miembro no existe.');
     const insert = asApp({ churchId: a.churchId }, (client) =>
       client.query(
-        `INSERT INTO entries (id, church_id, type, date, concept, amount, fund_id, account_id, recorded_by, counted_transfer_of_id)
-         VALUES (gen_random_uuid(), $1, 'INCOME', '2026-12-06', 'Otra', 1000, $2, (SELECT id FROM money_accounts WHERE kind = 'REGULAR'), $3, $4)`,
-        [a.churchId, fundId.OFFERINGS, a.treasurerId, other.id],
+        `INSERT INTO entries (id, church_id, type, date, concept, amount, fund_id, income_class, account_id, recorded_by, counted_transfer_of_id)
+         VALUES (gen_random_uuid(), $1, 'INCOME', '2026-12-06', 'Otra', 1000, $2, 'OFFERING', (SELECT id FROM money_accounts WHERE kind = 'REGULAR'), $3, $4)`,
+        [a.churchId, general, a.treasurerId, other.id],
       ),
     );
     await expect(insert).rejects.toThrow(/foreign key/);
@@ -383,9 +383,9 @@ describe('recordCountTransfer (spec 128, stories 18 to 24)', () => {
   it('the database only marks an income by transfer', async () => {
     const insert = asApp({ churchId: a.churchId }, (client) =>
       client.query(
-        `INSERT INTO entries (id, church_id, type, date, concept, amount, fund_id, account_id, recorded_by, counted_transfer_of_id)
-         VALUES (gen_random_uuid(), $1, 'INCOME', '2026-12-06', 'Otra', 1000, $2, (SELECT id FROM money_accounts WHERE kind = 'CASH'), $3, $4)`,
-        [a.churchId, fundId.OFFERINGS, a.treasurerId, meeting.id],
+        `INSERT INTO entries (id, church_id, type, date, concept, amount, fund_id, income_class, account_id, recorded_by, counted_transfer_of_id)
+         VALUES (gen_random_uuid(), $1, 'INCOME', '2026-12-06', 'Otra', 1000, $2, 'OFFERING', (SELECT id FROM money_accounts WHERE kind = 'CASH'), $3, $4)`,
+        [a.churchId, general, a.treasurerId, meeting.id],
       ),
     );
     await expect(insert).rejects.toThrow('a transfer of the count is in a digital account');

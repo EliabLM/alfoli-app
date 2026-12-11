@@ -96,7 +96,7 @@ export function RecordEntryProvider({
   // How the screen was opened, read once: the accounts of the transfer the panel starts with.
   const [transfer, setTransfer] = useState(() => transferOf(accounts, transferWith));
   // «Registrar diezmo» of the home page: the fund the first income starts on, until the panel is opened again.
-  const [startFund, setStartFund] = useState(() => (recordTithe ? (funds.find((fund) => fund.kind === 'TITHES')?.id ?? '') : ''));
+  const [startFund, setStartFund] = useState(() => (recordTithe ? (funds.find((fund) => fund.kind === 'GENERAL')?.id ?? '') : ''));
   const [open, setOpen] = useState(Boolean(transfer) || Boolean(startFund));
   const [type, setType] = useState<EntryKind>('INCOME');
   const [transferring, setTransferring] = useState(Boolean(transfer));
@@ -189,7 +189,19 @@ export function RecordEntryProvider({
             <EntryForm
               type={type}
               onTypeChange={setType}
-              initial={{ date: today, concept: '', amount: '', fundId: startFund, accountId: proposedAccount(accounts), memberId: '', ministryId: '', lineItemId: '', relatedParty: false }}
+              initial={{
+                date: today,
+                concept: '',
+                amount: '',
+                fundId: startFund,
+                // «Registrar diezmo» starts on «Diezmo»: a tithe of the fund General (issue 162).
+                incomeClass: startFund ? 'TITHE' : '',
+                accountId: proposedAccount(accounts),
+                memberId: '',
+                ministryId: '',
+                lineItemId: '',
+                relatedParty: false,
+              }}
               incomeDate={incomeDate}
               titheTotals={titheTotals}
               reloading={reloading}

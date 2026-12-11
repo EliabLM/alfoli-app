@@ -289,11 +289,11 @@ describe('the migration that makes member names unique', () => {
 
 describe('listMemberSummaries', () => {
   it('adds how many tithes each member has and the date of the last one', async () => {
-    const tithes = (await listFunds(db, a.treasurerId)).find((fund) => fund.kind === 'TITHES')!;
+    const tithes = (await listFunds(db, a.treasurerId)).find((fund) => fund.kind === 'GENERAL')!;
     const ana = await createMember(db, a.treasurerId, { name: 'Ana Gómez', type: 'PERSON' });
     const caleb = await createMember(db, a.treasurerId, { name: 'Caleb Ríos', type: 'PERSON' });
     const tithe = (memberId: string, date: string) =>
-      recordIncome(db, a.treasurerId, { date, concept: '', amount: '50.000', fundId: tithes.id, accountId: a.cashId, memberId });
+      recordIncome(db, a.treasurerId, { date, concept: '', amount: '50.000', fundId: tithes.id, incomeClass: 'TITHE', accountId: a.cashId, memberId });
     await tithe(ana.id, '2026-11-15');
     await tithe(ana.id, '2026-12-06');
     await tithe(ana.id, '2026-11-29');

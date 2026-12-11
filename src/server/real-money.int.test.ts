@@ -24,7 +24,7 @@ beforeEach(async () => {
   await resetDatabase();
   a = await makeChurch(db, 'Iglesia A');
   b = await makeChurch(db, 'Iglesia B');
-  offeringsId = (await listFunds(db, a.treasurerId)).find((fund) => fund.kind === 'OFFERINGS')!.id;
+  offeringsId = (await listFunds(db, a.treasurerId)).find((fund) => fund.kind === 'GENERAL')!.id;
   pastorNequi = await addAccount(a, 'Nequi del pastor');
   await income('500.000', a.cashId);
   await income('200.000', a.nequiId);
@@ -37,7 +37,7 @@ afterAll(async () => {
 });
 
 const income = (amount: string, accountId: string) =>
-  recordIncome(db, a.treasurerId, { date: '2026-12-04', concept: 'Ofrenda', amount, fundId: offeringsId, accountId });
+  recordIncome(db, a.treasurerId, { date: '2026-12-04', concept: 'Ofrenda', amount, fundId: offeringsId, incomeClass: 'OFFERING', accountId });
 const note = (accountId: string, amount: string, text = '', reconciliationId = meeting.id) =>
   noteRealMoney(db, a.treasurerId, { reconciliationId, accountId, amount, note: text });
 const line = (accountId: string, name: string, expected: bigint, extra: object = {}) => ({

@@ -100,7 +100,7 @@ test('miembro nuevo en Nuevo ingreso: the panel stays open and the tithe is save
   await signInAndAccept(page, church);
   await page.goto('/libro');
   const form = await openRecord(page, 'Ingreso');
-  await pickFund(form, 'Diezmos');
+  await pickFund(form, 'Diezmo');
 
   await createFrom(page, form, 'Marta Inventada');
   // Escape closes only the dialog, not the panel.
@@ -130,7 +130,7 @@ test('miembro nuevo con más de 80 caracteres: refused whole in the dialog, neve
   await signInAndAccept(page, church);
   await page.goto('/libro');
   const form = await openRecord(page, 'Ingreso');
-  await pickFund(form, 'Diezmos');
+  await pickFund(form, 'Diezmo');
   const dialog = await createFrom(page, form, 'Marta Inventada');
   const field = dialog.getByLabel('Nombre como va en el libro');
   const long = `Marta ${'a'.repeat(75)}`; // 81 characters

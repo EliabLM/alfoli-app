@@ -14,8 +14,7 @@ describe('planNewChurch', () => {
         churchName: 'Iglesia Monte de Prueba',
         treasurer: { name: 'Ana Prueba', email: 'tesoreria@ejemplo.test', password: 'clave-segura-123' },
         funds: [
-          { name: 'Diezmos', kind: 'TITHES' },
-          { name: 'Ofrendas', kind: 'OFFERINGS' },
+          { name: 'General', kind: 'GENERAL' },
           { name: 'Diezmo de diezmos', kind: 'TITHE_OF_TITHES' },
         ],
         ministries: [

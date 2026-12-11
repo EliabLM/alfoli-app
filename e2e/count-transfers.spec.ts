@@ -29,7 +29,7 @@ test('transferencias: se registran desde el conteo, se ven con las del libro, se
   await page.goto('/libro');
   const income = await openRecord(page, 'Ingreso');
   await income.getByLabel('Monto').pressSequentially('20000');
-  await pickFund(income, 'Ofrendas');
+  await pickFund(income, 'Ofrenda');
   await pickAccount(income, 'Nequi del tesorero');
   await save(income, 'Ingreso');
 

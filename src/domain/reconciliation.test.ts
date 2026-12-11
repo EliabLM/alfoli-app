@@ -20,7 +20,7 @@ import {
   type Reconciliation,
 } from './reconciliation';
 
-const offerings: Fund = { id: 'f-of', name: 'Ofrendas', kind: 'OFFERINGS', active: true, restricted: false };
+const offerings: Fund = { id: 'f-of', name: 'General', kind: 'GENERAL', active: true, restricted: false };
 
 let sequence = 0;
 const entry = (date: string, extra: Partial<Entry> = {}): Entry => ({
@@ -30,6 +30,7 @@ const entry = (date: string, extra: Partial<Entry> = {}): Entry => ({
   concept: `Ofrenda del ${date}`,
   amount: 10_000_000n,
   fundId: offerings.id,
+  incomeClass: 'OFFERING',
   accountId: 'a-ef',
   toAccountId: null,
   toFundId: null,

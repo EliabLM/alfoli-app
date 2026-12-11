@@ -6,7 +6,7 @@
 
 import { fortnightSummary } from './fortnight-summary';
 import type { Fund } from './funds';
-import type { Entry } from './ledger';
+import { incomeKind, type Entry } from './ledger';
 import type { Cents } from './money';
 import {
   fortnightName,
@@ -65,13 +65,13 @@ function countText(tithes: number, offerings: number): string | null {
   return `${parts.join(' y ')} ${registered}, aún sin conciliar.`;
 }
 
-/** The pending incomes of a fund: what was registered, not the reversals, which only subtract. */
-const pendingIncomes = (entries: readonly Entry[], fund: Fund | undefined) =>
-  fund ? entries.filter((entry) => entry.type === 'INCOME' && entry.fundId === fund.id).length : 0;
+/** The pending incomes of a class: what was registered, not the reversals, which only subtract. */
+const pendingIncomes = (entries: readonly Entry[], kind: 'TITHE' | 'OFFERING') =>
+  entries.filter((entry) => entry.type === 'INCOME' && incomeKind(entry) === kind).length;
 
 /** The pending entries that touch tithes or offerings, reversals included. */
-const touches = (entries: readonly Entry[], funds: readonly Fund[]) =>
-  entries.some((entry) => funds.some((fund) => fund.id === entry.fundId) && (entry.type === 'INCOME' || entry.reversedType === 'INCOME'));
+const touches = (entries: readonly Entry[]) =>
+  entries.some((entry) => incomeKind(entry) !== 'OTHER' && (entry.type === 'INCOME' || entry.reversedType === 'INCOME'));
 
 export function home({ today, funds, entries, reconciliations }: HomeInput): Home {
   const open = reconciliations.find((reconciliation) => reconciliation.status === 'OPEN') ?? null;
@@ -82,12 +82,7 @@ export function home({ today, funds, entries, reconciliations }: HomeInput): Hom
 
   const summary = fortnightSummary(funds, entries, lastClosed);
   const pending = pendingEntries(entries);
-  const tithesFund = funds.find((fund) => fund.kind === 'TITHES');
-  const offeringsFund = funds.find((fund) => fund.kind === 'OFFERINGS');
-  const registered = touches(
-    pending,
-    [tithesFund, offeringsFund].filter((fund): fund is Fund => Boolean(fund)),
-  );
+  const registered = touches(pending);
 
   // A church that has not held a meeting yet: the opening balances are not one.
   const isNew = !closed.some((reconciliation) => !reconciliation.opening);
@@ -103,7 +98,7 @@ export function home({ today, funds, entries, reconciliations }: HomeInput): Hom
             tithes: summary.tithes,
             offerings: summary.offerings,
             total: summary.fortnight,
-            count: countText(pendingIncomes(pending, tithesFund), pendingIncomes(pending, offeringsFund)),
+            count: countText(pendingIncomes(pending, 'TITHE'), pendingIncomes(pending, 'OFFERING')),
           }
         : null,
       open: open && { id: open.id, label: `Conciliación en curso: ${reconciliationName(open)}` },

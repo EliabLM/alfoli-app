@@ -54,7 +54,7 @@ export function TitheTotalsCard({ totals, status = 'ready', className }: { total
       />
       <Figure
         status={status}
-        label="Saldo anterior del fondo de diezmos"
+        label="Saldo anterior del fondo General"
         amount={totals.previous.balance}
         testId="previous-tithes-balance"
         detail={`En todas las cuentas, ${previousMoment(totals.previous.closed)}`}

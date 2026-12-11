@@ -28,7 +28,7 @@ beforeEach(async () => {
   a = await makeChurch(db, 'Iglesia A');
   const b = await makeChurch(db, 'Iglesia B');
   foreignId = (await createMoneyAccount(db, b.treasurerId, { name: 'Nequi de la B' })).id;
-  offeringsId = (await listFunds(db, a.treasurerId)).find((fund) => fund.kind === 'OFFERINGS')!.id;
+  offeringsId = (await listFunds(db, a.treasurerId)).find((fund) => fund.kind === 'GENERAL')!.id;
 });
 
 afterAll(async () => {

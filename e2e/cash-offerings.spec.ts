@@ -20,7 +20,7 @@ test('ofrendas en efectivo: se anotan varias, se corrigen y se borran, y el past
   await page.goto('/libro');
   const income = await openRecord(page, 'Ingreso');
   await income.getByLabel('Monto').pressSequentially('20000');
-  await pickFund(income, 'Ofrendas');
+  await pickFund(income, 'Ofrenda');
   await save(income, 'Ingreso');
 
   await goTo(page, 'Conciliar');

@@ -235,7 +235,8 @@ describe('MinutesBlocks', () => {
       'Nequi del tesoreroPlata real $2.320.000 · Falta $20.000Nota: Falta un recibo$2.340.000',
       'Nequi del pastor$0',
     ]);
-    expect(balances.textContent).toContain('Lo que había en cada cuenta al empezar a usar Alfolí.');
+    // The fund General exists now (issue 162): the opening balances say where they went.
+    expect(balances.textContent).toContain('Lo que había en cada cuenta al empezar a usar Alfolí. Entra al fondo General.');
     // Only the tithes have a subtotal by account under their rows.
     expect(within(balances).queryByRole('group', { name: 'Subtotal por cuenta' })).toBeNull();
   });

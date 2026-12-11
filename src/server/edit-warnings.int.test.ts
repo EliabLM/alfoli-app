@@ -27,7 +27,7 @@ beforeEach(async () => {
   a = await makeChurch(db, 'Iglesia A');
   b = await makeChurch(db, 'Iglesia B');
   const funds = await listFunds(db, a.treasurerId);
-  offerings = funds.find((fund) => fund.kind === 'OFFERINGS')!;
+  offerings = funds.find((fund) => fund.kind === 'GENERAL')!;
   titheOfTithes = funds.find((fund) => fund.kind === 'TITHE_OF_TITHES')!;
   protemplo = await createFund(db, a.treasurerId, { name: 'Protemplo', restricted: true });
   alabanzas = await createMinistry(db, a.treasurerId, { name: 'Alabanzas' });
@@ -122,10 +122,10 @@ describe('editEntry hands back the same warnings as recordExpense', () => {
     const protemploB = await createFund(db, b.treasurerId, { name: 'Protemplo', restricted: true });
     const ministryB = await createMinistry(db, b.treasurerId, { name: 'Infantil' });
     await recordExpense(db, b.treasurerId, { ...expense(protemploB.id, ministryB.id, '900.000'), accountId: b.cashId });
-    const entry = await recordIncome(db, a.treasurerId, income(offerings.id, '5.000'));
+    const entry = await recordIncome(db, a.treasurerId, { ...income(offerings.id, '5.000'), incomeClass: 'OFFERING' });
     const saved = await recordExpense(db, a.treasurerId, expense(protemplo.id, infantil.id, '1.000'));
 
-    const editedIncome = await editEntry(db, a.treasurerId, entry.id, { ...expense(offerings.id, '', '6.000'), concept: 'Ingreso corregido' });
+    const editedIncome = await editEntry(db, a.treasurerId, entry.id, { ...expense(offerings.id, '', '6.000'), incomeClass: 'OFFERING', concept: 'Ingreso corregido' });
     const edited = await editEntry(db, a.treasurerId, saved.id, expense(protemplo.id, infantil.id, '2.000'));
 
     expect(fundWarnings(editedIncome)).toEqual([]);

@@ -59,7 +59,7 @@ test('totales de diezmos sin conexión: says they did not load, and retrying bri
   // «Nuevo ingreso»: the form stays, only its totals say they did not load.
   await page.goto('/libro');
   const form = await openRecord(page, 'Ingreso');
-  await pickFund(form, 'Diezmos');
+  await pickFund(form, 'Diezmo');
   await expect(totalsOf(form).getByTestId('fortnight-tithes')).toHaveText('$200.000');
   restore = await cutAfterSaving(page);
   await form.getByRole('radio', { name: /^Nequi del tesorero/ }).check({ force: true });

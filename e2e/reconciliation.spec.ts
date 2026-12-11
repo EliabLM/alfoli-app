@@ -21,7 +21,7 @@ test('cerrar una conciliación: the treasurer opens it, marks who was present an
   await page.getByRole('button', { name: 'Registrar un movimiento' }).click();
   const form = page.getByRole('dialog', { name: /^Registrar (movimiento|ingreso)$/ });
   await form.getByLabel('Monto').pressSequentially('250000');
-  await pickFund(form, 'Ofrendas');
+  await pickFund(form, 'Ofrenda');
   await form.getByLabel('Concepto').fill(concept);
   await save(form, 'Ingreso');
   const row = entryLine(page, concept);

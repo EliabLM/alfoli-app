@@ -35,7 +35,7 @@ test('diezmo con miembro: the treasurer records a tithe under the member who gav
   const fund = (name: string) => form.locator('label').filter({ hasText: new RegExp(`^${name}$`) });
 
   // A tithe asks for its member, or to be marked as anonymous.
-  await fund('Diezmos').click();
+  await fund('Diezmo').click();
   await form.getByLabel('Monto').pressSequentially('350000');
   await form.getByRole('radio', { name: /^Nequi del tesorero/ }).check({ force: true });
   // The concept fills itself in, and can be changed.
@@ -58,13 +58,13 @@ test('diezmo con miembro: the treasurer records a tithe under the member who gav
 
   const tithe = entryLine(page, member);
   await expect(tithe).toContainText(`Diezmo de diciembre ${tag}`);
-  await expect(tithe).toContainText('Diezmos');
+  await expect(tithe).toContainText('General');
   await expect(tithe).toContainText('Nequi del tesorero');
   await expect(tithe).toContainText('$350.000');
 
   // An offering carries nobody, even if it came in an envelope: no member field.
   form = await openRecord(page, 'Ingreso');
-  await fund('Ofrendas').click();
+  await fund('Ofrenda').click();
   await expect(form.getByLabel('Miembro que diezma')).toHaveCount(0);
   await expect(form.getByLabel('Concepto')).toHaveValue('Ofrenda');
   await form.getByLabel('Concepto').fill(`Ofrenda sobre ${tag}`);
@@ -93,7 +93,7 @@ test('the member field of a tithe does not offer a deactivated member and says w
 
   await page.goto('/libro');
   const form = await openRecord(page, 'Ingreso');
-  await pickFund(form, 'Diezmos');
+  await pickFund(form, 'Diezmo');
   await form.getByLabel('Miembro que diezma').fill(`baja${tag.toLowerCase()}`);
   await expect(form.getByText(`«${member}» está desactivado. Se activa en Miembros.`)).toBeVisible();
   await expect(form.getByRole('link', { name: 'Miembros' })).toHaveAttribute('href', '/miembros');
@@ -110,7 +110,7 @@ for (const [colorScheme, muted] of [
     await signIn(page);
     await page.goto('/libro');
     const form = await openRecord(page, 'Ingreso');
-    await pickFund(form, 'Diezmos');
+    await pickFund(form, 'Diezmo');
 
     const search = form.getByPlaceholder('Escriba el nombre o el apellido');
     await expect(search).toBeVisible();

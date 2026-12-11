@@ -33,8 +33,8 @@ beforeEach(async () => {
   a = await makeChurch(db, 'Iglesia A');
   b = await makeChurch(db, 'Iglesia B');
   const funds = await listFunds(db, a.treasurerId);
-  tithesId = funds.find((fund) => fund.kind === 'TITHES')!.id;
-  offeringsId = funds.find((fund) => fund.kind === 'OFFERINGS')!.id;
+  tithesId = funds.find((fund) => fund.kind === 'GENERAL')!.id;
+  offeringsId = funds.find((fund) => fund.kind === 'GENERAL')!.id;
 });
 
 afterAll(async () => {
@@ -141,7 +141,7 @@ describe('opening balances', () => {
   it('are told in the audit log by their date and not by a fortnight, each church with its own', async () => {
     const load = async (userId: string, date: string) => {
       const meeting = await open(userId);
-      const fundId = (await listFunds(db, userId)).find((fund) => fund.kind === 'TITHES')!.id;
+      const fundId = (await listFunds(db, userId)).find((fund) => fund.kind === 'GENERAL')!.id;
       await saveOpeningBalances(db, userId, { reconciliationId: meeting.id, date, balances: [line(fundId, userId === a.treasurerId ? a.cashId : b.cashId, '1')] });
     };
     const openedBy = async (userId: string) =>
@@ -254,7 +254,7 @@ describe('opening balances between churches', () => {
     // Its own opening reconciliation takes no fund of church A.
     const theirs = await open(b.treasurerId);
     await expect(save(theirs.id, [line(tithesId, b.cashId, '1')], b.treasurerId)).rejects.toThrow('El fondo no existe.');
-    const theirTithes = (await listFunds(db, b.treasurerId)).find((fund) => fund.kind === 'TITHES')!.id;
+    const theirTithes = (await listFunds(db, b.treasurerId)).find((fund) => fund.kind === 'GENERAL')!.id;
     await expect(save(theirs.id, [line(theirTithes, a.cashId, '1')], b.treasurerId)).rejects.toThrow('La cuenta no existe.');
     expect((await getLedger(db, a.treasurerId)).total).toBe(50_000_000n);
   });

@@ -34,7 +34,7 @@ test('efectivo contado: faltan, cuadra al registrar el sobre, sobran, queda en e
   await page.goto('/libro');
   const income = await openRecord(page, 'Ingreso');
   await income.getByLabel('Monto').pressSequentially('20000');
-  await pickFund(income, 'Ofrendas');
+  await pickFund(income, 'Ofrenda');
   await save(income, 'Ingreso');
 
   await goTo(page, 'Conciliar');
@@ -60,7 +60,7 @@ test('efectivo contado: faltan, cuadra al registrar el sobre, sobran, queda en e
   await expect(breakdown).toContainText('Sobres$100.000');
   await expect(breakdown).toContainText('Ofrendas en efectivo$300.000');
   await expect(breakdown).toContainText('Otros ingresos en efectivo del libro');
-  await expect(breakdown).toContainText('· Ofrendas$20.000');
+  await expect(breakdown).toContainText('· General$20.000');
   await expect(breakdown).toContainText('Registrado en efectivo$420.000');
 
   // On a phone a line at the top keeps saying how it goes, and takes to its tab.

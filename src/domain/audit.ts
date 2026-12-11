@@ -169,6 +169,8 @@ const TYPE = {
   PERSON: 'Persona',
   FAMILY: 'Familia',
   REGULAR: 'Fondo',
+  GENERAL: 'Fondo General',
+  // The logs written before the fund General (issue 162) keep these two.
   TITHES: 'Fondo de diezmos',
   OFFERINGS: 'Fondo de ofrendas',
   TITHE_OF_TITHES: 'Diezmo de diezmos',
@@ -207,6 +209,7 @@ const FIELDS: Record<string, Field> = {
   channel: mapped('Medio', CHANNEL),
   toChannel: mapped('Medio de destino', CHANNEL),
   anonymous: { label: 'Diezmo anónimo', text: YES_NO },
+  incomeClass: mapped('Clase', { TITHE: 'Diezmo', OFFERING: 'Ofrenda' }),
   memberId: named('Miembro'),
   ministryId: named('Ministerio'),
   lineItemId: named('Rubro'),

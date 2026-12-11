@@ -43,6 +43,7 @@ const ENTRY_FIELDS = {
   concept: true,
   amount: true,
   fundId: true,
+  incomeClass: true,
   accountId: true,
   toFundId: true,
   toAccountId: true,
@@ -70,6 +71,7 @@ type EntryRow = {
   concept: string;
   amount: { toFixed(digits: number): string };
   fundId: string;
+  incomeClass: Entry['incomeClass'];
   accountId: string;
   toFundId: string | null;
   toAccountId: string | null;
@@ -112,6 +114,7 @@ export function entrySnapshot({
   concept,
   amount,
   fundId,
+  incomeClass,
   accountId,
   toFundId,
   toAccountId,
@@ -123,6 +126,8 @@ export function entrySnapshot({
   reversesId,
   reversalReason,
 }: PlannedEntry) {
+  // The class of a tithe or an offering of the fund General (issue 162); the other incomes have none.
+  const kind = incomeClass ? { incomeClass } : {};
   const base = { type, date, concept, amount: decimalFromCents(amount), fundId };
   switch (type) {
     case 'EXPENSE':
@@ -133,11 +138,11 @@ export function entrySnapshot({
       return { ...base, accountId, toAccountId };
     case 'INCOME':
       // The mark only where it is: the log of an identified tithe says nothing of it.
-      return { ...base, accountId, memberId, ...(anonymous && { anonymous }) };
+      return { ...base, ...kind, accountId, memberId, ...(anonymous && { anonymous }) };
     case 'OPENING_BALANCE':
       return { ...base, accountId };
     case 'REVERSAL':
-      return { ...base, accountId, ...(toAccountId && { toAccountId }), reversesId, reversalReason };
+      return { ...base, ...kind, accountId, ...(toAccountId && { toAccountId }), reversesId, reversalReason };
   }
 }
 
@@ -161,6 +166,7 @@ async function insertEntry({ tx, churchId }: WriteContext, userId: string, plann
       concept: planned.concept,
       amount: decimalFromCents(planned.amount),
       fundId: planned.fundId,
+      incomeClass: planned.incomeClass ?? null,
       toFundId: planned.toFundId,
       accountId: planned.accountId,
       toAccountId: planned.toAccountId,
@@ -331,6 +337,7 @@ export function editEntry(db: Db, userId: string, entryId: string, input: Expens
         concept: entry.concept,
         amount: decimalFromCents(entry.amount),
         fundId: entry.fundId,
+        incomeClass: entry.incomeClass ?? null,
         accountId: entry.accountId,
         memberId: entry.memberId,
         anonymous: entry.anonymous ?? false,
@@ -338,7 +345,7 @@ export function editEntry(db: Db, userId: string, entryId: string, input: Expens
         lineItemId: entry.lineItemId,
         relatedParty: entry.relatedParty,
         // Moved to another fund or account, it is no longer loose cash of the meeting.
-        looseCashOfId: isCashOffering(funds, entry, accounts) ? current.looseCashOfId : null,
+        looseCashOfId: isCashOffering(entry, accounts) ? current.looseCashOfId : null,
         // Likewise, only a transfer keeps saying that it was recorded in the count.
         countedTransferOfId: entry.accountId !== cashAccount(accounts)?.id ? current.countedTransferOfId : null,
       },

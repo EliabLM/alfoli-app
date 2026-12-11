@@ -4,7 +4,7 @@ import { accountBalances, fundBalances, ledger, planDelete, planEdit, planRevers
 import { pendingEntries } from './reconciliation';
 
 const fund = (id: string, name: string, extra: Partial<Fund> = {}): Fund => ({ id, name, kind: 'REGULAR', active: true, restricted: false, ...extra });
-const funds = [fund('of', 'Ofrendas', { kind: 'OFFERINGS' }), fund('pt', 'Protemplo')];
+const funds = [fund('of', 'General', { kind: 'GENERAL' }), fund('pt', 'Protemplo')];
 
 let sequence = 0;
 const entry = (over: Partial<Entry> = {}): Entry => ({
@@ -14,6 +14,7 @@ const entry = (over: Partial<Entry> = {}): Entry => ({
   concept: 'Ofrenda del jueves',
   amount: 100_000_00n,
   fundId: 'of',
+  incomeClass: 'OFFERING',
   accountId: 'efectivo',
   toAccountId: null,
   toFundId: null,
@@ -27,7 +28,7 @@ const entry = (over: Partial<Entry> = {}): Entry => ({
 });
 
 const expense = (over: Partial<Entry> = {}) =>
-  entry({ type: 'EXPENSE', concept: 'Compra de sillas', ministryId: 'm1', lineItemId: 'li1', relatedParty: true, accountId: 'nequi-pastor', ...over });
+  entry({ type: 'EXPENSE', incomeClass: null, concept: 'Compra de sillas', ministryId: 'm1', lineItemId: 'li1', relatedParty: true, accountId: 'nequi-pastor', ...over });
 
 const WHY = { reason: 'Se registró dos veces.', date: '2026-12-12' };
 
@@ -185,7 +186,7 @@ describe('the book with a reversal', () => {
       a.id.localeCompare(b.id),
     );
     expect(back).toMatchObject({ income: 100_000_00n, expense: null, transfer: null });
-    expect(funded).toMatchObject({ income: null, expense: null, fundName: 'Protemplo', transfer: { toFundName: 'Ofrendas', toAccountId: null } });
+    expect(funded).toMatchObject({ income: null, expense: null, fundName: 'Protemplo', transfer: { toFundName: 'General', toAccountId: null } });
     expect(between).toMatchObject({ accountId: 'nequi-pastor', transfer: { toFundName: null, toAccountId: 'efectivo' } });
   });
 

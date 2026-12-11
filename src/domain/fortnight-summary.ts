@@ -5,11 +5,10 @@
  */
 
 import type { Fund } from './funds';
-import type { Entry } from './ledger';
-import { minutesTotals } from './minutes';
+import { bookAmount, incomeKind, type Entry } from './ledger';
 import type { Cents } from './money';
 import { pendingEntries } from './reconciliation';
-import { entriesBehind, previousTithes, titheTransferSummary, type TitheTotals } from './tithe-of-tithes';
+import { previousTithes, titheTransferSummary, type TitheTotals } from './tithe-of-tithes';
 
 export type FortnightSummary = {
   /** The pending tithes, cash and transfer, anonymous ones included, net of their reversals. */
@@ -19,7 +18,7 @@ export type FortnightSummary = {
   /** Tithes plus offerings. */
   fortnight: Cents;
   previous: {
-    /** The tithes and offerings funds together, as the last closing left them. */
+    /** The fund General, as the last closing left it: the same Saldo anterior of the totals of tithes (issue 162). */
     balance: Cents;
     /** As in the totals of tithes: null before the first closing, when the balance is the opening one. */
     closed: TitheTotals['previous']['closed'];
@@ -34,15 +33,13 @@ export function fortnightSummary(
   lastClosed: TitheTotals['previous']['closed'],
 ): FortnightSummary {
   const previous = previousTithes(funds, entries, lastClosed);
-  // The offerings are added up as the minutes do it, fund by fund.
-  const offeringsId = funds.find((fund) => fund.kind === 'OFFERINGS')?.id;
-  const offering = minutesTotals(funds, pendingEntries(entries), entriesBehind(entries, lastClosed)).byFund.find(
-    (line) => line.id === offeringsId,
-  );
+  // The pending offerings, net of the reversals of offerings.
+  const offerings = pendingEntries(entries)
+    .filter((entry) => (entry.type === 'INCOME' || entry.reversedType === 'INCOME') && incomeKind(entry) === 'OFFERING')
+    .reduce((total, entry) => total + bookAmount(entry), 0n);
   // The pending tithes: the same figure the 10 % is proposed on.
   const { tithes } = titheTransferSummary(funds, entries, null);
-  const offerings = offering?.income ?? 0n;
-  const balance = previous.balance + (offering?.balance ?? 0n);
+  const { balance } = previous;
   return {
     tithes,
     offerings,

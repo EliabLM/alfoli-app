@@ -87,7 +87,7 @@ export function blockCount(block: MinutesBlock<MinutesLine>): string {
 
 /** The sentence under the rows of a block, if it has one. */
 export function blockFoot(block: MinutesBlock<MinutesLine>, left: bigint): string | null {
-  if (block.kind === 'OPENING') return 'Lo que había en cada cuenta al empezar a usar Alfolí.';
+  if (block.kind === 'OPENING') return 'Lo que había en cada cuenta al empezar a usar Alfolí. Entra al fondo General.';
   if (block.kind === 'DISTRIBUTION') return `Total repartido ${formatPesos(block.subtotal)} · Queda ${formatPesos(left)}`;
   if (block.kind !== 'TRANSFERS') return null;
   return block.rows.every((row) => !row.transfer?.toFundName) ? 'Entre cuentas: no cambian el total.' : 'No cambian el total.';

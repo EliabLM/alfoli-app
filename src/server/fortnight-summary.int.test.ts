@@ -35,7 +35,8 @@ const tithe = async (amount: string, church = a) =>
     date: '2026-12-04',
     concept: '',
     amount,
-    fundId: await fundId('TITHES', church),
+    fundId: await fundId('GENERAL', church),
+    incomeClass: 'TITHE',
     accountId: church.cashId,
     anonymous: true,
   });

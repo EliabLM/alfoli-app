@@ -15,7 +15,7 @@ async function enter(page: Page, tag: string) {
   await page.goto('/libro');
   const income = await openRecord(page, 'Ingreso');
   await income.getByLabel('Monto').pressSequentially('100000');
-  await pickFund(income, 'Ofrendas');
+  await pickFund(income, 'Ofrenda');
   await income.getByLabel('Concepto').fill('Ofrenda en efectivo');
   await save(income, 'Ingreso');
 }
@@ -28,7 +28,7 @@ test('libro por cuenta: an expense warns before leaving its account below zero, 
 
   const expense = await openRecord(page, 'Gasto');
   await expense.getByLabel('Monto').pressSequentially('60000');
-  await pickFund(expense, 'Ofrendas');
+  await pickFund(expense, 'General');
   await expense.getByLabel('Ministerio').selectOption('Administración');
   await expense.getByLabel('Concepto').fill('Gasto desde el Nequi del pastor');
   await expect(expense.getByRole('radio', { name: /^Efectivo/ })).toBeChecked();
@@ -63,7 +63,7 @@ test('trasladar entre cuentas: the money goes from one account to the other, the
   const transfer = await openAccountTransfer(page);
   await expect(transfer.getByText('De su Nequi al del pastor, o consignar el efectivo. El fondo y el total no cambian.')).toBeVisible();
   await transfer.getByLabel('Monto').pressSequentially('40000');
-  await transfer.getByLabel('Fondo').selectOption({ label: 'Ofrendas' });
+  await transfer.getByLabel('Fondo').selectOption({ label: 'General' });
   const from = transfer.getByRole('radiogroup', { name: 'Cuenta de origen' });
   const to = transfer.getByRole('radiogroup', { name: 'Cuenta de destino' });
   await pickAccount(from, 'Efectivo');
@@ -80,7 +80,7 @@ test('trasladar entre cuentas: the money goes from one account to the other, the
   const byAccount = await accountBalances(page);
   await expect(byAccount.getByRole('listitem')).toHaveText(['Efectivo$60.000', 'Nequi del tesorero$0', 'Nequi del pastor$40.000']);
   if (isPhone(page)) await page.getByRole('tab', { name: 'Por fondo' }).click();
-  await expect(page.getByRole('region', { name: 'Saldos por fondo' }).getByRole('listitem').filter({ hasText: 'Ofrendas' })).toContainText('$100.000');
+  await expect(page.getByRole('region', { name: 'Saldos por fondo' }).getByRole('listitem').filter({ hasText: 'General' })).toContainText('$100.000');
 
   // Filtered by the account it came into, it shows with its sign.
   await (await accountBalances(page)).getByRole('button', { name: /^Nequi del pastor/ }).click();

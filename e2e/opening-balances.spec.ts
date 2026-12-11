@@ -14,15 +14,15 @@ test('saldos iniciales: se cargan por fondo y cuenta, se anota la diferencia y q
   await expect(open.getByRole('heading', { name: 'Saldos iniciales', level: 2 })).toBeVisible();
   const balances = open.getByRole('region', { name: 'Saldos iniciales' });
   await expect(balances).toContainText('Solo en la primera conciliación. Lo que quedó en cada fondo, en cada cuenta, al terminar la última reunión en papel.');
-  const tithes = balances.getByRole('group', { name: 'Diezmos', exact: true });
-  const offerings = balances.getByRole('group', { name: 'Ofrendas' });
-  await tithes.getByLabel('Efectivo').pressSequentially('500000');
-  await offerings.getByLabel('Nequi del tesorero').pressSequentially('200000');
+  // Tithes and offerings are in the fund General (issue 162).
+  const general = balances.getByRole('group', { name: 'General', exact: true });
+  await general.getByLabel('Efectivo').pressSequentially('500000');
+  await general.getByLabel('Nequi del tesorero').pressSequentially('200000');
   await expect(balances.getByText('Hay cambios sin guardar')).toBeVisible();
   await balances.getByRole('button', { name: 'Guardar saldos iniciales' }).click();
   await expect(balances.getByRole('status')).toHaveText('Guardado');
   await expect(balances.getByTestId('opening-total')).toHaveText('$700.000');
-  await expect(offerings.getByTestId('fund-total')).toHaveText('$200.000');
+  await expect(general.getByTestId('fund-total')).toHaveText('$700.000');
 
   // Without the real money there is nothing to compare with: it is not closed yet.
   const dialog = page.getByRole('alertdialog', { name: 'Cerrar conciliación' });
@@ -47,7 +47,7 @@ test('saldos iniciales: se cargan por fondo y cuenta, se anota la diferencia y q
 
   // What was saved is still there on coming back, and it can be corrected until it closes.
   await page.reload();
-  await expect(tithes.getByLabel('Efectivo')).toHaveValue('500.000');
+  await expect(general.getByLabel('Efectivo')).toHaveValue('500.000');
   await expectNoSidewaysScroll(page);
   await page.screenshot({ path: testInfo.outputPath('saldos-abiertos.png'), fullPage: true });
 
@@ -74,6 +74,7 @@ test('saldos iniciales: se cargan por fondo y cuenta, se anota la diferencia y q
   await expect(loadedBalances.getByRole('listitem').filter({ hasText: 'Efectivo' })).toContainText('Falta $20.000');
   await expect(loadedBalances.getByRole('listitem').filter({ hasText: 'Efectivo' })).toContainText('Faltan dos billetes');
   await expect(loadedBalances.getByRole('listitem').filter({ hasText: 'Nequi del tesorero' })).toContainText('$200.000');
+  await expect(loadedBalances).toContainText('Lo que había en cada cuenta al empezar a usar Alfolí. Entra al fondo General.');
   // There was no count: no summary, no distribution and no control.
   for (const name of ['Resumen de la quincena', 'Reparto', 'Control']) {
     await expect(page.getByRole('region', { name })).toHaveCount(0);

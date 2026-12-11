@@ -30,7 +30,7 @@ let cleaning: { id: string };
 beforeEach(async () => {
   await resetDatabase();
   a = await makeChurch(db, 'Iglesia A');
-  offerings = (await listFunds(db, a.treasurerId)).find((fund) => fund.kind === 'OFFERINGS')!;
+  offerings = (await listFunds(db, a.treasurerId)).find((fund) => fund.kind === 'GENERAL')!;
   building = await createFund(db, a.treasurerId, { name: 'Protemplo' });
   infantil = await createMinistry(db, a.treasurerId, { name: 'Infantil' });
   cleaning = await createLineItem(db, a.treasurerId, { name: 'Aseo' });
@@ -64,8 +64,8 @@ const expense = (fundId: string, ministryId: string, extra: Partial<Parameters<t
 });
 
 describe('an expense and the member', () => {
-  it('never asks for a member, not even from the fund of tithes, and carries none', async () => {
-    const tithes = (await listFunds(db, a.treasurerId)).find((fund) => fund.kind === 'TITHES')!;
+  it('never asks for a member, not even from the fund General, and carries none', async () => {
+    const tithes = (await listFunds(db, a.treasurerId)).find((fund) => fund.kind === 'GENERAL')!;
 
     const entry = await recordExpense(db, a.treasurerId, expense(tithes.id, infantil.id));
 
@@ -89,8 +89,8 @@ describe('an expense and the member', () => {
 
 describe('recordExpense', () => {
   it('records an expense and the ledger lowers the balance of its fund and its account', async () => {
-    await recordIncome(db, a.treasurerId, income(offerings.id));
-    await recordIncome(db, a.treasurerId, income(offerings.id, { concept: 'Transferencia', amount: '200.000', accountId: a.nequiId }));
+    await recordIncome(db, a.treasurerId, income(offerings.id, { incomeClass: 'OFFERING' }));
+    await recordIncome(db, a.treasurerId, income(offerings.id, { incomeClass: 'OFFERING', concept: 'Transferencia', amount: '200.000', accountId: a.nequiId }));
 
     await recordExpense(db, a.treasurerId, expense(offerings.id, infantil.id, { lineItemId: cleaning.id }));
     await recordExpense(
@@ -111,7 +111,7 @@ describe('recordExpense', () => {
       relatedParty: false,
       balance: 58_000_000n,
     });
-    expect(book.byFund).toContainEqual({ fundId: offerings.id, name: 'Ofrendas', balance: 53_000_000n });
+    expect(book.byFund).toContainEqual({ fundId: offerings.id, name: 'General', balance: 53_000_000n });
     expect(book.byAccount.map((item) => [item.name, item.balance])).toEqual([
       ['Efectivo', 38_000_000n],
       ['Nequi del tesorero', 15_000_000n],
@@ -239,9 +239,10 @@ describe('the entries table', () => {
   const insert = (churchId: string, values: { type: string; ministryId: string | null; fundId: string; recordedBy: string; lineItemId?: string | null }) =>
     asApp({ churchId: a.churchId }, (client) =>
       client.query(
-        `INSERT INTO entries (id, church_id, type, date, concept, amount, fund_id, account_id, recorded_by, ministry_id, line_item_id)
-         VALUES ($1, $2, $3::"EntryType", '2026-12-08', 'Directo', 1000, $4, (SELECT id FROM money_accounts WHERE kind = 'CASH'), $5, $6, $7)`,
-        [randomUUID(), churchId, values.type, values.fundId, values.recordedBy, values.ministryId, values.lineItemId ?? null],
+        `INSERT INTO entries (id, church_id, type, date, concept, amount, fund_id, income_class, account_id, recorded_by, ministry_id, line_item_id)
+         VALUES ($1, $2, $3::"EntryType", '2026-12-08', 'Directo', 1000, $4, $5, (SELECT id FROM money_accounts WHERE kind = 'CASH'), $6, $7, $8)`,
+        // An income of the fund General is an offering here: what is refused is the rest.
+        [randomUUID(), churchId, values.type, values.fundId, values.type === 'INCOME' ? 'OFFERING' : null, values.recordedBy, values.ministryId, values.lineItemId ?? null],
       ),
     );
 
@@ -262,7 +263,7 @@ describe('with two churches', () => {
 
   beforeEach(async () => {
     b = await makeChurch(db, 'Iglesia B');
-    fundOfB = (await listFunds(db, b.treasurerId)).find((fund) => fund.kind === 'OFFERINGS')!;
+    fundOfB = (await listFunds(db, b.treasurerId)).find((fund) => fund.kind === 'GENERAL')!;
     ministryOfB = await createMinistry(db, b.treasurerId, { name: 'Infantil' });
     lineItemOfB = await createLineItem(db, b.treasurerId, { name: 'Aseo' });
     await recordExpense(db, b.treasurerId, expense(fundOfB.id, ministryOfB.id, { concept: 'Gasto de B', amount: '70.000', accountId: b.cashId }));

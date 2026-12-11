@@ -31,7 +31,7 @@ test('para la próxima reunión: from the first step to a reconciliation in cour
   // «Registrar diezmo» opens the book with the panel on the tithes fund.
   await block.getByRole('link', { name: 'Registrar diezmo' }).click();
   const form = page.getByRole('dialog', { name: /^Registrar (movimiento|ingreso)$/ });
-  await expect(form.getByRole('radio', { name: 'Diezmos', exact: true })).toBeChecked();
+  await expect(form.getByRole('radio', { name: 'Diezmo', exact: true })).toBeChecked();
   await form.getByRole('checkbox', { name: 'Anónimo' }).check({ force: true });
   await form.getByLabel('Monto').fill('85000');
   await form.getByRole('button', { name: 'Guardar ingreso' }).click();

@@ -19,17 +19,30 @@ const ACCOUNTS = [
   { id: 'a-old', name: 'Cuenta vieja', kind: 'REGULAR' as const, active: false, balance: 0n },
 ];
 
+/** The fund General, where the tithes and the offerings are (issue 162), and another fund. */
+const FUNDS_OF_PANEL = [
+  { id: 'f-gn', name: 'General', kind: 'GENERAL' as const },
+  { id: 'f-pt', name: 'Protemplo', kind: 'REGULAR' as const },
+];
+
 /** The panel of "Registrar movimiento", with the tabs of the phone. */
-function Panel({ onDone, incomeDate }: { onDone: () => void; incomeDate?: string }) {
+function Panel({
+  onDone,
+  incomeDate,
+  save = async () => ({ error: null, done: 1 }),
+}: {
+  onDone: () => void;
+  incomeDate?: string;
+  save?: (state: unknown, form: FormData) => Promise<{ error: string | null; done: number }>;
+}) {
   const [type, setType] = useState<EntryKind>('INCOME');
-  const save = async () => ({ error: null, done: 1 });
   return (
     <EntryForm
       type={type}
       onTypeChange={setType}
       initial={NOTHING}
       incomeDate={incomeDate}
-      funds={[{ id: 'f1', name: 'Diezmos', kind: 'TITHES' }]}
+      funds={FUNDS_OF_PANEL}
       accounts={ACCOUNTS}
       ministries={[]}
       lineItems={[]}
@@ -47,7 +60,7 @@ describe('EntryForm', () => {
   it('reports a saved tithe once, also after going to Gasto and back to Ingreso', async () => {
     const onDone = vi.fn();
     render(<Panel onDone={onDone} />);
-    fireEvent.click(screen.getByRole('radio', { name: 'Diezmos' }));
+    fireEvent.click(screen.getByRole('radio', { name: 'Diezmo' }));
     fireEvent.change(screen.getByRole('combobox', { name: 'Miembro que diezma' }), { target: { value: 'ana' } });
     fireEvent.click(screen.getByRole('option', { name: /Ana Prueba/ }));
     fireEvent.change(screen.getByLabelText('Monto'), { target: { value: '1000' } });
@@ -58,6 +71,92 @@ describe('EntryForm', () => {
     fireEvent.click(screen.getByRole('tab', { name: 'Ingreso' }));
 
     expect(onDone).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('the class of an income, chosen where the fund is (issue 162)', () => {
+  const chips = () => screen.getAllByRole<HTMLInputElement>('radio').filter((input) => input.name !== 'accountId');
+  const names = () => chips().map((input) => input.labels?.[0]?.textContent);
+  const concept = () => screen.getByLabelText<HTMLInputElement>('Concepto').value;
+
+  /** The panel whose server refuses each save, and what each one sent. */
+  function refusingPanel() {
+    const sent: Record<string, FormDataEntryValue>[] = [];
+    const save = async (_state: unknown, form: FormData) => {
+      sent.push(Object.fromEntries(form));
+      return { error: `Rechazo ${sent.length}`, done: 0 };
+    };
+    render(<Panel onDone={vi.fn()} save={save} />);
+    const send = async () => {
+      const refusal = `Rechazo ${sent.length + 1}`;
+      fireEvent.change(screen.getByLabelText('Monto'), { target: { value: '40000' } });
+      fireEvent.click(screen.getByRole('button', { name: 'Guardar' }));
+      await screen.findByText(refusal);
+      return sent.at(-1)!;
+    };
+    return { send };
+  }
+
+  it('offers Diezmo and Ofrenda in place of the fund General for an income, and the fund General for an expense', () => {
+    render(<Panel onDone={vi.fn()} />);
+    expect(names()).toEqual(['Diezmo', 'Ofrenda', 'Protemplo']);
+
+    fireEvent.click(screen.getByRole('tab', { name: 'Gasto' }));
+    expect(names()).toEqual(['General', 'Protemplo']);
+  });
+
+  it('sends an offering as an income of the fund General of the class offering, without a member', async () => {
+    const { send } = refusingPanel();
+    fireEvent.click(screen.getByRole('radio', { name: 'Ofrenda' }));
+
+    expect(concept()).toBe('Ofrenda');
+    expect(screen.queryByRole('combobox', { name: 'Miembro que diezma' })).toBeNull();
+    expect(await send()).toMatchObject({ fundId: 'f-gn', incomeClass: 'OFFERING', concept: 'Ofrenda' });
+  });
+
+  it('sends a tithe of the class tithe, and the income of another fund without a class', async () => {
+    const { send } = refusingPanel();
+    fireEvent.click(screen.getByRole('radio', { name: 'Diezmo' }));
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Anónimo' }));
+    expect(await send()).toMatchObject({ fundId: 'f-gn', incomeClass: 'TITHE', anonymous: 'on' });
+
+    fireEvent.click(screen.getByRole('radio', { name: 'Protemplo' }));
+    expect(concept()).toBe('');
+    fireEvent.change(screen.getByLabelText('Concepto'), { target: { value: 'Rifa del protemplo' } });
+    expect(await send()).toMatchObject({ fundId: 'f-pt', incomeClass: '' });
+  });
+
+  it('turns an offering into a tithe with the concept of each, and keeps the choice after a refusal', async () => {
+    const { send } = refusingPanel();
+    fireEvent.click(screen.getByRole('radio', { name: 'Ofrenda' }));
+    fireEvent.click(screen.getByRole('radio', { name: 'Diezmo' }));
+    expect(concept()).toBe('Diezmo');
+
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Anónimo' }));
+    await send();
+    expect(chips().filter((input) => input.checked).map((input) => input.labels?.[0]?.textContent)).toEqual(['Diezmo']);
+  });
+
+  it('starts an offering saved in the fund General on «Ofrenda»', () => {
+    render(
+      <EntryForm
+        type="INCOME"
+        initial={{ ...NOTHING, concept: 'Ofrenda', amount: '5.000', fundId: 'f-gn', incomeClass: 'OFFERING' }}
+        funds={FUNDS_OF_PANEL}
+        accounts={ACCOUNTS}
+        ministries={[]}
+        lineItems={[]}
+        members={[]}
+        actions={{ INCOME: vi.fn(), EXPENSE: vi.fn() }}
+        label="Editar"
+        layout="page"
+        footer={() => <button type="submit">Guardar</button>}
+        onDone={vi.fn()}
+      />,
+    );
+
+    expect(screen.getByRole<HTMLInputElement>('radio', { name: 'Ofrenda' }).checked).toBe(true);
+    expect(screen.getByRole<HTMLInputElement>('radio', { name: 'Diezmo' }).checked).toBe(false);
   });
 });
 
@@ -101,7 +200,7 @@ describe('the date of a new entry (spec 113, stories 21 to 25)', () => {
 describe('the anonymous tithe in the form (spec 113, stories 27 and 28)', () => {
   const concept = () => screen.getByLabelText<HTMLInputElement>('Concepto').value;
   const box = () => screen.getByRole<HTMLInputElement>('checkbox', { name: 'Anónimo' });
-  const tithes = () => fireEvent.click(screen.getByRole('radio', { name: 'Diezmos' }));
+  const tithes = () => fireEvent.click(screen.getByRole('radio', { name: 'Diezmo' }));
 
   it('writes «Diezmo anónimo» as the concept, and «Diezmo» again when unmarked', () => {
     render(<Panel onDone={vi.fn()} />);
@@ -199,7 +298,7 @@ describe('the lists and the boxes of a refused entry (#152)', () => {
   const relatedParty = () => screen.getByRole<HTMLInputElement>('checkbox', { name: /persona vinculada/ });
 
   /** What each save sent, in order; the server refuses every one. */
-  function renderForm(type: EntryKind, initial: typeof NOTHING & { anonymous?: boolean }) {
+  function renderForm(type: EntryKind, initial: typeof NOTHING & { anonymous?: boolean; incomeClass?: string }) {
     const sent: Record<string, FormDataEntryValue>[] = [];
     const refuse = async (_state: unknown, form: FormData) => {
       sent.push(Object.fromEntries(form));
@@ -209,7 +308,7 @@ describe('the lists and the boxes of a refused entry (#152)', () => {
       <EntryForm
         type={type}
         initial={initial}
-        funds={[{ id: 'f1', name: 'Diezmos', kind: 'TITHES' }]}
+        funds={[{ id: 'f1', name: 'General', kind: 'GENERAL' }]}
         accounts={ACCOUNTS}
         ministries={MINISTRIES}
         lineItems={LINE_ITEMS}
@@ -241,7 +340,7 @@ describe('the lists and the boxes of a refused entry (#152)', () => {
   });
 
   it('keep «Anónimo» marked, also when it was chosen in the list of members', async () => {
-    const { save } = renderForm('INCOME', { ...NOTHING, amount: '5.000', fundId: 'f1' });
+    const { save } = renderForm('INCOME', { ...NOTHING, amount: '5.000', fundId: 'f1', incomeClass: 'TITHE' });
     fireEvent.click(screen.getByRole('option', { name: /Diezmo anónimo/ }));
     await save(1);
     expect(screen.getByRole<HTMLInputElement>('checkbox', { name: 'Anónimo' }).checked).toBe(true);
@@ -249,7 +348,7 @@ describe('the lists and the boxes of a refused entry (#152)', () => {
 });
 
 describe('the account of an entry (spec 155, issue 158)', () => {
-  const FUNDS = [{ id: 'f1', name: 'Ofrendas', kind: 'OFFERINGS' as const }];
+  const FUNDS = [{ id: 'f1', name: 'General', kind: 'GENERAL' as const }];
   const MINISTRIES = [{ id: 'n1', name: 'Administración' }];
   const WARNING = 'Este gasto deja «Nequi del pastor» en −$60.000. Revise que la plata salió de esa cuenta. Puede registrarlo igual.';
   const accounts = () => within(screen.getByRole('radiogroup', { name: 'Cuenta' })).getAllByRole<HTMLInputElement>('radio');
@@ -292,12 +391,12 @@ describe('the account of an entry (spec 155, issue 158)', () => {
   it('sends the account chosen', async () => {
     const sent = renderForm('INCOME');
     fireEvent.click(screen.getByRole('radio', { name: /Nequi del pastor/ }));
-    fireEvent.click(screen.getByRole('radio', { name: 'Ofrendas' }));
+    fireEvent.click(screen.getByRole('radio', { name: 'Ofrenda' }));
     fireEvent.change(screen.getByLabelText('Monto'), { target: { value: '40000' } });
     fireEvent.click(screen.getByRole('button', { name: 'Guardar' }));
 
     await screen.findByText('Rechazo');
-    expect(sent[0]).toMatchObject({ accountId: 'a-np', fundId: 'f1' });
+    expect(sent[0]).toMatchObject({ accountId: 'a-np', fundId: 'f1', incomeClass: 'OFFERING' });
   });
 
   it('keeps the own account of an entry being corrected, even if it was deactivated since', () => {
@@ -316,7 +415,7 @@ describe('the account of an entry (spec 155, issue 158)', () => {
     expect(screen.queryByText(WARNING)).toBeNull();
 
     fireEvent.click(screen.getByRole('radio', { name: /Nequi del pastor/ }));
-    fireEvent.click(screen.getByRole('radio', { name: 'Ofrendas' }));
+    fireEvent.click(screen.getByRole('radio', { name: 'General' }));
     fireEvent.change(screen.getByLabelText(/^Ministerio/), { target: { value: 'n1' } });
     fireEvent.change(screen.getByLabelText('Concepto'), { target: { value: 'Compra inventada' } });
     fireEvent.click(screen.getByRole('button', { name: 'Guardar' }));

@@ -36,9 +36,9 @@ let members = 0;
 /** A member's name has no digits: 12 → «Miembro inventado bc». */
 const nextMemberName = () => `Miembro inventado ${String((members += 1)).replace(/\d/g, (digit) => 'abcdefghij'[Number(digit)])}`;
 async function tithe(amount: string, church = a) {
-  const fundId = (await listFunds(db, church.treasurerId)).find((fund) => fund.kind === 'TITHES')!.id;
+  const fundId = (await listFunds(db, church.treasurerId)).find((fund) => fund.kind === 'GENERAL')!.id;
   const member = await createMember(db, church.treasurerId, { name: nextMemberName(), type: 'PERSON' });
-  return recordIncome(db, church.treasurerId, { date: '2026-12-04', concept: '', amount, fundId, accountId: church.cashId, memberId: member.id });
+  return recordIncome(db, church.treasurerId, { date: '2026-12-04', concept: '', amount, fundId, incomeClass: 'TITHE', accountId: church.cashId, memberId: member.id });
 }
 const adjust = (amount: string, reconciliationId = meeting.id, userId = a.treasurerId) =>
   adjustTitheTransfer(db, userId, { reconciliationId, amount });
@@ -93,7 +93,7 @@ describe('closing', () => {
         date: '2026-12-06',
         concept: 'Traslado al Diezmo de diezmos',
         amount: 1_234_500n,
-        fundName: 'Diezmos',
+        fundName: 'General',
         transfer: { toFundName: 'Diezmo de diezmos', toAccountId: null, toAccountName: null },
         reconciled: true,
       }),

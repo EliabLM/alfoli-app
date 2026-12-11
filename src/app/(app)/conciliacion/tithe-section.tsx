@@ -81,7 +81,7 @@ export function TitheSection({
   return (
     <Block
       title="Diezmo de diezmos"
-      hint="El 10 % de los diezmos de esta conciliación, sin centavos. Al cerrar se traslada del fondo de diezmos."
+      hint="El 10 % de los diezmos de esta conciliación, sin centavos. Al cerrar se traslada del fondo General."
     >
       <NotLoaded reloading={reloading} what="el diezmo de diezmos" />
       <div hidden={reloading.status !== 'ready'} className="space-y-3">

@@ -35,12 +35,12 @@ test('a refused entry keeps its fund and its account, and is saved with them (#1
   await page.goto('/libro');
   const income = await openRecord(page, 'Ingreso');
   await income.getByLabel('Monto').pressSequentially('20000');
-  await pickFund(income, 'Ofrendas');
+  await pickFund(income, 'Ofrenda');
   await choose(income, NEQUI);
   await income.getByLabel('Concepto').fill(TOO_LONG);
   await income.getByRole('button', { name: 'Guardar ingreso' }).click();
   await expect(income.getByRole('alert')).toHaveText(REFUSAL);
-  await chosen(income, 'Ofrendas');
+  await chosen(income, 'Ofrenda');
   await chosen(income, NEQUI);
 
   // Correcting only the concept: it is saved as it was chosen.
@@ -55,7 +55,7 @@ test('a refused transfer between funds keeps its account (#147)', async ({ page 
   // An empty book offers no transfers: one income first.
   const income = await openRecord(page, 'Ingreso');
   await income.getByLabel('Monto').pressSequentially('20000');
-  await pickFund(income, 'Ofrendas');
+  await pickFund(income, 'Ofrenda');
   await save(income, 'Ingreso');
 
   const funds = page.getByRole('form', { name: 'Trasladar entre fondos' });

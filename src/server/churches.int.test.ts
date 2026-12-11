@@ -39,8 +39,7 @@ describe('createChurch', () => {
     expect(catalogs).toEqual({
       funds: [
         { name: 'Diezmo de diezmos', kind: 'TITHE_OF_TITHES' },
-        { name: 'Diezmos', kind: 'TITHES' },
-        { name: 'Ofrendas', kind: 'OFFERINGS' },
+        { name: 'General', kind: 'GENERAL' },
       ],
       ministries: [
         { name: 'Administración', kind: 'ADMINISTRATION' },
@@ -68,7 +67,7 @@ describe('createChurch', () => {
         after: {
           name: 'Iglesia Monte de Prueba',
           treasurer: 'ana@ejemplo.test',
-          funds: ['Diezmos', 'Ofrendas', 'Diezmo de diezmos'],
+          funds: ['General', 'Diezmo de diezmos'],
           ministries: ['Administración'],
           accounts: ['Efectivo', 'Nequi del tesorero'],
         },

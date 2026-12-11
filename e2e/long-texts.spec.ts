@@ -84,7 +84,7 @@ test('a pasted concept, note or reason over its limit is refused whole, never cu
   await page.goto('/libro');
   const income = await openRecord(page, 'Ingreso');
   await income.getByLabel('Monto').pressSequentially('20000');
-  await pickFund(income, 'Ofrendas');
+  await pickFund(income, 'Ofrenda');
   await paste(income.getByLabel('Concepto'), over(200));
   await refused(income, income.getByLabel('Concepto'), 'Guardar ingreso', conceptMessage);
   await page.screenshot({ path: testInfo.outputPath('libro-concepto.png') });
@@ -101,7 +101,7 @@ test('a pasted concept, note or reason over its limit is refused whole, never cu
 
   const accounts = await openAccountTransfer(page);
   await accounts.getByLabel('Monto').pressSequentially('1000');
-  await accounts.getByLabel('Fondo', { exact: true }).selectOption('Ofrendas');
+  await accounts.getByLabel('Fondo', { exact: true }).selectOption('General');
   await accounts.getByRole('radiogroup', { name: 'Cuenta de origen' }).getByRole('radio', { name: /^Efectivo/ }).check({ force: true });
   await accounts.getByRole('radiogroup', { name: 'Cuenta de destino' }).getByRole('radio', { name: /^Nequi del tesorero/ }).check({ force: true });
   await paste(accounts.getByLabel('Concepto (opcional)'), over(200));
