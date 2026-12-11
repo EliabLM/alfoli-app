@@ -22,15 +22,7 @@ import {
 import { fortnightSummary, type FortnightSummary } from '@/domain/fortnight-summary';
 import { isLateEntry, laterReversals, minutesSheet, minutesTotals, type LaterReversal, type MinutesRow, type MinutesSheet, type MinutesTotals } from '@/domain/minutes';
 import { openingBalanceSheet, planOpenOpening, type OpeningSheet } from '@/domain/opening-balance';
-import {
-  planTitheAdjustment,
-  planTitheTransfer,
-  takenTithes,
-  titheTotals,
-  titheTransferSummary,
-  type TitheTotals,
-  type TitheTransfer,
-} from '@/domain/tithe-of-tithes';
+import { movedToTitheOfTithes, takenTithes, titheProposal, titheTotals, type TitheTotals } from '@/domain/tithe-of-tithes';
 import { Prisma } from '@/generated/prisma/client';
 import { availableAtClosing, distributionEntries } from '@/domain/distribution';
 import { ledger, type Entry, type LedgerRow } from '@/domain/ledger';
@@ -132,7 +124,7 @@ export type ClosedReconciliation = Reconciliation & {
 };
 
 export type Reconciliations = {
-  /** The one being held, if any, with the pending entries it will take when it closes, its count, differences and transfer. */
+  /** The one being held, if any, with the pending entries it will take when it closes, its count and differences. */
   open:
     | (Reconciliation & {
         pending: Entry[];
@@ -144,7 +136,6 @@ export type Reconciliations = {
         countedCash: CountedCash;
         /** The five lines of the sheet (spec 128, stories 25 to 34). */
         summary: FortnightSummary;
-        titheTransfer: TitheTransfer;
         /** The opening balances by fund and account; only in the opening one. */
         openingSheet: OpeningSheet | null;
         /** What the meeting distributes (issue 164); the opening one has none. */
@@ -224,7 +215,6 @@ export function getReconciliations(db: Db, userId: string, now: Date = new Date(
           differences: accountDifferences(entries, accounts, notedMoney(openRow.realMoney), comparedFund(toReconciliation(openRow), funds)),
           countedCash: countedCashCheck(await loadFunds(tx), pendingEntries(entries), openRow.id, toCents(openRow.countedCash), accounts),
           summary: fortnightSummary(await loadFunds(tx), entries, closed[0] ?? null),
-          titheTransfer: titheTransferSummary(await loadFunds(tx), entries, toCents(openRow.titheTransfer)),
           openingSheet: openRow.opening ? openingBalanceSheet(await loadFunds(tx), entries, accounts) : null,
           distribution: await loadDistribution(tx, toReconciliation(openRow), openRow.distributionSaved, funds, entries),
         }
@@ -259,8 +249,8 @@ export type Minutes = ClosedReconciliation & {
   totals: MinutesTotals;
   /** The counted cash and its difference; null when it was not noted (spec 128, story 7). */
   countedCash: CountedCash | null;
-  /** The tithes it took, the 10 % proposed on them and what was moved. */
-  tithe: { tithes: bigint; proposal: bigint; transferred: bigint | null };
+  /** The tithes it took and what was moved to the Diezmo de diezmos. */
+  tithe: { tithes: bigint; transferred: bigint | null };
   /** What it took, by real date; `earlier` marks what is dated in a fortnight before (story 56). */
   movements: MinutesLine[];
 };
@@ -338,7 +328,7 @@ export function getMinutes(db: Db, userId: string, reconciliationId: string): Pr
         available: availableAtClosing(funds, atClosing, row.id, accounts),
       }),
       totals: minutesTotals(funds, taken, atClosing, accounts, comparedFund(toReconciliation(row), funds)),
-      tithe: { ...takenTithes(funds, taken), transferred: summary.titheTransfer },
+      tithe: { tithes: takenTithes(taken), transferred: summary.titheTransfer },
       movements: lines,
     };
   });
@@ -405,10 +395,9 @@ export function openOpeningBalances(db: Db, userId: string, now: Date = new Date
  * Closes the open reconciliation (story 54): it takes every pending entry,
  * whatever its date (story 41), and keeps who was present (story 53). It
  * passes its distribution to the book, dated the day of the meeting (issue
- * 165), and records the transfer to the Diezmo de diezmos for the final
- * amount (stories 50 and 51) unless a line of the distribution already moves
- * it. From then on its entries are not edited or deleted, only reversed, and
- * it is never reopened.
+ * 165): its first line is the tithe of tithes, the only way money goes to the
+ * Diezmo de diezmos (issue 167). From then on its entries are not edited or
+ * deleted, only reversed, and it is never reopened.
  */
 export function closeReconciliation(
   db: Db,
@@ -422,10 +411,7 @@ export function closeReconciliation(
     const people = await loadPeople(tx);
     const entries = await loadEntries(tx);
     const noted = row
-      ? await tx.reconciliation.findUniqueOrThrow({
-          where: { id: row.id },
-          select: { realMoney: { select: REAL_MONEY_FIELDS }, titheTransfer: true },
-        })
+      ? await tx.reconciliation.findUniqueOrThrow({ where: { id: row.id }, select: { realMoney: { select: REAL_MONEY_FIELDS } } })
       : null;
     const accounts = await loadAccounts(tx);
     const funds = await loadFunds(tx);
@@ -435,13 +421,12 @@ export function closeReconciliation(
     );
     const reconciliationId = row!.id;
     // Each part with money of the distribution goes to the book (issue 165), the template too if it was never touched.
-    const lines = await distributionToClose(context, row!);
+    // Proposed on the same entries the closing takes.
+    const { proposal } = titheProposal(entries);
+    const lines = await distributionToClose(context, row!, proposal);
     const { lineItems } = await loadEntryCatalogs(tx);
     const distributed = orThrow(distributionEntries(lines, { funds, lineItems }, row!)).entries;
-    // Added up from the same entries the closing takes; a line of the distribution may already move it.
-    const { titheTransfer } = noted!;
-    const transfer = orThrow(planTitheTransfer(funds, entries, row!, toCents(titheTransfer), accounts, distributed));
-    if (transfer.entry) entryIds.push((await saveEntry(context, userId, transfer.entry)).id);
+    const titheTransfer = decimalFromCents(movedToTitheOfTithes(funds, distributed));
     for (const planned of distributed) entryIds.push((await saveEntry(context, userId, planned)).id);
 
     await tx.reconciliationAttendee.createMany({
@@ -455,7 +440,7 @@ export function closeReconciliation(
         status: 'CLOSED',
         closedAt: new Date(),
         closedBy: userId,
-        titheTransfer: decimalFromCents(transfer.amount),
+        titheTransfer,
         fortnight: dateColumn(fortnight),
       },
     });
@@ -470,8 +455,8 @@ export function closeReconciliation(
         status: 'CLOSED',
         attendeeIds,
         entryIds,
-        titheTransfer: decimalFromCents(transfer.amount),
-        titheProposal: decimalFromCents(transfer.proposal),
+        titheTransfer,
+        titheProposal: decimalFromCents(proposal),
         // The opening one is renamed on closing: the log keeps what it took and why.
         ...(balancesDate && { fortnight, balancesDate }),
       },
@@ -519,38 +504,6 @@ export function noteRealMoney(
       entityId: reconciliationId,
       before: snapshot(before),
       after: snapshot(realMoney),
-    });
-  });
-}
-
-/**
- * Changes what the open reconciliation will move to the Diezmo de diezmos
- * (story 51). Nothing is recorded in the book until it closes.
- */
-export function adjustTitheTransfer(db: Db, userId: string, input: { reconciliationId: string; amount: string }): Promise<void> {
-  return asTreasurer(db, userId, async ({ tx, log }) => {
-    const meeting = await lockReconciliation(tx, input.reconciliationId);
-    const row = meeting
-      ? await tx.reconciliation.findUniqueOrThrow({ where: { id: meeting.id }, select: { titheTransfer: true } })
-      : null;
-    const current = toCents(row?.titheTransfer ?? null);
-    const { stored, before, after, proposal } = orThrow(
-      planTitheAdjustment(meeting, await loadFunds(tx), await loadEntries(tx), current, input.amount),
-    );
-    // Nothing to write, nothing to log.
-    if (stored === current) return;
-    const reconciliationId = meeting!.id;
-
-    await tx.reconciliation.update({
-      where: { id: reconciliationId },
-      data: { titheTransfer: stored === null ? null : decimalFromCents(stored) },
-    });
-    await log({
-      action: 'reconciliation.titheTransferAdjusted',
-      entity: 'Reconciliation',
-      entityId: reconciliationId,
-      before: { titheTransfer: decimalFromCents(before) },
-      after: { titheTransfer: decimalFromCents(after), titheProposal: decimalFromCents(proposal) },
     });
   });
 }

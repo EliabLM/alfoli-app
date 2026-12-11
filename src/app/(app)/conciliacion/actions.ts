@@ -4,7 +4,6 @@ import type { DistributionLineInput } from '@/domain/distribution';
 import { requireAppAccess } from '@/server/current';
 import { getDb } from '@/server/db';
 import {
-  adjustTitheTransfer,
   closeReconciliation,
   correctLooseCash,
   deleteLooseCash,
@@ -106,12 +105,6 @@ export async function noteRealMoneyAction(_state: FormState, form: FormData): Pr
       amount: text(form, 'amount'),
       note: text(form, 'note'),
     }),
-  );
-}
-
-export async function adjustTitheTransferAction(_state: FormState, form: FormData): Promise<FormState> {
-  return inPlace((userId) =>
-    adjustTitheTransfer(getDb(), userId, { reconciliationId: text(form, 'reconciliationId'), amount: text(form, 'amount') }),
   );
 }
 

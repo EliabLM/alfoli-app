@@ -1,25 +1,27 @@
 /**
- * The transfer to the Diezmo de diezmos of a reconciliation (spec #1, stories
- * 50 and 51). Pure: no database or framework. The app proposes 10 % of the
- * tithes the reconciliation takes, truncated to the peso; the treasurer can
- * change it or leave it at zero. What is not moved is lost: the next
- * reconciliation only looks at its own tithes. A tithe reversed after it was
- * reconciled counts against the tithes of the one that takes the reversal.
+ * The tithes of a reconciliation and the tithe of tithes proposed on them
+ * (spec #1, stories 50 and 51; issue 167). Pure: no database or framework. The
+ * app proposes 10 % of the tithes the reconciliation takes, truncated to
+ * thousands, in the first line of its distribution; the treasurer can change it
+ * or leave it at zero. What is not moved is lost: the next reconciliation only
+ * looks at its own tithes. A tithe reversed after it was reconciled counts
+ * against the tithes of the one that takes the reversal.
  */
 
-import type { Fund, Rejection } from './funds';
+import type { Fund } from './funds';
 import { cashAccount, type MoneyAccount } from './accounts';
-import { bookAmount, fundBalances, generalFund, incomeKind, planFundTransfer, type Entry, type PlannedEntry } from './ledger';
-import { parsePesos, type Cents } from './money';
-import { openRejection, pendingEntries, type Reconciliation } from './reconciliation';
+import { bookAmount, fundBalances, generalFund, incomeKind, type Entry, type PlannedEntry } from './ledger';
+import type { Cents } from './money';
+import { pendingEntries, type Reconciliation } from './reconciliation';
 
-const TRANSFER_CONCEPT = 'Traslado al Diezmo de diezmos';
+/** A thousand pesos, in centavos. */
+const THOUSAND = 100_000n;
 
-/** 10 % of the total, truncated to the peso (a tenth of the centavos, in whole pesos). */
+/** 10 % of the total, truncated to thousands of pesos (issue 167): of 12.345.678, 1.234.000. */
 export function titheOfTithes(tithes: Cents): Cents {
   // More reversed than given: there is nothing to move.
   if (tithes < 0n) return 0n;
-  return (tithes / 1000n) * 100n;
+  return (tithes / (10n * THOUSAND)) * THOUSAND;
 }
 
 /** The tithes among some entries, cash and transfer, with the reversals of tithes: told by the class of the income (issue 162). */
@@ -84,94 +86,28 @@ export function previousTithes(
   };
 }
 
-export type TitheTransfer = {
-  /** The tithes of the reconciliation. */
+export type TitheProposal = {
+  /** The pending tithes, those of the open reconciliation. */
   tithes: Cents;
-  /** 10 % of them. */
+  /** 10 % of them, truncated to thousands. */
   proposal: Cents;
-  /** What the closing will move. */
-  amount: Cents;
-  /** The treasurer chose an amount other than the proposal. */
-  adjusted: boolean;
 };
 
-/** The tithes a closed reconciliation took and the 10 % that was proposed on them, for its minutes. */
-export function takenTithes(funds: readonly Fund[], taken: readonly Entry[]): { tithes: Cents; proposal: Cents } {
-  const tithes = sum(tithesAmong(taken));
+/** What the first line of the distribution of the open reconciliation proposes. */
+export function titheProposal(entries: readonly Entry[]): TitheProposal {
+  const tithes = sum(pendingTithes(entries));
   return { tithes, proposal: titheOfTithes(tithes) };
 }
 
-/** `stored` is the amount the treasurer chose, or null while it follows the proposal. */
-export function titheTransferSummary(funds: readonly Fund[], entries: readonly Entry[], stored: Cents | null): TitheTransfer {
-  const tithes = sum(pendingTithes(entries));
-  const proposal = titheOfTithes(tithes);
-  return { tithes, proposal, amount: stored ?? proposal, adjusted: stored !== null };
+/** The tithes a closed reconciliation took, for its minutes. */
+export function takenTithes(taken: readonly Entry[]): Cents {
+  return sum(tithesAmong(taken));
 }
 
-/**
- * Changes what the open reconciliation will move. Any amount in whole pesos,
- * zero included; typing the proposal itself goes back to following it.
- */
-export function planTitheAdjustment(
-  reconciliation: Pick<Reconciliation, 'status'> | null,
-  funds: readonly Fund[],
-  entries: readonly Entry[],
-  stored: Cents | null,
-  input: string,
-): { ok: true; stored: Cents | null; before: Cents; after: Cents; proposal: Cents } | Rejection {
-  const rejection = openRejection(reconciliation);
-  if (rejection) return rejection;
-  const parsed = parsePesos(input, { allowZero: true });
-  if (!parsed.ok) return parsed;
-
-  const { proposal, amount: before } = titheTransferSummary(funds, entries, stored);
-  const after = parsed.cents;
-  return { ok: true, stored: after === proposal ? null : after, before, after, proposal };
-}
-
-/** The account where most of the tithes came; Efectivo when even. */
-function mainAccount(tithes: readonly Entry[], accounts: readonly MoneyAccount[]): string {
-  const cash = cashAccount(accounts)?.id ?? '';
-  const by = new Map<string, Cents>();
-  for (const entry of tithes) by.set(entry.accountId, (by.get(entry.accountId) ?? 0n) + bookAmount(entry));
-  let main = cash;
-  for (const [accountId, amount] of by) if (amount > (by.get(main) ?? 0n)) main = accountId;
-  return main;
-}
-
-/**
- * The transfer between funds the closing records, from the tithes to the
- * Diezmo de diezmos; none when the amount is zero, or when a line of the
- * distribution already moves it (issue 165): then what that line moves is the
- * amount. A fund transfer stays in one account and does not change the
- * accounts' balances.
- */
-export function planTitheTransfer(
-  funds: readonly Fund[],
-  entries: readonly Entry[],
-  meeting: Pick<Reconciliation, 'meetingDate'>,
-  stored: Cents | null,
-  accounts: readonly MoneyAccount[],
-  /** What the closing records from the distribution (issue 165): a line of it may already move the tithe of tithes. */
-  distribution: readonly PlannedEntry[] = [],
-): { ok: true; amount: Cents; proposal: Cents; entry: PlannedEntry | null } | Rejection {
-  const titheFund = funds.find((fund) => fund.kind === 'TITHE_OF_TITHES')?.id;
-  const { amount, proposal } = titheTransferSummary(funds, entries, stored);
-  // The money moved once: by the line of the distribution when it has any, as no closing moves it twice.
-  const byLine = distribution
-    .filter((entry) => entry.type === 'FUND_TRANSFER' && titheFund && entry.toFundId === titheFund)
+/** What the entries a closing records from its distribution move to the Diezmo de diezmos. */
+export function movedToTitheOfTithes(funds: readonly Fund[], distributed: readonly PlannedEntry[]): Cents {
+  const fundId = funds.find((fund) => fund.kind === 'TITHE_OF_TITHES')?.id;
+  return distributed
+    .filter((entry) => entry.type === 'FUND_TRANSFER' && fundId && entry.toFundId === fundId)
     .reduce((total, entry) => total + entry.amount, 0n);
-  if (byLine > 0n) return { ok: true, amount: byLine, proposal, entry: null };
-  if (amount === 0n) return { ok: true, amount, proposal, entry: null };
-
-  // The account is where the tithes are, even if it was deactivated since.
-  const planned = planFundTransfer({ funds, accounts: accounts.map((account) => ({ ...account, active: true })) }, {
-    date: meeting.meetingDate,
-    concept: TRANSFER_CONCEPT,
-    amount: (amount / 100n).toString(),
-    fromFundId: generalFund(funds)?.id ?? '',
-    toFundId: titheFund ?? '',
-    accountId: mainAccount(pendingTithes(entries), accounts),
-  });
-  return planned.ok ? { ok: true, amount, proposal, entry: planned.entry } : planned;
 }

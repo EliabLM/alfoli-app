@@ -27,7 +27,6 @@ describe('who was present at a refused close (#152)', () => {
         ]}
         pendingCount={1}
         differences={[]}
-        titheTransfer={0n}
       />,
     );
     const box = (name: RegExp) => screen.getByRole<HTMLInputElement>('checkbox', { name });
@@ -48,7 +47,7 @@ describe('who was present at a refused close (#152)', () => {
 describe('the last change of the distribution at closing (issue 165)', () => {
   const people = [{ userId: 'u1', name: 'Rosa Prueba', role: 'TREASURER' as const }];
   const closeWith = (beforeClose: () => Promise<boolean>) => {
-    render(<CloseReconciliationForm reconciliationId="r1" people={people} pendingCount={0} differences={[]} titheTransfer={0n} beforeClose={beforeClose} />);
+    render(<CloseReconciliationForm reconciliationId="r1" people={people} pendingCount={0} differences={[]} beforeClose={beforeClose} />);
     fireEvent.click(screen.getByRole('button', { name: 'Cerrar conciliación' }));
     fireEvent.click(screen.getByRole('button', { name: 'Cerrar' }));
   };

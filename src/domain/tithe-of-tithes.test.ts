@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { MoneyAccount } from './accounts';
 import type { Fund } from './funds';
 import type { Entry } from './ledger';
-import { planTitheAdjustment, planTitheTransfer, titheOfTithes, titheTotals, titheTransferSummary } from './tithe-of-tithes';
+import { movedToTitheOfTithes, titheOfTithes, titheProposal, titheTotals } from './tithe-of-tithes';
 
 const fund = (id: string, kind: Fund['kind']): Fund => ({ id, name: id, kind, active: true, restricted: false });
 /** Tithes and offerings live together in the fund General: the class of the income tells them apart (issue 162). */
@@ -35,8 +35,6 @@ const entry = (over: Partial<Entry>): Entry => ({
   ...over,
 });
 
-const meeting = { status: 'OPEN' as const, meetingDate: '2026-12-06' };
-
 describe('titheOfTithes', () => {
   it('is 10 % truncated to thousands: 12.345.678 give 1.234.000 (issue 167)', () => {
     expect(titheOfTithes(12_345_678_00n)).toBe(1_234_000_00n);
@@ -66,20 +64,15 @@ describe('the proposal with anonymous tithes and a reversal (issue 167)', () => 
       entry({ amount: 900_000_00n, ...OFFERING }),
     ];
 
-    expect(titheTransferSummary(funds, entries, null)).toMatchObject({ tithes: 1_460_100_00n, proposal: 146_000_00n });
+    expect(titheProposal(entries)).toEqual({ tithes: 1_460_100_00n, proposal: 146_000_00n });
   });
 });
 
-describe('titheTransferSummary', () => {
+describe('titheProposal', () => {
   it('adds up the tithes in every account and takes 10 % of the total, not of each one', () => {
     const entries = [entry({ amount: 15_000_00n }), entry({ amount: 15_000_00n, accountId: 'nequi-tesorero' })];
 
-    expect(titheTransferSummary(funds, entries, null)).toEqual({
-      tithes: 30_000_00n,
-      proposal: 3_000_00n,
-      amount: 3_000_00n,
-      adjusted: false,
-    });
+    expect(titheProposal(entries)).toEqual({ tithes: 30_000_00n, proposal: 3_000_00n });
   });
 
   it('leaves out offerings, expenses, incomes of another fund and what an earlier reconciliation took', () => {
@@ -91,104 +84,21 @@ describe('titheTransferSummary', () => {
       entry({ amount: 900_000_00n, reconciliationId: 'anterior' }),
     ];
 
-    expect(titheTransferSummary(funds, entries, null)).toMatchObject({ tithes: 200_000_00n, proposal: 20_000_00n });
-  });
-
-  it('keeps the amount the treasurer chose, zero included', () => {
-    expect(titheTransferSummary(funds, [entry({})], 0n)).toMatchObject({ proposal: 10_000_00n, amount: 0n, adjusted: true });
+    expect(titheProposal(entries)).toEqual({ tithes: 200_000_00n, proposal: 20_000_00n });
   });
 });
 
-describe('planTitheAdjustment', () => {
-  const adjust = (amount: string, stored: bigint | null = null) =>
-    planTitheAdjustment(meeting, funds, [entry({ amount: 123_456_00n })], stored, amount);
-
-  it('takes another amount, also zero or more than the proposal', () => {
-    expect(adjust('10.000')).toEqual({ ok: true, stored: 10_000_00n, before: 12_000_00n, after: 10_000_00n, proposal: 12_000_00n });
-    expect(adjust('0')).toMatchObject({ ok: true, stored: 0n, after: 0n });
-    expect(adjust('20.000')).toMatchObject({ ok: true, stored: 20_000_00n });
-  });
-
-  it('follows the proposal again when it is the amount typed', () => {
-    expect(adjust('12.000', 0n)).toEqual({ ok: true, stored: null, before: 0n, after: 12_000_00n, proposal: 12_000_00n });
-  });
-
-  it('rejects what is not whole pesos and a closed reconciliation', () => {
-    expect(adjust('')).toMatchObject({ ok: false });
-    expect(adjust('12,5')).toMatchObject({ ok: false });
-    expect(planTitheAdjustment({ status: 'CLOSED' }, funds, [], null, '0')).toMatchObject({ ok: false });
-    expect(planTitheAdjustment(null, funds, [], null, '0')).toMatchObject({ ok: false });
-  });
-});
-
-describe('planTitheTransfer', () => {
-  it('moves the proposal from the tithes to the Diezmo de diezmos, dated the day of the meeting', () => {
-    const planned = planTitheTransfer(funds, [entry({ amount: 123_456_00n })], meeting, null, accounts);
-
-    expect(planned).toMatchObject({
-      ok: true,
-      amount: 12_000_00n,
-      proposal: 12_000_00n,
-      entry: {
-        type: 'FUND_TRANSFER',
-        date: '2026-12-06',
-        concept: 'Traslado al Diezmo de diezmos',
-        amount: 12_000_00n,
-        fundId: 'general',
-        toFundId: 'ddd',
-        accountId: 'efectivo',
-      },
-    });
-  });
-
-  it('moves the adjusted amount', () => {
-    expect(planTitheTransfer(funds, [entry({})], meeting, 4_000_00n, accounts)).toMatchObject({
-      amount: 4_000_00n,
-      proposal: 10_000_00n,
-      entry: { amount: 4_000_00n },
-    });
-  });
-
-  it('records no transfer when it is zero', () => {
-    expect(planTitheTransfer(funds, [entry({})], meeting, 0n, accounts)).toMatchObject({ ok: true, amount: 0n, entry: null });
-    expect(planTitheTransfer(funds, [], meeting, null, accounts)).toMatchObject({ ok: true, amount: 0n, entry: null });
-  });
-
-  it('moves nothing apart when the distribution already moves money to the Diezmo de diezmos (issue 165)', () => {
-    const fromDistribution = [
+describe('movedToTitheOfTithes: what the distribution moves to the Diezmo de diezmos', () => {
+  it('adds the transfers to that fund, and nothing else', () => {
+    const distributed = [
       { ...entry({ type: 'FUND_TRANSFER', incomeClass: null, amount: 9_000_00n, toFundId: 'ddd' }), distributionLineId: 'l-dd' },
       { ...entry({ type: 'FUND_TRANSFER', incomeClass: null, amount: 1_000_00n, toFundId: 'ddd', accountId: 'nequi-pastor' }), distributionLineId: 'l-dd' },
+      { ...entry({ type: 'FUND_TRANSFER', incomeClass: null, amount: 7_000_00n, toFundId: 'protemplo' }), distributionLineId: 'l-temple' },
       { ...entry({ type: 'EXPENSE', incomeClass: null, amount: 5_000_00n }), distributionLineId: 'l-rent' },
     ];
 
-    expect(planTitheTransfer(funds, [entry({})], meeting, null, accounts, fromDistribution)).toEqual({
-      ok: true,
-      amount: 10_000_00n,
-      proposal: 10_000_00n,
-      entry: null,
-    });
-  });
-
-  it('moves the proposal as before when the line of the distribution is in zero or was taken out', () => {
-    const rent = [{ ...entry({ type: 'EXPENSE', incomeClass: null, amount: 5_000_00n }), distributionLineId: 'l-rent' }];
-
-    expect(planTitheTransfer(funds, [entry({})], meeting, null, accounts, rent)).toMatchObject({ amount: 10_000_00n, entry: { amount: 10_000_00n } });
-  });
-
-  it('takes the account where most of the tithes came, among all of them', () => {
-    const entries = [
-      entry({ amount: 40_000_00n }),
-      entry({ amount: 30_000_00n, accountId: 'nequi-tesorero' }),
-      entry({ amount: 50_000_00n, accountId: 'nequi-pastor' }),
-    ];
-
-    expect(planTitheTransfer(funds, entries, meeting, null, accounts)).toMatchObject({ entry: { accountId: 'nequi-pastor' } });
-  });
-
-  it('takes Efectivo when it is even', () => {
-    const entries = [entry({ amount: 50_000_00n, accountId: 'nequi-pastor' }), entry({ amount: 50_000_00n })];
-
-    expect(planTitheTransfer(funds, entries, meeting, null, accounts)).toMatchObject({ entry: { accountId: 'efectivo' } });
+    expect(movedToTitheOfTithes(funds, distributed)).toBe(10_000_00n);
+    expect(movedToTitheOfTithes(funds, [])).toBe(0n);
   });
 });
 
@@ -197,18 +107,17 @@ describe('reversals of tithes', () => {
 
   it('subtracts a reversed tithe from the tithes of the reconciliation that takes the reversal', () => {
     const entries = [entry({ amount: 300_000_00n }), reversal({ amount: 100_000_00n })];
-    expect(titheTransferSummary(funds, entries, null)).toMatchObject({ tithes: 200_000_00n, proposal: 20_000_00n });
+    expect(titheProposal(entries)).toEqual({ tithes: 200_000_00n, proposal: 20_000_00n });
   });
 
   it('proposes nothing, never a negative amount, when more is reversed than given', () => {
     const entries = [reversal({ amount: 100_000_00n })];
-    expect(titheTransferSummary(funds, entries, null)).toMatchObject({ tithes: -100_000_00n, proposal: 0n, amount: 0n });
-    expect(planTitheTransfer(funds, entries, meeting, null, accounts)).toEqual({ ok: true, amount: 0n, proposal: 0n, entry: null });
+    expect(titheProposal(entries)).toEqual({ tithes: -100_000_00n, proposal: 0n });
   });
 
   it('does not count the reversal of something that is not a tithe', () => {
     const entries = [entry({ amount: 300_000_00n }), reversal({ ...OFFERING }), reversal({ reversedType: 'EXPENSE' })];
-    expect(titheTransferSummary(funds, entries, null)).toMatchObject({ tithes: 300_000_00n, proposal: 30_000_00n });
+    expect(titheProposal(entries)).toEqual({ tithes: 300_000_00n, proposal: 30_000_00n });
   });
 });
 
@@ -245,7 +154,7 @@ describe('titheTotals: what the treasurer sees while recording (spec 113, storie
     const { fortnight } = titheTotals(funds, entries, closed, accounts);
 
     expect(fortnight).toEqual({ total: 70_000_00n, envelopes: 100_000_00n, transfers: 0n, reversals: -30_000_00n });
-    expect(fortnight.total).toBe(titheTransferSummary(funds, entries, null).tithes);
+    expect(fortnight.total).toBe(titheProposal(entries).tithes);
   });
 
   it('gives as previous balance that of the fund General, offerings included, in every account, with what was reconciled (issue 162)', () => {
@@ -288,6 +197,6 @@ describe('the anonymous tithe in the totals (spec 113, story 29)', () => {
     const entries = [entry({ memberId: 'm-1' }), entry({ anonymous: true }), entry({ anonymous: true, accountId: 'nequi-tesorero' })];
 
     expect(titheTotals(funds, entries, null, accounts).fortnight).toMatchObject({ total: 300_000_00n, envelopes: 200_000_00n, transfers: 100_000_00n });
-    expect(titheTransferSummary(funds, entries, null)).toMatchObject({ tithes: 300_000_00n, proposal: 30_000_00n });
+    expect(titheProposal(entries)).toEqual({ tithes: 300_000_00n, proposal: 30_000_00n });
   });
 });

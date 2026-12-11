@@ -199,34 +199,56 @@ function partsInActiveAccounts(parts: readonly DistributionPart[], accounts: rea
  * ministries; with none, every active line item in zero, in Efectivo, in the
  * order of the catalog. The lines of Otros gastos are for that fortnight only
  * and never pass on (grill of 9-dec), nor those of a line item deactivated
- * since. `newId` gives each line its id.
+ * since. The first line is always the tithe of tithes with the proposal of
+ * this meeting (issue 167): from the last one it only keeps the account.
+ * `newId` gives each line its id.
  */
 export function distributionTemplate(
   previous: readonly DistributionLine[] | null,
   catalogs: DistributionCatalogs,
   newId: () => string,
-  /** The 10 % of the tithes of the meeting, truncated to thousands (issue 167). */
-  titheProposal: Cents = 0n,
+  /** The 10 % of the tithes of the meeting, truncated to thousands. */
+  titheProposal: Cents,
 ): DistributionLine[] {
-  void titheProposal;
   const { lineItems, accounts, ministries } = catalogs;
   const cash = cashAccount(accounts);
-  const passes = (item: LineItem | undefined): item is LineItem => Boolean(item?.active && item.kind !== 'OTHER_EXPENSES');
+  const tithe = lineItems.find((item) => item.kind === 'TITHE_OF_TITHES' && item.active);
+  const passes = (item: LineItem | undefined): item is LineItem =>
+    Boolean(item?.active && item.kind !== 'OTHER_EXPENSES' && item.kind !== 'TITHE_OF_TITHES');
+
+  const titheLine = (): DistributionLine[] => {
+    if (!tithe) return [];
+    const parts = partsInActiveAccounts(previous?.find((line) => line.lineItemId === tithe.id)?.parts ?? [], accounts);
+    const accountId = (parts.find((part) => part.amount > 0n) ?? parts[0])?.accountId ?? cash?.id;
+    return [
+      {
+        id: newId(),
+        lineItemId: tithe.id,
+        concept: '',
+        ministryId: null,
+        parts: accountId ? [{ accountId, amount: titheProposal }] : [],
+      },
+    ];
+  };
+  const first = titheLine();
 
   if (!previous) {
-    return lineItems
-      .filter(passes)
-      .sort(byCatalogOrder)
-      .map((item) => ({
-        id: newId(),
-        lineItemId: item.id,
-        concept: '',
-        ministryId: item.type === 'PAYMENT' ? item.ministryId : null,
-        parts: cash ? [{ accountId: cash.id, amount: 0n }] : [],
-      }));
+    return [
+      ...first,
+      ...lineItems
+        .filter(passes)
+        .sort(byCatalogOrder)
+        .map((item) => ({
+          id: newId(),
+          lineItemId: item.id,
+          concept: '',
+          ministryId: item.type === 'PAYMENT' ? item.ministryId : null,
+          parts: cash ? [{ accountId: cash.id, amount: 0n }] : [],
+        })),
+    ];
   }
 
-  return previous.flatMap((line) => {
+  const rest = previous.flatMap((line) => {
     const item = lineItems.find((candidate) => candidate.id === line.lineItemId);
     if (!passes(item)) return [];
     const ministryActive = ministries.some((ministry) => ministry.id === line.ministryId && ministry.active);
@@ -241,6 +263,7 @@ export function distributionTemplate(
       },
     ];
   });
+  return [...first, ...rest];
 }
 
 const cleanConcept = (concept: string) => concept.trim().replace(/\s+/g, ' ');

@@ -14,8 +14,9 @@ import {
 import type { Fund } from '@/domain/funds';
 import type { Entry } from '@/domain/ledger';
 import type { LineItem } from '@/domain/line-items';
-import { centsFromDecimal, decimalFromCents } from '@/domain/money';
+import { centsFromDecimal, decimalFromCents, type Cents } from '@/domain/money';
 import type { Reconciliation } from '@/domain/reconciliation';
+import { titheProposal } from '@/domain/tithe-of-tithes';
 import type { Db } from '../db';
 import type { Tx } from '../tenancy';
 import { loadAccounts } from './accounts';
@@ -94,7 +95,8 @@ export async function loadDistribution(
   if (reconciliation.opening) return null;
   const catalogs = await loadCatalogs(tx);
   const previous = saved ? null : await previousLines(tx);
-  const lines = saved ? await loadLines(tx, reconciliation.id) : distributionTemplate(previous, catalogs, randomUUID);
+  const { proposal } = titheProposal(entries);
+  const lines = saved ? await loadLines(tx, reconciliation.id) : distributionTemplate(previous, catalogs, randomUUID, proposal);
   const fundName = new Map(funds.map((fund) => [fund.id, fund.name]));
   return {
     saved,
@@ -204,13 +206,15 @@ export const loadClosedLines = loadLines;
 export async function distributionToClose(
   { tx, churchId, log }: WriteContext,
   reconciliation: Pick<Reconciliation, 'id' | 'opening'>,
+  /** The tithe of tithes the template proposes. */
+  titheProposal: Cents,
 ): Promise<DistributionLine[]> {
   if (reconciliation.opening) return [];
   const { id } = reconciliation;
   const row = await tx.reconciliation.findUniqueOrThrow({ where: { id }, select: { distributionSaved: true } });
   if (row.distributionSaved) return loadLines(tx, id);
 
-  const lines = distributionTemplate(await previousLines(tx), await loadCatalogs(tx), randomUUID);
+  const lines = distributionTemplate(await previousLines(tx), await loadCatalogs(tx), randomUUID, titheProposal);
   for (const [position, line] of lines.entries()) await writeLine(tx, churchId, id, line, position);
   await tx.reconciliation.update({ where: { id }, data: { distributionSaved: true } });
   for (const line of lines) {

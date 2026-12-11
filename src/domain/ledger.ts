@@ -374,16 +374,6 @@ export function planExpense(
   };
 }
 
-/** What the treasurer typed to move money from one fund to another, in the account where it sits. */
-export type FundTransferInput = {
-  date: string;
-  concept: string;
-  amount: string;
-  fromFundId: string;
-  toFundId: string;
-  accountId: string;
-};
-
 /** What the treasurer typed to move money from one account to another, inside one fund. */
 export type AccountTransferInput = {
   date: string;
@@ -393,38 +383,6 @@ export type AccountTransferInput = {
   fromAccountId: string;
   toAccountId: string;
 };
-
-/**
- * Checks a transfer between funds (story 28): one entry with the fund of
- * origin and the fund of destination. The account is where the money sits, so
- * the accounts' balances do not change. A fund left below zero is no reason to refuse it.
- */
-export function planFundTransfer(catalogs: EntryCatalogs, input: FundTransferInput): { ok: true; entry: PlannedEntry } | Rejection {
-  const errors: string[] = [];
-  const basics = checkBasics(input, errors);
-  const from = checkFund(catalogs.funds, input.fromFundId, errors, 'de origen');
-  const to = checkFund(catalogs.funds, input.toFundId, errors, 'de destino');
-  if (input.fromFundId && input.fromFundId === input.toFundId) {
-    errors.push('El fondo de origen y el de destino deben ser distintos.');
-  }
-  const account = checkAccount(catalogs.accounts, input.accountId, errors);
-
-  if (errors.length > 0 || !basics || !from || !to || !account) return { ok: false, errors };
-  return {
-    ok: true,
-    entry: {
-      type: 'FUND_TRANSFER',
-      ...basics,
-      fundId: from.id,
-      toFundId: to.id,
-      ...inAccount(account),
-      memberId: null,
-      ministryId: null,
-      lineItemId: null,
-      relatedParty: false,
-    },
-  };
-}
 
 /** The concept of a transfer between accounts left without one. */
 export const ACCOUNT_TRANSFER_CONCEPT = 'Traslado entre cuentas';
