@@ -259,6 +259,8 @@ export function DistributionSection({
   canWrite: boolean;
   /** Whether the reconciliation could be loaded again after the last change. */
   reloading: Reloading;
+  /** Asks for the reconciliation again: it brings the line item of the fund just created. */
+  onFundCreated: () => void;
   /** How long it waits after the last change before saving. */
   saveDelay?: number;
   /** Where the section leaves how to save at once what is waiting, before the reconciliation closes. */

@@ -167,6 +167,7 @@ export function ReconciliationView({
                 canWrite={canWrite}
                 reloading={reloading}
                 beforeClose={saveDistribution}
+                onFundCreated={reload}
               />
             )}
 
