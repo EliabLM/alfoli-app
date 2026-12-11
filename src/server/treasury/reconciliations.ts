@@ -269,69 +269,72 @@ function minutesNeighbours(reconciliations: Reconciliation[], id: string): Minut
  * not exist or one of another church, which is not visible.
  */
 export function getMinutes(db: Db, userId: string, reconciliationId: string): Promise<Minutes | null> {
-  return inChurchOf(db, userId, async ({ tx }) => {
-    const closedRows = (await loadSummaries(tx)).filter((row) => row.status === 'CLOSED');
-    const row = closedRows.find((candidate) => candidate.id === reconciliationId);
-    if (!row) return null;
+  return inChurchOf(db, userId, ({ tx }) => loadMinutes(tx, reconciliationId));
+}
 
-    const entries = await loadEntries(tx);
-    const accounts = await loadAccounts(tx);
-    const funds = (await loadFunds(tx)).sort((a, b) => a.name.localeCompare(b.name, 'es'));
-    const summary = toClosed(row, closedRows, entries, accounts, funds);
-    const taken = entries.filter((entry) => entry.reconciliationId === row.id);
-    const atClosing = entriesAtClosing(entries, closedRows, row.id);
-    const catalogs = await loadEntryCatalogs(tx);
-    const book = ledger(funds, taken, { ...catalogs, members: await loadMembers(tx), accounts });
-    const byId = new Map(entries.map((entry) => [entry.id, entry]));
-    // What the closing passed to the book from its distribution, by line and part (issue 165).
-    const distribution = await loadClosedLines(tx, row.id);
-    const lineItemName = new Map(catalogs.lineItems.map((item) => [item.id, item.name]));
-    const closedById = new Map(closedRows.map((closed) => [closed.id, toReconciliation(closed)]));
-    // Read from the whole book: the reversal is not among what this one took.
-    const reversedLater = laterReversals(entries, [...closedById.values()]);
-    const lines = book.rows.map((line): MinutesLine => {
-      const entry = byId.get(line.id)!;
-      const original = entry.reversesId ? byId.get(entry.reversesId) : undefined;
-      const took = original?.reconciliationId ? closedById.get(original.reconciliationId) : undefined;
-      const position = distribution.findIndex((one) => one.id === entry.distributionLineId);
-      const from = distribution[position];
-      return {
-        ...line,
-        ...(from && {
-          distribution: true,
-          // Only the parts with money passed to the book: a part in zero is not counted.
-          distributionLine: {
-            id: from.id,
-            position,
-            part: from.parts.filter((part) => part.amount > 0n).findIndex((part) => part.accountId === entry.accountId),
-          },
-          // A transfer has no line item in the book: its line has.
-          lineItemName: line.lineItemName ?? lineItemName.get(from.lineItemId) ?? null,
-        }),
-        reversesDistribution: Boolean(original?.distributionLineId),
-        earlier: isLateEntry(line, summary.fortnight),
-        reversedType: entry.reversedType ?? null,
-        reverses: took ? { fortnight: took.fortnight, opening: took.opening } : null,
-        laterReversal: reversedLater.get(line.id) ?? null,
-      };
-    });
-    const countedCash = row.countedCash ? countedCashCheck(funds, taken, row.id, toCents(row.countedCash), accounts) : null;
+/** `getMinutes` inside a transaction already in the church: the home page reads the last one with it. */
+export async function loadMinutes(tx: Tx, reconciliationId: string): Promise<Minutes | null> {
+  const closedRows = (await loadSummaries(tx)).filter((row) => row.status === 'CLOSED');
+  const row = closedRows.find((candidate) => candidate.id === reconciliationId);
+  if (!row) return null;
+
+  const entries = await loadEntries(tx);
+  const accounts = await loadAccounts(tx);
+  const funds = (await loadFunds(tx)).sort((a, b) => a.name.localeCompare(b.name, 'es'));
+  const summary = toClosed(row, closedRows, entries, accounts, funds);
+  const taken = entries.filter((entry) => entry.reconciliationId === row.id);
+  const atClosing = entriesAtClosing(entries, closedRows, row.id);
+  const catalogs = await loadEntryCatalogs(tx);
+  const book = ledger(funds, taken, { ...catalogs, members: await loadMembers(tx), accounts });
+  const byId = new Map(entries.map((entry) => [entry.id, entry]));
+  // What the closing passed to the book from its distribution, by line and part (issue 165).
+  const distribution = await loadClosedLines(tx, row.id);
+  const lineItemName = new Map(catalogs.lineItems.map((item) => [item.id, item.name]));
+  const closedById = new Map(closedRows.map((closed) => [closed.id, toReconciliation(closed)]));
+  // Read from the whole book: the reversal is not among what this one took.
+  const reversedLater = laterReversals(entries, [...closedById.values()]);
+  const lines = book.rows.map((line): MinutesLine => {
+    const entry = byId.get(line.id)!;
+    const original = entry.reversesId ? byId.get(entry.reversesId) : undefined;
+    const took = original?.reconciliationId ? closedById.get(original.reconciliationId) : undefined;
+    const position = distribution.findIndex((one) => one.id === entry.distributionLineId);
+    const from = distribution[position];
     return {
-      ...summary,
-      neighbours: minutesNeighbours(closedRows.map(toReconciliation), row.id),
-      countedCash,
-      // The previous balance is what the closings before this one took.
-      sheet: minutesSheet(funds, accounts, lines, atClosing.filter((entry) => entry.reconciliationId !== row.id), {
-        opening: summary.opening ?? false,
-        differences: summary.differences,
-        countedCash,
-        available: availableAtClosing(funds, atClosing, row.id, accounts),
+      ...line,
+      ...(from && {
+        distribution: true,
+        // Only the parts with money passed to the book: a part in zero is not counted.
+        distributionLine: {
+          id: from.id,
+          position,
+          part: from.parts.filter((part) => part.amount > 0n).findIndex((part) => part.accountId === entry.accountId),
+        },
+        // A transfer has no line item in the book: its line has.
+        lineItemName: line.lineItemName ?? lineItemName.get(from.lineItemId) ?? null,
       }),
-      totals: minutesTotals(funds, taken, atClosing, accounts, comparedFund(toReconciliation(row), funds)),
-      tithe: { tithes: takenTithes(taken), transferred: summary.titheTransfer },
-      movements: lines,
+      reversesDistribution: Boolean(original?.distributionLineId),
+      earlier: isLateEntry(line, summary.fortnight),
+      reversedType: entry.reversedType ?? null,
+      reverses: took ? { fortnight: took.fortnight, opening: took.opening } : null,
+      laterReversal: reversedLater.get(line.id) ?? null,
     };
   });
+  const countedCash = row.countedCash ? countedCashCheck(funds, taken, row.id, toCents(row.countedCash), accounts) : null;
+  return {
+    ...summary,
+    neighbours: minutesNeighbours(closedRows.map(toReconciliation), row.id),
+    countedCash,
+    // The previous balance is what the closings before this one took.
+    sheet: minutesSheet(funds, accounts, lines, atClosing.filter((entry) => entry.reconciliationId !== row.id), {
+      opening: summary.opening ?? false,
+      differences: summary.differences,
+      countedCash,
+      available: availableAtClosing(funds, atClosing, row.id, accounts),
+    }),
+    totals: minutesTotals(funds, taken, atClosing, accounts, comparedFund(toReconciliation(row), funds)),
+    tithe: { tithes: takenTithes(taken), transferred: summary.titheTransfer },
+    movements: lines,
+  };
 }
 
 async function withCount(tx: Tx, reconciliation: Reconciliation, entries: Entry[], accounts: MoneyAccount[]) {

@@ -1,8 +1,21 @@
+import { randomUUID } from 'node:crypto';
 import { afterAll, beforeEach, describe, expect, it } from 'vitest';
 import { appPool, ownerPool, resetDatabase } from '@/test/db';
 import { church as makeChurch, type Church } from '@/test/church';
 import { createDb } from './db';
-import { closeReconciliation, getHome, listFunds, openReconciliation, recordIncome, reverseEntry } from './treasury';
+import {
+  closeReconciliation,
+  getHome,
+  getMinutes,
+  listFunds,
+  listLineItems,
+  noteRealMoney,
+  openOpeningBalances,
+  openReconciliation,
+  recordIncome,
+  reverseEntry,
+  saveDistribution,
+} from './treasury';
 
 // Issue 182: the home page (Inicio) and its block Para la próxima reunión.
 
@@ -50,6 +63,7 @@ describe('the home page of a church', () => {
 
     expect(await homeOf(a.treasurerId)).toEqual({
       canWrite: true,
+      lastMeeting: expect.objectContaining({ reconciliationId: first.id }),
       nextMeeting: {
         // The meeting of 6-dic closed the quincena del 30-nov, and one held on 9-dic would be of that one too.
         fortnight: 'Quincena del 30 de noviembre',
@@ -107,6 +121,7 @@ describe('the home page of a church', () => {
 
     expect(await homeOf(b.treasurerId)).toEqual({
       canWrite: true,
+      lastMeeting: null,
       nextMeeting: {
         fortnight: 'Quincena del 30 de noviembre',
         skippedWarning: null,
@@ -115,5 +130,78 @@ describe('the home page of a church', () => {
         nextStep: 'Registre los diezmos de la quincena y haga el primer conteo.',
       },
     });
+  });
+});
+
+// Issue 184: the block Última reunión.
+describe('the last meeting on the home page', () => {
+  /** A meeting with 100.000 of tithes, 15.000 distributed and 5.000 missing in cash. */
+  async function meetingWithDistribution() {
+    await income('TITHE', '100.000');
+    const { id } = await meet();
+    await noteRealMoney(db, a.treasurerId, { reconciliationId: id, accountId: a.cashId, amount: '95.000', note: 'Falta un recibo' });
+    const item = (await listLineItems(db, a.treasurerId)).find((one) => one.kind === 'TITHE_OF_TITHES')!;
+    await saveDistribution(db, a.treasurerId, {
+      reconciliationId: id,
+      lines: [{ id: randomUUID(), lineItemId: item.id, concept: '', ministryId: null, parts: [{ accountId: a.cashId, amount: '15.000' }] }],
+    });
+    await close(id);
+    return id;
+  }
+
+  it('reads the figures of its minutes, with what was distributed, what is left and the account that did not square', async () => {
+    const id = await meetingWithDistribution();
+
+    const { lastMeeting } = await homeOf(a.treasurerId);
+
+    expect(lastMeeting).toEqual({
+      reconciliationId: id,
+      fortnight: 'Quincena del 30 de noviembre',
+      meeting: 'Reunión del 6-dic-2026',
+      summary: {
+        tithes: 10_000_000n,
+        offerings: 0n,
+        fortnight: 10_000_000n,
+        previous: 0n,
+        total: 10_000_000n,
+        distributed: 1_500_000n,
+        left: 8_500_000n,
+      },
+      differences: [{ accountId: a.cashId, account: 'Efectivo', difference: 'Falta $5.000', note: 'Falta un recibo' }],
+    });
+    expect(lastMeeting!.summary).toEqual((await getMinutes(db, a.treasurerId, id))!.sheet.summary);
+  });
+
+  it('is the latest one closed, not the open one', async () => {
+    await meetingWithDistribution();
+    await income('OFFERING', '40.000');
+    const second = await openReconciliation(db, a.treasurerId, new Date('2026-12-20T20:00:00Z'));
+    await close(second.id);
+    await openReconciliation(db, a.treasurerId, new Date('2027-01-03T20:00:00Z'));
+
+    expect((await homeOf(a.treasurerId, new Date('2027-01-03T21:00:00Z'))).lastMeeting).toMatchObject({
+      reconciliationId: second.id,
+      meeting: 'Reunión del 20-dic-2026',
+      summary: { offerings: 4_000_000n, previous: 8_500_000n },
+      differences: [],
+    });
+  });
+
+  it('the opening balances are not a meeting', async () => {
+    const opening = await openOpeningBalances(db, a.treasurerId, meetingDay);
+    for (const accountId of [a.cashId, a.nequiId]) {
+      await noteRealMoney(db, a.treasurerId, { reconciliationId: opening.id, accountId, amount: '0', note: '' });
+    }
+    await close(opening.id);
+
+    expect((await homeOf(a.treasurerId)).lastMeeting).toBeNull();
+  });
+
+  it('the pastor reads the same, and another church reads nothing of it', async () => {
+    await meetingWithDistribution();
+
+    expect((await homeOf(a.pastorId)).lastMeeting).toEqual((await homeOf(a.treasurerId)).lastMeeting);
+    expect((await homeOf(b.treasurerId)).lastMeeting).toBeNull();
+    expect((await homeOf(b.pastorId)).lastMeeting).toBeNull();
   });
 });

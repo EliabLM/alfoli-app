@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import type { Fund } from './funds';
-import { home, type HomeInput } from './home';
+import { home, lastMeetingOf, type HomeInput, type LastMinutes } from './home';
 import type { Entry } from './ledger';
-import { fortnightName, planOpen, type Reconciliation } from './reconciliation';
+import { fortnightName, planOpen, type AccountDifference, type Reconciliation } from './reconciliation';
 
 const fund = (id: string, name: string, kind: Fund['kind']): Fund => ({ id, name, kind, active: true, restricted: false });
 /** Tithes and offerings live together in it: the class of the income tells them apart (issue 162). */
@@ -54,6 +54,7 @@ const input = (extra: Partial<HomeInput> = {}): HomeInput => ({
   funds,
   entries: [],
   reconciliations: [openingOne, lastMeeting],
+  lastMinutes: null,
   ...extra,
 });
 
@@ -168,5 +169,79 @@ describe('home: Para la próxima reunión (issue 182)', () => {
     expect(home(input({ reconciliations: [] })).nextMeeting.nextStep).toBe(nextStep);
     // Once something is registered, the figures say it.
     expect(home(input({ reconciliations: [openingOne], entries: [tithe(10_000)] })).nextMeeting.nextStep).toBeNull();
+  });
+});
+
+/** The summary of the sheet of the meeting, as the minutes add it up. Invented figures. */
+const summary = {
+  tithes: pesos(1_440_000),
+  offerings: pesos(881_000),
+  fortnight: pesos(2_321_000),
+  previous: pesos(4_966_500),
+  total: pesos(7_287_500),
+  distributed: pesos(5_474_000),
+  left: pesos(1_813_500),
+};
+
+const account = (accountId: string, name: string, difference: number | null, note: string | null = null): AccountDifference => ({
+  accountId,
+  name,
+  kind: accountId === 'a-ef' ? 'CASH' : 'REGULAR',
+  active: true,
+  expected: pesos(500_000),
+  real: difference === null ? null : pesos(500_000 + difference),
+  difference: difference === null ? null : pesos(difference),
+  note,
+});
+
+const minutes = (accounts: AccountDifference[]): LastMinutes => ({
+  id: lastMeeting.id,
+  fortnight: lastMeeting.fortnight,
+  meetingDate: lastMeeting.meetingDate,
+  sheet: { summary, control: { accounts, countedCash: null } },
+});
+
+describe('home: Última reunión (issue 184)', () => {
+  it('shows the last meeting as the sheet: its fortnight, its day and the summary of its minutes', () => {
+    expect(home(input({ lastMinutes: minutes([account('a-ef', 'Efectivo', 0)]) })).lastMeeting).toEqual({
+      reconciliationId: 'r-1',
+      fortnight: 'Quincena del 15 de diciembre',
+      meeting: 'Reunión del 20-dic-2026',
+      summary,
+      differences: [],
+    });
+  });
+
+  it('keeps only the accounts that did not square, in their order, with what is missing or extra and the note', () => {
+    const lastMinutes = minutes([
+      account('a-ef', 'Efectivo', -20_000, 'Se dio vuelto de más.'),
+      account('a-ne', 'Nequi del tesorero', 0, 'Todo en orden'),
+      account('a-np', 'Nequi del pastor', 5_000),
+      account('a-nn', 'Nequi nuevo', null),
+    ]);
+
+    expect(home(input({ lastMinutes })).lastMeeting?.differences).toEqual([
+      { accountId: 'a-ef', account: 'Efectivo', difference: 'Falta $20.000', note: 'Se dio vuelto de más.' },
+      { accountId: 'a-np', account: 'Nequi del pastor', difference: 'Sobra $5.000', note: null },
+    ]);
+  });
+
+  it('squares when nothing differs or the real money was not noted', () => {
+    const lastMinutes = minutes([account('a-ef', 'Efectivo', null), account('a-ne', 'Nequi del tesorero', 0)]);
+
+    expect(home(input({ lastMinutes })).lastMeeting?.differences).toEqual([]);
+  });
+
+  it('a new church has no last meeting', () => {
+    expect(home(input({ reconciliations: [openingOne] })).lastMeeting).toBeNull();
+  });
+
+  it('the last meeting is the last one closed, never the open one nor that of the opening balances', () => {
+    const earlier = reconciliation('r-a', '2026-11-30', '2026-12-06');
+    const open = reconciliation('r-2', '2026-12-31', '2027-01-04', { status: 'OPEN', closedAt: null });
+
+    expect(lastMeetingOf([lastMeeting, open, earlier, openingOne])).toBe(lastMeeting);
+    expect(lastMeetingOf([openingOne, open])).toBeNull();
+    expect(lastMeetingOf([])).toBeNull();
   });
 });

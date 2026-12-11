@@ -3,6 +3,7 @@ import { requireAppAccess } from '@/server/current';
 import { getDb } from '@/server/db';
 import { getHome } from '@/server/treasury';
 import { ROLE_LABEL } from '../navigation';
+import { LastMeetingBlock } from './last-meeting';
 import { NextMeetingBlock } from './next-meeting';
 
 /**
@@ -19,7 +20,7 @@ export default async function HomePage() {
       </main>
     );
   }
-  const { nextMeeting, canWrite } = await getHome(getDb(), user.id);
+  const { nextMeeting, lastMeeting, canWrite } = await getHome(getDb(), user.id);
 
   return (
     <main className="mx-auto flex max-w-[1120px] flex-col gap-3.5 px-4 pt-4 pb-6 md:gap-5 md:px-10 md:pt-8 md:pb-14">
@@ -35,6 +36,7 @@ export default async function HomePage() {
       {/* Two columns on a desktop, read in the same order; one on a phone or a narrow screen (Design, decision 2). */}
       <div className="grid items-start gap-3.5 md:grid-cols-[repeat(auto-fill,minmax(420px,1fr))] md:gap-5">
         <NextMeetingBlock nextMeeting={nextMeeting} canWrite={canWrite} />
+        {lastMeeting && <LastMeetingBlock lastMeeting={lastMeeting} />}
       </div>
     </main>
   );
