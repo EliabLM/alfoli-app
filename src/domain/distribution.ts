@@ -2,7 +2,8 @@
  * The distribution (Reparto) of a reconciliation (spec 156, issue 164): what
  * the meeting decides to do with the money of the fund General. Each line is a
  * line item (a payment or a transfer to a fund) with its concept and its parts,
- * each one an account and an amount. Pure: no database or framework.
+ * each one an account and an amount; a line can be divided between accounts
+ * (issue 166). Pure: no database or framework.
  */
 
 import { cashAccount, type MoneyAccount } from './accounts';
@@ -10,7 +11,7 @@ import type { CatalogItem } from './catalog';
 import type { Fund, Rejection } from './funds';
 import { accountBalances, generalFund, MAX_CONCEPT_LENGTH, type Entry } from './ledger';
 import { byCatalogOrder, type LineItem } from './line-items';
-import { decimalFromCents, parsePesos, type Cents } from './money';
+import { decimalFromCents, formatPesos, parsePesos, type Cents } from './money';
 import { beforeDistribution, openRejection, type Reconciliation } from './reconciliation';
 
 /** Where the money of a line goes out from, and how much. */
@@ -23,7 +24,7 @@ export type DistributionLine = {
   concept: string;
   /** Only a payment has one: the ministry that spends. */
   ministryId: string | null;
-  /** One here; dividing a line between accounts (issue 166) adds more. */
+  /** One, or one per account when the line is divided between several (issue 166). */
   parts: DistributionPart[];
 };
 
@@ -122,8 +123,23 @@ export function partAmount(typed: string): Cents {
 const lineTotal = (line: Pick<DistributionLine, 'parts'>) => line.parts.reduce((total, part) => total + part.amount, 0n);
 
 /**
+ * The warning of each account the lines overdraw (story 24), with the words of
+ * the Design. An account the book already has below zero says nothing while no
+ * line takes from it.
+ */
+function overdraftsOf(accounts: readonly AccountLeft[]): Overdraft[] {
+  return accounts
+    .filter((account) => account.distributed > 0n && account.left < 0n)
+    .map(({ accountId, name, left }) => ({
+      accountId,
+      missing: -left,
+      message: `Faltan ${formatPesos(-left)} en ${name}. Cambie la cuenta de alguna línea o baje un monto.`,
+    }));
+}
+
+/**
  * What is distributed and what is left, in all and by account (stories 12 and
- * 23). Left can go below zero: an overdrawn account never blocks.
+ * 23). Left can go below zero: an overdrawn account warns and never blocks.
  */
 export function distributionSheet(
   available: readonly AvailableMoney[],
@@ -139,7 +155,7 @@ export function distributionSheet(
   const distributed = lines.reduce((sum, line) => sum + lineTotal(line), 0n);
   return {
     accounts: rows,
-    overdrafts: [],
+    overdrafts: overdraftsOf(rows),
     available: total,
     distributed,
     left: total - distributed,
@@ -148,7 +164,7 @@ export function distributionSheet(
 
 /** The account of the part that Dividir adds to a line: the first active one it does not use yet, if there is one. */
 export function accountToSplit(parts: readonly Pick<DistributionPart, 'accountId'>[], accounts: readonly MoneyAccount[]): MoneyAccount | undefined {
-  return undefined;
+  return accounts.find((account) => account.active && !parts.some((part) => part.accountId === account.id));
 }
 
 /** The parts of a line, each in an active account: one deactivated since goes to Efectivo, added to what is there. */
