@@ -221,7 +221,7 @@ describe('opening balances in the book', () => {
   });
 
   it('are not tithes: nothing goes to the Diezmo de diezmos', () => {
-    expect(takenTithes(funds, entries)).toEqual({ tithes: 0n, proposal: 0n });
+    expect(takenTithes(funds, entries)).toEqual({ tithes: 0n });
   });
 
   it('show in the minutes as the balance left, not as income of the fortnight', () => {

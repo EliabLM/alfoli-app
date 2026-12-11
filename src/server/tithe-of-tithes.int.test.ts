@@ -1,31 +1,47 @@
+import { randomUUID } from 'node:crypto';
 import { afterAll, beforeEach, describe, expect, it } from 'vitest';
+import type { DistributionLineInput } from '@/domain/distribution';
 import { appPool, asApp, ownerPool, resetDatabase } from '@/test/db';
 import { auditLog, church as makeChurch, type Church } from '@/test/church';
 import { createDb } from './db';
 import {
-  adjustTitheTransfer,
   closeReconciliation,
   createMember,
   getLedger,
+  getMinutes,
   getReconciliations,
   listFunds,
-  NotAllowedError,
+  listLineItems,
   openReconciliation,
   recordIncome,
+  reverseEntry,
+  saveDistribution,
 } from './treasury';
 
+// The tithe of tithes is the first line of the distribution, and its only
+// source (issue 167). Invented figures: never those of a church.
+
 const db = createDb(process.env.DATABASE_URL_APP!);
+const PESO = 100n;
+const pesos = (amount: number) => BigInt(amount) * PESO;
 
 let a: Church;
 let b: Church;
+let generalId: string;
+let titheItemId: string;
 let meeting: { id: string };
+
+const MEETING = new Date('2026-12-06T20:00:00Z');
+const NEXT_MEETING = new Date('2026-12-20T20:00:00Z');
 
 beforeEach(async () => {
   await resetDatabase();
   a = await makeChurch(db, 'Iglesia A');
   b = await makeChurch(db, 'Iglesia B');
-  await tithe('123.456');
-  meeting = await openReconciliation(db, a.treasurerId, new Date('2026-12-06T20:00:00Z'));
+  generalId = (await listFunds(db, a.treasurerId)).find((fund) => fund.kind === 'GENERAL')!.id;
+  titheItemId = (await listLineItems(db, a.treasurerId)).find((item) => item.kind === 'TITHE_OF_TITHES')!.id;
+  await tithe('12.345.678');
+  meeting = await openReconciliation(db, a.treasurerId, MEETING);
 });
 
 afterAll(async () => {
@@ -35,106 +51,123 @@ afterAll(async () => {
 let members = 0;
 /** A member's name has no digits: 12 → «Miembro inventado bc». */
 const nextMemberName = () => `Miembro inventado ${String((members += 1)).replace(/\d/g, (digit) => 'abcdefghij'[Number(digit)])}`;
-async function tithe(amount: string, church = a) {
-  const fundId = (await listFunds(db, church.treasurerId)).find((fund) => fund.kind === 'GENERAL')!.id;
-  const member = await createMember(db, church.treasurerId, { name: nextMemberName(), type: 'PERSON' });
-  return recordIncome(db, church.treasurerId, { date: '2026-12-04', concept: '', amount, fundId, incomeClass: 'TITHE', accountId: church.cashId, memberId: member.id });
+
+async function tithe(amount: string, extra: { anonymous?: boolean } = {}) {
+  const memberId = extra.anonymous ? undefined : (await createMember(db, a.treasurerId, { name: nextMemberName(), type: 'PERSON' })).id;
+  return recordIncome(db, a.treasurerId, {
+    date: '2026-12-04',
+    concept: '',
+    amount,
+    fundId: generalId,
+    incomeClass: 'TITHE',
+    accountId: a.cashId,
+    memberId,
+    ...extra,
+  });
 }
-const adjust = (amount: string, reconciliationId = meeting.id, userId = a.treasurerId) =>
-  adjustTitheTransfer(db, userId, { reconciliationId, amount });
-const close = () => closeReconciliation(db, a.treasurerId, { reconciliationId: meeting.id, attendeeIds: [a.treasurerId] });
-const openTransfer = async (userId = a.treasurerId) => (await getReconciliations(db, userId)).open!.titheTransfer;
-const transfers = async () => (await getLedger(db, a.treasurerId)).rows.filter((row) => row.type === 'FUND_TRANSFER');
-const actions = async (action: string) => (await auditLog(a.churchId)).filter((entry) => entry.action === action);
 
-describe('the proposal of the open reconciliation', () => {
-  it('is 10 % of its tithes, truncated to thousands, and the pastor reads it too', async () => {
-    const proposal = { tithes: 12_345_600n, proposal: 1_200_000n, amount: 1_200_000n, adjusted: false };
-
-    expect(await openTransfer()).toEqual(proposal);
-    expect(await openTransfer(a.pastorId)).toEqual(proposal);
-  });
+const titheLine = (amount: string, accountId = a.cashId): DistributionLineInput => ({
+  id: randomUUID(),
+  lineItemId: titheItemId,
+  concept: '',
+  ministryId: null,
+  parts: [{ accountId, amount }],
 });
+const save = (lines: DistributionLineInput[], reconciliationId = meeting.id) =>
+  saveDistribution(db, a.treasurerId, { reconciliationId, lines });
+const close = (reconciliationId = meeting.id) => closeReconciliation(db, a.treasurerId, { reconciliationId, attendeeIds: [a.treasurerId] });
+const firstLine = async (userId = a.treasurerId) => (await getReconciliations(db, userId)).open!.distribution!.lines[0];
+const transfers = async () => (await getLedger(db, a.treasurerId)).rows.filter((row) => row.type === 'FUND_TRANSFER');
+const closedLog = async () => (await auditLog(a.churchId)).filter((entry) => entry.action === 'reconciliation.closed');
 
-describe('adjustTitheTransfer', () => {
-  it('keeps the chosen amount and logs the adjustment once', async () => {
-    await adjust('10.000');
-    await adjust('10.000');
+describe('the first line of the distribution', () => {
+  it('proposes 10 % of the tithes truncated to thousands, and the pastor reads it too', async () => {
+    const proposal = { lineItemId: titheItemId, parts: [{ accountId: a.cashId, amount: pesos(1_234_000) }] };
 
-    expect(await openTransfer()).toMatchObject({ proposal: 1_200_000n, amount: 1_000_000n, adjusted: true });
-    expect(await actions('reconciliation.titheTransferAdjusted')).toEqual([
-      expect.objectContaining({
-        entityId: meeting.id,
-        before: { titheTransfer: '12000.00' },
-        after: { titheTransfer: '10000.00', titheProposal: '12000.00' },
-      }),
-    ]);
+    expect(await firstLine()).toMatchObject(proposal);
+    expect(await firstLine(a.pastorId)).toMatchObject(proposal);
   });
 
-  it('is only the treasurer’s, and not in the reconciliation of another church', async () => {
-    const other = await openReconciliation(db, b.treasurerId, new Date('2026-12-06T20:00:00Z'));
+  it('follows the tithes while untouched, anonymous ones included and net of a reversal', async () => {
+    await close();
+    const taken = (await getLedger(db, a.treasurerId)).rows.find((row) => row.type === 'INCOME')!;
+    await tithe('15.000.000');
+    await tithe('2.000.000', { anonymous: true });
+    await reverseEntry(db, a.treasurerId, taken.id, { reason: 'Se registró dos veces' });
+    await openReconciliation(db, a.treasurerId, NEXT_MEETING);
 
-    await expect(adjust('0', meeting.id, a.pastorId)).rejects.toBeInstanceOf(NotAllowedError);
-    await expect(adjust('0', other.id)).rejects.toThrow('No hay una conciliación abierta.');
-
-    expect(await openTransfer()).toMatchObject({ adjusted: false });
-    expect(await openTransfer(b.treasurerId)).toEqual({ tithes: 0n, proposal: 0n, amount: 0n, adjusted: false });
-    expect(await actions('reconciliation.titheTransferAdjusted')).toEqual([]);
+    // 15.000.000 + 2.000.000 − 12.345.678 = 4.654.322 → 465.000.
+    expect((await firstLine()).parts[0].amount).toBe(pesos(465_000));
   });
 });
 
 describe('closing', () => {
-  it('records the transfer from the tithes to the Diezmo de diezmos, already reconciled', async () => {
+  it('moves the proposal by that line when the treasurer never touched it, in one transfer', async () => {
     await close();
 
     const rows = await transfers();
     expect(rows).toEqual([
       expect.objectContaining({
         date: '2026-12-06',
-        concept: 'Traslado al Diezmo de diezmos',
-        amount: 1_200_000n,
+        concept: 'Diezmo de diezmos',
+        amount: pesos(1_234_000),
         fundName: 'General',
         transfer: { toFundName: 'Diezmo de diezmos', toAccountId: null, toAccountName: null },
         reconciled: true,
       }),
     ]);
-    expect((await getReconciliations(db, a.treasurerId)).closed[0]).toMatchObject({ titheTransfer: 1_200_000n, entryCount: 2 });
-    expect((await actions('reconciliation.closed'))[0].after).toMatchObject({
-      titheTransfer: '12000.00',
-      titheProposal: '12000.00',
-    });
-    expect((await actions('entry.created')).map((entry) => entry.entityId)).toContain(rows[0].id);
+    expect((await getReconciliations(db, a.treasurerId)).closed[0]).toMatchObject({ titheTransfer: pesos(1_234_000), entryCount: 2 });
+    expect((await closedLog())[0].after).toMatchObject({ titheTransfer: '1234000.00', titheProposal: '1234000.00' });
   });
 
-  it('records the adjusted amount', async () => {
-    await adjust('5.000');
+  it('moves what the treasurer put in the line', async () => {
+    await save([titheLine('1.000.000', a.nequiId)]);
     await close();
 
-    expect((await transfers()).map((row) => row.amount)).toEqual([500_000n]);
-    expect((await actions('reconciliation.closed'))[0].after).toMatchObject({
-      titheTransfer: '5000.00',
-      titheProposal: '12000.00',
-    });
+    expect((await transfers()).map((row) => [row.accountName, row.amount])).toEqual([['Nequi del tesorero', pesos(1_000_000)]]);
+    expect((await closedLog())[0].after).toMatchObject({ titheTransfer: '1000000.00', titheProposal: '1234000.00' });
   });
 
-  it('records no transfer when it is zero, and nothing is left for the next one', async () => {
-    await adjust('0');
+  it.each([
+    ['in zero', () => [titheLine('')]],
+    ['taken out', () => []],
+  ])('moves nothing when the line is %s', async (_, lines) => {
+    await save(lines());
     await close();
-    await openReconciliation(db, a.treasurerId, new Date('2026-12-20T20:00:00Z'));
 
     expect(await transfers()).toEqual([]);
     expect((await getReconciliations(db, a.treasurerId)).closed[0]).toMatchObject({ titheTransfer: 0n });
-    expect(await openTransfer()).toEqual({ tithes: 0n, proposal: 0n, amount: 0n, adjusted: false });
   });
+});
 
-  it('does not change the amount of a closed one, not even skipping the service', async () => {
-    await close();
+describe('the minutes of a meeting closed before the tithe of tithes was a line', () => {
+  /** As the app of before closed it: the transfer of the count, with no line, and its amount in the reconciliation. */
+  async function closedAsBefore() {
+    const funds = await listFunds(db, a.treasurerId);
+    const titheFundId = funds.find((fund) => fund.kind === 'TITHE_OF_TITHES')!.id;
+    await asApp({ churchId: a.churchId }, async (client) => {
+      await client.query(
+        `INSERT INTO entries (id, church_id, type, date, concept, amount, fund_id, to_fund_id, account_id, recorded_by)
+         VALUES ($1, $2, 'FUND_TRANSFER', '2026-12-06', 'Traslado al Diezmo de diezmos', '1234567.00', $3, $4, $5, $6)`,
+        [randomUUID(), a.churchId, generalId, titheFundId, a.cashId, a.treasurerId],
+      );
+      await client.query('UPDATE entries SET reconciliation_id = $1 WHERE reconciliation_id IS NULL', [meeting.id]);
+      await client.query(`UPDATE reconciliations SET status = 'CLOSED', closed_at = now(), closed_by = $2, tithe_transfer = '1234567.00' WHERE id = $1`, [
+        meeting.id,
+        a.treasurerId,
+      ]);
+    });
+  }
 
-    await expect(adjust('0')).rejects.toThrow('La conciliación ya está cerrada');
-    await expect(
-      asApp({ churchId: a.churchId }, (client) =>
-        client.query('UPDATE reconciliations SET tithe_transfer = 1 WHERE id = $1', [meeting.id]),
-      ),
-    ).rejects.toThrow('is closed');
+  it('shows its transfer as a line of the distribution, with the same figures', async () => {
+    await closedAsBefore();
+
+    const minutes = (await getMinutes(db, a.pastorId, meeting.id))!;
+    const distribution = minutes.sheet.blocks.find((block) => block.kind === 'DISTRIBUTION')!;
+    expect(distribution.rows.map((row) => [row.concept, row.amount])).toEqual([['Traslado al Diezmo de diezmos', 123_456_700n]]);
+    expect(minutes.sheet.summary).toMatchObject({ total: pesos(12_345_678), distributed: 123_456_700n, left: pesos(11_111_111) });
+    // Not truncated to thousands again: what was moved is what the book says.
+    expect(minutes.titheTransfer).toBe(123_456_700n);
+    expect(await getMinutes(db, b.treasurerId, meeting.id)).toBeNull();
   });
 });

@@ -64,7 +64,6 @@ const WRITES: Record<string, (userId: string) => Promise<unknown>> = {
   deleteLooseCash: (u) => treasury.deleteLooseCash(db, u, { reconciliationId: ID, entryId: ID }),
   noteCountedCash: (u) => treasury.noteCountedCash(db, u, { reconciliationId: ID, amount: '1.000' }),
   noteRealMoney: (u) => treasury.noteRealMoney(db, u, { reconciliationId: ID, accountId: ID, amount: '1.000', note: '' }),
-  adjustTitheTransfer: (u) => treasury.adjustTitheTransfer(db, u, { reconciliationId: ID, amount: '1.000' }),
   invitePastor: (u) => treasury.invitePastor(db, u, { email: 'otro@ejemplo.test' }),
   resendInvitation: (u) => treasury.resendInvitation(db, u, ID),
   recordOutflow: (u) => treasury.recordOutflow(db, u, ID, { date: '2026-12-07', concept: 'Pago', amount: '1.000' }),

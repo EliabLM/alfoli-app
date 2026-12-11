@@ -5,7 +5,6 @@ import { church as makeChurch, type Church } from '@/test/church';
 import { createDb } from './db';
 import { changeName } from './profile';
 import {
-  adjustTitheTransfer,
   closeReconciliation,
   createMember,
   getMinutes,
@@ -19,6 +18,8 @@ import {
   recordExpense,
   recordIncome,
   reverseEntry,
+  listLineItems,
+  saveDistribution,
 } from './treasury';
 
 const db = createDb(process.env.DATABASE_URL_APP!);
@@ -65,7 +66,11 @@ beforeEach(async () => {
   await offering(a, '2026-11-02', '30.000', 'Ofrenda que se había olvidado');
   second = await meeting(a, '2026-12-06T20:00:00Z');
   await noteRealMoney(db, a.treasurerId, { reconciliationId: second, accountId: a.cashId, amount: '125.000', note: 'Falta un recibo' });
-  await adjustTitheTransfer(db, a.treasurerId, { reconciliationId: second, amount: '15.000' });
+  const titheItem = (await listLineItems(db, a.treasurerId)).find((item) => item.kind === 'TITHE_OF_TITHES')!;
+  await saveDistribution(db, a.treasurerId, {
+    reconciliationId: second,
+    lines: [{ id: randomUUID(), lineItemId: titheItem.id, concept: '', ministryId: null, parts: [{ accountId: a.nequiId, amount: '15.000' }] }],
+  });
   await close(a, second);
 
   // The other church has money and a meeting of its own.
@@ -93,7 +98,7 @@ describe('getMinutes', () => {
       // What it left: the 15.000 of the distribution are set apart, out of the accounts of the General.
       { name: 'Nequi del tesorero', balance: 18_500_000n },
     ]);
-    expect(minutes!.tithe).toEqual({ tithes: 20_000_000n, proposal: 2_000_000n, transferred: 1_500_000n });
+    expect(minutes!.tithe).toEqual({ tithes: 20_000_000n, transferred: 1_500_000n });
     expect(minutes!.totals.total).toEqual({ income: 23_000_000n, expense: 0n, balance: 33_000_000n });
     expect(minutes!.totals.byFund.map((line) => [line.name, line.balance])).toEqual([
       ['Diezmo de diezmos', 1_500_000n],
@@ -108,7 +113,7 @@ describe('getMinutes', () => {
     expect(movements.map((row) => [row.date, row.concept, row.earlier])).toEqual([
       ['2026-11-02', 'Ofrenda que se había olvidado', true],
       ['2026-11-29', 'Diezmo', false],
-      ['2026-12-06', 'Traslado al Diezmo de diezmos', false],
+      ['2026-12-06', 'Diezmo de diezmos', false],
     ]);
     expect(movements[1]).toMatchObject({ memberName: 'Familia Inventada', fundName: 'General' });
   });
@@ -153,7 +158,7 @@ describe('the minutes by blocks, with the summary of the fortnight on top (spec 
     expect(blocks.map((block) => [block.kind, block.subtotal, block.rows.map((row) => row.concept)])).toEqual([
       ['TITHES', 20_000_000n, ['Diezmo']],
       ['OFFERINGS', 3_000_000n, ['Ofrenda que se había olvidado']],
-      ['DISTRIBUTION', 1_500_000n, ['Traslado al Diezmo de diezmos']],
+      ['DISTRIBUTION', 1_500_000n, ['Diezmo de diezmos']],
     ]);
     expect(blocks[0].rows[0]).toMatchObject({ memberName: 'Familia Inventada', accountName: 'Nequi del tesorero' });
     expect(blocks[0].byAccount).toEqual([{ accountId: a.nequiId, name: 'Nequi del tesorero', amount: 20_000_000n }]);
@@ -324,7 +329,7 @@ describe('an entry reversed after its meeting (spec #175, ticket #178)', () => {
     expect(movements.map((row) => [row.concept, row.laterReversal])).toEqual([
       ['Ofrenda que se había olvidado', null],
       ['Diezmo', { takenBy: null }],
-      ['Traslado al Diezmo de diezmos', null],
+      ['Diezmo de diezmos', null],
     ]);
     // The row of its block carries the mark too.
     expect(sheet.blocks[0].rows[0].laterReversal).toEqual({ takenBy: null });

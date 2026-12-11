@@ -72,8 +72,9 @@ describe('recording an anonymous tithe', () => {
     expect(titheTotals.fortnight).toMatchObject({ total: 17_000_000n, envelopes: 12_000_000n, transfers: 5_000_000n });
     expect(open).toMatchObject({
       count: { envelopes: { total: 12_000_000n, lines: [{ anonymous: true, concept: 'Diezmo anónimo' }] } },
-      titheTransfer: { tithes: 17_000_000n, proposal: 1_700_000n },
     });
+    // The first line of the distribution proposes the 10 % (issue 167).
+    expect(open!.distribution!.lines[0].parts).toEqual([{ accountId: a.cashId, amount: 1_700_000n }]);
   });
 
   it('takes a member while pending', async () => {
