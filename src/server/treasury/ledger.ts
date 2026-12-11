@@ -1,4 +1,5 @@
 import { randomUUID } from 'node:crypto';
+import { deactivatedFundRejection, type BookChange } from '@/domain/fund-ledger';
 import { titheTotals, type TitheTotals } from '@/domain/tithe-of-tithes';
 import {
   generalFund,
@@ -28,7 +29,7 @@ import type { Tx } from '../tenancy';
 import { loadAccounts, withBalances, type AccountWithBalance } from './accounts';
 import { asTreasurer, inChurchOf, orTaken, orThrow, TreasuryError, type WriteContext } from './context';
 import { loadEntryCatalogs } from './catalogs';
-import { loadFunds } from './funds';
+import { loadFunds, lockSetAsideFunds } from './funds';
 import { loadMembers } from './members';
 
 // ---------------------------------------------------------------------------
@@ -324,9 +325,21 @@ export function recordAccountTransfer(db: Db, userId: string, input: AccountTran
 }
 
 /**
+ * Refuses a change that would move the balance of a deactivated fund (issue
+ * 225). The funds it touches are locked first, so none is deactivated meanwhile.
+ */
+async function keepDeactivatedFunds(tx: Tx, change: BookChange): Promise<void> {
+  const { before, after } = change;
+  await lockSetAsideFunds(tx, [before?.fundId, before?.toFundId, after?.fundId, after?.toFundId]);
+  const refused = deactivatedFundRejection(await loadFunds(tx), change);
+  if (refused) throw new TreasuryError(refused.errors);
+}
+
+/**
  * Corrects a pending entry (story 35): the same rules as a new one, the type
  * stays. The audit log keeps how it was and how it is now. A reconciled entry
- * is refused: it is only reversed (story 36).
+ * is refused: it is only reversed (story 36). So is a correction that would
+ * change what a deactivated fund holds (issue 225).
  */
 export function editEntry(db: Db, userId: string, entryId: string, input: ExpenseInput): Promise<Entry & { warnings: Warning[] }> {
   return asTreasurer(db, userId, async ({ tx, log }) => {
@@ -334,6 +347,7 @@ export function editEntry(db: Db, userId: string, entryId: string, input: Expens
     const { funds, accounts } = await loadMovementCatalogs(tx);
     const catalogs = await loadEntryCatalogs(tx);
     const { entry } = orThrow(planEdit({ funds, accounts, members: await loadMembers(tx), ...catalogs }, current, input));
+    await keepDeactivatedFunds(tx, { before: current, after: entry });
     // The entry as it was does not count: the edited one takes its place in the book.
     const others = (await loadEntries(tx)).filter((other) => other.id !== entryId);
     const warnings = accountWarnings({ funds, accounts, entries: others }, entry);
@@ -370,11 +384,16 @@ export function editEntry(db: Db, userId: string, entryId: string, input: Expens
   });
 }
 
-/** Deletes a pending entry (story 35); the audit log keeps what it was. A reconciled one is refused (story 36). */
+/**
+ * Deletes a pending entry (story 35); the audit log keeps what it was. A
+ * reconciled one is refused (story 36), and one a deactivated fund counts in
+ * its balance (issue 225).
+ */
 export function deleteEntry(db: Db, userId: string, entryId: string): Promise<void> {
   return asTreasurer(db, userId, async (context) => {
     const current = await findEntry(context.tx, entryId);
     orThrow(planDelete(current));
+    await keepDeactivatedFunds(context.tx, { before: current });
     await removeEntry(context, current);
   });
 }
@@ -388,7 +407,8 @@ export async function removeEntry({ tx, log }: WriteContext, current: Entry): Pr
 /**
  * Reverses a reconciled entry with a reason (stories 37 and 38): records its
  * inverse, dated today and pending until the next reconciliation takes it. The
- * original is not touched. The log says who reversed which entry and why.
+ * original is not touched. The log says who reversed which entry and why. It
+ * is refused if it would change what a deactivated fund holds (issue 225).
  */
 export function reverseEntry(
   db: Db,
@@ -400,6 +420,7 @@ export function reverseEntry(
   return asTreasurer(db, userId, async (context) => {
     const original = await findEntry(context.tx, entryId);
     const planned = orThrow(planReversal(await loadEntries(context.tx), original, { reason: input.reason, date: localDate(now) }));
+    await keepDeactivatedFunds(context.tx, { after: planned.entry });
     // Two requests at once: the unique index lets only one through.
     const reversal = await orTaken('El movimiento ya está anulado.', () => insertEntry(context, userId, planned.entry));
     const { type, concept, amount, memberId } = original;
