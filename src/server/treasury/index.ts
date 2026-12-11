@@ -13,3 +13,4 @@ export * from './team';
 export * from './audit';
 export * from './home';
 export * from './outflows';
+export * from './fund-catalog';

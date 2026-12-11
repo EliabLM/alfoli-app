@@ -40,6 +40,8 @@ const TU_PATTERN = new RegExp(`(?<![\\p{L}\\p{N}_-])(${TU_FORMS.join('|')})(?![\
 const THIRD_PERSON = [
   // The keys of the envelopes, from the Design of spec 113: Enter «guarda y vuelve».
   'guarda y vuelve al buscador',
+  // The toast of a reactivated fund, from the Design of spec 168: its line item «vuelve a salir».
+  'vuelve a salir en el reparto',
 ];
 
 const SRC = join(process.cwd(), 'src');

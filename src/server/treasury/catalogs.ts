@@ -9,7 +9,15 @@ import {
   type ItemChangeResult,
   type MinistryKind,
 } from '@/domain/catalog';
-import { byCatalogOrder, planLineItemEdit, planNewLineItem, type LineItem, type LineItemInput } from '@/domain/line-items';
+import {
+  byCatalogOrder,
+  planFundLineItem,
+  planLineItemEdit,
+  planNewLineItem,
+  type LineItem,
+  type LineItemInput,
+  type NewLineItem,
+} from '@/domain/line-items';
 import type { Db } from '../db';
 import type { Tx } from '../tenancy';
 import { asTreasurer, inChurchOf, orNameTaken, orThrow, type WriteContext } from './context';
@@ -176,15 +184,34 @@ const lineItemTargets = async (tx: Tx) => ({ funds: await loadFunds(tx), ministr
 export const listLineItems = (db: Db, userId: string, options?: { activeOnly?: boolean }) =>
   list(lineItems, db, userId, options);
 
+/** Saves a planned line item and logs it, in the transaction of the context. */
+async function addLineItem({ tx, churchId, log }: WriteContext, planned: NewLineItem): Promise<LineItem> {
+  const item = await orNameTaken('rubro', planned.name, async () =>
+    toLineItem(await tx.lineItem.create({ data: { id: randomUUID(), churchId, ...planned }, select: LINE_ITEM_FIELDS })),
+  );
+  await log({ action: 'lineItem.created', entity: 'LineItem', entityId: item.id, after: lineItems.snapshot(item) });
+  return item;
+}
+
 export function createLineItem(db: Db, userId: string, input: LineItemInput): Promise<LineItem> {
-  return asTreasurer(db, userId, async ({ tx, churchId, log }) => {
+  return asTreasurer(db, userId, async (context) => {
+    const { tx } = context;
     const { item: planned } = orThrow(planNewLineItem(await lineItems.load(tx), input, await lineItemTargets(tx)));
-    const item = await orNameTaken('rubro', planned.name, async () =>
-      toLineItem(await tx.lineItem.create({ data: { id: randomUUID(), churchId, ...planned }, select: LINE_ITEM_FIELDS })),
-    );
-    await log({ action: 'lineItem.created', entity: 'LineItem', entityId: item.id, after: lineItems.snapshot(item) });
-    return item;
+    return addLineItem(context, planned);
   });
+}
+
+/** The transfer line item of a new fund (issue 172), in the transaction that creates the fund. */
+export async function addFundLineItem(context: WriteContext, fund: { id: string; name: string }): Promise<LineItem> {
+  return addLineItem(context, planFundLineItem(await lineItems.load(context.tx), fund));
+}
+
+/** Deactivates or reactivates the line items that transfer to a fund, as the fund is (issue 172). */
+export async function setFundLineItemsActive(context: WriteContext, fundId: string, active: boolean): Promise<void> {
+  const items = await lineItems.load(context.tx);
+  for (const item of items.filter((candidate) => candidate.toFundId === fundId)) {
+    await saveChange(lineItems, context, planItemActive('rubro', items, item.id, active), () => (active ? 'activated' : 'deactivated'));
+  }
 }
 
 /** Changes the name, the type or where it points; what is left out stays. A change of name alone is logged as a rename. */

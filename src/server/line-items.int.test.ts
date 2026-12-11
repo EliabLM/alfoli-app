@@ -134,6 +134,7 @@ describe('a line item of the treasurer', () => {
     const general = await fundOf(a.treasurerId, 'GENERAL');
     const temple = await createFund(db, a.treasurerId, { name: 'Protemplo' });
     await setFundActive(db, a.treasurerId, temple.id, false);
+    const logged = await log(a.churchId);
 
     await expect(createLineItem(db, a.treasurerId, { name: 'X', type: 'TRANSFER', toFundId: general.id })).rejects.toMatchObject({
       errors: ['El fondo General no puede ser el destino: de él sale la plata.'],
@@ -141,7 +142,7 @@ describe('a line item of the treasurer', () => {
     await expect(createLineItem(db, a.treasurerId, { name: 'X', type: 'TRANSFER', toFundId: temple.id })).rejects.toMatchObject({
       errors: ['El fondo «Protemplo» está desactivado: elija otro.'],
     });
-    expect(await log(a.churchId)).toEqual([]);
+    expect(await log(a.churchId)).toEqual(logged);
   });
 
   it('does not point to a fund or a ministry of another church', async () => {
@@ -206,7 +207,8 @@ describe('what a line item points to', () => {
     await createLineItem(db, a.treasurerId, { name: 'Flores', ministryId: ladies.id });
 
     await expect(deleteFund(db, a.treasurerId, temple.id)).rejects.toMatchObject({
-      errors: ['El fondo «Protemplo» es el destino de «Construcción»: no se puede borrar, solo desactivar.'],
+      // «Protemplo» is the line item the fund was born with (issue 172).
+      errors: ['El fondo «Protemplo» es el destino de «Construcción», «Protemplo»: no se puede borrar, solo desactivar.'],
     });
     await expect(deleteMinistry(db, a.treasurerId, ladies.id)).rejects.toMatchObject({
       errors: ['El ministerio «Damas» es el ministerio por defecto de «Flores»: no se puede borrar, solo desactivar.'],
@@ -217,6 +219,7 @@ describe('what a line item points to', () => {
     const temple = await createFund(db, a.treasurerId, { name: 'Protemplo' });
     const item = await createLineItem(db, a.treasurerId, { name: 'Construcción', type: 'TRANSFER', toFundId: temple.id });
     await deleteLineItem(db, a.treasurerId, item.id);
+    await deleteLineItem(db, a.treasurerId, (await listLineItems(db, a.treasurerId)).find((other) => other.toFundId === temple.id)!.id);
 
     await deleteFund(db, a.treasurerId, temple.id);
 

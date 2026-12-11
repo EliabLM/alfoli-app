@@ -4,8 +4,8 @@
  * database or framework.
  */
 
-import { planItemRename, planNewItem, type CatalogItem } from './catalog';
-import type { Fund, Rejection } from './funds';
+import { MAX_CATALOG_NAME_LENGTH, planItemRename, planNewItem, type CatalogItem } from './catalog';
+import { plainName, type Fund, type Rejection } from './funds';
 
 export type LineItemType = 'PAYMENT' | 'TRANSFER';
 
@@ -114,4 +114,19 @@ const RANK: Record<LineItemKind, number> = { TITHE_OF_TITHES: 0, PAYROLL: 1, REG
 
 export function byCatalogOrder(a: LineItem, b: LineItem): number {
   return Number(b.active) - Number(a.active) || RANK[a.kind] - RANK[b.kind] || a.name.localeCompare(b.name, 'es');
+}
+
+/**
+ * The line item a new fund is born with, so it shows in the next distribution
+ * (issue 172): a transfer to it, with its name. If a line item already has
+ * that name, it says it is the transfer, as the migration of the fixed ones did.
+ */
+export function planFundLineItem(items: readonly { name: string }[], fund: { id: string; name: string }): NewLineItem {
+  const taken = new Set(items.map((item) => plainName(item.name)));
+  let name = fund.name;
+  for (let number = 1; taken.has(plainName(name)); number += 1) {
+    const suffix = number === 1 ? ' (traslado)' : ` (traslado ${number})`;
+    name = `${fund.name.slice(0, MAX_CATALOG_NAME_LENGTH - suffix.length).trimEnd()}${suffix}`;
+  }
+  return { name, kind: 'REGULAR', type: 'TRANSFER', toFundId: fund.id, ministryId: null, active: true };
 }

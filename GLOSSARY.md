@@ -23,7 +23,7 @@ El libro del **Fondo General**: lo de la reunión, con Fecha | Concepto | Ingres
 _Avoid_: diario, libro mayor
 
 **Saldo inicial**:
-La plata que tenía cada fondo en cada cuenta cuando el libro empezó, según la última reunión en papel. Es un movimiento de su propio tipo: suma al saldo y no es un ingreso. Se carga, por fondo y cuenta, en la primera conciliación de la iglesia, que se compara con la plata real y, al cerrarse, deja fijo el punto de partida; después un saldo inicial solo se anula.
+La plata que tenía cada fondo en cada cuenta cuando el libro empezó, según la última reunión en papel. Es un movimiento de su propio tipo: suma al saldo y no es un ingreso. Se carga, por fondo y cuenta, en la primera conciliación de la iglesia, que se compara con la plata real y, al cerrarse, deja fijo el punto de partida; después un saldo inicial solo se anula. Un fondo que se crea después puede traer también el suyo, lo que ya tenía en papel: es la primera entrada de su **Libro del fondo**, sin cuenta y fuera de la conciliación.
 _Avoid_: saldo de apertura, ingreso inicial, migración
 
 **Saldo anterior**:
@@ -31,7 +31,7 @@ El saldo del **Fondo General**, en todas las cuentas, tal como quedó al cerrar 
 _Avoid_: saldo inicial, saldo acumulado
 
 **Fondo**:
-El destino o el origen de la plata: el fondo dice para qué es la plata y la **Cuenta**, dónde está. Hoy existen cuatro: General, diezmo de diezmos, protemplo y gabinete infantil. Cada movimiento pertenece a un fondo y cada fondo tiene su saldo. El diezmo y la ofrenda no son fondos: son clases de ingreso del **Fondo General**.
+Plata apartada para un destino, con su saldo y su propio libro (**Libro del fondo**): entra solo por el **Reparto** y sale solo por **Salidas**. El **Fondo General** es el del libro principal. El fondo dice para qué es la plata y la **Cuenta**, dónde está. Toda iglesia tiene el General y el diezmo de diezmos; los demás, como protemplo o el gabinete infantil, los crea el tesorero en la pantalla Fondos, solo con su nombre y, si ya tenían plata en papel, con su saldo inicial. Al crear uno nace su **Rubro** de traslado, con el mismo nombre (con «(traslado)» si ya había un rubro así), para que salga en el reparto. Renombrarlo no cambia a dónde apunta su rubro. Se desactiva solo con saldo cero, junto con su rubro, y al reactivarlo vuelven los dos; el General y el diezmo de diezmos no se desactivan. El diezmo y la ofrenda no son fondos: son clases de ingreso del **Fondo General**.
 _Avoid_: categoría, rubro, cuenta
 
 **Fondo General**:
@@ -75,11 +75,11 @@ Todo fondo menos el **Fondo General** y los **Fondos retirados**: plata que los 
 _Avoid_: fondo restringido, subcuenta
 
 **Salida**:
-Plata que sale de un fondo apartado (todos menos el **Fondo General**), con fecha, concepto y monto: a quién se le dio y para qué. Va en el libro propio del fondo, fuera del libro principal: no lleva cuenta, ministerio ni rubro, y ninguna conciliación la toma (ADR 0004). Por eso se corrige y se borra cuando se quiera, y la bitácora guarda el antes y el después. «Repetir» la copia con la fecha de hoy. Si deja el fondo en negativo, la app avisa sin bloquear. En el libro del fondo no se registran entradas: la plata del fondo entra por el reparto.
+Plata que sale de un fondo apartado (todos menos el **Fondo General**), con fecha, concepto y monto: a quién se le dio y para qué. Va en el libro propio del fondo, fuera del libro principal: no lleva cuenta, ministerio ni rubro, y ninguna conciliación la toma (ADR 0004). Por eso se corrige y se borra cuando se quiera, y la bitácora guarda el antes y el después. En un fondo desactivado no se registra, corrige ni borra ninguna: primero se reactiva. «Repetir» la copia con la fecha de hoy. Si deja el fondo en negativo, la app avisa sin bloquear. En el libro del fondo no se registran entradas: la plata del fondo entra por el reparto.
 _Avoid_: gasto, egreso, retiro
 
 **Libro del fondo**:
-El libro propio de un fondo apartado, con Fecha | Concepto | Entra | Sale | Saldo, lo más reciente primero. Entra su saldo inicial y los traslados que le hizo el reparto, con la quincena en el concepto; sale cada **Salida** y los gastos y traslados viejos que salieron del fondo desde el libro, con sus anulaciones. Esos movimientos viejos se corrigen (si están pendientes) o se anulan desde aquí, y no salen en el **Libro**. El pastor lo lee sin poder cambiarlo.
+El libro propio de un fondo apartado, con Fecha | Concepto | Entra | Sale | Saldo, lo más reciente primero. Entra su saldo inicial (el que se anotó al crear el fondo, o el de la carga en papel) y los traslados que le hizo el reparto, con la quincena en el concepto; sale cada **Salida** y los gastos y traslados viejos que salieron del fondo desde el libro, con sus anulaciones. Esos movimientos viejos se corrigen (si están pendientes) o se anulan desde aquí, y no salen en el **Libro**. El pastor lo lee sin poder cambiarlo.
 _Avoid_: extracto, mayor del fondo
 
 **Traslado entre fondos**:

@@ -247,6 +247,7 @@ const FIELDS: Record<string, Field> = {
   opening: { label: 'Saldos iniciales', text: YES_NO },
   attendeeIds: count('Presentes'),
   entryIds: count('Movimientos'),
+  openingBalance: pesos('Saldo inicial'),
   countedCash: pesos('Efectivo contado'),
   realMoney: pesos('Plata real'),
   realMoneyNote: plain('Nota de la diferencia'),

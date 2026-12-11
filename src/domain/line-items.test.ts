@@ -4,6 +4,7 @@ import type { Fund } from './funds';
 import {
   byCatalogOrder,
   destinationFunds,
+  planFundLineItem,
   planLineItemEdit,
   planNewLineItem,
   type LineItem,
@@ -230,5 +231,32 @@ describe('the order of the catalog', () => {
       'Otros gastos',
       'Alquiler',
     ]);
+  });
+});
+
+describe('the transfer line item a new fund is born with (issue 172)', () => {
+  const newFund = { id: 'f-new', name: 'Misiones' };
+  const named = (...names: string[]) => names.map((name) => ({ name }));
+
+  it('transfers to the fund and takes its name', () => {
+    expect(planFundLineItem(named('Arriendo'), newFund)).toEqual({
+      name: 'Misiones',
+      kind: 'REGULAR',
+      type: 'TRANSFER',
+      toFundId: 'f-new',
+      ministryId: null,
+      active: true,
+    });
+  });
+
+  it('says it is the transfer when another line item already has the name, whatever its capitals or accents', () => {
+    expect(planFundLineItem(named('MISIÓNES'), newFund).name).toBe('Misiones (traslado)');
+    expect(planFundLineItem(named('Misiones', 'Misiones (traslado)'), newFund).name).toBe('Misiones (traslado 2)');
+  });
+
+  it('never passes the length of a name', () => {
+    const long = 'x'.repeat(60);
+
+    expect(planFundLineItem(named(long), { id: 'f-new', name: long }).name).toBe(`${'x'.repeat(49)} (traslado)`);
   });
 });

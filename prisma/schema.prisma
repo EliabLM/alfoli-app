@@ -308,10 +308,13 @@ model Entry {
 enum FundEntryType {
   /// Salida: money that leaves the fund.
   OUTFLOW
+  /// Saldo inicial: what the fund already had on paper when it was created (issue 172).
+  OPENING_BALANCE
 }
 
 /// Movimiento del fondo (issue 170 of spec 168, ADR 0004): a Salida of a
-/// set-aside fund, with its date, concept and amount. It has no account,
+/// set-aside fund, or the opening balance it was created with, with its date,
+/// concept and amount. It has no account,
 /// ministry or line item, and no reconciliation takes it: it is corrected and
 /// deleted whenever the treasurer wants, and the audit log keeps the before
 /// and the after. A trigger in the migration lets only a set-aside fund (not

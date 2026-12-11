@@ -51,9 +51,9 @@ beforeEach(async () => {
   pastorNequi = await addAccount(a, 'Nequi del pastor');
   generalId = (await listFunds(db, a.treasurerId)).find((fund) => fund.kind === 'GENERAL')!.id;
   administrationId = (await listMinistries(db, a.treasurerId)).find((ministry) => ministry.kind === 'ADMINISTRATION')!.id;
-  const children = await createFund(db, a.treasurerId, { name: 'Gabinete infantil' });
+  // The fund is born with its transfer line item, «Gabinete infantil» (issue 172).
+  await createFund(db, a.treasurerId, { name: 'Gabinete infantil' });
   await createLineItem(db, a.treasurerId, { name: 'Arriendo' });
-  await createLineItem(db, a.treasurerId, { name: 'Gabinete infantil', type: 'TRANSFER', toFundId: children.id });
   items = Object.fromEntries((await listLineItems(db, a.treasurerId)).map((item) => [item.name, item.id]));
 
   await income('3.250.000', a.cashId, 'TITHE');

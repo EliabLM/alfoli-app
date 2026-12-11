@@ -20,12 +20,12 @@ beforeEach(async () => {
 });
 
 const tables = [
-  { table: 'funds', noun: 'fondo', create: createFund, list: listFunds },
-  { table: 'ministries', noun: 'ministerio', create: createMinistry, list: listMinistries },
-  { table: 'line_items', noun: 'rubro', create: createLineItem, list: listLineItems },
+  { table: 'funds', taken: /^Ya hay un fondo con ese nombre\. Use otro\.$/, create: createFund, list: listFunds },
+  { table: 'ministries', taken: /^Ya existe un ministerio con el nombre «.+»\.$/, create: createMinistry, list: listMinistries },
+  { table: 'line_items', taken: /^Ya existe un rubro con el nombre «.+»\.$/, create: createLineItem, list: listLineItems },
 ] as const;
 
-describe.each(tables)('the names of $table', ({ table, noun, create, list }) => {
+describe.each(tables)('the names of $table', ({ table, taken, create, list }) => {
   it('are unique per church whatever the capitals, in the database itself', async () => {
     const insert = (churchId: string, name: string) =>
       asApp({ churchId }, (client) =>
@@ -47,7 +47,7 @@ describe.each(tables)('the names of $table', ({ table, noun, create, list }) => 
     expect(attempts.filter((attempt) => attempt.status === 'fulfilled')).toHaveLength(1);
     expect(rejected).toHaveLength(1);
     expect(rejected[0].reason).toBeInstanceOf(TreasuryError);
-    expect((rejected[0].reason as TreasuryError).errors[0]).toMatch(new RegExp(`^Ya existe un ${noun} con el nombre «.+»\\.$`));
+    expect((rejected[0].reason as TreasuryError).errors[0]).toMatch(taken);
     expect((await list(db, a.treasurerId)).filter((item) => item.name.toLowerCase() === 'jóvenes')).toHaveLength(1);
   });
 });

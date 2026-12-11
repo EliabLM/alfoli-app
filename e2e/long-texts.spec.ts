@@ -37,10 +37,24 @@ test('a pasted name over 60 characters is refused whole in funds, ministries and
   const church = registerChurch('Nombres', 'Rosa Nombres', `${testInfo.project.name} ${testInfo.retry} ${Date.now()}`);
   await signInAndAccept(page, church);
 
-  const catalogs = [
-    { path: '/fondos', noun: 'fondo' },
-    { path: '/ministerios', noun: 'ministerio' },
-  ];
+  // A fund is created in its own window (issue 172) and renamed in its card.
+  await page.goto('/fondos');
+  const fundMessage = 'El nombre del fondo debe tener como máximo 60 caracteres.';
+  await page.getByRole('button', { name: 'Crear fondo' }).click();
+  const dialog = page.getByRole('dialog', { name: 'Crear fondo' });
+  await paste(dialog.getByLabel('Nombre'), over(60));
+  await refused(dialog, dialog.getByLabel('Nombre'), 'Crear fondo', fundMessage);
+  await page.screenshot({ path: testInfo.outputPath('fondo-nuevo.png') });
+  await dialog.getByLabel('Nombre').fill('Prueba fondo');
+  await dialog.getByRole('button', { name: 'Crear fondo' }).click();
+  const fund = page.getByRole('listitem', { name: 'Prueba fondo', exact: true });
+  await fund.getByRole('button', { name: 'Renombrar' }).click();
+  await paste(fund.getByLabel('Nuevo nombre'), over(60));
+  await refused(fund, fund.getByLabel('Nuevo nombre'), 'Guardar', fundMessage);
+  await fund.getByRole('button', { name: 'Cancelar' }).click();
+  await expect(page.getByText('xxxxxxxxxx')).toHaveCount(0);
+
+  const catalogs = [{ path: '/ministerios', noun: 'ministerio' }];
   for (const { path, noun } of catalogs) {
     const message = `El nombre del ${noun} debe tener como máximo 60 caracteres.`;
     await page.goto(path);
@@ -49,9 +63,7 @@ test('a pasted name over 60 characters is refused whole in funds, ministries and
     const create = page.locator('form').filter({ has: page.getByLabel(`Nombre del ${noun} nuevo`) });
     const field = create.getByLabel(`Nombre del ${noun} nuevo`);
     await paste(field, over(60));
-    if (noun === 'fondo') await create.getByRole('checkbox').check();
     await refused(create, field, `Crear ${noun}`, message);
-    if (noun === 'fondo') await expect(create.getByRole('checkbox')).toBeChecked();
     await page.screenshot({ path: testInfo.outputPath(`${noun}-nuevo.png`) });
 
     // Corrected, it is saved and the form is empty again.
@@ -60,7 +72,6 @@ test('a pasted name over 60 characters is refused whole in funds, ministries and
     const item = page.getByRole('listitem').filter({ hasText: `Prueba ${noun}` });
     await expect(item).toBeVisible();
     await expect(field).toHaveValue('');
-    if (noun === 'fondo') await expect(create.getByRole('checkbox')).not.toBeChecked();
 
     // Renaming.
     await item.getByRole('button', { name: 'Renombrar' }).click();
