@@ -446,19 +446,20 @@ describe('distributionTemplate', () => {
     ];
     const previous = [line('l1', payroll.id, parts, { concept: 'Pastor Samuel Ortiz', ministryId: administration.id })];
 
-    expect(distributionTemplate(previous, catalogs, ids())).toEqual([
-      line('new-1', payroll.id, parts, { concept: 'Pastor Samuel Ortiz', ministryId: administration.id }),
+    expect(distributionTemplate(previous, catalogs, ids(), pesos(144_000))).toEqual([
+      line('new-1', tithe.id, [[cash.id, 144_000]]),
+      line('new-2', payroll.id, parts, { concept: 'Pastor Samuel Ortiz', ministryId: administration.id }),
     ]);
   });
 
   it('starts the first one with every active line item in zero, in the order of the catalog, but Otros gastos', () => {
-    expect(distributionTemplate(null, catalogs, ids())).toEqual([
+    expect(distributionTemplate(null, catalogs, ids(), pesos(144_000))).toEqual([
       {
         id: 'new-1',
         lineItemId: tithe.id,
         concept: '',
         ministryId: null,
-        parts: [{ accountId: cash.id, amount: 0n }],
+        parts: [{ accountId: cash.id, amount: pesos(144_000) }],
       },
       {
         id: 'new-2',
@@ -513,7 +514,7 @@ describe('distributionTemplate', () => {
       }),
     ];
 
-    expect(distributionTemplate(previous, catalogs, ids())).toEqual([
+    expect(distributionTemplate(previous, catalogs, ids(), pesos(144_000))).toEqual([
       { ...previous[0], id: 'new-1' },
       { ...previous[1], id: 'new-2' },
       { ...previous[2], id: 'new-3' },
@@ -537,7 +538,7 @@ describe('distributionTemplate', () => {
       }),
     ];
 
-    expect(distributionTemplate(previous, catalogs, ids()).map((copy) => copy.concept)).toEqual(['Arriendo del templo']);
+    expect(distributionTemplate(previous, catalogs, ids(), pesos(144_000)).map((copy) => copy.concept)).toEqual(['', 'Arriendo del templo']);
   });
 
   it('moves a part to Efectivo when its account was deactivated, and a line to the ministry of its line item when its own was', () => {
@@ -557,22 +558,46 @@ describe('distributionTemplate', () => {
       }),
     ];
 
-    expect(distributionTemplate(previous, catalogs, ids())).toEqual([
+    expect(distributionTemplate(previous, catalogs, ids(), pesos(144_000))).toEqual([
+      line('new-1', tithe.id, [[cash.id, 144_000]]),
       {
-        id: 'new-1',
+        id: 'new-2',
         lineItemId: rent.id,
         concept: 'Arriendo',
         ministryId: administration.id,
         parts: [{ accountId: cash.id, amount: pesos(150_000) }],
       },
       {
-        id: 'new-2',
+        id: 'new-3',
         lineItemId: sound.id,
         concept: 'Cables',
         ministryId: praise.id,
         parts: [{ accountId: cash.id, amount: pesos(20_000) }],
       },
     ]);
+  });
+
+  it('starts with the tithe of tithes with the proposal of this meeting, never the amount of the last one (issue 167)', () => {
+    const previous = [
+      line('p1', rent.id, [[cash.id, 1_200_000]], { concept: 'Arriendo del templo', ministryId: administration.id }),
+      line('p2', tithe.id, [
+        [pastorNequi.id, 0],
+        [treasurerNequi.id, 100_000],
+      ]),
+      line('p3', tithe.id, [[cash.id, 5_000]]),
+    ];
+
+    // One line, first, in the account the last one took the money from.
+    expect(distributionTemplate(previous, catalogs, ids(), pesos(150_000))).toEqual([
+      line('new-1', tithe.id, [[treasurerNequi.id, 150_000]]),
+      line('new-2', rent.id, [[cash.id, 1_200_000]], { concept: 'Arriendo del templo', ministryId: administration.id }),
+    ]);
+  });
+
+  it('proposes it in Efectivo when the account of the last one was deactivated, and in zero with no tithes', () => {
+    const previous = [line('p1', tithe.id, [[closedEmpty.id, 100_000]])];
+
+    expect(distributionTemplate(previous, catalogs, ids(), 0n)).toEqual([line('new-1', tithe.id, [[cash.id, 0]])]);
   });
 });
 

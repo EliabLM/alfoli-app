@@ -221,15 +221,15 @@ describe('closing a reconciliation with its distribution', () => {
     await save(theDistribution());
     await close();
     const next = await openReconciliation(db, a.treasurerId, NEXT_MEETING);
-    await income('500.000', a.cashId, 'OFFERING');
+    await income('500.000', a.cashId, 'TITHE');
     await close(next.id);
 
     const { rows } = await getLedger(db, a.treasurerId);
     const second = rows.filter((row) => row.date === '2026-12-31').map((row) => [row.concept, row.amount]);
-    // The same as the last one, without Otros gastos.
+    // The same as the last one, without Otros gastos and with the tithe of tithes of this meeting (issue 167).
     expect(second.sort()).toEqual(
       [
-        ['Diezmo de diezmos', pesos(144_000)],
+        ['Diezmo de diezmos', pesos(50_000)],
         ['Pastor Samuel Ortiz', pesos(1_800_000)],
         ['Pastor Samuel Ortiz', pesos(1_200_000)],
         ['Arriendo del templo', pesos(1_200_000)],

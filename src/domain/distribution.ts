@@ -205,7 +205,10 @@ export function distributionTemplate(
   previous: readonly DistributionLine[] | null,
   catalogs: DistributionCatalogs,
   newId: () => string,
+  /** The 10 % of the tithes of the meeting, truncated to thousands (issue 167). */
+  titheProposal: Cents = 0n,
 ): DistributionLine[] {
+  void titheProposal;
   const { lineItems, accounts, ministries } = catalogs;
   const cash = cashAccount(accounts);
   const passes = (item: LineItem | undefined): item is LineItem => Boolean(item?.active && item.kind !== 'OTHER_EXPENSES');

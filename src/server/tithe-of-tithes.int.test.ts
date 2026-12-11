@@ -48,8 +48,8 @@ const transfers = async () => (await getLedger(db, a.treasurerId)).rows.filter((
 const actions = async (action: string) => (await auditLog(a.churchId)).filter((entry) => entry.action === action);
 
 describe('the proposal of the open reconciliation', () => {
-  it('is 10 % of its tithes, truncated to the peso, and the pastor reads it too', async () => {
-    const proposal = { tithes: 12_345_600n, proposal: 1_234_500n, amount: 1_234_500n, adjusted: false };
+  it('is 10 % of its tithes, truncated to thousands, and the pastor reads it too', async () => {
+    const proposal = { tithes: 12_345_600n, proposal: 1_200_000n, amount: 1_200_000n, adjusted: false };
 
     expect(await openTransfer()).toEqual(proposal);
     expect(await openTransfer(a.pastorId)).toEqual(proposal);
@@ -61,12 +61,12 @@ describe('adjustTitheTransfer', () => {
     await adjust('10.000');
     await adjust('10.000');
 
-    expect(await openTransfer()).toMatchObject({ proposal: 1_234_500n, amount: 1_000_000n, adjusted: true });
+    expect(await openTransfer()).toMatchObject({ proposal: 1_200_000n, amount: 1_000_000n, adjusted: true });
     expect(await actions('reconciliation.titheTransferAdjusted')).toEqual([
       expect.objectContaining({
         entityId: meeting.id,
-        before: { titheTransfer: '12345.00' },
-        after: { titheTransfer: '10000.00', titheProposal: '12345.00' },
+        before: { titheTransfer: '12000.00' },
+        after: { titheTransfer: '10000.00', titheProposal: '12000.00' },
       }),
     ]);
   });
@@ -92,16 +92,16 @@ describe('closing', () => {
       expect.objectContaining({
         date: '2026-12-06',
         concept: 'Traslado al Diezmo de diezmos',
-        amount: 1_234_500n,
+        amount: 1_200_000n,
         fundName: 'General',
         transfer: { toFundName: 'Diezmo de diezmos', toAccountId: null, toAccountName: null },
         reconciled: true,
       }),
     ]);
-    expect((await getReconciliations(db, a.treasurerId)).closed[0]).toMatchObject({ titheTransfer: 1_234_500n, entryCount: 2 });
+    expect((await getReconciliations(db, a.treasurerId)).closed[0]).toMatchObject({ titheTransfer: 1_200_000n, entryCount: 2 });
     expect((await actions('reconciliation.closed'))[0].after).toMatchObject({
-      titheTransfer: '12345.00',
-      titheProposal: '12345.00',
+      titheTransfer: '12000.00',
+      titheProposal: '12000.00',
     });
     expect((await actions('entry.created')).map((entry) => entry.entityId)).toContain(rows[0].id);
   });
@@ -113,7 +113,7 @@ describe('closing', () => {
     expect((await transfers()).map((row) => row.amount)).toEqual([500_000n]);
     expect((await actions('reconciliation.closed'))[0].after).toMatchObject({
       titheTransfer: '5000.00',
-      titheProposal: '12345.00',
+      titheProposal: '12000.00',
     });
   });
 
