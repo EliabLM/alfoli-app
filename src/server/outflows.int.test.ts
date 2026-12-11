@@ -14,6 +14,7 @@ import {
   getFundLedger,
   getLedger,
   getMinutes,
+  listAuditLog,
   listFunds,
   NotAllowedError,
   openReconciliation,
@@ -209,6 +210,18 @@ describe('getFundLedger', () => {
     expect(await getFundLedger(db, a.treasurerId, general.id)).toBeNull();
     expect(await getFundLedger(db, a.treasurerId, theirs.id)).toBeNull();
     expect(await getFundLedger(db, a.treasurerId, 'no-es-un-id')).toBeNull();
+  });
+});
+
+describe('the audit log', () => {
+  it('names an outflow by its concept, with its fund resolved, to treasurer and pastor', async () => {
+    const saved = await recordOutflow(db, a.treasurerId, titheOfTithes.id, outflow());
+    await deleteOutflow(db, a.treasurerId, saved.id);
+
+    const [deleted, created] = (await listAuditLog(db, a.pastorId)).rows;
+    expect(created).toMatchObject({ entity: 'Outflow', what: 'Líder de alabanza: Ana Gómez', label: { sentence: 'registró una salida' } });
+    expect(created.changes).toContainEqual({ field: 'Fondo', before: null, after: 'Diezmo de diezmos' });
+    expect(deleted).toMatchObject({ what: 'Líder de alabanza: Ana Gómez', label: { sentence: 'borró una salida' } });
   });
 });
 
