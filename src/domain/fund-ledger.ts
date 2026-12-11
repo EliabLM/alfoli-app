@@ -6,8 +6,9 @@
  */
 
 import type { Fund, Rejection } from './funds';
-import type { Entry, EntryType } from './ledger';
-import type { Cents } from './money';
+import { fundBalances, isCalendarDate, MAX_CONCEPT_LENGTH, type Entry, type EntryType } from './ledger';
+import { formatPesos, groupPesos, parsePesos, type Cents } from './money';
+import { fortnightName } from './reconciliation';
 import type { Warning } from './warnings';
 
 /**
@@ -68,42 +69,177 @@ export type FundLedger = {
 };
 
 /** A set-aside fund: every one but the General and the retired ones. It has its own ledger and its outflows. */
-export function isSetAside(_fund: Pick<Fund, 'kind'>): boolean {
-  throw new Error('not implemented');
+export function isSetAside(fund: Pick<Fund, 'kind'>): boolean {
+  return fund.kind === 'REGULAR' || fund.kind === 'TITHE_OF_TITHES';
 }
 
-export function planOutflow(_fund: Fund | undefined, _input: OutflowInput): { ok: true; outflow: PlannedOutflow } | Rejection {
-  throw new Error('not implemented');
+/** The rules every outflow shares: a real date, a concept and an amount above zero, in whole pesos. */
+function checkOutflow(fund: Fund, input: OutflowInput): { ok: true; outflow: PlannedOutflow } | Rejection {
+  const errors: string[] = [];
+  const date = input.date.trim();
+  if (!isCalendarDate(date)) errors.push('La fecha no es válida.');
+  const concept = input.concept.trim().replace(/\s+/g, ' ');
+  if (!concept) errors.push('Falta el concepto.');
+  else if (concept.length > MAX_CONCEPT_LENGTH) errors.push(`El concepto debe tener como máximo ${MAX_CONCEPT_LENGTH} caracteres.`);
+  const amount = parsePesos(input.amount);
+  if (!amount.ok) errors.push(...amount.errors);
+  if (errors.length > 0 || !amount.ok) return { ok: false, errors };
+  return { ok: true, outflow: { fundId: fund.id, date, concept, amount: amount.cents } };
 }
 
+/** Why money cannot go out of this fund as an outflow, or null if it can. */
+function fundError(fund: Fund | undefined): string | null {
+  if (!fund) return 'El fondo no existe.';
+  if (fund.kind === 'GENERAL') return `El fondo ${fund.name} no tiene salidas: lo que sale de él es un gasto del libro.`;
+  if (!isSetAside(fund)) return `El fondo ${fund.name} no tiene salidas.`;
+  return null;
+}
+
+/**
+ * Checks a new outflow (issue 170): out of an active set-aside fund, with a
+ * real date, a concept and an amount above zero. A fund left below zero is no
+ * reason to refuse it: `outflowWarnings` says so.
+ */
+export function planOutflow(fund: Fund | undefined, input: OutflowInput): { ok: true; outflow: PlannedOutflow } | Rejection {
+  const error = fundError(fund);
+  if (error || !fund) return { ok: false, errors: [error ?? 'El fondo no existe.'] };
+  if (!fund.active) return { ok: false, errors: [`El fondo «${fund.name}» está desactivado: reactívelo para registrar salidas.`] };
+  return checkOutflow(fund, input);
+}
+
+/**
+ * Checks the correction of an outflow: the rules of a new one, in the same
+ * fund. It is corrected whenever the treasurer wants, as no reconciliation
+ * takes it, even if its fund was deactivated since.
+ */
 export function planOutflowEdit(
-  _fund: Fund | undefined,
-  _current: Outflow,
-  _input: OutflowInput,
+  fund: Fund | undefined,
+  current: Outflow,
+  input: OutflowInput,
 ): { ok: true; outflow: PlannedOutflow } | Rejection {
-  throw new Error('not implemented');
+  if (!fund || fund.id !== current.fundId) return { ok: false, errors: ['El fondo no existe.'] };
+  const error = fundError(fund);
+  if (error) return { ok: false, errors: [error] };
+  return checkOutflow(fund, input);
 }
 
-export function outflowInput(_outflow: Pick<Outflow, 'date' | 'concept' | 'amount'>): OutflowInput {
-  throw new Error('not implemented');
+const pesosText = (amount: Cents) => groupPesos((amount / 100n).toString());
+
+/** The form values of a saved outflow, to correct it. */
+export function outflowInput(outflow: Pick<Outflow, 'date' | 'concept' | 'amount'>): OutflowInput {
+  return { date: outflow.date, concept: outflow.concept, amount: pesosText(outflow.amount) };
 }
 
-export function repeatOutflow(_outflow: Pick<Outflow, 'concept' | 'amount'>, _today: string): OutflowInput {
-  throw new Error('not implemented');
+/** «Repetir»: the same outflow dated today, its amount ready to be changed before saving. */
+export function repeatOutflow(outflow: Pick<Outflow, 'concept' | 'amount'>, today: string): OutflowInput {
+  return { date: today, concept: outflow.concept, amount: pesosText(outflow.amount) };
 }
 
+type Movement = { row: Omit<FundLedgerRow, 'balance'>; date: string; recordedAt: Date; id: string; net: Cents };
+
+function byRealDate(a: Movement, b: Movement): number {
+  if (a.date !== b.date) return a.date < b.date ? -1 : 1;
+  const recorded = a.recordedAt.getTime() - b.recordedAt.getTime();
+  if (recorded !== 0) return recorded;
+  return a.id < b.id ? -1 : a.id > b.id ? 1 : 0;
+}
+
+/**
+ * The ledger of a set-aside fund (issue 170): what came in (the transfers of
+ * the closings, with their fortnight, its opening balance and any old income)
+ * and what went out (its outflows, and the old expenses and transfers of the
+ * book, with their reversals). The balance is the one of the book less the
+ * outflows. A transfer between accounts does not move the fund's money, so
+ * it is not a line of it.
+ */
 export function fundLedger(
-  _fund: Pick<Fund, 'id'>,
-  _entries: readonly Entry[],
-  _outflows: readonly Outflow[],
-  _reconciliations: readonly ReconciliationName[] = [],
+  fund: Pick<Fund, 'id'>,
+  entries: readonly Entry[],
+  outflows: readonly Outflow[],
+  reconciliations: readonly ReconciliationName[] = [],
 ): FundLedger {
-  throw new Error('not implemented');
+  const fortnights = new Map(reconciliations.filter((item) => !item.opening).map((item) => [item.id, fortnightName(item.fortnight)]));
+  const reversed = new Set(entries.map((entry) => entry.reversesId).filter(Boolean));
+  const movements: Movement[] = [];
+
+  for (const entry of entries) {
+    const net = fundBalances([entry]).get(fund.id) ?? 0n;
+    if (net === 0n) continue;
+    const reconciled = Boolean(entry.reconciliationId);
+    const isReversal = entry.type === 'REVERSAL';
+    // A transfer that came in says from which meeting.
+    const fortnight = entry.type === 'FUND_TRANSFER' && entry.toFundId === fund.id && entry.reconciliationId && fortnights.get(entry.reconciliationId);
+    movements.push({
+      id: entry.id,
+      date: entry.date,
+      recordedAt: entry.recordedAt,
+      net,
+      row: {
+        id: entry.id,
+        source: 'ENTRY',
+        type: entry.type,
+        date: entry.date,
+        concept: fortnight ? `${entry.concept} · ${fortnight}` : entry.concept,
+        amount: entry.amount,
+        in: net > 0n ? net : null,
+        out: net < 0n ? -net : null,
+        reconciled,
+        reversed: reversed.has(entry.id),
+        reversible: reconciled && !isReversal && !reversed.has(entry.id),
+        reversal: isReversal ? { reason: entry.reversalReason ?? '' } : null,
+      },
+    });
+  }
+
+  for (const outflow of outflows) {
+    if (outflow.fundId !== fund.id) continue;
+    movements.push({
+      id: outflow.id,
+      date: outflow.date,
+      recordedAt: outflow.recordedAt,
+      net: -outflow.amount,
+      row: {
+        id: outflow.id,
+        source: 'OUTFLOW',
+        type: 'OUTFLOW',
+        date: outflow.date,
+        concept: outflow.concept,
+        amount: outflow.amount,
+        in: null,
+        out: outflow.amount,
+        reconciled: false,
+        reversed: false,
+        reversible: false,
+        reversal: null,
+      },
+    });
+  }
+
+  let balance = 0n;
+  const rows = movements.sort(byRealDate).map((movement): FundLedgerRow => {
+    balance += movement.net;
+    return { ...movement.row, balance };
+  });
+  return { rows: rows.reverse(), balance, negative: balance < 0n };
 }
 
+/** What each set-aside fund has paid out in outflows. */
+export function outflowTotals(outflows: readonly Outflow[]): Map<string, Cents> {
+  const totals = new Map<string, Cents>();
+  for (const outflow of outflows) totals.set(outflow.fundId, (totals.get(outflow.fundId) ?? 0n) + outflow.amount);
+  return totals;
+}
+
+/**
+ * The warning of an outflow that leaves its fund below zero (issue 170): it
+ * informs the treasurer and never refuses it. `outflows` are the others of
+ * the church: without the one being corrected.
+ */
 export function outflowWarnings(
-  _book: { fund: Fund; entries: readonly Entry[]; outflows: readonly Outflow[] },
-  _outflow: PlannedOutflow,
+  book: { fund: Fund; entries: readonly Entry[]; outflows: readonly Outflow[] },
+  outflow: PlannedOutflow,
 ): Warning[] {
-  throw new Error('not implemented');
+  const after = fundLedger(book.fund, book.entries, book.outflows).balance - outflow.amount;
+  if (after >= 0n) return [];
+  return [{ code: 'FUND_NEGATIVE', message: `Esta salida deja el fondo «${book.fund.name}» en ${formatPesos(after)}.` }];
 }

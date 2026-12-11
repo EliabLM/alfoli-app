@@ -763,6 +763,11 @@ export function ledger(
     };
   });
 
+  // An outflow takes money out of its fund only: it is no movement of the book and has no account (issue 170).
+  for (const outflow of names.outflows ?? []) {
+    fundBalance.set(outflow.fundId, (fundBalance.get(outflow.fundId) ?? 0n) - outflow.amount);
+  }
+
   const byFund = funds
     .filter((fund) => fund.active || (fundBalance.get(fund.id) ?? 0n) !== 0n)
     .sort((a, b) => a.name.localeCompare(b.name, 'es'))
