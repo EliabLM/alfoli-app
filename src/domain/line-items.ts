@@ -88,13 +88,18 @@ export function planLineItemEdit(
   items: readonly LineItem[],
   id: string,
   input: LineItemInput,
-  targets: LineItemTargets,
+  /** `entryCount` is how many entries have the line item. */
+  targets: LineItemTargets & { entryCount?: number },
 ): LineItemEditResult {
   const renamed = planItemRename('rubro', items, id, input.name);
   if (!renamed.ok) return renamed;
   const { before } = renamed;
   const type = input.type ?? before.type;
   if (before.protected && type !== before.type) return reject('Es un rubro fijo: su tipo no cambia.');
+  // Its entries are expenses: as a transfer they would say something else.
+  if (type !== before.type && targets.entryCount) {
+    return reject(`El rubro «${before.name}» ya tiene movimientos: su tipo no cambia.`);
+  }
   if (before.kind === 'TITHE_OF_TITHES' && input.toFundId !== undefined && input.toFundId !== before.toFundId) {
     return reject(`El rubro «${before.name}» siempre traslada al fondo Diezmo de diezmos.`);
   }

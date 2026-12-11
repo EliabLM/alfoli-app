@@ -183,17 +183,18 @@ export function createLineItem(db: Db, userId: string, input: LineItemInput): Pr
 
 /** Changes the name, the type or where it points; what is left out stays. A change of name alone is logged as a rename. */
 export function updateLineItem(db: Db, userId: string, id: string, input: LineItemInput): Promise<LineItem> {
-  return asTreasurer(db, userId, async (context) =>
-    saveChange(
+  return asTreasurer(db, userId, async (context) => {
+    const targets = { ...(await lineItemTargets(context.tx)), entryCount: await lineItems.countEntries(context.tx, id) };
+    return saveChange(
       lineItems,
       context,
-      planLineItemEdit(await lineItems.load(context.tx), id, input, await lineItemTargets(context.tx)),
+      planLineItemEdit(await lineItems.load(context.tx), id, input, targets),
       (before, after) =>
         before.type === after.type && before.ministryId === after.ministryId && before.toFundId === after.toFundId
           ? 'renamed'
           : 'updated',
-    ),
-  );
+    );
+  });
 }
 
 export const setLineItemActive = (db: Db, userId: string, id: string, active: boolean) =>
