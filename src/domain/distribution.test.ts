@@ -268,6 +268,15 @@ describe('availableMoney', () => {
       'Cuenta cerrada',
     ]);
   });
+  it('keeps a deactivated account while a line of the distribution has a part in it, so the accounts add up', () => {
+    const lines = [{ parts: [{ accountId: closedEmpty.id, amount: pesos(50_000) }] }];
+
+    const available = availableMoney(funds, entries, accounts, lines);
+    expect(available.at(-1)).toEqual({ accountId: closedEmpty.id, name: 'Cuenta cerrada', available: 0n });
+    const sheet = distributionSheet(available, lines);
+    expect(sheet.accounts.reduce((sum, row) => sum + row.distributed, 0n)).toBe(sheet.distributed);
+    expect(sheet.accounts.at(-1)).toMatchObject({ distributed: pesos(50_000), left: pesos(-50_000) });
+  });
 });
 
 describe('partAmount', () => {
@@ -652,6 +661,13 @@ describe('planDistribution', () => {
     expect(planDistribution(open, [], [input(LINE_2, rent.id, [[cash.id, '1']], { ministryId: youth.id })], catalogs)).toEqual({
       ok: false,
       errors: ['El ministerio «Jóvenes» está desactivado: elija otro.'],
+    });
+  });
+
+  it('refuses with a clear error a line of another reconciliation', () => {
+    expect(planDistribution(open, [], [input(LINE_1, rent.id, [[cash.id, '1']])], catalogs, new Set([LINE_1]))).toEqual({
+      ok: false,
+      errors: ['Una línea del reparto es de otra conciliación: recargue la página y vuelva a intentarlo.'],
     });
   });
 

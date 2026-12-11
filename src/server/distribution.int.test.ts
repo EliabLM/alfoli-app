@@ -8,6 +8,7 @@ import {
   closeReconciliation,
   createFund,
   createLineItem,
+  createMoneyAccount,
   deleteLineItem,
   deleteMinistry,
   createMinistry,
@@ -23,6 +24,7 @@ import {
   recordIncome,
   saveDistribution,
   setLineItemActive,
+  setMoneyAccountActive,
 } from './treasury';
 
 // Invented figures: never those of a church.
@@ -191,6 +193,14 @@ describe('the distribution of the open reconciliation', () => {
     expect(added.changes).toContainEqual({ field: 'Cuentas y montos', before: null, after: 'Efectivo $1.800.000 + Nequi del tesorero $1.200.000' });
   });
 
+  it('keeps in what is left an account deactivated while a line has a part in it', async () => {
+    const spare = await createMoneyAccount(db, a.treasurerId, { name: 'Nequi de reserva' });
+    await save([line(items['Arriendo'], [[spare.id, '50.000']], { concept: 'Arriendo' })]);
+    await setMoneyAccountActive(db, a.treasurerId, spare.id, false);
+
+    expect((await distribution()).available.at(-1)).toEqual({ accountId: spare.id, name: 'Nequi de reserva', available: 0n });
+  });
+
   it('is read by the pastor, who cannot change it', async () => {
     await save([line(items['Arriendo'], [[pastorNequi, '1.200.000']], { concept: 'Arriendo' })]);
 
@@ -257,6 +267,17 @@ describe('the template of the next distribution', () => {
     const gone = asApp({ churchId: a.churchId }, (client) => client.query(`DELETE FROM distribution_lines`));
     await expect(gone).rejects.toThrow(/closed/);
     expect(next.id).not.toBe(meeting.id);
+  });
+
+  it('refuses with a clear error a line of another reconciliation', async () => {
+    const kept = line(items['Arriendo'], [[a.cashId, '1.200.000']], { concept: 'Arriendo' });
+    await save([kept]);
+    await close();
+    const next = await openReconciliation(db, a.treasurerId, NEXT_MEETING);
+
+    await expect(save([{ ...kept, concept: 'Otro' }], next.id)).rejects.toThrow(
+      'Una línea del reparto es de otra conciliación: recargue la página y vuelva a intentarlo.',
+    );
   });
 
   it('skips a closed reconciliation whose distribution was never saved', async () => {

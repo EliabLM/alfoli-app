@@ -84,7 +84,13 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
  * this meeting, the same book the real money is compared with (issue 173).
  * The set-aside funds keep their money apart.
  */
-export function availableMoney(funds: readonly Fund[], entries: readonly Entry[], accounts: readonly MoneyAccount[]): AvailableMoney[] {
+export function availableMoney(
+  funds: readonly Fund[],
+  entries: readonly Entry[],
+  accounts: readonly MoneyAccount[],
+  // eslint-disable-next-line @typescript-eslint/no-unused-vars -- RED: not taken yet
+  lines: readonly Pick<DistributionLine, 'parts'>[] = [],
+): AvailableMoney[] {
   const general = generalFund(funds);
   const balances = general ? accountBalances(beforeDistribution(entries, null), general.id) : new Map<string, Cents>();
   return accounts
@@ -256,6 +262,8 @@ export function planDistribution(
   stored: readonly DistributionLine[],
   input: readonly DistributionLineInput[],
   catalogs: DistributionCatalogs,
+  // eslint-disable-next-line @typescript-eslint/no-unused-vars -- RED: not taken yet
+  elsewhere: ReadonlySet<string> = new Set(),
 ): DistributionPlan {
   const rejection = openRejection(reconciliation);
   if (rejection) return rejection;
