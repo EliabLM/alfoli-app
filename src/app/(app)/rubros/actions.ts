@@ -1,18 +1,32 @@
 'use server';
 
 import { getDb } from '@/server/db';
-import { TreasuryError, createLineItem, deleteLineItem, renameLineItem, setLineItemActive } from '@/server/treasury';
+import type { LineItemInput, LineItemType } from '@/domain/line-items';
+import { TreasuryError, createLineItem, deleteLineItem, setLineItemActive, updateLineItem } from '@/server/treasury';
 import type { FormState } from '../form-state';
 import { runTreasuryAction } from '../run-treasury-action';
 
 const run = (operation: (userId: string) => Promise<unknown>) => runTreasuryAction('/rubros', operation);
 
-export async function createLineItemAction(_state: FormState, form: FormData): Promise<FormState> {
-  return run((userId) => createLineItem(getDb(), userId, { name: String(form.get('name') ?? '') }));
+/** What the form sends. A locked field is not sent, and stays as it was. */
+function lineItemInput(form: FormData): LineItemInput {
+  const sent = (field: string) => (form.has(field) ? String(form.get(field)) : undefined);
+  const type = sent('type');
+  return {
+    name: String(form.get('name') ?? ''),
+    // Anything else than a transfer is a payment.
+    type: type === undefined ? undefined : ((type === 'TRANSFER' ? 'TRANSFER' : 'PAYMENT') satisfies LineItemType),
+    ministryId: sent('ministryId'),
+    toFundId: sent('toFundId'),
+  };
 }
 
-export async function renameLineItemAction(_state: FormState, form: FormData): Promise<FormState> {
-  return run((userId) => renameLineItem(getDb(), userId, String(form.get('itemId')), String(form.get('name') ?? '')));
+export async function createLineItemAction(_state: FormState, form: FormData): Promise<FormState> {
+  return run((userId) => createLineItem(getDb(), userId, lineItemInput(form)));
+}
+
+export async function updateLineItemAction(_state: FormState, form: FormData): Promise<FormState> {
+  return run((userId) => updateLineItem(getDb(), userId, String(form.get('itemId')), lineItemInput(form)));
 }
 
 /** Buttons on a row; the pressed one sends `operation`. */

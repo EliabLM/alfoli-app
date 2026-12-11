@@ -91,8 +91,12 @@ Movimiento que pasa plata de una cuenta a otra sin cambiar de fondo: un pastor c
 _Avoid_: consignación, retiro, traslado entre fondos, traslado entre medios
 
 **Rubro**:
-La partida del reparto de la plata: pastor principal, pastora, pastor de jóvenes, tesorero, aseo, servicios públicos, mantenimiento, papelería, ayuda a necesitados, santa cena, etc. Es una dimensión opcional del gasto, además de fondo y ministerio, y sirve para reportes.
+La línea del **Reparto**. Es un **pago** (un gasto: arriendo, aseo, servicios públicos, mantenimiento, ayuda a necesitados, santa cena…), con su ministerio por defecto, normalmente Administración, o un **traslado a un fondo** (gabinete infantil, protemplo), con su fondo de destino: uno activo y distinto del **Fondo General**. El tesorero los crea y edita en el catálogo de Rubros; un fondo o un ministerio al que apunte un rubro no se borra, solo se desactiva. En el libro, el rubro es una dimensión opcional del gasto, además de fondo y ministerio, que se elige entre los de pago y sirve para reportes.
 _Avoid_: categoría, partida, fondo
+
+**Rubro fijo**:
+Cada uno de los tres rubros que toda iglesia tiene: **Diezmo de diezmos** (traslado a ese fondo), **Nómina** (pago, una línea del reparto por persona, con cargo y nombre en el concepto) y **Otros gastos** (pago, para lo puntual, con concepto obligatorio). Se reconocen por su tipo: se renombran, pero no se desactivan ni se borran, y su tipo no cambia.
+_Avoid_: rubro por defecto, rubro del sistema
 
 **Diezmo de diezmos**:
 Fondo propio que recibe el 10 % de los diezmos en cada conciliación. La app propone el 10 % del total de diezmos de la conciliación, truncado al peso; el tesorero puede cambiarlo o dejarlo en cero, y al cerrar queda como un traslado desde el **Fondo General**. Lo no trasladado no queda pendiente.

@@ -72,7 +72,8 @@ export async function insertChurch(name: string) {
        VALUES ($1, $2, 'INCOME', '2026-12-06', $3, 1000, $4, $5, $6)`,
       [randomUUID(), churchId, `Ingreso ${name}`, fundId, cashId, userId],
     );
-    await client.query(`INSERT INTO ministries (id, church_id, name) VALUES ($1, $2, $3)`, [
+    // Administración: the ministry a line item takes by default.
+    await client.query(`INSERT INTO ministries (id, church_id, name, kind) VALUES ($1, $2, $3, 'ADMINISTRATION')`, [
       randomUUID(),
       churchId,
       `Ministerio ${name}`,

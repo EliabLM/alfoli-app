@@ -9,6 +9,7 @@ import { cashAccount, type MoneyAccount } from './accounts';
 import type { CatalogItem } from './catalog';
 import type { Fund, Rejection } from './funds';
 import type { Outflow } from './fund-ledger';
+import type { LineItemType } from './line-items';
 import type { Member } from './members';
 import { groupPesos, parsePesos, type Cents } from './money';
 
@@ -300,9 +301,12 @@ function catalogError(noun: 'ministerio' | 'rubro', items: readonly CatalogItem[
   return item.active ? null : `El ${noun} «${item.name}» está inactivo: actívelo o elija otro.`;
 }
 
+/** A line item as an expense looks at it: only one of payment is taken. */
+type ExpenseLineItem = CatalogItem & { type?: LineItemType };
+
 /** Checks an expense before it is saved: an income's rules plus the ministry and the optional line item. */
 export function planExpense(
-  catalogs: EntryCatalogs & { ministries: readonly CatalogItem[]; lineItems: readonly CatalogItem[] },
+  catalogs: EntryCatalogs & { ministries: readonly CatalogItem[]; lineItems: readonly ExpenseLineItem[] },
   input: ExpenseInput,
 ): { ok: true; entry: PlannedEntry } | Rejection {
   const { errors, common } = checkMovement(catalogs, input);
@@ -314,7 +318,11 @@ export function planExpense(
   }
   if (input.lineItemId) {
     const error = catalogError('rubro', catalogs.lineItems, input.lineItemId);
+    const chosen = catalogs.lineItems.find((candidate) => candidate.id === input.lineItemId);
     if (error) errors.push(error);
+    else if (chosen?.type === 'TRANSFER') {
+      errors.push(`El rubro «${chosen.name}» traslada a un fondo: en un gasto elija un rubro de pago.`);
+    }
   }
 
   if (errors.length > 0 || !common) return { ok: false, errors };
@@ -445,7 +453,7 @@ export function planEdit(
   catalogs: EntryCatalogs & {
     members: readonly Member[];
     ministries: readonly CatalogItem[];
-    lineItems: readonly CatalogItem[];
+    lineItems: readonly ExpenseLineItem[];
   },
   entry: Entry,
   input: ExpenseInput,

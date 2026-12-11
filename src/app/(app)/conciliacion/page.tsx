@@ -40,7 +40,8 @@ export default async function ReconciliationPage() {
       canWrite={canWrite}
       funds={funds.filter((fund) => fund.active).map(({ id, name, kind }) => ({ id, name, kind }))}
       ministries={options(ministries)}
-      lineItems={options(lineItems)}
+      // An expense takes a payment; a transfer is not one.
+      lineItems={options(lineItems.filter((item) => item.type === 'PAYMENT'))}
       members={members}
       accounts={accounts}
       today={localDate(new Date())}

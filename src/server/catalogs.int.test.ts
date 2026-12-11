@@ -11,10 +11,10 @@ import {
   listLineItems,
   listMinistries,
   NotAllowedError,
-  renameLineItem,
   renameMinistry,
   setLineItemActive,
   setMinistryActive,
+  updateLineItem,
 } from './treasury';
 
 const db = createDb(process.env.DATABASE_URL_APP!);
@@ -52,7 +52,13 @@ const catalogs = [
     noun: 'rubro',
     entity: 'LineItem',
     prefix: 'lineItem',
-    api: { list: listLineItems, create: createLineItem, rename: renameLineItem, setActive: setLineItemActive, remove: deleteLineItem } as Api,
+    api: {
+      list: listLineItems,
+      create: createLineItem,
+      rename: ((database, userId, id, name) => updateLineItem(database, userId, id, { name })) as Api['rename'],
+      setActive: setLineItemActive,
+      remove: deleteLineItem,
+    } as Api,
   },
 ];
 
@@ -196,11 +202,5 @@ describe('the ministry of praise is one more ministry (issue 171)', () => {
     await deleteMinistry(db, a.treasurerId, id);
 
     expect((await listMinistries(db, a.treasurerId)).map((ministry) => ministry.name)).toEqual(['Administración']);
-  });
-});
-
-describe('line items start empty', () => {
-  it('has none until the treasurer creates them', async () => {
-    expect(await listLineItems(db, a.treasurerId)).toEqual([]);
   });
 });

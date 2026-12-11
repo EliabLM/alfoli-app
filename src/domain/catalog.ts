@@ -7,6 +7,7 @@
  */
 
 import type { Rejection } from './funds';
+import type { LineItemKind } from './line-items';
 
 /** What the catalog holds, as the user calls it. */
 export type CatalogNoun = 'ministerio' | 'rubro';
@@ -22,17 +23,17 @@ export type CatalogItem = {
   id: string;
   name: string;
   active: boolean;
-  /** An item the church cannot do without (the ministry Administración). */
+  /** An item the church cannot do without (the ministry Administración, the fixed line items). */
   protected: boolean;
-  /** Only ministries have a kind. */
-  kind?: MinistryKind;
+  /** What marks the ones the rules rely on, in each catalog. */
+  kind?: MinistryKind | LineItemKind;
 };
 
 export type NewItem = { name: string; active: true };
 
 export type NewItemResult = { ok: true; item: NewItem } | Rejection;
 /** A change to one item: the service saves `after` and logs both. */
-export type ItemChangeResult = { ok: true; before: CatalogItem; after: CatalogItem } | Rejection;
+export type ItemChangeResult<T extends CatalogItem = CatalogItem> = { ok: true; before: T; after: T } | Rejection;
 
 export const MAX_CATALOG_NAME_LENGTH = 60;
 
@@ -44,13 +45,13 @@ function cleanName(name: string): string {
 
 const sameName = (a: string, b: string) => a.toLocaleLowerCase('es') === b.toLocaleLowerCase('es');
 
-function findItem(items: readonly CatalogItem[], id: string): CatalogItem | null {
+function findItem<T extends CatalogItem>(items: readonly T[], id: string): T | null {
   return items.find((item) => item.id === id) ?? null;
 }
 
 /** Error for an item name, or null if it can be used. `selfId` is the item being renamed. */
 function nameError(noun: CatalogNoun, items: readonly CatalogItem[], name: string, selfId?: string): string | null {
-  if (!name) return `Falta el nombre del ${noun}.`;
+  if (!name) return noun === 'rubro' ? 'Escriba el nombre del rubro.' : `Falta el nombre del ${noun}.`;
   if (name.length > MAX_CATALOG_NAME_LENGTH) {
     return `El nombre del ${noun} debe tener como máximo ${MAX_CATALOG_NAME_LENGTH} caracteres.`;
   }
@@ -66,12 +67,12 @@ export function planNewItem(noun: CatalogNoun, items: readonly CatalogItem[], in
   return { ok: true, item: { name, active: true } };
 }
 
-export function planItemRename(
+export function planItemRename<T extends CatalogItem>(
   noun: CatalogNoun,
-  items: readonly CatalogItem[],
+  items: readonly T[],
   id: string,
   newName: string,
-): ItemChangeResult {
+): ItemChangeResult<T> {
   const item = findItem(items, id);
   if (!item) return reject(`El ${noun} no existe.`);
   const name = cleanName(newName);
@@ -80,12 +81,12 @@ export function planItemRename(
   return { ok: true, before: item, after: { ...item, name } };
 }
 
-export function planItemActive(
+export function planItemActive<T extends CatalogItem>(
   noun: CatalogNoun,
-  items: readonly CatalogItem[],
+  items: readonly T[],
   id: string,
   active: boolean,
-): ItemChangeResult {
+): ItemChangeResult<T> {
   const item = findItem(items, id);
   if (!item) return reject(`El ${noun} no existe.`);
   if (!active && item.protected) return reject(`El ${noun} ${item.name} no se puede desactivar.`);
@@ -93,17 +94,22 @@ export function planItemActive(
 }
 
 /** A catalog item with movements is never deleted, only deactivated (story 18). */
-export function planItemDeletion(
+export function planItemDeletion<T extends CatalogItem>(
   noun: CatalogNoun,
-  items: readonly CatalogItem[],
+  items: readonly T[],
   id: string,
-  usage: { movementCount: number },
-): { ok: true; item: CatalogItem } | Rejection {
+  /** `defaultOf`: the line items that have it as their default ministry. */
+  usage: { movementCount: number; defaultOf?: readonly string[] },
+): { ok: true; item: T } | Rejection {
   const item = findItem(items, id);
   if (!item) return reject(`El ${noun} no existe.`);
   if (item.protected) return reject(`El ${noun} ${item.name} no se puede borrar.`);
   if (usage.movementCount > 0) {
     return reject(`El ${noun} «${item.name}» tiene movimientos: no se puede borrar, solo desactivar.`);
+  }
+  if (usage.defaultOf?.length) {
+    const lineItems = usage.defaultOf.map((name) => `«${name}»`).join(', ');
+    return reject(`El ${noun} «${item.name}» es el ministerio por defecto de ${lineItems}: no se puede borrar, solo desactivar.`);
   }
   return { ok: true, item };
 }

@@ -92,13 +92,18 @@ export function planFundRestricted(funds: readonly Fund[], fundId: string, restr
 export function planFundDeletion(
   funds: readonly Fund[],
   fundId: string,
-  usage: { entryCount: number },
+  /** `destinationOf`: the line items that transfer to it. */
+  usage: { entryCount: number; destinationOf?: readonly string[] },
 ): { ok: true; fund: Fund } | Rejection {
   const fund = findFund(funds, fundId);
   if (!fund) return reject('El fondo no existe.');
   if (fund.kind !== 'REGULAR') return reject(`El fondo ${fund.name} no se puede borrar.`);
   if (usage.entryCount > 0) {
     return reject(`El fondo «${fund.name}» tiene movimientos: no se puede borrar, solo desactivar.`);
+  }
+  if (usage.destinationOf?.length) {
+    const lineItems = usage.destinationOf.map((name) => `«${name}»`).join(', ');
+    return reject(`El fondo «${fund.name}» es el destino de ${lineItems}: no se puede borrar, solo desactivar.`);
   }
   return { ok: true, fund };
 }

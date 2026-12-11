@@ -9,27 +9,30 @@ import {
   type ItemChangeResult,
   type MinistryKind,
 } from '@/domain/catalog';
+import { byCatalogOrder, planLineItemEdit, planNewLineItem, type LineItem, type LineItemInput } from '@/domain/line-items';
 import type { Db } from '../db';
 import type { Tx } from '../tenancy';
 import { asTreasurer, inChurchOf, orNameTaken, orThrow, type WriteContext } from './context';
+import { loadFunds } from './funds';
 
 // ---------------------------------------------------------------------------
 // Ministries and line items (rubros): two catalogs with the same rules
 // ---------------------------------------------------------------------------
 
 /** What differs between the two catalogs: the words, the table and the audit names. */
-type Catalog = {
+type Catalog<T extends CatalogItem> = {
   noun: CatalogNoun;
   entity: string;
   prefix: string;
-  load: (tx: Tx) => Promise<CatalogItem[]>;
-  create: (tx: Tx, data: { id: string; churchId: string; name: string; active: boolean }) => Promise<CatalogItem>;
-  update: (tx: Tx, item: CatalogItem) => Promise<CatalogItem>;
+  load: (tx: Tx) => Promise<T[]>;
+  update: (tx: Tx, item: T) => Promise<T>;
   remove: (tx: Tx, id: string) => Promise<void>;
   /** Entries that use the item; the foreign keys (ON DELETE RESTRICT) back the rule in the database. */
   countEntries: (tx: Tx, id: string) => Promise<number>;
+  /** Names of the line items that have the item as their default; only a ministry is one. */
+  defaultOf?: (tx: Tx, id: string) => Promise<string[]>;
   /** What the audit log keeps of an item. */
-  snapshot: (item: CatalogItem) => Record<string, string | boolean>;
+  snapshot: (item: T) => Record<string, string | boolean | null>;
 };
 
 const byName = (a: CatalogItem, b: CatalogItem) => a.name.localeCompare(b.name, 'es');
@@ -41,12 +44,11 @@ const toMinistry = (row: { id: string; name: string; kind: MinistryKind; active:
   protected: row.kind === 'ADMINISTRATION',
 });
 
-const ministries: Catalog = {
+const ministries: Catalog<CatalogItem> = {
   noun: 'ministerio',
   entity: 'Ministry',
   prefix: 'ministry',
   load: async (tx) => (await tx.ministry.findMany({ select: MINISTRY_FIELDS })).map(toMinistry).sort(byName),
-  create: async (tx, data) => toMinistry(await tx.ministry.create({ data, select: MINISTRY_FIELDS })),
   // The kind never changes: only the name and the active flag do.
   update: async (tx, { id, name, active }) =>
     toMinistry(await tx.ministry.update({ where: { id }, data: { name, active }, select: MINISTRY_FIELDS })),
@@ -54,60 +56,55 @@ const ministries: Catalog = {
     await tx.ministry.delete({ where: { id } });
   },
   countEntries: (tx, id) => tx.entry.count({ where: { ministryId: id } }),
+  defaultOf: async (tx, id) =>
+    (await tx.lineItem.findMany({ where: { ministryId: id }, select: { name: true }, orderBy: { name: 'asc' } })).map(
+      (lineItem) => lineItem.name,
+    ),
   snapshot: ({ name, active, kind = 'REGULAR' }) => ({ name, kind, active }),
 };
 
-const LINE_ITEM_FIELDS = { id: true, name: true, active: true } as const;
+const LINE_ITEM_FIELDS = { id: true, name: true, active: true, kind: true, type: true, ministryId: true, toFundId: true } as const;
 
-const toLineItem = (row: { id: string; name: string; active: boolean }): CatalogItem => ({ ...row, protected: false });
+const toLineItem = (row: Omit<LineItem, 'protected'>): LineItem => ({ ...row, protected: row.kind !== 'REGULAR' });
 
-const lineItems: Catalog = {
+const lineItems: Catalog<LineItem> = {
   noun: 'rubro',
   entity: 'LineItem',
   prefix: 'lineItem',
-  load: async (tx) => (await tx.lineItem.findMany({ select: LINE_ITEM_FIELDS })).map(toLineItem).sort(byName),
-  create: async (tx, data) => toLineItem(await tx.lineItem.create({ data, select: LINE_ITEM_FIELDS })),
-  update: async (tx, { id, name, active }) =>
-    toLineItem(await tx.lineItem.update({ where: { id }, data: { name, active }, select: LINE_ITEM_FIELDS })),
+  load: async (tx) => (await tx.lineItem.findMany({ select: LINE_ITEM_FIELDS })).map(toLineItem).sort(byCatalogOrder),
+  // The kind never changes.
+  update: async (tx, { id, name, active, type, ministryId, toFundId }) =>
+    toLineItem(
+      await tx.lineItem.update({ where: { id }, data: { name, active, type, ministryId, toFundId }, select: LINE_ITEM_FIELDS }),
+    ),
   remove: async (tx, id) => {
     await tx.lineItem.delete({ where: { id } });
   },
   countEntries: (tx, id) => tx.entry.count({ where: { lineItemId: id } }),
-  snapshot: ({ name, active }) => ({ name, active }),
+  snapshot: ({ name, kind, type, ministryId, toFundId, active }) => ({ name, kind, type, ministryId, toFundId, active }),
 };
 
-/** The items of the user's church, by name; `activeOnly` leaves out the deactivated ones, for new movements. */
-function list(catalog: Catalog, db: Db, userId: string, options?: { activeOnly?: boolean }): Promise<CatalogItem[]> {
+/** The items of the user's church, in the order of the catalog; `activeOnly` leaves out the deactivated ones, for new movements. */
+function list<T extends CatalogItem>(catalog: Catalog<T>, db: Db, userId: string, options?: { activeOnly?: boolean }): Promise<T[]> {
   return inChurchOf(db, userId, async ({ tx }) => {
     const items = await catalog.load(tx);
     return options?.activeOnly ? items.filter((item) => item.active) : items;
   });
 }
 
-function create(catalog: Catalog, db: Db, userId: string, input: { name: string }): Promise<CatalogItem> {
-  return asTreasurer(db, userId, async ({ tx, churchId, log }) => {
-    const { item: planned } = orThrow(planNewItem(catalog.noun, await catalog.load(tx), input));
-    const item = await orNameTaken(catalog.noun, planned.name, () =>
-      catalog.create(tx, { id: randomUUID(), churchId, ...planned }),
-    );
-    await log({ action: `${catalog.prefix}.created`, entity: catalog.entity, entityId: item.id, after: catalog.snapshot(item) });
-    return item;
-  });
-}
-
 /** Saves a planned change to an item and logs it; a change that changes nothing saves and logs nothing. */
-async function saveChange(
-  catalog: Catalog,
+async function saveChange<T extends CatalogItem>(
+  catalog: Catalog<T>,
   { tx, log }: WriteContext,
-  result: ItemChangeResult,
-  verb: (after: CatalogItem) => string,
-): Promise<CatalogItem> {
+  result: ItemChangeResult<T>,
+  verb: (before: T, after: T) => string,
+): Promise<T> {
   const { before, after } = orThrow(result);
   const [was, is] = [catalog.snapshot(before), catalog.snapshot(after)];
   if (JSON.stringify(was) === JSON.stringify(is)) return before;
   const item = await orNameTaken(catalog.noun, after.name, () => catalog.update(tx, after));
   await log({
-    action: `${catalog.prefix}.${verb(after)}`,
+    action: `${catalog.prefix}.${verb(before, after)}`,
     entity: catalog.entity,
     entityId: item.id,
     before: was,
@@ -116,25 +113,22 @@ async function saveChange(
   return item;
 }
 
-function rename(catalog: Catalog, db: Db, userId: string, id: string, name: string): Promise<CatalogItem> {
+function setActive<T extends CatalogItem>(catalog: Catalog<T>, db: Db, userId: string, id: string, active: boolean): Promise<T> {
   return asTreasurer(db, userId, async (context) =>
-    saveChange(catalog, context, planItemRename(catalog.noun, await catalog.load(context.tx), id, name), () => 'renamed'),
-  );
-}
-
-function setActive(catalog: Catalog, db: Db, userId: string, id: string, active: boolean): Promise<CatalogItem> {
-  return asTreasurer(db, userId, async (context) =>
-    saveChange(catalog, context, planItemActive(catalog.noun, await catalog.load(context.tx), id, active), (after) =>
+    saveChange(catalog, context, planItemActive(catalog.noun, await catalog.load(context.tx), id, active), (_, after) =>
       after.active ? 'activated' : 'deactivated',
     ),
   );
 }
 
 /** Deletes an item no movement uses; one with movements is only deactivated (story 18). */
-function remove(catalog: Catalog, db: Db, userId: string, id: string): Promise<void> {
+function remove<T extends CatalogItem>(catalog: Catalog<T>, db: Db, userId: string, id: string): Promise<void> {
   return asTreasurer(db, userId, async ({ tx, log }) => {
     const { item } = orThrow(
-      planItemDeletion(catalog.noun, await catalog.load(tx), id, { movementCount: await catalog.countEntries(tx, id) }),
+      planItemDeletion(catalog.noun, await catalog.load(tx), id, {
+        movementCount: await catalog.countEntries(tx, id),
+        defaultOf: await catalog.defaultOf?.(tx, id),
+      }),
     );
     await catalog.remove(tx, item.id);
     await log({ action: `${catalog.prefix}.deleted`, entity: catalog.entity, entityId: item.id, before: catalog.snapshot(item) });
@@ -148,18 +142,61 @@ export async function loadEntryCatalogs(tx: Tx) {
 
 export const listMinistries = (db: Db, userId: string, options?: { activeOnly?: boolean }) =>
   list(ministries, db, userId, options);
-export const createMinistry = (db: Db, userId: string, input: { name: string }) => create(ministries, db, userId, input);
-export const renameMinistry = (db: Db, userId: string, id: string, name: string) =>
-  rename(ministries, db, userId, id, name);
+
+export function createMinistry(db: Db, userId: string, input: { name: string }): Promise<CatalogItem> {
+  return asTreasurer(db, userId, async ({ tx, churchId, log }) => {
+    const { item: planned } = orThrow(planNewItem('ministerio', await ministries.load(tx), input));
+    const item = await orNameTaken('ministerio', planned.name, async () =>
+      toMinistry(await tx.ministry.create({ data: { id: randomUUID(), churchId, ...planned }, select: MINISTRY_FIELDS })),
+    );
+    await log({ action: 'ministry.created', entity: 'Ministry', entityId: item.id, after: ministries.snapshot(item) });
+    return item;
+  });
+}
+
+export function renameMinistry(db: Db, userId: string, id: string, name: string): Promise<CatalogItem> {
+  return asTreasurer(db, userId, async (context) =>
+    saveChange(ministries, context, planItemRename('ministerio', await ministries.load(context.tx), id, name), () => 'renamed'),
+  );
+}
+
 export const setMinistryActive = (db: Db, userId: string, id: string, active: boolean) =>
   setActive(ministries, db, userId, id, active);
 export const deleteMinistry = (db: Db, userId: string, id: string) => remove(ministries, db, userId, id);
 
+/** The funds and ministries a line item can point to. */
+const lineItemTargets = async (tx: Tx) => ({ funds: await loadFunds(tx), ministries: await ministries.load(tx) });
+
 export const listLineItems = (db: Db, userId: string, options?: { activeOnly?: boolean }) =>
   list(lineItems, db, userId, options);
-export const createLineItem = (db: Db, userId: string, input: { name: string }) => create(lineItems, db, userId, input);
-export const renameLineItem = (db: Db, userId: string, id: string, name: string) =>
-  rename(lineItems, db, userId, id, name);
+
+export function createLineItem(db: Db, userId: string, input: LineItemInput): Promise<LineItem> {
+  return asTreasurer(db, userId, async ({ tx, churchId, log }) => {
+    const { item: planned } = orThrow(planNewLineItem(await lineItems.load(tx), input, await lineItemTargets(tx)));
+    const item = await orNameTaken('rubro', planned.name, async () =>
+      toLineItem(await tx.lineItem.create({ data: { id: randomUUID(), churchId, ...planned }, select: LINE_ITEM_FIELDS })),
+    );
+    await log({ action: 'lineItem.created', entity: 'LineItem', entityId: item.id, after: lineItems.snapshot(item) });
+    return item;
+  });
+}
+
+/** Changes the name, the type or where it points; what is left out stays. A change of name alone is logged as a rename. */
+export function updateLineItem(db: Db, userId: string, id: string, input: LineItemInput): Promise<LineItem> {
+  return asTreasurer(db, userId, async (context) => {
+    const targets = { ...(await lineItemTargets(context.tx)), entryCount: await lineItems.countEntries(context.tx, id) };
+    return saveChange(
+      lineItems,
+      context,
+      planLineItemEdit(await lineItems.load(context.tx), id, input, targets),
+      (before, after) =>
+        before.type === after.type && before.ministryId === after.ministryId && before.toFundId === after.toFundId
+          ? 'renamed'
+          : 'updated',
+    );
+  });
+}
+
 export const setLineItemActive = (db: Db, userId: string, id: string, active: boolean) =>
   setActive(lineItems, db, userId, id, active);
 export const deleteLineItem = (db: Db, userId: string, id: string) => remove(lineItems, db, userId, id);

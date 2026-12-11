@@ -42,7 +42,8 @@ export default async function LedgerPage() {
       initialBook={book}
       funds={activeFunds}
       ministries={options(ministries)}
-      lineItems={options(lineItems)}
+      // An expense takes a payment; a transfer is not one.
+      lineItems={options(lineItems.filter((item) => item.type === 'PAYMENT'))}
       members={members}
       today={today}
       incomeDate={reconciliations.incomeDate}

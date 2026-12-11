@@ -182,7 +182,11 @@ const TYPE = {
   TITHES: 'Fondo de diezmos',
   OFFERINGS: 'Fondo de ofrendas',
   TITHE_OF_TITHES: 'Diezmo de diezmos',
+  // The type of a line item.
+  PAYMENT: 'Pago',
+  TRANSFER: 'Traslado a un fondo',
 } as Record<string, string>;
+const LINE_ITEM_KIND = { REGULAR: 'Regular', TITHE_OF_TITHES: 'Diezmo de diezmos', PAYROLL: 'Nómina', OTHER_EXPENSES: 'Otros gastos' } as Record<string, string>;
 const MINISTRY_KIND = { REGULAR: 'Regular', ADMINISTRATION: 'Administración', PRAISE: 'Alabanzas' } as Record<string, string>;
 const ROLE = { TREASURER: 'Tesorero', PASTOR: 'Pastor' } as Record<string, string>;
 const STATUS = { OPEN: 'Abierta', CLOSED: 'Cerrada' } as Record<string, string>;
@@ -246,9 +250,15 @@ const FIELDS: Record<string, Field> = {
   transferNote: plain('Nota de la transferencia'),
   titheTransfer: pesos('Traslado al Diezmo de diezmos'),
   titheProposal: pesos('Propuesta del 10 %'),
+  lineItems: { label: 'Rubros', text: (value) => (Array.isArray(value) ? value.join(', ') : String(value)) },
   funds: { label: 'Fondos', text: (value) => (Array.isArray(value) ? value.join(', ') : String(value)) },
   ministries: { label: 'Ministerios', text: (value) => (Array.isArray(value) ? value.join(', ') : String(value)) },
   accounts: { label: 'Cuentas', text: (value) => (Array.isArray(value) ? value.join(', ') : String(value)) },
+};
+
+const OWN_KINDS: Record<string, Field> = {
+  Ministry: mapped('Tipo', MINISTRY_KIND),
+  LineItem: mapped('Rubro fijo', LINE_ITEM_KIND),
 };
 
 /** An account is feminine. */
@@ -278,7 +288,7 @@ export function openingSnapshot(snapshot: AuditSnapshot, balancesDate: string | 
  * What changed between two snapshots, as the log shows it: only the fields that
  * changed (all of them when there is no `before`, or no `after`), in words, with
  * the ids of funds, members and so on resolved to names by `names`. `entity` is
- * what the log entry is about: a ministry has kinds of its own.
+ * what the log entry is about: ministries and line items have kinds of their own.
  */
 export function describeChanges(
   before: AuditSnapshot,
@@ -294,11 +304,11 @@ export function describeChanges(
     // The real money is of one account: it is said even though it is not what changed.
     const context = key === 'accountId' && 'realMoney' in (after ?? {});
     if (JSON.stringify(was) === JSON.stringify(is) && !context) continue;
-    const ministryKind = entity === 'Ministry' && key === 'kind';
-    // That a ministry is a regular one says nothing.
-    if (ministryKind && [was, is].every((value) => isEmpty(value) || value === 'REGULAR')) continue;
-    const field = ministryKind
-      ? mapped('Tipo', MINISTRY_KIND)
+    const ownKind = key === 'kind' ? OWN_KINDS[entity ?? ''] : undefined;
+    // That a ministry or a line item is a regular one says nothing.
+    if (ownKind && [was, is].every((value) => isEmpty(value) || value === 'REGULAR')) continue;
+    const field = ownKind
+      ? ownKind
       : entity === 'MoneyAccount' && key === 'active'
         ? ACCOUNT_STATE
         : (FIELDS[key] ?? plain(key));

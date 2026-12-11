@@ -24,6 +24,11 @@ describe('planNewChurch', () => {
           { name: 'Efectivo', kind: 'CASH' },
           { name: 'Nequi del tesorero', kind: 'REGULAR' },
         ],
+        lineItems: [
+          { name: 'Diezmo de diezmos', kind: 'TITHE_OF_TITHES', type: 'TRANSFER' },
+          { name: 'Nómina', kind: 'PAYROLL', type: 'PAYMENT' },
+          { name: 'Otros gastos', kind: 'OTHER_EXPENSES', type: 'PAYMENT' },
+        ],
       },
     });
   });

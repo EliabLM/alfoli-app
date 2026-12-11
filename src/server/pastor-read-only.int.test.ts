@@ -37,7 +37,7 @@ const WRITES: Record<string, (userId: string) => Promise<unknown>> = {
   setMinistryActive: (u) => treasury.setMinistryActive(db, u, ID, false),
   deleteMinistry: (u) => treasury.deleteMinistry(db, u, ID),
   createLineItem: (u) => treasury.createLineItem(db, u, { name: 'Otro' }),
-  renameLineItem: (u) => treasury.renameLineItem(db, u, ID, 'Otro'),
+  updateLineItem: (u) => treasury.updateLineItem(db, u, ID, { name: 'Otro' }),
   setLineItemActive: (u) => treasury.setLineItemActive(db, u, ID, false),
   deleteLineItem: (u) => treasury.deleteLineItem(db, u, ID),
   createMoneyAccount: (u) => treasury.createMoneyAccount(db, u, { name: 'Otra' }),

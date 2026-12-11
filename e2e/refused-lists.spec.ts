@@ -1,5 +1,6 @@
 import { expect, test, type Locator, type Page, type TestInfo } from '@playwright/test';
 import { entryLine, openAccountTransfer, openRecord, pickFund, save } from './ledger-page';
+import { createPayment } from './line-items-page';
 import { registerChurch, signInAndAccept } from './own-church';
 
 /**
@@ -49,7 +50,8 @@ const selected = (list: Locator) => list.locator('option:checked');
 test('a refused correction keeps its lists and its box, and is saved with them (#152)', async ({ page }, testInfo) => {
   await enter(page, testInfo);
   await create(page, '/ministerios', 'Nombre del ministerio nuevo', 'Crear ministerio', 'Damas');
-  await create(page, '/rubros', 'Nombre del rubro nuevo', 'Crear rubro', 'Aseo');
+  await page.goto('/rubros');
+  await createPayment(page, 'Aseo');
   await page.goto('/libro');
   const expense = await openRecord(page, 'Gasto');
   await expense.getByLabel('Monto').pressSequentially('5000');

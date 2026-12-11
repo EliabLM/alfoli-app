@@ -46,6 +46,12 @@ Antes de trabajar, lee `GLOSSARY.md`, los ADR de `docs/adr/` y `docs/agents/` (i
 | Fondo restringido | `restricted` (atributo de `Fund`) |
 | Ministerio | `Ministry` |
 | Rubro | `LineItem` |
+| Rubro de pago | `PAYMENT` (tipo de `LineItem`) |
+| Rubro de traslado | `TRANSFER` (tipo de `LineItem`) |
+| Rubro fijo | `protected` (de `LineItem`) |
+| Nómina | `PAYROLL` (clase de `LineItem`) |
+| Ministerio por defecto (del rubro) | `ministryId` (de `LineItem`) |
+| Fondo de destino | `toFundId` |
 | Cuenta | `MoneyAccount` |
 | Cuenta Efectivo | `CASH` (tipo de `MoneyAccount`) |
 | Diezmo | `Tithe` (clase `TITHE` del ingreso) |
@@ -55,7 +61,7 @@ Antes de trabajar, lee `GLOSSARY.md`, los ADR de `docs/adr/` y `docs/agents/` (i
 | Reparto | `Distribution` (bloque `DISTRIBUTION` del acta) |
 | Repartido | `distributed` (del resumen del acta) |
 | Queda | `left` (del resumen del acta) |
-| Otros gastos | `OTHER_EXPENSES` (bloque del acta) |
+| Otros gastos | `OTHER_EXPENSES` (bloque del acta; también el rubro fijo) |
 | Fondo General | `GENERAL` (tipo de `Fund`) |
 | Clase del ingreso | `IncomeClass` (`TITHE` u `OFFERING`) |
 | Fondo retirado | `RETIRED` (tipo de `Fund`) |
