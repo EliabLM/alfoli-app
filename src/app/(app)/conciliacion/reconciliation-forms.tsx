@@ -3,7 +3,7 @@
 import { useActionState, useEffect, useState } from 'react';
 import { formatPesos } from '@/domain/money';
 import { differenceLabel, REAL_MONEY_MISSING, type AccountDifference } from '@/domain/reconciliation';
-import { INITIAL_FORM_STATE } from '../form-state';
+import { INITIAL_FORM_STATE, type FormState } from '../form-state';
 import { closeReconciliationAction, openOpeningBalancesAction, openReconciliationAction } from './actions';
 import { Alert } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
@@ -34,6 +34,8 @@ export function OpenReconciliationForm({ kind = 'meeting', secondary = false }: 
 }
 
 type Person = { userId: string; name: string; role: 'TREASURER' | 'PASTOR' };
+
+const DISTRIBUTION_UNSAVED = 'No pudimos guardar el último cambio del reparto. Revise la conexión a internet y cierre otra vez.';
 const ROLE_LABEL = { TREASURER: 'Tesorero', PASTOR: 'Pastor' } as const;
 
 /**
@@ -47,6 +49,7 @@ export function CloseReconciliationForm({
   differences,
   titheTransfer,
   opening,
+  beforeClose,
 }: {
   reconciliationId: string;
   people: Person[];
@@ -59,7 +62,11 @@ export function CloseReconciliationForm({
   /** Saves what the distribution still has waiting; false if it could not. */
   beforeClose?: () => Promise<boolean>;
 }) {
-  const [state, action, pending] = useActionState(closeReconciliationAction, INITIAL_FORM_STATE);
+  // The last change of the distribution is saved first: otherwise the close could leave it out.
+  const [state, action, pending] = useActionState(async (previous: FormState, form: FormData): Promise<FormState> => {
+    if (beforeClose && !(await beforeClose())) return { ...previous, error: DISTRIBUTION_UNSAVED };
+    return closeReconciliationAction(previous, form);
+  }, INITIAL_FORM_STATE);
   // To keep what was marked after a rejected close.
   const [present, setPresent] = useState<string[]>([]);
   const [asking, setAsking] = useState(false);

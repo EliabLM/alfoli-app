@@ -81,32 +81,38 @@ function useAutosave(reconciliationId: string, saved: boolean, delay: number) {
   const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const inFlight = useRef(false);
   const again = useRef(false);
+  // The save on its way, and whether the last one went through.
+  const running = useRef<Promise<void>>(Promise.resolve());
+  const lastOk = useRef(true);
 
-  async function flush() {
+  function flush(): Promise<void> {
     clearTimeout(timer.current);
     timer.current = undefined;
-    if (!latest.current) return;
+    if (!latest.current) return Promise.resolve();
     if (inFlight.current) {
       again.current = true;
-      return;
+      return running.current;
     }
     inFlight.current = true;
-    setSaving({ state: 'saving' });
-    try {
-      const result = await saveDistributionAction({
-        reconciliationId,
-        lines: toInput(latest.current),
-      });
-      setSaving(result.error ? { state: 'failed', error: result.error } : { state: 'saved' });
-    } catch {
-      setSaving({ state: 'failed', error: OFFLINE });
-    } finally {
-      inFlight.current = false;
+    const lines = latest.current;
+    running.current = (async () => {
+      setSaving({ state: 'saving' });
+      try {
+        const result = await saveDistributionAction({ reconciliationId, lines: toInput(lines) });
+        lastOk.current = !result.error;
+        setSaving(result.error ? { state: 'failed', error: result.error } : { state: 'saved' });
+      } catch {
+        lastOk.current = false;
+        setSaving({ state: 'failed', error: OFFLINE });
+      } finally {
+        inFlight.current = false;
+      }
       if (again.current) {
         again.current = false;
-        void flush();
+        await flush();
       }
-    }
+    })();
+    return running.current;
   }
 
   // Leaving the screen, hiding the page or closing the tab with a change still
@@ -135,7 +141,14 @@ function useAutosave(reconciliationId: string, saved: boolean, delay: number) {
     timer.current = setTimeout(() => void pending.current(), delay);
   }
 
-  return { saving, schedule, retry: () => void flush() };
+  /** Saves at once what is waiting or failed, and waits for the save on its way: true if everything is saved. */
+  async function settle() {
+    if (timer.current || !lastOk.current) await pending.current();
+    else await running.current;
+    return lastOk.current;
+  }
+
+  return { saving, schedule, settle, retry: () => void flush() };
 }
 
 function typeText(item: DistributionLineItem | undefined) {
@@ -239,6 +252,7 @@ export function DistributionSection({
   canWrite,
   reloading,
   saveDelay = 600,
+  beforeClose,
 }: {
   reconciliationId: string;
   distribution: OpenDistribution;
@@ -257,7 +271,17 @@ export function DistributionSection({
   const [adding, setAdding] = useState('');
   const [addMissing, setAddMissing] = useState(false);
   const [toast, setToast] = useState<{ key: number; text: string } | null>(null);
-  const { saving, schedule, retry } = useAutosave(reconciliationId, saved, saveDelay);
+  const { saving, schedule, settle, retry } = useAutosave(reconciliationId, saved, saveDelay);
+  // Closing the reconciliation first saves the last change: the close must not win the race (issue 165).
+  const settleNow = useRef(settle);
+  settleNow.current = settle;
+  useEffect(() => {
+    if (!beforeClose) return;
+    beforeClose.current = () => settleNow.current();
+    return () => {
+      beforeClose.current = null;
+    };
+  }, [beforeClose]);
 
   const itemOf = (lineItemId: string) => lineItems.find((item) => item.id === lineItemId);
   const accountName = (accountId: string) => accounts.find((account) => account.id === accountId)?.name ?? '';
