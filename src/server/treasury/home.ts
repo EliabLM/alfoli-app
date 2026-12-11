@@ -18,6 +18,7 @@ export function getHome(db: Db, userId: string, now: Date = new Date()): Promise
       funds: await loadFunds(tx),
       entries: await loadEntries(tx),
       reconciliations: await loadReconciliations(tx),
+      lastMinutes: null,
     }),
   }));
 }

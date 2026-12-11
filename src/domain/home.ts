@@ -7,6 +7,7 @@
 import { fortnightSummary } from './fortnight-summary';
 import type { Fund } from './funds';
 import { incomeKind, type Entry } from './ledger';
+import type { MinutesSheet, MinutesSummary } from './minutes';
 import type { Cents } from './money';
 import {
   fortnightName,
@@ -25,6 +26,26 @@ export type HomeInput = {
   entries: readonly Entry[];
   /** Every reconciliation of the church, open and closed. */
   reconciliations: readonly Reconciliation[];
+  /** The minutes of the reconciliation `lastMeetingOf` picks; null when there is none. */
+  lastMinutes: LastMinutes | null;
+};
+
+/** What the home page reads of the minutes of the last meeting. */
+export type LastMinutes = Pick<Reconciliation, 'id' | 'fortnight' | 'meetingDate'> & {
+  sheet: Pick<MinutesSheet, 'summary' | 'control'>;
+};
+
+/** Última reunión (issue 184). */
+export type LastMeeting = {
+  reconciliationId: string;
+  /** «Quincena del 15 de diciembre». */
+  fortnight: string;
+  /** «Reunión del 20-dic-2026». */
+  meeting: string;
+  /** The seven lines on top of its minutes. */
+  summary: MinutesSummary;
+  /** The accounts that did not square; with none, it squared. */
+  differences: { accountId: string; account: string; difference: string; note: string | null }[];
 };
 
 /** Para la próxima reunión (issue 182). */
@@ -46,7 +67,11 @@ export type NextMeeting = {
   nextStep: string | null;
 };
 
-export type Home = { nextMeeting: NextMeeting };
+export type Home = {
+  nextMeeting: NextMeeting;
+  /** Null until the church closes its first meeting. */
+  lastMeeting: LastMeeting | null;
+};
 
 export const FIRST_STEP = 'Registre los diezmos de la quincena y haga el primer conteo.';
 
@@ -73,6 +98,12 @@ const pendingIncomes = (entries: readonly Entry[], kind: 'TITHE' | 'OFFERING') =
 const touches = (entries: readonly Entry[]) =>
   entries.some((entry) => incomeKind(entry) !== 'OTHER' && (entry.type === 'INCOME' || entry.reversedType === 'INCOME'));
 
+/** The reconciliation of the last meeting: the last closed one, never that of the opening balances. */
+export function lastMeetingOf(reconciliations: readonly Reconciliation[]): Reconciliation | null {
+  void reconciliations;
+  return null;
+}
+
 export function home({ today, funds, entries, reconciliations }: HomeInput): Home {
   const open = reconciliations.find((reconciliation) => reconciliation.status === 'OPEN') ?? null;
   const closed = reconciliations
@@ -90,6 +121,7 @@ export function home({ today, funds, entries, reconciliations }: HomeInput): Hom
   const fortnight = open?.fortnight ?? fortnightOf(today);
 
   return {
+    lastMeeting: null,
     nextMeeting: {
       fortnight: capitalized(fortnightName(fortnight)),
       skippedWarning: skippedFortnightWarning(skippedFortnights(reconciliations, open?.meetingDate ?? today)),
