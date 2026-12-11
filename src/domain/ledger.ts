@@ -5,12 +5,12 @@
  * Balances are always added up from the entries, never stored.
  */
 
-import { cashAccount, type MoneyAccount } from "./accounts";
-import type { CatalogItem } from "./catalog";
-import type { Fund, Rejection } from "./funds";
-import type { LineItemType } from "./line-items";
-import type { Member } from "./members";
-import { groupPesos, parsePesos, type Cents } from "./money";
+import { cashAccount, type MoneyAccount } from './accounts';
+import type { CatalogItem } from './catalog';
+import type { Fund, Rejection } from './funds';
+import type { LineItemType } from './line-items';
+import type { Member } from './members';
+import { groupPesos, parsePesos, type Cents } from './money';
 
 /**
  * Income, expense and the two transfers (traslados). A transfer is one entry
@@ -19,16 +19,10 @@ import { groupPesos, parsePesos, type Cents } from "./money";
  * An opening balance (saldo inicial) is the money the book starts with (story
  * 19): it adds to its fund and account without being an income of any day.
  */
-export type EntryType =
-  | "INCOME"
-  | "EXPENSE"
-  | "FUND_TRANSFER"
-  | "ACCOUNT_TRANSFER"
-  | "OPENING_BALANCE"
-  | "REVERSAL";
+export type EntryType = 'INCOME' | 'EXPENSE' | 'FUND_TRANSFER' | 'ACCOUNT_TRANSFER' | 'OPENING_BALANCE' | 'REVERSAL';
 
 /** What can be reversed: anything but a reversal. */
-export type ReversibleType = Exclude<EntryType, "REVERSAL">;
+export type ReversibleType = Exclude<EntryType, 'REVERSAL'>;
 
 export type Entry = {
   id: string;
@@ -77,7 +71,7 @@ export type Entry = {
 };
 
 /** An entry of the book about to be saved, already in its account. */
-export type PlannedEntry = Omit<Entry, "id" | "recordedAt">;
+export type PlannedEntry = Omit<Entry, 'id' | 'recordedAt'>;
 
 /** What the treasurer typed in the form. */
 export type IncomeInput = {
@@ -102,52 +96,34 @@ export type IncomeInput = {
  * nobody, even if it came in an envelope. The fund General is told by its
  * kind, never by its name; the incomes of any other fund have no class.
  */
-export type IncomeKind = "TITHE" | "OFFERING" | "OTHER";
+export type IncomeKind = 'TITHE' | 'OFFERING' | 'OTHER';
 
 /** The class of an income of the fund General (issue 162). */
-export type IncomeClass = Exclude<IncomeKind, "OTHER">;
+export type IncomeClass = Exclude<IncomeKind, 'OTHER'>;
 
 /** Whether an entry is a tithe, an offering or anything else, by its class; its reversal copies it. */
-export function incomeKind(entry: Pick<Entry, "incomeClass">): IncomeKind {
-  return entry.incomeClass ?? "OTHER";
+export function incomeKind(entry: Pick<Entry, 'incomeClass'>): IncomeKind {
+  return entry.incomeClass ?? 'OTHER';
 }
 
 /** The fund General of the church: where the tithes and the offerings go. */
-export const generalFund = (funds: readonly Fund[]): Fund | undefined =>
-  funds.find((fund) => fund.kind === "GENERAL");
+export const generalFund = (funds: readonly Fund[]): Fund | undefined => funds.find((fund) => fund.kind === 'GENERAL');
 
-export const isIncomeClass = (value: string): value is IncomeClass =>
-  value === "TITHE" || value === "OFFERING";
+export const isIncomeClass = (value: string): value is IncomeClass => value === 'TITHE' || value === 'OFFERING';
 
 /** A cash offering: an offering in the account Efectivo. */
-export function isCashOffering(
-  entry: Pick<Entry, "type" | "accountId" | "incomeClass">,
-  accounts: readonly MoneyAccount[],
-): boolean {
-  return (
-    entry.type === "INCOME" &&
-    entry.accountId === cashAccount(accounts)?.id &&
-    entry.incomeClass === "OFFERING"
-  );
+export function isCashOffering(entry: Pick<Entry, 'type' | 'accountId' | 'incomeClass'>, accounts: readonly MoneyAccount[]): boolean {
+  return entry.type === 'INCOME' && entry.accountId === cashAccount(accounts)?.id && entry.incomeClass === 'OFFERING';
 }
 
-const DEFAULT_CONCEPT: Record<IncomeKind, string> = {
-  TITHE: "Diezmo",
-  OFFERING: "Ofrenda",
-  OTHER: "",
-};
+const DEFAULT_CONCEPT: Record<IncomeKind, string> = { TITHE: 'Diezmo', OFFERING: 'Ofrenda', OTHER: '' };
 
-export const ANONYMOUS_TITHE = "Diezmo anónimo";
+export const ANONYMOUS_TITHE = 'Diezmo anónimo';
 
 /** The concept of a tithe, with or without the mark: the one the app wrote follows it; one typed by hand is kept. */
 export function titheConcept(concept: string, anonymous: boolean): string {
   const written = concept.trim();
-  if (
-    written &&
-    written !== DEFAULT_CONCEPT.TITHE &&
-    written !== ANONYMOUS_TITHE
-  )
-    return concept;
+  if (written && written !== DEFAULT_CONCEPT.TITHE && written !== ANONYMOUS_TITHE) return concept;
   return anonymous ? ANONYMOUS_TITHE : DEFAULT_CONCEPT.TITHE;
 }
 
@@ -157,62 +133,47 @@ export function titheConcept(concept: string, anonymous: boolean): string {
  * «Diezmo» or «Ofrenda» (or empty again for another fund). One the treasurer
  * typed is kept.
  */
-export function conceptForKind(
-  concept: string,
-  previous: IncomeKind | null,
-  next: IncomeKind,
-): string {
+export function conceptForKind(concept: string, previous: IncomeKind | null, next: IncomeKind): string {
   const written = concept.trim();
-  const auto = previous ? DEFAULT_CONCEPT[previous] : "";
-  const wasAnonymous = written === ANONYMOUS_TITHE && previous === "TITHE";
+  const auto = previous ? DEFAULT_CONCEPT[previous] : '';
+  const wasAnonymous = written === ANONYMOUS_TITHE && previous === 'TITHE';
   if (written && written !== auto && !wasAnonymous) return concept;
   return DEFAULT_CONCEPT[next];
 }
 
 /** What the treasurer typed in the expense form; `lineItemId` is empty when there is none. */
-export type ExpenseInput = IncomeInput & {
-  ministryId: string;
-  lineItemId: string;
-  relatedParty: boolean;
-};
+export type ExpenseInput = IncomeInput & { ministryId: string; lineItemId: string; relatedParty: boolean };
 
 export const MAX_CONCEPT_LENGTH = 200;
 
 export function isCalendarDate(date: string): boolean {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) return false;
   const parsed = new Date(`${date}T00:00:00Z`);
-  return (
-    !Number.isNaN(parsed.getTime()) &&
-    parsed.toISOString().slice(0, 10) === date
-  );
+  return !Number.isNaN(parsed.getTime()) && parsed.toISOString().slice(0, 10) === date;
 }
 
-type Basics = Pick<PlannedEntry, "date" | "concept" | "amount">;
+type Basics = Pick<PlannedEntry, 'date' | 'concept' | 'amount'>;
 
 /** The rules every money movement shares: real date, concept and whole pesos. */
 function checkBasics(
-  input: Pick<IncomeInput, "date" | "concept" | "amount">,
+  input: Pick<IncomeInput, 'date' | 'concept' | 'amount'>,
   errors: string[],
-  defaultConcept = "",
+  defaultConcept = '',
 ): Basics | null {
   const date = input.date.trim();
-  if (!isCalendarDate(date)) errors.push("La fecha no es válida.");
+  if (!isCalendarDate(date)) errors.push('La fecha no es válida.');
 
   // The concept of a tithe or an offering is filled in when left empty.
-  const concept = input.concept.trim().replace(/\s+/g, " ") || defaultConcept;
-  if (!concept) errors.push("Falta el concepto.");
+  const concept = input.concept.trim().replace(/\s+/g, ' ') || defaultConcept;
+  if (!concept) errors.push('Falta el concepto.');
   else if (concept.length > MAX_CONCEPT_LENGTH) {
-    errors.push(
-      `El concepto debe tener como máximo ${MAX_CONCEPT_LENGTH} caracteres.`,
-    );
+    errors.push(`El concepto debe tener como máximo ${MAX_CONCEPT_LENGTH} caracteres.`);
   }
 
   const amount = parsePesos(input.amount);
   if (!amount.ok) errors.push(...amount.errors);
 
-  return errors.length === 0 && amount.ok
-    ? { date, concept, amount: amount.cents }
-    : null;
+  return errors.length === 0 && amount.ok ? { date, concept, amount: amount.cents } : null;
 }
 
 /**
@@ -223,114 +184,75 @@ function checkBasics(
  */
 type GeneralOnly = { error: string; keep?: string };
 
-export const INCOME_IN_GENERAL =
-  "El ingreso va al fondo General: un fondo apartado solo recibe plata del reparto.";
+export const INCOME_IN_GENERAL = 'El ingreso va al fondo General: un fondo apartado solo recibe plata del reparto.';
 export const EXPENSE_FROM_GENERAL =
-  "El gasto sale del fondo General: lo que sale de un fondo apartado es una salida, en el libro del fondo.";
+  'El gasto sale del fondo General: lo que sale de un fondo apartado es una salida, en el libro del fondo.';
 export const TRANSFER_IN_GENERAL =
-  "El traslado entre cuentas es del fondo General: la plata de un fondo apartado no está en una cuenta.";
+  'El traslado entre cuentas es del fondo General: la plata de un fondo apartado no está en una cuenta.';
 
 /** Whether a fund is out of what `rule` lets an entry use. */
-const outsideGeneral = (
-  fund: Fund | undefined,
-  rule: GeneralOnly | undefined,
-): boolean =>
-  Boolean(rule && fund && fund.kind !== "GENERAL" && fund.id !== rule.keep);
+const outsideGeneral = (fund: Fund | undefined, rule: GeneralOnly | undefined): boolean =>
+  Boolean(rule && fund && fund.kind !== 'GENERAL' && fund.id !== rule.keep);
 
 /**
  * The fund must be one of the church of the user (one of another church is
  * not there) and active. `which` names it when a movement has two ('de origen').
  */
-function checkFund(
-  funds: readonly Fund[],
-  id: string,
-  errors: string[],
-  which = "",
-  rule?: GeneralOnly,
-): Fund | null {
-  const suffix = which ? ` ${which}` : "";
+function checkFund(funds: readonly Fund[], id: string, errors: string[], which = '', rule?: GeneralOnly): Fund | null {
+  const suffix = which ? ` ${which}` : '';
   const fund = funds.find((candidate) => candidate.id === id);
   if (!id) errors.push(`Elija el fondo${suffix}.`);
   else if (!fund) errors.push(`El fondo${suffix} no existe.`);
   else if (outsideGeneral(fund, rule)) errors.push(rule!.error);
-  else if (!fund.active)
-    errors.push(
-      `El fondo «${fund.name}» está inactivo: actívelo o elija otro.`,
-    );
+  else if (!fund.active) errors.push(`El fondo «${fund.name}» está inactivo: actívelo o elija otro.`);
   else return fund;
   return null;
 }
 
-const NO_ACCOUNT_ERROR = "Elija la cuenta.";
+const NO_ACCOUNT_ERROR = 'Elija la cuenta.';
 
 /**
  * The account must be one of the church of the user (one of another church is
  * not there) and active. `which` names it when a movement has two ('de origen').
  */
-function checkAccount(
-  accounts: readonly MoneyAccount[],
-  id: string,
-  errors: string[],
-  which = "",
-): MoneyAccount | null {
-  const suffix = which ? ` ${which}` : "";
+function checkAccount(accounts: readonly MoneyAccount[], id: string, errors: string[], which = ''): MoneyAccount | null {
+  const suffix = which ? ` ${which}` : '';
   const account = accounts.find((candidate) => candidate.id === id);
   if (!id) errors.push(`Elija la cuenta${suffix}.`);
   else if (!account) errors.push(`La cuenta${suffix} no existe.`);
-  else if (!account.active)
-    errors.push(
-      `La cuenta «${account.name}» está desactivada: reactívela o elija otra.`,
-    );
+  else if (!account.active) errors.push(`La cuenta «${account.name}» está desactivada: reactívela o elija otra.`);
   else return account;
   return null;
 }
 
 /** Where the money of an entry is: its account, with no destination. */
-const inAccount = (account: MoneyAccount) => ({
-  accountId: account.id,
-  toAccountId: null,
-});
+const inAccount = (account: MoneyAccount) => ({ accountId: account.id, toAccountId: null });
 
 /** What an income or an expense is checked against: the catalogs of the church of the user. */
-export type EntryCatalogs = {
-  funds: readonly Fund[];
-  accounts: readonly MoneyAccount[];
-};
+export type EntryCatalogs = { funds: readonly Fund[]; accounts: readonly MoneyAccount[] };
 
 type Checked = {
   errors: string[];
-  common: Pick<
-    PlannedEntry,
-    "date" | "concept" | "amount" | "fundId" | "accountId" | "toAccountId"
-  > | null;
+  common: Pick<PlannedEntry, 'date' | 'concept' | 'amount' | 'fundId' | 'accountId' | 'toAccountId'> | null;
 };
 
 /**
  * The rules of an income or an expense: the shared ones, an active fund and an
  * active account. `defaultConcept` fills an empty concept (that of a tithe or an offering).
  */
-function checkMovement(
-  catalogs: EntryCatalogs,
-  input: IncomeInput,
-  rule: GeneralOnly,
-  defaultConcept = "",
-): Checked {
+function checkMovement(catalogs: EntryCatalogs, input: IncomeInput, rule: GeneralOnly, defaultConcept = ''): Checked {
   const errors: string[] = [];
   const basics = checkBasics(input, errors, defaultConcept);
-  const fund = checkFund(catalogs.funds, input.fundId, errors, "", rule);
+  const fund = checkFund(catalogs.funds, input.fundId, errors, '', rule);
   const account = checkAccount(catalogs.accounts, input.accountId, errors);
 
-  if (errors.length > 0 || !basics || !fund || !account)
-    return { errors, common: null };
-  return {
-    errors,
-    common: { ...basics, fundId: fund.id, ...inAccount(account) },
-  };
+  if (errors.length > 0 || !basics || !fund || !account) return { errors, common: null };
+  return { errors, common: { ...basics, fundId: fund.id, ...inAccount(account) } };
 }
 
-const NO_GIVER_ERROR = "Elija el miembro o marque Anónimo.";
+const NO_GIVER_ERROR = 'Elija el miembro o marque Anónimo.';
 
-const NO_CLASS_ERROR = "Elija Diezmo u Ofrenda.";
+const NO_CLASS_ERROR = 'Elija Diezmo u Ofrenda.';
 
 /**
  * Checks an income before it is saved; every problem is reported at once. It
@@ -343,50 +265,37 @@ export function planIncome(
 ): { ok: true; entry: PlannedEntry } | Rejection {
   const { funds, members = [] } = catalogs;
   const anonymous = input.anonymous === true;
-  const typed = input.incomeClass?.trim() ?? "";
+  const typed = input.incomeClass?.trim() ?? '';
   const incomeClass = isIncomeClass(typed) ? typed : null;
   const kind = incomeKind({ incomeClass });
-  const concept =
-    kind === "TITHE" ? titheConcept(input.concept, anonymous) : input.concept;
+  const concept = kind === 'TITHE' ? titheConcept(input.concept, anonymous) : input.concept;
   const rule = { error: INCOME_IN_GENERAL, keep: keepFundId };
-  const { errors, common } = checkMovement(
-    catalogs,
-    { ...input, concept },
-    rule,
-    DEFAULT_CONCEPT[kind],
-  );
+  const { errors, common } = checkMovement(catalogs, { ...input, concept }, rule, DEFAULT_CONCEPT[kind]);
 
   // Only the income carries a class and a member; an expense of the fund General asks for neither.
   const fund = funds.find((candidate) => candidate.id === input.fundId);
   const memberId = input.memberId?.trim() || null;
   if (fund?.active && !outsideGeneral(fund, rule)) {
-    if (fund.kind === "GENERAL" ? !incomeClass : typed) {
-      errors.push(
-        fund.kind === "GENERAL"
-          ? NO_CLASS_ERROR
-          : "El diezmo y la ofrenda van al fondo General.",
-      );
-    } else if (anonymous && kind !== "TITHE") {
-      errors.push("Solo un diezmo puede ser anónimo.");
-    } else if (kind === "TITHE") {
+    if (fund.kind === 'GENERAL' ? !incomeClass : typed) {
+      errors.push(fund.kind === 'GENERAL' ? NO_CLASS_ERROR : 'El diezmo y la ofrenda van al fondo General.');
+    } else if (anonymous && kind !== 'TITHE') {
+      errors.push('Solo un diezmo puede ser anónimo.');
+    } else if (kind === 'TITHE') {
       if (anonymous) {
-        if (memberId) errors.push("Un diezmo anónimo no lleva miembro.");
+        if (memberId) errors.push('Un diezmo anónimo no lleva miembro.');
       } else if (!memberId) {
         errors.push(NO_GIVER_ERROR);
       } else {
         // The members come from the church of the user too.
         const member = members.find((candidate) => candidate.id === memberId);
-        if (!member) errors.push("El miembro no existe.");
-        else if (!member.active)
-          errors.push(
-            `El miembro «${member.name}» está inactivo: actívelo o elija otro.`,
-          );
+        if (!member) errors.push('El miembro no existe.');
+        else if (!member.active) errors.push(`El miembro «${member.name}» está inactivo: actívelo o elija otro.`);
       }
     } else if (memberId) {
       errors.push(
-        kind === "OFFERING"
-          ? "La ofrenda no se identifica con un miembro: déjela sin miembro."
-          : "Solo el diezmo lleva miembro.",
+        kind === 'OFFERING'
+          ? 'La ofrenda no se identifica con un miembro: déjela sin miembro.'
+          : 'Solo el diezmo lleva miembro.',
       );
     }
   }
@@ -395,7 +304,7 @@ export function planIncome(
   return {
     ok: true,
     entry: {
-      type: "INCOME",
+      type: 'INCOME',
       ...common,
       incomeClass,
       toFundId: null,
@@ -409,16 +318,10 @@ export function planIncome(
 }
 
 /** Error for a catalog choice, or null if it can be used (an empty `id` is the caller's business). */
-function catalogError(
-  noun: "ministerio" | "rubro",
-  items: readonly CatalogItem[],
-  id: string,
-): string | null {
+function catalogError(noun: 'ministerio' | 'rubro', items: readonly CatalogItem[], id: string): string | null {
   const item = items.find((candidate) => candidate.id === id);
   if (!item) return `El ${noun} no existe.`;
-  return item.active
-    ? null
-    : `El ${noun} «${item.name}» está inactivo: actívelo o elija otro.`;
+  return item.active ? null : `El ${noun} «${item.name}» está inactivo: actívelo o elija otro.`;
 }
 
 /** A line item as an expense looks at it: only one of payment is taken. */
@@ -430,37 +333,23 @@ type ExpenseLineItem = CatalogItem & { type?: LineItemType };
  * of an old expense being corrected.
  */
 export function planExpense(
-  catalogs: EntryCatalogs & {
-    ministries: readonly CatalogItem[];
-    lineItems: readonly ExpenseLineItem[];
-  },
+  catalogs: EntryCatalogs & { ministries: readonly CatalogItem[]; lineItems: readonly ExpenseLineItem[] },
   input: ExpenseInput,
   keepFundId?: string,
 ): { ok: true; entry: PlannedEntry } | Rejection {
-  const { errors, common } = checkMovement(catalogs, input, {
-    error: EXPENSE_FROM_GENERAL,
-    keep: keepFundId,
-  });
+  const { errors, common } = checkMovement(catalogs, input, { error: EXPENSE_FROM_GENERAL, keep: keepFundId });
 
-  if (!input.ministryId) errors.push("Elija el ministerio.");
+  if (!input.ministryId) errors.push('Elija el ministerio.');
   else {
-    const error = catalogError(
-      "ministerio",
-      catalogs.ministries,
-      input.ministryId,
-    );
+    const error = catalogError('ministerio', catalogs.ministries, input.ministryId);
     if (error) errors.push(error);
   }
   if (input.lineItemId) {
-    const error = catalogError("rubro", catalogs.lineItems, input.lineItemId);
-    const chosen = catalogs.lineItems.find(
-      (candidate) => candidate.id === input.lineItemId,
-    );
+    const error = catalogError('rubro', catalogs.lineItems, input.lineItemId);
+    const chosen = catalogs.lineItems.find((candidate) => candidate.id === input.lineItemId);
     if (error) errors.push(error);
-    else if (chosen?.type === "TRANSFER") {
-      errors.push(
-        `El rubro «${chosen.name}» traslada a un fondo: en un gasto elija un rubro de pago.`,
-      );
+    else if (chosen?.type === 'TRANSFER') {
+      errors.push(`El rubro «${chosen.name}» traslada a un fondo: en un gasto elija un rubro de pago.`);
     }
   }
 
@@ -468,7 +357,7 @@ export function planExpense(
   return {
     ok: true,
     entry: {
-      type: "EXPENSE",
+      type: 'EXPENSE',
       ...common,
       toFundId: null,
       memberId: null,
@@ -504,25 +393,21 @@ export type AccountTransferInput = {
  * origin and the fund of destination. The account is where the money sits, so
  * the accounts' balances do not change. A fund left below zero is no reason to refuse it.
  */
-export function planFundTransfer(
-  catalogs: EntryCatalogs,
-  input: FundTransferInput,
-): { ok: true; entry: PlannedEntry } | Rejection {
+export function planFundTransfer(catalogs: EntryCatalogs, input: FundTransferInput): { ok: true; entry: PlannedEntry } | Rejection {
   const errors: string[] = [];
   const basics = checkBasics(input, errors);
-  const from = checkFund(catalogs.funds, input.fromFundId, errors, "de origen");
-  const to = checkFund(catalogs.funds, input.toFundId, errors, "de destino");
+  const from = checkFund(catalogs.funds, input.fromFundId, errors, 'de origen');
+  const to = checkFund(catalogs.funds, input.toFundId, errors, 'de destino');
   if (input.fromFundId && input.fromFundId === input.toFundId) {
-    errors.push("El fondo de origen y el de destino deben ser distintos.");
+    errors.push('El fondo de origen y el de destino deben ser distintos.');
   }
   const account = checkAccount(catalogs.accounts, input.accountId, errors);
 
-  if (errors.length > 0 || !basics || !from || !to || !account)
-    return { ok: false, errors };
+  if (errors.length > 0 || !basics || !from || !to || !account) return { ok: false, errors };
   return {
     ok: true,
     entry: {
-      type: "FUND_TRANSFER",
+      type: 'FUND_TRANSFER',
       ...basics,
       fundId: from.id,
       toFundId: to.id,
@@ -536,43 +421,26 @@ export function planFundTransfer(
 }
 
 /** The concept of a transfer between accounts left without one. */
-export const ACCOUNT_TRANSFER_CONCEPT = "Traslado entre cuentas";
+export const ACCOUNT_TRANSFER_CONCEPT = 'Traslado entre cuentas';
 
 /**
  * Checks a transfer between accounts (story 29; spec 155, stories 16 and 17):
  * one entry with the account of origin and the account of destination, two
  * different active accounts, without changing the fund nor the total.
  */
-export function planAccountTransfer(
-  catalogs: EntryCatalogs,
-  input: AccountTransferInput,
-): { ok: true; entry: PlannedEntry } | Rejection {
+export function planAccountTransfer(catalogs: EntryCatalogs, input: AccountTransferInput): { ok: true; entry: PlannedEntry } | Rejection {
   const errors: string[] = [];
   const basics = checkBasics(input, errors, ACCOUNT_TRANSFER_CONCEPT);
-  const fund = checkFund(catalogs.funds, input.fundId, errors, "", {
-    error: TRANSFER_IN_GENERAL,
-  });
-  const from = checkAccount(
-    catalogs.accounts,
-    input.fromAccountId,
-    errors,
-    "de origen",
-  );
-  const to = checkAccount(
-    catalogs.accounts,
-    input.toAccountId,
-    errors,
-    "de destino",
-  );
-  if (from && to && from.id === to.id)
-    errors.push("La cuenta de origen y la de destino deben ser distintas.");
+  const fund = checkFund(catalogs.funds, input.fundId, errors, '', { error: TRANSFER_IN_GENERAL });
+  const from = checkAccount(catalogs.accounts, input.fromAccountId, errors, 'de origen');
+  const to = checkAccount(catalogs.accounts, input.toAccountId, errors, 'de destino');
+  if (from && to && from.id === to.id) errors.push('La cuenta de origen y la de destino deben ser distintas.');
 
-  if (errors.length > 0 || !basics || !fund || !from || !to)
-    return { ok: false, errors };
+  if (errors.length > 0 || !basics || !fund || !from || !to) return { ok: false, errors };
   return {
     ok: true,
     entry: {
-      type: "ACCOUNT_TRANSFER",
+      type: 'ACCOUNT_TRANSFER',
       ...basics,
       fundId: fund.id,
       toFundId: null,
@@ -594,11 +462,11 @@ export function entryInput(entry: Entry): ExpenseInput {
     amount: groupPesos((entry.amount / 100n).toString()),
     fundId: entry.fundId,
     accountId: entry.accountId,
-    memberId: entry.memberId ?? "",
+    memberId: entry.memberId ?? '',
     ...(entry.anonymous && { anonymous: true }),
-    incomeClass: entry.incomeClass ?? "",
-    ministryId: entry.ministryId ?? "",
-    lineItemId: entry.lineItemId ?? "",
+    incomeClass: entry.incomeClass ?? '',
+    ministryId: entry.ministryId ?? '',
+    lineItemId: entry.lineItemId ?? '',
     relatedParty: entry.relatedParty,
   };
 }
@@ -620,29 +488,13 @@ export function planEdit(
 ): { ok: true; entry: PlannedEntry } | Rejection {
   const reconciled = reconciledRejection(entry);
   if (reconciled) return reconciled;
-  if (entry.type === "REVERSAL")
-    return {
-      ok: false,
-      errors: [
-        "Una anulación no se edita: si hay un error, bórrela y anule de nuevo.",
-      ],
-    };
-  if (entry.type === "OPENING_BALANCE") {
-    return {
-      ok: false,
-      errors: [
-        "Un saldo inicial no se edita aquí: corríjalo en la conciliación.",
-      ],
-    };
+  if (entry.type === 'REVERSAL') return { ok: false, errors: ['Una anulación no se edita: si hay un error, bórrela y anule de nuevo.'] };
+  if (entry.type === 'OPENING_BALANCE') {
+    return { ok: false, errors: ['Un saldo inicial no se edita aquí: corríjalo en la conciliación.'] };
   }
   // What the entry already points to stays valid even if it was deactivated since: only a new choice must be active.
-  const keep = <T extends { id: string; active: boolean }>(
-    items: readonly T[],
-    id: string | null,
-  ): T[] =>
-    items.map((item) =>
-      item.id === id && id !== null ? { ...item, active: true } : item,
-    );
+  const keep = <T extends { id: string; active: boolean }>(items: readonly T[], id: string | null): T[] =>
+    items.map((item) => (item.id === id && id !== null ? { ...item, active: true } : item));
   const current = {
     funds: keep(catalogs.funds, entry.fundId),
     accounts: keep(catalogs.accounts, entry.accountId),
@@ -651,24 +503,15 @@ export function planEdit(
     lineItems: keep(catalogs.lineItems, entry.lineItemId),
   };
   // An old entry of a set-aside fund can stay in it, or move to the fund General (issue 173).
-  if (entry.type === "INCOME") return planIncome(current, input, entry.fundId);
-  if (entry.type === "EXPENSE")
-    return planExpense(current, input, entry.fundId);
-  return {
-    ok: false,
-    errors: ["Un traslado no se edita: bórrelo y regístrelo de nuevo."],
-  };
+  if (entry.type === 'INCOME') return planIncome(current, input, entry.fundId);
+  if (entry.type === 'EXPENSE') return planExpense(current, input, entry.fundId);
+  return { ok: false, errors: ['Un traslado no se edita: bórrelo y regístrelo de nuevo.'] };
 }
 
 /** A reconciled entry is never changed: it is only reversed (story 36). */
 function reconciledRejection(entry: Entry): Rejection | null {
   return entry.reconciliationId
-    ? {
-        ok: false,
-        errors: [
-          "El movimiento ya está conciliado: no se edita ni se borra, solo se anula.",
-        ],
-      }
+    ? { ok: false, errors: ['El movimiento ya está conciliado: no se edita ni se borra, solo se anula.'] }
     : null;
 }
 
@@ -679,21 +522,15 @@ export function planDelete(entry: Entry): { ok: true } | Rejection {
 
 export const MAX_REASON_LENGTH = 500;
 
-const REVERSAL_PREFIX = "Anulación: ";
+const REVERSAL_PREFIX = 'Anulación: ';
 
 /** The concept of the entry a reversal undoes: its own without what says it is a reversal. */
 export function reversedConcept(concept: string): string {
-  return concept.startsWith(REVERSAL_PREFIX)
-    ? concept.slice(REVERSAL_PREFIX.length)
-    : concept;
+  return concept.startsWith(REVERSAL_PREFIX) ? concept.slice(REVERSAL_PREFIX.length) : concept;
 }
 
 /** How a reversal names the entry it undoes: the one of a tithe also says who gave it, or «Anónimo». */
-export function reversedTitle({
-  concept,
-  memberName,
-  anonymous,
-}: Pick<LedgerRow, "concept" | "memberName" | "anonymous">): string {
+export function reversedTitle({ concept, memberName, anonymous }: Pick<LedgerRow, 'concept' | 'memberName' | 'anonymous'>): string {
   const original = reversedConcept(concept);
   if (memberName) return `${original} · ${memberName}`;
   // «Diezmo anónimo · Anónimo» would say it twice.
@@ -712,44 +549,20 @@ export function planReversal(
   input: { reason: string; date: string },
 ): { ok: true; entry: PlannedEntry } | Rejection {
   const reject = (error: string): Rejection => ({ ok: false, errors: [error] });
-  if (original.type === "REVERSAL")
-    return reject(
-      "Una anulación no se anula: registre de nuevo el movimiento.",
-    );
-  if (!original.reconciliationId)
-    return reject(
-      "El movimiento está pendiente: no se anula, se edita o se borra.",
-    );
-  if (entries.some((entry) => entry.reversesId === original.id))
-    return reject("El movimiento ya está anulado.");
-  const reason = input.reason.trim().replace(/\s+/g, " ");
-  if (!reason) return reject("Escriba el motivo de la anulación.");
-  if (reason.length > MAX_REASON_LENGTH)
-    return reject(
-      `El motivo debe tener como máximo ${MAX_REASON_LENGTH} caracteres.`,
-    );
+  if (original.type === 'REVERSAL') return reject('Una anulación no se anula: registre de nuevo el movimiento.');
+  if (!original.reconciliationId) return reject('El movimiento está pendiente: no se anula, se edita o se borra.');
+  if (entries.some((entry) => entry.reversesId === original.id)) return reject('El movimiento ya está anulado.');
+  const reason = input.reason.trim().replace(/\s+/g, ' ');
+  if (!reason) return reject('Escriba el motivo de la anulación.');
+  if (reason.length > MAX_REASON_LENGTH) return reject(`El motivo debe tener como máximo ${MAX_REASON_LENGTH} caracteres.`);
 
-  const {
-    fundId,
-    accountId,
-    toAccountId,
-    toFundId,
-    memberId,
-    ministryId,
-    lineItemId,
-    relatedParty,
-    amount,
-    incomeClass,
-  } = original;
+  const { fundId, accountId, toAccountId, toFundId, memberId, ministryId, lineItemId, relatedParty, amount, incomeClass } = original;
   return {
     ok: true,
     entry: {
-      type: "REVERSAL",
+      type: 'REVERSAL',
       date: input.date,
-      concept: `${REVERSAL_PREFIX}${original.concept}`.slice(
-        0,
-        MAX_CONCEPT_LENGTH,
-      ),
+      concept: `${REVERSAL_PREFIX}${original.concept}`.slice(0, MAX_CONCEPT_LENGTH),
       amount,
       fundId,
       accountId,
@@ -769,15 +582,9 @@ export function planReversal(
 }
 
 /** How the book and the minutes call a row: the concept, with who gave a tithe or that nobody is identified. */
-export function entryTitle({
-  concept,
-  memberName,
-  anonymous,
-}: Pick<LedgerRow, "concept" | "memberName" | "anonymous">): string {
+export function entryTitle({ concept, memberName, anonymous }: Pick<LedgerRow, 'concept' | 'memberName' | 'anonymous'>): string {
   if (memberName) return `${concept} · ${memberName}`;
-  return anonymous && !concept.includes(ANONYMOUS_TITHE)
-    ? `${concept} · ${ANONYMOUS_TITHE}`
-    : concept;
+  return anonymous && !concept.includes(ANONYMOUS_TITHE) ? `${concept} · ${ANONYMOUS_TITHE}` : concept;
 }
 
 /** One line of the ledger, as the paper book: Fecha | Concepto | Ingreso | Gasto | Saldo. */
@@ -803,11 +610,7 @@ export type LedgerRow = {
   /** What the entry moves, always positive: the only figure of a transfer, which is neither income nor expense. */
   amount: Cents;
   /** Where a transfer sends the money (the row's fund and account are its origin); null for the rest. */
-  transfer: {
-    toFundName: string | null;
-    toAccountId: string | null;
-    toAccountName: string | null;
-  } | null;
+  transfer: { toFundName: string | null; toAccountId: string | null; toAccountName: string | null } | null;
   /** A transfer or an opening balance is neither income nor expense. The reversal of an income is money going out, and the other way round. */
   income: Cents | null;
   expense: Cents | null;
@@ -833,12 +636,7 @@ export type LedgerRow = {
 export type Ledger = {
   rows: LedgerRow[];
   /** Active accounts, and deactivated ones that still hold money, in the order of the catalog. */
-  byAccount: {
-    accountId: string;
-    name: string;
-    active: boolean;
-    balance: Cents;
-  }[];
+  byAccount: { accountId: string; name: string; active: boolean; balance: Cents }[];
   total: Cents;
   /** The payments to related parties, listed apart (story 27), with what they add up to. */
   relatedParty: { rows: LedgerRow[]; total: Cents };
@@ -848,12 +646,8 @@ export type Ledger = {
 type Effect = { fundId: string; accountId: string; amount: Cents };
 
 /** The type that says which way the money of an entry goes, and its sign: a reversal is its original backwards. */
-function direction(entry: Pick<Entry, "type" | "reversedType" | "amount">): {
-  type: ReversibleType;
-  amount: Cents;
-} {
-  if (entry.type !== "REVERSAL")
-    return { type: entry.type, amount: entry.amount };
+function direction(entry: Pick<Entry, 'type' | 'reversedType' | 'amount'>): { type: ReversibleType; amount: Cents } {
+  if (entry.type !== 'REVERSAL') return { type: entry.type, amount: entry.amount };
   // The database keeps every reversal with its original, so the type is there.
   return { type: entry.reversedType!, amount: -entry.amount };
 }
@@ -863,17 +657,17 @@ function effects(entry: Entry): Effect[] {
   const { fundId, accountId } = entry;
   const { type, amount } = direction(entry);
   switch (type) {
-    case "INCOME":
-    case "OPENING_BALANCE":
+    case 'INCOME':
+    case 'OPENING_BALANCE':
       return [{ fundId, accountId, amount }];
-    case "EXPENSE":
+    case 'EXPENSE':
       return [{ fundId, accountId, amount: -amount }];
-    case "FUND_TRANSFER":
+    case 'FUND_TRANSFER':
       return [
         { fundId, accountId, amount: -amount },
         { fundId: entry.toFundId ?? fundId, accountId, amount },
       ];
-    case "ACCOUNT_TRANSFER":
+    case 'ACCOUNT_TRANSFER':
       return [
         { fundId, accountId, amount: -amount },
         { fundId, accountId: entry.toAccountId ?? accountId, amount },
@@ -886,10 +680,7 @@ export function fundBalances(entries: readonly Entry[]): Map<string, Cents> {
   const balances = new Map<string, Cents>();
   for (const entry of entries) {
     for (const effect of effects(entry)) {
-      balances.set(
-        effect.fundId,
-        (balances.get(effect.fundId) ?? 0n) + effect.amount,
-      );
+      balances.set(effect.fundId, (balances.get(effect.fundId) ?? 0n) + effect.amount);
     }
   }
   return balances;
@@ -900,33 +691,25 @@ export function fundBalances(entries: readonly Entry[]): Map<string, Cents> {
  * them: of every fund, or of `fundId` only. The money of the set-aside funds is
  * kept apart, so what each account holds is that of the fund General (issue 173).
  */
-export function accountBalances(
-  entries: readonly Entry[],
-  fundId?: string,
-): Map<string, Cents> {
+export function accountBalances(entries: readonly Entry[], fundId?: string): Map<string, Cents> {
   const balances = new Map<string, Cents>();
   for (const entry of entries) {
     for (const effect of effects(entry)) {
       if (fundId && effect.fundId !== fundId) continue;
-      balances.set(
-        effect.accountId,
-        (balances.get(effect.accountId) ?? 0n) + effect.amount,
-      );
+      balances.set(effect.accountId, (balances.get(effect.accountId) ?? 0n) + effect.amount);
     }
   }
   return balances;
 }
 
 /** What an entry adds to the whole book: nothing for a transfer. */
-export function bookAmount(
-  entry: Pick<Entry, "type" | "reversedType" | "amount">,
-): Cents {
+export function bookAmount(entry: Pick<Entry, 'type' | 'reversedType' | 'amount'>): Cents {
   const { type, amount } = direction(entry);
   switch (type) {
-    case "INCOME":
-    case "OPENING_BALANCE":
+    case 'INCOME':
+    case 'OPENING_BALANCE':
       return amount;
-    case "EXPENSE":
+    case 'EXPENSE':
       return -amount;
     default:
       return 0n;
@@ -962,124 +745,85 @@ export function ledger(
   const { fundId: only } = names;
   // What an entry adds to the book: to the whole of it, or to the one fund.
   const net = (entry: Entry): Cents =>
-    only
-      ? effects(entry).reduce(
-          (sum, effect) => (effect.fundId === only ? sum + effect.amount : sum),
-          0n,
-        )
-      : bookAmount(entry);
-  const moves = (entry: Entry) =>
-    !only || effects(entry).some((effect) => effect.fundId === only);
+    only ? effects(entry).reduce((sum, effect) => (effect.fundId === only ? sum + effect.amount : sum), 0n) : bookAmount(entry);
+  const moves = (entry: Entry) => !only || effects(entry).some((effect) => effect.fundId === only);
   const accountBalance = accountBalances(entries, only);
   const accounts = names.accounts ?? [];
   const fundName = new Map(funds.map((fund) => [fund.id, fund.name]));
-  const accountName = new Map(
-    accounts.map((account) => [account.id, account.name]),
-  );
-  const ministryName = new Map(
-    (names.ministries ?? []).map((item) => [item.id, item.name]),
-  );
-  const lineItemName = new Map(
-    (names.lineItems ?? []).map((item) => [item.id, item.name]),
-  );
-  const memberName = new Map(
-    (names.members ?? []).map((member) => [member.id, member.name]),
-  );
+  const accountName = new Map(accounts.map((account) => [account.id, account.name]));
+  const ministryName = new Map((names.ministries ?? []).map((item) => [item.id, item.name]));
+  const lineItemName = new Map((names.lineItems ?? []).map((item) => [item.id, item.name]));
+  const memberName = new Map((names.members ?? []).map((member) => [member.id, member.name]));
 
-  const reversed = new Set(
-    entries.map((entry) => entry.reversesId).filter(Boolean),
-  );
+  const reversed = new Set(entries.map((entry) => entry.reversesId).filter(Boolean));
 
   let total = 0n;
-  const rows = entries
-    .filter(moves)
-    .sort(byRealDate)
-    .map((entry): LedgerRow => {
-      const amount = net(entry);
-      total += amount;
-      const { type } = direction(entry);
-      const isTransfer =
-        type === "FUND_TRANSFER" || type === "ACCOUNT_TRANSFER";
-      const isReversal = entry.type === "REVERSAL";
-      // A reversed transfer goes back: its row reads from the destination to the origin.
-      const back = isReversal && isTransfer;
-      const fundId = (back && entry.toFundId) || entry.fundId;
-      const toFundId = back && entry.toFundId ? entry.fundId : entry.toFundId;
-      const accountId = (back && entry.toAccountId) || entry.accountId;
-      const toAccountId =
-        back && entry.toAccountId ? entry.accountId : entry.toAccountId;
-      const reconciled = Boolean(entry.reconciliationId);
-      return {
-        id: entry.id,
-        type: entry.type,
-        amount: entry.amount,
-        date: entry.date,
-        concept: entry.concept,
-        fundId,
-        fundName: fundName.get(fundId) ?? "",
-        // Only where there is one: the other rows stay as they were.
-        ...(entry.incomeClass && { incomeClass: entry.incomeClass }),
-        toFundId,
-        accountId,
-        accountName: accountName.get(accountId) ?? "",
-        ministryId: entry.ministryId,
-        ministryName:
-          (entry.ministryId && ministryName.get(entry.ministryId)) || null,
-        lineItemId: entry.lineItemId,
-        lineItemName:
-          (entry.lineItemId && lineItemName.get(entry.lineItemId)) || null,
-        relatedParty: entry.relatedParty,
-        transfer: isTransfer
-          ? {
-              toFundName: (toFundId && fundName.get(toFundId)) || null,
-              toAccountId,
-              toAccountName:
-                (toAccountId && accountName.get(toAccountId)) || null,
-            }
-          : null,
-        income: amount > 0n && type !== "OPENING_BALANCE" ? amount : null,
-        expense: amount < 0n && type !== "OPENING_BALANCE" ? -amount : null,
-        net: amount,
-        memberId: entry.memberId,
-        memberName: (entry.memberId && memberName.get(entry.memberId)) || null,
-        anonymous: entry.anonymous === true,
-        balance: total,
-        reconciled,
-        reversal: isReversal ? { reason: entry.reversalReason ?? "" } : null,
-        reversed: reversed.has(entry.id),
-        reversible: reconciled && !isReversal && !reversed.has(entry.id),
-      };
-    });
+  const rows = entries.filter(moves).sort(byRealDate).map((entry): LedgerRow => {
+    const amount = net(entry);
+    total += amount;
+    const { type } = direction(entry);
+    const isTransfer = type === 'FUND_TRANSFER' || type === 'ACCOUNT_TRANSFER';
+    const isReversal = entry.type === 'REVERSAL';
+    // A reversed transfer goes back: its row reads from the destination to the origin.
+    const back = isReversal && isTransfer;
+    const fundId = (back && entry.toFundId) || entry.fundId;
+    const toFundId = back && entry.toFundId ? entry.fundId : entry.toFundId;
+    const accountId = (back && entry.toAccountId) || entry.accountId;
+    const toAccountId = back && entry.toAccountId ? entry.accountId : entry.toAccountId;
+    const reconciled = Boolean(entry.reconciliationId);
+    return {
+      id: entry.id,
+      type: entry.type,
+      amount: entry.amount,
+      date: entry.date,
+      concept: entry.concept,
+      fundId,
+      fundName: fundName.get(fundId) ?? '',
+      // Only where there is one: the other rows stay as they were.
+      ...(entry.incomeClass && { incomeClass: entry.incomeClass }),
+      toFundId,
+      accountId,
+      accountName: accountName.get(accountId) ?? '',
+      ministryId: entry.ministryId,
+      ministryName: (entry.ministryId && ministryName.get(entry.ministryId)) || null,
+      lineItemId: entry.lineItemId,
+      lineItemName: (entry.lineItemId && lineItemName.get(entry.lineItemId)) || null,
+      relatedParty: entry.relatedParty,
+      transfer: isTransfer
+        ? {
+            toFundName: (toFundId && fundName.get(toFundId)) || null,
+            toAccountId,
+            toAccountName: (toAccountId && accountName.get(toAccountId)) || null,
+          }
+        : null,
+      income: amount > 0n && type !== 'OPENING_BALANCE' ? amount : null,
+      expense: amount < 0n && type !== 'OPENING_BALANCE' ? -amount : null,
+      net: amount,
+      memberId: entry.memberId,
+      memberName: (entry.memberId && memberName.get(entry.memberId)) || null,
+      anonymous: entry.anonymous === true,
+      balance: total,
+      reconciled,
+      reversal: isReversal ? { reason: entry.reversalReason ?? '' } : null,
+      reversed: reversed.has(entry.id),
+      reversible: reconciled && !isReversal && !reversed.has(entry.id),
+    };
+  });
 
   const relatedRows = rows.filter((row) => row.relatedParty);
 
   return {
     rows,
-    byAccount: [
-      ...accounts.filter((account) => account.active),
-      ...accounts.filter((account) => !account.active),
-    ]
-      .filter(
-        (account) =>
-          account.active || (accountBalance.get(account.id) ?? 0n) !== 0n,
-      )
-      .map((account) => ({
-        accountId: account.id,
-        name: account.name,
-        active: account.active,
-        balance: accountBalance.get(account.id) ?? 0n,
-      })),
+    byAccount: [...accounts.filter((account) => account.active), ...accounts.filter((account) => !account.active)]
+      .filter((account) => account.active || (accountBalance.get(account.id) ?? 0n) !== 0n)
+      .map((account) => ({ accountId: account.id, name: account.name, active: account.active, balance: accountBalance.get(account.id) ?? 0n })),
     total,
-    relatedParty: {
-      rows: relatedRows,
-      total: relatedRows.reduce((sum, row) => sum - row.net, 0n),
-    },
+    relatedParty: { rows: relatedRows, total: relatedRows.reduce((sum, row) => sum - row.net, 0n) },
   };
 }
 
 /** A field of the income or expense form that can be marked in red. */
-export type FormField =
-  "amount" | "fund" | "member" | "ministry" | "account" | "concept";
+export type FormField = 'amount' | 'fund' | 'member' | 'ministry' | 'account' | 'concept';
 
 /**
  * What the income or expense form marks in red when the treasurer taps Save,
@@ -1087,7 +831,7 @@ export type FormField =
  * everything again; this only spares a round trip for what is plainly missing.
  */
 export function formProblems(
-  type: "INCOME" | "EXPENSE",
+  type: 'INCOME' | 'EXPENSE',
   input: ExpenseInput,
   funds: readonly Fund[],
 ): Partial<Record<FormField, string>> {
@@ -1095,27 +839,18 @@ export function formProblems(
   const amount = parsePesos(input.amount);
   if (!amount.ok) {
     const [error] = amount.errors;
-    problems.amount = error.startsWith("El monto no puede pasar")
-      ? error
-      : "Escriba un monto mayor que cero.";
+    problems.amount = error.startsWith('El monto no puede pasar') ? error : 'Escriba un monto mayor que cero.';
   }
 
   const fund = funds.find((candidate) => candidate.id === input.fundId);
-  const incomeClass =
-    type === "INCOME" && input.incomeClass && isIncomeClass(input.incomeClass)
-      ? input.incomeClass
-      : null;
+  const incomeClass = type === 'INCOME' && input.incomeClass && isIncomeClass(input.incomeClass) ? input.incomeClass : null;
   // The fund General takes an income only as Diezmo or Ofrenda, which the form offers where the fund is chosen.
-  if (!fund || (type === "INCOME" && fund.kind === "GENERAL" && !incomeClass))
-    problems.fund = "Elija el fondo.";
+  if (!fund || (type === 'INCOME' && fund.kind === 'GENERAL' && !incomeClass)) problems.fund = 'Elija el fondo.';
   const kind = incomeKind({ incomeClass });
-  if (kind === "TITHE" && !input.anonymous && !input.memberId?.trim())
-    problems.member = NO_GIVER_ERROR;
-  if (type === "EXPENSE" && !input.ministryId)
-    problems.ministry = "Elija el ministerio que gasta.";
+  if (kind === 'TITHE' && !input.anonymous && !input.memberId?.trim()) problems.member = NO_GIVER_ERROR;
+  if (type === 'EXPENSE' && !input.ministryId) problems.ministry = 'Elija el ministerio que gasta.';
   if (!input.accountId) problems.account = NO_ACCOUNT_ERROR;
-  if (!input.concept.trim() && kind === "OTHER")
-    problems.concept = "Escriba el concepto.";
+  if (!input.concept.trim() && kind === 'OTHER') problems.concept = 'Escriba el concepto.';
   return problems;
 }
 
