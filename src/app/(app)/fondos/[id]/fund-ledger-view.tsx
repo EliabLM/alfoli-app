@@ -36,10 +36,10 @@ export type FundLedgerViewProps = {
 // The ledger of a set-aside fund (issue 170): Fecha | Concepto | Entra | Sale |
 // Saldo, the most recent first, and the form of its outflows. The Design of
 // spec 168 has no screen for it yet: it follows the book and the catalog of
-// Cuentas (a list that becomes columns where there is room, the form beside it).
+// Cuentas (a list that becomes columns where the list has room, the form beside it).
 
 /** The columns where there is room: date, concept, in, out, balance and what can be done. */
-const COLUMNS = 'md:grid-cols-[6.5rem_minmax(0,1fr)_7rem_7rem_7.5rem_13rem] md:gap-x-3';
+const COLUMNS = '@min-[40rem]:grid-cols-[6rem_minmax(0,1fr)_6.5rem_6.5rem_7rem] @min-[40rem]:gap-x-3';
 
 type Mode = { kind: 'new' } | { kind: 'edit'; outflowId: string };
 type Message = { text: string; warning: boolean };
@@ -174,8 +174,8 @@ function DeleteButton({ row, fundId, action, onDeleted }: { row: FundLedgerRow; 
 function Figure({ label, amount }: { label: string; amount: Cents }) {
   return (
     <>
-      <span className="md:hidden">{`${label} ${formatPesos(amount)}`}</span>
-      <span className="hidden md:inline">
+      <span className="@min-[40rem]:hidden">{`${label} ${formatPesos(amount)}`}</span>
+      <span className="hidden @min-[40rem]:inline">
         <span className="sr-only">{`${label} `}</span>
         {formatPesos(amount)}
       </span>
@@ -214,14 +214,14 @@ function Movement({
       : row.reversible
         ? { href: `/libro/${row.id}/anular`, label: 'Anular', Icon: Undo2 }
         : null;
-  const figure = 'text-right text-[15px] font-bold tabular-nums whitespace-nowrap md:font-semibold';
+  const figure = 'text-right text-[15px] font-bold tabular-nums whitespace-nowrap @min-[40rem]:font-semibold';
   return (
     <li
       aria-label={row.concept}
-      className={cn('grid grid-cols-[minmax(0,1fr)_auto] items-start gap-x-3 gap-y-1 border-b border-border px-4 py-3 last:border-b-0', COLUMNS, 'md:items-center')}
+      className={cn('grid grid-cols-[minmax(0,1fr)_auto] items-start gap-x-3 gap-y-1 border-b border-border px-4 py-3 last:border-b-0', COLUMNS, '@min-[40rem]:items-center')}
     >
-      <span className="col-start-1 row-start-2 text-[13px] text-muted-foreground tabular-nums md:row-start-1 md:text-sm">{dayLabel(row.date)}</span>
-      <span className="col-start-1 row-start-1 flex min-w-0 flex-col gap-0.5 md:col-start-2">
+      <span className="col-start-1 row-start-2 text-[13px] text-muted-foreground tabular-nums @min-[40rem]:row-start-1 @min-[40rem]:text-sm">{dayLabel(row.date)}</span>
+      <span className="col-start-1 row-start-1 flex min-w-0 flex-col gap-0.5 @min-[40rem]:col-start-2">
         <span className="font-semibold break-words">{row.concept}</span>
         {note && <span className="text-[13px] text-muted-foreground">{note}</span>}
         {row.reversal && <span className="text-[13px] break-words text-muted-foreground">Motivo: {row.reversal.reason}</span>}
@@ -231,16 +231,16 @@ function Movement({
           </span>
         )}
       </span>
-      <span className={cn(figure, 'col-start-2 row-start-1 text-income md:col-start-3', row.in === null && 'hidden md:block')}>
+      <span className={cn(figure, 'col-start-2 row-start-1 text-income @min-[40rem]:col-start-3', row.in === null && 'hidden @min-[40rem]:block')}>
         {row.in !== null && <Figure label="Entra" amount={row.in} />}
       </span>
-      <span className={cn(figure, 'col-start-2 row-start-1 md:col-start-4', row.out === null && 'hidden md:block')}>
+      <span className={cn(figure, 'col-start-2 row-start-1 @min-[40rem]:col-start-4', row.out === null && 'hidden @min-[40rem]:block')}>
         {row.out !== null && <Figure label="Sale" amount={row.out} />}
       </span>
-      <span className={cn('col-start-2 row-start-2 text-right text-[13px] whitespace-nowrap text-muted-foreground tabular-nums md:col-start-5 md:row-start-1 md:text-sm md:text-foreground', row.balance < 0n && 'text-destructive md:text-destructive')}>
+      <span className={cn('col-start-2 row-start-2 text-right text-[13px] whitespace-nowrap text-muted-foreground tabular-nums @min-[40rem]:col-start-5 @min-[40rem]:row-start-1 @min-[40rem]:text-sm @min-[40rem]:text-foreground', row.balance < 0n && 'text-destructive @min-[40rem]:text-destructive')}>
         <Figure label="Saldo" amount={row.balance} />
       </span>
-      <span className="col-span-2 row-start-3 flex flex-wrap justify-end gap-1 empty:hidden md:col-span-1 md:col-start-6 md:row-start-1">
+      <span className="col-span-2 row-start-3 flex flex-wrap justify-end gap-1 empty:hidden @min-[40rem]:col-span-4 @min-[40rem]:col-start-2 @min-[40rem]:row-start-2 @min-[40rem]:-ml-3 @min-[40rem]:justify-start">
         {canWrite && row.source === 'OUTFLOW' && (
           <>
             <Button type="button" variant="ghost" size="sm" onClick={onRepeat}>
@@ -334,21 +334,20 @@ export function FundLedgerView({ fund, rows, balance, negative, canWrite, today,
           />
         )}
         <Card asChild className="min-w-0 flex-1 overflow-hidden">
-          <section aria-labelledby="fund-movements">
+          <section aria-labelledby="fund-movements" className="@container">
             <h2 id="fund-movements" className="border-b border-border px-4 py-3 text-lg font-semibold">
               Movimientos
             </h2>
             {rows.length > 0 && (
               <div
                 aria-hidden="true"
-                className={cn('hidden border-b border-border px-4 py-2.5 text-xs font-semibold tracking-[.04em] text-muted-foreground uppercase md:grid', COLUMNS)}
+                className={cn('hidden border-b border-border px-4 py-2.5 text-xs font-semibold tracking-[.04em] text-muted-foreground uppercase @min-[40rem]:grid', COLUMNS)}
               >
                 <span>Fecha</span>
                 <span>Concepto</span>
                 <span className="text-right">Entra</span>
                 <span className="text-right">Sale</span>
                 <span className="text-right">Saldo</span>
-                <span />
               </div>
             )}
             {rows.length === 0 ? (
