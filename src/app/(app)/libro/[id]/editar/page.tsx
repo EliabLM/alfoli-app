@@ -56,7 +56,8 @@ export default async function EditEntryPage({
         // All of them: the form offers the active ones, and the entry's own even if it was deactivated.
         accounts={accounts}
         ministries={options(ministries, entry.ministryId)}
-        lineItems={options(lineItems, entry.lineItemId)}
+        // Payments only, and the entry's own even if it became a transfer.
+        lineItems={options(lineItems.filter((item) => item.type === 'PAYMENT' || item.id === entry.lineItemId), entry.lineItemId)}
         // All of them: a deactivated one is not offered, but the form says it is deactivated; the entry keeps its own.
         members={members}
       />

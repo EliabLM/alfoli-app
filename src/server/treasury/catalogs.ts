@@ -196,7 +196,6 @@ export function updateLineItem(db: Db, userId: string, id: string, input: LineIt
   );
 }
 
-export const renameLineItem = (db: Db, userId: string, id: string, name: string) => updateLineItem(db, userId, id, { name });
 export const setLineItemActive = (db: Db, userId: string, id: string, active: boolean) =>
   setActive(lineItems, db, userId, id, active);
 export const deleteLineItem = (db: Db, userId: string, id: string) => remove(lineItems, db, userId, id);
