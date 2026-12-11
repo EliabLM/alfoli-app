@@ -1,4 +1,4 @@
-import { home, lastMeetingOf, type Home } from '@/domain/home';
+import { home, lastMeetingOf, recentMeetingsOf, type Home } from '@/domain/home';
 import { localDate } from '@/domain/time';
 import type { Db } from '../db';
 import { loadAccounts } from './accounts';
@@ -16,6 +16,12 @@ export function getHome(db: Db, userId: string, now: Date = new Date()): Promise
   return inChurchOf(db, userId, async ({ tx, role }) => {
     const reconciliations = await loadReconciliations(tx);
     const last = lastMeetingOf(reconciliations);
+    // The last meeting and the others of the trend: their minutes, read once each.
+    const recentMinutes = [];
+    for (const { id } of recentMeetingsOf(reconciliations)) {
+      const minutes = await loadMinutes(tx, id);
+      if (minutes) recentMinutes.push(minutes);
+    }
     return {
       canWrite: role === 'TREASURER',
       ...home({
@@ -27,7 +33,8 @@ export function getHome(db: Db, userId: string, now: Date = new Date()): Promise
         outflows: await loadOutflows(tx),
         openings: await loadOpenings(tx),
         // Its figures are those of its minutes: the same ones the screen of the acta shows.
-        lastMinutes: last && (await loadMinutes(tx, last.id)),
+        lastMinutes: (last && recentMinutes.find(({ id }) => id === last.id)) ?? null,
+        recentMinutes,
       }),
     };
   });

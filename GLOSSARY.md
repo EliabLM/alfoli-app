@@ -186,6 +186,10 @@ _Avoid_: quincena en curso, quincena actual
 Dónde está la plata hoy: el fondo General con lo que hay en cada cuenta, como lo suma el Libro, y cada fondo apartado activo, también en cero, en el orden de la pantalla Fondos. Es el segundo bloque del Inicio.
 _Avoid_: balance, estado de cuenta
 
+**Tendencia** (del Inicio):
+Barras apiladas de diezmo y ofrenda de las últimas 6 conciliaciones cerradas, una barra por conciliación rotulada con su quincena, sin la de los saldos iniciales y sin huecos por las quincenas que nadie conciliara. No sale mientras la iglesia no tenga una conciliación cerrada. Es el cuarto bloque del Inicio.
+_Avoid_: histórico, evolución
+
 **Última reunión**:
 La última conciliación cerrada, sin contar la de los saldos iniciales, resumida en el Inicio con las siete líneas de su **Acta** y las cuentas que no cuadraron, o «Cuadró». Una cuenta sin plata real anotada no cuenta como diferencia. Abre su acta.
 _Avoid_: último cierre, última quincena

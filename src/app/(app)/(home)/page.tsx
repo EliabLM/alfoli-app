@@ -6,6 +6,7 @@ import { ROLE_LABEL } from '../navigation';
 import { BalancesBlock } from './balances';
 import { LastMeetingBlock } from './last-meeting';
 import { NextMeetingBlock } from './next-meeting';
+import { TrendBlock } from './trend';
 
 /**
  * The home page (Inicio) of the Design (spec 181): what is next and how the
@@ -21,7 +22,7 @@ export default async function HomePage() {
       </main>
     );
   }
-  const { nextMeeting, balances, lastMeeting, canWrite } = await getHome(getDb(), user.id);
+  const { nextMeeting, balances, lastMeeting, trend, canWrite } = await getHome(getDb(), user.id);
 
   return (
     <main className="mx-auto flex max-w-[1120px] flex-col gap-3.5 px-4 pt-4 pb-6 md:gap-5 md:px-10 md:pt-8 md:pb-14">
@@ -39,6 +40,7 @@ export default async function HomePage() {
         <NextMeetingBlock nextMeeting={nextMeeting} canWrite={canWrite} />
         <BalancesBlock balances={balances} />
         {lastMeeting && <LastMeetingBlock lastMeeting={lastMeeting} />}
+        {trend && <TrendBlock trend={trend} />}
       </div>
     </main>
   );

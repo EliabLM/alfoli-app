@@ -137,6 +137,7 @@ describe('the home page of a church', () => {
         openingNote: null,
       },
       lastMeeting: null,
+      trend: null,
       nextMeeting: {
         fortnight: 'Quincena del 30 de noviembre',
         skippedWarning: null,
@@ -262,5 +263,44 @@ describe('the last meeting on the home page', () => {
     expect((await homeOf(a.pastorId)).lastMeeting).toEqual((await homeOf(a.treasurerId)).lastMeeting);
     expect((await homeOf(b.treasurerId)).lastMeeting).toBeNull();
     expect((await homeOf(b.pastorId)).lastMeeting).toBeNull();
+  });
+});
+
+// Issue 185: the block Tendencia.
+describe('the trend on the home page', () => {
+  /** Closes a meeting of the given day with a tithe and an offering; each takes the fortnight before its day. */
+  async function meetingOn(day: string, tithe: string, offering: string) {
+    await income('TITHE', tithe);
+    await income('OFFERING', offering);
+    const { id } = await openReconciliation(db, a.treasurerId, new Date(`${day}T20:00:00Z`));
+    await close(id);
+    return id;
+  }
+
+  it('has one bar per closed meeting, oldest first, with its tithes and offerings, the pastor reading the same', async () => {
+    const first = await meetingOn('2026-12-06', '100.000', '20.000');
+    const second = await meetingOn('2026-12-20', '80.000', '15.000');
+    await income('TITHE', '5.000');
+
+    const { trend } = await homeOf(a.treasurerId, new Date('2026-12-22T15:00:00Z'));
+
+    expect(trend?.bars).toEqual([
+      { reconciliationId: first, label: '30 nov', fortnight: 'Quincena del 30 de noviembre', tithes: 10_000_000n, offerings: 2_000_000n, total: 12_000_000n },
+      { reconciliationId: second, label: '15 dic', fortnight: 'Quincena del 15 de diciembre', tithes: 8_000_000n, offerings: 1_500_000n, total: 9_500_000n },
+    ]);
+    expect((await homeOf(a.pastorId)).trend).toEqual(trend);
+  });
+
+  it('is not there for a church whose only closed reconciliation is the opening balances, nor shows another church', async () => {
+    const opening = await openOpeningBalances(db, a.treasurerId, meetingDay);
+    for (const accountId of [a.cashId, a.nequiId]) {
+      await noteRealMoney(db, a.treasurerId, { reconciliationId: opening.id, accountId, amount: '0', note: '' });
+    }
+    await close(opening.id);
+    expect((await homeOf(a.treasurerId)).trend).toBeNull();
+
+    await meetingOn('2026-12-20', '80.000', '15.000');
+    expect((await homeOf(b.treasurerId)).trend).toBeNull();
+    expect((await homeOf(b.pastorId)).trend).toBeNull();
   });
 });
