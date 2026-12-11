@@ -47,6 +47,11 @@ export async function loadOutflows(tx: Tx): Promise<Outflow[]> {
   return (await tx.fundEntry.findMany({ where: { type: 'OUTFLOW' }, select: OUTFLOW_FIELDS })).map(toOutflow);
 }
 
+/** The opening balances the funds of the user's church were created with (issue 172). */
+export async function loadOpenings(tx: Tx): Promise<Outflow[]> {
+  return (await tx.fundEntry.findMany({ where: { type: 'OPENING_BALANCE' }, select: OUTFLOW_FIELDS })).map(toOutflow);
+}
+
 /** What the audit log keeps of an outflow: the fund by id and the amount as the database writes it. */
 function outflowSnapshot({ fundId, date, concept, amount }: PlannedOutflow) {
   return { type: 'OUTFLOW', fundId, date, concept, amount: decimalFromCents(amount) };
@@ -54,13 +59,15 @@ function outflowSnapshot({ fundId, date, concept, amount }: PlannedOutflow) {
 
 /** The outflow to correct or delete; one of another church is not visible, so it does not exist. */
 async function findOutflow(tx: Tx, outflowId: string): Promise<Outflow> {
-  const row = UUID.test(outflowId) ? await tx.fundEntry.findUnique({ where: { id: outflowId }, select: OUTFLOW_FIELDS }) : null;
+  const row = UUID.test(outflowId)
+    ? await tx.fundEntry.findFirst({ where: { id: outflowId, type: 'OUTFLOW' }, select: OUTFLOW_FIELDS })
+    : null;
   if (!row) throw new TreasuryError(['La salida no existe.']);
   return toOutflow(row);
 }
 
 /** The reconciliations of the church, to name the fortnight each transfer came from. */
-async function loadReconciliationNames(tx: Tx) {
+export async function loadReconciliationNames(tx: Tx) {
   const rows = await tx.reconciliation.findMany({ select: { id: true, fortnight: true, opening: true } });
   return rows.map(({ id, fortnight, opening }) => ({ id, fortnight: dateOnly(fortnight), opening }));
 }
@@ -75,7 +82,13 @@ export function getFundLedger(db: Db, userId: string, fundId: string): Promise<F
     if (!UUID.test(fundId)) return null;
     const fund = (await loadFunds(tx)).find((candidate) => candidate.id === fundId);
     if (!fund || !isSetAside(fund)) return null;
-    const book = fundLedger(fund, await loadEntries(tx), await loadOutflows(tx), await loadReconciliationNames(tx));
+    const book = fundLedger(
+      fund,
+      await loadEntries(tx),
+      await loadOutflows(tx),
+      await loadReconciliationNames(tx),
+      await loadOpenings(tx),
+    );
     return { ...book, fund };
   });
 }
@@ -83,7 +96,7 @@ export function getFundLedger(db: Db, userId: string, fundId: string): Promise<F
 /** The warnings of an outflow about to be saved: `outflows` without the one being corrected. */
 async function warningsFor(tx: Tx, fund: Fund, outflow: PlannedOutflow, withoutId?: string): Promise<Warning[]> {
   const outflows = (await loadOutflows(tx)).filter((other) => other.id !== withoutId);
-  return outflowWarnings({ fund, entries: await loadEntries(tx), outflows }, outflow);
+  return outflowWarnings({ fund, entries: await loadEntries(tx), outflows, openings: await loadOpenings(tx) }, outflow);
 }
 
 /**
