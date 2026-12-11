@@ -5,6 +5,7 @@ import {
   availableMoney,
   distributionLineSnapshot,
   distributionTemplate,
+  isLineId,
   planDistribution,
   type AvailableMoney,
   type DistributionLine,
@@ -98,7 +99,7 @@ export async function loadDistribution(
     saved,
     fromPrevious: !saved && previous !== null,
     lines,
-    available: availableMoney(funds, entries, catalogs.accounts),
+    available: availableMoney(funds, entries, catalogs.accounts, lines),
     lineItems: catalogs.lineItems.map((item) => ({ ...item, toFundName: item.toFundId ? (fundName.get(item.toFundId) ?? null) : null })),
     ministries: catalogs.ministries,
     accounts: catalogs.accounts,
@@ -128,6 +129,17 @@ async function writeParts(tx: Tx, churchId: string, line: DistributionLine) {
   });
 }
 
+/** The ids of `lines` that are lines of a reconciliation other than this one: a stale or alien id is refused before it collides. */
+async function linesElsewhere(tx: Tx, reconciliationId: string | null, lines: readonly DistributionLineInput[]): Promise<Set<string>> {
+  const ids = lines.map((line) => line.id).filter((id) => isLineId(id));
+  if (!reconciliationId || !ids.length) return new Set();
+  const found = await tx.distributionLine.findMany({
+    where: { id: { in: ids }, reconciliationId: { not: reconciliationId } },
+    select: { id: true },
+  });
+  return new Set(found.map((row) => row.id));
+}
+
 /**
  * Keeps the distribution of the open reconciliation as the treasurer leaves it
  * (stories 15, 18, 19 and 25): every line, in its order. Each line added,
@@ -142,7 +154,8 @@ export function saveDistribution(
   return asTreasurer(db, userId, async ({ tx, churchId, log }) => {
     const meeting = await lockReconciliation(tx, input.reconciliationId);
     const stored = meeting ? await loadLines(tx, meeting.id) : [];
-    const { lines, added, changed, removed } = orThrow(planDistribution(meeting, stored, input.lines, await loadCatalogs(tx)));
+    const elsewhere = await linesElsewhere(tx, meeting?.id ?? null, input.lines);
+    const { lines, added, changed, removed } = orThrow(planDistribution(meeting, stored, input.lines, await loadCatalogs(tx), elsewhere));
     const reconciliationId = meeting!.id;
     const row = await tx.reconciliation.findUniqueOrThrow({ where: { id: reconciliationId }, select: { distributionSaved: true } });
     const moved = lines.some((line, position) => stored.findIndex((before) => before.id === line.id) !== position);

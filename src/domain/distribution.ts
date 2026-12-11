@@ -74,7 +74,12 @@ export const MAX_DISTRIBUTION_LINES = 100;
 
 const reject = (error: string): Rejection => ({ ok: false, errors: [error] });
 
+export const LINE_ELSEWHERE = 'Una línea del reparto es de otra conciliación: recargue la página y vuelva a intentarlo.';
+
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+/** Whether an id can be one of a line: the screen makes them as UUIDs. */
+export const isLineId = (id: string) => UUID.test(id);
 
 /**
  * The money of the fund General in each account (story 11): every active
@@ -82,19 +87,21 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
  * counts, the pending ones too, so the loose expenses recorded before the
  * meeting are already taken off. It is the money before the distribution of
  * this meeting, the same book the real money is compared with (issue 173).
+ * A deactivated account also stays while a line of `lines` has a part in it,
+ * so what is left by account adds up to what is left in all.
  * The set-aside funds keep their money apart.
  */
 export function availableMoney(
   funds: readonly Fund[],
   entries: readonly Entry[],
   accounts: readonly MoneyAccount[],
-  // eslint-disable-next-line @typescript-eslint/no-unused-vars -- RED: not taken yet
   lines: readonly Pick<DistributionLine, 'parts'>[] = [],
 ): AvailableMoney[] {
   const general = generalFund(funds);
   const balances = general ? accountBalances(beforeDistribution(entries, null), general.id) : new Map<string, Cents>();
+  const used = new Set(lines.flatMap((line) => line.parts.map((part) => part.accountId)));
   return accounts
-    .filter((account) => account.active || balances.get(account.id))
+    .filter((account) => account.active || balances.get(account.id) || used.has(account.id))
     .map((account) => ({
       accountId: account.id,
       name: account.name,
@@ -256,13 +263,13 @@ const sameLine = (a: DistributionLine, b: DistributionLine) =>
  * kept while the reconciliation is open: every line, in its order, and which
  * ones were added, changed or removed against `stored`, for the audit log.
  * A line in zero is kept: it creates nothing, but it stays in the template.
+ * `elsewhere` are the ids of the input that are lines of another reconciliation.
  */
 export function planDistribution(
   reconciliation: Pick<Reconciliation, 'status' | 'opening'> | null,
   stored: readonly DistributionLine[],
   input: readonly DistributionLineInput[],
   catalogs: DistributionCatalogs,
-  // eslint-disable-next-line @typescript-eslint/no-unused-vars -- RED: not taken yet
   elsewhere: ReadonlySet<string> = new Set(),
 ): DistributionPlan {
   const rejection = openRejection(reconciliation);
@@ -270,7 +277,8 @@ export function planDistribution(
   if (reconciliation!.opening) return reject('La conciliación de los saldos iniciales no tiene reparto.');
   if (input.length > MAX_DISTRIBUTION_LINES) return reject(`El reparto no puede tener más de ${MAX_DISTRIBUTION_LINES} líneas.`);
   const ids = input.map((line) => line.id);
-  if (ids.some((id) => !UUID.test(id)) || new Set(ids).size !== ids.length) return reject('La línea no existe.');
+  if (ids.some((id) => !isLineId(id)) || new Set(ids).size !== ids.length) return reject('La línea no existe.');
+  if (ids.some((id) => elsewhere.has(id))) return reject(LINE_ELSEWHERE);
 
   const before = new Map(stored.map((line) => [line.id, line]));
   const lines: DistributionLine[] = [];
