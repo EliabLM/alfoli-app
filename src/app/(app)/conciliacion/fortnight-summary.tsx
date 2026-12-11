@@ -37,7 +37,7 @@ function Line({
 }
 
 const previousDetail = ({ closed }: FortnightSummary['previous']) =>
-  `Fondos de diezmos y de ofrendas${closed ? '' : ','} ${previousMoment(closed)}`;
+  `Fondo General${closed ? '' : ','} ${previousMoment(closed)}`;
 
 export function FortnightSummaryLines({ summary, reloading }: { summary: FortnightSummary; reloading: Reloading }) {
   return (
