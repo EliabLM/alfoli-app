@@ -224,6 +224,19 @@ describe('MinutesBlocks', () => {
       ]);
     });
 
+    it('starts a line at its first row, even when the parts before it were in zero and created nothing', () => {
+      const onlyNequi = block(
+        'DISTRIBUTION',
+        [line({ type: 'EXPENSE', concept: 'Pastor Samuel Ortiz', lineItemName: 'Nómina', ...money(-1_200_000), accountName: 'Nequi del tesorero', ...part('l-pastor', 0, 1) })],
+        1_200_000,
+      );
+      render(<MinutesBlocks sheet={{ summary, blocks: [onlyNequi], distribution: money_ }} />);
+
+      expect(within(region('Reparto')).getAllByRole('listitem').map((row) => row.textContent)).toEqual([
+        'Pastor Samuel OrtizNómina · Pago$1.200.000Nequi del tesorero',
+      ]);
+    });
+
     it('says what there was, what was distributed and what is left, in all and in each account', () => {
       render(<MinutesBlocks sheet={{ summary, blocks: [passed], distribution: money_ }} />);
       const totals = within(region('Reparto')).getByRole('group', { name: 'Lo que queda' });

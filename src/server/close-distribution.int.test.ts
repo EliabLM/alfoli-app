@@ -321,6 +321,26 @@ describe('the minutes of a reconciliation closed with its distribution', () => {
     expect(sheet.blocks.find((block) => block.kind === 'OTHER_EXPENSES')!.rows.map((row) => row.concept)).toEqual(['Bombillos']);
   });
 
+  it('number only the parts with money: a divided line whose first part is in zero starts at its first row', async () => {
+    await save([
+      line(
+        items['Nómina'],
+        [
+          [a.cashId, ''],
+          [a.nequiId, '1.200.000'],
+        ],
+        { concept: 'Pastor Samuel Ortiz' },
+      ),
+    ]);
+    await close();
+
+    const { sheet } = (await getMinutes(db, a.treasurerId, meeting.id))!;
+    const distribution = sheet.blocks.find((block) => block.kind === 'DISTRIBUTION')!;
+    expect(distribution.rows.filter((row) => row.distributionLine).map((row) => [row.concept, row.accountName, row.distributionLine!.part])).toEqual([
+      ['Pastor Samuel Ortiz', 'Nequi del tesorero', 0],
+    ]);
+  });
+
   it('take a line reversed later off what the next meeting distributed', async () => {
     await save([line(items['Arriendo'], [[pastorNequi, '1.200.000']], { concept: 'Arriendo del templo' })]);
     await close();

@@ -219,6 +219,21 @@ describe('MinutesPrintSheet', () => {
     expect(part('Reparto').textContent).toContain('Queda en Efectivo $700.000 · Queda en Nequi del tesorero $300.000');
   });
 
+  it('starts a line of the distribution at its first row on paper too, even after parts in zero (issue 165)', () => {
+    const onlyNequi = line({
+      type: 'EXPENSE',
+      concept: 'Pastor Samuel Ortiz',
+      lineItemName: 'Nómina',
+      accountName: 'Nequi del tesorero',
+      ...money(-1_200_000),
+      distribution: true,
+      distributionLine: { id: 'l-1', position: 0, part: 1 },
+    });
+    render(<MinutesPrintSheet {...props} minutes={{ ...props.minutes, sheet: { ...sheet, blocks: [block('DISTRIBUTION', [onlyNequi], 1_200_000)] } }} />);
+
+    expect(rows('Reparto')).toEqual([['Pastor Samuel Ortiz · Nómina · Pago', 'Nequi del tesorero', '$1.200.000']]);
+  });
+
   it('names what a reversal undoes, without repeating that it is one (issue #210)', () => {
     const reversal = line({
       type: 'REVERSAL',
