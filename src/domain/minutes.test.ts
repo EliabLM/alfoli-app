@@ -422,6 +422,16 @@ describe('minutesSheet: the minutes read as the sheet of the meeting (spec #175,
       expect(marked([tithe('m-zea', 100_000)], [], { available }).distribution).toBeNull();
     });
 
+    it('leaves the minutes closed before it as they were: no line marked, no money of the block', () => {
+      const transfer = titheOfTithes(144_000);
+      const old = sheetOf([tithe('m-zea', 1_440_000), transfer], [], [transfer], {
+        available: [{ accountId: 'a-ef', name: 'Efectivo', available: pesos(1_440_000) }],
+      });
+
+      expect(block(old, 'DISTRIBUTION').rows.map((row) => row.concept)).toEqual(['Traslado al Diezmo de diezmos']);
+      expect(old.distribution).toBeNull();
+    });
+
     it('never takes an income into the distribution, even marked', () => {
       const gift = offering(70_000, 'Ofrenda especial');
       const sheet = marked([gift], [], {}, new Map([[gift.id, lineOf('l-x', 0)]]));

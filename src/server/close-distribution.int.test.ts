@@ -364,6 +364,7 @@ describe('the minutes of a reconciliation closed with its distribution', () => {
     expect(titheTransfer).toBe(pesos(325_000));
     expect(sheet.blocks.find((block) => block.kind === 'DISTRIBUTION')!.rows.map((row) => row.concept)).toEqual(['Traslado al Diezmo de diezmos']);
     expect(sheet.summary).toMatchObject({ total: pesos(7_287_500), distributed: pesos(325_000), left: pesos(6_962_500) });
-    expect(sheet.distribution).toMatchObject({ available: pesos(7_237_500), distributed: pesos(325_000), left: pesos(6_912_500) });
+    // Nothing marked: the foot of the block stays as it was, total less distributed.
+    expect(sheet.distribution).toBeNull();
   });
 });
