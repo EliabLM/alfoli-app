@@ -185,7 +185,7 @@ describe('closing a reconciliation with its distribution', () => {
     ]);
   });
 
-  it('moves the tithe of tithes once: by its line, not also by the proposal of the count', async () => {
+  it('moves the tithe of tithes once: by its line', async () => {
     await save(theDistribution());
     await close();
 
@@ -195,12 +195,11 @@ describe('closing a reconciliation with its distribution', () => {
     expect(closed[0].titheTransfer).toBe(pesos(144_000));
   });
 
-  it('moves the proposal of the count as before when the line of the tithe of tithes is in zero', async () => {
+  it('moves no tithe of tithes when its line is in zero', async () => {
     await save([line(items['Diezmo de diezmos'], [[a.cashId, '']]), line(items['Arriendo'], [[a.cashId, '100.000']])]);
     await close();
 
-    const toTithes = (await fromTheClosing()).filter((row) => row.to === 'Diezmo de diezmos');
-    expect(toTithes.map((row) => [row.concept, row.amount])).toEqual([['Traslado al Diezmo de diezmos', pesos(325_000)]]);
+    expect((await fromTheClosing()).filter((row) => row.to === 'Diezmo de diezmos')).toEqual([]);
   });
 
   it('only reverses what the closing created: it is not edited nor deleted', async () => {
@@ -221,15 +220,15 @@ describe('closing a reconciliation with its distribution', () => {
     await save(theDistribution());
     await close();
     const next = await openReconciliation(db, a.treasurerId, NEXT_MEETING);
-    await income('500.000', a.cashId, 'OFFERING');
+    await income('500.000', a.cashId, 'TITHE');
     await close(next.id);
 
     const { rows } = await getLedger(db, a.treasurerId);
     const second = rows.filter((row) => row.date === '2026-12-31').map((row) => [row.concept, row.amount]);
-    // The same as the last one, without Otros gastos.
+    // The same as the last one, without Otros gastos and with the tithe of tithes of this meeting (issue 167).
     expect(second.sort()).toEqual(
       [
-        ['Diezmo de diezmos', pesos(144_000)],
+        ['Diezmo de diezmos', pesos(50_000)],
         ['Pastor Samuel Ortiz', pesos(1_800_000)],
         ['Pastor Samuel Ortiz', pesos(1_200_000)],
         ['Arriendo del templo', pesos(1_200_000)],
@@ -353,18 +352,16 @@ describe('the minutes of a reconciliation closed with its distribution', () => {
     const { sheet } = (await getMinutes(db, a.treasurerId, next.id))!;
     const reversals = sheet.blocks.find((block) => block.kind === 'REVERSALS')!;
     expect(reversals.rows.map((row) => row.reversesDistribution)).toEqual([true]);
-    // Before: what was available, less the line and the transfer of the count to the Diezmo de diezmos.
-    expect(sheet.summary).toMatchObject({ previous: pesos(5_712_500), distributed: -pesos(1_200_000), left: pesos(6_912_500) });
+    // Before: what was available, less the line.
+    expect(sheet.summary).toMatchObject({ previous: pesos(6_037_500), distributed: -pesos(1_200_000), left: pesos(7_237_500) });
   });
 
-  it('of a closing with nothing distributed read as before: the transfer of the count is the distribution', async () => {
+  it('of a closing nobody touched the distribution of: the tithe of tithes is its only line with money', async () => {
     await close();
 
     const { sheet, titheTransfer } = (await getMinutes(db, a.treasurerId, meeting.id))!;
     expect(titheTransfer).toBe(pesos(325_000));
-    expect(sheet.blocks.find((block) => block.kind === 'DISTRIBUTION')!.rows.map((row) => row.concept)).toEqual(['Traslado al Diezmo de diezmos']);
+    expect(sheet.blocks.find((block) => block.kind === 'DISTRIBUTION')!.rows.map((row) => row.concept)).toEqual(['Diezmo de diezmos']);
     expect(sheet.summary).toMatchObject({ total: pesos(7_287_500), distributed: pesos(325_000), left: pesos(6_962_500) });
-    // Nothing marked: the foot of the block stays as it was, total less distributed.
-    expect(sheet.distribution).toBeNull();
   });
 });

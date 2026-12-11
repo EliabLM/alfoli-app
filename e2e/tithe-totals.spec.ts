@@ -97,10 +97,10 @@ test('totales de diezmos: the fortnight goes up with each envelope and the previ
     await expect(page.getByRole('button', { name: /^Efectivo contado: / })).toBeInViewport({ ratio: 1 });
   }
 
-  // After closing, the previous balance is what the fund was left with: 256.000 less its 10 %.
+  // After closing, the previous balance is what the fund was left with: 256.000 less its 10 % truncated to thousands.
   await closeMeeting(page, church.treasurer);
   await page.getByRole('button', { name: 'Abrir conciliación' }).click();
-  await expect(previous).toHaveText('$230.400');
+  await expect(previous).toHaveText('$231.000');
   await expect(totals.getByText(/En todas las cuentas, al cerrar la quincena del \d{1,2}-[a-z]{3}$/)).toBeVisible();
   await expect(fortnight).toHaveText('$0');
 
@@ -120,7 +120,7 @@ test('totales de diezmos: the fortnight goes up with each envelope and the previ
   // Exact: the heading of the invitation also carries the name of the church.
   await expect(page.getByRole('heading', { name: church.name, exact: true })).toBeVisible();
   await goTo(page, 'Actas');
-  await expect(previous).toHaveText('$230.400');
+  await expect(previous).toHaveText('$231.000');
   await expect(fortnight).toHaveText('$0');
   await expect(envelopes.getByLabel('Miembro que diezma')).toHaveCount(0);
   await expect(envelopes.getByRole('checkbox', { name: 'Anónimo' })).toHaveCount(0);

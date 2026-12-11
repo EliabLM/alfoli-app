@@ -1,7 +1,6 @@
 'use client';
 
 import { useActionState, useEffect, useState } from 'react';
-import { formatPesos } from '@/domain/money';
 import { differenceLabel, REAL_MONEY_MISSING, type AccountDifference } from '@/domain/reconciliation';
 import { INITIAL_FORM_STATE, type FormState } from '../form-state';
 import { closeReconciliationAction, openOpeningBalancesAction, openReconciliationAction } from './actions';
@@ -47,7 +46,6 @@ export function CloseReconciliationForm({
   people,
   pendingCount,
   differences,
-  titheTransfer,
   opening,
   beforeClose,
 }: {
@@ -55,8 +53,6 @@ export function CloseReconciliationForm({
   people: Person[];
   pendingCount: number;
   differences: AccountDifference[];
-  /** What closing will move to the Diezmo de diezmos. */
-  titheTransfer: bigint;
   /** Only in the opening one: whether any balance is saved, and whether something typed is not. */
   opening?: { loaded: boolean; unsaved: boolean };
   /** Saves what the distribution still has waiting; false if it could not. */
@@ -128,13 +124,6 @@ export function CloseReconciliationForm({
               <Alert variant="warning">No ha guardado ningún saldo inicial: si cierra así, ya no podrá cargarlos.</Alert>
             )}
             {opening?.unsaved && <Alert variant="warning">Hay saldos escritos sin guardar: no entran en la conciliación.</Alert>}
-            {(!opening || titheTransfer > 0n) && (
-              <p className="text-sm font-medium">
-                {titheTransfer === 0n
-                  ? 'No se traslada nada al Diezmo de diezmos.'
-                  : `Se trasladan ${formatPesos(titheTransfer)} al Diezmo de diezmos.`}
-              </p>
-            )}
             {moneyMissing && <Alert variant="warning">{REAL_MONEY_MISSING}</Alert>}
             {!moneyMissing && unsquared.length > 0 && (
               <Alert variant="warning">

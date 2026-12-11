@@ -11,7 +11,6 @@ import {
   planAccountTransfer,
   planEdit,
   planExpense,
-  planFundTransfer,
   planIncome,
   planReversal,
   titheConcept,
@@ -598,74 +597,6 @@ describe('the ledger with members', () => {
   it('keeps showing a deactivated member on the tithes they gave', () => {
     const tithe = income('2026-12-06', 10_000_000n, 'f-gn', 'a-ef', 'Diezmo', 'm-2');
     expect(ledger(funds, [tithe], { members }).rows[0]).toMatchObject({ memberName: 'Galvis Mora' });
-  });
-});
-
-const validFundTransfer = {
-  date: '2026-12-09',
-  concept: 'Traslado a protemplo',
-  amount: '100.000',
-  fromFundId: 'f-gn',
-  toFundId: 'f-pt',
-  accountId: 'a-np',
-};
-
-describe('planFundTransfer', () => {
-  it('plans one entry with the fund of origin and the fund of destination, in the account where the money is', () => {
-    expect(planFundTransfer(book, { ...validFundTransfer, concept: '  Traslado   a protemplo ' })).toEqual({
-      ok: true,
-      entry: {
-        type: 'FUND_TRANSFER',
-        date: '2026-12-09',
-        concept: 'Traslado a protemplo',
-        amount: 10_000_000n,
-        fundId: 'f-gn',
-        toFundId: 'f-pt',
-        accountId: 'a-np',
-        toAccountId: null,
-        memberId: null,
-        ministryId: null,
-        lineItemId: null,
-        relatedParty: false,
-      },
-    });
-  });
-
-  it('rejects a transfer from a fund to itself', () => {
-    expect(planFundTransfer(book, { ...validFundTransfer, toFundId: 'f-gn' })).toEqual({
-      ok: false,
-      errors: ['El fondo de origen y el de destino deben ser distintos.'],
-    });
-  });
-
-  it('rejects a missing, unknown or inactive fund on either side', () => {
-    expect(planFundTransfer(book, { ...validFundTransfer, fromFundId: '', toFundId: '' })).toEqual({
-      ok: false,
-      errors: ['Elija el fondo de origen.', 'Elija el fondo de destino.'],
-    });
-    expect(planFundTransfer(book, { ...validFundTransfer, fromFundId: 'f-otra-iglesia' })).toEqual({
-      ok: false,
-      errors: ['El fondo de origen no existe.'],
-    });
-    expect(planFundTransfer(book, { ...validFundTransfer, toFundId: 'f-cl' })).toEqual({
-      ok: false,
-      errors: ['El fondo «Fondo viejo» está inactivo: actívelo o elija otro.'],
-    });
-  });
-
-  it('applies the rules every movement shares and reports every problem at once', () => {
-    expect(planFundTransfer(book, { date: '2026-02-30', concept: '', amount: '12,5', fromFundId: 'f-gn', toFundId: 'f-pt', accountId: '' })).toEqual({
-      ok: false,
-      errors: ['La fecha no es válida.', 'Falta el concepto.', 'El monto debe ser en pesos enteros, como 150.000.', 'Elija la cuenta.'],
-    });
-    expect(planFundTransfer(book, { ...validFundTransfer, accountId: 'a-old' })).toEqual({
-      ok: false,
-      errors: ['La cuenta «Cuenta vieja» está desactivada: reactívela o elija otra.'],
-    });
-  });
-
-  it('does not refuse a transfer that leaves the fund below zero: warnings never block', () => {
-    expect(planFundTransfer(book, { ...validFundTransfer, amount: '999.999.999' })).toMatchObject({ ok: true });
   });
 });
 

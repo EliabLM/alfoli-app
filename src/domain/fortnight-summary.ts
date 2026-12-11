@@ -8,7 +8,7 @@ import type { Fund } from './funds';
 import { bookAmount, incomeKind, type Entry } from './ledger';
 import type { Cents } from './money';
 import { pendingEntries } from './reconciliation';
-import { previousTithes, titheTransferSummary, type TitheTotals } from './tithe-of-tithes';
+import { previousTithes, titheProposal, type TitheTotals } from './tithe-of-tithes';
 
 export type FortnightSummary = {
   /** The pending tithes, cash and transfer, anonymous ones included, net of their reversals. */
@@ -38,7 +38,7 @@ export function fortnightSummary(
     .filter((entry) => (entry.type === 'INCOME' || entry.reversedType === 'INCOME') && incomeKind(entry) === 'OFFERING')
     .reduce((total, entry) => total + bookAmount(entry), 0n);
   // The pending tithes: the same figure the 10 % is proposed on.
-  const { tithes } = titheTransferSummary(funds, entries, null);
+  const { tithes } = titheProposal(entries);
   const { balance } = previous;
   return {
     tithes,

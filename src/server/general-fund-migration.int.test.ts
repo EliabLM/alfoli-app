@@ -2,7 +2,6 @@ import { randomUUID } from 'node:crypto';
 import { readdir, readFile } from 'node:fs/promises';
 import pg from 'pg';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
-import { titheOfTithes } from '@/domain/tithe-of-tithes';
 import { createDb, type Db } from './db';
 import { getLedger, getMinutes, getReconciliations, listFunds, recordIncome, setFundActive } from './treasury';
 
@@ -242,7 +241,7 @@ const bookOf = ({ churchId, closedIds }: Church) =>
       const row = (await client.query('SELECT counted_cash::text, tithe_transfer::text, closed_at FROM reconciliations WHERE id = $1', [id])).rows[0];
       minutes.push({
         id,
-        tithe: { tithes: takenTithes, proposal: titheOfTithes(takenTithes), transferred: row.tithe_transfer === null ? null : cents(row.tithe_transfer) },
+        tithe: { tithes: takenTithes, transferred: row.tithe_transfer === null ? null : cents(row.tithe_transfer) },
         countedCash:
           row.counted_cash === null
             ? null
@@ -398,9 +397,9 @@ describe('the fund General', () => {
       total: pesos(1_299_000),
     });
     expect(before.minutes.map((line) => line.tithe)).toEqual([
-      { tithes: 0n, proposal: 0n, transferred: null },
-      { tithes: pesos(210_000), proposal: pesos(21_000), transferred: pesos(21_000) },
-      { tithes: pesos(150_000), proposal: pesos(15_000), transferred: pesos(15_000) },
+      { tithes: 0n, transferred: null },
+      { tithes: pesos(210_000), transferred: pesos(21_000) },
+      { tithes: pesos(150_000), transferred: pesos(15_000) },
     ]);
   });
 

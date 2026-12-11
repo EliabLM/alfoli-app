@@ -4,6 +4,7 @@ import { expect, type Page } from '@playwright/test';
 import { createDb } from '../src/server/db';
 import { inChurchOf } from '../src/server/treasury';
 import { TEST_CHURCH } from './fixtures';
+import { goTo, signOut } from './navigation';
 
 /**
  * A church of its own for a spec that closes a reconciliation: closing takes
@@ -49,4 +50,23 @@ export async function addPastorNequi(email: string) {
   } finally {
     await db.$disconnect();
   }
+}
+
+/** The treasurer invites a pastor from Equipo, signs out, and the pastor accepts with a clave. */
+export async function enterAsNewPastor(page: Page, church: ReturnType<typeof registerChurch>) {
+  const email = `pastor-de-${church.email}`;
+  await goTo(page, 'Equipo');
+  await page.getByRole('button', { name: 'Invitar a un pastor' }).filter({ visible: true }).click();
+  const invite = page.getByRole('dialog', { name: 'Invitar a un pastor' });
+  await invite.getByLabel('Correo del pastor').fill(email);
+  await invite.getByRole('button', { name: 'Crear invitación' }).click();
+  const ready = page.getByRole('dialog', { name: 'Invitación lista' });
+  const link = await ready.getByLabel('Enlace de la invitación').inputValue();
+  await ready.getByRole('button', { name: 'Listo' }).click();
+  await signOut(page);
+  await page.goto(link);
+  await page.getByLabel('Su nombre').fill('Samuel Ortiz');
+  await page.getByLabel('Cree una clave').fill('clave-del-pastor-1');
+  await page.getByRole('button', { name: 'Crear clave y entrar' }).click();
+  await expect(page.getByText('Samuel Ortiz · Pastor')).toBeVisible();
 }

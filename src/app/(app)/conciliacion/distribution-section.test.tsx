@@ -73,6 +73,8 @@ const distribution = (extra: Partial<OpenDistribution> = {}): OpenDistribution =
   saved: false,
   fromPrevious: true,
   lines: LINES,
+  tithes: pesos(1_440_000),
+  titheProposal: pesos(144_000),
   available: [
     { accountId: 'a-ef', name: 'Efectivo', available: pesos(3_250_000) },
     { accountId: 'a-nt', name: 'Nequi del tesorero', available: pesos(2_637_500) },
@@ -486,5 +488,109 @@ describe('«Crear fondo» from the distribution (issue 174)', () => {
     await waitFor(() => expect(dialog().getByRole('alert').textContent).toBe('Ya hay un fondo con ese nombre. Use otro.'));
     expect(reload).not.toHaveBeenCalled();
     expect(save).not.toHaveBeenCalled();
+  });
+});
+
+describe('the line of the tithe of tithes (issue 167)', () => {
+  const HOW = 'Propuesto: 10 % de los diezmos ($1.440.000), truncado a miles.';
+  const amount = () => screen.getByRole<HTMLInputElement>('textbox', { name: 'Monto de Diezmo de diezmos en Efectivo' });
+  const use = (figure: string) => screen.queryByRole('button', { name: `Usar ${figure}` });
+  const section = (data: OpenDistribution) => (
+    <DistributionSection
+      reconciliationId="r1"
+      distribution={data}
+      canWrite
+      reloading={{ status: 'ready', retry: () => {} }}
+      onFundCreated={() => {}}
+      saveDelay={0}
+    />
+  );
+  /** The same reconciliation after one more tithe: new proposal, and the template with new ids. */
+  const afterAnotherTithe = (extra: Partial<OpenDistribution> = {}) =>
+    distribution({
+      tithes: pesos(2_000_000),
+      titheProposal: pesos(200_000),
+      lines: [line('0b6f6d3e-2a43-4d55-9f43-000000000009', tithe.id, 'a-ef', 200_000), ...LINES.slice(1)],
+      ...extra,
+    });
+
+  it('says how the proposal was worked out, only on that line, and offers nothing while it holds it', () => {
+    show();
+
+    expect(lineOf('Diezmo de diezmos').getByText(HOW)).toBeTruthy();
+    expect(screen.getAllByText(HOW)).toHaveLength(1);
+    expect(use('$144.000')).toBeNull();
+  });
+
+  it.each([['100000'], ['']])('offers the proposal again when the amount is «%s», and saves it back', async (changed) => {
+    show();
+
+    fireEvent.change(amount(), { target: { value: changed } });
+    fireEvent.click(use('$144.000')!);
+
+    expect(amount().value).toBe('144.000');
+    expect(use('$144.000')).toBeNull();
+    await waitFor(() => expect(lastSaved().lines[0].parts).toEqual([{ accountId: 'a-ef', amount: '144.000' }]));
+  });
+
+  it('puts the proposal back in one account when the line was divided', () => {
+    show();
+
+    fireEvent.click(lineOf('Diezmo de diezmos').getByRole('button', { name: 'Dividir' }));
+    fireEvent.change(amount(), { target: { value: '100000' } });
+    fireEvent.click(use('$144.000')!);
+
+    expect(amount().value).toBe('144.000');
+    expect(lineOf('Diezmo de diezmos').getAllByRole('textbox')).toHaveLength(1);
+  });
+
+  it('shows the pastor the amount, without the proposal nor its button', () => {
+    show({ canWrite: false, distribution: distribution({ titheProposal: pesos(150_000) }) });
+
+    expect(lineOf('Diezmo de diezmos').getByText('Efectivo $144.000')).toBeTruthy();
+    expect(screen.queryByText(/Propuesto:/)).toBeNull();
+    expect(use('$150.000')).toBeNull();
+  });
+
+  it('follows the count while the treasurer has not changed anything, without saving', () => {
+    const { rerender } = render(section(distribution()));
+
+    rerender(section(afterAnotherTithe()));
+
+    expect(amount().value).toBe('200.000');
+    expect(save).not.toHaveBeenCalled();
+  });
+
+  it('never overwrites what the treasurer changed, and offers the new proposal', async () => {
+    const { rerender } = render(section(distribution()));
+    fireEvent.change(amount(), { target: { value: '100000' } });
+    await waitFor(() => expect(save).toHaveBeenCalled());
+
+    rerender(section(afterAnotherTithe()));
+
+    expect(amount().value).toBe('100.000');
+    expect(use('$200.000')).toBeTruthy();
+  });
+
+  it('keeps the saved lines when the count changes', () => {
+    const { rerender } = render(section(distribution({ saved: true })));
+
+    rerender(section(afterAnotherTithe({ saved: true, lines: LINES })));
+
+    expect(amount().value).toBe('144.000');
+    expect(use('$200.000')).toBeTruthy();
+  });
+
+  it('goes back as the first line when it is added again, in zero', async () => {
+    show();
+    fireEvent.click(screen.getByRole('button', { name: 'Quitar la línea Diezmo de diezmos' }));
+
+    fireEvent.change(screen.getByRole('combobox', { name: 'Agregar línea' }), { target: { value: tithe.id } });
+    fireEvent.click(screen.getByRole('button', { name: 'Agregar' }));
+
+    expect(screen.getAllByRole('group')[0].getAttribute('aria-label')).toBe('Diezmo de diezmos');
+    expect(amount().value).toBe('');
+    expect(use('$144.000')).toBeTruthy();
+    await waitFor(() => expect(lastSaved().lines.map((saved) => saved.lineItemId)[0]).toBe(tithe.id));
   });
 });

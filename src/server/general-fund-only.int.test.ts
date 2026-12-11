@@ -120,7 +120,7 @@ describe('the Libro is the book of the fund General', () => {
 
     expect(book.rows.map(({ concept, income, expense, balance }) => ({ concept, income, expense, balance }))).toEqual([
       { concept: 'Diezmo', income: 100_000_000n, expense: null, balance: 100_000_000n },
-      { concept: 'Traslado al Diezmo de diezmos', income: null, expense: 10_000_000n, balance: 90_000_000n },
+      { concept: 'Diezmo de diezmos', income: null, expense: 10_000_000n, balance: 90_000_000n },
     ]);
     expect(book.total).toBe(90_000_000n);
     expect(book.byAccount.find((line) => line.accountId === a.cashId)?.balance).toBe(90_000_000n);

@@ -70,7 +70,7 @@ test('conteo: envelopes, cash offerings, transfers and distribution go into the 
 
   await expect(envelopes).toHaveCount(0);
   const closed = page.getByRole('region', { name: 'Conciliaciones cerradas' });
-  // The five counted and the transfer to the Diezmo de diezmos the closing records.
+  // The five counted and the line of the tithe of tithes, which the closing passes to the book.
   await expect(closed.getByRole('listitem').first()).toContainText('6 movimientos');
 });
 

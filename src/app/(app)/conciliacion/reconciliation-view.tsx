@@ -23,7 +23,6 @@ import { OpeningSection } from './opening-section';
 import { DifferenceBadge, RealMoneySection } from './real-money-section';
 import { CloseReconciliationForm, OpenReconciliationForm } from './reconciliation-forms';
 import { ReconciliationSteps } from './reconciliation-steps';
-import { TitheSection } from './tithe-section';
 
 type Option = { id: string; name: string };
 
@@ -172,18 +171,6 @@ export function ReconciliationView({
             )}
 
             <div className={cn('space-y-4', column)}>
-              {/* The opening balances are not tithes: the transfer shows only if the opening one also takes some. */}
-              {(!open.opening || open.titheTransfer.tithes !== 0n || open.titheTransfer.adjusted) && (
-                <TitheSection
-                  key={`tithe-${open.id}`}
-                  reconciliationId={open.id}
-                  transfer={open.titheTransfer}
-                  canWrite={canWrite}
-                  reloading={reloading}
-                  onSaved={reload}
-                />
-              )}
-
               {(!open.opening || listed.length > 0) && (
                 <div className="border-t border-border pt-4">
                   <h3 className="text-base font-semibold">
@@ -233,7 +220,6 @@ export function ReconciliationView({
                     people={people}
                     pendingCount={open.pending.length}
                     differences={open.differences}
-                    titheTransfer={open.titheTransfer.amount}
                     opening={open.openingSheet ? { loaded: open.openingSheet.totals.total > 0n, unsaved } : undefined}
                     beforeClose={() => saveDistribution.current?.() ?? Promise.resolve(true)}
                   />

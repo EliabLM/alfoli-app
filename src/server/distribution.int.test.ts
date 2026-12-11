@@ -118,13 +118,13 @@ describe('the distribution of the open reconciliation', () => {
     ]);
   });
 
-  it('starts the first one with every active line item in zero, but Otros gastos, and has not saved it', async () => {
+  it('starts the first one with the tithe of tithes proposed and every other active line item in zero, but Otros gastos, and has not saved it', async () => {
     const first = await distribution();
 
     expect(first.saved).toBe(false);
     expect(first.fromPrevious).toBe(false);
     expect(shown(first.lines)).toEqual([
-      { lineItemId: items['Diezmo de diezmos'], concept: '', ministryId: null, parts: [{ accountId: a.cashId, amount: 0n }] },
+      { lineItemId: items['Diezmo de diezmos'], concept: '', ministryId: null, parts: [{ accountId: a.cashId, amount: pesos(325_000) }] },
       { lineItemId: items['Nómina'], concept: '', ministryId: administrationId, parts: [{ accountId: a.cashId, amount: 0n }] },
       { lineItemId: items['Arriendo'], concept: '', ministryId: administrationId, parts: [{ accountId: a.cashId, amount: 0n }] },
       { lineItemId: items['Gabinete infantil'], concept: '', ministryId: null, parts: [{ accountId: a.cashId, amount: 0n }] },
@@ -254,7 +254,8 @@ describe('the template of the next distribution', () => {
     expect(template.saved).toBe(false);
     expect(template.fromPrevious).toBe(true);
     expect(shown(template.lines)).toEqual([
-      { lineItemId: items['Diezmo de diezmos'], concept: '', ministryId: null, parts: [{ accountId: a.cashId, amount: pesos(144_000) }] },
+      // No tithes in this fortnight yet: its proposal, not the 144.000 of the last one (issue 167).
+      { lineItemId: items['Diezmo de diezmos'], concept: '', ministryId: null, parts: [{ accountId: a.cashId, amount: 0n }] },
       { lineItemId: items['Nómina'], concept: 'Pastor Samuel Ortiz', ministryId: administrationId, parts: [{ accountId: a.cashId, amount: pesos(1_800_000) }] },
       { lineItemId: items['Nómina'], concept: 'Tesorera Lucía Vargas', ministryId: administrationId, parts: [{ accountId: a.nequiId, amount: pesos(400_000) }] },
       { lineItemId: items['Gabinete infantil'], concept: '', ministryId: null, parts: [{ accountId: a.cashId, amount: 0n }] },
@@ -279,6 +280,7 @@ describe('the template of the next distribution', () => {
     await openReconciliation(db, a.treasurerId, NEXT_MEETING);
 
     expect(shown((await distribution()).lines)).toEqual([
+      { lineItemId: items['Diezmo de diezmos'], concept: '', ministryId: null, parts: [{ accountId: a.cashId, amount: 0n }] },
       {
         lineItemId: items['Nómina'],
         concept: 'Pastor Samuel Ortiz',
@@ -311,6 +313,7 @@ describe('the template of the next distribution', () => {
     await openReconciliation(db, a.treasurerId, new Date('2027-01-16T20:00:00Z'));
 
     expect(shown((await distribution()).lines)).toEqual([
+      { lineItemId: items['Diezmo de diezmos'], concept: '', ministryId: null, parts: [{ accountId: a.cashId, amount: 0n }] },
       { lineItemId: items['Arriendo'], concept: 'Arriendo', ministryId: administrationId, parts: [{ accountId: a.cashId, amount: pesos(1_200_000) }] },
     ]);
   });

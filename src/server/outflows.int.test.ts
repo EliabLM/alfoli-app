@@ -83,7 +83,7 @@ describe('recordOutflow', () => {
     expect(book).toMatchObject({ fund: { id: titheOfTithes.id, name: 'Diezmo de diezmos' }, balance: 4_000_000n, negative: false });
     expect(book!.rows.map(({ concept, in: came, out, balance }) => ({ concept, in: came, out, balance }))).toEqual([
       { concept: 'Líder de alabanza: Ana Gómez', in: null, out: 6_000_000n, balance: 4_000_000n },
-      { concept: 'Traslado al Diezmo de diezmos · quincena del 30 de noviembre', in: 10_000_000n, out: null, balance: 10_000_000n },
+      { concept: 'Diezmo de diezmos · quincena del 30 de noviembre', in: 10_000_000n, out: null, balance: 10_000_000n },
     ]);
     expect(await outflowLog()).toEqual([
       {
@@ -194,7 +194,7 @@ describe('getFundLedger', () => {
     expect(book!.rows.map(({ concept, in: came, out, reconciled, reversed, reversible }) => ({ concept, in: came, out, reconciled, reversed, reversible }))).toEqual([
       { concept: 'Anulación: Pago al baterista', in: 4_000_000n, out: null, reconciled: false, reversed: false, reversible: false },
       { concept: 'Pago al baterista', in: null, out: 4_000_000n, reconciled: true, reversed: true, reversible: false },
-      { concept: 'Traslado al Diezmo de diezmos · quincena del 30 de noviembre', in: 10_000_000n, out: null, reconciled: true, reversed: false, reversible: true },
+      { concept: 'Diezmo de diezmos · quincena del 30 de noviembre', in: 10_000_000n, out: null, reconciled: true, reversed: false, reversible: true },
     ]);
     expect(book!.balance).toBe(10_000_000n);
   });
