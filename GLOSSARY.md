@@ -182,6 +182,10 @@ _Avoid_: atrasado, extemporáneo
 Los pendientes, sumados como el resumen de la quincena, bajo el nombre de la quincena que cerraría una reunión hecha hoy. No es un rango de fechas ni una conciliación. Es el primer bloque del Inicio.
 _Avoid_: quincena en curso, quincena actual
 
+**Saldos** (del Inicio):
+Dónde está la plata hoy: el fondo General con lo que hay en cada cuenta, como lo suma el Libro, y cada fondo apartado activo, también en cero, en el orden de la pantalla Fondos. Es el segundo bloque del Inicio.
+_Avoid_: balance, estado de cuenta
+
 **Última reunión**:
 La última conciliación cerrada, sin contar la de los saldos iniciales, resumida en el Inicio con las siete líneas de su **Acta** y las cuentas que no cuadraron, o «Cuadró». Una cuenta sin plata real anotada no cuenta como diferencia. Abre su acta.
 _Avoid_: último cierre, última quincena
