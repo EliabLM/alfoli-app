@@ -1,6 +1,6 @@
 # Pruebas en cada PR y en cada push a main, en paralelo: lint y tipos, unitarias
 # e integración (PostgreSQL 17 real, con el rol de la app y RLS forzado) en un
-# trabajo, y build y E2E con Playwright repartidos en 3, cada uno con su base.
+# trabajo, y build y E2E con Playwright repartidos en 4, cada uno con su base.
 # El último trabajo resume los demás y su nombre es estable: con él se protege
 # `main`. Credenciales sintéticas solo para CI; nada real.
 
@@ -75,14 +75,14 @@ jobs:
         run: pnpm test:integration
 
   e2e:
-    name: E2E ${{ matrix.shard }}/3 (PostgreSQL 17)
+    name: E2E ${{ matrix.shard }}/4 (PostgreSQL 17)
     runs-on: ubuntu-latest
     timeout-minutes: 20
     strategy:
       # Un shard que falla no cancela los otros: así se ven todos los fallos.
       fail-fast: false
       matrix:
-        shard: [1, 2, 3]
+        shard: [1, 2, 3, 4]
     services: *services
     steps:
       - *checkout
@@ -97,7 +97,7 @@ jobs:
       - name: Instalar Chromium
         run: pnpm exec playwright install --with-deps chromium
       - name: E2E con Playwright
-        run: pnpm test:e2e --project=laptop --project=celular --shard=${{ matrix.shard }}/3
+        run: pnpm test:e2e --project=laptop --project=celular --shard=${{ matrix.shard }}/4
       - name: Subir reporte de Playwright
         if: ${{ failure() }}
         uses: actions/upload-artifact@v4
