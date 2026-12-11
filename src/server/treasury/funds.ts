@@ -33,7 +33,12 @@ export function listFunds(db: Db, userId: string): Promise<Fund[]> {
   return inChurchOf(db, userId, ({ tx }) => loadFunds(tx));
 }
 
-export function createFund(db: Db, userId: string, input: { name: string; restricted?: boolean }): Promise<Fund> {
+export function createFund(
+  db: Db,
+  userId: string,
+  input: { name: string; restricted?: boolean; openingBalance?: string },
+  now = new Date(),
+): Promise<Fund> {
   return asTreasurer(db, userId, async ({ tx, churchId, log }) => {
     const { fund: planned } = orThrow(planNewFund(await loadFunds(tx), input));
     const fund = await orNameTaken('fondo', planned.name, () =>

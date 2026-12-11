@@ -7,6 +7,8 @@ import {
   asTreasurer,
   createFund,
   deleteFund,
+  deleteLineItem,
+  listLineItems,
   listFunds,
   NotAllowedError,
   renameFund,
@@ -37,7 +39,7 @@ describe('createFund', () => {
       expect.objectContaining({ name: 'General', kind: 'GENERAL' }),
       fund,
     ]);
-    expect(await auditLog(a.churchId)).toEqual([
+    expect((await auditLog(a.churchId)).filter((entry) => entry.entity === 'Fund')).toEqual([
       {
         userId: a.treasurerId,
         action: 'fund.created',
@@ -52,7 +54,7 @@ describe('createFund', () => {
   it('rejects an invalid fund without saving it or logging it', async () => {
     const attempt = createFund(db, a.treasurerId, { name: 'diezmo de diezmos' });
 
-    await expect(attempt).rejects.toMatchObject({ errors: ['Ya existe un fondo con el nombre «Diezmo de diezmos».'] });
+    await expect(attempt).rejects.toMatchObject({ errors: ['Ya hay un fondo con ese nombre. Use otro.'] });
     expect(await listFunds(db, a.treasurerId)).toHaveLength(2);
     expect(await auditLog(a.churchId)).toEqual([]);
   });
@@ -84,7 +86,8 @@ describe('changing a fund', () => {
     expect(fund).toEqual({ id, name: 'Pro templo', kind: 'REGULAR', active: true, restricted: true });
     const base = { name: 'Protemplo', kind: 'REGULAR', active: true, restricted: false };
     const renamed = { ...base, name: 'Pro templo' };
-    expect((await auditLog(a.churchId)).slice(1)).toEqual([
+    // Its line item has its own log (fund-catalog.int.test.ts).
+    expect((await auditLog(a.churchId)).filter((entry) => entry.entity === 'Fund').slice(1)).toEqual([
       { userId: a.treasurerId, action: 'fund.renamed', entity: 'Fund', entityId: id, before: base, after: renamed },
       {
         userId: a.treasurerId,
@@ -151,11 +154,13 @@ describe('changing a fund', () => {
 describe('deleteFund', () => {
   it('deletes a fund without entries and logs what it was', async () => {
     const { id } = await createFund(db, a.treasurerId, { name: 'Protemplo' });
+    // It was born with its line item, which has to go first.
+    await deleteLineItem(db, a.treasurerId, (await listLineItems(db, a.treasurerId)).find((item) => item.toFundId === id)!.id);
 
     await deleteFund(db, a.treasurerId, id);
 
     expect(await listFunds(db, a.treasurerId)).toHaveLength(2);
-    expect((await auditLog(a.churchId)).slice(1)).toEqual([
+    expect((await auditLog(a.churchId)).filter((entry) => entry.entity === 'Fund').slice(1)).toEqual([
       {
         userId: a.treasurerId,
         action: 'fund.deleted',

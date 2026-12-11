@@ -8,6 +8,8 @@ import {
   createFund,
   createMember,
   deleteFund,
+  deleteLineItem,
+  listLineItems,
   getFundLedger,
   getLedger,
   listFunds,
@@ -280,6 +282,7 @@ describe('a fund with entries', () => {
 
   it('a fund without entries is still deleted', async () => {
     await recordIncome(db, a.treasurerId, offering(general.id));
+    await deleteLineItem(db, a.treasurerId, (await listLineItems(db, a.treasurerId)).find((item) => item.toFundId === building.id)!.id);
 
     await deleteFund(db, a.treasurerId, building.id);
 

@@ -206,7 +206,8 @@ describe('what a line item points to', () => {
     await createLineItem(db, a.treasurerId, { name: 'Flores', ministryId: ladies.id });
 
     await expect(deleteFund(db, a.treasurerId, temple.id)).rejects.toMatchObject({
-      errors: ['El fondo «Protemplo» es el destino de «Construcción»: no se puede borrar, solo desactivar.'],
+      // «Protemplo» is the line item the fund was born with (issue 172).
+      errors: ['El fondo «Protemplo» es el destino de «Construcción», «Protemplo»: no se puede borrar, solo desactivar.'],
     });
     await expect(deleteMinistry(db, a.treasurerId, ladies.id)).rejects.toMatchObject({
       errors: ['El ministerio «Damas» es el ministerio por defecto de «Flores»: no se puede borrar, solo desactivar.'],
@@ -217,6 +218,7 @@ describe('what a line item points to', () => {
     const temple = await createFund(db, a.treasurerId, { name: 'Protemplo' });
     const item = await createLineItem(db, a.treasurerId, { name: 'Construcción', type: 'TRANSFER', toFundId: temple.id });
     await deleteLineItem(db, a.treasurerId, item.id);
+    await deleteLineItem(db, a.treasurerId, (await listLineItems(db, a.treasurerId)).find((other) => other.toFundId === temple.id)!.id);
 
     await deleteFund(db, a.treasurerId, temple.id);
 
