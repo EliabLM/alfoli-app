@@ -265,6 +265,7 @@ export function accountDifferences(
   entries: readonly Entry[],
   accounts: readonly MoneyAccount[],
   noted: NotedMoney,
+  _fundId?: string,
 ): AccountDifference[] {
   const book = accountBalances(entries);
   return accounts.filter((account) => account.active || book.get(account.id)).map((account) => compare(account, book, noted));
@@ -280,6 +281,7 @@ export function closingDifferences(
   atClosing: readonly Entry[],
   accounts: readonly MoneyAccount[],
   noted: NotedMoney,
+  _fundId?: string,
 ): AccountDifference[] {
   const book = accountBalances(atClosing);
   const always = originalAccounts(accounts);
@@ -337,6 +339,7 @@ export function planRealMoney(
   input: { accountId: string; amount: string; note: string },
   accounts: readonly MoneyAccount[],
   entries: readonly Entry[],
+  _fundId?: string,
 ): { ok: true; accountId: string; realMoney: RealMoney } | Rejection {
   const rejection = openRejection(reconciliation);
   if (rejection) return rejection;

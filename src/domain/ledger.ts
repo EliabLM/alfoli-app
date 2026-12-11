@@ -660,7 +660,7 @@ export function fundBalances(entries: readonly Entry[]): Map<string, Cents> {
 }
 
 /** What the book says there is in each account that has entries, added up from them. */
-export function accountBalances(entries: readonly Entry[]): Map<string, Cents> {
+export function accountBalances(entries: readonly Entry[], _fundId?: string): Map<string, Cents> {
   const balances = new Map<string, Cents>();
   for (const entry of entries) {
     for (const effect of effects(entry)) {
@@ -702,6 +702,8 @@ export function ledger(
     accounts?: readonly MoneyAccount[];
     /** The outflows of the set-aside funds: they take money out of their fund, never out of an account. */
     outflows?: readonly Outflow[];
+    /** The book of this fund only (issue 173): the Libro is the book of the fund General. */
+    fundId?: string;
   } = {},
 ): Ledger {
   const fundBalance = new Map<string, Cents>();

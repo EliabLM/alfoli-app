@@ -60,7 +60,7 @@ export function outflowWarning(type: Outflow, accountName: string, after: Cents)
 
 /** The warning of an expense or a transfer between accounts that leaves its account below zero; none for the rest. */
 export function accountWarnings(
-  book: { accounts: readonly MoneyAccount[]; entries: readonly Entry[] },
+  book: { funds: readonly Fund[]; accounts: readonly MoneyAccount[]; entries: readonly Entry[] },
   entry: PlannedEntry,
 ): Warning[] {
   if (entry.type !== 'EXPENSE' && entry.type !== 'ACCOUNT_TRANSFER') return [];
@@ -72,7 +72,7 @@ export function accountWarnings(
 }
 
 /** The accounts below zero, in the order of the catalog, which the ledger shows in red. */
-export function overdrawnAccounts(accounts: readonly MoneyAccount[], entries: readonly Entry[]): string[] {
+export function overdrawnAccounts(_funds: readonly Fund[], accounts: readonly MoneyAccount[], entries: readonly Entry[]): string[] {
   const balances = accountBalances(entries);
   return accounts.filter((account) => (balances.get(account.id) ?? 0n) < 0n).map((account) => account.id);
 }

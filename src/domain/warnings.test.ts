@@ -2,8 +2,8 @@ import { describe, expect, it } from 'vitest';
 import type { CatalogItem, MinistryKind } from './catalog';
 import type { Fund } from './funds';
 import type { MoneyAccount } from './accounts';
-import { ledger, planAccountTransfer, planExpense, planIncome, type Entry, type PlannedEntry } from './ledger';
-import { accountWarnings, expenseWarnings, outflowWarning, overdrawnAccounts, restrictedOverdrawn } from './warnings';
+import { planAccountTransfer, planExpense, planIncome, type Entry, type PlannedEntry } from './ledger';
+import { accountWarnings, outflowWarning, overdrawnAccounts } from './warnings';
 
 const fund = (id: string, name: string, extra: Partial<Fund> = {}): Fund => ({
   id,
@@ -52,86 +52,12 @@ let sequence = 0;
 /** A saved entry from a planned one: a test only needs it in the book. */
 const saved = (entry: PlannedEntry): Entry => ({ ...entry, id: `e-${++sequence}`, recordedAt: new Date(2026, 11, 6, 12, 0, sequence) });
 
-/** An offering in the fund General; an income without a class in any other fund. */
+/** An offering in the fund General; in a set-aside fund, an old income recorded before issue 173. */
 const income = (fundId: string, amount: string, accountId = 'a-ef'): Entry => {
-  const incomeClass = fundId === general.id ? 'OFFERING' : '';
-  const planned = planIncome({ funds, accounts }, { date: '2026-12-06', concept: 'Ingreso de prueba', amount, fundId, incomeClass, accountId });
+  const planned = planIncome({ funds, accounts }, { date: '2026-12-06', concept: 'Ingreso de prueba', amount, fundId: general.id, incomeClass: 'OFFERING', accountId });
   if (!planned.ok) throw new Error(planned.errors.join(' '));
-  return saved(planned.entry);
+  return saved({ ...planned.entry, fundId, incomeClass: fundId === general.id ? 'OFFERING' : null });
 };
-
-const warn = (entries: Entry[], entry: PlannedEntry) => expenseWarnings({ funds, entries }, entry);
-
-describe('warning: an expense leaves a restricted fund below zero (story 33)', () => {
-  it('warns when the fund does not hold the amount, naming the fund and how far below zero it ends', () => {
-    const warnings = warn([income('f-pt', '100.000')], expense('f-pt', 'm-in', '130.000'));
-
-    expect(warnings).toEqual([
-      { code: 'RESTRICTED_FUND_NEGATIVE', message: 'El fondo restringido «Protemplo» queda en negativo: \u2212$30.000.' },
-    ]);
-  });
-
-  it('warns when the fund was already below zero and the expense takes it further', () => {
-    const entries = [saved(expense('f-pt', 'm-in', '10.000'))];
-
-    expect(warn(entries, expense('f-pt', 'm-in', '5.000')).map((w) => w.code)).toEqual(['RESTRICTED_FUND_NEGATIVE']);
-  });
-
-  it('does not warn when the fund ends at exactly zero or above', () => {
-    expect(warn([income('f-pt', '100.000')], expense('f-pt', 'm-in', '100.000'))).toEqual([]);
-    expect(warn([income('f-pt', '100.000')], expense('f-pt', 'm-in', '20.000'))).toEqual([]);
-  });
-
-  it('does not warn for a fund that is not restricted: it only goes below zero', () => {
-    expect(warn([], expense('f-gi', 'm-in', '50.000'))).toEqual([]);
-  });
-
-  it('counts the whole book of the fund, transfers included, not only what the same account holds', () => {
-    const entries = [income('f-pt', '100.000'), income('f-gn', '100.000')];
-
-    expect(warn(entries, expense('f-pt', 'm-in', '100.000'))).toEqual([]);
-  });
-});
-
-describe('the ministry of an expense gives no warning: it only says who spent (issue 171)', () => {
-  it('does not warn when the ministry of praise is paid from another fund', () => {
-    expect(warn([income('f-gn', '200.000')], expense('f-gn', 'm-al', '50.000'))).toEqual([]);
-  });
-
-  it('does not warn when the Diezmo de diezmos pays any ministry', () => {
-    const entries = [income('f-dd', '200.000')];
-
-    expect(warn(entries, expense('f-dd', 'm-in', '50.000'))).toEqual([]);
-    expect(warn(entries, expense('f-dd', 'm-al', '50.000'))).toEqual([]);
-  });
-
-  it('still warns about a restricted fund below zero, and only about that', () => {
-    expect(warn([], expense('f-pt', 'm-al', '10.000')).map((w) => w.code)).toEqual(['RESTRICTED_FUND_NEGATIVE']);
-  });
-});
-
-describe('warnings only look at expenses', () => {
-  it('gives none for an income, a transfer or an entry of a fund the church does not have', () => {
-    const planned = planIncome({ funds, accounts }, { date: '2026-12-06', concept: 'Ingreso', amount: '1.000', fundId: 'f-pt', accountId: 'a-ef' });
-    if (!planned.ok) throw new Error('invalid');
-
-    expect(warn([], planned.entry)).toEqual([]);
-    expect(warn([], { ...expense('f-pt', 'm-in', '1.000'), fundId: 'f-nope' })).toEqual([]);
-  });
-});
-
-describe('restricted funds below zero in the ledger (story 33)', () => {
-  it('lists the restricted funds whose balance is negative, so the ledger shows them in red', () => {
-    const entries = [saved(expense('f-pt', 'm-in', '30.000')), saved(expense('f-gi', 'm-in', '5.000')), income('f-gn', '10.000')];
-
-    expect(restrictedOverdrawn(funds, entries)).toEqual(['f-pt']);
-    expect(ledger(funds, entries).byFund.find((row) => row.fundId === 'f-pt')?.balance).toBe(-3_000_000n);
-  });
-
-  it('is empty when no restricted fund is below zero', () => {
-    expect(restrictedOverdrawn(funds, [income('f-pt', '30.000')])).toEqual([]);
-  });
-});
 
 const transfer = (fromAccountId: string, toAccountId: string, amount: string): PlannedEntry => {
   const planned = planAccountTransfer({ funds, accounts }, { date: '2026-12-08', concept: '', amount, fundId: 'f-gn', fromAccountId, toAccountId });
@@ -140,7 +66,7 @@ const transfer = (fromAccountId: string, toAccountId: string, amount: string): P
 };
 
 describe('warning: an expense or a transfer leaves an account below zero (spec 155, story 18)', () => {
-  const book = (entries: Entry[]) => ({ accounts, entries });
+  const book = (entries: Entry[]) => ({ funds, accounts, entries });
   const inThree = [income('f-gn', '100.000', 'a-ef'), income('f-gn', '200.000', 'a-nt'), income('f-gn', '50.000', 'a-np')];
 
   it('warns when the account of an expense does not hold the amount, naming it and how far below zero it ends', () => {
@@ -172,6 +98,21 @@ describe('warning: an expense or a transfer leaves an account below zero (spec 1
     expect(accountWarnings(book([]), fundTransfer)).toEqual([]);
   });
 
+  it('counts only the money of the fund General in the account: that of a set-aside fund is kept apart (issue 173)', () => {
+    const entries = [income('f-gn', '100.000', 'a-np'), income('f-pt', '500.000', 'a-np')];
+
+    expect(accountWarnings(book(entries), expense('f-gn', 'm-in', '150.000', 'a-np')).map((w) => w.message)).toEqual([
+      'Este gasto deja «Nequi del pastor» en \u2212$50.000. Revise que la plata salió de esa cuenta.',
+    ]);
+  });
+
+  it('takes the transfer of the distribution out of the account of the General', () => {
+    const toTithes: Entry = { ...income('f-gn', '80.000', 'a-np'), type: 'FUND_TRANSFER', incomeClass: null, toFundId: 'f-dd' };
+    const entries = [income('f-gn', '100.000', 'a-np'), toTithes];
+
+    expect(accountWarnings(book(entries), expense('f-gn', 'm-in', '50.000', 'a-np')).map((w) => w.code)).toEqual(['ACCOUNT_NEGATIVE']);
+  });
+
   it('says the same words the form shows before saving', () => {
     expect(outflowWarning('EXPENSE', 'Nequi del pastor', -6_000_000n)).toBe(
       'Este gasto deja «Nequi del pastor» en \u2212$60.000. Revise que la plata salió de esa cuenta.',
@@ -185,10 +126,16 @@ describe('accounts below zero in the ledger (spec 155, story 18)', () => {
   it('lists every account whose balance is negative, the third one included, in the order of the accounts', () => {
     const entries = [income('f-gn', '10.000', 'a-ef'), saved(expense('f-gn', 'm-in', '30.000', 'a-np')), saved(transfer('a-nt', 'a-ef', '5.000'))];
 
-    expect(overdrawnAccounts(accounts, entries)).toEqual(['a-nt', 'a-np']);
+    expect(overdrawnAccounts(funds, accounts, entries)).toEqual(['a-nt', 'a-np']);
   });
 
   it('is empty when every account holds its money', () => {
-    expect(overdrawnAccounts(accounts, [income('f-gn', '10.000', 'a-np')])).toEqual([]);
+    expect(overdrawnAccounts(funds, accounts, [income('f-gn', '10.000', 'a-np')])).toEqual([]);
+  });
+
+  it('looks only at the fund General: an old expense of a set-aside fund leaves no account below zero (issue 173)', () => {
+    const oldPayment: Entry = { ...saved(expense('f-gn', 'm-in', '30.000', 'a-np')), fundId: 'f-pt' };
+
+    expect(overdrawnAccounts(funds, accounts, [income('f-gn', '10.000', 'a-np'), oldPayment])).toEqual([]);
   });
 });

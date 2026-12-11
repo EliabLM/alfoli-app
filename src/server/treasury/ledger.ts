@@ -219,7 +219,7 @@ export function getLedger(
       // The restricted funds below zero: the page shows them in red.
       overdrawn: restrictedOverdrawn(funds, entries),
       // The accounts below zero: the book shows them in a red alert.
-      overdrawnAccounts: overdrawnAccounts(accounts, entries),
+      overdrawnAccounts: overdrawnAccounts(funds, accounts, entries),
       // Every account, deactivated ones too, for the filter of the book.
       accounts,
       // «Nuevo ingreso» shows them with the tithes fund, and they follow each reload of the book.
@@ -286,7 +286,7 @@ export function recordExpense(db: Db, userId: string, input: ExpenseInput): Prom
     const entries = await loadEntries(context.tx);
     const warnings = [
       ...expenseWarnings({ funds, entries }, entry),
-      ...accountWarnings({ accounts, entries }, entry),
+      ...accountWarnings({ funds, accounts, entries }, entry),
     ];
     return { ...(await saveEntry(context, userId, entry)), warnings };
   });
@@ -315,7 +315,7 @@ export function recordAccountTransfer(db: Db, userId: string, input: AccountTran
   return asTreasurer(db, userId, async (context) => {
     const catalogs = await loadMovementCatalogs(context.tx);
     const { entry } = orThrow(planAccountTransfer(catalogs, input));
-    const warnings = accountWarnings({ accounts: catalogs.accounts, entries: await loadEntries(context.tx) }, entry);
+    const warnings = accountWarnings({ ...catalogs, entries: await loadEntries(context.tx) }, entry);
     return { ...(await saveEntry(context, userId, entry)), warnings };
   });
 }
@@ -335,7 +335,7 @@ export function editEntry(db: Db, userId: string, entryId: string, input: Expens
     const others = (await loadEntries(tx)).filter((other) => other.id !== entryId);
     const warnings = [
       ...expenseWarnings({ funds, entries: others }, entry),
-      ...accountWarnings({ accounts, entries: others }, entry),
+      ...accountWarnings({ funds, accounts, entries: others }, entry),
     ];
     const row = await tx.entry.update({
       where: { id: entryId },
