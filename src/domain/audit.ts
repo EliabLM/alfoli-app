@@ -153,6 +153,13 @@ export function describeAction(entry: { action: string; before?: AuditSnapshot; 
       return label('ajustó el traslado al Diezmo de diezmos', 'Traslado al Diezmo de diezmos ajustado', 'edit', 'money');
     case 'reconciliation.closed':
       return label('cerró una conciliación', 'Conciliación cerrada', 'create', 'check');
+    // The distribution of an open reconciliation (issue 164), one line at a time.
+    case 'reconciliation.distributionLineAdded':
+      return label('agregó una línea al reparto', 'Línea del reparto agregada', 'create', 'money');
+    case 'reconciliation.distributionLineChanged':
+      return label('cambió una línea del reparto', 'Línea del reparto cambiada', 'edit', 'money');
+    case 'reconciliation.distributionLineRemoved':
+      return label('quitó una línea del reparto', 'Línea del reparto quitada', 'void', 'void');
     case 'user.passwordChanged':
       return label('cambió su clave', 'Clave cambiada', 'edit', 'edit');
     case 'user.nameChanged':
@@ -254,6 +261,14 @@ const FIELDS: Record<string, Field> = {
   funds: { label: 'Fondos', text: (value) => (Array.isArray(value) ? value.join(', ') : String(value)) },
   ministries: { label: 'Ministerios', text: (value) => (Array.isArray(value) ? value.join(', ') : String(value)) },
   accounts: { label: 'Cuentas', text: (value) => (Array.isArray(value) ? value.join(', ') : String(value)) },
+  // The parts of a line of the distribution divided between accounts (issue 164).
+  parts: {
+    label: 'Cuentas y montos',
+    text: (value, names) =>
+      (Array.isArray(value) ? value : [])
+        .map((part: { accountId?: unknown; amount?: unknown }) => `${names[String(part.accountId)] ?? GONE} ${formatPesos(centsFromDecimal(String(part.amount)))}`)
+        .join(' + '),
+  },
 };
 
 const OWN_KINDS: Record<string, Field> = {
@@ -265,7 +280,7 @@ const OWN_KINDS: Record<string, Field> = {
 const ACCOUNT_STATE: Field = { label: 'Estado', text: (value) => (value ? 'Activa' : 'Desactivada') };
 
 /** Fields that only repeat what the row already says, or that must not be shown. */
-const HIDDEN = new Set(['invitationId', 'treasurer', 'reversalId', 'reversesId']);
+const HIDDEN = new Set(['invitationId', 'treasurer', 'reversalId', 'reversesId', 'lineId']);
 
 const isEmpty = (value: unknown) => value === null || value === undefined;
 
@@ -302,7 +317,8 @@ export function describeChanges(
     const [was, is] = [before?.[key], after?.[key]];
     if (isEmpty(was) && isEmpty(is)) continue;
     // The real money is of one account: it is said even though it is not what changed.
-    const context = key === 'accountId' && 'realMoney' in (after ?? {});
+    // So is the line item of a line of the distribution: it says which line changed.
+    const context = (key === 'accountId' && 'realMoney' in (after ?? {})) || (key === 'lineItemId' && 'lineId' in (after ?? before ?? {}));
     if (JSON.stringify(was) === JSON.stringify(is) && !context) continue;
     const ownKind = key === 'kind' ? OWN_KINDS[entity ?? ''] : undefined;
     // That a ministry or a line item is a regular one says nothing.

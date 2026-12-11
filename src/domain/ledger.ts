@@ -702,6 +702,17 @@ export function accountBalances(entries: readonly Entry[], fundId?: string): Map
   return balances;
 }
 
+/** What one fund holds in each account where it has money, added up from the entries. */
+export function fundAccountBalances(entries: readonly Entry[], fundId: string): Map<string, Cents> {
+  const balances = new Map<string, Cents>();
+  for (const entry of entries) {
+    for (const effect of effects(entry)) {
+      if (effect.fundId === fundId) balances.set(effect.accountId, (balances.get(effect.accountId) ?? 0n) + effect.amount);
+    }
+  }
+  return balances;
+}
+
 /** What an entry adds to the whole book: nothing for a transfer. */
 export function bookAmount(entry: Pick<Entry, 'type' | 'reversedType' | 'amount'>): Cents {
   const { type, amount } = direction(entry);
