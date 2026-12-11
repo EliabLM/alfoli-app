@@ -44,12 +44,12 @@ export async function addAccount({ churchId }: Pick<Church, 'churchId'>, name: s
   return id;
 }
 
-/** Audit entries of a church other than its onboarding, oldest first. */
+/** Audit entries of a church other than its onboarding, in the order they were written (`seq`: those of one transaction share `created_at`). */
 export async function auditLog(churchId: string) {
   return asApp({ churchId }, async (client) =>
     (await client.query(
       `SELECT user_id AS "userId", action, entity, entity_id AS "entityId", before, after
-       FROM audit_logs WHERE action <> 'church.created' ORDER BY created_at, id`,
+       FROM audit_logs WHERE action <> 'church.created' ORDER BY seq`,
     )).rows,
   );
 }
