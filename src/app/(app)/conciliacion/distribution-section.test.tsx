@@ -79,14 +79,14 @@ const distribution = (extra: Partial<OpenDistribution> = {}): OpenDistribution =
   ...extra,
 });
 
-const show = (props: { canWrite?: boolean; distribution?: OpenDistribution; status?: 'ready' | 'failed' } = {}) =>
+const show = (props: { canWrite?: boolean; distribution?: OpenDistribution; status?: 'ready' | 'failed'; saveDelay?: number } = {}) =>
   render(
     <DistributionSection
       reconciliationId="r1"
       distribution={props.distribution ?? distribution()}
       canWrite={props.canWrite ?? true}
       reloading={{ status: props.status ?? 'ready', retry: () => {} }}
-      saveDelay={0}
+      saveDelay={props.saveDelay ?? 0}
     />,
   );
 
@@ -203,6 +203,24 @@ describe('the step Reparto of the reconciliation (issue 164)', () => {
     await waitFor(() =>
       expect(screen.getByText('No pudimos guardar el reparto. Revise la conexión a internet; lo que cambie se guarda al volver.')).toBeTruthy(),
     );
+  });
+
+  it('saves at once what is waiting when the page is hidden or left, so closing the tab loses nothing', async () => {
+    show({ saveDelay: 60_000 });
+    const amount = () => screen.getByRole('textbox', { name: 'Monto de Arriendo del templo en Nequi del pastor' });
+
+    fireEvent.change(amount(), { target: { value: '1300000' } });
+    expect(save).not.toHaveBeenCalled();
+    const visibility = vi.spyOn(document, 'visibilityState', 'get').mockReturnValue('hidden');
+    document.dispatchEvent(new Event('visibilitychange'));
+    await waitFor(() => expect(save).toHaveBeenCalledTimes(1));
+    expect(lastSaved().lines[2].parts).toEqual([{ accountId: 'a-np', amount: '1.300.000' }]);
+    visibility.mockRestore();
+
+    fireEvent.change(amount(), { target: { value: '1400000' } });
+    window.dispatchEvent(new Event('pagehide'));
+    await waitFor(() => expect(save).toHaveBeenCalledTimes(2));
+    expect(lastSaved().lines[2].parts).toEqual([{ accountId: 'a-np', amount: '1.400.000' }]);
   });
 
   it('shows no old figure when the reconciliation could not be loaded again', () => {
