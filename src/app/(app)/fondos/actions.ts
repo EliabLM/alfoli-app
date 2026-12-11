@@ -1,15 +1,16 @@
 'use server';
 
+import { requireAppAccess } from '@/server/current';
 import { getDb } from '@/server/db';
+import type { FundsOverview } from '@/domain/fund-ledger';
 import {
   createFund,
-  deleteFund,
   deleteOutflow,
   editOutflow,
+  getFundsOverview,
   recordOutflow,
   renameFund,
   setFundActive,
-  setFundRestricted,
   TreasuryError,
 } from '@/server/treasury';
 import type { FormState } from '../form-state';
@@ -17,11 +18,13 @@ import { runTreasuryAction } from '../run-treasury-action';
 
 export type { FormState };
 
-const run = (operation: (userId: string) => Promise<unknown>) => runTreasuryAction('/fondos', operation);
+// The screen Fondos has a loading state, so its writes do not revalidate and it
+// asks for the list again (see ../miembros/actions.ts).
+const run = (operation: (userId: string) => Promise<unknown>) => runTreasuryAction('/fondos', operation, { revalidate: false });
 
 export async function createFundAction(_state: FormState, form: FormData): Promise<FormState> {
   return run((userId) =>
-    createFund(getDb(), userId, { name: String(form.get('name') ?? ''), restricted: form.get('restricted') === 'on' }),
+    createFund(getDb(), userId, { name: String(form.get('name') ?? ''), openingBalance: String(form.get('openingBalance') ?? '') }),
   );
 }
 
@@ -29,7 +32,7 @@ export async function renameFundAction(_state: FormState, form: FormData): Promi
   return run((userId) => renameFund(getDb(), userId, String(form.get('fundId')), String(form.get('name') ?? '')));
 }
 
-/** Buttons on a fund's row; the pressed one sends `operation`. */
+/** «Desactivar» and «Reactivar»; the form sends `operation`. */
 export async function changeFundAction(_state: FormState, form: FormData): Promise<FormState> {
   const fundId = String(form.get('fundId'));
   return run((userId) => {
@@ -38,16 +41,16 @@ export async function changeFundAction(_state: FormState, form: FormData): Promi
         return setFundActive(getDb(), userId, fundId, true);
       case 'deactivate':
         return setFundActive(getDb(), userId, fundId, false);
-      case 'restrict':
-        return setFundRestricted(getDb(), userId, fundId, true);
-      case 'unrestrict':
-        return setFundRestricted(getDb(), userId, fundId, false);
-      case 'delete':
-        return deleteFund(getDb(), userId, fundId);
       default:
         throw new TreasuryError(['Operación desconocida.']);
     }
   });
+}
+
+/** The funds with their balances, for the screen to reload its list after a change. */
+export async function loadFundsAction(): Promise<FundsOverview> {
+  const { user } = await requireAppAccess();
+  return getFundsOverview(getDb(), user.id);
 }
 
 /** The form of an outflow (issue 170): its fund refreshes its ledger. */
