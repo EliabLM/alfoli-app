@@ -364,7 +364,18 @@ const migrateAdding = async () => {
   await run(SCRATCH, await migration(KIND));
   await run(SCRATCH, await migration(CLASS));
 };
-const migrateMoving = async () => run(SCRATCH, await migration(MOVE));
+/**
+ * The move, and then the migrations that came after it: the app reads with the
+ * code of now, which needs their tables (the outflows of a fund, issue 170).
+ */
+const migrateMoving = async () => {
+  await run(SCRATCH, await migration(MOVE));
+  const later = (await readdir('prisma/migrations', { withFileTypes: true }))
+    .filter((item) => item.isDirectory() && item.name > MOVE)
+    .map((item) => item.name)
+    .sort();
+  for (const name of later) await run(SCRATCH, await migration(name));
+};
 
 /** What the app shows now, read as the app does. */
 async function bookNow({ userId, closedIds }: Church) {
