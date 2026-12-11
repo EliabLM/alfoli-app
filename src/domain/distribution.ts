@@ -121,10 +121,9 @@ export function availableAtClosing(
   reconciliationId: string,
   accounts: readonly MoneyAccount[],
 ): AvailableMoney[] {
-  void funds;
-  void atClosing;
-  void reconciliationId;
-  return accounts.map((account) => ({ accountId: account.id, name: account.name, available: 0n }));
+  const general = generalFund(funds);
+  const balances = general ? accountBalances(beforeDistribution(atClosing, reconciliationId), general.id) : new Map<string, Cents>();
+  return accounts.map((account) => ({ accountId: account.id, name: account.name, available: balances.get(account.id) ?? 0n }));
 }
 
 /** An amount being typed, for the figures that follow it live: nothing, or what is not whole pesos, is zero. */
