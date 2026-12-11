@@ -304,7 +304,12 @@ test('acta completa: close with a distribution, read the minutes, print them and
   await expect(block('Diezmos').getByRole('listitem')).toContainText(['Familia Ríos Prueba']);
   await expect(block('Diezmos').getByTestId('block-head')).toContainText('$200.000');
   await expect(block('Ofrendas').getByTestId('block-head')).toContainText('$50.000');
-  await expect(block('Reparto')).toContainText('Total repartido $20.000 · Queda $230.000');
+  // The foot of the distribution is the General fund when closing: the loose expense already left it (issue 165).
+  const left = block('Reparto').getByRole('group', { name: 'Lo que queda' });
+  await expect(left).toContainText('Disponible$230.000');
+  await expect(left).toContainText('Total repartido$20.000');
+  await expect(left).toContainText('Queda$210.000');
+  await expect(left).toContainText('Queda en Efectivo$210.000');
   await expect(block('Otros gastos').getByRole('listitem')).toContainText(['Compra de bombillos']);
   await expect(block('Anulaciones')).toContainText('Anula «Recibo repetido» (Se registró dos veces)');
   await expect(block('Control').getByRole('group', { name: 'Efectivo', exact: true })).toContainText('Cuadra');
