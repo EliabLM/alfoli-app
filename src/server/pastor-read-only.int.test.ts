@@ -68,6 +68,9 @@ const WRITES: Record<string, (userId: string) => Promise<unknown>> = {
   adjustTitheTransfer: (u) => treasury.adjustTitheTransfer(db, u, { reconciliationId: ID, amount: '1.000' }),
   invitePastor: (u) => treasury.invitePastor(db, u, { email: 'otro@ejemplo.test' }),
   resendInvitation: (u) => treasury.resendInvitation(db, u, ID),
+  recordOutflow: (u) => treasury.recordOutflow(db, u, ID, { date: '2026-12-07', concept: 'Pago', amount: '1.000' }),
+  editOutflow: (u) => treasury.editOutflow(db, u, ID, { date: '2026-12-07', concept: 'Pago', amount: '1.000' }),
+  deleteOutflow: (u) => treasury.deleteOutflow(db, u, ID),
 };
 
 /** What reads, and what is not a service operation of a user (helpers, errors, the public link). */
@@ -104,6 +107,8 @@ const NOT_WRITES = new Set([
   'getHome',
   'listAuditLog',
   'getAuditEntry',
+  'getFundLedger',
+  'loadOutflows',
   // The invited person has no user yet: they present the token of the link.
   'findInvitation',
   'acceptInvitation',
