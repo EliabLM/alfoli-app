@@ -35,7 +35,9 @@ import { Block } from './block';
 // between accounts, and an overdrawn one is warned about in amber, without
 // blocking anything (issue 166). The treasurer's lines live here and are saved
 // by themselves after each change; the figures of the book come from the
-// server. The money is added up by the domain.
+// server. The money is added up by the domain. The line of the tithe of tithes
+// says how its proposal was worked out and offers it again once the amount
+// differs (issue 167).
 
 /** A part as the treasurer types it; its key only lives on the screen, so changing its account keeps the same fields. */
 type DraftPart = DistributionLineInput['parts'][number] & { key: string };
@@ -58,6 +60,47 @@ const toDraft = (lines: readonly DistributionLine[]): DraftLine[] =>
     ...line,
     parts: line.parts.map((part) => draftPart(part.accountId, typed(part.amount))),
   }));
+
+/** What the lines hold, without their ids: the template gets new ones on every load. */
+const contentOf = (lines: readonly DistributionLine[]) =>
+  JSON.stringify(
+    lines.map(({ lineItemId, concept, ministryId, parts }) => [
+      lineItemId,
+      concept,
+      ministryId,
+      parts.map((part) => [part.accountId, String(part.amount)]),
+    ]),
+  );
+
+/**
+ * The lines as the treasurer has them. Until they change something, and while
+ * nothing is saved, they follow the template of the server: the proposal of the
+ * tithe of tithes moves with the count (issue 167).
+ */
+function useDraftLines({ lines: fromServer, saved }: OpenDistribution) {
+  const [lines, setLines] = useState(() => toDraft(fromServer));
+  const [touched, setTouched] = useState(false);
+  const [seen, setSeen] = useState(fromServer);
+  if (fromServer !== seen) {
+    setSeen(fromServer);
+    if (!touched && !saved && contentOf(fromServer) !== contentOf(seen)) setLines(toDraft(fromServer));
+  }
+  return { lines, setLines, keep: () => setTouched(true) };
+}
+
+/** How the proposal of the tithe of tithes was worked out, and the way back to it. */
+function TitheProposal({ tithes, proposal, total, onUse }: { tithes: bigint; proposal: bigint; total: bigint; onUse: () => void }) {
+  return (
+    <div className="space-y-1.5 text-sm text-muted-foreground">
+      <p>Propuesto: 10 % de los diezmos ({formatPesos(tithes)}), truncado a miles.</p>
+      {total !== proposal && (
+        <Button type="button" variant="outline" size="sm" onClick={onUse}>
+          Usar {formatPesos(proposal)}
+        </Button>
+      )}
+    </div>
+  );
+}
 
 const inCents = (line: DraftLine) => ({
   ...line,
@@ -288,7 +331,7 @@ export function DistributionSection({
 }) {
   const id = useId();
   const { available, lineItems, ministries, accounts, fromPrevious, saved } = distribution;
-  const [lines, setLines] = useState(() => toDraft(distribution.lines));
+  const { lines, setLines, keep } = useDraftLines(distribution);
   const [ministryOpen, setMinistryOpen] = useState<string | null>(null);
   const [adding, setAdding] = useState('');
   const [addMissing, setAddMissing] = useState(false);
@@ -317,6 +360,7 @@ export function DistributionSection({
   const sheet = distributionSheet(available, lines.map(inCents));
 
   function change(next: DraftLine[]) {
+    keep();
     setLines(next);
     schedule(next);
   }
@@ -329,8 +373,11 @@ export function DistributionSection({
     updateParts(lineId, (parts) => parts.map((part, at) => (at === index ? { ...part, ...changes } : part)));
   const say = (text: string) => setToast({ key: Date.now(), text });
 
-  /** Adds a line of a line item at the end, in zero and in Efectivo, without touching the others. */
-  function appendLine(item: DistributionLineItem) {
+  /**
+   * Adds a line of a line item in zero and in Efectivo, without touching the
+   * others: at the end, except the tithe of tithes, which is the first one.
+   */
+  function insertLine(item: DistributionLineItem) {
     const line: DraftLine = {
       id: crypto.randomUUID(),
       lineItemId: item.id,
@@ -338,7 +385,7 @@ export function DistributionSection({
       ministryId: item.type === 'PAYMENT' ? item.ministryId : null,
       parts: cash ? [draftPart(cash.id)] : [],
     };
-    change([...lines, line]);
+    change(item.kind === 'TITHE_OF_TITHES' ? [line, ...lines] : [...lines, line]);
     return line.id;
   }
 
@@ -348,13 +395,13 @@ export function DistributionSection({
       setAddMissing(true);
       return;
     }
-    appendLine(item);
+    insertLine(item);
     setAdding('');
     say(`Se agregó una línea de «${item.name}».`);
   }
 
   const awaitNewFund = useNewFund(lineItems, (item, fundName) => {
-    const lineId = appendLine(item);
+    const lineId = insertLine(item);
     setNewFundLines((was) => [...was, lineId]);
     say(`Se creó el fondo «${fundName}». Su línea quedó en el reparto en $0; lo ya llenado sigue igual.`);
   });
@@ -458,6 +505,21 @@ export function DistributionSection({
                     {canWrite ? (
                       <>
                         <div className="space-y-2.5 empty:hidden 2xl:col-start-2 2xl:row-start-1">
+                          {item?.kind === 'TITHE_OF_TITHES' && (
+                            <TitheProposal
+                              tithes={distribution.tithes}
+                              proposal={distribution.titheProposal}
+                              total={total}
+                              onUse={() =>
+                                // In one account: the one of the first part.
+                                updateParts(line.id, ([first]) => {
+                                  const accountId = first?.accountId ?? cash?.id;
+                                  if (!accountId) return [];
+                                  return [{ ...(first ?? draftPart(accountId)), amount: typed(distribution.titheProposal) }];
+                                })
+                              }
+                            />
+                          )}
                           {item && item.kind !== 'TITHE_OF_TITHES' && (
                             <Input
                               aria-label={`Concepto de ${name}`}
@@ -725,6 +787,8 @@ export function DistributionSection({
           onOpenChange={setCreatingFund}
           action={createFundAction}
           onCreated={(fund) => {
+            // The template that comes back already has the new line item: its line is added below.
+            keep();
             awaitNewFund(fund);
             onFundCreated();
           }}
