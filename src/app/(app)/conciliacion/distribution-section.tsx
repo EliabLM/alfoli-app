@@ -89,15 +89,25 @@ function useAutosave(reconciliationId: string, saved: boolean, delay: number) {
     }
   }
 
-  // Leaving the screen with a change still waiting saves it at once.
+  // Leaving the screen, hiding the page or closing the tab with a change still
+  // waiting saves it at once: the browser may not wait for the delay.
   const pending = useRef(flush);
   pending.current = flush;
-  useEffect(
-    () => () => {
+  useEffect(() => {
+    const now = () => {
       if (timer.current) void pending.current();
-    },
-    [],
-  );
+    };
+    const onHidden = () => {
+      if (document.visibilityState === 'hidden') now();
+    };
+    document.addEventListener('visibilitychange', onHidden);
+    window.addEventListener('pagehide', now);
+    return () => {
+      document.removeEventListener('visibilitychange', onHidden);
+      window.removeEventListener('pagehide', now);
+      now();
+    };
+  }, []);
 
   function schedule(lines: DraftLine[]) {
     latest.current = lines;
