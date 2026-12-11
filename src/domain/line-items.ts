@@ -5,7 +5,7 @@
  */
 
 import { MAX_CATALOG_NAME_LENGTH, planItemRename, planNewItem, type CatalogItem } from './catalog';
-import type { Fund, Rejection } from './funds';
+import { plainName, type Fund, type Rejection } from './funds';
 
 export type LineItemType = 'PAYMENT' | 'TRANSFER';
 
@@ -116,18 +116,15 @@ export function byCatalogOrder(a: LineItem, b: LineItem): number {
   return Number(b.active) - Number(a.active) || RANK[a.kind] - RANK[b.kind] || a.name.localeCompare(b.name, 'es');
 }
 
-/** Names as the unique index of the church compares them, whatever the capitals; accents too, so they are told apart by eye. */
-const plain = (name: string) => name.normalize('NFD').replace(/\p{M}/gu, '').toLocaleLowerCase('es');
-
 /**
  * The line item a new fund is born with, so it shows in the next distribution
  * (issue 172): a transfer to it, with its name. If a line item already has
  * that name, it says it is the transfer, as the migration of the fixed ones did.
  */
 export function planFundLineItem(items: readonly { name: string }[], fund: { id: string; name: string }): NewLineItem {
-  const taken = new Set(items.map((item) => plain(item.name)));
+  const taken = new Set(items.map((item) => plainName(item.name)));
   let name = fund.name;
-  for (let number = 1; taken.has(plain(name)); number += 1) {
+  for (let number = 1; taken.has(plainName(name)); number += 1) {
     const suffix = number === 1 ? ' (traslado)' : ` (traslado ${number})`;
     name = `${fund.name.slice(0, MAX_CATALOG_NAME_LENGTH - suffix.length).trimEnd()}${suffix}`;
   }

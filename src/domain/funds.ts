@@ -43,7 +43,11 @@ function cleanName(name: string): string {
   return name.trim().replace(/\s+/g, ' ');
 }
 
-const sameName = (a: string, b: string) => a.toLocaleLowerCase('es') === b.toLocaleLowerCase('es');
+/**
+ * A name without its capitals nor its accents: two names that differ only in
+ * those are told apart by eye with difficulty, so they count as the same.
+ */
+export const plainName = (name: string) => name.normalize('NFD').replace(/\p{M}/gu, '').toLocaleLowerCase('es');
 
 /** Error for a fund name, or null if it can be used. `selfId` is the fund being renamed. */
 function nameError(funds: readonly Fund[], name: string, selfId?: string): string | null {
@@ -52,7 +56,7 @@ function nameError(funds: readonly Fund[], name: string, selfId?: string): strin
     return `El nombre del fondo debe tener como máximo ${MAX_FUND_NAME_LENGTH} caracteres.`;
   }
   // Inactive funds keep their name: they still show in the ledger.
-  const taken = funds.some((fund) => fund.id !== selfId && sameName(fund.name, name));
+  const taken = funds.some((fund) => fund.id !== selfId && plainName(fund.name) === plainName(name));
   return taken ? FUND_NAME_TAKEN : null;
 }
 
