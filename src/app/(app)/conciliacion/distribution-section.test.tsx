@@ -157,7 +157,6 @@ describe('the step Reparto of the reconciliation (issue 164)', () => {
     const add = screen.getByRole('combobox', { name: 'Agregar línea' });
     expect(within(add).getAllByRole('option').map((option) => option.textContent)).toEqual([
       'Elija un rubro',
-      'Diezmo de diezmos · traslado',
       'Nómina',
       'Arriendo',
       'Servicios públicos',
@@ -579,6 +578,26 @@ describe('the line of the tithe of tithes (issue 167)', () => {
 
     expect(amount().value).toBe('144.000');
     expect(use('$200.000')).toBeTruthy();
+  });
+
+  const offered = () =>
+    within(screen.getByRole('combobox', { name: 'Agregar línea' }))
+      .getAllByRole('option')
+      .map((option) => option.textContent);
+
+  it('is not offered by «Agregar línea» while the distribution has it, and is again once removed (issue 228)', () => {
+    show();
+    expect(offered()).not.toContain('Diezmo de diezmos · traslado');
+    // Any other line item can have several lines.
+    expect(offered()).toContain('Nómina');
+    expect(offered()).toContain('Gabinete infantil · traslado');
+
+    fireEvent.click(screen.getByRole('button', { name: 'Quitar la línea Diezmo de diezmos' }));
+    expect(offered()).toContain('Diezmo de diezmos · traslado');
+
+    fireEvent.change(screen.getByRole('combobox', { name: 'Agregar línea' }), { target: { value: tithe.id } });
+    fireEvent.click(screen.getByRole('button', { name: 'Agregar' }));
+    expect(offered()).not.toContain('Diezmo de diezmos · traslado');
   });
 
   it('goes back as the first line when it is added again, in zero', async () => {
