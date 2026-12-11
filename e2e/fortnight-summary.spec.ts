@@ -67,7 +67,7 @@ test('resumen de la quincena: sube con cada movimiento, trae el saldo anterior y
   await expect(summary).toContainText('Como en la hoja. Se actualiza con cada movimiento.');
   await expect(summary).toContainText('Sobres y transferencias, anónimos incluidos');
   await expect(summary).toContainText('En efectivo y por transferencia');
-  await expect(summary).toContainText('Fondos de diezmos y de ofrendas al cargar los saldos iniciales');
+  await expect(summary).toContainText('Fondo General al cargar los saldos iniciales');
 
   const envelopes = page.getByRole('region', { name: 'Sobres' });
   await countEnvelope(envelopes, MEMBER, '120000');
