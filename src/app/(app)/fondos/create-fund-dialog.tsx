@@ -55,7 +55,7 @@ function CreateFundForm({ action, onCreated, onCancel }: { action: Action; onCre
           Si el fondo ya tenía plata en papel, anótela: queda como su primera entrada.
         </p>
       </div>
-      <Alert variant="info">También se crea su rubro de traslado, con el mismo nombre, para que salga en el reparto.</Alert>
+      <Alert variant="info">Se crea también su rubro de traslado para el reparto.</Alert>
       <div className="flex flex-wrap gap-2">
         <Button type="submit" disabled={pending} className="flex-1 basis-36">
           {pending ? 'Creando…' : 'Crear fondo'}
