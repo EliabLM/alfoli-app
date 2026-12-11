@@ -5,13 +5,22 @@
  * each one an account and an amount. Pure: no database or framework.
  */
 
-import { cashAccount, type MoneyAccount } from './accounts';
-import type { CatalogItem } from './catalog';
-import type { Fund, Rejection } from './funds';
-import { fundAccountBalances, generalFund, MAX_CONCEPT_LENGTH, type Entry } from './ledger';
-import { byCatalogOrder, type LineItem } from './line-items';
-import { decimalFromCents, parsePesos, type Cents } from './money';
-import { openRejection, type Reconciliation } from './reconciliation';
+import { cashAccount, type MoneyAccount } from "./accounts";
+import type { CatalogItem } from "./catalog";
+import type { Fund, Rejection } from "./funds";
+import {
+  accountBalances,
+  generalFund,
+  MAX_CONCEPT_LENGTH,
+  type Entry,
+} from "./ledger";
+import { byCatalogOrder, type LineItem } from "./line-items";
+import { decimalFromCents, parsePesos, type Cents } from "./money";
+import {
+  beforeDistribution,
+  openRejection,
+  type Reconciliation,
+} from "./reconciliation";
 
 /** Where the money of a line goes out from, and how much. */
 export type DistributionPart = { accountId: string; amount: Cents };
@@ -28,11 +37,20 @@ export type DistributionLine = {
 };
 
 /** What the fund General holds in one account, the money the meeting distributes. */
-export type AvailableMoney = { accountId: string; name: string; available: Cents };
+export type AvailableMoney = {
+  accountId: string;
+  name: string;
+  available: Cents;
+};
 
 export type AccountLeft = AvailableMoney & { distributed: Cents; left: Cents };
 
-export type DistributionSheet = { accounts: AccountLeft[]; available: Cents; distributed: Cents; left: Cents };
+export type DistributionSheet = {
+  accounts: AccountLeft[];
+  available: Cents;
+  distributed: Cents;
+  left: Cents;
+};
 
 /** The catalogs of the church a line points to. */
 export type DistributionCatalogs = {
@@ -71,14 +89,26 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
  * The money of the fund General in each account (story 11): every active
  * account, and a deactivated one while the fund holds money in it. Every entry
  * counts, the pending ones too, so the loose expenses recorded before the
- * meeting are already taken off. The set-aside funds keep their money apart.
+ * meeting are already taken off. It is the money before the distribution of
+ * this meeting, the same book the real money is compared with (issue 173).
+ * The set-aside funds keep their money apart.
  */
-export function availableMoney(funds: readonly Fund[], entries: readonly Entry[], accounts: readonly MoneyAccount[]): AvailableMoney[] {
+export function availableMoney(
+  funds: readonly Fund[],
+  entries: readonly Entry[],
+  accounts: readonly MoneyAccount[],
+): AvailableMoney[] {
   const general = generalFund(funds);
-  const balances = general ? fundAccountBalances(entries, general.id) : new Map<string, Cents>();
+  const balances = general
+    ? accountBalances(beforeDistribution(entries, null), general.id)
+    : new Map<string, Cents>();
   return accounts
     .filter((account) => account.active || balances.get(account.id))
-    .map((account) => ({ accountId: account.id, name: account.name, available: balances.get(account.id) ?? 0n }));
+    .map((account) => ({
+      accountId: account.id,
+      name: account.name,
+      available: balances.get(account.id) ?? 0n,
+    }));
 }
 
 /** An amount being typed, for the figures that follow it live: nothing, or what is not whole pesos, is zero. */
@@ -87,30 +117,45 @@ export function partAmount(typed: string): Cents {
   return amount.ok ? amount.cents : 0n;
 }
 
-const lineTotal = (line: Pick<DistributionLine, 'parts'>) => line.parts.reduce((total, part) => total + part.amount, 0n);
+const lineTotal = (line: Pick<DistributionLine, "parts">) =>
+  line.parts.reduce((total, part) => total + part.amount, 0n);
 
 /**
  * What is distributed and what is left, in all and by account (stories 12 and
  * 23). Left can go below zero: an overdrawn account never blocks.
  */
-export function distributionSheet(available: readonly AvailableMoney[], lines: readonly Pick<DistributionLine, 'parts'>[]): DistributionSheet {
+export function distributionSheet(
+  available: readonly AvailableMoney[],
+  lines: readonly Pick<DistributionLine, "parts">[],
+): DistributionSheet {
   const used = new Map<string, Cents>();
-  for (const part of lines.flatMap((line) => line.parts)) used.set(part.accountId, (used.get(part.accountId) ?? 0n) + part.amount);
+  for (const part of lines.flatMap((line) => line.parts))
+    used.set(part.accountId, (used.get(part.accountId) ?? 0n) + part.amount);
   const rows = available.map((money) => {
     const distributed = used.get(money.accountId) ?? 0n;
     return { ...money, distributed, left: money.available - distributed };
   });
   const total = rows.reduce((sum, row) => sum + row.available, 0n);
   const distributed = lines.reduce((sum, line) => sum + lineTotal(line), 0n);
-  return { accounts: rows, available: total, distributed, left: total - distributed };
+  return {
+    accounts: rows,
+    available: total,
+    distributed,
+    left: total - distributed,
+  };
 }
 
 /** The parts of a line, each in an active account: one deactivated since goes to Efectivo, added to what is there. */
-function partsInActiveAccounts(parts: readonly DistributionPart[], accounts: readonly MoneyAccount[]): DistributionPart[] {
+function partsInActiveAccounts(
+  parts: readonly DistributionPart[],
+  accounts: readonly MoneyAccount[],
+): DistributionPart[] {
   const cash = cashAccount(accounts);
   const merged: DistributionPart[] = [];
   for (const part of parts) {
-    const active = accounts.some((account) => account.id === part.accountId && account.active);
+    const active = accounts.some(
+      (account) => account.id === part.accountId && account.active,
+    );
     const accountId = active || !cash ? part.accountId : cash.id;
     const same = merged.find((other) => other.accountId === accountId);
     if (same) same.amount += part.amount;
@@ -134,7 +179,8 @@ export function distributionTemplate(
 ): DistributionLine[] {
   const { lineItems, accounts, ministries } = catalogs;
   const cash = cashAccount(accounts);
-  const passes = (item: LineItem | undefined): item is LineItem => Boolean(item?.active && item.kind !== 'OTHER_EXPENSES');
+  const passes = (item: LineItem | undefined): item is LineItem =>
+    Boolean(item?.active && item.kind !== "OTHER_EXPENSES");
 
   if (!previous) {
     return lineItems
@@ -143,24 +189,42 @@ export function distributionTemplate(
       .map((item) => ({
         id: newId(),
         lineItemId: item.id,
-        concept: '',
-        ministryId: item.type === 'PAYMENT' ? item.ministryId : null,
+        concept: "",
+        ministryId: item.type === "PAYMENT" ? item.ministryId : null,
         parts: cash ? [{ accountId: cash.id, amount: 0n }] : [],
       }));
   }
 
   return previous.flatMap((line) => {
-    const item = lineItems.find((candidate) => candidate.id === line.lineItemId);
+    const item = lineItems.find(
+      (candidate) => candidate.id === line.lineItemId,
+    );
     if (!passes(item)) return [];
-    const ministryActive = ministries.some((ministry) => ministry.id === line.ministryId && ministry.active);
-    const ministryId = item.type !== 'PAYMENT' ? null : ministryActive ? line.ministryId : item.ministryId;
-    return [{ id: newId(), lineItemId: item.id, concept: line.concept, ministryId, parts: partsInActiveAccounts(line.parts, accounts) }];
+    const ministryActive = ministries.some(
+      (ministry) => ministry.id === line.ministryId && ministry.active,
+    );
+    const ministryId =
+      item.type !== "PAYMENT"
+        ? null
+        : ministryActive
+          ? line.ministryId
+          : item.ministryId;
+    return [
+      {
+        id: newId(),
+        lineItemId: item.id,
+        concept: line.concept,
+        ministryId,
+        parts: partsInActiveAccounts(line.parts, accounts),
+      },
+    ];
   });
 }
 
-const cleanConcept = (concept: string) => concept.trim().replace(/\s+/g, ' ');
+const cleanConcept = (concept: string) => concept.trim().replace(/\s+/g, " ");
 
-const lowerFirst = (text: string) => text.charAt(0).toLocaleLowerCase('es') + text.slice(1);
+const lowerFirst = (text: string) =>
+  text.charAt(0).toLocaleLowerCase("es") + text.slice(1);
 
 /** One line as the treasurer left it, checked against the catalogs. `stored` is the line before, if it was saved. */
 function planLine(
@@ -170,44 +234,70 @@ function planLine(
 ): { ok: true; line: DistributionLine } | Rejection {
   // The catalogs come from the church of the user: an item of another church is not there.
   const item = lineItems.find((candidate) => candidate.id === input.lineItemId);
-  if (!item) return reject('El rubro no existe.');
+  if (!item) return reject("El rubro no existe.");
   // What the line already had stays even if it was deactivated since; only a new choice has to be active.
   const kept = stored?.lineItemId === item.id ? stored : undefined;
-  if (!item.active && !kept) return reject(`El rubro «${item.name}» está desactivado: elija otro.`);
+  if (!item.active && !kept)
+    return reject(`El rubro «${item.name}» está desactivado: elija otro.`);
 
   const concept = cleanConcept(input.concept);
   if (concept.length > MAX_CONCEPT_LENGTH) {
-    return reject(`El concepto de la línea «${item.name}» debe tener como máximo ${MAX_CONCEPT_LENGTH} caracteres.`);
+    return reject(
+      `El concepto de la línea «${item.name}» debe tener como máximo ${MAX_CONCEPT_LENGTH} caracteres.`,
+    );
   }
 
   // Nómina has a line per person: the concept tells them apart.
   const label = concept || item.name;
   let ministryId: string | null = null;
-  if (item.type === 'PAYMENT') {
+  if (item.type === "PAYMENT") {
     ministryId = input.ministryId ?? item.ministryId;
-    const ministry = ministries.find((candidate) => candidate.id === ministryId);
-    if (!ministry) return reject('El ministerio no existe.');
-    if (!ministry.active && kept?.ministryId !== ministry.id) return reject(`El ministerio «${ministry.name}» está desactivado: elija otro.`);
+    const ministry = ministries.find(
+      (candidate) => candidate.id === ministryId,
+    );
+    if (!ministry) return reject("El ministerio no existe.");
+    if (!ministry.active && kept?.ministryId !== ministry.id)
+      return reject(
+        `El ministerio «${ministry.name}» está desactivado: elija otro.`,
+      );
   }
 
-  if (input.parts.length === 0) return reject(`Elija la cuenta de la línea «${label}».`);
+  if (input.parts.length === 0)
+    return reject(`Elija la cuenta de la línea «${label}».`);
   const parts: DistributionPart[] = [];
   for (const part of input.parts) {
-    const account = accounts.find((candidate) => candidate.id === part.accountId);
-    if (!account) return reject('La cuenta no existe.');
-    if (!account.active && !kept?.parts.some((before) => before.accountId === account.id)) {
-      return reject(`La cuenta «${account.name}» está desactivada: elija otra.`);
+    const account = accounts.find(
+      (candidate) => candidate.id === part.accountId,
+    );
+    if (!account) return reject("La cuenta no existe.");
+    if (
+      !account.active &&
+      !kept?.parts.some((before) => before.accountId === account.id)
+    ) {
+      return reject(
+        `La cuenta «${account.name}» está desactivada: elija otra.`,
+      );
     }
-    if (parts.some((other) => other.accountId === account.id)) return reject(`La línea «${label}» ya tiene una parte en ${account.name}.`);
-    const amount = part.amount.trim() ? parsePesos(part.amount, { allowZero: true }) : ({ ok: true, cents: 0n } as const);
+    if (parts.some((other) => other.accountId === account.id))
+      return reject(
+        `La línea «${label}» ya tiene una parte en ${account.name}.`,
+      );
+    const amount = part.amount.trim()
+      ? parsePesos(part.amount, { allowZero: true })
+      : ({ ok: true, cents: 0n } as const);
     if (!amount.ok) return reject(`${label}: ${lowerFirst(amount.errors[0])}`);
     parts.push({ accountId: account.id, amount: amount.cents });
   }
 
-  return { ok: true, line: { id: input.id, lineItemId: item.id, concept, ministryId, parts } };
+  return {
+    ok: true,
+    line: { id: input.id, lineItemId: item.id, concept, ministryId, parts },
+  };
 }
 
-const sameLine = (a: DistributionLine, b: DistributionLine) => JSON.stringify(distributionLineSnapshot(a)) === JSON.stringify(distributionLineSnapshot(b));
+const sameLine = (a: DistributionLine, b: DistributionLine) =>
+  JSON.stringify(distributionLineSnapshot(a)) ===
+  JSON.stringify(distributionLineSnapshot(b));
 
 /**
  * The distribution as the treasurer leaves it (stories 15, 18, 19 and 25),
@@ -216,17 +306,22 @@ const sameLine = (a: DistributionLine, b: DistributionLine) => JSON.stringify(di
  * A line in zero is kept: it creates nothing, but it stays in the template.
  */
 export function planDistribution(
-  reconciliation: Pick<Reconciliation, 'status' | 'opening'> | null,
+  reconciliation: Pick<Reconciliation, "status" | "opening"> | null,
   stored: readonly DistributionLine[],
   input: readonly DistributionLineInput[],
   catalogs: DistributionCatalogs,
 ): DistributionPlan {
   const rejection = openRejection(reconciliation);
   if (rejection) return rejection;
-  if (reconciliation!.opening) return reject('La conciliación de los saldos iniciales no tiene reparto.');
-  if (input.length > MAX_DISTRIBUTION_LINES) return reject(`El reparto no puede tener más de ${MAX_DISTRIBUTION_LINES} líneas.`);
+  if (reconciliation!.opening)
+    return reject("La conciliación de los saldos iniciales no tiene reparto.");
+  if (input.length > MAX_DISTRIBUTION_LINES)
+    return reject(
+      `El reparto no puede tener más de ${MAX_DISTRIBUTION_LINES} líneas.`,
+    );
   const ids = input.map((line) => line.id);
-  if (ids.some((id) => !UUID.test(id)) || new Set(ids).size !== ids.length) return reject('La línea no existe.');
+  if (ids.some((id) => !UUID.test(id)) || new Set(ids).size !== ids.length)
+    return reject("La línea no existe.");
 
   const before = new Map(stored.map((line) => [line.id, line]));
   const lines: DistributionLine[] = [];
@@ -246,8 +341,15 @@ export function planDistribution(
 }
 
 /** A line of Otros gastos with money needs its concept: it is for something that happens once. Never blocks saving. */
-export function conceptMissing(line: Pick<DistributionLine, 'concept' | 'parts'>, item: Pick<LineItem, 'kind'> | undefined): boolean {
-  return item?.kind === 'OTHER_EXPENSES' && !line.concept.trim() && lineTotal(line) > 0n;
+export function conceptMissing(
+  line: Pick<DistributionLine, "concept" | "parts">,
+  item: Pick<LineItem, "kind"> | undefined,
+): boolean {
+  return (
+    item?.kind === "OTHER_EXPENSES" &&
+    !line.concept.trim() &&
+    lineTotal(line) > 0n
+  );
 }
 
 /** A line as the audit log keeps it: ids and amounts, with the account and amount flat while it has one part. */
@@ -261,11 +363,21 @@ export type DistributionLineSnapshot = {
   parts?: { accountId: string; amount: string }[];
 };
 
-export function distributionLineSnapshot(line: DistributionLine): DistributionLineSnapshot {
+export function distributionLineSnapshot(
+  line: DistributionLine,
+): DistributionLineSnapshot {
   const { id: lineId, lineItemId, concept, ministryId, parts } = line;
   const money =
     parts.length === 1
-      ? { accountId: parts[0].accountId, amount: decimalFromCents(parts[0].amount) }
-      : { parts: parts.map((part) => ({ accountId: part.accountId, amount: decimalFromCents(part.amount) })) };
+      ? {
+          accountId: parts[0].accountId,
+          amount: decimalFromCents(parts[0].amount),
+        }
+      : {
+          parts: parts.map((part) => ({
+            accountId: part.accountId,
+            amount: decimalFromCents(part.amount),
+          })),
+        };
   return { lineId, lineItemId, concept, ministryId, ...money };
 }
