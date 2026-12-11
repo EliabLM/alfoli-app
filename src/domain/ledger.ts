@@ -8,6 +8,7 @@
 import { cashAccount, type MoneyAccount } from './accounts';
 import type { CatalogItem } from './catalog';
 import type { Fund, Rejection } from './funds';
+import type { Outflow } from './fund-ledger';
 import type { Member } from './members';
 import { groupPesos, parsePesos, type Cents } from './money';
 
@@ -691,6 +692,8 @@ export function ledger(
     lineItems?: readonly CatalogItem[];
     members?: readonly Member[];
     accounts?: readonly MoneyAccount[];
+    /** The outflows of the set-aside funds: they take money out of their fund, never out of an account. */
+    outflows?: readonly Outflow[];
   } = {},
 ): Ledger {
   const fundBalance = new Map<string, Cents>();

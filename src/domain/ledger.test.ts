@@ -482,6 +482,20 @@ describe('ledger with expenses', () => {
     expect(byFund).toContainEqual({ fundId: 'f-pt', name: 'Protemplo', balance: -500_000n });
   });
 
+  it('takes the outflows of a set-aside fund out of its balance, and nothing else (issue 170)', () => {
+    const transfer = { ...expense('2026-12-08', 500_000n, 'f-gn', 'a-ef'), type: 'FUND_TRANSFER' as const, ministryId: null, toFundId: 'f-pt' };
+    const outflow = { id: 'o-1', fundId: 'f-pt', date: '2026-12-09', concept: 'Cemento', amount: 200_000n, recordedAt: new Date() };
+
+    const { byFund, byAccount, total, rows } = ledger(funds, [transfer], { ministries, lineItems, accounts, outflows: [outflow] });
+
+    expect(byFund).toContainEqual({ fundId: 'f-pt', name: 'Protemplo', balance: 300_000n });
+    expect(byFund).toContainEqual({ fundId: 'f-gn', name: 'General', balance: -500_000n });
+    // An outflow has no account and is not a movement of the book.
+    expect(byAccount).toContainEqual(expect.objectContaining({ accountId: 'a-ef', balance: 0n }));
+    expect(total).toBe(0n);
+    expect(rows.map((row) => row.id)).toEqual([transfer.id]);
+  });
+
   it('lists apart the payments to related parties, with their total', () => {
     const paid = expense('2026-12-08', 2_000_000n, 'f-gn', 'a-ef', { relatedParty: true });
     const other = expense('2026-12-09', 700_000n, 'f-gn', 'a-ef');
