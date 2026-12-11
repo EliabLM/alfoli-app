@@ -204,6 +204,43 @@ describe('the migration of the line items to payments and transfers', () => {
     expect(await lineItemsOf(a.churchId)).toHaveLength(3);
   });
 
+  it('takes as the fixed Diezmo de diezmos the one that has no expenses', async () => {
+    // The expense is of the first one.
+    const a = await churchWith('Iglesia A', [{ name: 'Aseo' }, { name: 'Diezmo de diezmos', active: false }]);
+
+    await migrate();
+
+    expect(await lineItemsOf(a.churchId)).toEqual(
+      expect.arrayContaining([payment(a, 'Aseo'), titheOfTithes(a, { id: a.lineItemIds[1] })]),
+    );
+    expect(await lineItemsOf(a.churchId)).toHaveLength(4);
+  });
+
+  it('leaves a Diezmo de diezmos with expenses as a payment, and adds the fixed one apart', async () => {
+    const a = await churchWith('Iglesia A', [{ name: 'Diezmo de diezmos' }]);
+    // Its name is taken too: the fixed one goes to the next.
+    const b = await churchWith('Iglesia B', [{ name: 'diezmo de diezmos' }, { name: 'Diezmo de diezmos (traslado)' }]);
+    const before = await entriesOf(a.churchId);
+
+    await migrate();
+
+    expect(await lineItemsOf(a.churchId)).toEqual(
+      expect.arrayContaining([
+        payment(a, 'Diezmo de diezmos', { id: a.lineItemIds[0] }),
+        titheOfTithes(a, { name: 'Diezmo de diezmos (traslado)' }),
+      ]),
+    );
+    expect(await lineItemsOf(a.churchId)).toHaveLength(4);
+    expect(await lineItemsOf(b.churchId)).toEqual(
+      expect.arrayContaining([
+        payment(b, 'diezmo de diezmos', { id: b.lineItemIds[0] }),
+        payment(b, 'Diezmo de diezmos (traslado)', { id: b.lineItemIds[1] }),
+        titheOfTithes(b, { name: 'Diezmo de diezmos (traslado 2)' }),
+      ]),
+    );
+    expect(await entriesOf(a.churchId)).toEqual(before);
+  });
+
   it('takes only one of two that differ by an accent, the one written as the fixed one', async () => {
     const a = await churchWith('Iglesia A', [{ name: 'Nomina' }, { name: 'Nómina' }]);
 
