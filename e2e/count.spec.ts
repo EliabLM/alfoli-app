@@ -41,7 +41,6 @@ test('conteo: envelopes, cash offerings, transfers and distribution go into the 
   await distribution.getByRole('button', { name: 'Registrar gasto' }).click();
   const expense = page.getByRole('dialog', { name: /^Registrar (movimiento|gasto)$/ });
   await expense.getByLabel('Monto').pressSequentially('80000');
-  await pickFund(expense, 'General');
   await expense.getByLabel('Ministerio').selectOption({ label: 'Administración' });
   await expense.getByLabel('Concepto').fill('Aseo del templo');
   await save(expense, 'Gasto');

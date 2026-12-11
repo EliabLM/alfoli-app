@@ -270,9 +270,9 @@ describe('closingDifferences: what a closed reconciliation shows', () => {
 
 describe('the real money against the fund General only (issue 173)', () => {
   const general = offerings.id;
-  const offering = entry('2026-12-04', { amount: 100_000_000n });
-  // The distribution moves money to the Diezmo de diezmos: the pastors keep it apart, out of the count.
-  const toTithes = entry('2026-12-06', { type: 'FUND_TRANSFER', incomeClass: null, amount: 10_000_000n, toFundId: 'f-dd' });
+  const offering = entry('2026-12-04', { amount: 100_000_000n, reconciliationId: 'c-1' });
+  // The distribution of the meeting before moved money to the Diezmo de diezmos: the pastors keep it apart, out of the count.
+  const toTithes = entry('2026-12-06', { type: 'FUND_TRANSFER', incomeClass: null, amount: 10_000_000n, toFundId: 'f-dd', reconciliationId: 'c-1' });
   // An old income of a set-aside fund, recorded in the book before.
   const oldBuilding = entry('2026-11-20', { incomeClass: null, amount: 7_000_000n, fundId: 'f-pt', accountId: nequi.id, reconciliationId: 'c-1' });
   const entries = [offering, toTithes, oldBuilding];
@@ -289,7 +289,15 @@ describe('the real money against the fund General only (issue 173)', () => {
 
   it('keeps every fund in a reconciliation that counted them all, closed before', () => {
     expect(closingDifferences(entries, accounts, {})).toEqual([line(cash, 100_000_000n), line(nequi, 7_000_000n)]);
-    expect(closingDifferences(entries, accounts, {}, general)).toEqual([line(cash, 90_000_000n), line(nequi, 0n)]);
+    expect(closingDifferences(entries, accounts, {}, { fundId: general, reconciliationId: 'c-2' })).toEqual([line(cash, 90_000_000n), line(nequi, 0n)]);
+  });
+
+  it('compares a meeting before its own distribution: the pastors count the money before setting it apart', () => {
+    const pending = [{ ...offering, reconciliationId: null }, { ...toTithes, reconciliationId: null }];
+
+    expect(accountDifferences(pending, accounts, {}, general)).toEqual([line(cash, 100_000_000n), line(nequi, 0n), line(pastorNequi, 0n)]);
+    // Its minutes show what the meeting saw; the next one no longer counts what was set apart.
+    expect(closingDifferences(entries, accounts, {}, { fundId: general, reconciliationId: 'c-1' })).toEqual([line(cash, 100_000_000n), line(nequi, 0n)]);
   });
 
   it('asks for no real money in a deactivated account that only holds money of a set-aside fund', () => {

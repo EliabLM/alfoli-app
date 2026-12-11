@@ -17,7 +17,6 @@ test('libro sin conexión: saldos, movimientos y personas vinculadas dicen que n
   await page.goto('/libro');
   const expense = await openRecord(page, 'Gasto');
   await expense.getByLabel('Monto').pressSequentially('30000');
-  await pickFund(expense, 'General');
   await expense.getByLabel('Ministerio').selectOption({ label: 'Administración' });
   await expense.getByLabel('Concepto').fill('Arreglo inventado');
   await expense.getByLabel('Pago a una persona vinculada a la tesorería').check();

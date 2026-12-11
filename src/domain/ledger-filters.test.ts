@@ -73,12 +73,6 @@ describe('filterRows', () => {
     expect(passing({})).toEqual(entries.map((item) => item.concept));
   });
 
-  it('by fund: a transfer between funds belongs to the origin and to the destination', () => {
-    expect(passing({ fundId: 'f-di' })).toEqual(['tithe']);
-    expect(passing({ fundId: 'f-pt' })).toEqual(['to building', 'to account']);
-    expect(passing({ fundId: 'f-of' })).toEqual(['offering', 'cleaning', 'instruments', 'to building', 'undo instruments', 'pastor offering']);
-  });
-
   it('by account: only its entries, and a transfer between accounts belongs to both', () => {
     expect(passing({ accountId: 'a-ef' })).toEqual(['offering', 'cleaning', 'to building', 'to account']);
     expect(passing({ accountId: 'a-nt' })).toEqual(['tithe', 'instruments', 'undo instruments']);
@@ -104,12 +98,12 @@ describe('filterRows', () => {
   });
 
   it('combines the filters: only what passes all of them', () => {
-    expect(passing({ fundId: 'f-of', accountId: 'a-nt', status: 'PENDING' })).toEqual(['undo instruments']);
+    expect(passing({ accountId: 'a-nt', status: 'PENDING' })).toEqual(['tithe', 'undo instruments']);
     expect(passing({ ministryId: 'mi-adm', status: 'RECONCILED' })).toEqual([]);
   });
 
   it('keeps on each line the balance of the whole book', () => {
-    expect(filterRows(rows, { fundId: 'f-di' }).map((row) => row.balance)).toEqual([rows[1].balance]);
+    expect(filterRows(rows, { memberId: 'm-1' }).map((row) => row.balance)).toEqual([rows[1].balance]);
   });
 });
 
@@ -136,11 +130,6 @@ describe('accountNet: what a row moves in the account the book is filtered by', 
 describe('filterOptions', () => {
   it('offers what the book has, by name, even if it was deactivated since, and every account of the church', () => {
     expect(filterOptions(rows, accounts)).toEqual({
-      funds: [
-        { id: 'f-di', name: 'Diezmos' },
-        { id: 'f-of', name: 'Ofrendas' },
-        { id: 'f-pt', name: 'Protemplo' },
-      ],
       ministries: [
         { id: 'mi-adm', name: 'Administración' },
         { id: 'mi-ala', name: 'Alabanzas' },
@@ -156,15 +145,10 @@ describe('filterOptions', () => {
     });
   });
 
-  it('offers a fund that only received a transfer', () => {
-    const moved = ledger(funds, [entry('move', { type: 'FUND_TRANSFER', toFundId: 'f-pt' })]).rows;
-    expect(filterOptions(moved, accounts).funds.map((item) => item.name)).toEqual(['Ofrendas', 'Protemplo']);
-  });
 });
 
 describe('the filters in the address', () => {
   const all: LedgerFilters = {
-    fundId: 'f-of',
     ministryId: 'mi-adm',
     lineItemId: 'li-aseo',
     accountId: 'a-np',
@@ -175,7 +159,7 @@ describe('the filters in the address', () => {
 
   it('writes them with words in Spanish and reads them back', () => {
     const query = filtersToQuery(all);
-    expect(query).toBe('fondo=f-of&ministerio=mi-adm&rubro=li-aseo&cuenta=a-np&miembro=m-1&estado=pendiente');
+    expect(query).toBe('ministerio=mi-adm&rubro=li-aseo&cuenta=a-np&miembro=m-1&estado=pendiente');
     expect(read(query)).toEqual(all);
     expect(read('cuenta=a-old&estado=conciliado')).toEqual({ accountId: 'a-old', status: 'RECONCILED' });
   });
@@ -184,7 +168,9 @@ describe('the filters in the address', () => {
     expect(filtersToQuery({})).toBe('');
   });
 
-  it('ignores what the book does not have: another church, an old link or a typo', () => {
+  it('ignores what the book does not have: another church, an old link with a fund or a typo', () => {
     expect(read('fondo=f-otra&ministerio=x&rubro=x&cuenta=a-otra&miembro=x&estado=anulado&otro=1')).toEqual({});
+    // The book is that of the fund General (issue 173): it has no filter by fund.
+    expect(read('fondo=f-of')).toEqual({});
   });
 });

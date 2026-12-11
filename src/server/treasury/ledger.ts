@@ -243,6 +243,11 @@ export function getEntry(db: Db, userId: string, entryId: string): Promise<Entry
   });
 }
 
+/** A row of the whole book, by id (issue 173): not yet. */
+export function getEntryRow(_db: Db, _userId: string, _entryId: string): Promise<null> {
+  return Promise.resolve(null);
+}
+
 export type { AccountWithBalance };
 
 /**

@@ -1,6 +1,7 @@
 import { afterAll, beforeEach, describe, expect, it } from 'vitest';
 import { appPool, asApp, ownerPool, resetDatabase } from '@/test/db';
 import { auditLog, church as makeChurch, type Church } from '@/test/church';
+import { oldEntry } from '@/test/old-entries';
 import { createDb } from './db';
 import {
   createFund,
@@ -9,11 +10,11 @@ import {
   deleteEntry,
   editEntry,
   getEntry,
+  getFundLedger,
   getLedger,
   listFunds,
   NotAllowedError,
   recordExpense,
-  recordFundTransfer,
   recordIncome,
 } from './treasury';
 
@@ -67,11 +68,11 @@ describe('editEntry', () => {
   it('corrects a pending income: the ledger and the balances follow, and the audit log keeps before and after', async () => {
     const entry = await recordIncome(db, a.treasurerId, incomeInput(offerings.id));
 
-    await editEntry(db, a.treasurerId, entry.id, form(building.id, { amount: '350.000', accountId: a.nequiId, concept: 'Ofrenda corregida' }));
+    await editEntry(db, a.treasurerId, entry.id, form(offerings.id, { amount: '350.000', accountId: a.nequiId, concept: 'Ofrenda corregida' }));
 
     const book = await getLedger(db, a.treasurerId);
     expect(book.rows).toEqual([
-      expect.objectContaining({ id: entry.id, concept: 'Ofrenda corregida', fundName: 'Protemplo', accountName: 'Nequi del tesorero', income: 35_000_000n }),
+      expect.objectContaining({ id: entry.id, concept: 'Ofrenda corregida', fundName: 'General', accountName: 'Nequi del tesorero', income: 35_000_000n }),
     ]);
     expect(book.total).toBe(35_000_000n);
     expect(book.byAccount.map((item) => [item.name, item.balance])).toEqual([
@@ -85,19 +86,19 @@ describe('editEntry', () => {
       action: 'entry.updated',
       entityId: entry.id,
       before: { type: 'INCOME', amount: '500000.00', fundId: offerings.id, accountId: a.cashId, concept: 'Ofrenda culto dominical' },
-      after: { type: 'INCOME', amount: '350000.00', fundId: building.id, accountId: a.nequiId, concept: 'Ofrenda corregida' },
+      after: { type: 'INCOME', amount: '350000.00', fundId: offerings.id, accountId: a.nequiId, concept: 'Ofrenda corregida' },
     });
   });
 
   it('corrects a pending expense with its ministry and the related-party mark', async () => {
     const entry = await recordExpense(db, a.treasurerId, {
-      ...incomeInput(building.id, { concept: 'Resmas', amount: '40.000' }),
+      ...incomeInput(offerings.id, { concept: 'Resmas', amount: '40.000', incomeClass: undefined }),
       ministryId: infantil.id,
       lineItemId: '',
       relatedParty: false,
     });
 
-    await editEntry(db, a.treasurerId, entry.id, form(building.id, { concept: 'Resmas', amount: '45.000', ministryId: infantil.id, relatedParty: true }));
+    await editEntry(db, a.treasurerId, entry.id, form(offerings.id, { concept: 'Resmas', amount: '45.000', ministryId: infantil.id, relatedParty: true, incomeClass: undefined }));
 
     const book = await getLedger(db, a.treasurerId);
     expect(book.rows).toEqual([expect.objectContaining({ expense: 4_500_000n, relatedParty: true, ministryName: 'Infantil' })]);
@@ -122,12 +123,10 @@ describe('editEntry', () => {
   });
 
   it('rejects an invalid edit without changing the entry or logging it', async () => {
-    // A regular fund fills no default concept (an offering would).
-    const regular = building;
     const entry = await recordIncome(db, a.treasurerId, incomeInput(offerings.id));
 
-    await expect(editEntry(db, a.treasurerId, entry.id, form(regular.id, { amount: '1,5', concept: '' }))).rejects.toMatchObject({
-      errors: ['Falta el concepto.', 'El monto debe ser en pesos enteros, como 150.000.'],
+    await expect(editEntry(db, a.treasurerId, entry.id, form(offerings.id, { amount: '1,5', date: '' }))).rejects.toMatchObject({
+      errors: ['La fecha no es válida.', 'El monto debe ser en pesos enteros, como 150.000.'],
     });
 
     expect((await getLedger(db, a.treasurerId)).rows[0]).toMatchObject({ concept: 'Ofrenda culto dominical', income: 50_000_000n });
@@ -164,7 +163,7 @@ describe('editEntry', () => {
 describe('deleteEntry', () => {
   it('deletes a pending entry: the ledger and the balances follow, and the audit log keeps what it was', async () => {
     const keep = await recordIncome(db, a.treasurerId, incomeInput(offerings.id, { concept: 'Se queda', amount: '100.000' }));
-    const entry = await recordIncome(db, a.treasurerId, incomeInput(building.id, { concept: 'Se borra', amount: '250.000' }));
+    const entry = await recordIncome(db, a.treasurerId, incomeInput(offerings.id, { concept: 'Se borra', amount: '250.000' }));
 
     await deleteEntry(db, a.treasurerId, entry.id);
 
@@ -176,7 +175,7 @@ describe('deleteEntry', () => {
       userId: a.treasurerId,
       action: 'entry.deleted',
       entityId: entry.id,
-      before: { type: 'INCOME', concept: 'Se borra', amount: '250000.00', fundId: building.id },
+      before: { type: 'INCOME', concept: 'Se borra', amount: '250000.00', fundId: offerings.id },
       after: null,
     });
   });
@@ -224,32 +223,25 @@ describe('getEntry', () => {
 });
 
 describe('a transfer', () => {
+  // One recorded before issue 173: now only the distribution of a closing moves money between funds.
   const transfer = () =>
-    recordFundTransfer(db, a.treasurerId, {
-      date: '2026-12-06',
-      concept: 'A protemplo',
-      amount: '100.000',
-      fromFundId: offerings.id,
-      toFundId: building.id,
-      accountId: a.cashId,
-    });
+    oldEntry(a, { type: 'FUND_TRANSFER', date: '2026-12-06', concept: 'A protemplo', amount: '100000.00', fundId: offerings.id, toFundId: building.id, accountId: a.cashId });
 
   it('is deleted like any pending entry: both funds go back and the audit log keeps it', async () => {
     await recordIncome(db, a.treasurerId, incomeInput(offerings.id));
     const moved = await transfer();
 
-    await deleteEntry(db, a.treasurerId, moved.id);
+    await deleteEntry(db, a.treasurerId, moved);
 
-    const book = await getLedger(db, a.treasurerId);
-    expect(book.byFund.find((fund) => fund.fundId === building.id)?.balance).toBe(0n);
-    expect(book.byFund.find((fund) => fund.fundId === offerings.id)?.balance).toBe(50_000_000n);
-    expect((await entryLog(a.churchId)).at(-1)).toMatchObject({ action: 'entry.deleted', entityId: moved.id, before: { type: 'FUND_TRANSFER', toFundId: building.id } });
+    expect((await getFundLedger(db, a.treasurerId, building.id))?.balance).toBe(0n);
+    expect((await getLedger(db, a.treasurerId)).total).toBe(50_000_000n);
+    expect((await entryLog(a.churchId)).at(-1)).toMatchObject({ action: 'entry.deleted', entityId: moved, before: { type: 'FUND_TRANSFER', toFundId: building.id } });
   });
 
   it('is not edited: it is deleted and recorded again', async () => {
     const moved = await transfer();
 
-    await expect(editEntry(db, a.treasurerId, moved.id, form(offerings.id, { amount: '5.000' }))).rejects.toMatchObject({
+    await expect(editEntry(db, a.treasurerId, moved, form(offerings.id, { amount: '5.000' }))).rejects.toMatchObject({
       errors: ['Un traslado no se edita: bórrelo y regístrelo de nuevo.'],
     });
   });

@@ -106,7 +106,7 @@ export function Balances({
 }: {
   total: string;
   pending: number;
-  byFund: BalanceItem[];
+  byFund?: BalanceItem[];
   byAccount: BalanceItem[];
   /** The account the book is filtered by, if any. */
   accountId?: string;
@@ -153,7 +153,7 @@ export function Balances({
             Total <b className="text-[15px] text-foreground tabular-nums">{total}</b>
           </span>
         </div>
-        <BalanceList items={byFund} className="grid-cols-2 md:grid-cols-[repeat(auto-fill,minmax(150px,1fr))]" />
+        <BalanceList items={byFund ?? []} className="grid-cols-2 md:grid-cols-[repeat(auto-fill,minmax(150px,1fr))]" />
       </section>
 
       <section

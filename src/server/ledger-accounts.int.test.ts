@@ -13,7 +13,6 @@ import {
   openReconciliation,
   recordAccountTransfer,
   recordExpense,
-  recordFundTransfer,
   recordIncome,
   reverseEntry,
 } from './treasury';
@@ -178,18 +177,10 @@ describe('an income or an expense in the account chosen', () => {
     });
     expect(await balances()).toContainEqual(['Nequi del pastor', -6_000_000n]);
   });
-
-  it('keeps a transfer between funds in the account chosen', async () => {
-    const saved = await recordFundTransfer(db, a.treasurerId, {
-      date: '2026-12-06', concept: 'Al Diezmo de diezmos', amount: '5.000', fromFundId: fund('GENERAL'), toFundId: fund('TITHE_OF_TITHES'), accountId: pastorNequi,
-    });
-
-    expect(await stored(saved.id)).toMatchObject({ account: 'Nequi del pastor', toAccount: null });
-  });
 });
 
 describe('a transfer between accounts', () => {
-  it('moves the balance from one account to another without changing the total or the funds', async () => {
+  it('moves the balance from one account to another without changing the total', async () => {
     await income(a.nequiId, '300.000');
     const before = await getLedger(db, a.treasurerId);
 
@@ -202,7 +193,6 @@ describe('a transfer between accounts', () => {
       ['Nequi del pastor', 20_000_000n],
     ]);
     expect(after.total).toBe(before.total);
-    expect(after.byFund).toEqual(before.byFund);
     expect(saved).toMatchObject({ concept: 'Traslado entre cuentas', warnings: [] });
     expect(await stored(saved.id)).toEqual({ account: 'Nequi del tesorero', toAccount: 'Nequi del pastor' });
     expect(after.rows.at(-1)).toMatchObject({ transfer: { toAccountName: 'Nequi del pastor' }, accountName: 'Nequi del tesorero' });

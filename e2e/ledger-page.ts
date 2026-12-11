@@ -59,14 +59,10 @@ export async function pickAccount(form: Locator, name: string) {
   await form.getByRole('radio', { name: new RegExp(`^${name}( |$)`) }).check({ force: true });
 }
 
-/** The balances of a fund or an account; on a phone, behind their tab. */
-async function balances(page: Page, tab: 'Por fondo' | 'Por cuenta', region: string): Promise<Locator> {
-  if (isPhone(page)) await page.getByRole('tab', { name: tab }).click();
-  return page.getByRole('region', { name: region });
+/** The balances of the accounts: those of the fund General, as the book is its book (issue 173). */
+export async function accountBalances(page: Page): Promise<Locator> {
+  return page.getByRole('region', { name: 'Saldos por cuenta' });
 }
-
-export const fundBalances = (page: Page) => balances(page, 'Por fondo', 'Saldos por fondo');
-export const accountBalances = (page: Page) => balances(page, 'Por cuenta', 'Saldos por cuenta');
 
 /** Opens «Trasladar entre cuentas»: a full screen on a phone, the side panel on a laptop. */
 export async function openAccountTransfer(page: Page): Promise<Locator> {

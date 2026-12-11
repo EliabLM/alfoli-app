@@ -4,7 +4,6 @@ import { Balances, OverdrawnAccounts } from './balances';
 
 afterEach(cleanup);
 
-const BY_FUND = [{ key: 'f1', label: 'Ofrendas', amount: '$100.000' }];
 const BY_ACCOUNT = [
   { key: 'a-ef', label: 'Efectivo', amount: '$160.000' },
   { key: 'a-nt', label: 'Nequi del tesorero', amount: '$0' },
@@ -14,17 +13,19 @@ const BY_ACCOUNT = [
 describe('the balances by account (spec 155, issue 158)', () => {
   const renderBalances = (accountId?: string) => {
     const onPickAccount = vi.fn();
-    render(<Balances total="$100.000" pending={0} byFund={BY_FUND} byAccount={BY_ACCOUNT} accountId={accountId} onPickAccount={onPickAccount} />);
+    render(<Balances total="$100.000" pending={0} byAccount={BY_ACCOUNT} accountId={accountId} onPickAccount={onPickAccount} />);
     return onPickAccount;
   };
   const section = () => within(screen.getByRole('region', { name: 'Saldos por cuenta' }));
 
-  it('has a tab of their own on a phone, and says on a desktop that they filter', () => {
+  it('are the balances of the book of the fund General: no tabs and no balances by fund (issue 173)', () => {
     renderBalances();
 
-    fireEvent.click(screen.getByRole('tab', { name: 'Por cuenta' }));
-    expect(screen.getByRole('tab', { name: 'Por cuenta' }).getAttribute('aria-selected')).toBe('true');
+    expect(screen.queryByRole('tab')).toBeNull();
+    expect(screen.queryByRole('region', { name: 'Saldos por fondo' })).toBeNull();
+    expect(screen.getByText('Saldo del libro')).toBeTruthy();
     expect(section().getByText('Clic para filtrar')).toBeTruthy();
+    expect(section().getByText('$100.000')).toBeTruthy();
   });
 
   it('shows each account with its balance, the negative one in words too', () => {

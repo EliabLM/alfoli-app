@@ -12,8 +12,8 @@ const row = (over: Partial<LedgerRow>): LedgerRow => ({
   type: 'EXPENSE',
   date: '2026-12-05',
   concept: 'Compra de sillas',
-  fundId: 'f1',
-  fundName: 'Ofrendas',
+  fundId: 'f-gn',
+  fundName: 'General',
   toFundId: null,
   accountId: 'a-np',
   accountName: 'Nequi del pastor',
@@ -52,8 +52,8 @@ const moved = row({
 
 describe('the account of each entry in the book (spec 155, issue 158)', () => {
   it('is said in the detail of a phone, and a transfer goes from one account to the other', () => {
-    expect(entryDetail(row({}))).toBe('Ofrendas · Nequi del pastor');
-    expect(entryDetail(moved)).toBe('Ofrendas · Nequi del tesorero → Nequi del pastor');
+    expect(entryDetail(row({}))).toBe('Nequi del pastor');
+    expect(entryDetail(moved)).toBe('Nequi del tesorero → Nequi del pastor');
   });
 
   it('has its column on a desktop', () => {
@@ -76,8 +76,53 @@ describe('the account of each entry in the book (spec 155, issue 158)', () => {
 
     render(<EntriesTable rows={[moved]} canWrite={false} filters={null} accountId="a-np" />);
     const [, transfer] = screen.getAllByRole('row');
-    // Fecha, Concepto, Fondo, Cuenta, Estado, Ingreso, Gasto, Saldo: it comes into the account filtered.
+    // Fecha, Concepto, Cuenta, Estado, Ingreso, Gasto, Saldo: it comes into the account filtered.
     const cells = within(transfer).getAllByRole('cell').map((cell) => cell.textContent);
-    expect(cells.slice(5, 7)).toEqual(['$200.000', '']);
+    expect(cells.slice(4, 6)).toEqual(['$200.000', '']);
+  });
+});
+
+describe('the book of the fund General (issue 173)', () => {
+  const toTithes = row({
+    id: 'e3',
+    type: 'FUND_TRANSFER',
+    concept: 'Traslado al Diezmo de diezmos',
+    toFundId: 'f-dd',
+    accountId: 'a-ef',
+    accountName: 'Efectivo',
+    amount: 10_000_000n,
+    transfer: { toFundName: 'Diezmo de diezmos', toAccountId: null, toAccountName: null },
+    expense: 10_000_000n,
+    net: -10_000_000n,
+    balance: 40_000_000n,
+  });
+
+  it('has no column of the fund on a desktop', () => {
+    render(<EntriesTable rows={[row({})]} canWrite={false} filters={null} />);
+
+    const [header] = screen.getAllByRole('row');
+    expect(within(header).getAllByRole('columnheader').map((cell) => cell.textContent)).toEqual([
+      'Fecha',
+      'Concepto',
+      'Cuenta',
+      'Estado',
+      'Ingreso',
+      'Gasto',
+      'Saldo',
+    ]);
+  });
+
+  it('shows the transfer of the distribution as money that leaves the General, to its fund', () => {
+    expect(entryDetail(toTithes)).toBe('General → Diezmo de diezmos · Efectivo');
+
+    render(<EntriesTable rows={[toTithes]} canWrite={false} filters={null} />);
+    const [, transfer] = screen.getAllByRole('row');
+    const cells = within(transfer).getAllByRole('cell').map((cell) => cell.textContent);
+    expect(cells.slice(4)).toEqual(['', '$100.000', '$400.000']);
+    expect(within(transfer).queryByText(/^Traslado de/)).toBeNull();
+    cleanup();
+
+    render(<EntriesByDay days={[{ date: '2026-12-05', rows: [toTithes] }]} today="2026-12-09" canWrite={false} />);
+    expect(screen.getByText('−$100.000')).toBeTruthy();
   });
 });

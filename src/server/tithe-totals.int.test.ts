@@ -89,7 +89,7 @@ describe('with closed reconciliations', () => {
       fortnight: { total: 0n, envelopes: 0n, transfers: 0n, reversals: 0n },
       previous: { balance: 45_000_000n, closed: { fortnight: '2026-11-30', opening: false } },
     });
-    const left = (await getLedger(db, a.treasurerId)).byFund.find((fund) => fund.name === 'General')!.balance;
+    const left = (await getLedger(db, a.treasurerId)).total;
     expect(left).toBe(45_000_000n);
 
     await recordEnvelope(db, a.treasurerId, { reconciliationId: meeting.id, memberId: family.id, amount: '120.000' });

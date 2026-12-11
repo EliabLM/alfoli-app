@@ -2,7 +2,7 @@ import { expect, test, type Page } from '@playwright/test';
 import { TEST_CHURCH } from './fixtures';
 import { goTo } from './navigation';
 import { createPayment } from './line-items-page';
-import { entryLine, fundBalances, openRecord, pickAccount, pickFund, save } from './ledger-page';
+import { entryLine, openRecord, pickAccount, pickFund, save } from './ledger-page';
 
 async function signIn(page: Page) {
   await page.goto('/login');
@@ -12,25 +12,20 @@ async function signIn(page: Page) {
   await expect(page.getByRole('heading', { name: TEST_CHURCH.name })).toBeVisible();
 }
 
-test('registrar un gasto: the treasurer records expenses, sees the balances go down and the related-party payments apart', async ({
+test('registrar un gasto: the treasurer records expenses of the fund General and sees the related-party payments apart', async ({
   page,
 }, testInfo) => {
   // Both projects (laptop and celular) and a retry share one database: one name each.
   const tag = `${testInfo.project.name} ${testInfo.retry}`;
-  const fund = `Fondo de gastos ${tag}`;
   const lineItem = `Aseo ${tag}`;
   await signIn(page);
-  await goTo(page, 'Fondos');
-  await page.getByLabel('Nombre del fondo nuevo').fill(fund);
-  await page.getByRole('button', { name: 'Crear fondo' }).click();
-  await expect(page.getByRole('listitem').filter({ hasText: fund })).toBeVisible();
   await goTo(page, 'Rubros');
   await createPayment(page, lineItem);
 
   await goTo(page, 'Libro');
   const incomeForm = await openRecord(page, 'Ingreso');
   await incomeForm.getByLabel('Monto').pressSequentially('500000');
-  await pickFund(incomeForm, fund);
+  await pickFund(incomeForm, 'Ofrenda');
   await incomeForm.getByLabel('Concepto').fill(`Ingreso para gastos ${tag}`);
   await save(incomeForm, 'Ingreso');
   await expect(entryLine(page, `Ingreso para gastos ${tag}`)).toBeVisible();
@@ -39,7 +34,8 @@ test('registrar un gasto: the treasurer records expenses, sees the balances go d
   const amount = form.getByLabel('Monto');
   await amount.pressSequentially('120000');
   await expect(amount).toHaveValue('120.000');
-  await pickFund(form, fund);
+  // The expense leaves the fund General (issue 173): the form asks no fund.
+  await expect(form.getByRole('group', { name: 'Fondo' })).toHaveCount(0);
   await form.getByLabel('Ministerio').selectOption({ label: 'Administración' });
   // An expense takes a line item that is a payment: a transfer is not offered.
   await expect(form.getByLabel('Rubro').getByRole('option', { name: 'Diezmo de diezmos' })).toHaveCount(0);
@@ -61,15 +57,11 @@ test('registrar un gasto: the treasurer records expenses, sees the balances go d
   // A second expense that is not a related-party payment, from the Nequi.
   form = await openRecord(page, 'Gasto');
   await form.getByLabel('Monto').pressSequentially('30000');
-  await pickFund(form, fund);
   await form.getByLabel('Ministerio').selectOption({ label: 'Administración' });
   await pickAccount(form, 'Nequi del tesorero');
   await form.getByLabel('Concepto').fill(`Papelería ${tag}`);
   await save(form, 'Gasto');
   await expect(entryLine(page, `Papelería ${tag}`)).toBeVisible();
-
-  const byFund = await fundBalances(page);
-  await expect(byFund.getByRole('listitem').filter({ hasText: fund })).toContainText('$350.000');
 
   // The related-party payments are listed apart: only the marked one.
   const apart = page.getByRole('region', { name: 'Pagos a personas vinculadas' });
@@ -91,7 +83,6 @@ test('an incomplete expense marks in red everything that is missing at once', as
 
   await expect(form.getByRole('alert')).toHaveText('Revise los campos marcados en rojo.');
   await expect(form.getByText('Escriba un monto mayor que cero.')).toBeVisible();
-  await expect(form.getByText('Elija el fondo.')).toBeVisible();
   await expect(form.getByText('Elija el ministerio que gasta.')).toBeVisible();
   await expect(form.getByLabel('Ministerio')).toHaveAttribute('aria-invalid', 'true');
 });

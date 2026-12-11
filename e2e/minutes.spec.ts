@@ -43,7 +43,6 @@ async function recordOffering(page: Page, concept: string, amount: string, date?
 async function recordExpense(page: Page, concept: string, amount: string) {
   const form = await openRecord(page, 'Gasto');
   await form.getByLabel('Monto').pressSequentially(amount);
-  await pickFund(form, 'General');
   await form.getByLabel('Ministerio').selectOption({ label: 'Administración' });
   await form.getByLabel('Concepto').fill(concept);
   await save(form, 'Gasto');

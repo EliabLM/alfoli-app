@@ -1105,13 +1105,15 @@ describe('the anonymous tithe (spec 113, stories 27 to 33)', () => {
     });
   });
 
-  it('is only a tithe: neither an offering nor another fund takes the mark', () => {
-    for (const choice of [{ incomeClass: 'OFFERING' }, { fundId: 'f-pt', incomeClass: '' }]) {
-      expect(planIncome({ ...book, members }, { ...anonymous, ...choice, concept: 'Sobre' })).toEqual({
-        ok: false,
-        errors: ['Solo un diezmo puede ser anónimo.'],
-      });
-    }
+  it('is only a tithe: an offering does not take the mark, and another fund takes no income', () => {
+    expect(planIncome({ ...book, members }, { ...anonymous, incomeClass: 'OFFERING', concept: 'Sobre' })).toEqual({
+      ok: false,
+      errors: ['Solo un diezmo puede ser anónimo.'],
+    });
+    expect(planIncome({ ...book, members }, { ...anonymous, fundId: 'f-pt', incomeClass: '', concept: 'Sobre' })).toEqual({
+      ok: false,
+      errors: [INCOME_IN_GENERAL],
+    });
   });
 
   it('writes its concept itself, and keeps one the treasurer typed', () => {

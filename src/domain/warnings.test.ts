@@ -113,6 +113,12 @@ describe('warning: an expense or a transfer leaves an account below zero (spec 1
     expect(accountWarnings(book(entries), expense('f-gn', 'm-in', '50.000', 'a-np')).map((w) => w.code)).toEqual(['ACCOUNT_NEGATIVE']);
   });
 
+  it('gives none for an old expense of a set-aside fund being corrected: it does not touch the accounts of the General', () => {
+    const old: PlannedEntry = { ...expense('f-gn', 'm-in', '900.000', 'a-np'), fundId: 'f-pt' };
+
+    expect(accountWarnings(book([]), old)).toEqual([]);
+  });
+
   it('says the same words the form shows before saving', () => {
     expect(outflowWarning('EXPENSE', 'Nequi del pastor', -6_000_000n)).toBe(
       'Este gasto deja «Nequi del pastor» en \u2212$60.000. Revise que la plata salió de esa cuenta.',

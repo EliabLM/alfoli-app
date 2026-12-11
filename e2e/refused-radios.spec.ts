@@ -1,6 +1,6 @@
 import { expect, test, type Locator, type Page, type TestInfo } from '@playwright/test';
 import { showPart } from './count-page';
-import { entryLine, openRecord, pickFund, save } from './ledger-page';
+import { entryLine, openAccountTransfer, openRecord, pickFund, save } from './ledger-page';
 import { goTo } from './navigation';
 import { registerChurch, signInAndAccept } from './own-church';
 
@@ -49,7 +49,7 @@ test('a refused entry keeps its fund and its account, and is saved with them (#1
   await expect(entryLine(page, 'Ofrenda de prueba')).toContainText('Nequi del tesorero');
 });
 
-test('a refused transfer between funds keeps its account (#147)', async ({ page }, testInfo) => {
+test('a refused transfer between accounts keeps its accounts (#147)', async ({ page }, testInfo) => {
   await enter(page, testInfo);
   await page.goto('/libro');
   // An empty book offers no transfers: one income first.
@@ -58,11 +58,17 @@ test('a refused transfer between funds keeps its account (#147)', async ({ page 
   await pickFund(income, 'Ofrenda');
   await save(income, 'Ingreso');
 
-  const funds = page.getByRole('form', { name: 'Trasladar entre fondos' });
-  await choose(funds, NEQUI);
-  await funds.getByRole('button', { name: 'Registrar traslado entre fondos' }).click();
-  await expect(funds.getByRole('alert')).toContainText('Falta el monto.');
-  await chosen(funds, NEQUI);
+  const accounts = await openAccountTransfer(page);
+  const origin = accounts.getByRole('radiogroup', { name: 'Cuenta de origen' });
+  const destination = accounts.getByRole('radiogroup', { name: 'Cuenta de destino' });
+  await accounts.getByLabel('Monto').pressSequentially('1000');
+  await choose(origin, /^Efectivo/);
+  await choose(destination, NEQUI);
+  await accounts.getByLabel('Concepto (opcional)').fill(TOO_LONG);
+  await accounts.getByRole('button', { name: 'Registrar traslado entre cuentas' }).click();
+  await expect(accounts.getByRole('alert')).toContainText(REFUSAL);
+  await chosen(origin, /^Efectivo/);
+  await chosen(destination, NEQUI);
 });
 
 test('a refused transfer of the count keeps its kind (#147)', async ({ page }, testInfo) => {

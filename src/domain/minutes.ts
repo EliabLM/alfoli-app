@@ -86,6 +86,7 @@ export function minutesTotals(
   atClosing: readonly Entry[],
   /** Without them there are no totals by account: the summary of the fortnight only reads those by fund. */
   accounts: readonly MoneyAccount[] = [],
+  _fundId?: string,
 ): MinutesTotals {
   const income = { fund: new Map<string, Cents>(), account: new Map<string, Cents>() };
   const expense = { fund: new Map<string, Cents>(), account: new Map<string, Cents>() };

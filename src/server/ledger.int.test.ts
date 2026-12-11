@@ -2,11 +2,13 @@ import { randomUUID } from 'node:crypto';
 import { afterAll, beforeEach, describe, expect, it } from 'vitest';
 import { appPool, asApp, ownerPool, resetDatabase } from '@/test/db';
 import { auditLog, church as makeChurch, type Church } from '@/test/church';
+import { oldEntry } from '@/test/old-entries';
 import { createDb } from './db';
 import {
   createFund,
   createMember,
   deleteFund,
+  getFundLedger,
   getLedger,
   listFunds,
   NotAllowedError,
@@ -46,13 +48,13 @@ const storedAmounts = (churchId: string) =>
     (await client.query(`SELECT concept, amount::text AS amount FROM entries ORDER BY concept`)).rows,
   );
 
-/** An offering of the fund General; of another fund, an income without class. */
+/** An offering of the fund General. */
 const offering = (fundId: string, extra: Partial<Parameters<typeof recordIncome>[2]> = {}) => ({
   date: '2026-12-06',
   concept: 'Ofrenda culto dominical',
   amount: '150.000',
   fundId,
-  ...(fundId !== building.id && { incomeClass: 'OFFERING' }),
+  incomeClass: 'OFFERING' as const,
   accountId: a.cashId,
   ...extra,
 });
@@ -63,24 +65,22 @@ describe('recordIncome', () => {
     await recordIncome(
       db,
       a.treasurerId,
-      offering(building.id, { date: '2026-12-07', concept: 'Transferencia protemplo', amount: '80.000', accountId: a.nequiId }),
+      offering(general.id, { date: '2026-12-07', concept: 'Transferencia ofrenda', amount: '80.000', accountId: a.nequiId }),
     );
+    // An old income of a set-aside fund is not in the book of the General (issue 173).
+    await oldEntry(a, { type: 'INCOME', date: '2026-12-05', concept: 'Protemplo de antes', amount: '40000.00', fundId: building.id, accountId: a.nequiId });
 
     const book = await getLedger(db, a.treasurerId);
 
     expect(book.rows).toEqual([
       expect.objectContaining({ date: '2026-12-06', concept: 'Ofrenda culto dominical', fundName: 'General', accountName: 'Efectivo', income: 15_000_000n, expense: null, balance: 15_000_000n }),
-      expect.objectContaining({ date: '2026-12-07', concept: 'Transferencia protemplo', fundName: 'Protemplo', accountName: 'Nequi del tesorero', income: 8_000_000n, expense: null, balance: 23_000_000n }),
-    ]);
-    expect(book.byFund).toEqual([
-      { fundId: expect.any(String), name: 'Diezmo de diezmos', balance: 0n },
-      { fundId: general.id, name: 'General', balance: 15_000_000n },
-      { fundId: building.id, name: 'Protemplo', balance: 8_000_000n },
+      expect.objectContaining({ date: '2026-12-07', concept: 'Transferencia ofrenda', fundName: 'General', accountName: 'Nequi del tesorero', income: 8_000_000n, expense: null, balance: 23_000_000n }),
     ]);
     expect(book.byAccount).toEqual([
       { accountId: a.cashId, name: 'Efectivo', active: true, balance: 15_000_000n },
       { accountId: a.nequiId, name: 'Nequi del tesorero', active: true, balance: 8_000_000n },
     ]);
+    expect(book.total).toBe(23_000_000n);
   });
 
   it('keeps the amount written with thousands separators exact', async () => {
@@ -119,10 +119,10 @@ describe('recordIncome', () => {
   });
 
   it('rejects an invalid income without saving it or logging it', async () => {
-    const attempt = recordIncome(db, a.treasurerId, offering(building.id, { amount: '150,5', concept: '' }));
+    const attempt = recordIncome(db, a.treasurerId, offering(general.id, { amount: '150,5', date: '' }));
 
     await expect(attempt).rejects.toMatchObject({
-      errors: ['Falta el concepto.', 'El monto debe ser en pesos enteros, como 150.000.'],
+      errors: ['La fecha no es válida.', 'El monto debe ser en pesos enteros, como 150.000.'],
     });
     expect((await getLedger(db, a.treasurerId)).rows).toEqual([]);
     expect(await entryLog(a.churchId)).toEqual([]);
@@ -256,23 +256,22 @@ describe('a tithe with its member (stories 23 and 24)', () => {
 });
 
 describe('a fund with entries', () => {
-  it('is not deleted, only deactivated, and keeps its money in the ledger', async () => {
-    await recordIncome(db, a.treasurerId, offering(building.id));
+  const oldIncome = () =>
+    oldEntry(a, { type: 'INCOME', date: '2026-12-06', concept: 'Protemplo de antes', amount: '150000.00', fundId: building.id, accountId: a.cashId });
+
+  it('is not deleted, only deactivated, and keeps its money in its own book', async () => {
+    await oldIncome();
 
     await expect(deleteFund(db, a.treasurerId, building.id)).rejects.toMatchObject({
       errors: ['El fondo «Protemplo» tiene movimientos: no se puede borrar, solo desactivar.'],
     });
     await setFundActive(db, a.treasurerId, building.id, false);
 
-    expect((await getLedger(db, a.treasurerId)).byFund).toContainEqual({
-      fundId: building.id,
-      name: 'Protemplo',
-      balance: 15_000_000n,
-    });
+    expect(await getFundLedger(db, a.treasurerId, building.id)).toMatchObject({ balance: 15_000_000n });
   });
 
   it('cannot be deleted in the database either (ON DELETE RESTRICT)', async () => {
-    await recordIncome(db, a.treasurerId, offering(building.id));
+    await oldIncome();
 
     const remove = asApp({ churchId: a.churchId }, (client) => client.query('DELETE FROM funds WHERE id = $1', [building.id]));
 

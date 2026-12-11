@@ -281,7 +281,7 @@ export function closingDifferences(
   atClosing: readonly Entry[],
   accounts: readonly MoneyAccount[],
   noted: NotedMoney,
-  _fundId?: string,
+  _compared?: { fundId: string; reconciliationId: string },
 ): AccountDifference[] {
   const book = accountBalances(atClosing);
   const always = originalAccounts(accounts);

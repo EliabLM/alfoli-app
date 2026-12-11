@@ -101,6 +101,20 @@ describe('minutesTotals: the totals by fund and by account of the minutes (story
     ]);
   });
 
+  it('adds up by account only the fund compared, when the reconciliation compares only the General (issue 173)', () => {
+    const general = minutesTotals(funds, taken, [before, ...taken], accounts, 'offerings');
+
+    expect(general.byAccount).toEqual([
+      // The transfer to Protemplo takes the money out of the accounts of the fund.
+      { id: 'a-ef', name: 'Efectivo', income: 20_000_000n, expense: 5_000_000n, transfers: -40_000_000n, balance: 25_000_000n },
+      { id: 'a-nt', name: 'Nequi del tesorero', income: 0n, expense: 0n, transfers: -10_000_000n, balance: -10_000_000n },
+      { id: 'a-np', name: 'Nequi del pastor', income: 0n, expense: 0n, transfers: 40_000_000n, balance: 40_000_000n },
+    ]);
+    // The funds and the whole stay as they were.
+    expect(general.byFund).toEqual(totals.byFund);
+    expect(general.total).toEqual(totals.total);
+  });
+
   it('keeps Efectivo and the first digital account even with nothing in them', () => {
     expect(minutesTotals(funds, [], [], accounts).byAccount.map((line) => [line.name, line.balance])).toEqual([
       ['Efectivo', 0n],

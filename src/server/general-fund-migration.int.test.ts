@@ -558,7 +558,7 @@ describe('the fund General', () => {
     await expect(insert(general.id, null)).rejects.toThrow(/fund General/);
     await expect(insert(a.templeId, 'OFFERING')).rejects.toThrow(/fund General/);
     await insert(general.id, 'OFFERING');
-    expect((await getLedger(db, a.userId)).byFund.find((line) => line.fundId === general.id)?.balance).toBe(pesos(1_305_000));
+    expect((await getLedger(db, a.userId)).total).toBe(pesos(1_305_000));
   });
 });
 

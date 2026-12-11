@@ -1,7 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
 import { TEST_CHURCH } from './fixtures';
 import { goTo } from './navigation';
-import { entryLine, fundBalances, openRecord, pickAccount, pickFund, save } from './ledger-page';
+import { entryLine, openRecord, pickAccount, pickFund, save } from './ledger-page';
 import { registerChurch, signInAndAccept } from './own-church';
 
 async function signIn(page: Page) {
@@ -114,14 +114,9 @@ test('esqueleto de carga desde «Trasladar entre cuentas»: the book shows its s
 });
 
 test('guardar no cuelga el libro: an income, an expense and an edit refresh the book without getting stuck', async ({ page }, testInfo) => {
-  // Both projects (laptop and celular) and a retry share one database: one fund each.
-  const tag = `${testInfo.project.name} ${testInfo.retry}`;
-  const fund = `Carga ${tag}`;
+  // Both projects (laptop and celular) and a retry share one church: each line has its own concept.
+  const tag = `${testInfo.project.name} ${testInfo.retry} ${Date.now()}`;
   await signIn(page);
-  await page.goto('/fondos');
-  await page.getByLabel('Nombre del fondo nuevo').fill(fund);
-  await page.getByRole('button', { name: 'Crear fondo' }).click();
-  await expect(page.getByRole('listitem').filter({ hasText: fund })).toBeVisible();
   await slowNavigations(page, 400);
 
   await goTo(page, 'Libro');
@@ -130,20 +125,17 @@ test('guardar no cuelga el libro: an income, an expense and an edit refresh the 
 
   const income = await openRecord(page, 'Ingreso');
   await income.getByLabel('Monto').pressSequentially('300000');
-  await pickFund(income, fund);
+  await pickFund(income, 'Ofrenda');
   await income.getByLabel('Concepto').fill(`Ingreso ${tag}`);
   await save(income, 'Ingreso');
   await expect(entryLine(page, `Ingreso ${tag}`)).toContainText('$300.000');
-  await expect((await fundBalances(page)).getByRole('listitem').filter({ hasText: fund })).toContainText('$300.000');
 
   const expense = await openRecord(page, 'Gasto');
   await expense.getByLabel('Monto').pressSequentially('50000');
-  await pickFund(expense, fund);
   await expense.getByLabel('Ministerio').selectOption({ label: 'Administración' });
   await expense.getByLabel('Concepto').fill(`Gasto ${tag}`);
   await save(expense, 'Gasto');
   await expect(entryLine(page, `Gasto ${tag}`)).toContainText('$50.000');
-  await expect((await fundBalances(page)).getByRole('listitem').filter({ hasText: fund })).toContainText('$250.000');
 
   // The edit screen is not the book: it does not borrow its skeleton.
   await entryLine(page, `Ingreso ${tag}`).getByRole('link', { name: 'Editar' }).click();
@@ -156,5 +148,4 @@ test('guardar no cuelga el libro: an income, an expense and an edit refresh the 
 
   await expect(page.getByRole('heading', { name: 'Libro', exact: true })).toBeVisible();
   await expect(entryLine(page, `Ingreso ${tag}`)).toContainText('$400.000');
-  await expect((await fundBalances(page)).getByRole('listitem').filter({ hasText: fund })).toContainText('$350.000');
 });
