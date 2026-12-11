@@ -1,21 +1,10 @@
 import type { Trend } from '@/domain/home';
-import { formatPesos } from '@/domain/money';
+import { formatPesos, shortPesos } from '@/domain/money';
 
 // Tendencia, the last block of the home page (Design, «Inicio · spec 181»;
 // issue 185): the tithes and offerings of the last meetings, stacked, one bar
 // each. The bars are drawn with the figures of the domain (../../../domain/home.ts);
 // no money is added up here, only scaled to a height.
-
-/** A short total so that six of them fit a phone: «$1,5 M», «$500 mil». Rounded, for the eye only. */
-function shortPesos(cents: bigint): string {
-  const pesos = cents / 100n;
-  if (pesos >= 1_000_000n) {
-    const tenths = (pesos + 50_000n) / 100_000n;
-    return `$${tenths / 10n}${tenths % 10n === 0n ? '' : `,${tenths % 10n}`} M`;
-  }
-  if (pesos >= 1_000n) return `$${(pesos + 500n) / 1_000n} mil`;
-  return formatPesos(cents);
-}
 
 /** The share of the tallest bar, in whole percent: nothing negative is drawn. */
 const percent = (part: bigint, tallest: bigint) =>
@@ -38,9 +27,9 @@ export function TrendBlock({ trend: { bars } }: { trend: Trend }) {
           <li
             key={reconciliationId}
             aria-label={`${fortnight}: diezmo ${formatPesos(tithes)}, ofrenda ${formatPesos(offerings)}, total ${formatPesos(total)}`}
-            className="flex min-w-0 flex-1 flex-col items-center gap-1"
+            className="flex min-w-0 flex-1 flex-col items-center gap-1 overflow-hidden"
           >
-            <span data-total className="text-xs font-semibold whitespace-nowrap tabular-nums md:text-sm">
+            <span data-total className="max-w-full overflow-hidden text-xs font-semibold text-ellipsis whitespace-nowrap tabular-nums md:text-sm">
               {shortPesos(total)}
             </span>
             {/* The column the bar grows from: the offerings sit on top of the tithes. */}
@@ -48,7 +37,7 @@ export function TrendBlock({ trend: { bars } }: { trend: Trend }) {
               <div data-part="offerings" style={{ height: percent(offerings, tallest) }} className="bg-primary/35" />
               <div data-part="tithes" style={{ height: percent(tithes, tallest) }} className="bg-primary" />
             </div>
-            <span aria-hidden="true" className="text-xs whitespace-nowrap text-muted-foreground md:text-sm">
+            <span aria-hidden="true" className="max-w-full overflow-hidden text-xs text-ellipsis whitespace-nowrap text-muted-foreground md:text-sm">
               {label}
             </span>
           </li>
