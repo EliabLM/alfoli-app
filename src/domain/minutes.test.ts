@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { Fund } from './funds';
 import { ledger, type Entry } from './ledger';
 import type { Member } from './members';
-import { isEarlierDated, laterReversals, minutesSheet, minutesTotals, type MinutesBlockKind, type MinutesClosing } from './minutes';
+import { isEarlierDated, laterReversals, minutesSheet, minutesTotals, type MinutesBlockKind, type MinutesClosing, type MinutesRow } from './minutes';
 import { countedCashCheck } from './count';
 import { closingDifferences } from './reconciliation';
 
@@ -354,6 +354,119 @@ describe('minutesSheet: the minutes read as the sheet of the meeting (spec #175,
     expect(all.map((row) => row.id).sort()).toEqual(taken.map((one) => one.id).sort());
     expect(all.reduce((sum, row) => sum + row.net, 0n)).toBe(total.income - total.expense);
     expect(sheet.summary.tithes + sheet.summary.offerings).toBe(pesos(147_000));
+  });
+
+  describe('the distribution its closing passed to the book (issue 165)', () => {
+    // The lines of the distribution, in the order the treasurer left them: each part one entry.
+    const lineOf = (id: string, position: number, part = 0) => ({ distributionLine: { id, position, part } });
+    const rent = expense(1_200_000, 'Arriendo del templo', { date: '2026-12-16', accountId: 'a-np', lineItemId: 'r-rent' });
+    const pastorInCash = expense(1_800_000, 'Pastor Samuel Ortiz', { date: '2026-12-16' });
+    const pastorInNequi = expense(1_200_000, 'Pastor Samuel Ortiz', { date: '2026-12-16', ...inNequi });
+    const tot = entry({ type: 'FUND_TRANSFER', fundId: 'gn', toFundId: 'tot', amount: pesos(144_000), date: '2026-12-16', concept: 'Diezmo de diezmos', ...inNequi });
+    const kids = entry({ type: 'FUND_TRANSFER', fundId: 'gn', toFundId: 'kids', amount: pesos(150_000), date: '2026-12-16', concept: 'Gabinete infantil' });
+    const marks = new Map<string, Partial<MinutesRow>>([
+      // Saved in the book in any order: they were all recorded at the same moment.
+      [kids.id, lineOf('l-kids', 3)],
+      [pastorInNequi.id, lineOf('l-pastor', 1, 1)],
+      [rent.id, lineOf('l-rent', 2)],
+      [pastorInCash.id, lineOf('l-pastor', 1, 0)],
+      [tot.id, lineOf('l-tot', 0)],
+    ]);
+    const distribution = [kids, pastorInNequi, rent, pastorInCash, tot];
+    const taken = [tithe('m-zea', 1_440_000), offering(5_000_000, 'Ofrenda'), expense(50_000, 'Bombillos'), ...distribution];
+
+    /** The rows as the service hands them over, with their line of the distribution. */
+    function marked(rows: Entry[], before: Entry[] = [], closing: Partial<MinutesClosing> = {}, extra: Map<string, Partial<MinutesRow>> = marks) {
+      const byId = new Map(rows.map((one) => [one.id, one]));
+      const lines = ledger(sheetFunds, rows, { members, accounts }).rows.map((row) => ({
+        ...row,
+        reversedType: byId.get(row.id)?.reversedType ?? null,
+        distribution: extra.has(row.id) && byId.get(row.id)?.type !== 'REVERSAL',
+        ...extra.get(row.id),
+      }));
+      return minutesSheet(sheetFunds, accounts, lines, before, { opening: false, differences: [], countedCash: null, ...closing });
+    }
+
+    it('reads the distribution line by line and part by part, the tithe of tithes first', () => {
+      const rows = marked(taken).blocks.find((one) => one.kind === 'DISTRIBUTION')!.rows;
+
+      expect(rows.map((row) => [row.concept, row.accountId, row.amount])).toEqual([
+        ['Diezmo de diezmos', 'a-nt', pesos(144_000)],
+        ['Pastor Samuel Ortiz', 'a-ef', pesos(1_800_000)],
+        ['Pastor Samuel Ortiz', 'a-nt', pesos(1_200_000)],
+        ['Arriendo del templo', 'a-np', pesos(1_200_000)],
+        ['Gabinete infantil', 'a-ef', pesos(150_000)],
+      ]);
+    });
+
+    it('says what there was to distribute, what was distributed and what is left, in all and in each account', () => {
+      const available = [
+        { accountId: 'a-ef', name: 'Efectivo', available: pesos(3_250_000) },
+        { accountId: 'a-nt', name: 'Nequi del tesorero', available: pesos(2_637_500) },
+        { accountId: 'a-np', name: 'Nequi del pastor', available: pesos(1_400_000) },
+        // An account with nothing and nothing distributed from it is not said.
+        { accountId: 'a-later', name: 'Cuenta creada después', available: 0n },
+      ];
+
+      expect(marked(taken, [], { available }).distribution).toEqual({
+        available: pesos(7_287_500),
+        distributed: pesos(4_494_000),
+        left: pesos(2_793_500),
+        accounts: [
+          { accountId: 'a-ef', name: 'Efectivo', available: pesos(3_250_000), distributed: pesos(1_950_000), left: pesos(1_300_000) },
+          { accountId: 'a-nt', name: 'Nequi del tesorero', available: pesos(2_637_500), distributed: pesos(1_344_000), left: pesos(1_293_500) },
+          { accountId: 'a-np', name: 'Nequi del pastor', available: pesos(1_400_000), distributed: pesos(1_200_000), left: pesos(200_000) },
+        ],
+        overdrafts: [],
+      });
+      expect(marked([tithe('m-zea', 100_000)], [], { available }).distribution).toBeNull();
+    });
+
+    it('never takes an income into the distribution, even marked', () => {
+      const gift = offering(70_000, 'Ofrenda especial');
+      const sheet = marked([gift], [], {}, new Map([[gift.id, lineOf('l-x', 0)]]));
+
+      expect(sheet.blocks.map((one) => one.kind)).toEqual(['OFFERINGS']);
+      expect(sheet.summary).toMatchObject({ offerings: pesos(70_000), distributed: 0n, left: pesos(70_000) });
+    });
+
+    it('takes the reversal of a line of a distribution before off what was distributed, so what is left still adds up', () => {
+      const undone = entry({
+        type: 'REVERSAL',
+        reversedType: 'EXPENSE',
+        fundId: 'gn',
+        amount: pesos(1_200_000),
+        concept: 'Anulación: Arriendo del templo',
+        reversesId: 'e-old-rent',
+      });
+      const undoneTransfer = entry({
+        type: 'REVERSAL',
+        reversedType: 'FUND_TRANSFER',
+        fundId: 'gn',
+        toFundId: 'kids',
+        amount: pesos(150_000),
+        concept: 'Anulación: Gabinete infantil',
+        reversesId: 'e-old-kids',
+      });
+      // The reversal of an expense recorded loose stays where it was: only in its block.
+      const loose = entry({ type: 'REVERSAL', reversedType: 'EXPENSE', fundId: 'gn', amount: pesos(40_000), concept: 'Anulación: Escobas', reversesId: 'e-old-loose' });
+      const before = [entry({ fundId: 'gn', incomeClass: 'OFFERING', amount: pesos(2_000_000), reconciliationId: 'before' })];
+      const sheet = marked(
+        [offering(100_000, 'Ofrenda'), pastorInCash, undone, undoneTransfer, loose],
+        before,
+        {},
+        new Map<string, Partial<MinutesRow>>([
+          [pastorInCash.id, lineOf('l-pastor', 0)],
+          [undone.id, { reversesDistribution: true }],
+          [undoneTransfer.id, { reversesDistribution: true }],
+        ]),
+      );
+
+      const of = (kind: MinutesBlockKind) => sheet.blocks.find((one) => one.kind === kind)!;
+      expect(of('DISTRIBUTION').subtotal).toBe(pesos(1_800_000));
+      expect(of('REVERSALS').rows).toHaveLength(3);
+      expect(sheet.summary).toMatchObject({ total: pesos(2_100_000), distributed: pesos(450_000), left: pesos(1_650_000) });
+    });
   });
 
   describe('the control at the end of the minutes (ticket #177)', () => {

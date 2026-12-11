@@ -3,6 +3,7 @@ import type { MoneyAccount } from './accounts';
 import type { CatalogItem } from './catalog';
 import {
   accountToSplit,
+  availableAtClosing,
   availableMoney,
   conceptMissing,
   distributionLineSnapshot,
@@ -278,6 +279,27 @@ describe('availableMoney', () => {
     const sheet = distributionSheet(available, lines);
     expect(sheet.accounts.reduce((sum, row) => sum + row.distributed, 0n)).toBe(sheet.distributed);
     expect(sheet.accounts.at(-1)).toMatchObject({ distributed: pesos(50_000), left: pesos(-50_000) });
+  });
+});
+
+describe('availableAtClosing: what a closed meeting had to distribute (issue 165)', () => {
+  it('is the money of the fund General in each account before the distribution of that closing, in every account', () => {
+    const atClosing = [
+      entry({ id: 'e1', type: 'INCOME', incomeClass: 'OFFERING', amount: pesos(3_000_000), reconciliationId: 'r-1' }),
+      entry({ id: 'e2', type: 'INCOME', incomeClass: 'OFFERING', amount: pesos(500_000), accountId: pastorNequi.id, reconciliationId: 'r-1' }),
+      // What its closing created from the distribution, and the old transfer to the Diezmo de diezmos.
+      entry({ id: 'e3', type: 'EXPENSE', amount: pesos(1_800_000), lineItemId: payroll.id, distributionLineId: 'l-1', reconciliationId: 'r-1' }),
+      entry({ id: 'e4', type: 'FUND_TRANSFER', amount: pesos(300_000), toFundId: titheFund.id, reconciliationId: 'r-1' }),
+      // A loose expense the meeting took is already gone.
+      entry({ id: 'e5', type: 'EXPENSE', amount: pesos(100_000), reconciliationId: 'r-1' }),
+    ];
+
+    expect(availableAtClosing(funds, atClosing, 'r-1', accounts)).toEqual([
+      { accountId: cash.id, name: 'Efectivo', available: pesos(2_900_000) },
+      { accountId: treasurerNequi.id, name: 'Nequi del tesorero', available: 0n },
+      { accountId: pastorNequi.id, name: 'Nequi del pastor', available: pesos(500_000) },
+      { accountId: closedEmpty.id, name: 'Cuenta cerrada', available: 0n },
+    ]);
   });
 });
 

@@ -114,6 +114,19 @@ export function availableMoney(
     }));
 }
 
+/** The money of the fund General in each account before the distribution of a closed reconciliation, for its minutes (issue 165). */
+export function availableAtClosing(
+  funds: readonly Fund[],
+  atClosing: readonly Entry[],
+  reconciliationId: string,
+  accounts: readonly MoneyAccount[],
+): AvailableMoney[] {
+  void funds;
+  void atClosing;
+  void reconciliationId;
+  return accounts.map((account) => ({ accountId: account.id, name: account.name, available: 0n }));
+}
+
 /** An amount being typed, for the figures that follow it live: nothing, or what is not whole pesos, is zero. */
 export function partAmount(typed: string): Cents {
   const amount = parsePesos(typed, { allowZero: true });

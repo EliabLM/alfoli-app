@@ -85,6 +85,7 @@ const sheet: MinutesSheet<MinutesLine> = {
       -45_000,
     ),
   ],
+  distribution: null,
   control: {
     accounts: [
       {

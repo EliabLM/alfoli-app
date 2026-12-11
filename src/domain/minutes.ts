@@ -17,6 +17,7 @@ import {
   type ReversibleType,
 } from './ledger';
 import type { CountedCash } from './count';
+import type { AvailableMoney, DistributionSheet } from './distribution';
 import type { Cents } from './money';
 import type { AccountDifference, Reconciliation } from './reconciliation';
 
@@ -153,6 +154,10 @@ export type MinutesRow = Pick<
   reversedType: ReversibleType | null;
   /** Born of the distribution (reparto) of the closing. The transfer to the Diezmo de diezmos always is. */
   distribution?: boolean;
+  /** The line of the distribution it was born of (issue 165): its place in the distribution, and the place of its part in the line. */
+  distributionLine?: { id: string; position: number; part: number } | null;
+  /** On a reversal: the entry it undoes was born of a distribution (issue 165). */
+  reversesDistribution?: boolean;
 };
 
 /** The blocks of the minutes, in the order they are read. */
@@ -205,6 +210,8 @@ export type MinutesClosing = {
   /** Each account as it was at the closing (`closingDifferences`). */
   differences: readonly AccountDifference[];
   countedCash: CountedCash | null;
+  /** The money of the fund General in each account before the distribution of the closing (issue 165). */
+  available?: readonly AvailableMoney[];
 };
 
 /** The summary of the fortnight on top of the minutes, the seven lines of the sheet of the meeting. */
@@ -230,6 +237,8 @@ export type MinutesSheet<R extends MinutesRow = MinutesRow> = {
   blocks: MinutesBlock<R>[];
   /** Null on the opening one: there was no count. */
   control: MinutesControl | null;
+  /** What there was to distribute, what was distributed and what is left, in each account (issue 165); null with no distribution. */
+  distribution: DistributionSheet | null;
 };
 
 /**
@@ -300,6 +309,7 @@ export function minutesSheet<R extends MinutesRow>(
     summary: { tithes, offerings, fortnight: tithes + offerings, previous, total, distributed, left: total - distributed },
     blocks,
     control: closing.opening ? null : { accounts: [...closing.differences], countedCash: closing.countedCash },
+    distribution: null,
   };
 }
 
