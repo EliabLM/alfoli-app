@@ -356,17 +356,74 @@ export function distributionLineSnapshot(line: DistributionLine): DistributionLi
   return { lineId, lineItemId, concept, ministryId, ...money };
 }
 
+export const CONCEPT_BEFORE_CLOSING = (name: string) => `Escriba el concepto de la línea de ${name} antes de cerrar: es obligatorio.`;
+
 /**
- * The entries the closing records from the distribution (issue 165): each part
- * with money of each line, dated the day of the meeting.
+ * The entries the closing records from the distribution (issue 165, story
+ * 26): each part with money of each line, dated the day of the meeting. A
+ * payment is an expense of the fund General with the line item, the ministry
+ * and the concept of its line; a transfer, a transfer between funds from the
+ * General to the fund of its line item. Both stay in the account of the part
+ * and point to their line. A line or a part in zero creates nothing. What the
+ * line kept after its line item, ministry or account was deactivated goes
+ * through; a transfer to a fund deactivated since does not, as that fund takes
+ * no money.
  */
 export function distributionEntries(
   lines: readonly DistributionLine[],
   catalogs: { funds: readonly Fund[]; lineItems: readonly LineItem[] },
   meeting: Pick<Reconciliation, 'meetingDate'>,
 ): { ok: true; entries: PlannedEntry[] } | Rejection {
-  void lines;
-  void catalogs;
-  void meeting;
-  return { ok: true, entries: [] };
+  const general = generalFund(catalogs.funds);
+  if (!general) return reject('La iglesia no tiene fondo General.');
+  const entries: PlannedEntry[] = [];
+  for (const line of lines) {
+    const parts = line.parts.filter((part) => part.amount > 0n);
+    if (parts.length === 0) continue;
+    const item = catalogs.lineItems.find((candidate) => candidate.id === line.lineItemId);
+    if (!item) return reject('El rubro no existe.');
+    const concept = line.concept || item.name;
+    if (item.kind === 'OTHER_EXPENSES' && !line.concept) return reject(CONCEPT_BEFORE_CLOSING(item.name));
+
+    const common = {
+      date: meeting.meetingDate,
+      concept,
+      fundId: general.id,
+      toAccountId: null,
+      memberId: null,
+      relatedParty: false,
+      distributionLineId: line.id,
+    };
+    if (item.type === 'TRANSFER') {
+      const fund = catalogs.funds.find((candidate) => candidate.id === item.toFundId);
+      if (!fund) return reject(`El fondo de destino de la línea «${concept}» no existe.`);
+      if (!fund.active) {
+        return reject(`La línea «${concept}» traslada al fondo «${fund.name}», que está desactivado: déjela en cero o quítela del reparto.`);
+      }
+      for (const part of parts) {
+        entries.push({
+          type: 'FUND_TRANSFER',
+          ...common,
+          amount: part.amount,
+          accountId: part.accountId,
+          toFundId: fund.id,
+          ministryId: null,
+          lineItemId: null,
+        });
+      }
+    } else {
+      for (const part of parts) {
+        entries.push({
+          type: 'EXPENSE',
+          ...common,
+          amount: part.amount,
+          accountId: part.accountId,
+          toFundId: null,
+          ministryId: line.ministryId ?? item.ministryId,
+          lineItemId: item.id,
+        });
+      }
+    }
+  }
+  return { ok: true, entries };
 }
