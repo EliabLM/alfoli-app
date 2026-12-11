@@ -61,6 +61,7 @@ Antes de trabajar, lee `GLOSSARY.md`, los ADR de `docs/adr/` y `docs/agents/` (i
 | Reparto | `Distribution` (bloque `DISTRIBUTION` del acta) |
 | Repartido | `distributed` (del resumen del acta) |
 | Línea del reparto | `DistributionLine` (con sus partes, `DistributionPart`, una por cuenta) |
+| Sobregiro | `Overdraft` |
 | Queda | `left` (del resumen del acta) |
 | Otros gastos | `OTHER_EXPENSES` (bloque del acta; también el rubro fijo) |
 | Fondo General | `GENERAL` (tipo de `Fund`) |

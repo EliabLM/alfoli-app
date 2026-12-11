@@ -2,14 +2,23 @@
 
 import Link from 'next/link';
 import { useEffect, useId, useRef, useState } from 'react';
-import { Check, Plus, X } from 'lucide-react';
+import { Check, Plus, Split, Trash2, X } from 'lucide-react';
 import { Alert } from '@/components/ui/alert';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Select } from '@/components/ui/select';
 import { SavedToast } from '@/components/ui/toast';
-import { conceptMissing, distributionSheet, partAmount, type DistributionLine, type DistributionLineInput } from '@/domain/distribution';
+import {
+  accountToSplit,
+  conceptMissing,
+  distributionSheet,
+  partAmount,
+  type AccountLeft,
+  type DistributionLine,
+  type DistributionLineInput,
+  type DistributionSheet,
+} from '@/domain/distribution';
 import { formatPesos, groupPesos } from '@/domain/money';
 import { cn } from '@/lib/utils';
 import type { DistributionLineItem, OpenDistribution } from '@/server/treasury';
@@ -20,9 +29,11 @@ import { Block } from './block';
 
 // The step Reparto of the reconciliation, as the Design of spec 156: what is
 // left of the fund General follows every line as it is typed, a strip at the
-// top of a phone and a panel at the side from xl up. The treasurer's lines
-// live here and are saved by themselves after each change; the figures of the
-// book come from the server. The money is added up by the domain.
+// top of a phone and a panel at the side from xl up. A line can be divided
+// between accounts, and an overdrawn one is warned about in amber, without
+// blocking anything (issue 166). The treasurer's lines live here and are saved
+// by themselves after each change; the figures of the book come from the
+// server. The money is added up by the domain.
 
 type DraftLine = Omit<DistributionLine, 'parts'> & {
   parts: DistributionLineInput['parts'];
@@ -49,7 +60,7 @@ const inCents = (line: DraftLine) => ({
 });
 
 /** The columns of the table of lines on a very wide screen (2xl): line item, concept, accounts and amounts, total and remove. */
-const TABLE_COLUMNS = '2xl:grid-cols-[8rem_minmax(0,1fr)_17rem_6.5rem_2.75rem] 2xl:gap-x-3';
+const TABLE_COLUMNS = '2xl:grid-cols-[7rem_minmax(0,1fr)_19.5rem_6.5rem_2.75rem] 2xl:gap-x-3';
 
 const OFFLINE = 'No pudimos guardar el reparto. Revise la conexión a internet; lo que cambie se guarda al volver.';
 
@@ -132,53 +143,76 @@ function conceptPlaceholder(item: DistributionLineItem) {
   return 'Concepto';
 }
 
-/** What is left in all and in each account: a strip on a phone, the panel at the side from xl up. */
-function LeftPanel({ sheet }: { sheet: ReturnType<typeof distributionSheet> }) {
+/** What is left in an account, or how much it is missing when the lines overdraw it. */
+function leftText(sheet: DistributionSheet, account: AccountLeft) {
+  const overdraft = sheet.overdrafts.find((candidate) => candidate.accountId === account.accountId);
+  return overdraft ? `Faltan ${formatPesos(overdraft.missing)}` : formatPesos(account.left);
+}
+
+/**
+ * What is left in all and in each account, and the warnings of the overdrawn
+ * ones. On a phone the figures are a strip that stays at the top, with the
+ * warnings under it; from xl up, both make the panel at the side.
+ */
+function LeftPanel({ sheet }: { sheet: DistributionSheet }) {
   return (
-    <section
-      aria-label="Lo que queda"
-      className="sticky top-0 z-10 -mx-4 space-y-2 border-b border-border bg-card px-4 py-2.5 sm:-mx-5 sm:px-5 xl:top-4 xl:col-start-2 xl:row-start-1 xl:mx-0 xl:space-y-3 xl:rounded-xl xl:border xl:p-4"
-    >
-      <div>
-        <div className="flex items-baseline justify-between gap-3 text-sm text-muted-foreground">
-          <span>Queda del fondo General</span>
-          <span className="tabular-nums">de {formatPesos(sheet.available)}</span>
-        </div>
-        <b
-          data-testid="left"
-          className={cn('block font-serif text-2xl font-bold tabular-nums xl:text-3xl', sheet.left < 0n && 'text-warning')}
-        >
-          {formatPesos(sheet.left)}
-        </b>
-      </div>
-      <ul className="flex gap-2 overflow-x-auto pb-0.5 [scrollbar-width:none] xl:flex-col xl:gap-3 xl:overflow-visible">
-        {sheet.accounts.map((account) => (
-          <li
-            key={account.accountId}
-            className="flex flex-none flex-col rounded-lg px-2.5 py-1.5 text-xs shadow-[inset_0_0_0_1px_var(--border)] xl:flex-auto xl:p-0 xl:text-sm xl:shadow-none"
+    <div className="contents xl:sticky xl:top-4 xl:col-start-2 xl:row-start-1 xl:block xl:space-y-3 xl:rounded-xl xl:border xl:border-border xl:bg-card xl:p-4">
+      <section
+        aria-label="Lo que queda"
+        className="sticky top-0 z-10 -mx-4 space-y-2 border-b border-border bg-card px-4 py-2.5 sm:-mx-5 sm:px-5 xl:static xl:mx-0 xl:space-y-3 xl:border-0 xl:p-0"
+      >
+        <div>
+          <div className="flex items-baseline justify-between gap-3 text-sm text-muted-foreground">
+            <span>Queda del fondo General</span>
+            <span className="tabular-nums">de {formatPesos(sheet.available)}</span>
+          </div>
+          <b
+            data-testid="left"
+            className={cn('block font-serif text-2xl font-bold tabular-nums xl:text-3xl', sheet.left < 0n && 'text-warning')}
           >
-            <span className="flex items-baseline justify-between gap-3">
-              <span className="text-muted-foreground">
-                <span className="hidden xl:inline">Queda en </span>
-                {account.name}
-              </span>
-              <b data-testid={`left-${account.accountId}`} className={cn('text-[15px] tabular-nums', account.left < 0n && 'text-warning')}>
-                {formatPesos(account.left)}
-              </b>
-            </span>
-            <span className="hidden xl:contents">
-              <Bar used={account.distributed} of={account.available} />
-              <span className="text-xs text-muted-foreground tabular-nums">
-                Repartido {formatPesos(account.distributed)} de {formatPesos(account.available)}
-              </span>
-            </span>
-          </li>
-        ))}
-      </ul>
-      <p className="hidden text-xs text-muted-foreground xl:block">
-        Disponible: el saldo del fondo General en cada cuenta, ya descontados los gastos sueltos del libro.
-      </p>
-    </section>
+            {formatPesos(sheet.left)}
+          </b>
+        </div>
+        <ul className="flex gap-2 overflow-x-auto pb-0.5 [scrollbar-width:none] xl:flex-col xl:gap-3 xl:overflow-visible">
+          {sheet.accounts.map((account) => {
+            const over = sheet.overdrafts.some((overdraft) => overdraft.accountId === account.accountId);
+            return (
+              <li
+                key={account.accountId}
+                className={cn(
+                  'flex flex-none flex-col rounded-lg px-2.5 py-1.5 text-xs shadow-[inset_0_0_0_1px_var(--border)] xl:flex-auto xl:p-0 xl:text-sm xl:shadow-none',
+                  over && 'bg-warning-soft text-warning shadow-[inset_0_0_0_1px_var(--warning)] xl:bg-transparent',
+                )}
+              >
+                <span className="flex flex-col xl:flex-row xl:items-baseline xl:justify-between xl:gap-3">
+                  <span className={cn(!over && 'text-muted-foreground')}>
+                    <span className="hidden xl:inline">Queda en </span>
+                    {account.name}
+                  </span>
+                  <b data-testid={`left-${account.accountId}`} className={cn('text-[15px] whitespace-nowrap tabular-nums', account.left < 0n && 'text-warning')}>
+                    {leftText(sheet, account)}
+                  </b>
+                </span>
+                <span className="hidden xl:contents">
+                  <Bar used={account.distributed} of={account.available} />
+                  <span className="text-xs text-muted-foreground tabular-nums">
+                    Repartido {formatPesos(account.distributed)} de {formatPesos(account.available)}
+                  </span>
+                </span>
+              </li>
+            );
+          })}
+        </ul>
+        <p className="hidden text-xs text-muted-foreground xl:block">
+          Disponible: el saldo del fondo General en cada cuenta, ya descontados los gastos sueltos del libro.
+        </p>
+      </section>
+      {sheet.overdrafts.map((overdraft) => (
+        <Alert key={overdraft.accountId} variant="warning" role="status" data-testid="overdraft">
+          {overdraft.message} No impide cerrar.
+        </Alert>
+      ))}
+    </div>
   );
 }
 
@@ -232,6 +266,10 @@ export function DistributionSection({
 
   const update = (lineId: string, fn: (line: DraftLine) => DraftLine) =>
     change(lines.map((line) => (line.id === lineId ? fn(line) : line)));
+  const updateParts = (lineId: string, fn: (parts: DraftLine['parts']) => DraftLine['parts']) =>
+    update(lineId, (was) => ({ ...was, parts: fn(was.parts) }));
+  const updatePart = (lineId: string, index: number, changes: Partial<DraftLine['parts'][number]>) =>
+    updateParts(lineId, (parts) => parts.map((part, at) => (at === index ? { ...part, ...changes } : part)));
   const say = (text: string) => setToast({ key: Date.now(), text });
 
   function addLine() {
@@ -274,7 +312,7 @@ export function DistributionSection({
       <NotLoaded reloading={reloading} what="el reparto" detail="Lo que ya llenó está guardado." />
       {/* The lines stay in this component while it reloads: only what is drawn waits. */}
       {current && (
-        <div className="space-y-3 xl:grid xl:grid-cols-[minmax(0,1fr)_22rem] xl:items-start xl:gap-x-6 xl:space-y-0">
+        <div className="flex flex-col gap-3 xl:grid xl:grid-cols-[minmax(0,1fr)_22rem] xl:items-start xl:gap-x-6 xl:gap-y-0 2xl:grid-cols-[minmax(0,1fr)_19rem]">
           <LeftPanel sheet={sheet} />
 
           <div className="min-w-0 space-y-3 xl:col-start-1 xl:row-start-1">
@@ -314,6 +352,8 @@ export function DistributionSection({
                   (account) => account.active || line.parts.some((part) => part.accountId === account.id),
                 );
                 const ministryOptions = ministries.filter((candidate) => candidate.active || candidate.id === line.ministryId);
+                const divided = line.parts.length > 1;
+                const splitInto = accountToSplit(line.parts, accounts);
                 return (
                   <li
                     key={line.id}
@@ -339,7 +379,7 @@ export function DistributionSection({
                         aria-label={`Quitar la línea ${label}`}
                         onClick={() => removeLine(line, label)}
                       >
-                        <X aria-hidden="true" />
+                        <Trash2 aria-hidden="true" />
                       </Button>
                     )}
 
@@ -368,32 +408,31 @@ export function DistributionSection({
                         </div>
                         <div className="space-y-2 2xl:col-start-3 2xl:row-start-1 2xl:row-span-2">
                           {line.parts.map((part, index) => (
-                            <div key={part.accountId} className="flex gap-2">
+                            <div key={part.accountId} className="flex gap-1.5">
                               <Select
-                                aria-label={`Cuenta de ${label}`}
+                                aria-label={divided ? `Cuenta de ${label}, parte ${index + 1}` : `Cuenta de ${label}`}
                                 value={part.accountId}
-                                className="flex-1"
-                                onChange={(event) =>
-                                  update(line.id, (was) => ({
-                                    ...was,
-                                    parts: was.parts.map((other, at) =>
-                                      at === index
-                                        ? {
-                                            ...other,
-                                            accountId: event.target.value,
-                                          }
-                                        : other,
-                                    ),
-                                  }))
-                                }
+                                className={cn('min-w-0 flex-1', divided && 'pr-1 pl-2')}
+                                onChange={(event) => updatePart(line.id, index, { accountId: event.target.value })}
                               >
-                                {accountOptions.map((account) => (
-                                  <option key={account.id} value={account.id}>
-                                    {account.name}
-                                  </option>
-                                ))}
+                                {/* A line has one part per account: the ones of its other parts are not offered. */}
+                                {accountOptions
+                                  .filter(
+                                    (account) => account.id === part.accountId || !line.parts.some((other) => other.accountId === account.id),
+                                  )
+                                  .map((account) => (
+                                    <option key={account.id} value={account.id}>
+                                      {account.name}
+                                    </option>
+                                  ))}
                               </Select>
-                              <label className="flex h-11 w-36 flex-none 2xl:w-32 items-center gap-1 rounded-lg border border-input bg-card px-3 focus-within:border-primary focus-within:ring-[3px] focus-within:ring-ring/25">
+                              <label
+                                className={cn(
+                                  'flex h-11 flex-none items-center gap-1 rounded-lg border border-input bg-card focus-within:border-primary focus-within:ring-[3px] focus-within:ring-ring/25',
+                                  // A divided line gives some width to the button that removes the part.
+                                  divided ? 'w-28 px-2' : 'w-36 px-3 2xl:w-32',
+                                )}
+                              >
                                 <span aria-hidden="true" className="text-muted-foreground">
                                   $
                                 </span>
@@ -404,17 +443,45 @@ export function DistributionSection({
                                   placeholder="0"
                                   value={part.amount}
                                   className="w-full min-w-0 bg-transparent text-right text-base tabular-nums outline-none"
-                                  onChange={(event) => {
-                                    const amount = groupPesos(event.target.value, { allowZero: true });
-                                    update(line.id, (was) => ({
-                                      ...was,
-                                      parts: was.parts.map((other, at) => (at === index ? { ...other, amount } : other)),
-                                    }));
-                                  }}
+                                  onChange={(event) =>
+                                    updatePart(line.id, index, { amount: groupPesos(event.target.value, { allowZero: true }) })
+                                  }
                                 />
                               </label>
+                              {divided && (
+                                <Button
+                                  type="button"
+                                  variant="ghost"
+                                  size="icon"
+                                  className="w-8 flex-none"
+                                  aria-label={`Quitar la parte de ${accountName(part.accountId)}`}
+                                  onClick={() => updateParts(line.id, (was) => was.filter((_, at) => at !== index))}
+                                >
+                                  <X aria-hidden="true" />
+                                </Button>
+                              )}
                             </div>
                           ))}
+                          <div className="flex flex-wrap items-center justify-between gap-2 empty:hidden">
+                            {splitInto && (
+                              <Button
+                                type="button"
+                                variant="ghost"
+                                size="sm"
+                                className="px-2 text-primary"
+                                onClick={() => updateParts(line.id, (was) => [...was, { accountId: splitInto.id, amount: '' }])}
+                              >
+                                <Split aria-hidden="true" />
+                                Dividir
+                              </Button>
+                            )}
+                            {divided && (
+                              // The table has its own column for the total.
+                              <p data-testid="line-total-parts" className="ml-auto text-sm 2xl:hidden">
+                                Total de la línea <b className="tabular-nums">{formatPesos(total)}</b>
+                              </p>
+                            )}
+                          </div>
                         </div>
                         <b className="hidden text-right tabular-nums 2xl:col-start-4 2xl:row-start-1 2xl:block 2xl:pt-2.5">
                           {formatPesos(total)}
@@ -551,7 +618,7 @@ export function DistributionSection({
                   <li key={account.accountId}>
                     <span className="flex justify-between gap-3">
                       <span>Queda en {account.name}</span>
-                      <span className={cn('tabular-nums', account.left < 0n && 'text-warning')}>{formatPesos(account.left)}</span>
+                      <span className={cn('tabular-nums', account.left < 0n && 'text-warning')}>{leftText(sheet, account)}</span>
                     </span>
                     <Bar used={account.distributed} of={account.available} />
                     <span className="text-xs text-muted-foreground tabular-nums">

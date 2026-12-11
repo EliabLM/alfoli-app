@@ -108,8 +108,12 @@ En la conciliación abierta, el reparto se arma con **Líneas del reparto** sobr
 _Avoid_: ejecución de presupuesto, presupuesto, distribución
 
 **Línea del reparto**:
-Cada renglón del **Reparto**: un rubro, un concepto (el nombre y cargo en la Nómina; obligatorio en Otros gastos), el ministerio si es un pago, y de qué cuenta sale y cuánto. Puede salir de varias cuentas, una parte por cuenta. Una línea en cero no mueve plata.
+Cada renglón del **Reparto**: un rubro, un concepto (el nombre y cargo en la Nómina; obligatorio en Otros gastos), el ministerio si es un pago, y de qué cuenta sale y cuánto. «Dividir» la saca de varias cuentas, una parte por cuenta, cada una con su monto; la línea muestra su total. Una línea en cero no mueve plata.
 _Avoid_: partida, ítem
+
+**Sobregiro**:
+Lo repartido de una cuenta pasa lo que el **Fondo General** tiene en ella. La app avisa cuánto falta en cada cuenta («Faltan $200.000 en Nequi del pastor») y nunca impide cerrar.
+_Avoid_: descuadre, saldo en rojo, diferencia
 
 ## Control
 
