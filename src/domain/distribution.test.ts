@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { MoneyAccount } from './accounts';
 import type { CatalogItem } from './catalog';
 import {
+  accountToSplit,
   availableMoney,
   conceptMissing,
   distributionLineSnapshot,
@@ -319,6 +320,7 @@ describe('distributionSheet', () => {
       available: pesos(7_287_500),
       distributed: pesos(4_744_000),
       left: pesos(2_543_500),
+      overdrafts: [],
       accounts: [
         {
           accountId: cash.id,
@@ -358,7 +360,74 @@ describe('distributionSheet', () => {
   });
 });
 
+describe('the overdraft of an account (issue 166)', () => {
+  const available = [
+    { accountId: cash.id, name: 'Efectivo', available: pesos(1_000_000) },
+    { accountId: treasurerNequi.id, name: 'Nequi del tesorero', available: pesos(500_000) },
+    { accountId: pastorNequi.id, name: 'Nequi del pastor', available: pesos(1_400_000) },
+  ];
+
+  it('warns of each account whose parts add up to more than it holds, saying how much is missing', () => {
+    const sheet = distributionSheet(available, [
+      line('l1', payroll.id, [
+        [cash.id, 900_000],
+        [treasurerNequi.id, 300_000],
+      ]),
+      line('l2', payroll.id, [[treasurerNequi.id, 300_000]]),
+      line('l3', rent.id, [[pastorNequi.id, 1_600_000]]),
+    ]);
+
+    expect(sheet.overdrafts).toEqual([
+      {
+        accountId: treasurerNequi.id,
+        missing: pesos(100_000),
+        message: 'Faltan $100.000 en Nequi del tesorero. Cambie la cuenta de alguna línea o baje un monto.',
+      },
+      {
+        accountId: pastorNequi.id,
+        missing: pesos(200_000),
+        message: 'Faltan $200.000 en Nequi del pastor. Cambie la cuenta de alguna línea o baje un monto.',
+      },
+    ]);
+  });
+
+  it('does not warn of an account used to the last peso', () => {
+    expect(distributionSheet(available, [line('l1', rent.id, [[pastorNequi.id, 1_400_000]])]).overdrafts).toEqual([]);
+  });
+
+  it('does not warn of an account the book already has below zero while no line takes from it', () => {
+    const owing = [{ accountId: cash.id, name: 'Efectivo', available: -pesos(50_000) }];
+
+    expect(distributionSheet(owing, [line('l1', rent.id, [[cash.id, 0]])]).overdrafts).toEqual([]);
+    expect(distributionSheet(owing, [line('l1', rent.id, [[cash.id, 10_000]])]).overdrafts).toMatchObject([{ missing: pesos(60_000) }]);
+  });
+});
+
+describe('accountToSplit: the account of the part that Dividir adds (issue 166)', () => {
+  it('is the first active account the line does not use, in the order of the catalog', () => {
+    expect(accountToSplit([{ accountId: cash.id }], accounts)).toEqual(treasurerNequi);
+    expect(accountToSplit([{ accountId: treasurerNequi.id }], accounts)).toEqual(cash);
+    expect(accountToSplit([{ accountId: cash.id }, { accountId: treasurerNequi.id }], accounts)).toEqual(pastorNequi);
+  });
+
+  it('is none when the line already uses every active account', () => {
+    expect(accountToSplit([{ accountId: cash.id }, { accountId: treasurerNequi.id }, { accountId: pastorNequi.id }], accounts)).toBeUndefined();
+  });
+});
+
 describe('distributionTemplate', () => {
+  it('brings a line divided between accounts with the same parts (issue 166)', () => {
+    const parts: [string, number][] = [
+      [cash.id, 1_800_000],
+      [treasurerNequi.id, 1_200_000],
+    ];
+    const previous = [line('l1', payroll.id, parts, { concept: 'Pastor Samuel Ortiz', ministryId: administration.id })];
+
+    expect(distributionTemplate(previous, catalogs, ids())).toEqual([
+      line('new-1', payroll.id, parts, { concept: 'Pastor Samuel Ortiz', ministryId: administration.id }),
+    ]);
+  });
+
   it('starts the first one with every active line item in zero, in the order of the catalog, but Otros gastos', () => {
     expect(distributionTemplate(null, catalogs, ids())).toEqual([
       {

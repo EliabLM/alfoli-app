@@ -36,8 +36,12 @@ export type AvailableMoney = {
 
 export type AccountLeft = AvailableMoney & { distributed: Cents; left: Cents };
 
+/** An account the lines take more from than it holds: a warning, which never blocks. */
+export type Overdraft = { accountId: string; missing: Cents; message: string };
+
 export type DistributionSheet = {
   accounts: AccountLeft[];
+  overdrafts: Overdraft[];
   available: Cents;
   distributed: Cents;
   left: Cents;
@@ -135,10 +139,16 @@ export function distributionSheet(
   const distributed = lines.reduce((sum, line) => sum + lineTotal(line), 0n);
   return {
     accounts: rows,
+    overdrafts: [],
     available: total,
     distributed,
     left: total - distributed,
   };
+}
+
+/** The account of the part that Dividir adds to a line: the first active one it does not use yet, if there is one. */
+export function accountToSplit(parts: readonly Pick<DistributionPart, 'accountId'>[], accounts: readonly MoneyAccount[]): MoneyAccount | undefined {
+  return undefined;
 }
 
 /** The parts of a line, each in an active account: one deactivated since goes to Efectivo, added to what is there. */
