@@ -2,7 +2,7 @@
 
 import Link from 'next/link';
 import { type RefObject, useEffect, useId, useRef, useState } from 'react';
-import { Check, Plus, Split, Trash2, X } from 'lucide-react';
+import { Check, Plus, Split, Trash2, Wallet, X } from 'lucide-react';
 import { Alert } from '@/components/ui/alert';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -22,6 +22,8 @@ import {
 import { formatPesos, groupPesos } from '@/domain/money';
 import { cn } from '@/lib/utils';
 import type { DistributionLineItem, OpenDistribution } from '@/server/treasury';
+import { createFundAction } from '../fondos/actions';
+import { CreateFundDialog, type CreatedFund } from '../fondos/create-fund-dialog';
 import { NotLoaded } from '../load-state';
 import type { Reloading } from '../use-reloadable';
 import { saveDistributionAction } from './actions';
@@ -245,12 +247,30 @@ function Bar({ used, of }: { used: bigint; of: bigint }) {
   );
 }
 
+/**
+ * The fund just created from the distribution (issue 174) waits here until the
+ * reconciliation brings its line item back; then `onLineItem` runs, once.
+ */
+function useNewFund(lineItems: readonly DistributionLineItem[], onLineItem: (item: DistributionLineItem, fundName: string) => void) {
+  const [waiting, setWaiting] = useState<CreatedFund | null>(null);
+  const item = waiting && lineItems.find((candidate) => candidate.active && candidate.toFundId === waiting.id);
+  useEffect(() => {
+    if (!waiting || !item) return;
+    setWaiting(null);
+    onLineItem(item, waiting.name);
+    // `onLineItem` is a fresh function each render; only the arrival of the line item counts.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [waiting, item]);
+  return setWaiting;
+}
+
 /** The distribution (Reparto) of the open reconciliation (spec 156, issue 164). A pastor reads it, without forms. */
 export function DistributionSection({
   reconciliationId,
   distribution,
   canWrite,
   reloading,
+  onFundCreated,
   saveDelay = 600,
   beforeClose,
 }: {
@@ -273,6 +293,9 @@ export function DistributionSection({
   const [adding, setAdding] = useState('');
   const [addMissing, setAddMissing] = useState(false);
   const [toast, setToast] = useState<{ key: number; text: string } | null>(null);
+  const [creatingFund, setCreatingFund] = useState(false);
+  // The lines of the funds created in this visit, to point them out.
+  const [newFundLines, setNewFundLines] = useState<readonly string[]>([]);
   const { saving, schedule, settle, retry } = useAutosave(reconciliationId, saved, saveDelay);
   // Closing the reconciliation first saves the last change: the close must not win the race (issue 165).
   const settleNow = useRef(settle);
@@ -306,12 +329,8 @@ export function DistributionSection({
     updateParts(lineId, (parts) => parts.map((part, at) => (at === index ? { ...part, ...changes } : part)));
   const say = (text: string) => setToast({ key: Date.now(), text });
 
-  function addLine() {
-    const item = itemOf(adding);
-    if (!item) {
-      setAddMissing(true);
-      return;
-    }
+  /** Adds a line of a line item at the end, in zero and in Efectivo, without touching the others. */
+  function appendLine(item: DistributionLineItem) {
     const line: DraftLine = {
       id: crypto.randomUUID(),
       lineItemId: item.id,
@@ -320,9 +339,25 @@ export function DistributionSection({
       parts: cash ? [draftPart(cash.id)] : [],
     };
     change([...lines, line]);
+    return line.id;
+  }
+
+  function addLine() {
+    const item = itemOf(adding);
+    if (!item) {
+      setAddMissing(true);
+      return;
+    }
+    appendLine(item);
     setAdding('');
     say(`Se agregó una línea de «${item.name}».`);
   }
+
+  const awaitNewFund = useNewFund(lineItems, (item, fundName) => {
+    const lineId = appendLine(item);
+    setNewFundLines((was) => [...was, lineId]);
+    say(`Se creó el fondo «${fundName}». Su línea quedó en el reparto en $0; lo ya llenado sigue igual.`);
+  });
 
   function removeLine(line: DraftLine, label: string) {
     change(lines.filter((other) => other.id !== line.id));
@@ -388,21 +423,24 @@ export function DistributionSection({
                 const ministryOptions = ministries.filter((candidate) => candidate.active || candidate.id === line.ministryId);
                 const divided = line.parts.length > 1;
                 const splitInto = accountToSplit(line.parts, accounts);
+                const isNewFund = newFundLines.includes(line.id);
                 return (
                   <li
                     key={line.id}
                     role="group"
                     aria-label={line.concept.trim() ? `${name} · ${line.concept.trim()}` : name}
                     className={cn(
-                      'relative flex flex-col gap-2.5 rounded-xl border bg-card p-3 sm:p-3.5',
+                      'relative flex flex-col gap-2.5 rounded-xl border p-3 sm:p-3.5',
+                      isNewFund ? 'bg-new-row' : 'bg-card',
                       `2xl:grid ${TABLE_COLUMNS} 2xl:items-start 2xl:gap-y-1.5`,
                       missing ? 'border-destructive' : 'border-border',
-                      total === 0n && 'opacity-80',
+                      total === 0n && !isNewFund && 'opacity-80',
                     )}
                   >
                     <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 pr-10 2xl:col-start-1 2xl:row-start-1 2xl:flex-col 2xl:items-start 2xl:pr-0 2xl:pt-2.5">
                       <b className="text-[15px] break-words">{name}</b>
                       <Badge variant={item?.type === 'TRANSFER' ? 'info' : 'restricted'}>{typeText(item)}</Badge>
+                      {isNewFund && <Badge variant="reconciled">Fondo nuevo</Badge>}
                     </div>
                     {canWrite && (
                       <Button
@@ -587,11 +625,11 @@ export function DistributionSection({
                 <label htmlFor={`${id}-add`} className="block text-sm font-medium">
                   Agregar línea
                 </label>
-                <div className="flex gap-2">
+                <div className="flex flex-wrap gap-2">
                   <Select
                     id={`${id}-add`}
                     value={adding}
-                    className="flex-1"
+                    className="flex-1 basis-40"
                     onChange={(event) => {
                       setAdding(event.target.value);
                       setAddMissing(false);
@@ -610,6 +648,10 @@ export function DistributionSection({
                   <Button type="button" variant="outline" onClick={addLine}>
                     <Plus aria-hidden="true" />
                     Agregar
+                  </Button>
+                  <Button type="button" variant="outline" className="w-full sm:w-auto" onClick={() => setCreatingFund(true)}>
+                    <Wallet aria-hidden="true" />
+                    Crear fondo
                   </Button>
                 </div>
                 {addMissing && (
@@ -676,6 +718,17 @@ export function DistributionSection({
             )}
           </div>
         </div>
+      )}
+      {canWrite && (
+        <CreateFundDialog
+          open={creatingFund}
+          onOpenChange={setCreatingFund}
+          action={createFundAction}
+          onCreated={(fund) => {
+            awaitNewFund(fund);
+            onFundCreated();
+          }}
+        />
       )}
       {toast && (
         <SavedToast key={toast.key} onDone={() => setToast(null)}>
