@@ -1,6 +1,7 @@
 import { afterAll, beforeEach, describe, expect, it } from 'vitest';
 import { appPool, ownerPool, resetDatabase } from '@/test/db';
 import { auditLog, church as makeChurch, type Church } from '@/test/church';
+import { oldEntry } from '@/test/old-entries';
 import { createDb } from './db';
 import {
   createFund,
@@ -9,105 +10,91 @@ import {
   listFunds,
   recordExpense,
   recordIncome,
-  setFundRestricted,
 } from './treasury';
+
+// The warnings of the Libro are those of its accounts, with the money of the
+// fund General (issue 173). A restricted fund no longer warns here: its money
+// leaves by an outflow, with its own warning in the book of the fund.
 
 const db = createDb(process.env.DATABASE_URL_APP!);
 
 let a: Church;
 let b: Church;
 let protemplo: { id: string };
-let offerings: { id: string };
-let titheOfTithes: { id: string };
+let general: { id: string };
 let alabanzas: { id: string };
 let infantil: { id: string };
 
-const kindOf = async (church: Church, kind: string) => (await listFunds(db, church.treasurerId)).find((fund) => fund.kind === kind)!;
+const generalOf = async (church: Church) => (await listFunds(db, church.treasurerId)).find((fund) => fund.kind === 'GENERAL')!;
 
 beforeEach(async () => {
   await resetDatabase();
   a = await makeChurch(db, 'Iglesia A');
   b = await makeChurch(db, 'Iglesia B');
   protemplo = await createFund(db, a.treasurerId, { name: 'Protemplo', restricted: true });
-  offerings = await kindOf(a, 'GENERAL');
-  titheOfTithes = await kindOf(a, 'TITHE_OF_TITHES');
+  general = await generalOf(a);
   alabanzas = await createMinistry(db, a.treasurerId, { name: 'Alabanzas' });
   infantil = await createMinistry(db, a.treasurerId, { name: 'Infantil' });
 });
-
-/**
- * The warnings about funds. The expenses here go out of an
- * Efectivo with no money, so they also warn about the account: that warning
- * has its own tests (ledger-accounts.int.test.ts).
- */
-const fundWarnings = ({ warnings }: { warnings: { code: string; message: string }[] }) =>
-  warnings.filter((warning) => warning.code !== 'ACCOUNT_NEGATIVE');
 
 afterAll(async () => {
   await Promise.all([db.$disconnect(), ownerPool.end(), appPool.end()]);
 });
 
-const income = (fundId: string, amount: string) => ({
+const income = (church: Church, fundId: string, amount: string) => ({
   date: '2026-12-06',
   concept: 'Ingreso de prueba',
   amount,
   fundId,
-  accountId: a.cashId,
+  incomeClass: 'OFFERING' as const,
+  accountId: church.cashId,
 });
 
-const expense = (fundId: string, ministryId: string, amount: string) => ({
+const expense = (church: Church, fundId: string, ministryId: string, amount: string) => ({
   date: '2026-12-08',
   concept: 'Gasto de prueba',
   amount,
   fundId,
-  accountId: a.cashId,
+  accountId: church.cashId,
   ministryId,
   lineItemId: '',
   relatedParty: false,
 });
 
+const efectivoBelow = (amount: string) => `Este gasto deja «Efectivo» en −$${amount}. Revise que la plata salió de esa cuenta.`;
+
 describe('the warnings of recordExpense never block', () => {
-  it('saves an expense that leaves a restricted fund below zero and hands back the warning', async () => {
-    await recordIncome(db, a.treasurerId, income(protemplo.id, '100.000'));
+  it('saves an expense that leaves its account below zero and hands back the warning', async () => {
+    await recordIncome(db, a.treasurerId, income(a, general.id, '100.000'));
 
-    const saved = await recordExpense(db, a.treasurerId, expense(protemplo.id, infantil.id, '130.000'));
+    const saved = await recordExpense(db, a.treasurerId, expense(a, general.id, infantil.id, '130.000'));
 
-    expect(fundWarnings(saved)).toEqual([
-      { code: 'RESTRICTED_FUND_NEGATIVE', message: 'El fondo restringido «Protemplo» queda en negativo: \u2212$30.000.' },
-    ]);
+    expect(saved.warnings).toEqual([{ code: 'ACCOUNT_NEGATIVE', message: efectivoBelow('30.000') }]);
     const book = await getLedger(db, a.treasurerId);
     expect(book.rows.map((row) => row.expense)).toEqual([null, 13_000_000n]);
-    expect(book.overdrawn).toEqual([protemplo.id]);
+    expect(book.overdrawnAccounts).toEqual([a.cashId]);
   });
 
-  it('gives no warning and no red fund when the expense fits', async () => {
-    await recordIncome(db, a.treasurerId, income(protemplo.id, '100.000'));
+  it('gives no warning and no red account when the expense fits, Alabanzas included', async () => {
+    await recordIncome(db, a.treasurerId, income(a, general.id, '100.000'));
 
-    const saved = await recordExpense(db, a.treasurerId, expense(protemplo.id, infantil.id, '40.000'));
+    const saved = await recordExpense(db, a.treasurerId, expense(a, general.id, alabanzas.id, '40.000'));
 
-    expect(fundWarnings(saved)).toEqual([]);
-    expect((await getLedger(db, a.treasurerId)).overdrawn).toEqual([]);
+    expect(saved.warnings).toEqual([]);
+    expect((await getLedger(db, a.treasurerId)).overdrawnAccounts).toEqual([]);
   });
 
-  it('gives no warning for Alabanzas paid from another fund, nor for the Diezmo de diezmos paying another ministry', async () => {
-    const praise = await recordExpense(db, a.treasurerId, expense(offerings.id, alabanzas.id, '10.000'));
-    const other = await recordExpense(db, a.treasurerId, expense(titheOfTithes.id, infantil.id, '10.000'));
+  it('does not count the money of a restricted fund in the account, nor warn about the fund (issue 173)', async () => {
+    await oldEntry(a, { type: 'INCOME', date: '2026-12-01', concept: 'Protemplo de antes', amount: '500000.00', fundId: protemplo.id, accountId: a.cashId });
 
-    expect(fundWarnings(praise)).toEqual([]);
-    expect(fundWarnings(other)).toEqual([]);
-    expect((await getLedger(db, a.treasurerId)).rows).toHaveLength(2);
-  });
+    const saved = await recordExpense(db, a.treasurerId, expense(a, general.id, infantil.id, '10.000'));
 
-  it('reads the restriction as it is when the expense is recorded', async () => {
-    await setFundRestricted(db, a.treasurerId, protemplo.id, false);
-
-    const saved = await recordExpense(db, a.treasurerId, expense(protemplo.id, infantil.id, '10.000'));
-
-    expect(fundWarnings(saved)).toEqual([]);
+    expect(saved.warnings).toEqual([{ code: 'ACCOUNT_NEGATIVE', message: efectivoBelow('10.000') }]);
+    expect((await getLedger(db, a.treasurerId)).overdrawnAccounts).toEqual([a.cashId]);
   });
 
   it('logs the expense in the audit log in the same transaction, warned or not', async () => {
-    const saved = await recordExpense(db, a.treasurerId, expense(protemplo.id, infantil.id, '10.000'));
+    const saved = await recordExpense(db, a.treasurerId, expense(a, general.id, infantil.id, '10.000'));
 
     const log = (await auditLog(a.churchId)).filter((entry) => entry.entity === 'Entry');
     expect(log).toHaveLength(1);
@@ -115,33 +102,34 @@ describe('the warnings of recordExpense never block', () => {
   });
 });
 
-describe('the pastors read the red funds', () => {
-  it('shows a pastor the restricted funds below zero', async () => {
-    await recordExpense(db, a.treasurerId, expense(protemplo.id, infantil.id, '10.000'));
+describe('the pastors read the red accounts', () => {
+  it('shows a pastor the accounts below zero', async () => {
+    await recordExpense(db, a.treasurerId, expense(a, general.id, infantil.id, '10.000'));
 
-    expect((await getLedger(db, a.pastorId)).overdrawn).toEqual([protemplo.id]);
+    expect((await getLedger(db, a.pastorId)).overdrawnAccounts).toEqual([a.cashId]);
   });
 });
 
 describe('with two churches', () => {
   it('the balances and the warnings of one church never count the entries of the other', async () => {
-    const protemploB = await createFund(db, b.treasurerId, { name: 'Protemplo', restricted: true });
+    const generalB = await generalOf(b);
     const ministryB = await createMinistry(db, b.treasurerId, { name: 'Infantil' });
-    await recordIncome(db, b.treasurerId, { ...income(protemploB.id, '500.000'), accountId: b.cashId });
-    await recordExpense(db, b.treasurerId, { ...expense(protemploB.id, ministryB.id, '600.000'), accountId: b.cashId });
+    await recordIncome(db, b.treasurerId, income(b, generalB.id, '500.000'));
+    await recordExpense(db, b.treasurerId, expense(b, generalB.id, ministryB.id, '600.000'));
 
-    expect((await getLedger(db, b.treasurerId)).overdrawn).toEqual([protemploB.id]);
-    expect((await getLedger(db, a.treasurerId)).overdrawn).toEqual([]);
+    expect((await getLedger(db, b.treasurerId)).overdrawnAccounts).toEqual([b.cashId]);
+    expect((await getLedger(db, a.treasurerId)).overdrawnAccounts).toEqual([]);
 
-    // A's fund of the same name is empty: only A's own expense counts.
-    const saved = await recordExpense(db, a.treasurerId, expense(protemplo.id, infantil.id, '1.000'));
-    expect(fundWarnings(saved)[0]?.message).toBe('El fondo restringido «Protemplo» queda en negativo: \u2212$1.000.');
+    // The 500.000 of B are not in the Efectivo of A.
+    await recordIncome(db, a.treasurerId, income(a, general.id, '5.000'));
+    const saved = await recordExpense(db, a.treasurerId, expense(a, general.id, infantil.id, '6.000'));
+    expect(saved.warnings[0]?.message).toBe(efectivoBelow('1.000'));
   });
 
   it('a fund of another church is not found, so no warning leaks about it', async () => {
-    const protemploB = await createFund(db, b.treasurerId, { name: 'Protemplo B', restricted: true });
+    const generalB = await generalOf(b);
 
-    await expect(recordExpense(db, a.treasurerId, expense(protemploB.id, infantil.id, '1.000'))).rejects.toMatchObject({
+    await expect(recordExpense(db, a.treasurerId, expense(a, generalB.id, infantil.id, '1.000'))).rejects.toMatchObject({
       errors: ['El fondo no existe.'],
     });
   });

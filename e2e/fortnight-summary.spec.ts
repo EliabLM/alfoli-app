@@ -26,7 +26,8 @@ async function loadOpening(page: Page, treasurer: string) {
   await showPart(page, 'Plata real');
   const money = open.getByRole('region', { name: 'Plata real' });
   const cash = money.getByRole('group', { name: 'Efectivo' });
-  await cash.getByLabel('Efectivo que tienen los pastores').pressSequentially('1400000');
+  // Only the money of the fund General: that of the Diezmo de diezmos is kept apart (issue 173).
+  await cash.getByLabel('Efectivo que tienen los pastores').pressSequentially('500000');
   await cash.getByRole('button', { name: 'Guardar' }).click();
   await expect(cash.getByTestId('difference')).toHaveText('Cuadra');
   const transfer = money.getByRole('group', { name: 'Nequi del tesorero' });

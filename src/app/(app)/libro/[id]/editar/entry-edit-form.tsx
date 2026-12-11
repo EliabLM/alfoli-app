@@ -79,8 +79,8 @@ export function EntryEditForm({
   members,
 }: {
   entryId: string;
-  /** Where saving, deleting or cancelling goes back to. */
-  returnTo: '/libro' | '/conciliacion';
+  /** Where saving, deleting or cancelling goes back to: the book, the reconciliation or the book of a set-aside fund. */
+  returnTo: string;
   type: EntryType;
   initial: ExpenseInput;
   funds: FundOption[];
@@ -93,7 +93,7 @@ export function EntryEditForm({
   const [asking, setAsking] = useState(false);
   const [warnings, setWarnings] = useState<string[] | null>(null);
   const back = () => router.push(returnTo);
-  const backLabel = returnTo === '/libro' ? 'Volver al libro' : 'Volver a la conciliación';
+  const backLabel = returnTo === '/libro' ? 'Volver al libro' : returnTo === '/conciliacion' ? 'Volver a la conciliación' : 'Volver al fondo';
 
   if (type !== 'INCOME' && type !== 'EXPENSE') {
     // A transfer is deleted and recorded again, so the two ends always agree;

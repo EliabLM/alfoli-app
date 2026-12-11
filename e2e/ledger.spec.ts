@@ -1,7 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
 import { TEST_CHURCH } from './fixtures';
 import { goTo } from './navigation';
-import { accountBalances, entryLine, fundBalances, openRecord, pickAccount, pickFund, save } from './ledger-page';
+import { accountBalances, entryLine, openRecord, pickAccount, pickFund, save } from './ledger-page';
 
 async function signIn(page: Page) {
   await page.goto('/login');
@@ -29,15 +29,9 @@ async function recordIncome(
 test('registrar un movimiento: the treasurer records a cash offering and a transfer and sees them, the most recent first, with their balance', async ({
   page,
 }, testInfo) => {
-  // Both projects (laptop and celular) and a retry share one database: one fund each.
-  const tag = `${testInfo.project.name} ${testInfo.retry}`;
-  const fund = `Ofrendas ${tag}`;
+  // Both projects (laptop and celular) and a retry share one church: each line has its own concept.
+  const tag = `${testInfo.project.name} ${testInfo.retry} ${Date.now()}`;
   await signIn(page);
-
-  await page.goto('/fondos');
-  await page.getByLabel('Nombre del fondo nuevo').fill(fund);
-  await page.getByRole('button', { name: 'Crear fondo' }).click();
-  await expect(page.getByRole('listitem').filter({ hasText: fund })).toBeVisible();
 
   await goTo(page, 'Libro');
   await expect(page.getByRole('heading', { name: 'Libro', exact: true })).toBeVisible();
@@ -50,11 +44,10 @@ test('registrar un movimiento: the treasurer records a cash offering and a trans
   await form.getByRole('button', { name: 'Cerrar sin guardar' }).click();
   await expect(form).toHaveCount(0);
 
-  await recordIncome(page, { date: '2026-12-06', concept: `Ofrenda culto ${tag}`, amount: '150000', fund, account: 'Efectivo' });
-  await recordIncome(page, { date: '2026-12-07', concept: `Transferencia ${tag}`, amount: '80000', fund, account: 'Nequi del tesorero' });
+  await recordIncome(page, { date: '2026-12-06', concept: `Ofrenda culto ${tag}`, amount: '150000', fund: 'Ofrenda', account: 'Efectivo' });
+  await recordIncome(page, { date: '2026-12-07', concept: `Transferencia ${tag}`, amount: '80000', fund: 'Ofrenda', account: 'Nequi del tesorero' });
 
   const offering = entryLine(page, `Ofrenda culto ${tag}`);
-  await expect(offering).toContainText(fund);
   await expect(offering).toContainText('Efectivo');
   await expect(offering).toContainText('$150.000');
   const transfer = entryLine(page, `Transferencia ${tag}`);
@@ -69,8 +62,6 @@ test('registrar un movimiento: the treasurer records a cash offering and a trans
   expect(transferAt).toBeGreaterThanOrEqual(0);
   expect(transferAt).toBeLessThan(offeringAt);
 
-  const byFund = await fundBalances(page);
-  await expect(byFund.getByRole('listitem').filter({ hasText: fund })).toContainText('$230.000');
   const byAccount = await accountBalances(page);
   await expect(byAccount.getByRole('listitem').filter({ hasText: 'Efectivo' })).toBeVisible();
   await expect(byAccount.getByRole('listitem').filter({ hasText: 'Nequi del tesorero' })).toBeVisible();

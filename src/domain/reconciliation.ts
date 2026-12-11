@@ -7,8 +7,8 @@
  */
 
 import { originalAccounts, type MoneyAccount } from './accounts';
-import type { Rejection } from './funds';
-import { accountBalances, type Entry } from './ledger';
+import type { Fund, Rejection } from './funds';
+import { accountBalances, generalFund, type Entry } from './ledger';
 import { formatPesos, parsePesos, type Cents } from './money';
 import { localDate } from './time';
 
@@ -25,7 +25,17 @@ export type Reconciliation = {
   closedAt: Date | null;
   /** The first one, of the opening balances (story 21). */
   opening?: boolean;
+  /**
+   * The real money is compared with the fund General only (issue 173): every
+   * one since then. One closed before counted every fund, and keeps its figures.
+   */
+  generalFundOnly?: boolean;
 };
+
+/** The fund whose money a reconciliation compares with the real money: the General, or every fund (undefined) in one closed before. */
+export function comparedFund(reconciliation: Pick<Reconciliation, 'generalFundOnly'>, funds: readonly Fund[]): string | undefined {
+  return reconciliation.generalFundOnly ? generalFund(funds)?.id : undefined;
+}
 
 /** Someone with an account in the church, who can be marked present at the meeting. */
 export type ChurchPerson = { userId: string; name: string; role: 'TREASURER' | 'PASTOR' };
@@ -193,12 +203,13 @@ export function planClose(
   attendeeIds: readonly string[],
   noted: NotedMoney = {},
   accounts: readonly MoneyAccount[] = [],
+  fundId?: string,
 ):
   | { ok: true; entryIds: string[]; attendeeIds: string[]; attendees: Attendee[]; fortnight: string; balancesDate: string | null }
   | Rejection {
   const rejection = openRejection(reconciliation);
   if (rejection || !reconciliation) return rejection!;
-  if (reconciliation.opening && accountDifferences(entries, accounts, noted).some((line) => line.real === null)) {
+  if (reconciliation.opening && accountDifferences(entries, accounts, noted, fundId).some((line) => line.real === null)) {
     return reject(REAL_MONEY_MISSING);
   }
 
@@ -256,17 +267,31 @@ function compare(account: MoneyAccount, book: Map<string, Cents>, noted: NotedMo
 }
 
 /**
+ * The book a meeting compares with the real money of one fund (issue 173):
+ * without the transfers between funds the meeting takes, its distribution.
+ * The pastors count the money before it is set apart, and it leaves the
+ * accounts of the General with the closing: the next meeting no longer counts
+ * it. `reconciliationId` is the meeting's, or null for the pending entries of
+ * the open one.
+ */
+function beforeDistribution(entries: readonly Entry[], reconciliationId: string | null): Entry[] {
+  return entries.filter((entry) => entry.type !== 'FUND_TRANSFER' || (entry.reconciliationId ?? null) !== reconciliationId);
+}
+
+/**
  * Compares, account by account, the book with the real money (stories 47 and
  * 48; spec 155): every active account, and a deactivated one while it has a
  * balance. The book counts every entry given: reconciled ones and pending ones,
- * as that money is already where the pastors or the account hold it.
+ * as that money is already where the pastors or the account hold it. With a
+ * fund, only its money, before the distribution of the meeting.
  */
 export function accountDifferences(
   entries: readonly Entry[],
   accounts: readonly MoneyAccount[],
   noted: NotedMoney,
+  fundId?: string,
 ): AccountDifference[] {
-  const book = accountBalances(entries);
+  const book = accountBalances(fundId === undefined ? entries : beforeDistribution(entries, null), fundId);
   return accounts.filter((account) => account.active || book.get(account.id)).map((account) => compare(account, book, noted));
 }
 
@@ -280,8 +305,12 @@ export function closingDifferences(
   atClosing: readonly Entry[],
   accounts: readonly MoneyAccount[],
   noted: NotedMoney,
+  /** With a fund, only its money, before the distribution of the reconciliation with this id: what the meeting saw. */
+  compared?: { fundId: string; reconciliationId: string },
 ): AccountDifference[] {
-  const book = accountBalances(atClosing);
+  const book = compared
+    ? accountBalances(beforeDistribution(atClosing, compared.reconciliationId), compared.fundId)
+    : accountBalances(atClosing);
   const always = originalAccounts(accounts);
   return accounts
     .filter((account) => always.includes(account) || noted[account.id] || book.get(account.id))
@@ -337,6 +366,7 @@ export function planRealMoney(
   input: { accountId: string; amount: string; note: string },
   accounts: readonly MoneyAccount[],
   entries: readonly Entry[],
+  fundId?: string,
 ): { ok: true; accountId: string; realMoney: RealMoney } | Rejection {
   const rejection = openRejection(reconciliation);
   if (rejection) return rejection;
@@ -344,7 +374,7 @@ export function planRealMoney(
   // The accounts come from the church of the user: one of another church is not there.
   const account = accounts.find((candidate) => candidate.id === input.accountId);
   if (!account) return reject('La cuenta no existe.');
-  if (!account.active && !accountBalances(entries).get(account.id)) {
+  if (!account.active && !accountBalances(entries, fundId).get(account.id)) {
     return reject(`La cuenta «${account.name}» está desactivada y sin saldo: no hay plata real que anotar.`);
   }
   const amount = parsePesos(input.amount, { allowZero: true });

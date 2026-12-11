@@ -268,6 +268,49 @@ describe('closingDifferences: what a closed reconciliation shows', () => {
   });
 });
 
+describe('the real money against the fund General only (issue 173)', () => {
+  const general = offerings.id;
+  const offering = entry('2026-12-04', { amount: 100_000_000n, reconciliationId: 'c-1' });
+  // The distribution of the meeting before moved money to the Diezmo de diezmos: the pastors keep it apart, out of the count.
+  const toTithes = entry('2026-12-06', { type: 'FUND_TRANSFER', incomeClass: null, amount: 10_000_000n, toFundId: 'f-dd', reconciliationId: 'c-1' });
+  // An old income of a set-aside fund, recorded in the book before.
+  const oldBuilding = entry('2026-11-20', { incomeClass: null, amount: 7_000_000n, fundId: 'f-pt', accountId: nequi.id, reconciliationId: 'c-1' });
+  const entries = [offering, toTithes, oldBuilding];
+
+  it('expects in each account only what the book says of the fund General', () => {
+    expect(accountDifferences(entries, accounts, {}, general)).toEqual([line(cash, 90_000_000n), line(nequi, 0n), line(pastorNequi, 0n)]);
+  });
+
+  it('squares when the money of the funds is not counted: their outflows make no difference', () => {
+    const noted = { [cash.id]: { amount: 90_000_000n, note: null }, [nequi.id]: { amount: 0n, note: null } };
+
+    expect(accountDifferences(entries, accounts, noted, general).map(({ difference }) => difference)).toEqual([0n, 0n, null]);
+  });
+
+  it('keeps every fund in a reconciliation that counted them all, closed before', () => {
+    expect(closingDifferences(entries, accounts, {})).toEqual([line(cash, 100_000_000n), line(nequi, 7_000_000n)]);
+    expect(closingDifferences(entries, accounts, {}, { fundId: general, reconciliationId: 'c-2' })).toEqual([line(cash, 90_000_000n), line(nequi, 0n)]);
+  });
+
+  it('compares a meeting before its own distribution: the pastors count the money before setting it apart', () => {
+    const pending = [{ ...offering, reconciliationId: null }, { ...toTithes, reconciliationId: null }];
+
+    expect(accountDifferences(pending, accounts, {}, general)).toEqual([line(cash, 100_000_000n), line(nequi, 0n), line(pastorNequi, 0n)]);
+    // Its minutes show what the meeting saw; the next one no longer counts what was set apart.
+    expect(closingDifferences(entries, accounts, {}, { fundId: general, reconciliationId: 'c-1' })).toEqual([line(cash, 100_000_000n), line(nequi, 0n)]);
+  });
+
+  it('asks for no real money in a deactivated account that only holds money of a set-aside fund', () => {
+    const left = [entry('2026-12-05', { incomeClass: null, fundId: 'f-pt', accountId: old.id })];
+
+    expect(accountDifferences(left, accounts, {}, general).map(({ accountId }) => accountId)).not.toContain(old.id);
+    expect(planRealMoney(open, { accountId: old.id, amount: '0', note: '' }, accounts, left, general)).toEqual({
+      ok: false,
+      errors: ['La cuenta «Cuenta vieja» está desactivada y sin saldo: no hay plata real que anotar.'],
+    });
+  });
+});
+
 describe('realMoneySummary', () => {
   const of = (...differences: (bigint | null)[]) => differences.map((difference) => ({ difference }));
 

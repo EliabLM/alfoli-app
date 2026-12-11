@@ -86,6 +86,8 @@ export function minutesTotals(
   atClosing: readonly Entry[],
   /** Without them there are no totals by account: the summary of the fortnight only reads those by fund. */
   accounts: readonly MoneyAccount[] = [],
+  /** The fund the accounts are compared with: the General (issue 173); without it, every fund. */
+  fundId?: string,
 ): MinutesTotals {
   const income = { fund: new Map<string, Cents>(), account: new Map<string, Cents>() };
   const expense = { fund: new Map<string, Cents>(), account: new Map<string, Cents>() };
@@ -94,14 +96,14 @@ export function minutesTotals(
     if (kind !== 'INCOME' && kind !== 'EXPENSE') continue;
     const [column, amount] = kind === 'INCOME' ? [income, bookAmount(entry)] : [expense, -bookAmount(entry)];
     add(column.fund, entry.fundId, amount);
-    add(column.account, entry.accountId, amount);
+    if (fundId === undefined || entry.fundId === fundId) add(column.account, entry.accountId, amount);
   }
   // A transfer only moves money, so its balances alone are what it brought and took.
   const transfers = taken.filter((entry) => kindOf(entry) === 'FUND_TRANSFER' || kindOf(entry) === 'ACCOUNT_TRANSFER');
   const movedFunds = fundBalances(transfers);
-  const movedAccounts = accountBalances(transfers);
+  const movedAccounts = accountBalances(transfers, fundId);
   const fundBalance = fundBalances(atClosing);
-  const accountBalance = accountBalances(atClosing);
+  const accountBalance = accountBalances(atClosing, fundId);
   const moved = (line: TotalsLine) => Boolean(line.income || line.expense || line.transfers || line.balance);
 
   const byFund = funds

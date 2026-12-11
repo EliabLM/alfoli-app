@@ -72,7 +72,7 @@ async function seed(email: string, pastorEmail: string) {
   }
 }
 
-type Name = 'Fondo' | 'Ministerio' | 'Rubro' | 'Cuenta' | 'Miembro' | 'Estado';
+type Name = 'Ministerio' | 'Rubro' | 'Cuenta' | 'Miembro' | 'Estado';
 
 /**
  * Picks filters the way the user does: in the pills above the table on a
@@ -120,7 +120,7 @@ async function filterTheBook(page: Page, ministry: string, total: number) {
   await clear(page);
 
   // Combined: each one narrows what the others left.
-  await filterBy(page, { Fondo: 'General', Cuenta: 'Efectivo', Estado: 'Pendientes' });
+  await filterBy(page, { Cuenta: 'Efectivo', Estado: 'Pendientes' });
   await expectLines(page, ['Ofrenda de prueba', 'Escobas de prueba']);
   await filterBy(page, { Ministerio: ministry, Rubro: 'Aseo' });
   await expectLines(page, ['Escobas de prueba']);
@@ -147,8 +147,8 @@ test('filtros del libro: the treasurer and the pastor combine them, and the addr
   await page.goto('/libro');
   // On a phone the balances take only their own height, as in the Design, so the list stays near.
   if (isPhone(page)) {
-    const funds = await page.getByRole('region', { name: 'Saldos por fondo' }).boundingBox();
-    expect(funds!.height).toBeLessThan(250);
+    const accounts = await page.getByRole('region', { name: 'Saldos por cuenta' }).boundingBox();
+    expect(accounts!.height).toBeLessThan(250);
   }
   await filterTheBook(page, ministry, 4);
   await page.screenshot({ path: testInfo.outputPath('filtros-tesorero.png'), fullPage: true });

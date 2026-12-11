@@ -88,7 +88,7 @@ describe('an expense and the member', () => {
 });
 
 describe('recordExpense', () => {
-  it('records an expense and the ledger lowers the balance of its fund and its account', async () => {
+  it('records an expense and the ledger lowers the balance of the fund General and its account', async () => {
     await recordIncome(db, a.treasurerId, income(offerings.id, { incomeClass: 'OFFERING' }));
     await recordIncome(db, a.treasurerId, income(offerings.id, { incomeClass: 'OFFERING', concept: 'Transferencia', amount: '200.000', accountId: a.nequiId }));
 
@@ -111,7 +111,6 @@ describe('recordExpense', () => {
       relatedParty: false,
       balance: 58_000_000n,
     });
-    expect(book.byFund).toContainEqual({ fundId: offerings.id, name: 'General', balance: 53_000_000n });
     expect(book.byAccount.map((item) => [item.name, item.balance])).toEqual([
       ['Efectivo', 38_000_000n],
       ['Nequi del tesorero', 15_000_000n],
@@ -128,10 +127,17 @@ describe('recordExpense', () => {
     expect(rows).toEqual([{ type: 'EXPENSE', amount: '1234567.00' }]);
   });
 
-  it('lets a fund go below zero: it saves, and the ledger shows the negative balance', async () => {
-    await recordExpense(db, a.treasurerId, expense(building.id, infantil.id, { amount: '80.000' }));
+  it('lets the fund General go below zero: it saves, and the ledger shows the negative balance', async () => {
+    await recordExpense(db, a.treasurerId, expense(offerings.id, infantil.id, { amount: '80.000' }));
 
-    expect((await getLedger(db, a.treasurerId)).byFund).toContainEqual({ fundId: building.id, name: 'Protemplo', balance: -8_000_000n });
+    expect((await getLedger(db, a.treasurerId)).total).toBe(-8_000_000n);
+  });
+
+  it('refuses an expense of a set-aside fund: what leaves it is an outflow, in the book of the fund (issue 173)', async () => {
+    await expect(recordExpense(db, a.treasurerId, expense(building.id, infantil.id))).rejects.toMatchObject({
+      errors: ['El gasto sale del fondo General: lo que sale de un fondo apartado es una salida, en el libro del fondo.'],
+    });
+    expect(await entryLog(a.churchId)).toEqual([]);
   });
 
   it('lists apart the payments to a related party', async () => {

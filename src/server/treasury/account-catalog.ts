@@ -1,11 +1,12 @@
 import { randomUUID } from 'node:crypto';
 import { planAccountActive, planAccountRename, planNewAccount, type AccountChangeResult, type MoneyAccount } from '@/domain/accounts';
-import { accountBalances } from '@/domain/ledger';
+import { accountBalances, generalFund } from '@/domain/ledger';
 import type { Cents } from '@/domain/money';
 import type { Db } from '../db';
 import type { Tx } from '../tenancy';
 import { loadAccounts, withBalances, type AccountWithBalance } from './accounts';
 import { asTreasurer, inChurchOf, orTaken, orThrow, type WriteContext } from './context';
+import { loadFunds } from './funds';
 import { loadEntries } from './ledger';
 
 // ---------------------------------------------------------------------------
@@ -15,12 +16,12 @@ import { loadEntries } from './ledger';
 
 const ENTITY = 'MoneyAccount';
 
-/** The accounts with what each one holds, and all of them together: the balance of the book. */
+/** The accounts with what each one holds of the fund General (issue 173), and all of them together: the balance of the book. */
 export type AccountCatalog = { accounts: AccountWithBalance[]; total: Cents };
 
 export function getAccountCatalog(db: Db, userId: string): Promise<AccountCatalog> {
   return inChurchOf(db, userId, async ({ tx }) => {
-    const accounts = withBalances(await loadAccounts(tx), await loadEntries(tx));
+    const accounts = withBalances(await loadAccounts(tx), await loadEntries(tx), await loadFunds(tx));
     return { accounts, total: accounts.reduce((sum, account) => sum + account.balance, 0n) };
   });
 }
@@ -80,7 +81,9 @@ async function lockAccount(tx: Tx, accountId: string): Promise<void> {
 export function setMoneyAccountActive(db: Db, userId: string, accountId: string, active: boolean): Promise<MoneyAccount> {
   return asTreasurer(db, userId, async (context) => {
     await lockAccount(context.tx, accountId);
-    const balance = accountBalances(await loadEntries(context.tx)).get(accountId) ?? 0n;
+    // The money of the set-aside funds is in no account (issue 173).
+    const general = generalFund(await loadFunds(context.tx))?.id;
+    const balance = accountBalances(await loadEntries(context.tx), general).get(accountId) ?? 0n;
     const result = planAccountActive(await loadAccounts(context.tx), accountId, active, balance);
     return saveChange(context, active ? 'activated' : 'deactivated', result);
   });

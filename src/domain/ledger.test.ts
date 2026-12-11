@@ -50,6 +50,10 @@ const oldAccount = account('a-old', 'Cuenta vieja', { active: false });
 const accounts = [cash, treasurerNequi, pastorNequi, oldAccount];
 const book = { funds, accounts };
 
+const INCOME_IN_GENERAL = 'El ingreso va al fondo General: un fondo apartado solo recibe plata del reparto.';
+const EXPENSE_FROM_GENERAL = 'El gasto sale del fondo General: lo que sale de un fondo apartado es una salida, en el libro del fondo.';
+const TRANSFER_IN_GENERAL = 'El traslado entre cuentas es del fondo General: la plata de un fondo apartado no está en una cuenta.';
+
 const valid = { date: '2026-12-06', concept: 'Ofrenda culto dominical', amount: '150.000', fundId: 'f-gn', incomeClass: 'OFFERING', accountId: 'a-ef' };
 
 describe('planIncome', () => {
@@ -90,7 +94,8 @@ describe('planIncome', () => {
   });
 
   it('rejects a missing concept or one longer than 200 characters', () => {
-    expect(planIncome(book, { ...valid, fundId: 'f-pt', incomeClass: '', concept: '   ' })).toEqual({ ok: false, errors: ['Falta el concepto.'] });
+    expect(planIncome(book, { ...valid, concept: '   ' })).toMatchObject({ ok: true, entry: { concept: 'Ofrenda' } });
+    expect(planIncome(book, { ...valid, concept: '\u00a0' })).toMatchObject({ ok: true, entry: { concept: 'Ofrenda' } });
     expect(planIncome(book, { ...valid, concept: 'x'.repeat(201) })).toEqual({
       ok: false,
       errors: ['El concepto debe tener como máximo 200 caracteres.'],
@@ -111,11 +116,10 @@ describe('planIncome', () => {
     });
   });
 
-  it('rejects an inactive fund', () => {
-    expect(planIncome(book, { ...valid, fundId: 'f-cl' })).toEqual({
-      ok: false,
-      errors: ['El fondo «Fondo viejo» está inactivo: actívelo o elija otro.'],
-    });
+  it('takes an income only in the fund General: a set-aside fund receives money only from the distribution (issue 173)', () => {
+    for (const fundId of ['f-pt', 'f-dd', 'f-cl']) {
+      expect(planIncome(book, { ...valid, fundId, incomeClass: '' })).toEqual({ ok: false, errors: [INCOME_IN_GENERAL] });
+    }
   });
 
   it('rejects an account that does not exist, such as one of another church', () => {
@@ -172,11 +176,6 @@ describe('ledger', () => {
   it('is empty, with every active fund and every active account at zero, before the first entry', () => {
     expect(ledger(funds, [], { accounts })).toEqual({
       rows: [],
-      byFund: [
-        { fundId: 'f-dd', name: 'Diezmo de diezmos', balance: 0n },
-        { fundId: 'f-gn', name: 'General', balance: 0n },
-        { fundId: 'f-pt', name: 'Protemplo', balance: 0n },
-      ],
       byAccount: [
         { accountId: 'a-ef', name: 'Efectivo', active: true, balance: 0n },
         { accountId: 'a-nt', name: 'Nequi del tesorero', active: true, balance: 0n },
@@ -195,13 +194,8 @@ describe('ledger', () => {
       income('2026-12-08', 5_000_050n, 'f-pt', 'a-ef'),
     ];
 
-    const { byFund, byAccount, total } = ledger(funds, entries, { accounts });
+    const { byAccount, total } = ledger(funds, entries, { accounts });
 
-    expect(byFund).toEqual([
-      { fundId: 'f-dd', name: 'Diezmo de diezmos', balance: 0n },
-      { fundId: 'f-gn', name: 'General', balance: 23_000_000n },
-      { fundId: 'f-pt', name: 'Protemplo', balance: 25_000_050n },
-    ]);
     expect(byAccount).toEqual([
       { accountId: 'a-ef', name: 'Efectivo', active: true, balance: 20_000_050n },
       { accountId: 'a-nt', name: 'Nequi del tesorero', active: true, balance: 8_000_000n },
@@ -313,10 +307,9 @@ describe('ledger', () => {
     ]);
   });
 
-  it('keeps showing an inactive fund while it holds money', () => {
-    const { byFund, rows } = ledger(funds, [income('2026-12-01', 300_000n, 'f-cl', 'a-ef')]);
+  it('names the fund of each row, an inactive one too', () => {
+    const { rows } = ledger(funds, [income('2026-12-01', 300_000n, 'f-cl', 'a-ef')]);
 
-    expect(byFund).toContainEqual({ fundId: 'f-cl', name: 'Fondo viejo', balance: 300_000n });
     expect(rows[0].fundName).toBe('Fondo viejo');
   });
 });
@@ -415,16 +408,22 @@ describe('planExpense', () => {
   });
 
   it('applies the same rules as an income to date, concept, amount, fund and account', () => {
-    expect(planExpense(catalogs, { ...validExpense, date: '2026-02-30', amount: '12,5', fundId: 'f-cl', accountId: 'a-otra', concept: '' })).toEqual({
+    expect(planExpense(catalogs, { ...validExpense, date: '2026-02-30', amount: '12,5', fundId: 'f-otra', accountId: 'a-otra', concept: '' })).toEqual({
       ok: false,
       errors: [
         'La fecha no es válida.',
         'Falta el concepto.',
         'El monto debe ser en pesos enteros, como 150.000.',
-        'El fondo «Fondo viejo» está inactivo: actívelo o elija otro.',
+        'El fondo no existe.',
         'La cuenta no existe.',
       ],
     });
+  });
+
+  it('takes an expense only from the fund General: what leaves a set-aside fund is an outflow (issue 173)', () => {
+    for (const fundId of ['f-pt', 'f-dd', 'f-cl']) {
+      expect(planExpense(catalogs, { ...validExpense, fundId })).toEqual({ ok: false, errors: [EXPENSE_FROM_GENERAL] });
+    }
   });
 
   it('reports every problem at once, ministry included', () => {
@@ -453,9 +452,8 @@ describe('ledger with expenses', () => {
       expense('2026-12-09', 1_000_050n, 'f-gn', 'a-np'),
     ];
 
-    const { byFund, byAccount, total } = ledger(funds, entries, { ministries, lineItems, accounts });
+    const { byAccount, total } = ledger(funds, entries, { ministries, lineItems, accounts });
 
-    expect(byFund).toContainEqual({ fundId: 'f-gn', name: 'General', balance: 9_999_950n });
     expect(byAccount.map((item) => [item.name, item.balance])).toEqual([
       ['Efectivo', 3_000_000n],
       ['Nequi del tesorero', 8_000_000n],
@@ -485,24 +483,10 @@ describe('ledger with expenses', () => {
     });
   });
 
-  it('lets a fund go below zero: balances never block', () => {
-    const { byFund } = ledger(funds, [expense('2026-12-08', 500_000n, 'f-pt', 'a-ef')], { ministries, lineItems });
+  it('lets the book go below zero: balances never block', () => {
+    const { total } = ledger(funds, [expense('2026-12-08', 500_000n, 'f-gn', 'a-ef')], { ministries, lineItems });
 
-    expect(byFund).toContainEqual({ fundId: 'f-pt', name: 'Protemplo', balance: -500_000n });
-  });
-
-  it('takes the outflows of a set-aside fund out of its balance, and nothing else (issue 170)', () => {
-    const transfer = { ...expense('2026-12-08', 500_000n, 'f-gn', 'a-ef'), type: 'FUND_TRANSFER' as const, ministryId: null, toFundId: 'f-pt' };
-    const outflow = { id: 'o-1', fundId: 'f-pt', date: '2026-12-09', concept: 'Cemento', amount: 200_000n, recordedAt: new Date() };
-
-    const { byFund, byAccount, total, rows } = ledger(funds, [transfer], { ministries, lineItems, accounts, outflows: [outflow] });
-
-    expect(byFund).toContainEqual({ fundId: 'f-pt', name: 'Protemplo', balance: 300_000n });
-    expect(byFund).toContainEqual({ fundId: 'f-gn', name: 'General', balance: -500_000n });
-    // An outflow has no account and is not a movement of the book.
-    expect(byAccount).toContainEqual(expect.objectContaining({ accountId: 'a-ef', balance: 0n }));
-    expect(total).toBe(0n);
-    expect(rows.map((row) => row.id)).toEqual([transfer.id]);
+    expect(total).toBe(-500_000n);
   });
 
   it('lists apart the payments to related parties, with their total', () => {
@@ -528,19 +512,12 @@ describe('the rule of tithe and offering (story 23 and 24)', () => {
   });
 
   it('takes a tithe or an offering only in the fund General, told by its kind and not by its name', () => {
-    const message = 'El diezmo y la ofrenda van al fondo General.';
+    const message = INCOME_IN_GENERAL;
     expect(planIncome({ ...book, members }, { ...tithe, fundId: 'f-pt' })).toEqual({ ok: false, errors: [message] });
     expect(planIncome({ ...book, members }, { ...valid, fundId: 'f-dd' })).toEqual({ ok: false, errors: [message] });
     const renamed = { ...book, funds: [fund('f-gn', 'Fondo de la iglesia', { kind: 'GENERAL' }), fund('f-x', 'General')] };
     expect(planIncome(renamed, valid)).toMatchObject({ ok: true, entry: { fundId: 'f-gn', incomeClass: 'OFFERING' } });
     expect(planIncome(renamed, { ...valid, fundId: 'f-x' })).toEqual({ ok: false, errors: [message] });
-  });
-
-  it('plans an income of any other fund without a class', () => {
-    expect(planIncome(book, { ...valid, fundId: 'f-pt', incomeClass: '' })).toMatchObject({
-      ok: true,
-      entry: { fundId: 'f-pt', incomeClass: null, memberId: null },
-    });
   });
 
   it('plans a tithe with the member who gave it and the concept "Diezmo" when none is typed', () => {
@@ -605,19 +582,6 @@ describe('the rule of tithe and offering (story 23 and 24)', () => {
     });
   });
 
-  it('rejects a member on any other fund, which does not take one', () => {
-    expect(planIncome({ ...book, members }, { ...valid, fundId: 'f-pt', incomeClass: '', memberId: 'm-1' })).toEqual({
-      ok: false,
-      errors: ['Solo el diezmo lleva miembro.'],
-    });
-  });
-
-  it('still asks for the concept of an income that is neither a tithe nor an offering', () => {
-    expect(planIncome({ ...book, members }, { ...valid, fundId: 'f-pt', incomeClass: '', concept: '' })).toEqual({
-      ok: false,
-      errors: ['Falta el concepto.'],
-    });
-  });
 });
 
 describe('the ledger with members', () => {
@@ -770,10 +734,13 @@ describe('planAccountTransfer', () => {
       errors: ['La cuenta de origen no existe.', 'La cuenta «Cuenta vieja» está desactivada: reactívela o elija otra.'],
     });
     expect(planAccountTransfer(book, { ...validAccountTransfer, fundId: '' })).toEqual({ ok: false, errors: ['Elija el fondo.'] });
-    expect(planAccountTransfer(book, { ...validAccountTransfer, fundId: 'f-cl' })).toEqual({
-      ok: false,
-      errors: ['El fondo «Fondo viejo» está inactivo: actívelo o elija otro.'],
-    });
+    expect(planAccountTransfer(book, { ...validAccountTransfer, fundId: 'f-otra' })).toEqual({ ok: false, errors: ['El fondo no existe.'] });
+  });
+
+  it('moves only the money of the fund General: that of a set-aside fund is in no account (issue 173)', () => {
+    for (const fundId of ['f-pt', 'f-dd', 'f-cl']) {
+      expect(planAccountTransfer(book, { ...validAccountTransfer, fundId })).toEqual({ ok: false, errors: [TRANSFER_IN_GENERAL] });
+    }
   });
 });
 
@@ -797,8 +764,6 @@ describe('ledger with transfers', () => {
     const before = ledger(funds, base, { accounts });
     const after = ledger(funds, [...base, fundTransfer('2026-12-09', 12_000_050n, 'f-gn', 'f-pt', 'a-ef')], { accounts });
 
-    expect(after.byFund).toContainEqual({ fundId: 'f-gn', name: 'General', balance: 37_999_950n });
-    expect(after.byFund).toContainEqual({ fundId: 'f-pt', name: 'Protemplo', balance: 22_000_050n });
     expect(after.total).toBe(before.total);
     expect(after.byAccount).toEqual(before.byAccount);
   });
@@ -812,7 +777,6 @@ describe('ledger with transfers', () => {
       ['Nequi del tesorero', 6_000_000n],
       ['Nequi del pastor', 4_000_000n],
     ]);
-    expect(after.byFund).toEqual(before.byFund);
     expect(after.total).toBe(before.total);
   });
 
@@ -857,17 +821,76 @@ describe('ledger with transfers', () => {
     expect(balances(after)).toEqual(balances(ledger(funds, base, { accounts })));
   });
 
-  it('lets a fund or an account go below zero: balances never block', () => {
-    const { byFund, byAccount } = ledger(funds, [fundTransfer('2026-12-09', 5_000_000n, 'f-gn', 'f-pt', 'a-ef'), accountTransfer('2026-12-09', 1_000n, 'f-gn', 'a-np', 'a-nt')], { accounts });
+  it('lets an account go below zero: balances never block', () => {
+    const { byAccount } = ledger(funds, [accountTransfer('2026-12-09', 1_000n, 'f-gn', 'a-np', 'a-nt')], { accounts });
 
-    expect(byFund).toContainEqual({ fundId: 'f-gn', name: 'General', balance: -5_000_000n });
     expect(byAccount).toContainEqual({ accountId: 'a-np', name: 'Nequi del pastor', active: true, balance: -1_000n });
   });
+});
 
-  it('keeps an inactive fund that holds money after a transfer into it', () => {
-    const { byFund } = ledger(funds, [fundTransfer('2026-12-09', 5_000_000n, 'f-gn', 'f-cl')]);
+describe('the book of the fund General (issue 173)', () => {
+  const general = { accounts, ministries, lineItems, fundId: 'f-gn' };
+  const offering = income('2026-12-06', 50_000_000n, 'f-gn', 'a-ef', 'Ofrenda');
+  const transferIn = income('2026-12-06', 2_000_000n, 'f-gn', 'a-nt', 'Transferencia');
+  const toTithes = fundTransfer('2026-12-07', 5_000_000n, 'f-gn', 'f-dd', 'a-ef');
+  const oldBuilding = income('2026-12-01', 10_000_000n, 'f-pt', 'a-nt', 'Ofrenda protemplo');
+  const oldPayment = expense('2026-12-02', 3_000_000n, 'f-pt', 'a-nt', { relatedParty: true });
+  const betweenSetAside = fundTransfer('2026-12-03', 1_000_000n, 'f-pt', 'f-dd', 'a-nt');
+  const entries = [offering, transferIn, toTithes, oldBuilding, oldPayment, betweenSetAside];
 
-    expect(byFund).toContainEqual({ fundId: 'f-cl', name: 'Fondo viejo', balance: 5_000_000n });
+  it('shows only what moves the fund General: the old entries of a set-aside fund go to the book of their fund', () => {
+    const { rows } = ledger(funds, entries, general);
+
+    expect(rows.map((row) => row.id)).toEqual([offering.id, transferIn.id, toTithes.id]);
+  });
+
+  it('shows the transfer of the distribution as money that leaves the General, and adds up the balance of the General', () => {
+    const { rows, total } = ledger(funds, entries, general);
+
+    expect(rows.at(-1)).toMatchObject({
+      type: 'FUND_TRANSFER',
+      amount: 5_000_000n,
+      income: null,
+      expense: 5_000_000n,
+      net: -5_000_000n,
+      balance: 47_000_000n,
+      fundName: 'General',
+      transfer: { toFundName: 'Diezmo de diezmos', toAccountId: null, toAccountName: null },
+    });
+    expect(total).toBe(47_000_000n);
+  });
+
+  it('says what each account holds of the General only: the money of the funds is kept apart', () => {
+    const { byAccount } = ledger(funds, entries, general);
+
+    expect(byAccount.map((item) => [item.name, item.balance])).toEqual([
+      ['Efectivo', 45_000_000n],
+      ['Nequi del tesorero', 2_000_000n],
+      ['Nequi del pastor', 0n],
+    ]);
+  });
+
+  it('gives the money back to the General when the transfer of the distribution is reversed', () => {
+    const taken = { ...toTithes, reconciliationId: 'c-1' };
+    const reversal: Entry = { ...taken, id: 'rev-2', type: 'REVERSAL', date: '2026-12-09', reconciliationId: null, reversesId: taken.id, reversedType: 'FUND_TRANSFER' };
+
+    const { rows, total } = ledger(funds, [offering, taken, reversal], general);
+
+    expect(rows.at(-1)).toMatchObject({ income: 5_000_000n, expense: null, net: 5_000_000n, balance: 50_000_000n });
+    expect(total).toBe(50_000_000n);
+  });
+
+  it('moves the money of the General between two accounts without changing its balance', () => {
+    const { rows, byAccount } = ledger(funds, [offering, accountTransfer('2026-12-08', 4_000_000n, 'f-gn', 'a-ef', 'a-np')], general);
+
+    expect(rows.at(-1)).toMatchObject({ income: null, expense: null, net: 0n, balance: 50_000_000n });
+    expect(byAccount.map((item) => item.balance)).toEqual([46_000_000n, 0n, 4_000_000n]);
+  });
+
+  it('lists apart only the payments to related parties of the General', () => {
+    const paid = expense('2026-12-08', 2_000_000n, 'f-gn', 'a-ef', { relatedParty: true });
+
+    expect(ledger(funds, [...entries, paid], general).relatedParty).toMatchObject({ rows: [{ id: paid.id }], total: 2_000_000n });
   });
 });
 
@@ -950,6 +973,13 @@ describe('editing a pending entry (story 35)', () => {
     expect(planEdit(catalogs, expense, { ...entryInput(expense), ministryId: 'mi-2' })).toMatchObject({ ok: false });
     expect(planEdit(catalogs, expense, { ...entryInput(expense), accountId: 'a-old' })).toMatchObject({ ok: false });
     expect(planEdit(catalogs, tithe, { ...entryInput(tithe), memberId: 'm-2' })).toMatchObject({ ok: false });
+  });
+
+  it('corrects an old pending expense of a set-aside fund in its fund, or moves it to the General, but not to another set-aside fund (issue 173)', () => {
+    expect(planEdit(catalogs, expense, { ...entryInput(expense), amount: '50.000' })).toMatchObject({ ok: true, entry: { fundId: 'f-pt' } });
+    expect(planEdit(catalogs, expense, { ...entryInput(expense), fundId: 'f-gn' })).toMatchObject({ ok: true, entry: { fundId: 'f-gn' } });
+    expect(planEdit(catalogs, expense, { ...entryInput(expense), fundId: 'f-dd' })).toEqual({ ok: false, errors: [EXPENSE_FROM_GENERAL] });
+    expect(planEdit(catalogs, income, { ...entryInput(income), fundId: 'f-pt', incomeClass: '' })).toEqual({ ok: false, errors: [INCOME_IN_GENERAL] });
   });
 
   it('does not edit a transfer: it is deleted and recorded again', () => {
@@ -1075,13 +1105,15 @@ describe('the anonymous tithe (spec 113, stories 27 to 33)', () => {
     });
   });
 
-  it('is only a tithe: neither an offering nor another fund takes the mark', () => {
-    for (const choice of [{ incomeClass: 'OFFERING' }, { fundId: 'f-pt', incomeClass: '' }]) {
-      expect(planIncome({ ...book, members }, { ...anonymous, ...choice, concept: 'Sobre' })).toEqual({
-        ok: false,
-        errors: ['Solo un diezmo puede ser anónimo.'],
-      });
-    }
+  it('is only a tithe: an offering does not take the mark, and another fund takes no income', () => {
+    expect(planIncome({ ...book, members }, { ...anonymous, incomeClass: 'OFFERING', concept: 'Sobre' })).toEqual({
+      ok: false,
+      errors: ['Solo un diezmo puede ser anónimo.'],
+    });
+    expect(planIncome({ ...book, members }, { ...anonymous, fundId: 'f-pt', incomeClass: '', concept: 'Sobre' })).toEqual({
+      ok: false,
+      errors: [INCOME_IN_GENERAL],
+    });
   });
 
   it('writes its concept itself, and keeps one the treasurer typed', () => {

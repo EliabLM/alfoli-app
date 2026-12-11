@@ -50,10 +50,10 @@ async function churchWithBook(name: string) {
     relatedParty: false,
   });
 
-  return { ...church, ids: { fundId: tithes.id, ministryId: ministry.id, lineItemId: lineItem.id, memberId: member.id, accountId: church.cashId } };
+  return { ...church, ids: { ministryId: ministry.id, lineItemId: lineItem.id, memberId: member.id, accountId: church.cashId } };
 }
 
-let a: Church & { ids: Required<Pick<LedgerFilters, 'fundId' | 'ministryId' | 'lineItemId' | 'memberId' | 'accountId'>> };
+let a: Church & { ids: Required<Pick<LedgerFilters, 'ministryId' | 'lineItemId' | 'memberId' | 'accountId'>> };
 let b: typeof a;
 
 beforeEach(async () => {
@@ -72,7 +72,7 @@ const concepts = async (userId: string, filters: LedgerFilters) =>
 describe('filters over the book of a church', () => {
   it('treasurer and pastor filter the same book of their church', async () => {
     for (const userId of [a.treasurerId, a.pastorId]) {
-      expect(await concepts(userId, { fundId: a.ids.fundId, status: 'RECONCILED', memberId: a.ids.memberId })).toEqual(['Diezmo Iglesia A']);
+      expect(await concepts(userId, { status: 'RECONCILED', memberId: a.ids.memberId })).toEqual(['Diezmo Iglesia A']);
       // The closing takes the Diezmo de diezmos from the account where the tithes are.
       expect(await concepts(userId, { accountId: a.nequiId })).toEqual(['Diezmo Iglesia A', 'Traslado al Diezmo de diezmos']);
       expect(await concepts(userId, { accountId: a.cashId })).toEqual(['Escobas Iglesia A']);
@@ -82,7 +82,7 @@ describe('filters over the book of a church', () => {
     }
   });
 
-  it('filtering by the fund, ministry, line item, member or account of another church shows nothing of it', async () => {
+  it('filtering by the ministry, line item, member or account of another church shows nothing of it', async () => {
     for (const userId of [b.treasurerId, b.pastorId]) {
       for (const [name, id] of Object.entries(a.ids)) {
         expect(await concepts(userId, { [name]: id })).toEqual([]);

@@ -17,11 +17,10 @@ type Props = {
   onChange: (filters: LedgerFilters) => void;
 };
 
-/** The six filters of the book (story 31), as both screens draw them. */
+/** The five filters of the book (story 31), as both screens draw them: none by fund, as it is the book of the fund General. */
 function fields({ options, filters }: Props) {
-  const named = (items: FilterOptions['funds']) => items.map((item) => ({ value: item.id, label: item.name }));
+  const named = (items: FilterOptions['ministries']) => items.map((item) => ({ value: item.id, label: item.name }));
   return [
-    { key: 'fundId', name: 'Fondo', all: 'Todos los fondos', value: filters.fundId, choices: named(options.funds) },
     {
       key: 'accountId',
       name: 'Cuenta',

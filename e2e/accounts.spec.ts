@@ -72,7 +72,6 @@ test('cuentas: a new Nequi gets a tithe and a transfer, and the real money of th
   await goTo(page, 'Libro');
   const transfer = await openAccountTransfer(page);
   await transfer.getByLabel('Monto').pressSequentially('200000');
-  await transfer.getByLabel('Fondo').selectOption({ label: 'General' });
   await pickAccount(transfer.getByRole('radiogroup', { name: 'Cuenta de origen' }), 'Nequi del tesorero');
   await pickAccount(transfer.getByRole('radiogroup', { name: 'Cuenta de destino' }), 'Nequi del pastor');
   await transfer.getByRole('button', { name: 'Registrar traslado entre cuentas' }).click();

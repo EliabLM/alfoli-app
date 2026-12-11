@@ -12,7 +12,6 @@ export type EntryStatus = 'PENDING' | 'RECONCILED';
 
 /** A missing filter lets everything through; the ones given must all pass. */
 export type LedgerFilters = {
-  fundId?: string;
   ministryId?: string;
   lineItemId?: string;
   accountId?: string;
@@ -20,12 +19,14 @@ export type LedgerFilters = {
   status?: EntryStatus;
 };
 
-/** A transfer belongs to the two funds, or the two accounts, it moves money between. */
+/**
+ * A transfer between accounts belongs to the two accounts it moves money
+ * between. There is no filter by fund: the book is that of the fund General (issue 173).
+ */
 export function filterRows(rows: readonly LedgerRow[], filters: LedgerFilters): LedgerRow[] {
-  const { fundId, ministryId, lineItemId, accountId, memberId, status } = filters;
+  const { ministryId, lineItemId, accountId, memberId, status } = filters;
   return rows.filter(
     (row) =>
-      (!fundId || row.fundId === fundId || row.toFundId === fundId) &&
       (!ministryId || row.ministryId === ministryId) &&
       (!lineItemId || row.lineItemId === lineItemId) &&
       (!accountId || row.accountId === accountId || row.transfer?.toAccountId === accountId) &&
@@ -52,7 +53,6 @@ export function accountNet(row: LedgerRow, accountId: string): Cents {
 export type FilterOption = { id: string; name: string };
 
 export type FilterOptions = {
-  funds: FilterOption[];
   ministries: FilterOption[];
   lineItems: FilterOption[];
   members: FilterOption[];
@@ -64,23 +64,19 @@ const byName = (items: Map<string, string>): FilterOption[] =>
   [...items].map(([id, name]) => ({ id, name })).sort((a, b) => a.name.localeCompare(b.name, 'es'));
 
 /**
- * What there is to filter by: what appears in the book. A deactivated fund or
- * member keeps its entries, and one without entries would show nothing.
+ * What there is to filter by: what appears in the book. A deactivated member
+ * keeps its entries, and one without entries would show nothing.
  */
 export function filterOptions(rows: readonly LedgerRow[], accounts: readonly MoneyAccount[]): FilterOptions {
-  const funds = new Map<string, string>();
   const ministries = new Map<string, string>();
   const lineItems = new Map<string, string>();
   const members = new Map<string, string>();
   for (const row of rows) {
-    funds.set(row.fundId, row.fundName);
-    if (row.toFundId) funds.set(row.toFundId, row.transfer?.toFundName ?? '');
     if (row.ministryId) ministries.set(row.ministryId, row.ministryName ?? '');
     if (row.lineItemId) lineItems.set(row.lineItemId, row.lineItemName ?? '');
     if (row.memberId) members.set(row.memberId, row.memberName ?? '');
   }
   return {
-    funds: byName(funds),
     ministries: byName(ministries),
     lineItems: byName(lineItems),
     members: byName(members),
@@ -98,7 +94,6 @@ const keyOf = <K extends string>(words: Record<K, string>, word: string | null):
 export function filtersToQuery(filters: LedgerFilters): string {
   const params = new URLSearchParams();
   const add = (name: string, value: string | undefined) => value && params.set(name, value);
-  add('fondo', filters.fundId);
   add('ministerio', filters.ministryId);
   add('rubro', filters.lineItemId);
   add('cuenta', filters.accountId);
@@ -111,7 +106,6 @@ export function filtersToQuery(filters: LedgerFilters): string {
 export function filtersFromQuery(params: Pick<URLSearchParams, 'get'>, options: FilterOptions): LedgerFilters {
   const known = (items: FilterOption[], name: string) => items.find((item) => item.id === params.get(name))?.id;
   const filters: LedgerFilters = {
-    fundId: known(options.funds, 'fondo'),
     ministryId: known(options.ministries, 'ministerio'),
     lineItemId: known(options.lineItems, 'rubro'),
     accountId: known(options.accounts, 'cuenta'),

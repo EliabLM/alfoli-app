@@ -8,7 +8,6 @@ import {
   getLedger,
   recordAccountTransfer,
   recordExpense,
-  recordFundTransfer,
   recordIncome,
   reverseEntry,
 } from '@/server/treasury';
@@ -52,19 +51,6 @@ export async function recordExpenseAction(_state: FormState, form: FormData): Pr
       ministryId: text(form, 'ministryId'),
       lineItemId: text(form, 'lineItemId'),
       relatedParty: form.get('relatedParty') === 'on',
-    }),
-  );
-}
-
-export async function recordFundTransferAction(_state: FormState, form: FormData): Promise<FormState> {
-  return run((userId) =>
-    recordFundTransfer(getDb(), userId, {
-      date: text(form, 'date'),
-      concept: text(form, 'concept'),
-      amount: text(form, 'amount'),
-      fromFundId: text(form, 'fromFundId'),
-      toFundId: text(form, 'toFundId'),
-      accountId: text(form, 'accountId'),
     }),
   );
 }

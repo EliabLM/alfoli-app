@@ -110,17 +110,9 @@ test('a pasted concept, note or reason over its limit is refused whole, never cu
   await income.getByLabel('Concepto').fill('Ofrenda de prueba');
   await save(income, 'Ingreso');
 
-  // Both transfers of the book: between funds below it, between accounts in its panel.
-  const funds = page.getByRole('form', { name: 'Trasladar entre fondos' });
-  await paste(funds.getByLabel('Concepto'), over(200));
-  await funds.getByRole('button', { name: 'Registrar traslado entre fondos' }).click();
-  // The service reports every problem at once: the concept is one of them.
-  await expect(funds.getByRole('alert')).toContainText(conceptMessage);
-  await expect(funds.getByLabel('Concepto')).toHaveValue(over(200));
-
+  // The transfer between accounts of the book, in its panel.
   const accounts = await openAccountTransfer(page);
   await accounts.getByLabel('Monto').pressSequentially('1000');
-  await accounts.getByLabel('Fondo', { exact: true }).selectOption('General');
   await accounts.getByRole('radiogroup', { name: 'Cuenta de origen' }).getByRole('radio', { name: /^Efectivo/ }).check({ force: true });
   await accounts.getByRole('radiogroup', { name: 'Cuenta de destino' }).getByRole('radio', { name: /^Nequi del tesorero/ }).check({ force: true });
   await paste(accounts.getByLabel('Concepto (opcional)'), over(200));

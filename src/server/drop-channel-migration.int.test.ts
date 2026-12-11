@@ -183,11 +183,13 @@ const BY_CHANNEL = `
 
 const ACCOUNT_OF: Record<string, string> = { CASH: 'Efectivo', TRANSFER: 'Nequi del tesorero' };
 
-/** The balance of each account today, and each closed minutes account by account, as the old columns say. */
+/** The balance of each account today in the fund General, and each closed minutes account by account, as the old columns say. */
 const bookByChannel = ({ churchId }: Church) =>
   asApp(churchId, async (client) => ({
-    balances: (await client.query(`${BY_CHANNEL}
-      SELECT channel, sum(amount)::numeric(14, 2)::text AS balance FROM effects GROUP BY channel ORDER BY channel`)).rows,
+    // The book of today is that of the fund General, which the Diezmos and the Ofrendas became (issue 173).
+    general: (await client.query(`${BY_CHANNEL}
+      SELECT channel, sum(amount)::numeric(14, 2)::text AS balance FROM effects
+      WHERE fund_id IN (SELECT id FROM funds WHERE kind <> 'TITHE_OF_TITHES') GROUP BY channel ORDER BY channel`)).rows,
     minutes: (await client.query(`${BY_CHANNEL}
       SELECT r.id, c.channel,
              COALESCE(sum(e.amount), 0)::numeric(14, 2)::text AS balance,
@@ -305,7 +307,7 @@ describe('taking the channel out', () => {
     await migrateLater();
     const ledger = await getLedger(db, a.userId);
     expect(ledger.byAccount.map((line) => [line.name, line.balance])).toEqual(
-      before.book.balances.map((row) => [ACCOUNT_OF[row.channel], cents(row.balance)]),
+      before.book.general.map((row) => [ACCOUNT_OF[row.channel], cents(row.balance)]),
     );
     for (const id of [a.openingId, a.meetingId]) {
       const minutes = (await getMinutes(db, a.userId, id))!;

@@ -97,12 +97,14 @@ describe('the class of an income, chosen where the fund is (issue 162)', () => {
     return { send };
   }
 
-  it('offers Diezmo and Ofrenda in place of the fund General for an income, and the fund General for an expense', () => {
-    render(<Panel onDone={vi.fn()} />);
-    expect(names()).toEqual(['Diezmo', 'Ofrenda', 'Protemplo']);
+  it('offers only Diezmo and Ofrenda for an income, and no fund for an expense, which leaves the General (issue 173)', () => {
+    const { container } = render(<Panel onDone={vi.fn()} />);
+    expect(names()).toEqual(['Diezmo', 'Ofrenda']);
 
     fireEvent.click(screen.getByRole('tab', { name: 'Gasto' }));
-    expect(names()).toEqual(['General', 'Protemplo']);
+    expect(names()).toEqual([]);
+    expect(screen.queryByRole('group', { name: 'Fondo' })).toBeNull();
+    expect(container.querySelector<HTMLInputElement>('input[name="fundId"]')?.value).toBe('f-gn');
   });
 
   it('sends an offering as an income of the fund General of the class offering, without a member', async () => {
@@ -114,16 +116,33 @@ describe('the class of an income, chosen where the fund is (issue 162)', () => {
     expect(await send()).toMatchObject({ fundId: 'f-gn', incomeClass: 'OFFERING', concept: 'Ofrenda' });
   });
 
-  it('sends a tithe of the class tithe, and the income of another fund without a class', async () => {
+  it('offers an old expense of a set-aside fund, being corrected, its own fund or the General (issue 173)', () => {
+    render(
+      <EntryForm
+        type="EXPENSE"
+        initial={{ ...NOTHING, fundId: 'f-pt', ministryId: 'n1' }}
+        funds={FUNDS_OF_PANEL}
+        accounts={ACCOUNTS}
+        ministries={[{ id: 'n1', name: 'Damas' }]}
+        lineItems={[]}
+        members={[]}
+        actions={{ INCOME: vi.fn(), EXPENSE: vi.fn() }}
+        label="Editar"
+        layout="page"
+        footer={() => <button type="submit">Guardar</button>}
+        onDone={vi.fn()}
+      />,
+    );
+
+    expect(names()).toEqual(['General', 'Protemplo']);
+    expect(screen.getByRole<HTMLInputElement>('radio', { name: 'Protemplo' }).checked).toBe(true);
+  });
+
+  it('sends a tithe of the class tithe', async () => {
     const { send } = refusingPanel();
     fireEvent.click(screen.getByRole('radio', { name: 'Diezmo' }));
     fireEvent.click(screen.getByRole('checkbox', { name: 'Anónimo' }));
     expect(await send()).toMatchObject({ fundId: 'f-gn', incomeClass: 'TITHE', anonymous: 'on' });
-
-    fireEvent.click(screen.getByRole('radio', { name: 'Protemplo' }));
-    expect(concept()).toBe('');
-    fireEvent.change(screen.getByLabelText('Concepto'), { target: { value: 'Rifa del protemplo' } });
-    expect(await send()).toMatchObject({ fundId: 'f-pt', incomeClass: '' });
   });
 
   it('turns an offering into a tithe with the concept of each, and keeps the choice after a refusal', async () => {
@@ -232,8 +251,8 @@ describe('the anonymous tithe in the form (spec 113, stories 27 and 28)', () => 
 
 describe('the fund and the account of an entry (#147)', () => {
   const FUNDS = [
-    { id: 'f1', name: 'Protemplo', kind: 'REGULAR' as const },
-    { id: 'f2', name: 'Eventos', kind: 'REGULAR' as const },
+    { id: 'f-gn', name: 'General', kind: 'GENERAL' as const },
+    { id: 'f-pt', name: 'Protemplo', kind: 'REGULAR' as const },
   ];
   const REFUSAL = 'El concepto debe tener como máximo 200 caracteres.';
   const radio = (name: string) => screen.getByRole<HTMLInputElement>('radio', { name });
@@ -272,19 +291,25 @@ describe('the fund and the account of an entry (#147)', () => {
 
   it('stay as chosen after a refused new entry', async () => {
     render(<Form />);
-    await refusedWith('Protemplo', 'Nequi del tesorero Saldo $250.000');
-    expect(checked()).toEqual(['f1', 'a-nt']);
+    await refusedWith('Ofrenda', 'Nequi del tesorero Saldo $250.000');
+    expect(checked()).toEqual(['f-gn-OFFERING', 'a-nt']);
   });
 
   it('stay as chosen after a refused correction, not as the entry had them', async () => {
-    render(<Form initial={{ ...NOTHING, fundId: 'f1', accountId: 'a-ef' }} />);
-    await refusedWith('Eventos', 'Nequi del pastor Saldo $0');
-    expect(checked()).toEqual(['f2', 'a-np']);
+    // An old income of a set-aside fund, recorded before issue 173: it can stay there or go to the General.
+    render(<Form initial={{ ...NOTHING, fundId: 'f-pt', accountId: 'a-ef' }} />);
+    expect(screen.getAllByRole<HTMLInputElement>('radio').filter((input) => input.name === 'fundChoice').map((input) => input.labels?.[0]?.textContent)).toEqual([
+      'Diezmo',
+      'Ofrenda',
+      'Protemplo',
+    ]);
+    await refusedWith('Ofrenda', 'Nequi del pastor Saldo $0');
+    expect(checked()).toEqual(['f-gn-OFFERING', 'a-np']);
   });
 
   it('leave no fund checked after going to the other kind', () => {
     render(<Form />);
-    fireEvent.click(radio('Protemplo'));
+    fireEvent.click(radio('Ofrenda'));
     fireEvent.click(screen.getByRole('tab', { name: 'Gasto' }));
     expect(checked()).toEqual(['a-ef']);
   });
@@ -415,7 +440,6 @@ describe('the account of an entry (spec 155, issue 158)', () => {
     expect(screen.queryByText(WARNING)).toBeNull();
 
     fireEvent.click(screen.getByRole('radio', { name: /Nequi del pastor/ }));
-    fireEvent.click(screen.getByRole('radio', { name: 'General' }));
     fireEvent.change(screen.getByLabelText(/^Ministerio/), { target: { value: 'n1' } });
     fireEvent.change(screen.getByLabelText('Concepto'), { target: { value: 'Compra inventada' } });
     fireEvent.click(screen.getByRole('button', { name: 'Guardar' }));

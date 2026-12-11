@@ -1,15 +1,10 @@
 'use client';
 
-import { useState } from 'react';
 import { Alert } from '@/components/ui/alert';
 import { Badge } from '@/components/ui/badge';
-import { Segmented, segmentedItemClassName } from '@/components/ui/segmented';
 import { cn } from '@/lib/utils';
 
-/**
- * A balance already written as pesos; `negative` marks a restricted fund or an
- * account below zero: red, and said in words too.
- */
+/** A balance already written as pesos; `negative` marks an account below zero: red, and said in words too. */
 export type BalanceItem = { key: string; label: string; amount: string; negative?: boolean };
 
 const tileClassName = (item: BalanceItem) =>
@@ -35,7 +30,7 @@ function TileContent({ item }: { item: BalanceItem }) {
   );
 }
 
-/** The balances of the funds, or of the accounts: then each one filters the book, and the one filtered stands out. */
+/** The balances of the accounts: each one filters the book, and the one filtered stands out. */
 function BalanceList({
   items,
   className,
@@ -91,31 +86,28 @@ export function OverdrawnAccounts({ accounts }: { accounts: { name: string; amou
 }
 
 /**
- * The balances of the Design: on a phone one card with the book's total and a
- * tab for the funds and another for the accounts; on a desktop the funds and
- * the accounts side by side, both in sight. Touching an account filters the
- * book by it (spec 155, decision 9).
+ * The balances of the Design, of the fund General (issue 173): on a phone one
+ * card with the book's total and the accounts; on a desktop the accounts with
+ * the total beside their title. The balances of the set-aside funds are in
+ * the book of each fund. Touching an account filters the book by it (spec
+ * 155, decision 9).
  */
 export function Balances({
   total,
   pending,
-  byFund,
   byAccount,
   accountId,
   onPickAccount,
 }: {
   total: string;
   pending: number;
-  byFund: BalanceItem[];
   byAccount: BalanceItem[];
   /** The account the book is filtered by, if any. */
   accountId?: string;
   onPickAccount: (accountId: string) => void;
 }) {
-  const [tab, setTab] = useState<'funds' | 'accounts'>('funds');
-
   return (
-    <div className="flex flex-col gap-3 rounded-2xl border border-border bg-card p-4 md:flex-row md:flex-wrap md:gap-4 md:border-0 md:bg-transparent md:p-0">
+    <div className="flex flex-col gap-3 rounded-2xl border border-border bg-card p-4 md:gap-4 md:border-0 md:bg-transparent md:p-0">
       <div className="flex items-start justify-between gap-3 md:hidden">
         <div className="flex flex-col gap-0.5">
           <span className="text-[13px] text-muted-foreground">Saldo del libro</span>
@@ -123,51 +115,19 @@ export function Balances({
         </div>
         {pending > 0 && <Badge variant="pending">{pending === 1 ? '1 pendiente' : `${pending} pendientes`}</Badge>}
       </div>
-      <Segmented role="tablist" aria-label="Saldos" className="md:hidden">
-        <button type="button" role="tab" aria-selected={tab === 'funds'} onClick={() => setTab('funds')} className={segmentedItemClassName(tab === 'funds')}>
-          Por fondo
-        </button>
-        <button
-          type="button"
-          role="tab"
-          aria-selected={tab === 'accounts'}
-          onClick={() => setTab('accounts')}
-          className={segmentedItemClassName(tab === 'accounts')}
-        >
-          Por cuenta
-        </button>
-      </Segmented>
-
-      <section
-        aria-labelledby="balance-by-fund"
-        className={cn(
-          'flex-col md:flex-[3_1_520px] gap-3 md:flex md:rounded-2xl md:border md:border-border md:bg-card md:p-4',
-          tab === 'funds' ? 'flex' : 'hidden',
-        )}
-      >
-        <div className="flex items-baseline justify-between gap-3 max-md:sr-only">
-          <h2 id="balance-by-fund" className="text-lg font-semibold">
-            Saldos por fondo
-          </h2>
-          <span className="text-[13px] text-muted-foreground">
-            Total <b className="text-[15px] text-foreground tabular-nums">{total}</b>
-          </span>
-        </div>
-        <BalanceList items={byFund} className="grid-cols-2 md:grid-cols-[repeat(auto-fill,minmax(150px,1fr))]" />
-      </section>
 
       <section
         aria-labelledby="balance-by-account"
-        className={cn(
-          'flex-col md:flex-[2_1_360px] gap-3 md:flex md:rounded-2xl md:border md:border-border md:bg-card md:p-4',
-          tab === 'accounts' ? 'flex' : 'hidden',
-        )}
+        className="flex flex-col gap-3 md:rounded-2xl md:border md:border-border md:bg-card md:p-4"
       >
         <div className="flex items-baseline justify-between gap-3">
-          <h2 id="balance-by-account" className="text-lg font-semibold max-md:sr-only">
+          <h2 id="balance-by-account" className="text-lg font-semibold max-md:text-[15px]">
             Saldos por cuenta
           </h2>
-          <span className="text-xs text-muted-foreground max-md:sr-only">Clic para filtrar</span>
+          <span className="text-[13px] text-muted-foreground max-md:sr-only">
+            Total <b className="text-[15px] text-foreground tabular-nums">{total}</b>
+            <span className="ml-3 text-xs">Clic para filtrar</span>
+          </span>
         </div>
         <BalanceList
           items={byAccount}

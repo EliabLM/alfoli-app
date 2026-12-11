@@ -13,16 +13,23 @@ import { cn } from '@/lib/utils';
 export const accountText = (row: LedgerRow): string =>
   row.transfer?.toAccountName ? `${row.accountName} → ${row.transfer.toAccountName}` : row.accountName;
 
-/** Where the money is and, for an expense, who spent it; for a transfer, where it goes. */
+/**
+ * Where the money is and, for an expense, who spent it; for a transfer, where
+ * it goes. The book is that of the fund General (issue 173): only the transfer
+ * of the distribution names the funds, the General and the one it goes to.
+ */
 export function entryDetail(row: LedgerRow): string {
   if (row.transfer?.toFundName) {
     return [`${row.fundName} → ${row.transfer.toFundName}`, row.accountName].join(' · ');
   }
-  if (row.transfer?.toAccountName) return [row.fundName, accountText(row)].join(' · ');
-  return [row.fundName, row.ministryName, row.lineItemName, row.accountName, row.relatedParty ? 'Persona vinculada' : null]
+  if (row.transfer?.toAccountName) return accountText(row);
+  return [row.ministryName, row.lineItemName, row.accountName, row.relatedParty ? 'Persona vinculada' : null]
     .filter(Boolean)
     .join(' · ');
 }
+
+/** A transfer that neither brings money to the book nor takes it away: one between accounts. */
+const moves = (row: LedgerRow) => row.transfer !== null && row.income === null && row.expense === null;
 
 /**
  * What a transfer between accounts moves in the account the book is filtered
@@ -136,7 +143,7 @@ export function EntriesByDay({
                         className={cn(
                           'text-[15px] font-bold tabular-nums',
                           (row.income !== null || (accountMove(row, accountId) ?? 0n) > 0n) && 'text-income',
-                          row.transfer && accountMove(row, accountId) === null && 'font-semibold text-muted-foreground',
+                          moves(row) && accountMove(row, accountId) === null && 'font-semibold text-muted-foreground',
                         )}
                       >
                         {signedAmount(row, accountId)}
@@ -209,7 +216,6 @@ export function EntriesTable({
               <tr className="border-b border-border">
                 <th scope="col" className="px-3 py-2.5">Fecha</th>
                 <th scope="col" className="px-3 py-2.5">Concepto</th>
-                <th scope="col" className="px-3 py-2.5">Fondo</th>
                 <th scope="col" className="px-3 py-2.5">Cuenta</th>
                 <th scope="col" className="px-3 py-2.5">Estado</th>
                 <th scope="col" className="px-3 py-2.5 text-right">Ingreso</th>
@@ -231,13 +237,12 @@ export function EntriesTable({
                         <span className="font-semibold break-words">{entryTitle(row)}</span>
                         {sub(row) && <span className="text-xs text-muted-foreground">{sub(row)}</span>}
                         {row.reversal && <span className="text-xs break-words text-muted-foreground">Motivo: {row.reversal.reason}</span>}
-                        {row.transfer && move === null && (
+                        {moves(row) && move === null && (
                           <span className="text-xs text-muted-foreground tabular-nums">Traslado de {formatPesos(row.amount)}</span>
                         )}
                         {balanceNote(row) && <span className="text-xs text-muted-foreground tabular-nums">{balanceNote(row)}</span>}
                       </span>
                     </td>
-                    <td className="px-3 py-3">{row.transfer?.toFundName ? `${row.fundName} → ${row.transfer.toFundName}` : row.fundName}</td>
                     <td className="px-3 py-3">{accountText(row)}</td>
                     <td className="px-3 py-3">
                       <span className="flex items-center gap-1">

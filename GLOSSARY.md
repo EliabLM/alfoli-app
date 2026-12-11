@@ -19,7 +19,7 @@ _Avoid_: donante, feligrés, usuario
 ## Dinero
 
 **Libro**:
-El registro único de movimientos de la iglesia, con Fecha | Concepto | Ingreso | Gasto | Saldo. Cada movimiento lleva fondo, ministerio y cuenta. La fecha de un movimiento es la que anota el tesorero; para los ingresos de la reunión, normalmente la de la quincena, que es la que la app propone.
+El libro del **Fondo General**: lo de la reunión, con Fecha | Concepto | Ingreso | Gasto | Saldo. Muestra sus ingresos (diezmos y ofrendas), sus gastos y los traslados del reparto, que salen de él hacia un fondo apartado, y su saldo por cuenta. Cada gasto lleva ministerio y cuenta, y siempre sale del General. No tiene filtro de fondo ni registra traslados entre fondos. Los movimientos viejos de un fondo apartado, de antes de que el Libro fuera solo del General, se ven y se anulan en el **Libro del fondo**. La fecha de un movimiento es la que anota el tesorero; para los ingresos de la reunión, normalmente la de la quincena, que es la que la app propone.
 _Avoid_: diario, libro mayor
 
 **Saldo inicial**:
@@ -67,7 +67,7 @@ Plata que llega a una cuenta digital, como el Nequi del tesorero. Se entra una a
 _Avoid_: consignación, depósito, pago
 
 **Cuenta**:
-El lugar donde está la plata, con su propio saldo: la cuenta Efectivo, que tienen los pastores, o una cuenta digital como un Nequi. Toda iglesia tiene la cuenta Efectivo, una sola y fija (no se renombra ni se desactiva); las demás las crea el tesorero en el catálogo de Cuentas, y la iglesia nace con una, «Nequi del tesorero». El tesorero las renombra, las desactiva solo cuando su saldo está en cero y las reactiva; una desactivada no se ofrece en movimientos nuevos y ninguna cuenta con movimientos se borra. Dos cuentas de una iglesia no se llaman igual, sin contar mayúsculas ni tildes, estén activas o desactivadas. El fondo dice para qué es la plata; la cuenta, dónde está. Cada movimiento sale de una cuenta o llega a ella, el libro muestra el saldo de cada una y avisa, sin bloquear, si una queda en negativo. La conciliación compara cada cuenta con su plata real.
+El lugar donde está la plata, con su propio saldo: la cuenta Efectivo, que tienen los pastores, o una cuenta digital como un Nequi. Toda iglesia tiene la cuenta Efectivo, una sola y fija (no se renombra ni se desactiva); las demás las crea el tesorero en el catálogo de Cuentas, y la iglesia nace con una, «Nequi del tesorero». El tesorero las renombra, las desactiva solo cuando su saldo está en cero y las reactiva; una desactivada no se ofrece en movimientos nuevos y ninguna cuenta con movimientos se borra. Dos cuentas de una iglesia no se llaman igual, sin contar mayúsculas ni tildes, estén activas o desactivadas. El fondo dice para qué es la plata; la cuenta, dónde está. Cada movimiento sale de una cuenta o llega a ella. El saldo de una cuenta es la plata del **Fondo General** que hay en ella: la de los fondos apartados no está en ninguna cuenta. El libro muestra el saldo de cada una y avisa, sin bloquear, si una queda en negativo. La conciliación compara cada cuenta con su plata real.
 _Avoid_: medio, forma de pago, método
 
 **Fondo apartado**:
@@ -79,11 +79,11 @@ Plata que sale de un fondo apartado (todos menos el **Fondo General**), con fech
 _Avoid_: gasto, egreso, retiro
 
 **Libro del fondo**:
-El libro propio de un fondo apartado, con Fecha | Concepto | Entra | Sale | Saldo, lo más reciente primero. Entra su saldo inicial y los traslados que le hizo el reparto, con la quincena en el concepto; sale cada **Salida** y los gastos y traslados viejos que salieron del fondo desde el libro, con sus anulaciones. El pastor lo lee sin poder cambiarlo.
+El libro propio de un fondo apartado, con Fecha | Concepto | Entra | Sale | Saldo, lo más reciente primero. Entra su saldo inicial y los traslados que le hizo el reparto, con la quincena en el concepto; sale cada **Salida** y los gastos y traslados viejos que salieron del fondo desde el libro, con sus anulaciones. Esos movimientos viejos se corrigen (si están pendientes) o se anulan desde aquí, y no salen en el **Libro**. El pastor lo lee sin poder cambiarlo.
 _Avoid_: extracto, mayor del fondo
 
 **Traslado entre fondos**:
-Movimiento que pasa plata de un fondo a otro por decisión de los pastores. Es un solo registro con fondo de origen y de destino, en la cuenta donde está la plata; no es un ingreso ni un gasto, así que el total no cambia.
+Movimiento que pasa plata del **Fondo General** a un fondo apartado por decisión de los pastores. Solo lo crea el **Reparto** al cerrar la conciliación; el Libro no registra traslados sueltos. Es un solo registro con fondo de origen y de destino: en el Libro es plata que sale del General, y en el **Libro del fondo**, plata que entra.
 _Avoid_: préstamo, transferencia, traslado entre cuentas
 
 **Traslado entre cuentas**:
@@ -129,11 +129,11 @@ Las cinco líneas de la hoja de la reunión, al final del conteo: **Diezmo** (lo
 _Avoid_: balance, informe, cierre de la quincena
 
 **Plata real**:
-La plata que de verdad hay en cada cuenta el día de la reunión: el efectivo que tienen los pastores y el saldo de cada cuenta digital. Se anota en la conciliación, un monto por cuenta, y puede ser cero. Se anota la de cada cuenta activa y la de las desactivadas que todavía tengan saldo.
+La plata del **Fondo General** que de verdad hay en cada cuenta el día de la reunión: el efectivo que tienen los pastores y el saldo de cada cuenta digital. La plata de los fondos apartados se guarda aparte y no se cuenta. Se cuenta antes del **Reparto** de esa reunión: lo repartido sale de las cuentas al cerrar, y la reunión siguiente ya no lo espera. Se anota en la conciliación, un monto por cuenta, y puede ser cero. Se anota la de cada cuenta activa y la de las desactivadas que todavía tengan saldo del General. Las conciliaciones cerradas antes de que fuera solo del General la compararon con todos los fondos, y su acta conserva esas cifras.
 _Avoid_: saldo real, arqueo, conteo
 
 **Diferencia**:
-Plata real menos lo que dice el libro, por cuenta. Si es negativa, falta; si es positiva, sobra. Puede llevar una nota que la explique y nunca impide cerrar la conciliación.
+Plata real menos lo que dice el libro del **Fondo General**, por cuenta. Si es negativa, falta; si es positiva, sobra. Las salidas de un fondo apartado no la cambian. Puede llevar una nota que la explique y nunca impide cerrar la conciliación.
 _Avoid_: descuadre, ajuste, faltante (como nombre del campo)
 
 **Conciliación**:

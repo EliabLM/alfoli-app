@@ -25,7 +25,8 @@ async function refusedIncome(page: Page, tag: string): Promise<Locator> {
 const fields = (panel: Locator) => panel.locator('form > div').filter({ has: panel.page().getByLabel('Monto') });
 
 test.describe('phone of 390 px', () => {
-  test.use({ viewport: { width: 390, height: 844 } });
+  // Short enough for the fields to scroll: the income offers only Diezmo and Ofrenda (issue 173).
+  test.use({ viewport: { width: 390, height: 640 } });
   test.skip(({ isMobile }) => !isMobile, 'phone viewport only');
 
   test('the refusal of the server shows whole without scrolling (#149)', async ({ page }, testInfo) => {

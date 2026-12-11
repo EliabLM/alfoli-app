@@ -5,7 +5,7 @@ import { dayLabel } from '@/domain/time';
 import { Card } from '@/components/ui/card';
 import { requireAppAccess } from '@/server/current';
 import { getDb } from '@/server/db';
-import { getLedger } from '@/server/treasury';
+import { getEntryRow, listFunds } from '@/server/treasury';
 import { ReversalForm } from './reversal-form';
 
 export const metadata: Metadata = { title: 'Anular movimiento' };
@@ -16,8 +16,11 @@ export default async function ReverseEntryPage({ params }: { params: Promise<{ i
   const current = await requireAppAccess();
   // Only the treasurer changes the book; what cannot be reversed (or is not of the church) goes back to it.
   if (!current.church || current.church.role !== 'TREASURER') redirect('/libro');
-  const row = (await getLedger(getDb(), current.user.id)).rows.find((candidate) => candidate.id === id);
+  // From the whole book: an old entry of a set-aside fund is reversed from the book of its fund (issue 173).
+  const [row, funds] = await Promise.all([getEntryRow(getDb(), current.user.id, id), listFunds(getDb(), current.user.id)]);
   if (!row?.reversible) redirect('/libro');
+  const fund = funds.find((candidate) => candidate.id === row.fundId);
+  const returnTo = fund && fund.kind !== 'GENERAL' ? `/fondos/${fund.id}` : '/libro';
 
   const data = [
     ['Concepto', row.memberName ? `${row.concept} · ${row.memberName}` : row.concept],
@@ -46,7 +49,7 @@ export default async function ReverseEntryPage({ params }: { params: Promise<{ i
           ))}
         </dl>
       </Card>
-      <ReversalForm entryId={row.id} />
+      <ReversalForm entryId={row.id} returnTo={returnTo} />
     </main>
   );
 }

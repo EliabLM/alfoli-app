@@ -85,11 +85,13 @@ describe('getMinutes', () => {
     expect(minutes!.attendees.map((person) => person.name)).toEqual(['Pastor Iglesia A', 'Tesorero Iglesia A']);
     expect(minutes!.differences).toMatchObject([
       { name: 'Efectivo', expected: 13_000_000n, real: 12_500_000n, difference: -500_000n, note: 'Falta un recibo' },
+      // What the meeting saw: the money of the fund General before its distribution (issue 173).
       { name: 'Nequi del tesorero', expected: 20_000_000n, real: null },
     ]);
     expect(minutes!.totals.byAccount.map((line) => line)).toMatchObject([
       { name: 'Efectivo', balance: 13_000_000n },
-      { name: 'Nequi del tesorero', balance: 20_000_000n },
+      // What it left: the 15.000 of the distribution are set apart, out of the accounts of the General.
+      { name: 'Nequi del tesorero', balance: 18_500_000n },
     ]);
     expect(minutes!.tithe).toEqual({ tithes: 20_000_000n, proposal: 2_000_000n, transferred: 1_500_000n });
     expect(minutes!.totals.total).toEqual({ income: 23_000_000n, expense: 0n, balance: 33_000_000n });
@@ -166,9 +168,10 @@ describe('the minutes by blocks, with the summary of the fortnight on top (spec 
     const minutes = (await getMinutes(db, a.pastorId, second))!;
 
     expect(minutes.sheet.control).toEqual({ accounts: minutes.differences, countedCash: minutes.countedCash });
-    // The same figures as before: the book of each account is the balance of the totals.
+    // The book of each account is the balance of the totals before the distribution, which leaves the Nequi (issue 173).
+    const distributed = (id: string) => (id === a.nequiId ? (minutes.titheTransfer ?? 0n) : 0n);
     expect(minutes.sheet.control!.accounts.map((line) => [line.accountId, line.expected])).toEqual(
-      minutes.totals.byAccount.map((line) => [line.id, line.balance]),
+      minutes.totals.byAccount.map((line) => [line.id, line.balance + distributed(line.id)]),
     );
   });
 

@@ -21,17 +21,16 @@ import type { FundOption } from './entry-form';
 import { FilterPills, FilterSheet, FilterSummary } from './filters';
 import { RecordButtons, RecordEntryProvider, RecordFirstButton } from './record-entry';
 import { RECORD_TITHE_PATH } from './record-tithe-path';
-import { FundTransferForm } from './transfer-forms';
 import { accountOfTransferPath } from './transfer-path';
 
-/** The book with the restricted funds and the accounts that are below zero, every account and the totals of tithes. */
-export type LedgerBook = Ledger & { overdrawn: string[]; overdrawnAccounts: string[]; accounts: MoneyAccount[]; titheTotals: TitheTotals };
+/** The book of the fund General with the accounts that are below zero, every account and the totals of tithes. */
+export type LedgerBook = Ledger & { overdrawnAccounts: string[]; accounts: MoneyAccount[]; titheTotals: TitheTotals };
 
 type Option = { id: string; name: string };
 
 /**
- * The book (Libro) of the Design: the balances, then the entries the most
- * recent first, as a list by day on a phone and a table on a desktop. The
+ * The book (Libro) of the Design, that of the fund General (issue 173): the
+ * balances, then the entries the most recent first, as a list by day on a phone and a table on a desktop. The
  * treasurer records from here; a pastor only reads.
  *
  * The book is state of the screen: after a write it asks for the book again
@@ -153,12 +152,6 @@ export function LedgerView({
           <Balances
             total={formatPesos(book.total)}
             pending={book.rows.filter((row) => !row.reconciled).length}
-            byFund={book.byFund.map((fund) => ({
-              key: fund.fundId,
-              label: fund.name,
-              amount: formatPesos(fund.balance),
-              negative: book.overdrawn.includes(fund.fundId),
-            }))}
             byAccount={book.byAccount.map((item) => ({
               key: item.accountId,
               label: item.active ? item.name : `${item.name} (desactivada)`,
@@ -221,12 +214,6 @@ export function LedgerView({
             )}
           </section>
         </Card>
-      )}
-
-      {canWrite && !empty && (
-        <section aria-label="Traslados">
-          <FundTransferForm funds={funds} accounts={accounts} today={today} onSaved={reload} />
-        </section>
       )}
     </main>
   );
