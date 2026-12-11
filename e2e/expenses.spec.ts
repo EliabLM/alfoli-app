@@ -1,6 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
 import { TEST_CHURCH } from './fixtures';
 import { goTo } from './navigation';
+import { createPayment } from './line-items-page';
 import { entryLine, fundBalances, openRecord, pickAccount, pickFund, save } from './ledger-page';
 
 async function signIn(page: Page) {
@@ -9,13 +10,6 @@ async function signIn(page: Page) {
   await page.getByLabel('Clave').fill(TEST_CHURCH.treasurer.password);
   await page.getByRole('button', { name: 'Entrar' }).click();
   await expect(page.getByRole('heading', { name: TEST_CHURCH.name })).toBeVisible();
-}
-
-async function create(page: Page, link: string, noun: string, name: string) {
-  await goTo(page, link);
-  await page.getByLabel(`Nombre del ${noun} nuevo`).fill(name);
-  await page.getByRole('button', { name: `Crear ${noun}` }).click();
-  await expect(page.getByRole('listitem').filter({ hasText: name })).toBeVisible();
 }
 
 test('registrar un gasto: the treasurer records expenses, sees the balances go down and the related-party payments apart', async ({
@@ -30,7 +24,8 @@ test('registrar un gasto: the treasurer records expenses, sees the balances go d
   await page.getByLabel('Nombre del fondo nuevo').fill(fund);
   await page.getByRole('button', { name: 'Crear fondo' }).click();
   await expect(page.getByRole('listitem').filter({ hasText: fund })).toBeVisible();
-  await create(page, 'Rubros', 'rubro', lineItem);
+  await goTo(page, 'Rubros');
+  await createPayment(page, lineItem);
 
   await goTo(page, 'Libro');
   const incomeForm = await openRecord(page, 'Ingreso');
@@ -46,6 +41,8 @@ test('registrar un gasto: the treasurer records expenses, sees the balances go d
   await expect(amount).toHaveValue('120.000');
   await pickFund(form, fund);
   await form.getByLabel('Ministerio').selectOption({ label: 'Administración' });
+  // An expense takes a line item that is a payment: a transfer is not offered.
+  await expect(form.getByLabel('Rubro').getByRole('option', { name: 'Diezmo de diezmos' })).toHaveCount(0);
   await form.getByLabel('Rubro').selectOption({ label: lineItem });
   await form.getByLabel('Concepto').fill(`Aseo del templo ${tag}`);
   await form.getByLabel('Fecha').fill('2026-12-08');

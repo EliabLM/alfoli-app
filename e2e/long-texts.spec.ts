@@ -40,7 +40,6 @@ test('a pasted name over 60 characters is refused whole in funds, ministries and
   const catalogs = [
     { path: '/fondos', noun: 'fondo' },
     { path: '/ministerios', noun: 'ministerio' },
-    { path: '/rubros', noun: 'rubro' },
   ];
   for (const { path, noun } of catalogs) {
     const message = `El nombre del ${noun} debe tener como máximo 60 caracteres.`;
@@ -71,6 +70,26 @@ test('a pasted name over 60 characters is refused whole in funds, ministries and
     await item.getByRole('button', { name: 'Cancelar' }).click();
     await expect(page.getByText('xxxxxxxxxx')).toHaveCount(0);
   }
+
+  // A line item has one form for creating and for editing.
+  const message = 'El nombre del rubro debe tener como máximo 60 caracteres.';
+  await page.goto('/rubros');
+  await page.getByRole('button', { name: 'Crear rubro' }).click();
+  const create = page.getByRole('form', { name: 'Rubro nuevo' });
+  await paste(create.getByLabel('Nombre'), over(60));
+  await refused(create, create.getByLabel('Nombre'), 'Guardar', message);
+  await page.screenshot({ path: testInfo.outputPath('rubro-nuevo.png') });
+  await create.getByLabel('Nombre').fill('Prueba rubro');
+  await create.getByRole('button', { name: 'Guardar' }).click();
+  const item = page.getByRole('listitem').filter({ hasText: 'Prueba rubro' });
+  await expect(item).toBeVisible();
+
+  await item.getByRole('button', { name: 'Editar' }).click();
+  const edit = page.getByRole('form', { name: 'Editar rubro' });
+  await paste(edit.getByLabel('Nombre'), over(60));
+  await refused(edit, edit.getByLabel('Nombre'), 'Guardar', message);
+  await edit.getByRole('button', { name: 'Cancelar' }).click();
+  await expect(page.getByText('xxxxxxxxxx')).toHaveCount(0);
 });
 
 test('a pasted concept, note or reason over its limit is refused whole, never cut (#142)', async ({ page }, testInfo) => {
