@@ -20,14 +20,15 @@ import type { Db } from '../db';
 import type { Tx } from '../tenancy';
 import { loadAccounts } from './accounts';
 import { loadEntryCatalogs } from './catalogs';
-import { asTreasurer, orThrow } from './context';
+import { asTreasurer, orThrow, type WriteContext } from './context';
 import { lockReconciliation } from './reconciliations';
 
 // ---------------------------------------------------------------------------
 // The distribution (Reparto) of the open reconciliation (spec 156, issue 164):
 // kept with it while it is open, so the meeting can go on with it later. Until
 // the treasurer saves it, it is the template: the last closed one, or every
-// active line item in zero. Nothing goes to the book until it closes (issue 165).
+// active line item in zero. Nothing goes to the book until it closes: then
+// each part with money becomes an expense or a transfer between funds (issue 165).
 // ---------------------------------------------------------------------------
 
 /** A line item with the name of the fund it transfers to, as the lines show it. */
@@ -189,4 +190,31 @@ export function saveDistribution(
     }
     for (const line of removed) await log({ ...entry, action: 'reconciliation.distributionLineRemoved', before: distributionLineSnapshot(line) });
   });
+}
+
+/** The lines of a closed reconciliation, in their order, for its minutes (issue 165). */
+export const loadClosedLines = loadLines;
+
+/**
+ * The distribution the closing passes to the book (issue 165): as the
+ * treasurer left it or, if they never touched it, its template, which is kept
+ * then, so the next one starts from it. The opening one has none. It runs in
+ * the transaction of the closing: if the closing is refused, nothing is kept.
+ */
+export async function distributionToClose(
+  { tx, churchId, log }: WriteContext,
+  reconciliation: Pick<Reconciliation, 'id' | 'opening'>,
+): Promise<DistributionLine[]> {
+  if (reconciliation.opening) return [];
+  const { id } = reconciliation;
+  const row = await tx.reconciliation.findUniqueOrThrow({ where: { id }, select: { distributionSaved: true } });
+  if (row.distributionSaved) return loadLines(tx, id);
+
+  const lines = distributionTemplate(await previousLines(tx), await loadCatalogs(tx), randomUUID);
+  for (const [position, line] of lines.entries()) await writeLine(tx, churchId, id, line, position);
+  await tx.reconciliation.update({ where: { id }, data: { distributionSaved: true } });
+  for (const line of lines) {
+    await log({ entity: 'Reconciliation', entityId: id, action: 'reconciliation.distributionLineAdded', after: distributionLineSnapshot(line) });
+  }
+  return lines;
 }

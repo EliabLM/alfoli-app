@@ -252,7 +252,7 @@ describe('closing a reconciliation with its distribution', () => {
     await openReconciliation(db, a.treasurerId, NEXT_MEETING);
     const { titheTotals, open } = await getReconciliations(db, a.treasurerId);
     expect(titheTotals.previous.balance).toBe(pesos(2_643_500));
-    expect(open!.summary.previous).toBe(pesos(2_643_500));
+    expect(open!.summary.previous.balance).toBe(pesos(2_643_500));
   });
 });
 
@@ -312,7 +312,8 @@ describe('the minutes of a reconciliation closed with its distribution', () => {
     const { sheet } = (await getMinutes(db, a.treasurerId, next.id))!;
     const reversals = sheet.blocks.find((block) => block.kind === 'REVERSALS')!;
     expect(reversals.rows.map((row) => row.reversesDistribution)).toEqual([true]);
-    expect(sheet.summary).toMatchObject({ previous: pesos(6_037_500), distributed: -pesos(1_200_000), left: pesos(7_237_500) });
+    // Before: what was available, less the line and the transfer of the count to the Diezmo de diezmos.
+    expect(sheet.summary).toMatchObject({ previous: pesos(5_712_500), distributed: -pesos(1_200_000), left: pesos(6_912_500) });
   });
 
   it('of a closing with nothing distributed read as before: the transfer of the count is the distribution', async () => {

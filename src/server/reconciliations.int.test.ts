@@ -127,7 +127,8 @@ describe('closeReconciliation', () => {
       [forgotten.id, true],
       [late.id, true],
     ]);
-    expect((await reconciliationLog(a.churchId))[1]).toMatchObject({
+    // Before it, the lines of the template the closing kept (issue 165).
+    expect((await reconciliationLog(a.churchId)).find((one) => one.action === 'reconciliation.closed')).toMatchObject({
       userId: a.treasurerId,
       action: 'reconciliation.closed',
       entityId: reconciliation.id,
