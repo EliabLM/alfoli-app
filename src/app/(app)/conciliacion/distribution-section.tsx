@@ -358,6 +358,10 @@ export function DistributionSection({
   const choosesMinistry = activeMinistries.length > 1;
   const cash = accounts.find((account) => account.kind === 'CASH' && account.active) ?? accounts.find((account) => account.active);
   const sheet = distributionSheet(available, lines.map(inCents));
+  // The tithe of tithes has one line per distribution: it is not offered while it is there (issue 228).
+  const addable = lineItems.filter(
+    (item) => item.active && !(item.kind === 'TITHE_OF_TITHES' && lines.some((line) => line.lineItemId === item.id)),
+  );
 
   function change(next: DraftLine[]) {
     keep();
@@ -390,7 +394,7 @@ export function DistributionSection({
   }
 
   function addLine() {
-    const item = itemOf(adding);
+    const item = addable.find((candidate) => candidate.id === adding);
     if (!item) {
       setAddMissing(true);
       return;
@@ -698,14 +702,12 @@ export function DistributionSection({
                     }}
                   >
                     <option value="">Elija un rubro</option>
-                    {lineItems
-                      .filter((item) => item.active)
-                      .map((item) => (
-                        <option key={item.id} value={item.id}>
-                          {item.name}
-                          {item.type === 'TRANSFER' ? ' · traslado' : ''}
-                        </option>
-                      ))}
+                    {addable.map((item) => (
+                      <option key={item.id} value={item.id}>
+                        {item.name}
+                        {item.type === 'TRANSFER' ? ' · traslado' : ''}
+                      </option>
+                    ))}
                   </Select>
                   <Button type="button" variant="outline" onClick={addLine}>
                     <Plus aria-hidden="true" />

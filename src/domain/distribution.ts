@@ -266,6 +266,20 @@ export function distributionTemplate(
   return [...first, ...rest];
 }
 
+/**
+ * The tithe of tithes has one line per distribution (issue 228): with two, the
+ * fund would get it twice. Checked on saving and again on closing, for a
+ * distribution saved with two before this rule.
+ */
+function repeatedTitheRejection(
+  lines: readonly Pick<DistributionLine, 'lineItemId'>[],
+  lineItems: readonly LineItem[],
+): Rejection | null {
+  const tithe = lineItems.find((item) => item.kind === 'TITHE_OF_TITHES');
+  if (!tithe || lines.filter((line) => line.lineItemId === tithe.id).length < 2) return null;
+  return reject(`El reparto solo puede tener una línea de «${tithe.name}»: quite la otra.`);
+}
+
 const cleanConcept = (concept: string) => concept.trim().replace(/\s+/g, ' ');
 
 const lowerFirst = (text: string) => text.charAt(0).toLocaleLowerCase('es') + text.slice(1);
@@ -351,6 +365,8 @@ export function planDistribution(
     if (!planned.ok) return planned;
     lines.push(planned.line);
   }
+  const repeated = repeatedTitheRejection(lines, catalogs.lineItems);
+  if (repeated) return repeated;
 
   const added = lines.filter((line) => !before.has(line.id));
   const changed = lines.flatMap((after) => {
@@ -405,7 +421,7 @@ export const CONCEPT_BEFORE_CLOSING = (name: string) => `Escriba el concepto de 
  * and point to their line. A line or a part in zero creates nothing. What the
  * line kept after its line item, ministry or account was deactivated goes
  * through; a transfer to a fund deactivated since does not, as that fund takes
- * no money.
+ * no money. Two lines of the tithe of tithes record nothing.
  */
 export function distributionEntries(
   lines: readonly DistributionLine[],
@@ -414,6 +430,8 @@ export function distributionEntries(
 ): { ok: true; entries: PlannedEntry[] } | Rejection {
   const general = generalFund(catalogs.funds);
   if (!general) return reject('La iglesia no tiene fondo General.');
+  const repeated = repeatedTitheRejection(lines, catalogs.lineItems);
+  if (repeated) return repeated;
   const entries: PlannedEntry[] = [];
   for (const line of lines) {
     const parts = line.parts.filter((part) => part.amount > 0n);
