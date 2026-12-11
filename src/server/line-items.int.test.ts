@@ -9,11 +9,13 @@ import {
   deleteFund,
   deleteLineItem,
   deleteMinistry,
+  editEntry,
   listAuditLog,
   listFunds,
   listLineItems,
   listMinistries,
   NotAllowedError,
+  recordExpense,
   setFundActive,
   setLineItemActive,
   updateLineItem,
@@ -158,6 +160,41 @@ describe('a line item of the treasurer', () => {
     const item = await createLineItem(db, a.treasurerId, { name: 'Aseo' });
 
     await expect(updateLineItem(db, a.pastorId, item.id, { name: 'Otro' })).rejects.toThrow(NotAllowedError);
+  });
+});
+
+describe('a line item and the expenses', () => {
+  const expenseOf = async (lineItemId: string) => ({
+    date: '2026-12-06',
+    concept: 'Inventado',
+    amount: '45.000',
+    fundId: (await fundOf(a.treasurerId, 'GENERAL')).id,
+    accountId: a.cashId,
+    ministryId: (await administrationOf(a.treasurerId)).id,
+    lineItemId,
+    relatedParty: false,
+  });
+
+  it('keeps its type once it has one', async () => {
+    const temple = await createFund(db, a.treasurerId, { name: 'Protemplo' });
+    const item = await createLineItem(db, a.treasurerId, { name: 'Aseo' });
+    await recordExpense(db, a.treasurerId, await expenseOf(item.id));
+
+    await expect(
+      updateLineItem(db, a.treasurerId, item.id, { name: 'Aseo', type: 'TRANSFER', toFundId: temple.id }),
+    ).rejects.toMatchObject({ errors: ['El rubro «Aseo» ya tiene movimientos: su tipo no cambia.'] });
+
+    expect((await listLineItems(db, a.treasurerId)).find((other) => other.id === item.id)).toMatchObject({ type: 'PAYMENT' });
+  });
+
+  it('is of payment, when the expense is recorded and when it is edited', async () => {
+    const titheOfTithes = await fixed(a.treasurerId, 'TITHE_OF_TITHES');
+    const refusal = { errors: ['El rubro «Diezmo de diezmos» traslada a un fondo: en un gasto elija un rubro de pago.'] };
+
+    await expect(recordExpense(db, a.treasurerId, await expenseOf(titheOfTithes.id))).rejects.toMatchObject(refusal);
+
+    const expense = await recordExpense(db, a.treasurerId, await expenseOf(''));
+    await expect(editEntry(db, a.treasurerId, expense.id, await expenseOf(titheOfTithes.id))).rejects.toMatchObject(refusal);
   });
 });
 

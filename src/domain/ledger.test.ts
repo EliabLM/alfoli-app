@@ -405,6 +405,15 @@ describe('planExpense', () => {
     });
   });
 
+  it('takes only a line item of payment, not one that transfers to a fund', () => {
+    const toFund = { ...item('r-obra', 'Construcción'), type: 'TRANSFER' as const };
+
+    expect(planExpense({ ...catalogs, lineItems: [...lineItems, toFund] }, { ...validExpense, lineItemId: 'r-obra' })).toEqual({
+      ok: false,
+      errors: ['El rubro «Construcción» traslada a un fondo: en un gasto elija un rubro de pago.'],
+    });
+  });
+
   it('applies the same rules as an income to date, concept, amount, fund and account', () => {
     expect(planExpense(catalogs, { ...validExpense, date: '2026-02-30', amount: '12,5', fundId: 'f-cl', accountId: 'a-otra', concept: '' })).toEqual({
       ok: false,

@@ -163,6 +163,25 @@ describe('editing a line item', () => {
   });
 });
 
+describe('a line item with movements', () => {
+  const used = { ...targets, entryCount: 1 };
+
+  it('keeps its type', () => {
+    expect(planLineItemEdit(items, rent.id, { name: 'Arriendo', type: 'TRANSFER', toFundId: temple.id }, used)).toEqual(
+      refused('El rubro «Arriendo» ya tiene movimientos: su tipo no cambia.'),
+    );
+    expect(planLineItemEdit(items, building.id, { name: 'Construcción', type: 'PAYMENT' }, used)).toEqual(
+      refused('El rubro «Construcción» ya tiene movimientos: su tipo no cambia.'),
+    );
+  });
+
+  it('can still change its name and its ministry', () => {
+    expect(planLineItemEdit(items, rent.id, { name: 'Alquiler', type: 'PAYMENT', ministryId: ladies.id }, used)).toMatchObject({
+      after: { name: 'Alquiler', type: 'PAYMENT', ministryId: ladies.id },
+    });
+  });
+});
+
 describe('the fixed line items', () => {
   it('can be renamed', () => {
     for (const item of [tithe, payroll, others]) {
