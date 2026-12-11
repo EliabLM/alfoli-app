@@ -1,5 +1,6 @@
 'use server';
 
+import type { DistributionLineInput } from '@/domain/distribution';
 import { requireAppAccess } from '@/server/current';
 import { getDb } from '@/server/db';
 import {
@@ -124,6 +125,11 @@ export async function saveOpeningBalancesAction(_state: FormState, form: FormDat
   return inPlace((userId) =>
     saveOpeningBalances(getDb(), userId, { reconciliationId: text(form, 'reconciliationId'), date: text(form, 'date'), balances }),
   );
+}
+
+/** The distribution as the treasurer leaves it: the screen saves it by itself after each change. */
+export async function saveDistributionAction(_input: { reconciliationId: string; lines: DistributionLineInput[] }): Promise<FormState> {
+  return { error: 'Pendiente.', done: 0 };
 }
 
 /** The reconciliations of the church, for the screen to load them again after a change. */
