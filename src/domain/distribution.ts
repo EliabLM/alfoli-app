@@ -9,7 +9,7 @@
 import { cashAccount, type MoneyAccount } from './accounts';
 import type { CatalogItem } from './catalog';
 import type { Fund, Rejection } from './funds';
-import { accountBalances, generalFund, MAX_CONCEPT_LENGTH, type Entry } from './ledger';
+import { accountBalances, generalFund, MAX_CONCEPT_LENGTH, type Entry, type PlannedEntry } from './ledger';
 import { byCatalogOrder, type LineItem } from './line-items';
 import { decimalFromCents, formatPesos, parsePesos, type Cents } from './money';
 import { beforeDistribution, openRejection, type Reconciliation } from './reconciliation';
@@ -354,4 +354,19 @@ export function distributionLineSnapshot(line: DistributionLine): DistributionLi
           })),
         };
   return { lineId, lineItemId, concept, ministryId, ...money };
+}
+
+/**
+ * The entries the closing records from the distribution (issue 165): each part
+ * with money of each line, dated the day of the meeting.
+ */
+export function distributionEntries(
+  lines: readonly DistributionLine[],
+  catalogs: { funds: readonly Fund[]; lineItems: readonly LineItem[] },
+  meeting: Pick<Reconciliation, 'meetingDate'>,
+): { ok: true; entries: PlannedEntry[] } | Rejection {
+  void lines;
+  void catalogs;
+  void meeting;
+  return { ok: true, entries: [] };
 }

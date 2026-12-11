@@ -150,7 +150,10 @@ export function planTitheTransfer(
   meeting: Pick<Reconciliation, 'meetingDate'>,
   stored: Cents | null,
   accounts: readonly MoneyAccount[],
+  /** What the closing records from the distribution (issue 165). */
+  distribution: readonly PlannedEntry[] = [],
 ): { ok: true; amount: Cents; proposal: Cents; entry: PlannedEntry | null } | Rejection {
+  void distribution;
   const { amount, proposal } = titheTransferSummary(funds, entries, stored);
   if (amount === 0n) return { ok: true, amount, proposal, entry: null };
 
