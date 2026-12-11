@@ -88,7 +88,8 @@ export function setFundRestricted(db: Db, userId: string, fundId: string, restri
  */
 export function deleteFund(db: Db, userId: string, fundId: string): Promise<void> {
   return asTreasurer(db, userId, async ({ tx, log }) => {
-    const entryCount = await tx.entry.count({ where: { fundId } });
+    // Its outflows count too: they keep a fund in the book as its entries do (issue 170).
+    const entryCount = (await tx.entry.count({ where: { fundId } })) + (await tx.fundEntry.count({ where: { fundId } }));
     const { fund } = orThrow(planFundDeletion(await loadFunds(tx), fundId, { entryCount }));
     await tx.fund.delete({ where: { id: fund.id } });
     await log({ action: 'fund.deleted', entity: 'Fund', entityId: fund.id, before: fundSnapshot(fund) });

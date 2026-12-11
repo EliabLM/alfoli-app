@@ -30,6 +30,7 @@ import { asTreasurer, inChurchOf, orTaken, orThrow, TreasuryError, type WriteCon
 import { loadEntryCatalogs } from './catalogs';
 import { loadFunds } from './funds';
 import { loadMembers } from './members';
+import { loadOutflows } from './outflows';
 
 // ---------------------------------------------------------------------------
 // Ledger (Libro): entries and balances. Balances are added up by the domain
@@ -201,7 +202,13 @@ export function getLedger(
     const funds = await loadFunds(tx);
     const accounts = await loadAccounts(tx);
     const entries = await loadEntries(tx);
-    const book = ledger(funds, entries, { ...(await loadEntryCatalogs(tx)), members: await loadMembers(tx), accounts });
+    const book = ledger(funds, entries, {
+      ...(await loadEntryCatalogs(tx)),
+      members: await loadMembers(tx),
+      accounts,
+      // The balance of each set-aside fund is less its outflows (issue 170).
+      outflows: await loadOutflows(tx),
+    });
     const lastClosed = await tx.reconciliation.findFirst({
       where: { status: 'CLOSED' },
       orderBy: [{ closedAt: 'desc' }, { openedAt: 'desc' }],

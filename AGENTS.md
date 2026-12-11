@@ -61,6 +61,10 @@ Antes de trabajar, lee `GLOSSARY.md`, los ADR de `docs/adr/` y `docs/agents/` (i
 | Fondo retirado | `RETIRED` (tipo de `Fund`) |
 | Persona vinculada | `relatedParty` (marca del gasto) |
 | Traslado entre fondos | `FundTransfer` |
+| Salida | `Outflow` (movimiento `OUTFLOW` de `FundEntry`) |
+| Movimiento del fondo | `FundEntry` |
+| Libro del fondo | `FundLedger` |
+| Fondo apartado | `isSetAside` (todo `Fund` menos el `GENERAL` y los `RETIRED`) |
 | Traslado entre cuentas | `AccountTransfer` (movimiento `ACCOUNT_TRANSFER`) |
 | Conciliación | `Reconciliation` |
 | Conteo | `Count` |

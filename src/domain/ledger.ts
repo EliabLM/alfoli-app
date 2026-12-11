@@ -8,6 +8,7 @@
 import { cashAccount, type MoneyAccount } from './accounts';
 import type { CatalogItem } from './catalog';
 import type { Fund, Rejection } from './funds';
+import type { Outflow } from './fund-ledger';
 import type { Member } from './members';
 import { groupPesos, parsePesos, type Cents } from './money';
 
@@ -691,6 +692,8 @@ export function ledger(
     lineItems?: readonly CatalogItem[];
     members?: readonly Member[];
     accounts?: readonly MoneyAccount[];
+    /** The outflows of the set-aside funds: they take money out of their fund, never out of an account. */
+    outflows?: readonly Outflow[];
   } = {},
 ): Ledger {
   const fundBalance = new Map<string, Cents>();
@@ -759,6 +762,11 @@ export function ledger(
       reversible: reconciled && !isReversal && !reversed.has(entry.id),
     };
   });
+
+  // An outflow takes money out of its fund only: it is no movement of the book and has no account (issue 170).
+  for (const outflow of names.outflows ?? []) {
+    fundBalance.set(outflow.fundId, (fundBalance.get(outflow.fundId) ?? 0n) - outflow.amount);
+  }
 
   const byFund = funds
     .filter((fund) => fund.active || (fundBalance.get(fund.id) ?? 0n) !== 0n)

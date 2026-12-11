@@ -11,3 +11,4 @@ export * from './opening-balances';
 export * from './team';
 export * from './audit';
 export * from './home';
+export * from './outflows';

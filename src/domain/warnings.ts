@@ -10,7 +10,8 @@ import type { Fund } from './funds';
 import { accountBalances, fundBalances, type Entry, type PlannedEntry } from './ledger';
 import { formatPesos, type Cents } from './money';
 
-export type WarningCode = 'RESTRICTED_FUND_NEGATIVE' | 'ACCOUNT_NEGATIVE';
+/** FUND_NEGATIVE: an outflow that leaves its set-aside fund below zero (issue 170). */
+export type WarningCode = 'RESTRICTED_FUND_NEGATIVE' | 'ACCOUNT_NEGATIVE' | 'FUND_NEGATIVE';
 
 export type Warning = { code: WarningCode; message: string };
 

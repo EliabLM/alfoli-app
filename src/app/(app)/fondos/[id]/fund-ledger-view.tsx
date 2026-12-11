@@ -1,0 +1,385 @@
+'use client';
+
+import { useActionState, useEffect, useId, useRef, useState } from 'react';
+import Link from 'next/link';
+import { ChevronLeft, Pencil, Repeat, Trash2, Undo2 } from 'lucide-react';
+import { outflowInput, repeatOutflow, type FundLedgerRow, type OutflowInput } from '@/domain/fund-ledger';
+import { formatPesos, type Cents } from '@/domain/money';
+import { dayLabel } from '@/domain/time';
+import { Alert } from '@/components/ui/alert';
+import { Badge } from '@/components/ui/badge';
+import { Button } from '@/components/ui/button';
+import { Card } from '@/components/ui/card';
+import { FormError } from '@/components/ui/form-error';
+import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
+import { Toast } from '@/components/ui/toast';
+import { cn } from '@/lib/utils';
+import { INITIAL_FORM_STATE, type FormState } from '../../form-state';
+import { AmountField } from '../../libro/entry-form';
+
+type Action = (state: FormState, form: FormData) => Promise<FormState>;
+/** record and edit take the form of an outflow (edit carries `outflowId`); remove takes `outflowId`. */
+export type OutflowActions = { record: Action; edit: Action; remove: Action };
+
+export type FundLedgerViewProps = {
+  fund: { id: string; name: string };
+  rows: FundLedgerRow[];
+  balance: Cents;
+  negative: boolean;
+  canWrite: boolean;
+  /** YYYY-MM-DD in the church's time zone: the date a new or repeated outflow starts with. */
+  today: string;
+  actions: OutflowActions;
+};
+
+// The ledger of a set-aside fund (issue 170): Fecha | Concepto | Entra | Sale |
+// Saldo, the most recent first, and the form of its outflows. The Design of
+// spec 168 has no screen for it yet: it follows the book and the catalog of
+// Cuentas (a list that becomes columns where the list has room, the form beside it).
+
+/** The columns where there is room: date, concept, in, out, balance and what can be done. */
+const COLUMNS = '@min-[40rem]:grid-cols-[6rem_minmax(0,1fr)_6.5rem_6.5rem_7rem] @min-[40rem]:gap-x-3';
+
+type Mode = { kind: 'new' } | { kind: 'edit'; outflowId: string };
+type Message = { text: string; warning: boolean };
+
+const EMPTY = (today: string): OutflowInput => ({ date: today, concept: '', amount: '' });
+
+function OutflowForm({
+  fundId,
+  today,
+  mode,
+  values,
+  onValues,
+  onCancel,
+  onSaved,
+  actions,
+  formRef,
+}: {
+  fundId: string;
+  today: string;
+  mode: Mode;
+  values: OutflowInput;
+  onValues: (values: OutflowInput) => void;
+  onCancel: () => void;
+  onSaved: (state: FormState, edited: boolean) => void;
+  actions: OutflowActions;
+  formRef: React.RefObject<HTMLFormElement | null>;
+}) {
+  // What was sent, for the message: the mode is back to «new» by the time the answer comes.
+  const sent = useRef<Mode>(mode);
+  const [state, submit, pending] = useActionState((previous: FormState, form: FormData) => {
+    sent.current = form.get('outflowId') ? { kind: 'edit', outflowId: String(form.get('outflowId')) } : { kind: 'new' };
+    return (form.get('outflowId') ? actions.edit : actions.record)(previous, form);
+  }, INITIAL_FORM_STATE);
+  useEffect(() => {
+    if (state.done) onSaved(state, sent.current.kind === 'edit');
+    // `onSaved` is a fresh function each render; only a new `done` counts.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [state.done]);
+  const id = useId();
+  const editing = mode.kind === 'edit';
+  const title = editing ? 'Corregir salida' : 'Registrar salida';
+  const changed = editing || values.concept !== '' || values.amount !== '' || values.date !== today;
+
+  return (
+    <Card asChild>
+      <form
+        ref={formRef}
+        action={submit}
+        aria-label={title}
+        noValidate
+        className="flex scroll-mt-4 flex-col gap-3 p-4 lg:sticky lg:top-6 lg:w-[320px] lg:flex-none lg:p-5"
+      >
+        <h2 className="text-xl font-semibold">{title}</h2>
+        {editing && <input type="hidden" name="outflowId" value={mode.outflowId} />}
+        <input type="hidden" name="fundId" value={fundId} />
+        <div className="flex flex-col gap-1.5">
+          <Label htmlFor={`${id}-date`}>Fecha</Label>
+          <Input
+            id={`${id}-date`}
+            name="date"
+            type="date"
+            value={values.date}
+            onChange={(event) => onValues({ ...values, date: event.target.value })}
+          />
+        </div>
+        <div className="flex flex-col gap-1.5">
+          <Label htmlFor={`${id}-concept`}>Concepto</Label>
+          <Input
+            id={`${id}-concept`}
+            name="concept"
+            autoComplete="off"
+            placeholder="Ej.: Líder de alabanza: nombre y apellido"
+            value={values.concept}
+            onChange={(event) => onValues({ ...values, concept: event.target.value })}
+          />
+        </div>
+        <AmountField value={values.amount} onChange={(amount) => onValues({ ...values, amount })} />
+        <FormError error={state.error} />
+        <div className="flex flex-wrap gap-2">
+          <Button type="submit" disabled={pending}>
+            {pending ? 'Guardando…' : editing ? 'Guardar cambios' : 'Registrar salida'}
+          </Button>
+          {changed && (
+            <Button variant="outline" type="button" onClick={onCancel}>
+              Cancelar
+            </Button>
+          )}
+        </div>
+        <p className="text-[13px] text-muted-foreground">
+          Aquí solo se registran salidas: la plata del fondo entra por el reparto.
+        </p>
+        <p className="text-[13px] text-muted-foreground">Una salida no lleva cuenta y no entra en la conciliación.</p>
+      </form>
+    </Card>
+  );
+}
+
+/** «Borrar» of one outflow: it asks first, as it cannot be undone. */
+function DeleteButton({ row, fundId, action, onDeleted }: { row: FundLedgerRow; fundId: string; action: Action; onDeleted: () => void }) {
+  const [state, submit, pending] = useActionState(action, INITIAL_FORM_STATE);
+  useEffect(() => {
+    if (state.done) onDeleted();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [state.done]);
+  return (
+    <form action={submit} className="contents">
+      <input type="hidden" name="outflowId" value={row.id} />
+      <input type="hidden" name="fundId" value={fundId} />
+      <Button
+        type="submit"
+        variant="ghost"
+        size="sm"
+        disabled={pending}
+        className="text-destructive hover:bg-destructive-soft"
+        onClick={(event) => {
+          if (!window.confirm(`¿Borrar la salida «${row.concept}»? Queda en la bitácora.`)) event.preventDefault();
+        }}
+      >
+        <Trash2 aria-hidden="true" className="size-4" />
+        Borrar
+      </Button>
+      {state.error && (
+        <p role="alert" className="basis-full text-[13px] text-destructive">
+          {state.error}
+        </p>
+      )}
+    </form>
+  );
+}
+
+/** A figure of a row: with its word on a phone («Sale $80.000»); in its column, under its heading, where there is room. */
+function Figure({ label, amount }: { label: string; amount: Cents }) {
+  return (
+    <>
+      <span className="@min-[40rem]:hidden">{`${label} ${formatPesos(amount)}`}</span>
+      <span className="hidden @min-[40rem]:inline">
+        <span className="sr-only">{`${label} `}</span>
+        {formatPesos(amount)}
+      </span>
+    </>
+  );
+}
+
+/** Where an old entry of the book says what it is: it is corrected or reversed in the book, as before. */
+function entryNote(row: FundLedgerRow): string | null {
+  if (row.source !== 'ENTRY') return null;
+  return `Del libro · ${row.reconciled ? 'Conciliado' : 'Pendiente'}`;
+}
+
+function Movement({
+  row,
+  fundId,
+  canWrite,
+  actions,
+  onRepeat,
+  onEdit,
+  onDeleted,
+}: {
+  row: FundLedgerRow;
+  fundId: string;
+  canWrite: boolean;
+  actions: OutflowActions;
+  onRepeat: () => void;
+  onEdit: () => void;
+  onDeleted: () => void;
+}) {
+  const note = entryNote(row);
+  const link = !canWrite || row.source !== 'ENTRY'
+    ? null
+    : !row.reconciled
+      ? { href: `/libro/${row.id}/editar`, label: 'Editar', Icon: Pencil }
+      : row.reversible
+        ? { href: `/libro/${row.id}/anular`, label: 'Anular', Icon: Undo2 }
+        : null;
+  const figure = 'text-right text-[15px] font-bold tabular-nums whitespace-nowrap @min-[40rem]:font-semibold';
+  return (
+    <li
+      aria-label={row.concept}
+      className={cn('grid grid-cols-[minmax(0,1fr)_auto] items-start gap-x-3 gap-y-1 border-b border-border px-4 py-3 last:border-b-0', COLUMNS, '@min-[40rem]:items-center')}
+    >
+      <span className="col-start-1 row-start-2 text-[13px] text-muted-foreground tabular-nums @min-[40rem]:row-start-1 @min-[40rem]:text-sm">{dayLabel(row.date)}</span>
+      <span className="col-start-1 row-start-1 flex min-w-0 flex-col gap-0.5 @min-[40rem]:col-start-2">
+        <span className="font-semibold break-words">{row.concept}</span>
+        {note && <span className="text-[13px] text-muted-foreground">{note}</span>}
+        {row.reversal && <span className="text-[13px] break-words text-muted-foreground">Motivo: {row.reversal.reason}</span>}
+        {row.reversed && (
+          <span className="self-start">
+            <Badge variant="negative">Anulado</Badge>
+          </span>
+        )}
+      </span>
+      <span className={cn(figure, 'col-start-2 row-start-1 text-income @min-[40rem]:col-start-3', row.in === null && 'hidden @min-[40rem]:block')}>
+        {row.in !== null && <Figure label="Entra" amount={row.in} />}
+      </span>
+      <span className={cn(figure, 'col-start-2 row-start-1 @min-[40rem]:col-start-4', row.out === null && 'hidden @min-[40rem]:block')}>
+        {row.out !== null && <Figure label="Sale" amount={row.out} />}
+      </span>
+      <span className={cn('col-start-2 row-start-2 text-right text-[13px] whitespace-nowrap text-muted-foreground tabular-nums @min-[40rem]:col-start-5 @min-[40rem]:row-start-1 @min-[40rem]:text-sm @min-[40rem]:text-foreground', row.balance < 0n && 'text-destructive @min-[40rem]:text-destructive')}>
+        <Figure label="Saldo" amount={row.balance} />
+      </span>
+      <span className="col-span-2 row-start-3 flex flex-wrap justify-end gap-1 empty:hidden @min-[40rem]:col-span-4 @min-[40rem]:col-start-2 @min-[40rem]:row-start-2 @min-[40rem]:-ml-3 @min-[40rem]:justify-start">
+        {canWrite && row.source === 'OUTFLOW' && (
+          <>
+            <Button type="button" variant="ghost" size="sm" onClick={onRepeat}>
+              <Repeat aria-hidden="true" className="size-4" />
+              Repetir
+            </Button>
+            <Button type="button" variant="ghost" size="sm" onClick={onEdit}>
+              <Pencil aria-hidden="true" className="size-4" />
+              Corregir
+            </Button>
+            <DeleteButton row={row} fundId={fundId} action={actions.remove} onDeleted={onDeleted} />
+          </>
+        )}
+        {link && (
+          <Link
+            href={link.href}
+            className="inline-flex h-11 items-center gap-1.5 rounded-lg px-3 text-sm font-medium text-primary outline-none hover:bg-accent focus-visible:ring-[3px] focus-visible:ring-ring/40 sm:h-9"
+          >
+            <link.Icon aria-hidden="true" className="size-4" />
+            {link.label}
+          </Link>
+        )}
+      </span>
+    </li>
+  );
+}
+
+/**
+ * The ledger of a set-aside fund: its balance, what came in and what went
+ * out, the most recent first. The treasurer records, repeats, corrects and
+ * deletes its outflows here; the pastor only reads.
+ */
+export function FundLedgerView({ fund, rows, balance, negative, canWrite, today, actions }: FundLedgerViewProps) {
+  const [mode, setMode] = useState<Mode>({ kind: 'new' });
+  const [values, setValues] = useState<OutflowInput>(EMPTY(today));
+  const [message, setMessage] = useState<Message | null>(null);
+  const formRef = useRef<HTMLFormElement>(null);
+
+  const startNew = () => {
+    setMode({ kind: 'new' });
+    setValues(EMPTY(today));
+  };
+  const open = (next: Mode, input: OutflowInput) => {
+    setMode(next);
+    setValues(input);
+    setMessage(null);
+    formRef.current?.scrollIntoView?.({ behavior: 'smooth', block: 'start' });
+    formRef.current?.querySelector<HTMLInputElement>('input[name="amount"]')?.focus({ preventScroll: true });
+  };
+  const saved = (state: FormState, edited: boolean) => {
+    const warnings = state.warnings ?? [];
+    setMessage(
+      warnings.length > 0
+        ? { text: warnings.join(' '), warning: true }
+        : { text: edited ? 'Se corrigió la salida.' : 'Se registró la salida.', warning: false },
+    );
+    startNew();
+  };
+
+  return (
+    <main className="mx-auto max-w-6xl px-4 py-6 md:py-8">
+      <Link href="/fondos" className="inline-flex h-11 items-center gap-1 text-sm font-medium text-primary hover:underline sm:h-9">
+        <ChevronLeft aria-hidden="true" className="size-4" />
+        Fondos
+      </Link>
+      <h1 className="text-[28px] leading-[34px] font-semibold break-words md:text-[32px] md:leading-10">{fund.name}</h1>
+      <p className="mt-1 text-muted-foreground">Libro del fondo: lo que entra por el reparto y lo que sale con cada salida.</p>
+
+      <Card className="mt-5 flex flex-wrap items-baseline justify-between gap-2 p-4">
+        <span className="text-sm font-medium text-muted-foreground">Saldo del fondo</span>
+        <span className={cn('font-serif text-[28px] font-semibold tabular-nums', negative && 'text-destructive')}>{formatPesos(balance)}</span>
+      </Card>
+      {negative && (
+        <Alert variant="destructive" className="mt-3">
+          El fondo quedó en negativo. Revise las salidas.
+        </Alert>
+      )}
+
+      <div className="mt-6 flex flex-col gap-6 lg:flex-row-reverse lg:items-start">
+        {canWrite && (
+          <OutflowForm
+            fundId={fund.id}
+            today={today}
+            mode={mode}
+            values={values}
+            onValues={setValues}
+            onCancel={startNew}
+            onSaved={saved}
+            actions={actions}
+            formRef={formRef}
+          />
+        )}
+        <Card asChild className="min-w-0 flex-1 overflow-hidden">
+          <section aria-labelledby="fund-movements" className="@container">
+            <h2 id="fund-movements" className="border-b border-border px-4 py-3 text-lg font-semibold">
+              Movimientos
+            </h2>
+            {rows.length > 0 && (
+              <div
+                aria-hidden="true"
+                className={cn('hidden border-b border-border px-4 py-2.5 text-xs font-semibold tracking-[.04em] text-muted-foreground uppercase @min-[40rem]:grid', COLUMNS)}
+              >
+                <span>Fecha</span>
+                <span>Concepto</span>
+                <span className="text-right">Entra</span>
+                <span className="text-right">Sale</span>
+                <span className="text-right">Saldo</span>
+              </div>
+            )}
+            {rows.length === 0 ? (
+              <p className="px-4 py-8 text-center text-[15px] text-muted-foreground">Este fondo todavía no tiene movimientos.</p>
+            ) : (
+              <ul>
+                {rows.map((row) => (
+                  <Movement
+                    key={row.id}
+                    row={row}
+                    fundId={fund.id}
+                    canWrite={canWrite}
+                    actions={actions}
+                    onRepeat={() => open({ kind: 'new' }, repeatOutflow(row, today))}
+                    onEdit={() => open({ kind: 'edit', outflowId: row.id }, outflowInput(row))}
+                    onDeleted={() => {
+                      setMessage({ text: 'Se borró la salida.', warning: false });
+                      if (mode.kind === 'edit' && mode.outflowId === row.id) startNew();
+                    }}
+                  />
+                ))}
+              </ul>
+            )}
+          </section>
+        </Card>
+      </div>
+
+      {message && (
+        <Toast variant={message.warning ? 'warning' : 'default'} onClose={() => setMessage(null)}>
+          {message.text}
+        </Toast>
+      )}
+    </main>
+  );
+}

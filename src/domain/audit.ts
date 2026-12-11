@@ -45,6 +45,7 @@ const MINISTRY = noun('un ministerio');
 const LINE_ITEM = noun('un rubro');
 const MEMBER = noun('un miembro');
 const ACCOUNT = noun('una cuenta', 'a');
+const OUTFLOW = noun('una salida', 'a');
 
 /** verb → [past tense, participle stem]; the participle takes the gender of the noun. */
 const VERBS = {
@@ -113,6 +114,12 @@ export function describeAction(entry: { action: string; before?: AuditSnapshot; 
     if (verb && verb in VERBS) return build(catalog, verb as keyof typeof VERBS, { icon: verb === 'created' ? 'check' : undefined });
   }
 
+  // Salida of a set-aside fund (issue 170): it is recorded, as a movement of the book is.
+  if (entity === 'outflow') {
+    if (verb === 'created') return build(OUTFLOW, 'created', { sentence: 'registró una salida', participle: 'registrada', icon: 'money' });
+    if (verb === 'updated' || verb === 'deleted') return build(OUTFLOW, verb);
+  }
+
   if (entity === 'moneyAccount') {
     // A deactivated account is «reactivated», as its button says.
     if (verb === 'activated') return build(ACCOUNT, 'activated', { sentence: 'reactivó una cuenta', participle: 'reactivada' });
@@ -166,6 +173,7 @@ const TYPE = {
   CHANNEL_TRANSFER: 'Traslado entre cuentas',
   OPENING_BALANCE: 'Saldo inicial',
   REVERSAL: 'Anulación',
+  OUTFLOW: 'Salida',
   PERSON: 'Persona',
   FAMILY: 'Familia',
   REGULAR: 'Fondo',

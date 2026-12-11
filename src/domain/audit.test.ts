@@ -63,6 +63,40 @@ describe('describeAction', () => {
   });
 });
 
+describe('an outflow of a fund in the log (issue 170)', () => {
+  it('reads as recording, editing or deleting a Salida', () => {
+    expect(describeAction({ action: 'outflow.created', after: { type: 'OUTFLOW' } })).toMatchObject({
+      sentence: 'registró una salida',
+      badge: 'Registró una salida',
+      title: 'Salida registrada',
+      tone: 'create',
+      icon: 'money',
+    });
+    expect(describeAction({ action: 'outflow.updated', before: { type: 'OUTFLOW' }, after: { type: 'OUTFLOW' } })).toMatchObject({
+      sentence: 'editó una salida',
+      title: 'Salida editada',
+      tone: 'edit',
+    });
+    expect(describeAction({ action: 'outflow.deleted', before: { type: 'OUTFLOW' } })).toMatchObject({
+      sentence: 'borró una salida',
+      title: 'Salida borrada',
+      tone: 'void',
+    });
+  });
+
+  it('shows the before and the after with its fund, date, concept and amount', () => {
+    const before = { type: 'OUTFLOW', fundId: 'f-dd', date: '2026-12-05', concept: 'Baterista', amount: '80000.00' };
+    expect(describeChanges(null, before, { 'f-dd': 'Diezmo de diezmos' })).toEqual([
+      { field: 'Tipo', before: null, after: 'Salida' },
+      { field: 'Fondo', before: null, after: 'Diezmo de diezmos' },
+      { field: 'Fecha', before: null, after: '5-dic-2026' },
+      { field: 'Concepto', before: null, after: 'Baterista' },
+      { field: 'Monto', before: null, after: '$80.000' },
+    ]);
+    expect(describeChanges(before, { ...before, amount: '90000.00' }, {})).toEqual([{ field: 'Monto', before: '$80.000', after: '$90.000' }]);
+  });
+});
+
 describe('describeChanges', () => {
   const names = { f1: 'Ofrendas', f2: 'Protemplo', m1: 'Familia Rincón Ortega', mi1: 'Administración' };
 

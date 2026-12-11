@@ -32,6 +32,7 @@ model Church {
   reconciliations    Reconciliation[]
   invitations        Invitation[]
   moneyAccounts      MoneyAccount[]
+  fundEntries        FundEntry[]
 
   @@map("churches")
 }
@@ -79,16 +80,18 @@ enum IncomeClass {
 }
 
 model Fund {
-  id          String   @id @db.Uuid
-  churchId    String   @map("church_id") @db.Uuid
+  id          String      @id @db.Uuid
+  churchId    String      @map("church_id") @db.Uuid
   name        String
-  kind        FundKind @default(REGULAR)
-  active      Boolean  @default(true)
-  restricted  Boolean  @default(false)
-  createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
-  church      Church   @relation(fields: [churchId], references: [id], onDelete: Restrict)
-  entries     Entry[]  @relation("EntryFund")
-  transfersIn Entry[]  @relation("EntryToFund")
+  kind        FundKind    @default(REGULAR)
+  active      Boolean     @default(true)
+  restricted  Boolean     @default(false)
+  createdAt   DateTime    @default(now()) @map("created_at") @db.Timestamptz(3)
+  church      Church      @relation(fields: [churchId], references: [id], onDelete: Restrict)
+  entries     Entry[]     @relation("EntryFund")
+  transfersIn Entry[]     @relation("EntryToFund")
+  /// Its outflows (Salidas), outside the book: only a set-aside fund has them.
+  fundEntries FundEntry[]
 
   @@unique([churchId, name])
   /// Target of the entries' foreign key, so an entry cannot point to a fund of another church.
@@ -262,6 +265,38 @@ model Entry {
   @@map("entries")
 }
 
+/// The movements a set-aside fund keeps outside the book (issue 170).
+enum FundEntryType {
+  /// Salida: money that leaves the fund.
+  OUTFLOW
+}
+
+/// Movimiento del fondo (issue 170 of spec 168, ADR 0004): a Salida of a
+/// set-aside fund, with its date, concept and amount. It has no account,
+/// ministry or line item, and no reconciliation takes it: it is corrected and
+/// deleted whenever the treasurer wants, and the audit log keeps the before
+/// and the after. A trigger in the migration lets only a set-aside fund (not
+/// the General, not a retired one) have them; the amount is above zero (CHECK).
+model FundEntry {
+  id         String        @id @db.Uuid
+  churchId   String        @map("church_id") @db.Uuid
+  fundId     String        @map("fund_id") @db.Uuid
+  type       FundEntryType @default(OUTFLOW)
+  /// The date the treasurer notes, in the church's time zone.
+  date       DateTime      @db.Date
+  concept    String
+  amount     Decimal       @db.Decimal(14, 2)
+  recordedBy String        @map("recorded_by")
+  recordedAt DateTime      @default(now()) @map("recorded_at") @db.Timestamptz(3)
+  church     Church        @relation(fields: [churchId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  fund       Fund          @relation(fields: [churchId, fundId], references: [churchId, id], onDelete: Restrict, onUpdate: Restrict)
+  recorder   User          @relation(fields: [recordedBy], references: [id], onDelete: Restrict, onUpdate: Restrict)
+
+  @@unique([churchId, id])
+  @@index([churchId, fundId])
+  @@map("fund_entries")
+}
+
 enum ReconciliationStatus {
   OPEN
   CLOSED
@@ -423,6 +458,7 @@ model User {
   openedReconciliations Reconciliation[]    @relation("ReconciliationOpener")
   closedReconciliations Reconciliation[]    @relation("ReconciliationCloser")
   invitationsSent       Invitation[]
+  fundEntries           FundEntry[]
 
   @@map("users")
 }

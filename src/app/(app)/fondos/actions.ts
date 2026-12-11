@@ -1,7 +1,17 @@
 'use server';
 
 import { getDb } from '@/server/db';
-import { createFund, deleteFund, renameFund, setFundActive, setFundRestricted, TreasuryError } from '@/server/treasury';
+import {
+  createFund,
+  deleteFund,
+  deleteOutflow,
+  editOutflow,
+  recordOutflow,
+  renameFund,
+  setFundActive,
+  setFundRestricted,
+  TreasuryError,
+} from '@/server/treasury';
 import type { FormState } from '../form-state';
 import { runTreasuryAction } from '../run-treasury-action';
 
@@ -38,4 +48,26 @@ export async function changeFundAction(_state: FormState, form: FormData): Promi
         throw new TreasuryError(['Operación desconocida.']);
     }
   });
+}
+
+/** The form of an outflow (issue 170): its fund refreshes its ledger. */
+const outflowInput = (form: FormData) => ({
+  date: String(form.get('date') ?? ''),
+  concept: String(form.get('concept') ?? ''),
+  amount: String(form.get('amount') ?? ''),
+});
+
+const inFund = (form: FormData, operation: (userId: string) => Promise<unknown>) =>
+  runTreasuryAction(`/fondos/${String(form.get('fundId') ?? '')}`, operation);
+
+export async function recordOutflowAction(_state: FormState, form: FormData): Promise<FormState> {
+  return inFund(form, (userId) => recordOutflow(getDb(), userId, String(form.get('fundId') ?? ''), outflowInput(form)));
+}
+
+export async function editOutflowAction(_state: FormState, form: FormData): Promise<FormState> {
+  return inFund(form, (userId) => editOutflow(getDb(), userId, String(form.get('outflowId') ?? ''), outflowInput(form)));
+}
+
+export async function deleteOutflowAction(_state: FormState, form: FormData): Promise<FormState> {
+  return inFund(form, (userId) => deleteOutflow(getDb(), userId, String(form.get('outflowId') ?? '')));
 }

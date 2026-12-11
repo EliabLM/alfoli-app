@@ -70,6 +70,18 @@ _Avoid_: consignación, depósito, pago
 El lugar donde está la plata, con su propio saldo: la cuenta Efectivo, que tienen los pastores, o una cuenta digital como un Nequi. Toda iglesia tiene la cuenta Efectivo, una sola y fija (no se renombra ni se desactiva); las demás las crea el tesorero en el catálogo de Cuentas, y la iglesia nace con una, «Nequi del tesorero». El tesorero las renombra, las desactiva solo cuando su saldo está en cero y las reactiva; una desactivada no se ofrece en movimientos nuevos y ninguna cuenta con movimientos se borra. Dos cuentas de una iglesia no se llaman igual, sin contar mayúsculas ni tildes, estén activas o desactivadas. El fondo dice para qué es la plata; la cuenta, dónde está. Cada movimiento sale de una cuenta o llega a ella, el libro muestra el saldo de cada una y avisa, sin bloquear, si una queda en negativo. La conciliación compara cada cuenta con su plata real.
 _Avoid_: medio, forma de pago, método
 
+**Fondo apartado**:
+Todo fondo menos el **Fondo General** y los **Fondos retirados**: plata que los pastores apartan para algo, como el diezmo de diezmos, protemplo o el gabinete infantil. Tiene su **Libro del fondo** y sus **Salidas**.
+_Avoid_: fondo restringido, subcuenta
+
+**Salida**:
+Plata que sale de un fondo apartado (todos menos el **Fondo General**), con fecha, concepto y monto: a quién se le dio y para qué. Va en el libro propio del fondo, fuera del libro principal: no lleva cuenta, ministerio ni rubro, y ninguna conciliación la toma (ADR 0004). Por eso se corrige y se borra cuando se quiera, y la bitácora guarda el antes y el después. «Repetir» la copia con la fecha de hoy. Si deja el fondo en negativo, la app avisa sin bloquear. En el libro del fondo no se registran entradas: la plata del fondo entra por el reparto.
+_Avoid_: gasto, egreso, retiro
+
+**Libro del fondo**:
+El libro propio de un fondo apartado, con Fecha | Concepto | Entra | Sale | Saldo, lo más reciente primero. Entra su saldo inicial y los traslados que le hizo el reparto, con la quincena en el concepto; sale cada **Salida** y los gastos y traslados viejos que salieron del fondo desde el libro, con sus anulaciones. El pastor lo lee sin poder cambiarlo.
+_Avoid_: extracto, mayor del fondo
+
 **Traslado entre fondos**:
 Movimiento que pasa plata de un fondo a otro por decisión de los pastores. Es un solo registro con fondo de origen y de destino, en la cuenta donde está la plata; no es un ingreso ni un gasto, así que el total no cambia.
 _Avoid_: préstamo, transferencia, traslado entre cuentas
