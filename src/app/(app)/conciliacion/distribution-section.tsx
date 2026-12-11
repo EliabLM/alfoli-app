@@ -35,9 +35,18 @@ import { Block } from './block';
 // by themselves after each change; the figures of the book come from the
 // server. The money is added up by the domain.
 
+/** A part as the treasurer types it; its key only lives on the screen, so changing its account keeps the same fields. */
+type DraftPart = DistributionLineInput['parts'][number] & { key: string };
+
 type DraftLine = Omit<DistributionLine, 'parts'> & {
-  parts: DistributionLineInput['parts'];
+  parts: DraftPart[];
 };
+
+const draftPart = (accountId: string, amount = ''): DraftPart => ({ key: crypto.randomUUID(), accountId, amount });
+
+/** The lines as the server takes them, without the keys of the screen. */
+const toInput = (lines: readonly DraftLine[]): DistributionLineInput[] =>
+  lines.map((line) => ({ ...line, parts: line.parts.map(({ accountId, amount }) => ({ accountId, amount })) }));
 
 /** An amount as the field writes it: 1.200.000; empty for zero, so the treasurer types over nothing. */
 const typed = (cents: bigint) => (cents === 0n ? '' : formatPesos(cents).replace('$', ''));
@@ -45,10 +54,7 @@ const typed = (cents: bigint) => (cents === 0n ? '' : formatPesos(cents).replace
 const toDraft = (lines: readonly DistributionLine[]): DraftLine[] =>
   lines.map((line) => ({
     ...line,
-    parts: line.parts.map((part) => ({
-      accountId: part.accountId,
-      amount: typed(part.amount),
-    })),
+    parts: line.parts.map((part) => draftPart(part.accountId, typed(part.amount))),
   }));
 
 const inCents = (line: DraftLine) => ({
@@ -89,7 +95,7 @@ function useAutosave(reconciliationId: string, saved: boolean, delay: number) {
     try {
       const result = await saveDistributionAction({
         reconciliationId,
-        lines: latest.current,
+        lines: toInput(latest.current),
       });
       setSaving(result.error ? { state: 'failed', error: result.error } : { state: 'saved' });
     } catch {
@@ -283,7 +289,7 @@ export function DistributionSection({
       lineItemId: item.id,
       concept: '',
       ministryId: item.type === 'PAYMENT' ? item.ministryId : null,
-      parts: cash ? [{ accountId: cash.id, amount: '' }] : [],
+      parts: cash ? [draftPart(cash.id)] : [],
     };
     change([...lines, line]);
     setAdding('');
@@ -408,7 +414,7 @@ export function DistributionSection({
                         </div>
                         <div className="space-y-2 2xl:col-start-3 2xl:row-start-1 2xl:row-span-2">
                           {line.parts.map((part, index) => (
-                            <div key={part.accountId} className="flex gap-1.5">
+                            <div key={part.key} className="flex gap-1.5">
                               <Select
                                 aria-label={divided ? `Cuenta de ${label}, parte ${index + 1}` : `Cuenta de ${label}`}
                                 value={part.accountId}
@@ -469,7 +475,7 @@ export function DistributionSection({
                                 variant="ghost"
                                 size="sm"
                                 className="px-2 text-primary"
-                                onClick={() => updateParts(line.id, (was) => [...was, { accountId: splitInto.id, amount: '' }])}
+                                onClick={() => updateParts(line.id, (was) => [...was, draftPart(splitInto.id)])}
                               >
                                 <Split aria-hidden="true" />
                                 Dividir
