@@ -36,6 +36,7 @@ describe('describeAction', () => {
       'invitation.created', 'invitation.resent', 'invitation.accepted',
       'reconciliation.opened', 'reconciliation.closed', 'reconciliation.realMoneyNoted',
       'reconciliation.titheTransferAdjusted', 'reconciliation.countedCashNoted',
+      'reconciliation.distributionLineAdded', 'reconciliation.distributionLineChanged', 'reconciliation.distributionLineRemoved',
       'user.passwordChanged',
       'user.nameChanged',
     ];
@@ -94,6 +95,55 @@ describe('an outflow of a fund in the log (issue 170)', () => {
       { field: 'Monto', before: null, after: '$80.000' },
     ]);
     expect(describeChanges(before, { ...before, amount: '90000.00' }, {})).toEqual([{ field: 'Monto', before: '$80.000', after: '$90.000' }]);
+  });
+});
+
+describe('a line of the distribution in the log (issue 164)', () => {
+  const names = { r1: 'Arriendo', a1: 'Efectivo', a2: 'Nequi del pastor', mi1: 'Administración' };
+  const line = { lineId: 'l1', lineItemId: 'r1', concept: 'Arriendo del templo', ministryId: 'mi1', accountId: 'a1', amount: '1200000.00' };
+
+  it('reads as adding, changing or removing a line of the distribution', () => {
+    expect(describeAction({ action: 'reconciliation.distributionLineAdded', after: line })).toMatchObject({
+      sentence: 'agregó una línea al reparto',
+      title: 'Línea del reparto agregada',
+      tone: 'create',
+    });
+    expect(describeAction({ action: 'reconciliation.distributionLineChanged', before: line, after: line })).toMatchObject({
+      sentence: 'cambió una línea del reparto',
+      title: 'Línea del reparto cambiada',
+      tone: 'edit',
+    });
+    expect(describeAction({ action: 'reconciliation.distributionLineRemoved', before: line })).toMatchObject({
+      sentence: 'quitó una línea del reparto',
+      title: 'Línea del reparto quitada',
+      tone: 'void',
+    });
+  });
+
+  it('says the line item of the line even when only its amount or account changed', () => {
+    expect(describeChanges(line, { ...line, accountId: 'a2', amount: '1600000.00' }, names)).toEqual([
+      { field: 'Rubro', before: 'Arriendo', after: 'Arriendo' },
+      { field: 'Cuenta', before: 'Efectivo', after: 'Nequi del pastor' },
+      { field: 'Monto', before: '$1.200.000', after: '$1.600.000' },
+    ]);
+    expect(describeChanges(null, line, names)).toEqual([
+      { field: 'Rubro', before: null, after: 'Arriendo' },
+      { field: 'Concepto', before: null, after: 'Arriendo del templo' },
+      { field: 'Ministerio', before: null, after: 'Administración' },
+      { field: 'Cuenta', before: null, after: 'Efectivo' },
+      { field: 'Monto', before: null, after: '$1.200.000' },
+    ]);
+  });
+
+  it('writes the parts of a divided line with their accounts', () => {
+    const parts = [
+      { accountId: 'a1', amount: '1800000.00' },
+      { accountId: 'a2', amount: '1200000.00' },
+    ];
+    expect(describeChanges(null, { lineId: 'l1', lineItemId: 'r1', parts }, names)).toEqual([
+      { field: 'Rubro', before: null, after: 'Arriendo' },
+      { field: 'Cuentas y montos', before: null, after: 'Efectivo $1.800.000 + Nequi del pastor $1.200.000' },
+    ]);
   });
 });
 
