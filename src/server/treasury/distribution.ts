@@ -20,7 +20,6 @@ import type { Tx } from '../tenancy';
 import { loadAccounts } from './accounts';
 import { loadEntryCatalogs } from './catalogs';
 import { asTreasurer, orThrow } from './context';
-import { loadFunds } from './funds';
 import { lockReconciliation } from './reconciliations';
 
 // ---------------------------------------------------------------------------

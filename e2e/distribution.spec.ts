@@ -37,7 +37,7 @@ test('reparto: fills the distribution from the template, keeps it while open and
   await payroll.getByLabel('Monto de Pastor Samuel Ortiz en Efectivo').pressSequentially('1800000');
   await expect(left.getByTestId('left')).toHaveText('$2.200.000');
   await payroll.getByLabel('Cuenta de Pastor Samuel Ortiz').selectOption({ label: 'Nequi del pastor' });
-  await expect(left.locator('p', { hasText: 'Nequi del pastor' })).toContainText('−$800.000');
+  await expect(left.getByRole('listitem').filter({ hasText: 'Nequi del pastor' })).toContainText('−$800.000');
 
   await distribution.getByLabel('Agregar línea').selectOption({ label: 'Otros gastos' });
   await distribution.getByRole('button', { name: 'Agregar' }).click();

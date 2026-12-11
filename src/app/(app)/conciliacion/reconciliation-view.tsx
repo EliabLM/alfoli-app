@@ -17,6 +17,7 @@ import { RecordEntryProvider } from '../libro/record-entry';
 import { NotLoaded } from '../load-state';
 import { useReloadable } from '../use-reloadable';
 import { CountSection } from './count-section';
+import { DistributionSection } from './distribution-section';
 import { OpeningParts } from './opening-parts';
 import { OpeningSection } from './opening-section';
 import { DifferenceBadge, RealMoneySection } from './real-money-section';
@@ -152,6 +153,16 @@ export function ReconciliationView({
               />
             )}
 
+            {open.distribution && (
+              <DistributionSection
+                key={`distribution-${open.id}`}
+                reconciliationId={open.id}
+                distribution={open.distribution}
+                canWrite={canWrite}
+                reloading={reloading}
+              />
+            )}
+
             <div className={cn('space-y-4', column)}>
               {/* The opening balances are not tithes: the transfer shows only if the opening one also takes some. */}
               {(!open.opening || open.titheTransfer.tithes !== 0n || open.titheTransfer.adjusted) && (
@@ -208,7 +219,7 @@ export function ReconciliationView({
               {/* Closing cannot be undone: not with the figures of before. The form stays, with who was marked. */}
               {canWrite && <NotLoaded reloading={reloading} what="las cifras del cierre" />}
               {canWrite ? (
-                <div hidden={!current}>
+                <div id="cerrar" hidden={!current} className="scroll-mt-4">
                   <CloseReconciliationForm
                     reconciliationId={open.id}
                     people={people}

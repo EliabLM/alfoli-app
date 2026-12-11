@@ -32,7 +32,7 @@ import { Transfers } from './transfers';
 
 // The count (Conteo) of the meeting, as the Design (specs 128 and 155):
 // envelopes, cash offerings, transfers, the real money, counted cash and
-// summary, one tab each on a phone, and the distribution below. On a wide screen the counted cash and the summary
+// summary, one tab each on a phone, and the loose expenses below. On a wide screen the counted cash and the summary
 // stay at the side.
 
 function Total({ label, amount, testId }: { label: string; amount: bigint; testId: string }) {
@@ -258,7 +258,7 @@ export function CountSection({
         </div>
 
         <div className="min-w-0">
-          <Block title="Reparto y gastos" hint="Lo que se reparte en la reunión y los demás gastos pendientes.">
+          <Block title="Gastos sueltos" hint="Los gastos pendientes registrados aparte del reparto. Ya están descontados de lo que hay para repartir.">
             <NotLoaded reloading={reloading} what="los gastos" />
             {current && <Lines lines={expenses.lines} editLabel={canWrite ? (line) => `Corregir el gasto «${line.concept}»` : undefined} />}
             {canWrite && <RecordExpenseButton />}

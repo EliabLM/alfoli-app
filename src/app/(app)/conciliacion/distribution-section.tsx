@@ -1,10 +1,227 @@
-'use client';
+"use client";
 
-import type { OpenDistribution } from '@/server/treasury';
-import type { Reloading } from '../use-reloadable';
+import Link from "next/link";
+import { useEffect, useId, useRef, useState } from "react";
+import { Check, Plus, X } from "lucide-react";
+import { Alert } from "@/components/ui/alert";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Select } from "@/components/ui/select";
+import { SavedToast } from "@/components/ui/toast";
+import {
+  conceptMissing,
+  distributionSheet,
+  partAmount,
+  type DistributionLine,
+  type DistributionLineInput,
+} from "@/domain/distribution";
+import { formatPesos, groupPesos } from "@/domain/money";
+import { cn } from "@/lib/utils";
+import type { DistributionLineItem, OpenDistribution } from "@/server/treasury";
+import { NotLoaded } from "../load-state";
+import type { Reloading } from "../use-reloadable";
+import { saveDistributionAction } from "./actions";
+import { Block } from "./block";
 
-/** The distribution (Reparto) of the open reconciliation (spec 156, issue 164). */
-export function DistributionSection(_props: {
+// The step Reparto of the reconciliation, as the Design of spec 156: what is
+// left of the fund General follows every line as it is typed, a strip at the
+// top of a phone and a panel at the side from xl up. The treasurer's lines
+// live here and are saved by themselves after each change; the figures of the
+// book come from the server. The money is added up by the domain.
+
+type DraftLine = Omit<DistributionLine, "parts"> & {
+  parts: DistributionLineInput["parts"];
+};
+
+/** An amount as the field writes it: 1.200.000; empty for zero, so the treasurer types over nothing. */
+const typed = (cents: bigint) =>
+  cents === 0n ? "" : formatPesos(cents).replace("$", "");
+
+const toDraft = (lines: readonly DistributionLine[]): DraftLine[] =>
+  lines.map((line) => ({
+    ...line,
+    parts: line.parts.map((part) => ({
+      accountId: part.accountId,
+      amount: typed(part.amount),
+    })),
+  }));
+
+const inCents = (line: DraftLine) => ({
+  ...line,
+  parts: line.parts.map((part) => ({
+    accountId: part.accountId,
+    amount: partAmount(part.amount),
+  })),
+});
+
+const OFFLINE =
+  "No pudimos guardar el reparto. Revise la conexión a internet; lo que cambie se guarda al volver.";
+
+type Saving =
+  { state: "idle" | "saving" | "saved" } | { state: "failed"; error: string };
+
+/** Saves the lines a moment after the last change, one save at a time, always the latest lines. */
+function useAutosave(reconciliationId: string, saved: boolean, delay: number) {
+  const [saving, setSaving] = useState<Saving>({
+    state: saved ? "saved" : "idle",
+  });
+  const latest = useRef<DraftLine[] | null>(null);
+  const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  const inFlight = useRef(false);
+  const again = useRef(false);
+
+  async function flush() {
+    clearTimeout(timer.current);
+    timer.current = undefined;
+    if (!latest.current) return;
+    if (inFlight.current) {
+      again.current = true;
+      return;
+    }
+    inFlight.current = true;
+    setSaving({ state: "saving" });
+    try {
+      const result = await saveDistributionAction({
+        reconciliationId,
+        lines: latest.current,
+      });
+      setSaving(
+        result.error
+          ? { state: "failed", error: result.error }
+          : { state: "saved" },
+      );
+    } catch {
+      setSaving({ state: "failed", error: OFFLINE });
+    } finally {
+      inFlight.current = false;
+      if (again.current) {
+        again.current = false;
+        void flush();
+      }
+    }
+  }
+
+  // Leaving the screen with a change still waiting saves it at once.
+  const pending = useRef(flush);
+  pending.current = flush;
+  useEffect(
+    () => () => {
+      if (timer.current) void pending.current();
+    },
+    [],
+  );
+
+  function schedule(lines: DraftLine[]) {
+    latest.current = lines;
+    clearTimeout(timer.current);
+    timer.current = setTimeout(() => void pending.current(), delay);
+  }
+
+  return { saving, schedule, retry: () => void flush() };
+}
+
+function typeText(item: DistributionLineItem | undefined) {
+  if (!item) return "";
+  return item.type === "TRANSFER"
+    ? `Traslado a ${item.toFundName ?? "un fondo"}`
+    : "Pago";
+}
+
+function conceptPlaceholder(item: DistributionLineItem) {
+  if (item.kind === "OTHER_EXPENSES") return "Obligatorio: ¿para qué es?";
+  if (item.kind === "PAYROLL") return "Cargo y nombre";
+  return "Concepto";
+}
+
+/** What is left in all and in each account: a strip on a phone, the panel at the side from xl up. */
+function LeftPanel({ sheet }: { sheet: ReturnType<typeof distributionSheet> }) {
+  return (
+    <section
+      aria-label="Lo que queda"
+      className="sticky top-0 z-10 -mx-4 space-y-2 border-b border-border bg-card px-4 py-2.5 sm:-mx-5 sm:px-5 xl:top-4 xl:col-start-2 xl:row-start-1 xl:mx-0 xl:space-y-3 xl:rounded-xl xl:border xl:p-4"
+    >
+      <div>
+        <div className="flex items-baseline justify-between gap-3 text-sm text-muted-foreground">
+          <span>Queda del fondo General</span>
+          <span className="tabular-nums">
+            de {formatPesos(sheet.available)}
+          </span>
+        </div>
+        <b
+          data-testid="left"
+          className={cn(
+            "block font-serif text-2xl font-bold tabular-nums xl:text-3xl",
+            sheet.left < 0n && "text-warning",
+          )}
+        >
+          {formatPesos(sheet.left)}
+        </b>
+      </div>
+      <ul className="flex gap-2 overflow-x-auto pb-0.5 [scrollbar-width:none] xl:flex-col xl:gap-3 xl:overflow-visible">
+        {sheet.accounts.map((account) => (
+          <li
+            key={account.accountId}
+            className="flex flex-none flex-col rounded-lg px-2.5 py-1.5 text-xs shadow-[inset_0_0_0_1px_var(--border)] xl:flex-auto xl:p-0 xl:text-sm xl:shadow-none"
+          >
+            <span className="flex items-baseline justify-between gap-3">
+              <span className="text-muted-foreground">
+                <span className="hidden xl:inline">Queda en </span>
+                {account.name}
+              </span>
+              <b
+                data-testid={`left-${account.accountId}`}
+                className={cn(
+                  "text-[15px] tabular-nums",
+                  account.left < 0n && "text-warning",
+                )}
+              >
+                {formatPesos(account.left)}
+              </b>
+            </span>
+            <span className="hidden xl:contents">
+              <Bar used={account.distributed} of={account.available} />
+              <span className="text-xs text-muted-foreground tabular-nums">
+                Repartido {formatPesos(account.distributed)} de{" "}
+                {formatPesos(account.available)}
+              </span>
+            </span>
+          </li>
+        ))}
+      </ul>
+      <p className="hidden text-xs text-muted-foreground xl:block">
+        Disponible: el saldo del fondo General en cada cuenta, ya descontados
+        los gastos sueltos del libro.
+      </p>
+    </section>
+  );
+}
+
+function Bar({ used, of }: { used: bigint; of: bigint }) {
+  const over = used > of;
+  const percent =
+    over || of <= 0n ? (used > 0n ? 100 : 0) : Number((used * 100n) / of);
+  return (
+    <span aria-hidden="true" className="my-1 block h-1.5 rounded-full bg-muted">
+      <span
+        className={cn(
+          "block h-1.5 rounded-full",
+          over ? "bg-warning" : "bg-primary",
+        )}
+        style={{ width: `${percent}%` }}
+      />
+    </span>
+  );
+}
+
+/** The distribution (Reparto) of the open reconciliation (spec 156, issue 164). A pastor reads it, without forms. */
+export function DistributionSection({
+  reconciliationId,
+  distribution,
+  canWrite,
+  reloading,
+  saveDelay = 600,
+}: {
   reconciliationId: string;
   distribution: OpenDistribution;
   canWrite: boolean;
@@ -13,5 +230,474 @@ export function DistributionSection(_props: {
   /** How long it waits after the last change before saving. */
   saveDelay?: number;
 }) {
-  return null;
+  const id = useId();
+  const { available, lineItems, ministries, accounts, fromPrevious, saved } =
+    distribution;
+  const [lines, setLines] = useState(() => toDraft(distribution.lines));
+  const [ministryOpen, setMinistryOpen] = useState<string | null>(null);
+  const [adding, setAdding] = useState("");
+  const [addMissing, setAddMissing] = useState(false);
+  const [toast, setToast] = useState<{ key: number; text: string } | null>(
+    null,
+  );
+  const { saving, schedule, retry } = useAutosave(
+    reconciliationId,
+    saved,
+    saveDelay,
+  );
+
+  const itemOf = (lineItemId: string) =>
+    lineItems.find((item) => item.id === lineItemId);
+  const accountName = (accountId: string) =>
+    accounts.find((account) => account.id === accountId)?.name ?? "";
+  const activeMinistries = ministries.filter((ministry) => ministry.active);
+  // With only Administración there is nothing to choose (grill of 9-dec).
+  const choosesMinistry = activeMinistries.length > 1;
+  const cash =
+    accounts.find((account) => account.kind === "CASH" && account.active) ??
+    accounts.find((account) => account.active);
+  const sheet = distributionSheet(available, lines.map(inCents));
+
+  function change(next: DraftLine[]) {
+    setLines(next);
+    schedule(next);
+  }
+
+  const update = (lineId: string, fn: (line: DraftLine) => DraftLine) =>
+    change(lines.map((line) => (line.id === lineId ? fn(line) : line)));
+  const say = (text: string) => setToast({ key: Date.now(), text });
+
+  function addLine() {
+    const item = itemOf(adding);
+    if (!item) {
+      setAddMissing(true);
+      return;
+    }
+    const line: DraftLine = {
+      id: crypto.randomUUID(),
+      lineItemId: item.id,
+      concept: "",
+      ministryId: item.type === "PAYMENT" ? item.ministryId : null,
+      parts: cash ? [{ accountId: cash.id, amount: "" }] : [],
+    };
+    change([...lines, line]);
+    setAdding("");
+    say(`Se agregó una línea de «${item.name}».`);
+  }
+
+  function removeLine(line: DraftLine, label: string) {
+    change(lines.filter((other) => other.id !== line.id));
+    say(`Se quitó «${label}» de este reparto.`);
+  }
+
+  const intro = saved
+    ? "Se guarda solo con cada cambio, mientras la conciliación siga abierta."
+    : fromPrevious
+      ? "Sale lleno con el último reparto cerrado. Cambie lo que sea distinto esta quincena; se guarda solo."
+      : "Es el primer reparto: salen todos los rubros activos en cero. Llene lo de esta quincena; se guarda solo.";
+
+  const current = reloading.status === "ready";
+
+  return (
+    <Block
+      title="Reparto"
+      hint="Lo que deciden en la reunión con la plata del fondo General: cada línea es un pago o un traslado a un fondo."
+    >
+      <NotLoaded
+        reloading={reloading}
+        what="el reparto"
+        detail="Lo que ya llenó está guardado."
+      />
+      {/* The lines stay in this component while it reloads: only what is drawn waits. */}
+      {current && (
+        <div className="space-y-3 xl:grid xl:grid-cols-[minmax(0,1fr)_22rem] xl:items-start xl:gap-x-6 xl:space-y-0">
+          <LeftPanel sheet={sheet} />
+
+          <div className="min-w-0 space-y-3 xl:col-start-1 xl:row-start-1">
+            {canWrite ? (
+              <p className="text-sm text-muted-foreground">{intro}</p>
+            ) : (
+              <Alert variant="info">
+                Usted ve el reparto en modo de solo lectura.
+              </Alert>
+            )}
+
+            {lines.length === 0 && (
+              <p className="text-sm text-muted-foreground">
+                No hay líneas en el reparto.{canWrite && " Agregue una abajo."}
+              </p>
+            )}
+            <ul aria-label="Líneas del reparto" className="space-y-3">
+              {lines.map((line) => {
+                const item = itemOf(line.lineItemId);
+                const name = item?.name ?? "";
+                const label = line.concept.trim() || name;
+                const cents = inCents(line);
+                const total = cents.parts.reduce(
+                  (sum, part) => sum + part.amount,
+                  0n,
+                );
+                const missing = conceptMissing(cents, item);
+                const ministry = ministries.find(
+                  (candidate) => candidate.id === line.ministryId,
+                );
+                const accountOptions = accounts.filter(
+                  (account) =>
+                    account.active ||
+                    line.parts.some((part) => part.accountId === account.id),
+                );
+                const ministryOptions = ministries.filter(
+                  (candidate) =>
+                    candidate.active || candidate.id === line.ministryId,
+                );
+                return (
+                  <li
+                    key={line.id}
+                    role="group"
+                    aria-label={
+                      line.concept.trim()
+                        ? `${name} · ${line.concept.trim()}`
+                        : name
+                    }
+                    className={cn(
+                      "space-y-2.5 rounded-xl border bg-card p-3 sm:p-3.5",
+                      missing ? "border-destructive" : "border-border",
+                      total === 0n && "opacity-80",
+                    )}
+                  >
+                    <div className="flex items-start justify-between gap-2">
+                      <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
+                        <b className="text-[15px] break-words">{name}</b>
+                        <Badge
+                          variant={
+                            item?.type === "TRANSFER" ? "info" : "restricted"
+                          }
+                        >
+                          {typeText(item)}
+                        </Badge>
+                      </div>
+                      {canWrite && (
+                        <Button
+                          type="button"
+                          variant="ghost"
+                          size="icon"
+                          className="-my-1.5 -mr-1.5"
+                          aria-label={`Quitar la línea ${label}`}
+                          onClick={() => removeLine(line, label)}
+                        >
+                          <X aria-hidden="true" />
+                        </Button>
+                      )}
+                    </div>
+
+                    {canWrite ? (
+                      <>
+                        {item && item.kind !== "TITHE_OF_TITHES" && (
+                          <Input
+                            aria-label={`Concepto de ${name}`}
+                            aria-invalid={missing || undefined}
+                            placeholder={conceptPlaceholder(item)}
+                            value={line.concept}
+                            onChange={(event) =>
+                              update(line.id, (was) => ({
+                                ...was,
+                                concept: event.target.value,
+                              }))
+                            }
+                          />
+                        )}
+                        {missing && (
+                          <p role="alert" className="text-sm text-destructive">
+                            Escriba el concepto: en Otros gastos es obligatorio.
+                          </p>
+                        )}
+                        {line.parts.map((part, index) => (
+                          <div key={part.accountId} className="flex gap-2">
+                            <Select
+                              aria-label={`Cuenta de ${label}`}
+                              value={part.accountId}
+                              className="flex-1"
+                              onChange={(event) =>
+                                update(line.id, (was) => ({
+                                  ...was,
+                                  parts: was.parts.map((other, at) =>
+                                    at === index
+                                      ? {
+                                          ...other,
+                                          accountId: event.target.value,
+                                        }
+                                      : other,
+                                  ),
+                                }))
+                              }
+                            >
+                              {accountOptions.map((account) => (
+                                <option key={account.id} value={account.id}>
+                                  {account.name}
+                                </option>
+                              ))}
+                            </Select>
+                            <label className="flex h-11 w-36 flex-none items-center gap-1 rounded-lg border border-input bg-card px-3 focus-within:border-primary focus-within:ring-[3px] focus-within:ring-ring/25">
+                              <span
+                                aria-hidden="true"
+                                className="text-muted-foreground"
+                              >
+                                $
+                              </span>
+                              <input
+                                aria-label={`Monto de ${label} en ${accountName(part.accountId)}`}
+                                inputMode="numeric"
+                                autoComplete="off"
+                                placeholder="0"
+                                value={part.amount}
+                                className="w-full min-w-0 bg-transparent text-right text-base tabular-nums outline-none"
+                                onChange={(event) => {
+                                  const amount = groupPesos(
+                                    event.target.value,
+                                    { allowZero: true },
+                                  );
+                                  update(line.id, (was) => ({
+                                    ...was,
+                                    parts: was.parts.map((other, at) =>
+                                      at === index
+                                        ? { ...other, amount }
+                                        : other,
+                                    ),
+                                  }));
+                                }}
+                              />
+                            </label>
+                          </div>
+                        ))}
+                        {item?.type === "PAYMENT" &&
+                          choosesMinistry &&
+                          (ministryOpen === line.id ? (
+                            <label className="block space-y-1.5 text-sm font-medium">
+                              <span>Ministerio</span>
+                              <Select
+                                value={line.ministryId ?? ""}
+                                onChange={(event) => {
+                                  update(line.id, (was) => ({
+                                    ...was,
+                                    ministryId: event.target.value,
+                                  }));
+                                  setMinistryOpen(null);
+                                }}
+                              >
+                                {ministryOptions.map((option) => (
+                                  <option key={option.id} value={option.id}>
+                                    {option.name}
+                                  </option>
+                                ))}
+                              </Select>
+                            </label>
+                          ) : (
+                            <div className="flex items-center gap-1 text-sm text-muted-foreground">
+                              <span>Ministerio: {ministry?.name ?? ""}</span>
+                              <Button
+                                type="button"
+                                variant="ghost"
+                                size="sm"
+                                className="px-2"
+                                onClick={() => setMinistryOpen(line.id)}
+                              >
+                                Cambiar
+                              </Button>
+                            </div>
+                          ))}
+                        {item?.kind === "OTHER_EXPENSES" && (
+                          <p className="text-sm text-muted-foreground">
+                            No pasa a la plantilla de la próxima reunión.
+                          </p>
+                        )}
+                        {total === 0n && (
+                          <p className="text-sm text-muted-foreground">
+                            En cero: no se registra ni sale en el acta, pero
+                            sigue en la plantilla.
+                          </p>
+                        )}
+                      </>
+                    ) : (
+                      <div className="flex items-start justify-between gap-3">
+                        <div className="min-w-0 text-sm">
+                          {line.concept && (
+                            <span className="block break-words">
+                              {line.concept}
+                            </span>
+                          )}
+                          <span className="block text-muted-foreground">
+                            {cents.parts
+                              .filter((part) => part.amount > 0n)
+                              .map(
+                                (part) =>
+                                  `${accountName(part.accountId)} ${formatPesos(part.amount)}`,
+                              )
+                              .join(" + ") || "En cero"}
+                          </span>
+                        </div>
+                        <b className="tabular-nums">{formatPesos(total)}</b>
+                      </div>
+                    )}
+                  </li>
+                );
+              })}
+            </ul>
+
+            {canWrite && (
+              <div className="space-y-1.5">
+                <label
+                  htmlFor={`${id}-add`}
+                  className="block text-sm font-medium"
+                >
+                  Agregar línea
+                </label>
+                <div className="flex gap-2">
+                  <Select
+                    id={`${id}-add`}
+                    value={adding}
+                    className="flex-1"
+                    onChange={(event) => {
+                      setAdding(event.target.value);
+                      setAddMissing(false);
+                    }}
+                  >
+                    <option value="">Elija un rubro</option>
+                    {lineItems
+                      .filter((item) => item.active)
+                      .map((item) => (
+                        <option key={item.id} value={item.id}>
+                          {item.name}
+                          {item.type === "TRANSFER" ? " · traslado" : ""}
+                        </option>
+                      ))}
+                  </Select>
+                  <Button type="button" variant="outline" onClick={addLine}>
+                    <Plus aria-hidden="true" />
+                    Agregar
+                  </Button>
+                </div>
+                {addMissing && (
+                  <p role="alert" className="text-sm text-destructive">
+                    Elija el rubro de la línea nueva.
+                  </p>
+                )}
+                <p className="text-sm text-muted-foreground">
+                  Los rubros se crean en{" "}
+                  <Link href="/rubros" className="font-medium underline">
+                    Rubros
+                  </Link>
+                  .
+                </p>
+              </div>
+            )}
+
+            <section
+              aria-labelledby={`${id}-totals`}
+              className="space-y-3 rounded-xl border border-border p-3 sm:p-4"
+            >
+              <h4 id={`${id}-totals`} className="text-sm font-semibold">
+                Totales
+              </h4>
+              <dl className="space-y-1 text-sm">
+                <div className="flex justify-between gap-3">
+                  <dt>Disponible</dt>
+                  <dd className="tabular-nums">
+                    {formatPesos(sheet.available)}
+                  </dd>
+                </div>
+                <div className="flex justify-between gap-3">
+                  <dt>Total repartido</dt>
+                  <dd data-testid="distributed" className="tabular-nums">
+                    {formatPesos(sheet.distributed)}
+                  </dd>
+                </div>
+                <div className="flex justify-between gap-3 border-t border-border pt-1 font-semibold">
+                  <dt>Queda</dt>
+                  <dd
+                    className={cn(
+                      "tabular-nums",
+                      sheet.left < 0n && "text-warning",
+                    )}
+                  >
+                    {formatPesos(sheet.left)}
+                  </dd>
+                </div>
+              </dl>
+              <ul className="space-y-2.5 text-sm xl:hidden">
+                {sheet.accounts.map((account) => (
+                  <li key={account.accountId}>
+                    <span className="flex justify-between gap-3">
+                      <span>Queda en {account.name}</span>
+                      <span
+                        className={cn(
+                          "tabular-nums",
+                          account.left < 0n && "text-warning",
+                        )}
+                      >
+                        {formatPesos(account.left)}
+                      </span>
+                    </span>
+                    <Bar used={account.distributed} of={account.available} />
+                    <span className="text-xs text-muted-foreground tabular-nums">
+                      Repartido {formatPesos(account.distributed)} de{" "}
+                      {formatPesos(account.available)}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+              {canWrite && <SaveStatus saving={saving} retry={retry} />}
+            </section>
+
+            {canWrite && (
+              <div className="space-y-1.5">
+                <Button asChild size="lg" className="w-full sm:w-auto">
+                  <a href="#cerrar">Siguiente: cerrar la conciliación</a>
+                </Button>
+                <p className="text-sm text-muted-foreground">
+                  Lo que queda sigue en el fondo General.
+                </p>
+              </div>
+            )}
+          </div>
+        </div>
+      )}
+      {toast && (
+        <SavedToast key={toast.key} onDone={() => setToast(null)}>
+          {toast.text}
+        </SavedToast>
+      )}
+    </Block>
+  );
+}
+
+function SaveStatus({ saving, retry }: { saving: Saving; retry: () => void }) {
+  if (saving.state === "failed") {
+    return (
+      <div
+        role="alert"
+        className="flex flex-wrap items-center gap-2 text-sm text-destructive"
+      >
+        <span>{saving.error}</span>
+        <Button type="button" variant="outline" size="sm" onClick={retry}>
+          Intentar de nuevo
+        </Button>
+      </div>
+    );
+  }
+  const text = {
+    idle: "Se guarda solo con cada cambio.",
+    saving: "Guardando…",
+    saved: "Guardado · la conciliación sigue abierta",
+  }[saving.state];
+  return (
+    <p
+      role="status"
+      className="flex items-center gap-1.5 text-sm text-muted-foreground"
+    >
+      {saving.state === "saved" && (
+        <Check aria-hidden="true" className="size-4 text-primary" />
+      )}
+      {text}
+    </p>
+  );
 }
