@@ -41,6 +41,10 @@ export type OpenDistribution = {
   /** The template comes from the last closed one, not from the catalog in zero. */
   fromPrevious: boolean;
   lines: DistributionLine[];
+  /** The tithes of the reconciliation, net of reversals. */
+  tithes: Cents;
+  /** The tithe of tithes the app proposes for its line: 10 % of them, truncated to thousands. */
+  titheProposal: Cents;
   /** What the fund General holds in each account. */
   available: AvailableMoney[];
   /** Every line item of the church, in the order of the catalog: the active ones for a new line, all of them to name the lines. */
@@ -102,6 +106,8 @@ export async function loadDistribution(
     saved,
     fromPrevious: !saved && previous !== null,
     lines,
+    tithes: 0n,
+    titheProposal: 0n,
     available: availableMoney(funds, entries, catalogs.accounts, lines),
     lineItems: catalogs.lineItems.map((item) => ({ ...item, toFundName: item.toFundId ? (fundName.get(item.toFundId) ?? null) : null })),
     ministries: catalogs.ministries,

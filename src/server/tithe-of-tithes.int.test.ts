@@ -86,6 +86,10 @@ describe('the first line of the distribution', () => {
 
     expect(await firstLine()).toMatchObject(proposal);
     expect(await firstLine(a.pastorId)).toMatchObject(proposal);
+    expect((await getReconciliations(db, a.treasurerId)).open!.distribution).toMatchObject({
+      tithes: pesos(12_345_678),
+      titheProposal: pesos(1_234_000),
+    });
   });
 
   it('follows the tithes while untouched, anonymous ones included and net of a reversal', async () => {
