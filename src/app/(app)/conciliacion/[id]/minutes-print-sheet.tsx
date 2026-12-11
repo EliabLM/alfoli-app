@@ -1,5 +1,6 @@
 import { Fragment, useId } from 'react';
 import { countedCashMessage } from '@/domain/count';
+import type { DistributionSheet } from '@/domain/distribution';
 import type { LaterReversal, MinutesBlock, MinutesControl, MinutesSheet } from '@/domain/minutes';
 import { formatPesos } from '@/domain/money';
 import { differenceLabel } from '@/domain/reconciliation';
@@ -112,25 +113,30 @@ function OpeningRows({ block }: { block: MinutesBlock<MinutesLine> }) {
 
 function EntryRows({ block }: { block: MinutesBlock<MinutesLine> }) {
   return block.rows.map((row) => {
-    const { title, detail, amount, account } = rowWords(block.kind, row);
+    const { title, detail, amount, account, part } = rowWords(block.kind, row);
     return (
       <tr key={row.id} className="break-inside-avoid">
         <td className={cn(CELL, 'break-words')}>
-          <b className={cn(block.kind === 'TITHES' && !row.memberName && 'font-medium italic')}>{title}</b>
+          {/* A later part of a line of the distribution is only its account, in its column. */}
+          {!part && <b className={cn(block.kind === 'TITHES' && !row.memberName && 'font-medium italic')}>{title}</b>}
           {detail && ` · ${detail}`}
           {row.earlier && <Mark>{`Fecha anterior · ${dayLabel(row.date)}`}</Mark>}
           {row.laterReversal && <Reversed reversal={row.laterReversal} />}
         </td>
-        <td className={cn(CELL, 'w-[150px] pl-3 break-words')}>{account}</td>
+        <td className={cn(CELL, 'w-[150px] pl-3 break-words')}>{part ? title : account}</td>
         <td className={cn(AMOUNT, 'w-[100px]')}>{formatPesos(amount)}</td>
       </tr>
     );
   });
 }
 
-function Block({ block, left }: { block: MinutesBlock<MinutesLine>; left: bigint }) {
+function Block({ block, left, money }: { block: MinutesBlock<MinutesLine>; left: bigint; money?: DistributionSheet | null }) {
   const id = useId();
-  const foot = blockFoot(block, left);
+  // A closing with its distribution says what is left in each account (issue 165).
+  const distributionMoney = block.kind === 'DISTRIBUTION' && money ? money : null;
+  const foot = distributionMoney
+    ? `Disponible ${formatPesos(distributionMoney.available)} · Total repartido ${formatPesos(distributionMoney.distributed)} · Queda ${formatPesos(distributionMoney.left)}`
+    : blockFoot(block, left);
   return (
     <section aria-labelledby={id} className="break-inside-avoid">
       <div data-testid="print-block-head" className="flex items-baseline justify-between gap-3 border-b border-foreground pb-[3px]">
@@ -156,6 +162,11 @@ function Block({ block, left }: { block: MinutesBlock<MinutesLine>; left: bigint
         </p>
       )}
       {foot && <p className="mt-1 font-semibold">{foot}</p>}
+      {distributionMoney && (
+        <p className="mt-0.5">
+          {distributionMoney.accounts.map((account) => `Queda en ${account.name} ${formatPesos(account.left)}`).join(' · ')}
+        </p>
+      )}
     </section>
   );
 }
@@ -229,7 +240,7 @@ export function MinutesPrintSheet({ churchName, title, subtitle, printedOn, minu
       {sheet.blocks.length === 0 ? (
         <p>Esta conciliación no se llevó movimientos.</p>
       ) : (
-        sheet.blocks.map((block) => <Block key={block.kind} block={block} left={sheet.summary.left} />)
+        sheet.blocks.map((block) => <Block key={block.kind} block={block} left={sheet.summary.left} money={sheet.distribution} />)
       )}
 
       {sheet.control && <Control control={sheet.control} />}

@@ -635,7 +635,9 @@ export function DistributionSection({
                 <Button asChild size="lg" className="w-full sm:w-auto">
                   <a href="#cerrar">Siguiente: cerrar la conciliación</a>
                 </Button>
-                <p className="text-sm text-muted-foreground">Lo que queda sigue en el fondo General.</p>
+                <p className="text-sm text-muted-foreground">
+                  Al cerrar, cada línea con monto pasa al libro con la fecha de la reunión. Lo que queda sigue en el fondo General.
+                </p>
               </div>
             )}
           </div>
