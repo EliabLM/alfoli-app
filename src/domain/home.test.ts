@@ -1,4 +1,6 @@
 import { describe, expect, it } from 'vitest';
+import type { MoneyAccount } from './accounts';
+import type { Outflow } from './fund-ledger';
 import type { Fund } from './funds';
 import { home, lastMeetingOf, type HomeInput, type LastMinutes } from './home';
 import type { Entry } from './ledger';
@@ -9,6 +11,9 @@ const fund = (id: string, name: string, kind: Fund['kind']): Fund => ({ id, name
 const general = fund('f-gn', 'General', 'GENERAL');
 const temple = fund('f-te', 'Protemplo', 'REGULAR');
 const funds = [general, temple];
+
+const moneyAccount = (id: string, name: string, extra: Partial<MoneyAccount> = {}): MoneyAccount => ({ id, name, kind: 'REGULAR', active: true, ...extra });
+const accounts = [moneyAccount('a-ef', 'Efectivo', { kind: 'CASH' }), moneyAccount('a-ne', 'Nequi del tesorero')];
 
 let sequence = 0;
 const entry = (extra: Partial<Entry> = {}): Entry => ({
@@ -55,6 +60,9 @@ const input = (extra: Partial<HomeInput> = {}): HomeInput => ({
   entries: [],
   reconciliations: [openingOne, lastMeeting],
   lastMinutes: null,
+  accounts,
+  outflows: [],
+  openings: [],
   ...extra,
 });
 
@@ -169,6 +177,104 @@ describe('home: Para la próxima reunión (issue 182)', () => {
     expect(home(input({ reconciliations: [] })).nextMeeting.nextStep).toBe(nextStep);
     // Once something is registered, the figures say it.
     expect(home(input({ reconciliations: [openingOne], entries: [tithe(10_000)] })).nextMeeting.nextStep).toBeNull();
+  });
+});
+
+describe('home: Saldos (issue 183)', () => {
+  const openingBalance = (amount: number, extra: Partial<Entry> = {}) =>
+    entry({ type: 'OPENING_BALANCE', incomeClass: null, amount: pesos(amount), reconciliationId: openingOne.id, ...extra });
+  const toFund = (toFundId: string, amount: number, extra: Partial<Entry> = {}) =>
+    entry({ type: 'FUND_TRANSFER', incomeClass: null, toFundId, amount: pesos(amount), ...extra });
+  const fundEntry = (fundId: string, amount: number): Outflow => ({
+    id: `o-${++sequence}`,
+    fundId,
+    date: '2026-12-18',
+    concept: 'Movimiento de prueba',
+    amount: pesos(amount),
+    recordedAt: new Date(Date.UTC(2026, 11, 18, 16, 0, sequence)),
+  });
+  const balances = (extra: Partial<HomeInput> = {}) => home(input(extra)).balances;
+
+  it('the General holds what the book says, account by account: what went to a set-aside fund is no longer in it', () => {
+    const entries = [
+      tithe(500_000),
+      offering(80_000, { accountId: 'a-ne' }),
+      entry({ type: 'EXPENSE', incomeClass: null, amount: pesos(30_000) }),
+      toFund(temple.id, 100_000),
+      entry({ type: 'ACCOUNT_TRANSFER', incomeClass: null, toAccountId: 'a-ne', amount: pesos(50_000) }),
+    ];
+
+    expect(balances({ entries }).general).toEqual({
+      total: pesos(450_000),
+      byAccount: [
+        { accountId: 'a-ef', name: 'Efectivo', balance: pesos(320_000) },
+        { accountId: 'a-ne', name: 'Nequi del tesorero', balance: pesos(130_000) },
+      ],
+    });
+  });
+
+  it('lists every active account, also with nothing, and a deactivated one only while it holds money', () => {
+    const withOthers = [
+      ...accounts,
+      moneyAccount('a-old', 'Nequi anterior', { active: false }),
+      moneyAccount('a-left', 'Banco', { active: false }),
+    ];
+
+    expect(balances({ accounts: withOthers, entries: [offering(20_000, { accountId: 'a-left' })] }).general.byAccount).toEqual([
+      { accountId: 'a-ef', name: 'Efectivo', balance: 0n },
+      { accountId: 'a-ne', name: 'Nequi del tesorero', balance: 0n },
+      { accountId: 'a-left', name: 'Banco', balance: pesos(20_000) },
+    ]);
+  });
+
+  it('has each active set-aside fund, also at zero, in the order of the screen Fondos', () => {
+    const titheOfTithes = fund('f-dd', 'Diezmo de diezmos', 'TITHE_OF_TITHES');
+    const children = fund('f-ni', 'Gabinete infantil', 'REGULAR');
+    const closedOne = { ...fund('f-ob', 'Obra social', 'REGULAR'), active: false };
+    const retired = { ...fund('f-re', 'Diezmos', 'RETIRED'), active: false };
+
+    const result = balances({
+      funds: [general, temple, closedOne, retired, children, titheOfTithes],
+      entries: [toFund(temple.id, 100_000), toFund(titheOfTithes.id, 40_000)],
+      openings: [fundEntry(temple.id, 25_000)],
+      outflows: [fundEntry(temple.id, 60_000)],
+    });
+
+    expect(result.funds).toEqual([
+      { id: titheOfTithes.id, name: 'Diezmo de diezmos', balance: pesos(40_000) },
+      { id: children.id, name: 'Gabinete infantil', balance: 0n },
+      { id: temple.id, name: 'Protemplo', balance: pesos(65_000) },
+    ]);
+  });
+
+  const started = {
+    reconciliations: [openingOne],
+    entries: [openingBalance(1_250_000), openingBalance(300_000, { accountId: 'a-ne' })],
+    openings: [fundEntry(temple.id, 95_000)],
+  };
+
+  it('a new church shows the balances it started with, and says so', () => {
+    const result = balances(started);
+
+    expect(result.general.total).toBe(pesos(1_550_000));
+    expect(result.funds).toEqual([{ id: temple.id, name: 'Protemplo', balance: pesos(95_000) }]);
+    expect(result.openingNote).toBe('Con los saldos iniciales que cargó.');
+  });
+
+  it('says it while the opening reconciliation is still open', () => {
+    const open = { ...openingOne, status: 'OPEN' as const, closedAt: null };
+
+    expect(balances({ ...started, reconciliations: [open] }).openingNote).toBe('Con los saldos iniciales que cargó.');
+  });
+
+  it('stops saying it once anything else moves the money, or a meeting is closed', () => {
+    expect(balances({ ...started, entries: [...started.entries, tithe(10_000)] }).openingNote).toBeNull();
+    expect(balances({ ...started, outflows: [fundEntry(temple.id, 5_000)] }).openingNote).toBeNull();
+    expect(balances({ ...started, reconciliations: [openingOne, lastMeeting] }).openingNote).toBeNull();
+  });
+
+  it('does not speak of opening balances when none were loaded', () => {
+    expect(balances({ reconciliations: [] }).openingNote).toBeNull();
   });
 });
 

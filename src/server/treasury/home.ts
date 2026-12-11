@@ -21,6 +21,9 @@ export function getHome(db: Db, userId: string, now: Date = new Date()): Promise
         funds: await loadFunds(tx),
         entries: await loadEntries(tx),
         reconciliations,
+        accounts: [],
+        outflows: [],
+        openings: [],
         // Its figures are those of its minutes: the same ones the screen of the acta shows.
         lastMinutes: last && (await loadMinutes(tx, last.id)),
       }),
