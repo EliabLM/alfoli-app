@@ -99,7 +99,7 @@ Cada uno de los tres rubros que toda iglesia tiene: **Diezmo de diezmos** (trasl
 _Avoid_: rubro por defecto, rubro del sistema
 
 **Diezmo de diezmos**:
-La primera línea del **Reparto**: el traslado del **Fondo General** al fondo propio que lleva el mismo nombre. La app propone el 10 % de los diezmos de la conciliación (anónimos incluidos y descontadas las anulaciones), truncado a miles; el tesorero puede cambiarlo, dejarlo en cero o quitar la línea, y volver a la propuesta con «Usar». Mientras nadie toque el reparto, la propuesta sigue lo que se vaya contando; no se copia de la reunión anterior. No se ve en el conteo ni en el resumen de la quincena. Lo no trasladado no queda pendiente. Las actas cerradas antes muestran su traslado como una línea del reparto.
+La primera línea del **Reparto**: el traslado del **Fondo General** al fondo propio que lleva el mismo nombre. Cada reparto tiene como máximo una: mientras esté, «Agregar línea» no la ofrece, y la app no guarda ni cierra un reparto con dos. La app propone el 10 % de los diezmos de la conciliación (anónimos incluidos y descontadas las anulaciones), truncado a miles; el tesorero puede cambiarlo, dejarlo en cero o quitar la línea, y volver a la propuesta con «Usar». Mientras nadie toque el reparto, la propuesta sigue lo que se vaya contando; no se copia de la reunión anterior. No se ve en el conteo ni en el resumen de la quincena. Lo no trasladado no queda pendiente. La conciliación de los saldos iniciales no tiene reparto: si toma diezmos, no traslada su 10 %, que se queda en el **Fondo General** y la reunión siguiente no lo propone. Las actas cerradas antes muestran su traslado como una línea del reparto.
 _Avoid_: ofrenda de alabanzas, diezmo del diezmo
 
 **Reparto**:
