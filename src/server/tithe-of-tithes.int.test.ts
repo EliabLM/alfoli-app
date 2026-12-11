@@ -144,6 +144,45 @@ describe('closing', () => {
   });
 });
 
+describe('only one line of the tithe of tithes per distribution (issue 228)', () => {
+  const ONLY_ONE = 'El reparto solo puede tener una línea de «Diezmo de diezmos»: quite la otra.';
+  const savedLines = async () => (await getReconciliations(db, a.treasurerId)).open!.distribution!.lines;
+
+  it('refuses to save two, and changes nothing', async () => {
+    const kept = titheLine('1.000.000');
+    await save([kept]);
+    const lines = await savedLines();
+    const log = await auditLog(a.churchId);
+
+    await expect(save([kept, titheLine('1.234.000', a.nequiId)])).rejects.toThrow(ONLY_ONE);
+
+    expect(await savedLines()).toEqual(lines);
+    expect(await auditLog(a.churchId)).toEqual(log);
+  });
+
+  it('does not close one that already had two saved, so the fund never gets it twice', async () => {
+    await save([titheLine('1.234.000')]);
+    // As the app of before let it be saved: a second line of the same line item.
+    const second = randomUUID();
+    await asApp({ churchId: a.churchId }, async (client) => {
+      await client.query(
+        `INSERT INTO distribution_lines (id, church_id, reconciliation_id, line_item_id, concept, position)
+         VALUES ($1, $2, $3, $4, '', 1)`,
+        [second, a.churchId, meeting.id, titheItemId],
+      );
+      await client.query(
+        `INSERT INTO distribution_parts (id, church_id, line_id, account_id, amount, position) VALUES ($1, $2, $3, $4, 1234000, 0)`,
+        [randomUUID(), a.churchId, second, a.cashId],
+      );
+    });
+
+    await expect(close()).rejects.toThrow(ONLY_ONE);
+
+    expect(await transfers()).toEqual([]);
+    expect((await getReconciliations(db, a.treasurerId)).open).not.toBeNull();
+  });
+});
+
 describe('the minutes of a meeting closed before the tithe of tithes was a line', () => {
   /** As the app of before closed it: the transfer of the count, with no line, and its amount in the reconciliation. */
   async function closedAsBefore() {

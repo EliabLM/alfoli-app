@@ -636,6 +636,32 @@ describe('planDistribution', () => {
     });
   });
 
+  it.each([
+    ['both with money', '144.000', '144.000'],
+    ['one in zero', '144.000', ''],
+  ])('takes only one line of the tithe of tithes, also with %s (issue 228)', (_, first, second) => {
+    const lines = [input(LINE_1, tithe.id, [[cash.id, first]]), input(LINE_2, tithe.id, [[treasurerNequi.id, second]])];
+
+    expect(planDistribution(open, [], lines, catalogs)).toEqual({
+      ok: false,
+      errors: ['El reparto solo puede tener una línea de «Diezmo de diezmos»: quite la otra.'],
+    });
+  });
+
+  it('takes the line of the tithe of tithes again once the one before was removed (issue 228)', () => {
+    const stored = [line(LINE_1, tithe.id, [[cash.id, 144_000]])];
+
+    const plan = planDistribution(open, stored, [input(LINE_2, tithe.id, [[cash.id, '144.000']])], catalogs);
+
+    expect(plan.ok && plan.lines.map((kept) => kept.id)).toEqual([LINE_2]);
+  });
+
+  it('takes several lines of any other line item, such as one per person in Nómina', () => {
+    const lines = [input(LINE_1, payroll.id, [[cash.id, '1.000']]), input(LINE_2, payroll.id, [[cash.id, '2.000']])];
+
+    expect(planDistribution(open, [], lines, catalogs).ok).toBe(true);
+  });
+
   it('reads the amounts, cleans the concept and gives a payment the ministry of its line item', () => {
     const plan = planDistribution(
       open,
@@ -925,6 +951,13 @@ describe('distributionEntries: what the closing records (issue 165)', () => {
         },
         expect.objectContaining({ type: 'EXPENSE', amount: pesos(1_200_000), accountId: treasurerNequi.id, distributionLineId: 'l-pastor' }),
       ],
+    });
+  });
+
+  it('records nothing when two lines of the tithe of tithes were saved, so it never moves twice (issue 228)', () => {
+    expect(plan([line('l-dd', tithe.id, [[cash.id, 144_000]]), line('l-dd-2', tithe.id, [[cash.id, 144_000]])])).toEqual({
+      ok: false,
+      errors: ['El reparto solo puede tener una línea de «Diezmo de diezmos»: quite la otra.'],
     });
   });
 
