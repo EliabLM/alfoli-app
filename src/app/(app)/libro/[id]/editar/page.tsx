@@ -16,8 +16,7 @@ export default async function EditEntryPage({
   searchParams: Promise<{ volver?: string }>;
 }) {
   const { id } = await params;
-  // Opened from the count of a reconciliation, it goes back there. Only the two known places.
-  const returnTo = (await searchParams).volver === 'conciliacion' ? '/conciliacion' : '/libro';
+  const fromCount = (await searchParams).volver === 'conciliacion';
   const current = await requireAppAccess();
   // Only the treasurer corrects the book; an entry that is not in the church is not found.
   if (!current.church || current.church.role !== 'TREASURER') redirect('/libro');
@@ -35,6 +34,10 @@ export default async function EditEntryPage({
     // Without this entry, so the form warns as if it were recorded again.
     listMoneyAccounts(db, userId, { withoutEntryId: entry.id }),
   ]);
+  // Opened from the count of a reconciliation, it goes back there; an old entry of a
+  // set-aside fund, to the book of its fund (issue 173). Only the known places.
+  const own = funds.find((fund) => fund.id === entry.fundId);
+  const returnTo = fromCount ? '/conciliacion' : own && own.kind !== 'GENERAL' ? `/fondos/${own.id}` : '/libro';
   // An inactive one is offered only if the entry already has it.
   const options = (items: { id: string; name: string; active: boolean }[], own: string | null) =>
     items.filter((item) => item.active || item.id === own).map(({ id: itemId, name }) => ({ id: itemId, name }));

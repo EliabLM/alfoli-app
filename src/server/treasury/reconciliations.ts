@@ -4,6 +4,7 @@ import { countedCashCheck, countSheet, planCountedCash, type CountedCash, type C
 import {
   accountDifferences,
   closingDifferences,
+  comparedFund,
   entriesAtClosing,
   neighbourReconciliations,
   pendingEntries,
@@ -33,7 +34,7 @@ import {
 import { Prisma } from '@/generated/prisma/client';
 import { ledger, type Entry, type LedgerRow } from '@/domain/ledger';
 import { centsFromDecimal, decimalFromCents } from '@/domain/money';
-import type { Rejection } from '@/domain/funds';
+import type { Fund, Rejection } from '@/domain/funds';
 import { localDate } from '@/domain/time';
 import type { Db } from '../db';
 import type { Tx } from '../tenancy';
@@ -56,6 +57,7 @@ const RECONCILIATION_FIELDS = {
   openedAt: true,
   closedAt: true,
   opening: true,
+  generalFundOnly: true,
 } as const;
 
 /** The real money of a reconciliation, one row per account noted. */
@@ -79,6 +81,7 @@ type ReconciliationRow = {
   openedAt: Date;
   closedAt: Date | null;
   opening: boolean;
+  generalFundOnly: boolean;
 };
 
 /** A DATE column comes back as midnight UTC of that day. */
@@ -86,8 +89,8 @@ const dateOnly = (date: Date) => date.toISOString().slice(0, 10);
 const dateColumn = (date: string) => new Date(`${date}T00:00:00Z`);
 
 function toReconciliation(row: ReconciliationRow): Reconciliation {
-  const { id, status, openedAt, closedAt, fortnight, meetingDate, opening } = row;
-  return { id, status, openedAt, closedAt, opening, fortnight: dateOnly(fortnight), meetingDate: dateOnly(meetingDate) };
+  const { id, status, openedAt, closedAt, fortnight, meetingDate, opening, generalFundOnly } = row;
+  return { id, status, openedAt, closedAt, opening, generalFundOnly, fortnight: dateOnly(fortnight), meetingDate: dateOnly(meetingDate) };
 }
 
 /** Every reconciliation of the user's church, open and closed. */
@@ -179,12 +182,21 @@ function toClosed(
   closedRows: SummaryRow[],
   entries: Entry[],
   accounts: MoneyAccount[],
+  funds: Fund[],
 ): ClosedReconciliation {
+  const reconciliation = toReconciliation(row);
+  const fundId = comparedFund(reconciliation, funds);
   return {
-    ...toReconciliation(row),
+    ...reconciliation,
     attendees: row.attendees.map(({ userId, name, membership }) => ({ userId, name, role: membership.role })).sort(byName),
     entryCount: row._count.entries,
-    differences: closingDifferences(entriesAtClosing(entries, closedRows, row.id), accounts, notedMoney(row.realMoney)),
+    // The fund General only, or every fund in one closed before issue 173: its minutes keep their figures.
+    differences: closingDifferences(
+      entriesAtClosing(entries, closedRows, row.id),
+      accounts,
+      notedMoney(row.realMoney),
+      fundId === undefined ? undefined : { fundId, reconciliationId: row.id },
+    ),
     titheTransfer: toCents(row.titheTransfer),
   };
 }
@@ -196,14 +208,15 @@ export function getReconciliations(db: Db, userId: string, now: Date = new Date(
     const rows = await loadSummaries(tx);
     const entries = await loadEntries(tx);
     const accounts = await loadAccounts(tx);
+    const funds = await loadFunds(tx);
     const openRow = rows.find((row) => row.status === 'OPEN');
     const closedRows = rows.filter((row) => row.status === 'CLOSED');
-    const closed = closedRows.map((row) => toClosed(row, closedRows, entries, accounts));
+    const closed = closedRows.map((row) => toClosed(row, closedRows, entries, accounts, funds));
     const open = openRow
       ? {
           ...(await withCount(tx, toReconciliation(openRow), entries, accounts)),
-          accounts: withBalances(accounts, entries),
-          differences: accountDifferences(entries, accounts, notedMoney(openRow.realMoney)),
+          accounts: withBalances(accounts, entries, funds),
+          differences: accountDifferences(entries, accounts, notedMoney(openRow.realMoney), comparedFund(toReconciliation(openRow), funds)),
           countedCash: countedCashCheck(await loadFunds(tx), pendingEntries(entries), openRow.id, toCents(openRow.countedCash), accounts),
           summary: fortnightSummary(await loadFunds(tx), entries, closed[0] ?? null),
           titheTransfer: titheTransferSummary(await loadFunds(tx), entries, toCents(openRow.titheTransfer)),
@@ -267,8 +280,8 @@ export function getMinutes(db: Db, userId: string, reconciliationId: string): Pr
 
     const entries = await loadEntries(tx);
     const accounts = await loadAccounts(tx);
-    const summary = toClosed(row, closedRows, entries, accounts);
     const funds = (await loadFunds(tx)).sort((a, b) => a.name.localeCompare(b.name, 'es'));
+    const summary = toClosed(row, closedRows, entries, accounts, funds);
     const taken = entries.filter((entry) => entry.reconciliationId === row.id);
     const atClosing = entriesAtClosing(entries, closedRows, row.id);
     const book = ledger(funds, taken, { ...(await loadEntryCatalogs(tx)), members: await loadMembers(tx), accounts });
@@ -299,7 +312,7 @@ export function getMinutes(db: Db, userId: string, reconciliationId: string): Pr
         differences: summary.differences,
         countedCash,
       }),
-      totals: minutesTotals(funds, taken, atClosing, accounts),
+      totals: minutesTotals(funds, taken, atClosing, accounts, comparedFund(toReconciliation(row), funds)),
       tithe: { ...takenTithes(funds, taken), transferred: summary.titheTransfer },
       movements: lines,
     };
@@ -388,13 +401,15 @@ export function closeReconciliation(
         })
       : null;
     const accounts = await loadAccounts(tx);
+    const funds = await loadFunds(tx);
+    const compared = row ? comparedFund(row, funds) : undefined;
     const { entryIds, attendeeIds, attendees, fortnight, balancesDate } = orThrow(
-      planClose(row, entries, people, input.attendeeIds, notedMoney(noted?.realMoney ?? []), accounts),
+      planClose(row, entries, people, input.attendeeIds, notedMoney(noted?.realMoney ?? []), accounts, compared),
     );
     const reconciliationId = row!.id;
     // Added up from the same entries the closing takes.
     const { titheTransfer } = noted!;
-    const transfer = orThrow(planTitheTransfer(await loadFunds(tx), entries, row!, toCents(titheTransfer), accounts));
+    const transfer = orThrow(planTitheTransfer(funds, entries, row!, toCents(titheTransfer), accounts));
     if (transfer.entry) entryIds.push((await saveEntry(context, userId, transfer.entry)).id);
 
     await tx.reconciliationAttendee.createMany({
@@ -445,7 +460,8 @@ export function noteRealMoney(
   return asTreasurer(db, userId, async ({ tx, churchId, log }) => {
     const meeting = await lockReconciliation(tx, input.reconciliationId);
     const accounts = await loadAccounts(tx);
-    const { accountId, realMoney } = orThrow(planRealMoney(meeting, input, accounts, await loadEntries(tx)));
+    const compared = meeting ? comparedFund(meeting, await loadFunds(tx)) : undefined;
+    const { accountId, realMoney } = orThrow(planRealMoney(meeting, input, accounts, await loadEntries(tx), compared));
     const reconciliationId = meeting!.id;
 
     const key = { reconciliationId_accountId: { reconciliationId, accountId } };

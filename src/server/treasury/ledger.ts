@@ -1,28 +1,28 @@
 import { randomUUID } from 'node:crypto';
 import { titheTotals, type TitheTotals } from '@/domain/tithe-of-tithes';
 import {
+  generalFund,
   isCashOffering,
   ledger,
   planAccountTransfer,
   planDelete,
   planEdit,
   planExpense,
-  planFundTransfer,
   planIncome,
   planReversal,
   type AccountTransferInput,
   type Entry,
   type ExpenseInput,
-  type FundTransferInput,
   type IncomeInput,
   type Ledger,
+  type LedgerRow,
   type PlannedEntry,
   type ReversibleType,
 } from '@/domain/ledger';
 import { centsFromDecimal, decimalFromCents } from '@/domain/money';
 import { localDate } from '@/domain/time';
 import { cashAccount, type MoneyAccount } from '@/domain/accounts';
-import { accountWarnings, expenseWarnings, overdrawnAccounts, restrictedOverdrawn, type Warning } from '@/domain/warnings';
+import { accountWarnings, overdrawnAccounts, type Warning } from '@/domain/warnings';
 import type { Db } from '../db';
 import type { Tx } from '../tenancy';
 import { loadAccounts, withBalances, type AccountWithBalance } from './accounts';
@@ -30,7 +30,6 @@ import { asTreasurer, inChurchOf, orTaken, orThrow, TreasuryError, type WriteCon
 import { loadEntryCatalogs } from './catalogs';
 import { loadFunds } from './funds';
 import { loadMembers } from './members';
-import { loadOutflows } from './outflows';
 
 // ---------------------------------------------------------------------------
 // Ledger (Libro): entries and balances. Balances are added up by the domain
@@ -193,11 +192,15 @@ export async function saveEntry(context: WriteContext, userId: string, planned: 
   return entry;
 }
 
-/** The ledger of the user's church with its balances. Treasurer and pastors read it. */
+/**
+ * The ledger (Libro) of the user's church with its balances: the book of the
+ * fund General (issue 173). The old entries of a set-aside fund are in the
+ * book of their fund. Treasurer and pastors read it.
+ */
 export function getLedger(
   db: Db,
   userId: string,
-): Promise<Ledger & { overdrawn: string[]; overdrawnAccounts: string[]; accounts: MoneyAccount[]; titheTotals: TitheTotals }> {
+): Promise<Ledger & { overdrawnAccounts: string[]; accounts: MoneyAccount[]; titheTotals: TitheTotals }> {
   return inChurchOf(db, userId, async ({ tx }) => {
     const funds = await loadFunds(tx);
     const accounts = await loadAccounts(tx);
@@ -206,8 +209,7 @@ export function getLedger(
       ...(await loadEntryCatalogs(tx)),
       members: await loadMembers(tx),
       accounts,
-      // The balance of each set-aside fund is less its outflows (issue 170).
-      outflows: await loadOutflows(tx),
+      fundId: generalFund(funds)?.id,
     });
     const lastClosed = await tx.reconciliation.findFirst({
       where: { status: 'CLOSED' },
@@ -216,8 +218,6 @@ export function getLedger(
     });
     return {
       ...book,
-      // The restricted funds below zero: the page shows them in red.
-      overdrawn: restrictedOverdrawn(funds, entries),
       // The accounts below zero: the book shows them in a red alert.
       overdrawnAccounts: overdrawnAccounts(funds, accounts, entries),
       // Every account, deactivated ones too, for the filter of the book.
@@ -234,6 +234,22 @@ export function getLedger(
   });
 }
 
+/**
+ * One row of the whole book of the user's church, of any fund (null if there
+ * is none): to reverse an old entry of a set-aside fund from the book of its
+ * fund (issue 173), as one of the Libro.
+ */
+export function getEntryRow(db: Db, userId: string, entryId: string): Promise<LedgerRow | null> {
+  return inChurchOf(db, userId, async ({ tx }) => {
+    const book = ledger(await loadFunds(tx), await loadEntries(tx), {
+      ...(await loadEntryCatalogs(tx)),
+      members: await loadMembers(tx),
+      accounts: await loadAccounts(tx),
+    });
+    return book.rows.find((row) => row.id === entryId) ?? null;
+  });
+}
+
 /** One entry of the user's church (null if there is none), to fill the edit form. */
 export function getEntry(db: Db, userId: string, entryId: string): Promise<Entry | null> {
   return inChurchOf(db, userId, async ({ tx }) => {
@@ -241,11 +257,6 @@ export function getEntry(db: Db, userId: string, entryId: string): Promise<Entry
     const row = await tx.entry.findUnique({ where: { id: entryId }, select: ENTRY_FIELDS });
     return row ? toEntry(row) : null;
   });
-}
-
-/** A row of the whole book, by id (issue 173): not yet. */
-export function getEntryRow(_db: Db, _userId: string, _entryId: string): Promise<null> {
-  return Promise.resolve(null);
 }
 
 export type { AccountWithBalance };
@@ -259,7 +270,7 @@ export function listMoneyAccounts(db: Db, userId: string, options: { withoutEntr
   return inChurchOf(db, userId, async ({ tx }) => {
     const accounts = await loadAccounts(tx);
     const entries = (await loadEntries(tx)).filter((entry) => entry.id !== options.withoutEntryId);
-    return withBalances(accounts, entries);
+    return withBalances(accounts, entries, await loadFunds(tx));
   });
 }
 
@@ -278,42 +289,26 @@ export function recordIncome(db: Db, userId: string, input: IncomeInput): Promis
 }
 
 /**
- * Records an expense (story 26) with its ministry and, if any, its line item
- * and related-party mark (story 27). Pending until a reconciliation takes it.
- * It comes back with its warnings (story 33): they inform the
- * treasurer and never refuse the expense.
+ * Records an expense (story 26) of the fund General (issue 173) with its
+ * ministry and, if any, its line item and related-party mark (story 27).
+ * Pending until a reconciliation takes it. It comes back with the warning of
+ * an account left below zero, which never refuses the expense.
  */
 export function recordExpense(db: Db, userId: string, input: ExpenseInput): Promise<Entry & { warnings: Warning[] }> {
   return asTreasurer(db, userId, async (context) => {
     const { funds, accounts } = await loadMovementCatalogs(context.tx);
     const catalogs = await loadEntryCatalogs(context.tx);
     const { entry } = orThrow(planExpense({ funds, accounts, ...catalogs }, input));
-    const entries = await loadEntries(context.tx);
-    const warnings = [
-      ...expenseWarnings({ funds, entries }, entry),
-      ...accountWarnings({ funds, accounts, entries }, entry),
-    ];
+    const warnings = accountWarnings({ funds, accounts, entries: await loadEntries(context.tx) }, entry);
     return { ...(await saveEntry(context, userId, entry)), warnings };
   });
 }
 
 /**
- * Records a transfer between funds (story 28): one entry with the fund of
- * origin and the fund of destination, in the account where the money is,
- * neither income nor expense. Pending until a reconciliation takes it; a fund
- * left below zero is not a reason to refuse it.
- */
-export function recordFundTransfer(db: Db, userId: string, input: FundTransferInput): Promise<Entry> {
-  return asTreasurer(db, userId, async (context) => {
-    const { entry } = orThrow(planFundTransfer(await loadMovementCatalogs(context.tx), input));
-    return saveEntry(context, userId, entry);
-  });
-}
-
-/**
  * Records a transfer between accounts (spec 155): one entry that moves money
- * of one fund from one account to another; the fund and the total do not
- * change. It comes back with the warning of an account left below zero, which
+ * of the fund General from one account to another; the fund and the total do
+ * not change. The transfers between funds are only made by the distribution
+ * of a reconciliation (issue 173). It comes back with the warning of an account left below zero, which
  * never refuses it.
  */
 export function recordAccountTransfer(db: Db, userId: string, input: AccountTransferInput): Promise<Entry & { warnings: Warning[] }> {
@@ -338,10 +333,7 @@ export function editEntry(db: Db, userId: string, entryId: string, input: Expens
     const { entry } = orThrow(planEdit({ funds, accounts, members: await loadMembers(tx), ...catalogs }, current, input));
     // The entry as it was does not count: the edited one takes its place in the book.
     const others = (await loadEntries(tx)).filter((other) => other.id !== entryId);
-    const warnings = [
-      ...expenseWarnings({ funds, entries: others }, entry),
-      ...accountWarnings({ funds, accounts, entries: others }, entry),
-    ];
+    const warnings = accountWarnings({ funds, accounts, entries: others }, entry);
     const row = await tx.entry.update({
       where: { id: entryId },
       data: {

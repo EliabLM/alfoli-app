@@ -355,6 +355,8 @@ model Reconciliation {
   countedCash      Decimal?                  @map("counted_cash") @db.Decimal(14, 2)
   /// Traslado al Diezmo de diezmos: while open, the amount the treasurer chose (null: the proposed 10 %); once closed, what was moved.
   titheTransfer    Decimal?                  @map("tithe_transfer") @db.Decimal(14, 2)
+  /// The real money is compared with the fund General only (issue 173). False on the ones closed before, which counted every fund.
+  generalFundOnly  Boolean                   @default(true) @map("general_fund_only")
   church           Church                    @relation(fields: [churchId], references: [id], onDelete: Restrict, onUpdate: Restrict)
   opener           User                      @relation("ReconciliationOpener", fields: [openedBy], references: [id], onDelete: Restrict, onUpdate: Restrict)
   closer           User?                     @relation("ReconciliationCloser", fields: [closedBy], references: [id], onDelete: Restrict, onUpdate: Restrict)

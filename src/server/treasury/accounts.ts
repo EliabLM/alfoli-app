@@ -1,6 +1,7 @@
 import type { MoneyAccount } from '@/domain/accounts';
 import type { Cents } from '@/domain/money';
-import { accountBalances, type Entry } from '@/domain/ledger';
+import type { Fund } from '@/domain/funds';
+import { accountBalances, generalFund, type Entry } from '@/domain/ledger';
 import type { Tx } from '../tenancy';
 
 // ---------------------------------------------------------------------------
@@ -19,8 +20,8 @@ export async function loadAccounts(tx: Tx): Promise<MoneyAccount[]> {
 /** An account with what the book says it holds. */
 export type AccountWithBalance = MoneyAccount & { balance: Cents };
 
-/** Each account with what the book says it holds. */
-export function withBalances(accounts: readonly MoneyAccount[], entries: readonly Entry[]): AccountWithBalance[] {
-  const balances = accountBalances(entries);
+/** Each account with what the book says it holds: the money of the fund General, as the others' is kept apart (issue 173). */
+export function withBalances(accounts: readonly MoneyAccount[], entries: readonly Entry[], funds: readonly Fund[]): AccountWithBalance[] {
+  const balances = accountBalances(entries, generalFund(funds)?.id);
   return accounts.map((account) => ({ ...account, balance: balances.get(account.id) ?? 0n }));
 }

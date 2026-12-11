@@ -56,18 +56,21 @@ const asFund = (fund: FundOption): Fund => ({ ...fund, active: true, restricted:
 type FundChip = { key: string; label: string; fundId: string; incomeClass: IncomeClass | '' };
 
 /**
- * In an income the class is chosen where the fund is (issue 162): the fund
- * General is offered as «Diezmo» and «Ofrenda», first, and the other funds
- * after it. An expense chooses among the funds, the General one included.
+ * The book is that of the fund General (issue 173): an income is «Diezmo» or
+ * «Ofrenda» of it, chosen where the fund was (issue 162), and an expense
+ * leaves it. Only an old entry of a set-aside fund, being corrected, also
+ * offers its own fund, so it can stay there.
  */
-function fundChips(funds: readonly FundOption[], isIncome: boolean): FundChip[] {
+function fundChips(funds: readonly FundOption[], isIncome: boolean, own: string): FundChip[] {
   const chip = (fund: FundOption): FundChip => ({ key: fund.id, label: fund.name, fundId: fund.id, incomeClass: '' });
-  const general = isIncome ? funds.find((fund) => fund.kind === 'GENERAL') : undefined;
-  if (!general) return funds.map(chip);
+  const general = funds.find((fund) => fund.kind === 'GENERAL');
+  const old = funds.filter((fund) => fund.id === own && fund !== general).map(chip);
+  if (!general) return old;
+  if (!isIncome) return [chip(general), ...old];
   return [
     { key: `${general.id}-TITHE`, label: 'Diezmo', fundId: general.id, incomeClass: 'TITHE' },
     { key: `${general.id}-OFFERING`, label: 'Ofrenda', fundId: general.id, incomeClass: 'OFFERING' },
-    ...funds.filter((fund) => fund !== general).map(chip),
+    ...old,
   ];
 }
 
@@ -454,7 +457,7 @@ export function EntryForm({
   const date = typedDate ?? proposed ?? initial.date;
   const [concept, setConcept] = useState(initial.concept);
   const [amount, setAmount] = useState(initial.amount);
-  const [fundId, setFundId] = useState(initial.fundId);
+  const [pickedFund, setFundId] = useState(initial.fundId);
   const [incomeClass, setIncomeClass] = useState(initial.incomeClass ?? '');
   const [accountId, setAccountId] = useState(initial.accountId);
   const ownMember = members.find((candidate) => candidate.id === initial.memberId) ?? null;
@@ -468,9 +471,11 @@ export function EntryForm({
   const amountInput = useRef<HTMLInputElement>(null);
 
   const allFunds = useMemo(() => funds.map(asFund), [funds]);
-  const fund = allFunds.find((candidate) => candidate.id === fundId) ?? null;
   const isIncome = type === 'INCOME';
-  const chips = fundChips(funds, isIncome);
+  const chips = fundChips(funds, isIncome, initial.fundId);
+  // An expense with nothing to choose leaves the fund General, without asking.
+  const fundId = !isIncome && chips.length === 1 ? chips[0].fundId : pickedFund;
+  const fund = allFunds.find((candidate) => candidate.id === fundId) ?? null;
   // Only an income of the fund General is a tithe or an offering.
   const kind = isIncome && fund?.kind === 'GENERAL' && isIncomeClass(incomeClass) ? incomeClass : 'OTHER';
   const values: ExpenseInput = {
@@ -589,36 +594,38 @@ export function EntryForm({
 
         <AmountField value={amount} onChange={setAmount} error={problems.amount} inputRef={amountInput} />
 
-        <fieldset aria-describedby={problems.fund ? errorId('fund') : undefined}>
-          <legend className="mb-2 text-sm font-medium">Fondo</legend>
-          {/*
-            `defaultChecked` so the form reset after a refusal keeps the choice (also the account below).
-            Changing kind clears the fund, and a radio already clicked ignores its new default: the `key` draws them again.
-          */}
-          <input type="hidden" name="fundId" value={fundId} />
-          <input type="hidden" name="incomeClass" value={incomeClass} />
-          <div key={type} className="flex flex-wrap gap-2">
-            {chips.map((option) => {
-              const chosen = fundId === option.fundId && incomeClass === option.incomeClass;
-              return (
-                <label key={option.key} className={chipClassName(chosen, Boolean(problems.fund))}>
-                  <input
-                    type="radio"
-                    name="fundChoice"
-                    value={option.key}
-                    defaultChecked={chosen}
-                    onChange={() => pickFund(option)}
-                    className="sr-only"
-                  />
-                  {option.label}
-                </label>
-              );
-            })}
-          </div>
-          <span className="mt-1.5 block">
-            <FieldError id={errorId('fund')} message={problems.fund} />
-          </span>
-        </fieldset>
+        <input type="hidden" name="fundId" value={fundId} />
+        <input type="hidden" name="incomeClass" value={incomeClass} />
+        {(isIncome || chips.length > 1) && (
+          <fieldset aria-describedby={problems.fund ? errorId('fund') : undefined}>
+            <legend className="mb-2 text-sm font-medium">Fondo</legend>
+            {/*
+              `defaultChecked` so the form reset after a refusal keeps the choice (also the account below).
+              Changing kind clears the fund, and a radio already clicked ignores its new default: the `key` draws them again.
+            */}
+            <div key={type} className="flex flex-wrap gap-2">
+              {chips.map((option) => {
+                const chosen = fundId === option.fundId && incomeClass === option.incomeClass;
+                return (
+                  <label key={option.key} className={chipClassName(chosen, Boolean(problems.fund))}>
+                    <input
+                      type="radio"
+                      name="fundChoice"
+                      value={option.key}
+                      defaultChecked={chosen}
+                      onChange={() => pickFund(option)}
+                      className="sr-only"
+                    />
+                    {option.label}
+                  </label>
+                );
+              })}
+            </div>
+            <span className="mt-1.5 block">
+              <FieldError id={errorId('fund')} message={problems.fund} />
+            </span>
+          </fieldset>
+        )}
 
         {kind === 'TITHE' && titheTotals && (
           <div>

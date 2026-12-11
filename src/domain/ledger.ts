@@ -8,7 +8,6 @@
 import { cashAccount, type MoneyAccount } from './accounts';
 import type { CatalogItem } from './catalog';
 import type { Fund, Rejection } from './funds';
-import type { Outflow } from './fund-ledger';
 import type { LineItemType } from './line-items';
 import type { Member } from './members';
 import { groupPesos, parsePesos, type Cents } from './money';
@@ -178,14 +177,33 @@ function checkBasics(
 }
 
 /**
+ * Only the fund General takes a new income, expense or transfer between
+ * accounts (issue 173): a set-aside fund receives money only from the
+ * distribution and gives it out with an outflow, in no account. `keep` is the
+ * fund an entry being corrected already has: an old one of a set-aside fund.
+ */
+type GeneralOnly = { error: string; keep?: string };
+
+export const INCOME_IN_GENERAL = 'El ingreso va al fondo General: un fondo apartado solo recibe plata del reparto.';
+export const EXPENSE_FROM_GENERAL =
+  'El gasto sale del fondo General: lo que sale de un fondo apartado es una salida, en el libro del fondo.';
+export const TRANSFER_IN_GENERAL =
+  'El traslado entre cuentas es del fondo General: la plata de un fondo apartado no está en una cuenta.';
+
+/** Whether a fund is out of what `rule` lets an entry use. */
+const outsideGeneral = (fund: Fund | undefined, rule: GeneralOnly | undefined): boolean =>
+  Boolean(rule && fund && fund.kind !== 'GENERAL' && fund.id !== rule.keep);
+
+/**
  * The fund must be one of the church of the user (one of another church is
  * not there) and active. `which` names it when a movement has two ('de origen').
  */
-function checkFund(funds: readonly Fund[], id: string, errors: string[], which = ''): Fund | null {
+function checkFund(funds: readonly Fund[], id: string, errors: string[], which = '', rule?: GeneralOnly): Fund | null {
   const suffix = which ? ` ${which}` : '';
   const fund = funds.find((candidate) => candidate.id === id);
   if (!id) errors.push(`Elija el fondo${suffix}.`);
   else if (!fund) errors.push(`El fondo${suffix} no existe.`);
+  else if (outsideGeneral(fund, rule)) errors.push(rule!.error);
   else if (!fund.active) errors.push(`El fondo «${fund.name}» está inactivo: actívelo o elija otro.`);
   else return fund;
   return null;
@@ -222,10 +240,10 @@ type Checked = {
  * The rules of an income or an expense: the shared ones, an active fund and an
  * active account. `defaultConcept` fills an empty concept (that of a tithe or an offering).
  */
-function checkMovement(catalogs: EntryCatalogs, input: IncomeInput, defaultConcept = ''): Checked {
+function checkMovement(catalogs: EntryCatalogs, input: IncomeInput, rule: GeneralOnly, defaultConcept = ''): Checked {
   const errors: string[] = [];
   const basics = checkBasics(input, errors, defaultConcept);
-  const fund = checkFund(catalogs.funds, input.fundId, errors);
+  const fund = checkFund(catalogs.funds, input.fundId, errors, '', rule);
   const account = checkAccount(catalogs.accounts, input.accountId, errors);
 
   if (errors.length > 0 || !basics || !fund || !account) return { errors, common: null };
@@ -236,10 +254,14 @@ const NO_GIVER_ERROR = 'Elija el miembro o marque Anónimo.';
 
 const NO_CLASS_ERROR = 'Elija Diezmo u Ofrenda.';
 
-/** Checks an income before it is saved; every problem is reported at once. */
+/**
+ * Checks an income before it is saved; every problem is reported at once. It
+ * goes to the fund General; `keepFundId` is the fund of an old income being corrected.
+ */
 export function planIncome(
   catalogs: EntryCatalogs & { members?: readonly Member[] },
   input: IncomeInput,
+  keepFundId?: string,
 ): { ok: true; entry: PlannedEntry } | Rejection {
   const { funds, members = [] } = catalogs;
   const anonymous = input.anonymous === true;
@@ -247,12 +269,13 @@ export function planIncome(
   const incomeClass = isIncomeClass(typed) ? typed : null;
   const kind = incomeKind({ incomeClass });
   const concept = kind === 'TITHE' ? titheConcept(input.concept, anonymous) : input.concept;
-  const { errors, common } = checkMovement(catalogs, { ...input, concept }, DEFAULT_CONCEPT[kind]);
+  const rule = { error: INCOME_IN_GENERAL, keep: keepFundId };
+  const { errors, common } = checkMovement(catalogs, { ...input, concept }, rule, DEFAULT_CONCEPT[kind]);
 
   // Only the income carries a class and a member; an expense of the fund General asks for neither.
   const fund = funds.find((candidate) => candidate.id === input.fundId);
   const memberId = input.memberId?.trim() || null;
-  if (fund?.active) {
+  if (fund?.active && !outsideGeneral(fund, rule)) {
     if (fund.kind === 'GENERAL' ? !incomeClass : typed) {
       errors.push(fund.kind === 'GENERAL' ? NO_CLASS_ERROR : 'El diezmo y la ofrenda van al fondo General.');
     } else if (anonymous && kind !== 'TITHE') {
@@ -304,12 +327,17 @@ function catalogError(noun: 'ministerio' | 'rubro', items: readonly CatalogItem[
 /** A line item as an expense looks at it: only one of payment is taken. */
 type ExpenseLineItem = CatalogItem & { type?: LineItemType };
 
-/** Checks an expense before it is saved: an income's rules plus the ministry and the optional line item. */
+/**
+ * Checks an expense before it is saved: an income's rules plus the ministry and
+ * the optional line item. It leaves the fund General; `keepFundId` is the fund
+ * of an old expense being corrected.
+ */
 export function planExpense(
   catalogs: EntryCatalogs & { ministries: readonly CatalogItem[]; lineItems: readonly ExpenseLineItem[] },
   input: ExpenseInput,
+  keepFundId?: string,
 ): { ok: true; entry: PlannedEntry } | Rejection {
-  const { errors, common } = checkMovement(catalogs, input);
+  const { errors, common } = checkMovement(catalogs, input, { error: EXPENSE_FROM_GENERAL, keep: keepFundId });
 
   if (!input.ministryId) errors.push('Elija el ministerio.');
   else {
@@ -403,7 +431,7 @@ export const ACCOUNT_TRANSFER_CONCEPT = 'Traslado entre cuentas';
 export function planAccountTransfer(catalogs: EntryCatalogs, input: AccountTransferInput): { ok: true; entry: PlannedEntry } | Rejection {
   const errors: string[] = [];
   const basics = checkBasics(input, errors, ACCOUNT_TRANSFER_CONCEPT);
-  const fund = checkFund(catalogs.funds, input.fundId, errors);
+  const fund = checkFund(catalogs.funds, input.fundId, errors, '', { error: TRANSFER_IN_GENERAL });
   const from = checkAccount(catalogs.accounts, input.fromAccountId, errors, 'de origen');
   const to = checkAccount(catalogs.accounts, input.toAccountId, errors, 'de destino');
   if (from && to && from.id === to.id) errors.push('La cuenta de origen y la de destino deben ser distintas.');
@@ -474,8 +502,9 @@ export function planEdit(
     ministries: keep(catalogs.ministries, entry.ministryId),
     lineItems: keep(catalogs.lineItems, entry.lineItemId),
   };
-  if (entry.type === 'INCOME') return planIncome(current, input);
-  if (entry.type === 'EXPENSE') return planExpense(current, input);
+  // An old entry of a set-aside fund can stay in it, or move to the fund General (issue 173).
+  if (entry.type === 'INCOME') return planIncome(current, input, entry.fundId);
+  if (entry.type === 'EXPENSE') return planExpense(current, input, entry.fundId);
   return { ok: false, errors: ['Un traslado no se edita: bórrelo y regístrelo de nuevo.'] };
 }
 
@@ -606,8 +635,6 @@ export type LedgerRow = {
 
 export type Ledger = {
   rows: LedgerRow[];
-  /** Active funds, and inactive ones that still hold money, by name. */
-  byFund: { fundId: string; name: string; balance: Cents }[];
   /** Active accounts, and deactivated ones that still hold money, in the order of the catalog. */
   byAccount: { accountId: string; name: string; active: boolean; balance: Cents }[];
   total: Cents;
@@ -659,11 +686,16 @@ export function fundBalances(entries: readonly Entry[]): Map<string, Cents> {
   return balances;
 }
 
-/** What the book says there is in each account that has entries, added up from them. */
-export function accountBalances(entries: readonly Entry[], _fundId?: string): Map<string, Cents> {
+/**
+ * What the book says there is in each account that has entries, added up from
+ * them: of every fund, or of `fundId` only. The money of the set-aside funds is
+ * kept apart, so what each account holds is that of the fund General (issue 173).
+ */
+export function accountBalances(entries: readonly Entry[], fundId?: string): Map<string, Cents> {
   const balances = new Map<string, Cents>();
   for (const entry of entries) {
     for (const effect of effects(entry)) {
+      if (fundId && effect.fundId !== fundId) continue;
       balances.set(effect.accountId, (balances.get(effect.accountId) ?? 0n) + effect.amount);
     }
   }
@@ -691,7 +723,13 @@ function byRealDate(a: Entry, b: Entry): number {
   return a.id < b.id ? -1 : a.id > b.id ? 1 : 0;
 }
 
-/** The ledger with its balances, added up from the entries. */
+/**
+ * The ledger with its balances, added up from the entries: the whole book, or
+ * the book of one fund. The Libro is the book of the fund General (issue 173):
+ * its rows are what moves that fund, and the transfer of the distribution to a
+ * set-aside fund is money that leaves it. The old entries of a set-aside fund
+ * are in the book of their fund.
+ */
 export function ledger(
   funds: readonly Fund[],
   entries: readonly Entry[],
@@ -700,14 +738,16 @@ export function ledger(
     lineItems?: readonly CatalogItem[];
     members?: readonly Member[];
     accounts?: readonly MoneyAccount[];
-    /** The outflows of the set-aside funds: they take money out of their fund, never out of an account. */
-    outflows?: readonly Outflow[];
     /** The book of this fund only (issue 173): the Libro is the book of the fund General. */
     fundId?: string;
   } = {},
 ): Ledger {
-  const fundBalance = new Map<string, Cents>();
-  const accountBalance = accountBalances(entries);
+  const { fundId: only } = names;
+  // What an entry adds to the book: to the whole of it, or to the one fund.
+  const net = (entry: Entry): Cents =>
+    only ? effects(entry).reduce((sum, effect) => (effect.fundId === only ? sum + effect.amount : sum), 0n) : bookAmount(entry);
+  const moves = (entry: Entry) => !only || effects(entry).some((effect) => effect.fundId === only);
+  const accountBalance = accountBalances(entries, only);
   const accounts = names.accounts ?? [];
   const fundName = new Map(funds.map((fund) => [fund.id, fund.name]));
   const accountName = new Map(accounts.map((account) => [account.id, account.name]));
@@ -718,12 +758,9 @@ export function ledger(
   const reversed = new Set(entries.map((entry) => entry.reversesId).filter(Boolean));
 
   let total = 0n;
-  const rows = [...entries].sort(byRealDate).map((entry): LedgerRow => {
-    const amount = bookAmount(entry);
+  const rows = entries.filter(moves).sort(byRealDate).map((entry): LedgerRow => {
+    const amount = net(entry);
     total += amount;
-    for (const effect of effects(entry)) {
-      fundBalance.set(effect.fundId, (fundBalance.get(effect.fundId) ?? 0n) + effect.amount);
-    }
     const { type } = direction(entry);
     const isTransfer = type === 'FUND_TRANSFER' || type === 'ACCOUNT_TRANSFER';
     const isReversal = entry.type === 'REVERSAL';
@@ -773,21 +810,10 @@ export function ledger(
     };
   });
 
-  // An outflow takes money out of its fund only: it is no movement of the book and has no account (issue 170).
-  for (const outflow of names.outflows ?? []) {
-    fundBalance.set(outflow.fundId, (fundBalance.get(outflow.fundId) ?? 0n) - outflow.amount);
-  }
-
-  const byFund = funds
-    .filter((fund) => fund.active || (fundBalance.get(fund.id) ?? 0n) !== 0n)
-    .sort((a, b) => a.name.localeCompare(b.name, 'es'))
-    .map((fund) => ({ fundId: fund.id, name: fund.name, balance: fundBalance.get(fund.id) ?? 0n }));
-
   const relatedRows = rows.filter((row) => row.relatedParty);
 
   return {
     rows,
-    byFund,
     byAccount: [...accounts.filter((account) => account.active), ...accounts.filter((account) => !account.active)]
       .filter((account) => account.active || (accountBalance.get(account.id) ?? 0n) !== 0n)
       .map((account) => ({ accountId: account.id, name: account.name, active: account.active, balance: accountBalance.get(account.id) ?? 0n })),

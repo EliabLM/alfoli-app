@@ -10,15 +10,18 @@ import { Textarea } from '@/components/ui/textarea';
 import { INITIAL_FORM_STATE } from '../../../form-state';
 import { reverseEntryAction } from '../../actions';
 
-/** The reason of the reversal. The text is kept if the service refuses it. */
-export function ReversalForm({ entryId }: { entryId: string }) {
+/**
+ * The reason of the reversal. The text is kept if the service refuses it.
+ * `returnTo` is the book it came from: the Libro, or that of a set-aside fund.
+ */
+export function ReversalForm({ entryId, returnTo }: { entryId: string; returnTo: string }) {
   const router = useRouter();
   const [state, action, pending] = useActionState(reverseEntryAction, INITIAL_FORM_STATE);
   const [reason, setReason] = useState('');
-  const back = () => router.push('/libro');
+  const back = () => router.push(returnTo);
   useEffect(() => {
-    if (state.done) router.push('/libro');
-  }, [state.done, router]);
+    if (state.done) router.push(returnTo);
+  }, [state.done, router, returnTo]);
 
   return (
     <Card className="p-4 sm:p-5">
