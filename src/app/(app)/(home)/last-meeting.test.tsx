@@ -31,7 +31,7 @@ describe('Última reunión (issue 184)', () => {
   it('shows the fortnight, the day of the meeting and the summary as the sheet, with what was distributed and what is left', () => {
     const block = show();
 
-    expect(within(block).getByText('Quincena del 15 de diciembre · Reunión del 20-dic-2026')).toBeTruthy();
+    expect(block.textContent).toContain('Quincena del 15 de diciembre · Reunión del 20-dic-2026');
     const figures = within(block)
       .getAllByRole('definition')
       .map((figure) => [figure.previousElementSibling?.textContent, figure.textContent]);
@@ -44,6 +44,10 @@ describe('Última reunión (issue 184)', () => {
       ['Repartido', '$5.474.000'],
       ['Queda', '$1.813.500'],
     ]);
+  });
+
+  it('never breaks the date of the meeting at its hyphens', () => {
+    expect(within(show()).getByText('Reunión del 20-dic-2026').className).toContain('whitespace-nowrap');
   });
 
   it('the whole block opens the minutes of that meeting', () => {
