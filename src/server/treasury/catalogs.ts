@@ -13,6 +13,7 @@ import { byCatalogOrder, planLineItemEdit, planNewLineItem, type LineItem, type 
 import type { Db } from '../db';
 import type { Tx } from '../tenancy';
 import { asTreasurer, inChurchOf, orNameTaken, orThrow, type WriteContext } from './context';
+import { countDistributionLines } from './distribution';
 import { loadFunds } from './funds';
 
 // ---------------------------------------------------------------------------
@@ -29,6 +30,8 @@ type Catalog<T extends CatalogItem> = {
   remove: (tx: Tx, id: string) => Promise<void>;
   /** Entries that use the item; the foreign keys (ON DELETE RESTRICT) back the rule in the database. */
   countEntries: (tx: Tx, id: string) => Promise<number>;
+  /** Lines of a distribution that use the item: it is deactivated, never deleted (issue 164). */
+  countDistributionLines: (tx: Tx, id: string) => Promise<number>;
   /** Names of the line items that have the item as their default; only a ministry is one. */
   defaultOf?: (tx: Tx, id: string) => Promise<string[]>;
   /** What the audit log keeps of an item. */
@@ -56,6 +59,7 @@ const ministries: Catalog<CatalogItem> = {
     await tx.ministry.delete({ where: { id } });
   },
   countEntries: (tx, id) => tx.entry.count({ where: { ministryId: id } }),
+  countDistributionLines: (tx, id) => countDistributionLines(tx, { ministryId: id }),
   defaultOf: async (tx, id) =>
     (await tx.lineItem.findMany({ where: { ministryId: id }, select: { name: true }, orderBy: { name: 'asc' } })).map(
       (lineItem) => lineItem.name,
@@ -81,6 +85,7 @@ const lineItems: Catalog<LineItem> = {
     await tx.lineItem.delete({ where: { id } });
   },
   countEntries: (tx, id) => tx.entry.count({ where: { lineItemId: id } }),
+  countDistributionLines: (tx, id) => countDistributionLines(tx, { lineItemId: id }),
   snapshot: ({ name, kind, type, ministryId, toFundId, active }) => ({ name, kind, type, ministryId, toFundId, active }),
 };
 
@@ -127,6 +132,7 @@ function remove<T extends CatalogItem>(catalog: Catalog<T>, db: Db, userId: stri
     const { item } = orThrow(
       planItemDeletion(catalog.noun, await catalog.load(tx), id, {
         movementCount: await catalog.countEntries(tx, id),
+        distributionCount: await catalog.countDistributionLines(tx, id),
         defaultOf: await catalog.defaultOf?.(tx, id),
       }),
     );

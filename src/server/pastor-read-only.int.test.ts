@@ -70,6 +70,7 @@ const WRITES: Record<string, (userId: string) => Promise<unknown>> = {
   recordOutflow: (u) => treasury.recordOutflow(db, u, ID, { date: '2026-12-07', concept: 'Pago', amount: '1.000' }),
   editOutflow: (u) => treasury.editOutflow(db, u, ID, { date: '2026-12-07', concept: 'Pago', amount: '1.000' }),
   deleteOutflow: (u) => treasury.deleteOutflow(db, u, ID),
+  saveDistribution: (u) => treasury.saveDistribution(db, u, { reconciliationId: ID, lines: [] }),
 };
 
 /** What reads, and what is not a service operation of a user (helpers, errors, the public link). */
@@ -109,6 +110,8 @@ const NOT_WRITES = new Set([
   'getAuditEntry',
   'getFundLedger',
   'loadOutflows',
+  'loadDistribution',
+  'countDistributionLines',
   // The invited person has no user yet: they present the token of the link.
   'findInvitation',
   'acceptInvitation',

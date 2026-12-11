@@ -173,14 +173,15 @@ describe('the distribution of the open reconciliation', () => {
 
     const [removed, changed] = (await listAuditLog(db, a.pastorId)).rows;
     expect(removed.label.sentence).toBe('quitó una línea del reparto');
-    expect(changed).toMatchObject({
-      what: 'Quincena del 15-dic-2026',
-      changes: [
-        { field: 'Rubro', before: 'Arriendo', after: 'Arriendo' },
+    expect(changed.what).toBe('Quincena del 15-dic-2026');
+    expect(changed.changes[0]).toEqual({ field: 'Rubro', before: 'Arriendo', after: 'Arriendo' });
+    expect(changed.changes.slice(1)).toEqual(
+      expect.arrayContaining([
         { field: 'Cuenta', before: 'Nequi del pastor', after: 'Efectivo' },
         { field: 'Monto', before: '$1.200.000', after: '$1.250.000' },
-      ],
-    });
+      ]),
+    );
+    expect(changed.changes).toHaveLength(3);
   });
 
   it('names the accounts of each part of a line divided between accounts in the audit log', async () => {
@@ -250,7 +251,7 @@ describe('the template of the next distribution', () => {
     ]);
 
     // The closed one keeps its lines, and they do not change any more.
-    await expect(save([], meeting.id)).rejects.toThrow('No hay una conciliación abierta.');
+    await expect(save([], meeting.id)).rejects.toThrow('La conciliación ya está cerrada: no se reabre.');
     const frozen = asApp({ churchId: a.churchId }, (client) => client.query(`UPDATE distribution_parts SET amount = 1`));
     await expect(frozen).rejects.toThrow(/closed/);
     const gone = asApp({ churchId: a.churchId }, (client) => client.query(`DELETE FROM distribution_lines`));

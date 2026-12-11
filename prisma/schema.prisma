@@ -33,6 +33,8 @@ model Church {
   invitations        Invitation[]
   moneyAccounts      MoneyAccount[]
   fundEntries        FundEntry[]
+  distributionLines  DistributionLine[]
+  distributionParts  DistributionPart[]
 
   @@map("churches")
 }
@@ -112,16 +114,18 @@ enum MinistryKind {
 }
 
 model Ministry {
-  id        String       @id @db.Uuid
-  churchId  String       @map("church_id") @db.Uuid
-  name      String
-  kind      MinistryKind @default(REGULAR)
-  active    Boolean      @default(true)
-  createdAt DateTime     @default(now()) @map("created_at") @db.Timestamptz(3)
-  church    Church       @relation(fields: [churchId], references: [id], onDelete: Restrict)
-  entries   Entry[]
+  id                String             @id @db.Uuid
+  churchId          String             @map("church_id") @db.Uuid
+  name              String
+  kind              MinistryKind       @default(REGULAR)
+  active            Boolean            @default(true)
+  createdAt         DateTime           @default(now()) @map("created_at") @db.Timestamptz(3)
+  church            Church             @relation(fields: [churchId], references: [id], onDelete: Restrict)
+  entries           Entry[]
   /// The line items that have it as their default ministry.
-  lineItems LineItem[]
+  lineItems         LineItem[]
+  /// The lines of a distribution that spend for it.
+  distributionLines DistributionLine[]
 
   @@unique([churchId, name])
   @@unique([churchId, id])
@@ -149,19 +153,21 @@ enum LineItemType {
 /// transfer its fund of destination (CHECK in the migration); a trigger there
 /// gives Administración to a payment that says no ministry.
 model LineItem {
-  id         String       @id @db.Uuid
-  churchId   String       @map("church_id") @db.Uuid
-  name       String
-  active     Boolean      @default(true)
-  kind       LineItemKind @default(REGULAR)
-  type       LineItemType @default(PAYMENT)
-  ministryId String?      @map("ministry_id") @db.Uuid
-  toFundId   String?      @map("to_fund_id") @db.Uuid
-  createdAt  DateTime     @default(now()) @map("created_at") @db.Timestamptz(3)
-  church     Church       @relation(fields: [churchId], references: [id], onDelete: Restrict)
-  ministry   Ministry?    @relation(fields: [churchId, ministryId], references: [churchId, id], onDelete: Restrict, onUpdate: Restrict)
-  toFund     Fund?        @relation(fields: [churchId, toFundId], references: [churchId, id], onDelete: Restrict, onUpdate: Restrict)
-  entries    Entry[]
+  id                String             @id @db.Uuid
+  churchId          String             @map("church_id") @db.Uuid
+  name              String
+  active            Boolean            @default(true)
+  kind              LineItemKind       @default(REGULAR)
+  type              LineItemType       @default(PAYMENT)
+  ministryId        String?            @map("ministry_id") @db.Uuid
+  toFundId          String?            @map("to_fund_id") @db.Uuid
+  createdAt         DateTime           @default(now()) @map("created_at") @db.Timestamptz(3)
+  church            Church             @relation(fields: [churchId], references: [id], onDelete: Restrict)
+  ministry          Ministry?          @relation(fields: [churchId, ministryId], references: [churchId, id], onDelete: Restrict, onUpdate: Restrict)
+  toFund            Fund?              @relation(fields: [churchId, toFundId], references: [churchId, id], onDelete: Restrict, onUpdate: Restrict)
+  entries           Entry[]
+  /// The lines of a distribution that use it.
+  distributionLines DistributionLine[]
 
   @@unique([churchId, name])
   @@unique([churchId, id])
@@ -182,16 +188,18 @@ enum MoneyAccountKind {
 /// others are created by the treasurer. The name is unique per church whatever
 /// the capitals, accents or spaces (an expression index in the migration).
 model MoneyAccount {
-  id          String                    @id @db.Uuid
-  churchId    String                    @map("church_id") @db.Uuid
-  name        String
-  kind        MoneyAccountKind          @default(REGULAR)
-  active      Boolean                   @default(true)
-  createdAt   DateTime                  @default(now()) @map("created_at") @db.Timestamptz(3)
-  church      Church                    @relation(fields: [churchId], references: [id], onDelete: Restrict, onUpdate: Restrict)
-  entries     Entry[]                   @relation("EntryAccount")
-  transfersIn Entry[]                   @relation("EntryToAccount")
-  realMoney   ReconciliationRealMoney[]
+  id                String                    @id @db.Uuid
+  churchId          String                    @map("church_id") @db.Uuid
+  name              String
+  kind              MoneyAccountKind          @default(REGULAR)
+  active            Boolean                   @default(true)
+  createdAt         DateTime                  @default(now()) @map("created_at") @db.Timestamptz(3)
+  church            Church                    @relation(fields: [churchId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  entries           Entry[]                   @relation("EntryAccount")
+  transfersIn       Entry[]                   @relation("EntryToAccount")
+  realMoney         ReconciliationRealMoney[]
+  /// The parts of a distribution that go out of it.
+  distributionParts DistributionPart[]
 
   @@unique([churchId, name])
   /// Target of the foreign keys, so nothing points to an account of another church.
@@ -338,34 +346,38 @@ enum ReconciliationStatus {
 /// unique index allows one OPEN per church, and a trigger refuses any UPDATE
 /// or DELETE of a CLOSED one: it is never reopened.
 model Reconciliation {
-  id               String                    @id @db.Uuid
-  churchId         String                    @map("church_id") @db.Uuid
-  status           ReconciliationStatus      @default(OPEN)
+  id                String                    @id @db.Uuid
+  churchId          String                    @map("church_id") @db.Uuid
+  status            ReconciliationStatus      @default(OPEN)
   /// The name (Quincena): the last 15th or end of month passed on the day of the meeting.
-  fortnight        DateTime                  @db.Date
+  fortnight         DateTime                  @db.Date
   /// The day of the meeting, in the church's time zone.
-  meetingDate      DateTime                  @map("meeting_date") @db.Date
-  openedBy         String                    @map("opened_by")
-  openedAt         DateTime                  @default(now()) @map("opened_at") @db.Timestamptz(3)
-  closedBy         String?                   @map("closed_by")
-  closedAt         DateTime?                 @map("closed_at") @db.Timestamptz(3)
+  meetingDate       DateTime                  @map("meeting_date") @db.Date
+  openedBy          String                    @map("opened_by")
+  openedAt          DateTime                  @default(now()) @map("opened_at") @db.Timestamptz(3)
+  closedBy          String?                   @map("closed_by")
+  closedAt          DateTime?                 @map("closed_at") @db.Timestamptz(3)
   /// Saldos iniciales: the first one of the church (story 21). One per church (partial unique index).
-  opening          Boolean                   @default(false)
+  opening           Boolean                   @default(false)
   /// Efectivo contado: the total of bills counted at the meeting. Null until noted.
-  countedCash      Decimal?                  @map("counted_cash") @db.Decimal(14, 2)
+  countedCash       Decimal?                  @map("counted_cash") @db.Decimal(14, 2)
   /// Traslado al Diezmo de diezmos: while open, the amount the treasurer chose (null: the proposed 10 %); once closed, what was moved.
-  titheTransfer    Decimal?                  @map("tithe_transfer") @db.Decimal(14, 2)
+  titheTransfer     Decimal?                  @map("tithe_transfer") @db.Decimal(14, 2)
   /// The real money is compared with the fund General only (issue 173). False on the ones closed before, which counted every fund.
-  generalFundOnly  Boolean                   @default(true) @map("general_fund_only")
-  church           Church                    @relation(fields: [churchId], references: [id], onDelete: Restrict, onUpdate: Restrict)
-  opener           User                      @relation("ReconciliationOpener", fields: [openedBy], references: [id], onDelete: Restrict, onUpdate: Restrict)
-  closer           User?                     @relation("ReconciliationCloser", fields: [closedBy], references: [id], onDelete: Restrict, onUpdate: Restrict)
-  entries          Entry[]                   @relation("ReconciliationEntries")
-  looseCash        Entry[]                   @relation("ReconciliationLooseCash")
-  countedTransfers Entry[]                   @relation("ReconciliationCountedTransfers")
-  attendees        ReconciliationAttendee[]
+  generalFundOnly   Boolean                   @default(true) @map("general_fund_only")
+  church            Church                    @relation(fields: [churchId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  opener            User                      @relation("ReconciliationOpener", fields: [openedBy], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  closer            User?                     @relation("ReconciliationCloser", fields: [closedBy], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  entries           Entry[]                   @relation("ReconciliationEntries")
+  looseCash         Entry[]                   @relation("ReconciliationLooseCash")
+  countedTransfers  Entry[]                   @relation("ReconciliationCountedTransfers")
+  attendees         ReconciliationAttendee[]
   /// Plata real by account.
-  realMoney        ReconciliationRealMoney[]
+  realMoney         ReconciliationRealMoney[]
+  /// Whether the treasurer saved its distribution (issue 164): until then the screen offers the template.
+  distributionSaved Boolean                   @default(false) @map("distribution_saved")
+  /// Reparto: what the meeting decides with the money of the fund General.
+  distributionLines DistributionLine[]
 
   /// Target of the foreign keys, so nothing points to a reconciliation of another church.
   @@unique([churchId, id])
@@ -405,6 +417,52 @@ model ReconciliationRealMoney {
   @@id([reconciliationId, accountId])
   @@index([churchId, accountId])
   @@map("reconciliation_real_money")
+}
+
+/// Línea del reparto (issue 164 of spec 156): a line item, with its concept,
+/// its ministry (only a payment) and its place in the list. It is kept with its
+/// reconciliation while it is open and frozen once it is closed (trigger in the
+/// migration); nothing goes to the book until then.
+model DistributionLine {
+  id               String             @id @db.Uuid
+  churchId         String             @map("church_id") @db.Uuid
+  reconciliationId String             @map("reconciliation_id") @db.Uuid
+  lineItemId       String             @map("line_item_id") @db.Uuid
+  /// The name of the person, or what it is for; empty on the line of the tithe of tithes.
+  concept          String             @default("")
+  ministryId       String?            @map("ministry_id") @db.Uuid
+  position         Int
+  church           Church             @relation(fields: [churchId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  reconciliation   Reconciliation     @relation(fields: [churchId, reconciliationId], references: [churchId, id], onDelete: Restrict, onUpdate: Restrict)
+  lineItem         LineItem           @relation(fields: [churchId, lineItemId], references: [churchId, id], onDelete: Restrict, onUpdate: Restrict)
+  ministry         Ministry?          @relation(fields: [churchId, ministryId], references: [churchId, id], onDelete: Restrict, onUpdate: Restrict)
+  parts            DistributionPart[]
+
+  /// Target of the parts' foreign key, so a part cannot point to a line of another church.
+  @@unique([churchId, id])
+  @@index([churchId, reconciliationId])
+  @@index([churchId, lineItemId])
+  @@index([churchId, ministryId])
+  @@map("distribution_lines")
+}
+
+/// A part of a line of the distribution: the account the money goes out of and
+/// how much (zero is kept: it creates nothing). One per account in a line.
+model DistributionPart {
+  id        String           @id @db.Uuid
+  churchId  String           @map("church_id") @db.Uuid
+  lineId    String           @map("line_id") @db.Uuid
+  accountId String           @map("account_id") @db.Uuid
+  amount    Decimal          @db.Decimal(14, 2)
+  position  Int
+  church    Church           @relation(fields: [churchId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  line      DistributionLine @relation(fields: [churchId, lineId], references: [churchId, id], onDelete: Restrict, onUpdate: Restrict)
+  account   MoneyAccount     @relation(fields: [churchId, accountId], references: [churchId, id], onDelete: Restrict, onUpdate: Restrict)
+
+  @@unique([lineId, accountId])
+  @@index([churchId, lineId])
+  @@index([churchId, accountId])
+  @@map("distribution_parts")
 }
 
 /// Append-only: the app role has no UPDATE or DELETE on it (spec #1, story 59).

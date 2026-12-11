@@ -251,7 +251,17 @@ export function conceptMissing(line: Pick<DistributionLine, 'concept' | 'parts'>
 }
 
 /** A line as the audit log keeps it: ids and amounts, with the account and amount flat while it has one part. */
-export function distributionLineSnapshot(line: DistributionLine): Record<string, unknown> {
+export type DistributionLineSnapshot = {
+  lineId: string;
+  lineItemId: string;
+  concept: string;
+  ministryId: string | null;
+  accountId?: string;
+  amount?: string;
+  parts?: { accountId: string; amount: string }[];
+};
+
+export function distributionLineSnapshot(line: DistributionLine): DistributionLineSnapshot {
   const { id: lineId, lineItemId, concept, ministryId, parts } = line;
   const money =
     parts.length === 1

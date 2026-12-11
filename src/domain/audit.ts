@@ -328,11 +328,10 @@ export function describeChanges(
       : entity === 'MoneyAccount' && key === 'active'
         ? ACCOUNT_STATE
         : (FIELDS[key] ?? plain(key));
-    changes.push({
-      field: field.label,
-      before: isEmpty(was) ? null : field.text(was, names),
-      after: isEmpty(is) ? null : field.text(is, names),
-    });
+    const change = { field: field.label, before: isEmpty(was) ? null : field.text(was, names), after: isEmpty(is) ? null : field.text(is, names) };
+    // The line item names the line of the distribution: it goes first, whatever order the database kept the keys in.
+    if (key === 'lineItemId' && context) changes.unshift(change);
+    else changes.push(change);
   }
   return changes;
 }

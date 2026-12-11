@@ -107,6 +107,7 @@ export function planItemDeletion<T extends CatalogItem>(
   if (usage.movementCount > 0) {
     return reject(`El ${noun} «${item.name}» tiene movimientos: no se puede borrar, solo desactivar.`);
   }
+  if (usage.distributionCount) return reject(`El ${noun} «${item.name}» está en un reparto: no se puede borrar, solo desactivar.`);
   if (usage.defaultOf?.length) {
     const lineItems = usage.defaultOf.map((name) => `«${name}»`).join(', ');
     return reject(`El ${noun} «${item.name}» es el ministerio por defecto de ${lineItems}: no se puede borrar, solo desactivar.`);
