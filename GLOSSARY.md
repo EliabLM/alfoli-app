@@ -104,7 +104,12 @@ _Avoid_: ofrenda de alabanzas, diezmo del diezmo
 
 **Reparto**:
 Lo que deciden los pastores en la reunión con la plata de la quincena: primero el diezmo de diezmos y luego los pagos y los traslados a otros fondos. En el acta, lo repartido se resta del total y lo que queda es el saldo anterior de la próxima reunión. Las conciliaciones cerradas antes de que la app tuviera el paso del reparto muestran como reparto solo su traslado al diezmo de diezmos.
+En la conciliación abierta, el reparto se arma con **Líneas del reparto** sobre lo que hay para repartir: el saldo del **Fondo General** en cada cuenta, con los gastos pendientes ya descontados. Muestra lo que queda en cada cuenta y se guarda solo con la conciliación abierta, sin tocar el libro. La primera vez sale con los rubros activos en cero (menos Otros gastos); después, lleno con el último reparto cerrado.
 _Avoid_: ejecución de presupuesto, presupuesto, distribución
+
+**Línea del reparto**:
+Cada renglón del **Reparto**: un rubro, un concepto (el nombre y cargo en la Nómina; obligatorio en Otros gastos), el ministerio si es un pago, y de qué cuenta sale y cuánto. Puede salir de varias cuentas, una parte por cuenta. Una línea en cero no mueve plata.
+_Avoid_: partida, ítem
 
 ## Control
 
