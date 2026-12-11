@@ -164,6 +164,27 @@ describe('closing a reconciliation with its distribution', () => {
     ]);
   });
 
+  it('records one entry per part of a divided line, each in its account, and none for a part in zero (issue 166)', async () => {
+    await save([
+      line(
+        items['Arriendo'],
+        [
+          [a.cashId, '700.000'],
+          [a.nequiId, ''],
+          [pastorNequi, '500.000'],
+        ],
+        { concept: 'Arriendo del templo' },
+      ),
+    ]);
+    await close();
+
+    const rent = (await fromTheClosing()).filter((row) => row.concept === 'Arriendo del templo');
+    expect(rent.map(({ amount, account }) => [account, amount]).sort()).toEqual([
+      ['Efectivo', pesos(700_000)],
+      ['Nequi del pastor', pesos(500_000)],
+    ]);
+  });
+
   it('moves the tithe of tithes once: by its line, not also by the proposal of the count', async () => {
     await save(theDistribution());
     await close();
