@@ -1,6 +1,8 @@
 'use client';
 
 import { useActionState, useEffect, useState } from 'react';
+import Link from 'next/link';
+import { isSetAside } from '@/domain/fund-ledger';
 import type { Fund } from '@/domain/funds';
 import { changeFundAction, createFundAction, renameFundAction, type FormState } from './actions';
 import { Button } from '@/components/ui/button';
@@ -82,7 +84,17 @@ export function FundItem({ fund, canWrite }: { fund: Fund; canWrite: boolean }) 
   return (
     <li className="p-4">
       <div className="flex flex-wrap items-center gap-2">
-        <span className={`font-medium break-words ${fund.active ? '' : 'text-muted-foreground line-through'}`}>{fund.name}</span>
+        {/* A set-aside fund opens its ledger (issue 170) until the screen Fondos exists; the General's is the book. */}
+        {isSetAside(fund) ? (
+          <Link
+            href={`/fondos/${fund.id}`}
+            className={`font-medium break-words text-primary underline-offset-4 hover:underline ${fund.active ? '' : 'line-through'}`}
+          >
+            {fund.name}
+          </Link>
+        ) : (
+          <span className={`font-medium break-words ${fund.active ? '' : 'text-muted-foreground line-through'}`}>{fund.name}</span>
+        )}
         {isTitheOfTithes && <Badge variant="reconciled">Recibe el 10 % de los diezmos</Badge>}
         {fund.restricted && <Badge variant="pending">Restringido</Badge>}
         {!fund.active && <Badge variant="restricted">Inactivo</Badge>}
