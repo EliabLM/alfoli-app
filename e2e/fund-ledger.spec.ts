@@ -25,9 +25,9 @@ test('the treasurer records two outflows of a fund, repeats one and corrects the
   // «Borrar» asks before deleting; this journey does not delete.
   page.on('dialog', (dialog) => dialog.accept());
 
-  // Until the screen Fondos exists, the ledger of a fund is opened from the catalog.
+  // The card of the fund opens its ledger (issue 172).
   await goTo(page, 'Fondos');
-  await page.getByRole('link', { name: 'Diezmo de diezmos', exact: true }).click();
+  await page.getByRole('link', { name: 'Diezmo de diezmos: saldo $0. Abrir su libro', exact: true }).click();
   await expect(page.getByRole('heading', { level: 1, name: 'Diezmo de diezmos' })).toBeVisible();
   await expect(page.getByText('Este fondo todavía no tiene movimientos.')).toBeVisible();
   await expect(page.getByText('Aquí solo se registran salidas: la plata del fondo entra por el reparto.')).toBeVisible();
