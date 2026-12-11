@@ -75,7 +75,7 @@ Todo fondo menos el **Fondo General** y los **Fondos retirados**: plata que los 
 _Avoid_: fondo restringido, subcuenta
 
 **Salida**:
-Plata que sale de un fondo apartado (todos menos el **Fondo General**), con fecha, concepto y monto: a quién se le dio y para qué. Va en el libro propio del fondo, fuera del libro principal: no lleva cuenta, ministerio ni rubro, y ninguna conciliación la toma (ADR 0004). Por eso se corrige y se borra cuando se quiera, y la bitácora guarda el antes y el después. «Repetir» la copia con la fecha de hoy. Si deja el fondo en negativo, la app avisa sin bloquear. En el libro del fondo no se registran entradas: la plata del fondo entra por el reparto.
+Plata que sale de un fondo apartado (todos menos el **Fondo General**), con fecha, concepto y monto: a quién se le dio y para qué. Va en el libro propio del fondo, fuera del libro principal: no lleva cuenta, ministerio ni rubro, y ninguna conciliación la toma (ADR 0004). Por eso se corrige y se borra cuando se quiera, y la bitácora guarda el antes y el después. En un fondo desactivado no se registra, corrige ni borra ninguna: primero se reactiva. «Repetir» la copia con la fecha de hoy. Si deja el fondo en negativo, la app avisa sin bloquear. En el libro del fondo no se registran entradas: la plata del fondo entra por el reparto.
 _Avoid_: gasto, egreso, retiro
 
 **Libro del fondo**:

@@ -23,7 +23,8 @@ type Action = (state: FormState, form: FormData) => Promise<FormState>;
 export type OutflowActions = { record: Action; edit: Action; remove: Action };
 
 export type FundLedgerViewProps = {
-  fund: { id: string; name: string };
+  /** A deactivated fund is only read: none of its outflows changes. */
+  fund: { id: string; name: string; active: boolean };
   rows: FundLedgerRow[];
   balance: Cents;
   negative: boolean;
@@ -193,6 +194,7 @@ function Movement({
   row,
   fundId,
   canWrite,
+  canRecord,
   actions,
   onRepeat,
   onEdit,
@@ -201,6 +203,8 @@ function Movement({
   row: FundLedgerRow;
   fundId: string;
   canWrite: boolean;
+  /** Whether its outflows can change: not those of a deactivated fund. */
+  canRecord: boolean;
   actions: OutflowActions;
   onRepeat: () => void;
   onEdit: () => void;
@@ -241,7 +245,7 @@ function Movement({
         <Figure label="Saldo" amount={row.balance} />
       </span>
       <span className="col-span-2 row-start-3 flex flex-wrap justify-end gap-1 empty:hidden @min-[40rem]:col-span-4 @min-[40rem]:col-start-2 @min-[40rem]:row-start-2 @min-[40rem]:-ml-3 @min-[40rem]:justify-start">
-        {canWrite && row.source === 'OUTFLOW' && (
+        {canRecord && row.source === 'OUTFLOW' && (
           <>
             <Button type="button" variant="ghost" size="sm" onClick={onRepeat}>
               <Repeat aria-hidden="true" className="size-4" />
@@ -278,6 +282,7 @@ export function FundLedgerView({ fund, rows, balance, negative, canWrite, today,
   const [values, setValues] = useState<OutflowInput>(EMPTY(today));
   const [message, setMessage] = useState<Message | null>(null);
   const formRef = useRef<HTMLFormElement>(null);
+  const canRecord = canWrite && fund.active;
 
   const startNew = () => {
     setMode({ kind: 'new' });
@@ -318,9 +323,14 @@ export function FundLedgerView({ fund, rows, balance, negative, canWrite, today,
           El fondo quedó en negativo. Revise las salidas.
         </Alert>
       )}
+      {canWrite && !fund.active && (
+        <Alert variant="info" className="mt-3">
+          Este fondo está desactivado: reactívelo en Fondos para registrar o corregir salidas.
+        </Alert>
+      )}
 
       <div className="mt-6 flex flex-col gap-6 lg:flex-row-reverse lg:items-start">
-        {canWrite && (
+        {canRecord && (
           <OutflowForm
             fundId={fund.id}
             today={today}
@@ -360,6 +370,7 @@ export function FundLedgerView({ fund, rows, balance, negative, canWrite, today,
                     row={row}
                     fundId={fund.id}
                     canWrite={canWrite}
+                    canRecord={canRecord}
                     actions={actions}
                     onRepeat={() => open({ kind: 'new' }, repeatOutflow(row, today))}
                     onEdit={() => open({ kind: 'edit', outflowId: row.id }, outflowInput(row))}

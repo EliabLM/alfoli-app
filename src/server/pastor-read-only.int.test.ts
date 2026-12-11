@@ -118,6 +118,7 @@ const NOT_WRITES = new Set([
   'addFundLineItem',
   'setFundLineItemsActive',
   'saveFundChange',
+  'lockFund',
   'fundSnapshot',
   // The invited person has no user yet: they present the token of the link.
   'findInvitation',

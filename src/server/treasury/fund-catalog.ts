@@ -7,7 +7,7 @@ import type { Db } from '../db';
 import type { Tx } from '../tenancy';
 import { addFundLineItem, setFundLineItemsActive } from './catalogs';
 import { asTreasurer, inChurchOf, orTaken, orThrow } from './context';
-import { FUND_FIELDS, fundSnapshot, loadFunds, saveFundChange } from './funds';
+import { FUND_FIELDS, fundSnapshot, loadFunds, lockFund, saveFundChange } from './funds';
 import { loadEntries } from './ledger';
 import { loadOpenings, loadOutflows, loadReconciliationNames } from './outflows';
 
@@ -84,15 +84,6 @@ export function createFund(
     await addFundLineItem(context, fund);
     return fund;
   });
-}
-
-/**
- * Locks the fund until the transaction ends. A movement being saved in it
- * holds it through its foreign key, so the balance is added up after it.
- */
-async function lockFund(tx: Tx, fundId: string): Promise<void> {
-  // Compared as text, so an id that is not a UUID is just a fund that is not there.
-  await tx.$queryRaw`SELECT id FROM funds WHERE id::text = ${fundId} FOR UPDATE`;
 }
 
 /**

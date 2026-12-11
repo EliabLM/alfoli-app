@@ -98,6 +98,11 @@ function fundError(fund: Fund | undefined): string | null {
   return null;
 }
 
+/** A deactivated fund has nothing: no outflow changes until it is reactivated (issue 172). */
+function inactiveError(fund: Fund, what: string): string | null {
+  return fund.active ? null : `El fondo «${fund.name}» está desactivado: reactívelo para ${what}.`;
+}
+
 /**
  * Checks a new outflow (issue 170): out of an active set-aside fund, with a
  * real date, a concept and an amount above zero. A fund left below zero is no
@@ -106,14 +111,15 @@ function fundError(fund: Fund | undefined): string | null {
 export function planOutflow(fund: Fund | undefined, input: OutflowInput): { ok: true; outflow: PlannedOutflow } | Rejection {
   const error = fundError(fund);
   if (error || !fund) return { ok: false, errors: [error ?? 'El fondo no existe.'] };
-  if (!fund.active) return { ok: false, errors: [`El fondo «${fund.name}» está desactivado: reactívelo para registrar salidas.`] };
+  const inactive = inactiveError(fund, 'registrar salidas');
+  if (inactive) return { ok: false, errors: [inactive] };
   return checkOutflow(fund, input);
 }
 
 /**
  * Checks the correction of an outflow: the rules of a new one, in the same
- * fund. It is corrected whenever the treasurer wants, as no reconciliation
- * takes it, even if its fund was deactivated since.
+ * fund. It is corrected whenever the treasurer wants while the fund is active,
+ * as no reconciliation takes it.
  */
 export function planOutflowEdit(
   fund: Fund | undefined,
@@ -121,9 +127,15 @@ export function planOutflowEdit(
   input: OutflowInput,
 ): { ok: true; outflow: PlannedOutflow } | Rejection {
   if (!fund || fund.id !== current.fundId) return { ok: false, errors: ['El fondo no existe.'] };
-  const error = fundError(fund);
+  const error = fundError(fund) ?? inactiveError(fund, 'corregir sus salidas');
   if (error) return { ok: false, errors: [error] };
   return checkOutflow(fund, input);
+}
+
+/** An outflow is deleted whenever the treasurer wants, while its fund is active. */
+export function planOutflowDeletion(fund: Fund | undefined): { ok: true } | Rejection {
+  const error = fund ? inactiveError(fund, 'borrar sus salidas') : 'El fondo no existe.';
+  return error ? { ok: false, errors: [error] } : { ok: true };
 }
 
 const pesosText = (amount: Cents) => groupPesos((amount / 100n).toString());

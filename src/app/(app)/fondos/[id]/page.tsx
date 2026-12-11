@@ -19,7 +19,7 @@ export default async function FundLedgerPage({ params }: { params: Promise<{ id:
   if (!book) notFound();
   return (
     <FundLedgerView
-      fund={{ id: book.fund.id, name: book.fund.name }}
+      fund={{ id: book.fund.id, name: book.fund.name, active: book.fund.active }}
       rows={book.rows}
       balance={book.balance}
       negative={book.negative}

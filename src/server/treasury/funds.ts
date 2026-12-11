@@ -26,6 +26,16 @@ export async function loadFunds(tx: Tx): Promise<Fund[]> {
   return funds.sort((a, b) => a.name.localeCompare(b.name, 'es'));
 }
 
+/**
+ * Locks the fund until the transaction ends, so its balance and whether it is
+ * active do not change underneath. A movement being saved in it holds it
+ * through its foreign key too.
+ */
+export async function lockFund(tx: Tx, fundId: string): Promise<void> {
+  // Compared as text, so an id that is not a UUID is just a fund that is not there.
+  await tx.$queryRaw`SELECT id FROM funds WHERE id::text = ${fundId} FOR UPDATE`;
+}
+
 /** The funds of the user's church, by name. Treasurer and pastors read them. */
 export function listFunds(db: Db, userId: string): Promise<Fund[]> {
   return inChurchOf(db, userId, ({ tx }) => loadFunds(tx));
