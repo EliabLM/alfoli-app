@@ -35,6 +35,7 @@ describe('createChurch', () => {
       funds: (await client.query('SELECT name, kind FROM funds ORDER BY name')).rows,
       ministries: (await client.query('SELECT name, kind FROM ministries ORDER BY name')).rows,
       accounts: (await client.query('SELECT name, kind, active FROM money_accounts ORDER BY name')).rows,
+      lineItems: (await client.query('SELECT name, kind, type, active FROM line_items ORDER BY name')).rows,
     }));
     expect(catalogs).toEqual({
       funds: [
@@ -47,6 +48,11 @@ describe('createChurch', () => {
       accounts: [
         { name: 'Efectivo', kind: 'CASH', active: true },
         { name: 'Nequi del tesorero', kind: 'REGULAR', active: true },
+      ],
+      lineItems: [
+        { name: 'Diezmo de diezmos', kind: 'TITHE_OF_TITHES', type: 'TRANSFER', active: true },
+        { name: 'Nómina', kind: 'PAYROLL', type: 'PAYMENT', active: true },
+        { name: 'Otros gastos', kind: 'OTHER_EXPENSES', type: 'PAYMENT', active: true },
       ],
     });
   });
@@ -70,6 +76,7 @@ describe('createChurch', () => {
           funds: ['General', 'Diezmo de diezmos'],
           ministries: ['Administración'],
           accounts: ['Efectivo', 'Nequi del tesorero'],
+          lineItems: ['Diezmo de diezmos', 'Nómina', 'Otros gastos'],
         },
       },
     ]);

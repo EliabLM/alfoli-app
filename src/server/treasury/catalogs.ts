@@ -9,6 +9,7 @@ import {
   type ItemChangeResult,
   type MinistryKind,
 } from '@/domain/catalog';
+import type { LineItem, LineItemInput } from '@/domain/line-items';
 import type { Db } from '../db';
 import type { Tx } from '../tenancy';
 import { asTreasurer, inChurchOf, orNameTaken, orThrow, type WriteContext } from './context';
@@ -156,8 +157,11 @@ export const setMinistryActive = (db: Db, userId: string, id: string, active: bo
 export const deleteMinistry = (db: Db, userId: string, id: string) => remove(ministries, db, userId, id);
 
 export const listLineItems = (db: Db, userId: string, options?: { activeOnly?: boolean }) =>
-  list(lineItems, db, userId, options);
-export const createLineItem = (db: Db, userId: string, input: { name: string }) => create(lineItems, db, userId, input);
+  list(lineItems, db, userId, options) as Promise<LineItem[]>;
+export const createLineItem = (db: Db, userId: string, input: LineItemInput) =>
+  create(lineItems, db, userId, input) as Promise<LineItem>;
+export const updateLineItem = (_db: Db, _userId: string, _id: string, _input: LineItemInput): Promise<LineItem> =>
+  Promise.reject(new Error('Pendiente.'));
 export const renameLineItem = (db: Db, userId: string, id: string, name: string) =>
   rename(lineItems, db, userId, id, name);
 export const setLineItemActive = (db: Db, userId: string, id: string, active: boolean) =>
