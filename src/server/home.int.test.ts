@@ -5,6 +5,7 @@ import { church as makeChurch, type Church } from '@/test/church';
 import { createDb } from './db';
 import {
   closeReconciliation,
+  createFund,
   getHome,
   getMinutes,
   listFunds,
@@ -13,8 +14,10 @@ import {
   openOpeningBalances,
   openReconciliation,
   recordIncome,
+  recordOutflow,
   reverseEntry,
   saveDistribution,
+  saveOpeningBalances,
 } from './treasury';
 
 // Issue 182: the home page (Inicio) and its block Para la próxima reunión.
@@ -61,7 +64,7 @@ describe('the home page of a church', () => {
     await income('OFFERING', '40.000');
     await reverseEntry(db, a.treasurerId, reversed.id, { reason: 'Se anotó de más' });
 
-    expect(await homeOf(a.treasurerId)).toEqual({
+    expect(await homeOf(a.treasurerId)).toMatchObject({
       canWrite: true,
       lastMeeting: expect.objectContaining({ reconciliationId: first.id }),
       nextMeeting: {
@@ -117,10 +120,22 @@ describe('the home page of a church', () => {
     const first = await meet();
     await close(first.id);
     await income('TITHE', '250.000');
+    await createFund(db, a.treasurerId, { name: 'Protemplo', openingBalance: '95.000' });
     await meet();
 
     expect(await homeOf(b.treasurerId)).toEqual({
       canWrite: true,
+      balances: {
+        general: {
+          total: 0n,
+          byAccount: [
+            { accountId: b.cashId, name: 'Efectivo', balance: 0n },
+            { accountId: b.nequiId, name: 'Nequi del tesorero', balance: 0n },
+          ],
+        },
+        funds: [{ id: await fundId('TITHE_OF_TITHES', b), name: 'Diezmo de diezmos', balance: 0n }],
+        openingNote: null,
+      },
       lastMeeting: null,
       nextMeeting: {
         fortnight: 'Quincena del 30 de noviembre',
@@ -130,6 +145,50 @@ describe('the home page of a church', () => {
         nextStep: 'Registre los diezmos de la quincena y haga el primer conteo.',
       },
     });
+  });
+});
+
+describe('the balances of the home page (issue 183)', () => {
+  it('a new church reads the balances it started with, the funds in the order of the screen Fondos', async () => {
+    const general = await fundId('GENERAL');
+    await saveOpeningBalances(db, a.treasurerId, {
+      reconciliationId: (await openOpeningBalances(db, a.treasurerId, meetingDay)).id,
+      date: '2026-12-01',
+      balances: [
+        { fundId: general, accountId: a.cashId, amount: '1.250.000' },
+        { fundId: general, accountId: a.nequiId, amount: '340.000' },
+      ],
+    });
+    const temple = await createFund(db, a.treasurerId, { name: 'Protemplo', openingBalance: '95.000' });
+    const children = await createFund(db, a.treasurerId, { name: 'Gabinete infantil' });
+
+    expect((await homeOf(a.treasurerId)).balances).toEqual({
+      general: {
+        total: 159_000_000n,
+        byAccount: [
+          { accountId: a.cashId, name: 'Efectivo', balance: 125_000_000n },
+          { accountId: a.nequiId, name: 'Nequi del tesorero', balance: 34_000_000n },
+        ],
+      },
+      funds: [
+        { id: await fundId('TITHE_OF_TITHES'), name: 'Diezmo de diezmos', balance: 0n },
+        { id: children.id, name: 'Gabinete infantil', balance: 0n },
+        { id: temple.id, name: 'Protemplo', balance: 9_500_000n },
+      ],
+      openingNote: 'Con los saldos iniciales que cargó.',
+    });
+  });
+
+  it('subtracts the outflows of a fund, and the pastor reads the same', async () => {
+    const temple = await createFund(db, a.treasurerId, { name: 'Protemplo', openingBalance: '95.000' });
+    await recordOutflow(db, a.treasurerId, temple.id, { date: '2026-12-05', concept: 'Compra de prueba', amount: '20.000' });
+    await income('TITHE', '120.000');
+
+    const { balances } = await homeOf(a.pastorId);
+
+    expect(balances.general.total).toBe(12_000_000n);
+    expect(balances.funds.find((fund) => fund.id === temple.id)?.balance).toBe(7_500_000n);
+    expect(balances).toEqual((await homeOf(a.treasurerId)).balances);
   });
 });
 

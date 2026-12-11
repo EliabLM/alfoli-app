@@ -1,9 +1,11 @@
 import { home, lastMeetingOf, type Home } from '@/domain/home';
 import { localDate } from '@/domain/time';
 import type { Db } from '../db';
+import { loadAccounts } from './accounts';
 import { inChurchOf } from './context';
 import { loadFunds } from './funds';
 import { loadEntries } from './ledger';
+import { loadOpenings, loadOutflows } from './outflows';
 import { loadMinutes, loadReconciliations } from './reconciliations';
 
 /** The home page (Inicio) of the user's church; `canWrite` says whether it offers the treasurer's buttons. */
@@ -21,6 +23,9 @@ export function getHome(db: Db, userId: string, now: Date = new Date()): Promise
         funds: await loadFunds(tx),
         entries: await loadEntries(tx),
         reconciliations,
+        accounts: await loadAccounts(tx),
+        outflows: await loadOutflows(tx),
+        openings: await loadOpenings(tx),
         // Its figures are those of its minutes: the same ones the screen of the acta shows.
         lastMinutes: last && (await loadMinutes(tx, last.id)),
       }),

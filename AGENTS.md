@@ -85,6 +85,7 @@ Antes de trabajar, lee `GLOSSARY.md`, los ADR de `docs/adr/` y `docs/agents/` (i
 | Quincena | `Fortnight` |
 | Quincena saltada | `skippedFortnights` |
 | Para la próxima reunión | `NextMeeting` (bloque del Inicio, `Home`) |
+| Saldos | `Balances` (bloque del Inicio, `Home`) |
 | Última reunión | `LastMeeting` (bloque del Inicio) |
 | Acta | `Minutes` |
 | Acta de apertura | `opening` (de `Minutes`) |
