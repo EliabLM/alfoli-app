@@ -2,17 +2,21 @@ import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-li
 import { createRef } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { OpenDistribution } from '@/server/treasury';
+import { createFundAction } from '../fondos/actions';
 import { saveDistributionAction } from './actions';
 import { DistributionSection } from './distribution-section';
 
-// The section saves through a server action, which a component test cannot load.
+// The section saves through server actions, which a component test cannot load.
 vi.mock('./actions', () => ({ saveDistributionAction: vi.fn() }));
+vi.mock('../fondos/actions', () => ({ createFundAction: vi.fn() }));
 
 const save = vi.mocked(saveDistributionAction);
+const createFund = vi.mocked(createFundAction);
 
 beforeEach(() => {
   save.mockReset();
   save.mockResolvedValue({ error: null, done: 1 });
+  createFund.mockReset();
 });
 afterEach(cleanup);
 
@@ -87,6 +91,7 @@ const show = (props: { canWrite?: boolean; distribution?: OpenDistribution; stat
       distribution={props.distribution ?? distribution()}
       canWrite={props.canWrite ?? true}
       reloading={{ status: props.status ?? 'ready', retry: () => {} }}
+      onFundCreated={() => {}}
       saveDelay={props.saveDelay ?? 0}
     />,
   );
@@ -234,6 +239,7 @@ describe('the step Reparto of the reconciliation (issue 164)', () => {
         distribution={distribution()}
         canWrite
         reloading={{ status: 'ready', retry: () => {} }}
+        onFundCreated={() => {}}
         saveDelay={60_000}
         beforeClose={beforeClose}
       />,
@@ -399,5 +405,86 @@ describe('the warning of an overdrawn account (issue 166)', () => {
     show({ canWrite: false, distribution: distribution({ lines: [line(LINES[2].id, rent.id, 'a-np', 1_600_000)] }) });
 
     expect(warnings()).toEqual([expect.stringContaining('Faltan $200.000 en Nequi del pastor.')]);
+  });
+});
+
+describe('«Crear fondo» from the distribution (issue 174)', () => {
+  const aid = item('r-aid', 'Ayuda social', { type: 'TRANSFER', ministryId: null, toFundId: 'f-aid', toFundName: 'Ayuda social' });
+  const section = (onFundCreated: () => void, data = distribution(), status: 'ready' | 'failed' = 'ready') => (
+    <DistributionSection
+      reconciliationId="r1"
+      distribution={data}
+      canWrite
+      reloading={{ status, retry: () => {} }}
+      onFundCreated={onFundCreated}
+      saveDelay={0}
+    />
+  );
+  const dialog = () => within(screen.getByRole('dialog', { name: 'Crear fondo' }));
+  function create(name: string) {
+    fireEvent.click(screen.getByRole('button', { name: 'Crear fondo' }));
+    fireEvent.change(dialog().getByRole('textbox', { name: 'Nombre' }), { target: { value: name } });
+    fireEvent.click(dialog().getByRole('button', { name: 'Crear fondo' }));
+  }
+
+  it('creates the fund and adds its line in zero, marked «Fondo nuevo», keeping what was filled', async () => {
+    createFund.mockResolvedValue({ error: null, done: 1, savedId: 'f-aid' });
+    const reload = vi.fn();
+    const { rerender } = render(section(reload));
+    const rentAmount = () => screen.getByRole<HTMLInputElement>('textbox', { name: 'Monto de Arriendo del templo en Nequi del pastor' });
+    fireEvent.change(rentAmount(), { target: { value: '1300000' } });
+
+    create('Ayuda social');
+    await waitFor(() => expect(reload).toHaveBeenCalledTimes(1));
+    expect(createFund.mock.calls[0][1].get('name')).toBe('Ayuda social');
+    expect(screen.queryByRole('dialog')).toBeNull();
+
+    // The reconciliation comes back with the line item the fund was born with; its template is not taken again.
+    rerender(section(reload, distribution({ lineItems: [tithe, payroll, rent, services, cabinet, aid, others], lines: [] })));
+
+    const added = lineOf('Ayuda social');
+    expect(added.getByText('Fondo nuevo')).toBeTruthy();
+    expect(added.getByText('Traslado a Ayuda social')).toBeTruthy();
+    expect(added.getByRole<HTMLInputElement>('textbox', { name: 'Monto de Ayuda social en Efectivo' }).value).toBe('');
+    expect(screen.getByText('Se creó el fondo «Ayuda social». Su línea quedó en el reparto en $0; lo ya llenado sigue igual.')).toBeTruthy();
+    expect(rentAmount().value).toBe('1.300.000');
+    expect(screen.getAllByText('Fondo nuevo')).toHaveLength(1);
+    expect(screen.getAllByRole('group')).toHaveLength(LINES.length + 1);
+
+    await waitFor(() => expect(lastSaved().lines).toHaveLength(LINES.length + 1));
+    expect(lastSaved().lines[2].parts).toEqual([{ accountId: 'a-np', amount: '1.300.000' }]);
+    expect(lastSaved().lines.at(-1)).toMatchObject({
+      lineItemId: aid.id,
+      concept: '',
+      ministryId: null,
+      parts: [{ accountId: 'a-ef', amount: '' }],
+    });
+  });
+
+  it('adds the line once, also when the reconciliation could only be loaded on a second try', async () => {
+    createFund.mockResolvedValue({ error: null, done: 1, savedId: 'f-aid' });
+    const reload = vi.fn();
+    const { rerender } = render(section(reload));
+    create('Ayuda social');
+    await waitFor(() => expect(reload).toHaveBeenCalled());
+
+    rerender(section(reload, distribution(), 'failed'));
+    const loaded = () => distribution({ lineItems: [...distribution().lineItems, aid] });
+    rerender(section(reload, loaded()));
+    rerender(section(reload, loaded()));
+
+    expect(screen.getAllByRole('group', { name: 'Ayuda social' })).toHaveLength(1);
+  });
+
+  it('keeps the window open with the reason when the fund is refused, and adds nothing', async () => {
+    createFund.mockResolvedValue({ error: 'Ya hay un fondo con ese nombre. Use otro.', done: 0 });
+    const reload = vi.fn();
+    render(section(reload));
+
+    create('Gabinete infantil');
+
+    await waitFor(() => expect(dialog().getByRole('alert').textContent).toBe('Ya hay un fondo con ese nombre. Use otro.'));
+    expect(reload).not.toHaveBeenCalled();
+    expect(save).not.toHaveBeenCalled();
   });
 });
