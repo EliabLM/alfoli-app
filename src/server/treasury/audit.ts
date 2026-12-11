@@ -93,6 +93,8 @@ async function toRows(tx: Tx, logs: Log[]): Promise<AuditRow[]> {
     const [before, after] = [snapshot(log.before), snapshot(log.after)];
     const subject = snapshot(log.after) ?? before;
     let what = names[log.entityId] ?? (typeof subject?.name === 'string' ? subject.name : GONE);
+    // An outflow of a fund (issue 170) is told by its concept, as an entry of the book.
+    if (log.entity === 'Outflow' && typeof subject?.concept === 'string') what = subject.concept;
     if (log.entity === 'Entry' && typeof subject?.concept === 'string') {
       const member = typeof subject.memberId === 'string' ? names[subject.memberId] : undefined;
       what = member ? `${subject.concept} · ${member}` : subject.concept;

@@ -32,6 +32,7 @@ export type AuditItem = {
 const ROLE = { TREASURER: 'Tesorero', PASTOR: 'Pastor' } as const;
 const SUBJECT: Record<string, string> = {
   Entry: 'Movimiento',
+  Outflow: 'Salida',
   Fund: 'Fondo',
   Ministry: 'Ministerio',
   LineItem: 'Rubro',
