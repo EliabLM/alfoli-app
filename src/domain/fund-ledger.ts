@@ -9,6 +9,7 @@ import type { Fund, Rejection } from './funds';
 import { fundBalances, isCalendarDate, MAX_CONCEPT_LENGTH, type Entry, type EntryType } from './ledger';
 import { formatPesos, groupPesos, parsePesos, type Cents } from './money';
 import { fortnightName } from './reconciliation';
+import { dayLabel } from './time';
 import type { Warning } from './warnings';
 
 /**
@@ -58,6 +59,8 @@ export type FundLedgerRow = {
   reversible: boolean;
   /** Set on a reversal: why it was made. */
   reversal: { reason: string } | null;
+  /** Set on a transfer that came in: the meeting it came from, as «quincena del 15 de diciembre». */
+  fortnight?: string;
 };
 
 export type FundLedger = {
@@ -146,7 +149,7 @@ function byRealDate(a: Movement, b: Movement): number {
 
 /**
  * The ledger of a set-aside fund (issue 170): what came in (the transfers of
- * the closings, with their fortnight, its opening balance and any old income)
+ * the closings, with their fortnight, its opening balances and any old income)
  * and what went out (its outflows, and the old expenses and transfers of the
  * book, with their reversals). The balance is the one of the book less the
  * outflows. A transfer between accounts does not move the fund's money, so
@@ -181,6 +184,7 @@ export function fundLedger(
         type: entry.type,
         date: entry.date,
         concept: fortnight ? `${entry.concept} · ${fortnight}` : entry.concept,
+        ...(fortnight ? { fortnight } : {}),
         amount: entry.amount,
         in: net > 0n ? net : null,
         out: net < 0n ? -net : null,
@@ -188,6 +192,31 @@ export function fundLedger(
         reversed: reversed.has(entry.id),
         reversible: reconciled && !isReversal && !reversed.has(entry.id),
         reversal: isReversal ? { reason: entry.reversalReason ?? '' } : null,
+      },
+    });
+  }
+
+  // What the fund already had on paper when it was created (issue 172): outside the book, as the outflows.
+  for (const opening of openings) {
+    if (opening.fundId !== fund.id) continue;
+    movements.push({
+      id: opening.id,
+      date: opening.date,
+      recordedAt: opening.recordedAt,
+      net: opening.amount,
+      row: {
+        id: opening.id,
+        source: 'OPENING',
+        type: 'OPENING_BALANCE',
+        date: opening.date,
+        concept: opening.concept,
+        amount: opening.amount,
+        in: opening.amount,
+        out: null,
+        reconciled: false,
+        reversed: false,
+        reversible: false,
+        reversal: null,
       },
     });
   }
@@ -240,7 +269,7 @@ export function outflowWarnings(
   book: { fund: Fund; entries: readonly Entry[]; outflows: readonly Outflow[]; openings?: readonly Outflow[] },
   outflow: PlannedOutflow,
 ): Warning[] {
-  const after = fundLedger(book.fund, book.entries, book.outflows).balance - outflow.amount;
+  const after = fundLedger(book.fund, book.entries, book.outflows, [], book.openings).balance - outflow.amount;
   if (after >= 0n) return [];
   return [{ code: 'FUND_NEGATIVE', message: `Esta salida deja el fondo «${book.fund.name}» en ${formatPesos(after)}.` }];
 }
@@ -255,10 +284,16 @@ export type FundsOverview = { funds: FundCard[]; inactive: InactiveFund[]; total
 
 /** The last movement of a fund, as its card says it. */
 export function lastMovementText(row: FundLedgerRow | undefined): string {
-  return '';
+  if (!row) return 'Sin movimientos todavía';
+  const moved = row.in !== null ? `Entró ${formatPesos(row.in)}` : `Salió ${formatPesos(row.out ?? 0n)}`;
+  return row.fortnight ? `${moved} · ${row.fortnight}` : `${moved} · ${row.concept} · ${dayLabel(row.date)}`;
 }
 
-/** The screen Fondos (issue 172). */
+/**
+ * The screen Fondos (issue 172): each active set-aside fund with its balance,
+ * the Diezmo de diezmos first and the rest by name, what they hold together,
+ * and the deactivated ones apart.
+ */
 export function fundsOverview(book: {
   funds: readonly Fund[];
   entries: readonly Entry[];
@@ -268,5 +303,15 @@ export function fundsOverview(book: {
   reconciliations: readonly ReconciliationName[];
   deactivatedOn: ReadonlyMap<string, string>;
 }): FundsOverview {
-  return { funds: [], inactive: [], total: 0n };
+  const setAside = book.funds
+    .filter(isSetAside)
+    .sort((a, b) => Number(b.kind === 'TITHE_OF_TITHES') - Number(a.kind === 'TITHE_OF_TITHES') || a.name.localeCompare(b.name, 'es'))
+    .map((fund) => ({ fund, ledger: fundLedger(fund, book.entries, book.outflows, book.reconciliations, book.openings) }));
+  const funds = setAside
+    .filter(({ fund }) => fund.active)
+    .map(({ fund: { id, name, kind }, ledger }) => ({ id, name, kind, balance: ledger.balance, last: lastMovementText(ledger.rows[0]) }));
+  const inactive = setAside
+    .filter(({ fund }) => !fund.active)
+    .map(({ fund: { id, name }, ledger }) => ({ id, name, balance: ledger.balance, deactivatedOn: book.deactivatedOn.get(id) ?? null }));
+  return { funds, inactive, total: funds.reduce((sum, fund) => sum + fund.balance, 0n) };
 }
