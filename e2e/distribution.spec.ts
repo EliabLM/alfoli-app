@@ -48,7 +48,7 @@ test('reparto: fills the distribution from the template, keeps it while open and
   await payroll.getByLabel('Monto de Pastor Samuel Ortiz en Efectivo').pressSequentially('1800000');
   await expect(left.getByTestId('left')).toHaveText('$2.200.000');
   await payroll.getByLabel('Cuenta de Pastor Samuel Ortiz').selectOption({ label: 'Nequi del pastor' });
-  await expect(left.getByRole('listitem').filter({ hasText: 'Nequi del pastor' })).toContainText('−$800.000');
+  await expect(left.getByRole('listitem').filter({ hasText: 'Nequi del pastor' })).toContainText('Faltan $800.000');
 
   await distribution.getByLabel('Agregar línea').selectOption({ label: 'Otros gastos' });
   await distribution.getByRole('button', { name: 'Agregar' }).click();
@@ -93,4 +93,61 @@ test('reparto: fills the distribution from the template, keeps it while open and
   await expect(distribution.getByRole('group')).toHaveCount(1);
   await expect(payroll.getByLabel('Concepto de Nómina')).toHaveValue('Pastor Samuel Ortiz');
   await expect(payroll.getByLabel('Monto de Pastor Samuel Ortiz en Nequi del pastor')).toHaveValue('1.800.000');
+});
+
+test('reparto: divides the pay of the pastor between Efectivo and a Nequi, warns of an overdraft and still closes', async ({ page }, testInfo) => {
+  test.slow();
+  const church = registerChurch('Dividir', 'Diana Divide', `${testInfo.project.name} ${testInfo.retry} ${Date.now()}`);
+  await addPastorNequi(church.email);
+  await signInAndAccept(page, church);
+  await page.goto('/libro');
+  await recordOffering(page, '3000000', 'Efectivo');
+  await recordOffering(page, '1000000', 'Nequi del pastor');
+
+  await goTo(page, 'Conciliar');
+  await page.getByRole('button', { name: 'Abrir conciliación' }).click();
+  const distribution = page.getByRole('region', { name: 'Reparto', exact: true });
+  const left = distribution.getByRole('region', { name: 'Lo que queda' });
+  const leftIn = (account: string) => left.getByRole('listitem').filter({ hasText: account });
+
+  const payroll = distribution.getByRole('group', { name: /^Nómina/ });
+  await payroll.getByLabel('Concepto de Nómina').fill('Pastor Samuel Ortiz');
+  await payroll.getByLabel('Monto de Pastor Samuel Ortiz en Efectivo').pressSequentially('1800000');
+  await payroll.getByRole('button', { name: 'Dividir' }).click();
+  await payroll.getByLabel('Cuenta de Pastor Samuel Ortiz, parte 2').selectOption({ label: 'Nequi del pastor' });
+  await payroll.getByLabel('Monto de Pastor Samuel Ortiz en Nequi del pastor').pressSequentially('1200000');
+  await expect(payroll.getByTestId('line-total-parts')).toHaveText('Total de la línea $3.000.000');
+  await expect(leftIn('Efectivo')).toContainText('$1.200.000');
+  await expect(leftIn('Nequi del pastor')).toContainText('Faltan $200.000');
+  const warning = distribution.getByTestId('overdraft');
+  await expect(warning).toHaveText('Faltan $200.000 en Nequi del pastor. Cambie la cuenta de alguna línea o baje un monto. No impide cerrar.');
+  await expect(distribution.getByRole('status').filter({ hasText: 'Guardado' })).toHaveText('Guardado · la conciliación sigue abierta');
+  await expectNoSidewaysScroll(page);
+  await page.screenshot({ path: testInfo.outputPath('reparto-dividido.png'), fullPage: true });
+  if (testInfo.project.name === 'laptop') {
+    const size = page.viewportSize()!;
+    await page.setViewportSize({ width: 1600, height: size.height });
+    await expect(warning).toBeVisible();
+    await expectNoSidewaysScroll(page);
+    await page.screenshot({ path: testInfo.outputPath('reparto-dividido-ancho.png'), fullPage: true });
+    await page.setViewportSize(size);
+  }
+
+  await page.reload();
+  await expect(payroll.getByLabel('Monto de Pastor Samuel Ortiz en Efectivo')).toHaveValue('1.800.000');
+  await expect(payroll.getByLabel('Monto de Pastor Samuel Ortiz en Nequi del pastor')).toHaveValue('1.200.000');
+
+  // The warning does not keep the reconciliation from closing.
+  const open = page.getByRole('region', { name: /conciliación abierta/i });
+  await open.getByRole('checkbox', { name: church.treasurer }).check();
+  await open.getByRole('button', { name: 'Cerrar conciliación' }).click();
+  await page.getByRole('alertdialog', { name: 'Cerrar conciliación' }).getByRole('button', { name: 'Cerrar', exact: true }).click();
+  await expect(distribution).toHaveCount(0);
+
+  // The next one brings the line divided the same way.
+  await page.getByRole('button', { name: 'Abrir conciliación' }).click();
+  await expect(payroll.getByLabel('Monto de Pastor Samuel Ortiz en Efectivo')).toHaveValue('1.800.000');
+  await expect(payroll.getByLabel('Monto de Pastor Samuel Ortiz en Nequi del pastor')).toHaveValue('1.200.000');
+  await payroll.getByRole('button', { name: 'Quitar la parte de Nequi del pastor' }).click();
+  await expect(payroll.getByTestId('line-total-parts')).toHaveCount(0);
 });

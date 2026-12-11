@@ -269,6 +269,28 @@ describe('the template of the next distribution', () => {
     expect(next.id).not.toBe(meeting.id);
   });
 
+  it('brings a line divided between accounts with the same parts (issue 166)', async () => {
+    const parts: [string, string][] = [
+      [a.cashId, '1.800.000'],
+      [a.nequiId, '1.200.000'],
+    ];
+    await save([line(items['Nómina'], parts, { concept: 'Pastor Samuel Ortiz' })]);
+    await close();
+    await openReconciliation(db, a.treasurerId, NEXT_MEETING);
+
+    expect(shown((await distribution()).lines)).toEqual([
+      {
+        lineItemId: items['Nómina'],
+        concept: 'Pastor Samuel Ortiz',
+        ministryId: administrationId,
+        parts: [
+          { accountId: a.cashId, amount: pesos(1_800_000) },
+          { accountId: a.nequiId, amount: pesos(1_200_000) },
+        ],
+      },
+    ]);
+  });
+
   it('refuses with a clear error a line of another reconciliation', async () => {
     const kept = line(items['Arriendo'], [[a.cashId, '1.200.000']], { concept: 'Arriendo' });
     await save([kept]);

@@ -243,3 +243,118 @@ describe('the step Reparto of the reconciliation (issue 164)', () => {
     expect(screen.queryByRole('button')).toBeNull();
   });
 });
+
+describe('dividing a line between accounts (issue 166)', () => {
+  const TREASURER_PAY = 'Nómina · Tesorera Lucía Vargas';
+  const amountIn = (account: string) => screen.getByRole<HTMLInputElement>('textbox', { name: `Monto de Tesorera Lucía Vargas en ${account}` });
+
+  it('adds a part in the first account the line does not use, shows the total of the line and saves both', async () => {
+    show();
+    const pay = lineOf(TREASURER_PAY);
+    expect(pay.queryByText(/Total de la línea/)).toBeNull();
+    expect(pay.queryByRole('button', { name: /Quitar la parte/ })).toBeNull();
+
+    fireEvent.click(pay.getByRole('button', { name: 'Dividir' }));
+    expect(amountIn('Efectivo').value).toBe('');
+    fireEvent.change(amountIn('Efectivo'), { target: { value: '100000' } });
+
+    expect(pay.getByTestId('line-total-parts').textContent).toBe('Total de la línea $500.000');
+    expect(strip().getByTestId('left-a-ef').textContent).toBe('$3.006.000');
+    expect(strip().getByTestId('left-a-nt').textContent).toBe('$2.237.500');
+    await waitFor(() =>
+      expect(lastSaved().lines[1].parts).toEqual([
+        { accountId: 'a-nt', amount: '400.000' },
+        { accountId: 'a-ef', amount: '100.000' },
+      ]),
+    );
+  });
+
+  it('edits the account and the amount of each part, offering only accounts the other parts do not use', async () => {
+    show();
+    const pay = lineOf(TREASURER_PAY);
+    fireEvent.click(pay.getByRole('button', { name: 'Dividir' }));
+
+    const options = (name: string) =>
+      within(pay.getByRole('combobox', { name }))
+        .getAllByRole('option')
+        .map((option) => option.textContent);
+    expect(options('Cuenta de Tesorera Lucía Vargas, parte 1')).toEqual(['Nequi del tesorero', 'Nequi del pastor']);
+    expect(options('Cuenta de Tesorera Lucía Vargas, parte 2')).toEqual(['Efectivo', 'Nequi del pastor']);
+
+    fireEvent.change(pay.getByRole('combobox', { name: 'Cuenta de Tesorera Lucía Vargas, parte 2' }), { target: { value: 'a-np' } });
+    fireEvent.change(amountIn('Nequi del pastor'), { target: { value: '50000' } });
+    fireEvent.change(amountIn('Nequi del tesorero'), { target: { value: '350000' } });
+
+    expect(pay.getByTestId('line-total-parts').textContent).toBe('Total de la línea $400.000');
+    expect(strip().getByTestId('left-a-np').textContent).toBe('$150.000');
+    await waitFor(() =>
+      expect(lastSaved().lines[1].parts).toEqual([
+        { accountId: 'a-nt', amount: '350.000' },
+        { accountId: 'a-np', amount: '50.000' },
+      ]),
+    );
+  });
+
+  it('removes a part, and Dividir is gone while the line uses every account', async () => {
+    show();
+    const pay = lineOf(TREASURER_PAY);
+    fireEvent.click(pay.getByRole('button', { name: 'Dividir' }));
+    fireEvent.click(pay.getByRole('button', { name: 'Dividir' }));
+    expect(pay.queryByRole('button', { name: 'Dividir' })).toBeNull();
+
+    fireEvent.click(pay.getByRole('button', { name: 'Quitar la parte de Nequi del tesorero' }));
+    fireEvent.click(pay.getByRole('button', { name: 'Quitar la parte de Nequi del pastor' }));
+
+    expect(pay.queryByRole('button', { name: /Quitar la parte/ })).toBeNull();
+    expect(pay.queryByText(/Total de la línea/)).toBeNull();
+    expect(pay.getByRole('button', { name: 'Dividir' })).toBeTruthy();
+    expect(strip().getByTestId('left-a-nt').textContent).toBe('$2.637.500');
+    await waitFor(() => expect(lastSaved().lines[1].parts).toEqual([{ accountId: 'a-ef', amount: '' }]));
+  });
+
+  it('shows the pastor the parts of a divided line in text, and its total', () => {
+    const divided = line('0b6f6d3e-2a43-4d55-9f43-000000000008', payroll.id, 'a-ef', 1_800_000, {
+      concept: 'Pastor Samuel Ortiz',
+      parts: [
+        { accountId: 'a-ef', amount: pesos(1_800_000) },
+        { accountId: 'a-nt', amount: pesos(1_200_000) },
+      ],
+    });
+    show({ canWrite: false, distribution: distribution({ lines: [divided] }) });
+
+    const pay = lineOf('Nómina · Pastor Samuel Ortiz');
+    expect(pay.getByText('Efectivo $1.800.000 + Nequi del tesorero $1.200.000')).toBeTruthy();
+    expect(pay.getByText('$3.000.000')).toBeTruthy();
+    expect(screen.queryByRole('button')).toBeNull();
+  });
+});
+
+describe('the warning of an overdrawn account (issue 166)', () => {
+  const warnings = () => screen.queryAllByTestId('overdraft').map((warning) => warning.textContent);
+  const rentAmount = () => screen.getByRole('textbox', { name: 'Monto de Arriendo del templo en Nequi del pastor' });
+
+  it('says how much is missing in each overdrawn account, in its figure too, until it is fixed', async () => {
+    show();
+    expect(warnings()).toEqual([]);
+
+    fireEvent.change(rentAmount(), { target: { value: '1600000' } });
+    expect(warnings()).toEqual(['Faltan $200.000 en Nequi del pastor. Cambie la cuenta de alguna línea o baje un monto. No impide cerrar.']);
+    expect(strip().getByTestId('left-a-np').textContent).toBe('Faltan $200.000');
+    expect(totals().getByText('Faltan $200.000')).toBeTruthy();
+    // It never blocks: what is typed is saved anyway.
+    await waitFor(() => expect(lastSaved().lines[2].parts).toEqual([{ accountId: 'a-np', amount: '1.600.000' }]));
+
+    fireEvent.change(screen.getByRole('textbox', { name: 'Monto de Tesorera Lucía Vargas en Nequi del tesorero' }), { target: { value: '3000000' } });
+    expect(warnings()).toHaveLength(2);
+
+    fireEvent.change(rentAmount(), { target: { value: '1400000' } });
+    expect(warnings()).toEqual([expect.stringContaining('Faltan $362.500 en Nequi del tesorero.')]);
+    expect(strip().getByTestId('left-a-np').textContent).toBe('$0');
+  });
+
+  it('shows it to the pastor too', () => {
+    show({ canWrite: false, distribution: distribution({ lines: [line(LINES[2].id, rent.id, 'a-np', 1_600_000)] }) });
+
+    expect(warnings()).toEqual([expect.stringContaining('Faltan $200.000 en Nequi del pastor.')]);
+  });
+});
