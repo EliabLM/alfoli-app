@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { centsFromDecimal, decimalFromCents, formatPesos, groupPesos, parsePesos } from './money';
+import { centsFromDecimal, decimalFromCents, formatPesos, groupPesos, shortPesos, parsePesos } from './money';
 
 describe('parsePesos', () => {
   it('reads whole pesos written with thousands separators, exactly', () => {
@@ -55,6 +55,32 @@ describe('formatPesos', () => {
   it('writes a negative balance with a minus sign before the peso sign', () => {
     expect(formatPesos(-2_500_000n)).toBe('\u2212$25.000');
     expect(formatPesos(-8_000_000n)).toBe('\u2212$80.000');
+  });
+});
+
+describe('shortPesos (issue 242)', () => {
+  it('abbreviates thousands and millions, rounded, for the eye only', () => {
+    expect(shortPesos(50_000_000n)).toBe('$500 mil');
+    expect(shortPesos(100_000_000n)).toBe('$1 M');
+    expect(shortPesos(149_200_000n)).toBe('$1,5 M');
+    expect(shortPesos(123_456_700_000n)).toBe('$1234,6 M');
+  });
+
+  it('writes small amounts and zero in full', () => {
+    expect(shortPesos(0n)).toBe('$0');
+    expect(shortPesos(85_000n)).toBe('$850');
+  });
+
+  it('abbreviates negatives too, with the true minus sign', () => {
+    expect(shortPesos(-1_333_300n)).toBe('\u2212$13 mil');
+    expect(shortPesos(-252_500n)).toBe('\u2212$3 mil');
+    expect(shortPesos(-25_000_000n)).toBe('\u2212$250 mil');
+    expect(shortPesos(-150_000_000n)).toBe('\u2212$1,5 M');
+    expect(shortPesos(-85_000n)).toBe('\u2212$850');
+  });
+
+  it('never has a negative zero', () => {
+    expect(shortPesos(-40n)).toBe('$0');
   });
 });
 
