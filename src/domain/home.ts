@@ -6,9 +6,9 @@
 
 import type { MoneyAccount } from './accounts';
 import { fortnightSummary } from './fortnight-summary';
-import type { Outflow } from './fund-ledger';
+import { fundsOverview, type Outflow } from './fund-ledger';
 import type { Fund } from './funds';
-import { incomeKind, type Entry } from './ledger';
+import { generalFund, incomeKind, ledger, type Entry } from './ledger';
 import type { MinutesSheet, MinutesSummary } from './minutes';
 import type { Cents } from './money';
 import {
@@ -129,8 +129,27 @@ const closedLatestFirst = (reconciliations: readonly Reconciliation[]) =>
     .filter((reconciliation) => reconciliation.status === 'CLOSED')
     .sort((a, b) => (b.closedAt?.getTime() ?? 0) - (a.closedAt?.getTime() ?? 0));
 
-function homeBalances(): Balances {
-  return { general: { total: 0n, byAccount: [] }, funds: [], openingNote: null };
+export const OPENING_NOTE = 'Con los saldos iniciales que cargó.';
+
+/** Nothing but opening balances moves the money, and there is at least one. */
+const onlyOpeningBalances = ({ entries, outflows, openings }: HomeInput) =>
+  entries.length + openings.length > 0 && outflows.length === 0 && entries.every((entry) => entry.type === 'OPENING_BALANCE');
+
+/** The balances as the Libro and the screen Fondos add them up. */
+function homeBalances(input: HomeInput, isNew: boolean): Balances {
+  const { funds, entries, accounts } = input;
+  const general = generalFund(funds);
+  const book = ledger(funds, entries, { accounts, fundId: general?.id });
+  // Neither the last movement of each fund nor the deactivated ones are shown here.
+  const setAside = fundsOverview({ ...input, reconciliations: [], deactivatedOn: new Map() });
+  return {
+    general: {
+      total: book.total,
+      byAccount: book.byAccount.map(({ accountId, name, balance }) => ({ accountId, name, balance })),
+    },
+    funds: setAside.funds.map(({ id, name, balance }) => ({ id, name, balance })),
+    openingNote: isNew && onlyOpeningBalances(input) ? OPENING_NOTE : null,
+  };
 }
 
 /** The last meeting as its minutes read it: the summary as it is, and only the accounts that differ. */
@@ -147,7 +166,8 @@ function lastMeetingBlock({ id, fortnight, meetingDate, sheet }: LastMinutes): L
   };
 }
 
-export function home({ today, funds, entries, reconciliations, lastMinutes }: HomeInput): Home {
+export function home(input: HomeInput): Home {
+  const { today, funds, entries, reconciliations, lastMinutes } = input;
   const open = reconciliations.find((reconciliation) => reconciliation.status === 'OPEN') ?? null;
   const closed = closedLatestFirst(reconciliations);
   const lastClosed = closed[0] ?? null;
@@ -162,7 +182,7 @@ export function home({ today, funds, entries, reconciliations, lastMinutes }: Ho
   const fortnight = open?.fortnight ?? fortnightOf(today);
 
   return {
-    balances: homeBalances(),
+    balances: homeBalances(input, isNew),
     lastMeeting: lastMinutes && lastMeetingBlock(lastMinutes),
     nextMeeting: {
       fortnight: capitalized(fortnightName(fortnight)),
