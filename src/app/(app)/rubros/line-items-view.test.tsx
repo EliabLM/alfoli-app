@@ -57,9 +57,9 @@ function server(answers: Partial<Record<keyof LineItemActions, FormState>> = {})
   return { actions, sent };
 }
 
-function renderView({ canWrite = true, ...rest }: { canWrite?: boolean } & Partial<ReturnType<typeof server>> = {}) {
+function renderView({ canWrite = true, items = ITEMS, ...rest }: { canWrite?: boolean; items?: LineItem[] } & Partial<ReturnType<typeof server>> = {}) {
   const fake = { ...server(), ...rest };
-  render(<LineItemsView items={ITEMS} funds={FUNDS} ministries={MINISTRIES} canWrite={canWrite} actions={fake.actions} />);
+  render(<LineItemsView items={items} funds={FUNDS} ministries={MINISTRIES} canWrite={canWrite} actions={fake.actions} />);
   return fake;
 }
 
@@ -189,10 +189,10 @@ describe('Rubros: editing one', () => {
   });
 
   it('offers the deactivated ministry it already has', () => {
-    renderView();
-    edit('Sonido');
+    renderView({ items: [lineItem('r-retreat', 'Retiro', { ministryId: 'm-old' })] });
+    edit('Retiro');
 
-    expect(options(form('Editar rubro').getByLabelText(/^Ministerio por defecto/))).toEqual(['Administración', 'Alabanza']);
+    expect(options(form('Editar rubro').getByLabelText(/^Ministerio por defecto/))).toEqual(['Administración', 'Alabanza', 'Eventos']);
   });
 
   it('does not let the type of a fixed one change', async () => {
