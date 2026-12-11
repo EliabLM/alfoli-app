@@ -309,7 +309,12 @@ export function getMinutes(db: Db, userId: string, reconciliationId: string): Pr
         ...line,
         ...(from && {
           distribution: true,
-          distributionLine: { id: from.id, position, part: from.parts.findIndex((part) => part.accountId === entry.accountId) },
+          // Only the parts with money passed to the book: a part in zero is not counted.
+          distributionLine: {
+            id: from.id,
+            position,
+            part: from.parts.filter((part) => part.amount > 0n).findIndex((part) => part.accountId === entry.accountId),
+          },
           // A transfer has no line item in the book: its line has.
           lineItemName: line.lineItemName ?? lineItemName.get(from.lineItemId) ?? null,
         }),

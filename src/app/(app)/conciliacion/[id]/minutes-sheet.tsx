@@ -96,12 +96,14 @@ export function blockFoot(block: MinutesBlock<MinutesLine>, left: bigint): strin
 
 /**
  * What a row reads: its name, the detail under it, the amount and the account
- * on the right. A part of a line of the distribution after the first one only
- * reads its account, as the title (`part`), as in the Design of spec 156.
+ * on the right. A part of a line of the distribution after the first row of
+ * its line (`before` is the row above) only reads its account, as the title
+ * (`part`), as in the Design of spec 156.
  */
 export function rowWords(
   kind: MinutesBlockKind,
   row: MinutesLine,
+  before?: MinutesLine,
 ): { title: string; detail?: string; amount: bigint; account?: string; part?: boolean } {
   const withDate = (...parts: (string | null)[]) => [...parts, dayLabel(row.date)].filter(Boolean).join(' · ');
   switch (kind) {
@@ -113,7 +115,7 @@ export function rowWords(
       const toFund = row.transfer?.toFundName;
       // A line of a distribution passed to the book (issue 165): its concept, its line item and whether it is a payment.
       if (row.distributionLine) {
-        if (row.distributionLine.part > 0) return { title: row.accountName, amount: row.amount, part: true };
+        if (before?.distributionLine?.id === row.distributionLine.id) return { title: row.accountName, amount: row.amount, part: true };
         const type = toFund ? `Traslado a ${toFund}` : 'Pago';
         return { title: row.concept, detail: [row.lineItemName, type].filter(Boolean).join(' · '), amount: row.amount, account: row.accountName };
       }
@@ -171,8 +173,8 @@ function ReversedMark({ reversal }: { reversal: LaterReversal }) {
   );
 }
 
-function Row({ kind, row }: { kind: MinutesBlockKind; row: MinutesLine }) {
-  const { title, detail, amount, account, part } = rowWords(kind, row);
+function Row({ kind, row, before }: { kind: MinutesBlockKind; row: MinutesLine; before?: MinutesLine }) {
+  const { title, detail, amount, account, part } = rowWords(kind, row, before);
   const nameless = kind === 'TITHES' && !row.memberName;
   return (
     <li className="flex items-start gap-3 py-2.5">
@@ -295,7 +297,7 @@ function Block({ block, left, money }: { block: MinutesBlock<MinutesLine>; left:
             ? block.byAccount.map((line) => (
                 <OpeningRow key={line.accountId} line={line} balances={block.rows.filter((row) => row.accountId === line.accountId)} />
               ))
-            : block.rows.map((row) => <Row key={row.id} kind={block.kind} row={row} />)}
+            : block.rows.map((row, index) => <Row key={row.id} kind={block.kind} row={row} before={block.rows[index - 1]} />)}
         </ul>
         {block.kind === 'TITHES' && block.byAccount.length > 0 && (
           <div role="group" aria-labelledby={accountsId} className="-mx-4 flex flex-col gap-1 border-t border-border bg-muted px-4 py-2.5">

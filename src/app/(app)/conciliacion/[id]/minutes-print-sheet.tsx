@@ -112,8 +112,8 @@ function OpeningRows({ block }: { block: MinutesBlock<MinutesLine> }) {
 }
 
 function EntryRows({ block }: { block: MinutesBlock<MinutesLine> }) {
-  return block.rows.map((row) => {
-    const { title, detail, amount, account, part } = rowWords(block.kind, row);
+  return block.rows.map((row, index) => {
+    const { title, detail, amount, account, part } = rowWords(block.kind, row, block.rows[index - 1]);
     return (
       <tr key={row.id} className="break-inside-avoid">
         <td className={cn(CELL, 'break-words')}>
