@@ -55,6 +55,25 @@ const plan = (balances: ReturnType<typeof line>[], entries: Entry[] = [], date =
 const openingIn = (fundId: string, accountId: string, amount: bigint, extra: Partial<Entry> = {}): Entry =>
   opening(fundId, accountId === cash.id ? 'CASH' : 'TRANSFER', amount, { accountId, ...extra });
 
+describe('opening balances of a deactivated fund (issue 225)', () => {
+  const refusal = { ok: false, errors: ['El fondo «Fondo viejo» está desactivado. Reactívelo para cambiar este movimiento.'] };
+
+  it('refuses correcting or removing the one it has, because its balance would change', () => {
+    const loaded = openingIn(old.id, cash.id, 5_000_000n);
+    expect(plan([line(old.id, cash.id, '60.000')], [loaded])).toEqual(refusal);
+    expect(plan([line(old.id, cash.id, '')], [loaded])).toEqual(refusal);
+  });
+
+  it('allows changing only its date, and the balances of other funds sent along', () => {
+    const loaded = openingIn(old.id, cash.id, 5_000_000n);
+    expect(plan([line(old.id, cash.id, '50.000'), line(general.id, cash.id, '80.000')], [loaded], '2026-12-20')).toMatchObject({
+      ok: true,
+      update: [{ next: { fundId: old.id, date: '2026-12-20' } }],
+      create: [{ fundId: general.id }],
+    });
+  });
+});
+
 describe('planOpenOpening', () => {
   it('opens the first reconciliation of the church, named like any other', () => {
     expect(planOpenOpening([], new Date('2027-01-03T20:00:00Z'))).toEqual({

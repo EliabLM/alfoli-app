@@ -6,7 +6,7 @@
  */
 
 import type { Fund, Rejection } from './funds';
-import { fundBalances, isCalendarDate, MAX_CONCEPT_LENGTH, type Entry, type EntryType } from './ledger';
+import { fundBalances, isCalendarDate, MAX_CONCEPT_LENGTH, type Entry, type EntryType, type PlannedEntry } from './ledger';
 import { formatPesos, groupPesos, parsePesos, type Cents } from './money';
 import { fortnightName } from './reconciliation';
 import { dayLabel } from './time';
@@ -136,6 +136,14 @@ export function planOutflowEdit(
 export function planOutflowDeletion(fund: Fund | undefined): { ok: true } | Rejection {
   const error = fund ? inactiveError(fund, 'borrar sus salidas') : 'El fondo no existe.';
   return error ? { ok: false, errors: [error] } : { ok: true };
+}
+
+/** A change of the book: the entry as it is and as it would be. A new one has no `before`; a deleted one, no `after`. */
+export type BookChange = { before?: PlannedEntry; after?: PlannedEntry };
+
+/** Why a change of the book is refused for what it does to a deactivated fund, or null (issue 225). */
+export function deactivatedFundRejection(_funds: readonly Fund[], _change: BookChange): Rejection | null {
+  return null;
 }
 
 const pesosText = (amount: Cents) => groupPesos((amount / 100n).toString());
