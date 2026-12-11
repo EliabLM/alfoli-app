@@ -318,7 +318,10 @@ export function minutesSheet<R extends MinutesRow>(
     summary: { tithes, offerings, fortnight: tithes + offerings, previous, total, distributed, left: total - distributed },
     blocks,
     control: closing.opening ? null : { accounts: [...closing.differences], countedCash: closing.countedCash },
-    distribution: distributionBlock ? distributionMoney(distributionBlock.rows, accounts, closing.available ?? []) : null,
+    // Only a distribution its closing passed to the book has the money of the block; the minutes before keep their foot.
+    distribution: distributionBlock?.rows.some((row) => row.distributionLine)
+      ? distributionMoney(distributionBlock.rows, accounts, closing.available ?? [])
+      : null,
   };
 }
 
