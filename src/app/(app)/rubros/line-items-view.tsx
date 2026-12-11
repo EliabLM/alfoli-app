@@ -27,7 +27,7 @@ export type LineItemActions = { create: Action; update: Action; change: Action }
 // form above it; where there is room, one table with the form beside it.
 
 /** The columns of the table: line item, type and what can be done. */
-const COLUMNS = '@xl:grid-cols-[minmax(0,1fr)_13rem_15rem] @xl:gap-x-3';
+const COLUMNS = '@xl:grid-cols-[minmax(0,1fr)_11rem_13rem] @xl:gap-x-3';
 
 /** What each fixed one is for, in the distribution. */
 const FIXED_NOTE: Record<Exclude<LineItemKind, 'REGULAR'>, string> = {
@@ -294,7 +294,7 @@ export function LineItemsView({
 
       <div className="flex flex-col gap-4 lg:flex-row-reverse lg:items-start lg:gap-5">
         {canWrite && (
-          <div className="flex flex-col lg:w-[340px] lg:flex-none">
+          <div className="flex flex-col lg:w-[300px] lg:flex-none">
             {open === 'new' || editing ? (
               <LineItemForm
                 // Another one starts the form again.
