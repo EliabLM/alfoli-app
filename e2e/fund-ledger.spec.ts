@@ -52,7 +52,8 @@ test('the treasurer records two outflows of a fund, repeats one and corrects the
   await expect(form(page).getByRole('heading', { name: 'Corregir salida' })).toBeVisible();
   await form(page).getByLabel('Monto').fill('120000');
   await form(page).getByRole('button', { name: 'Guardar cambios' }).click();
-  await expect(page.getByRole('status')).toContainText('Se corrigió');
+  // The fund is still below zero: the warning says so instead of a plain «Se corrigió la salida.».
+  await expect(page.getByRole('status')).toContainText('Esta salida deja el fondo «Diezmo de diezmos» en −$290.000.');
   await expect(movement(page, 'Líder de alabanza: Ana Gómez')).toContainText('Sale $120.000');
 
   await expect(balance(page)).toContainText('−$290.000');
