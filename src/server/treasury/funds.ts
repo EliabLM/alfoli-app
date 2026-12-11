@@ -90,7 +90,10 @@ export function deleteFund(db: Db, userId: string, fundId: string): Promise<void
   return asTreasurer(db, userId, async ({ tx, log }) => {
     // Its outflows count too: they keep a fund in the book as its entries do (issue 170).
     const entryCount = (await tx.entry.count({ where: { fundId } })) + (await tx.fundEntry.count({ where: { fundId } }));
-    const { fund } = orThrow(planFundDeletion(await loadFunds(tx), fundId, { entryCount }));
+    const destinationOf = await tx.lineItem.findMany({ where: { toFundId: fundId }, select: { name: true }, orderBy: { name: 'asc' } });
+    const { fund } = orThrow(
+      planFundDeletion(await loadFunds(tx), fundId, { entryCount, destinationOf: destinationOf.map((lineItem) => lineItem.name) }),
+    );
     await tx.fund.delete({ where: { id: fund.id } });
     await log({ action: 'fund.deleted', entity: 'Fund', entityId: fund.id, before: fundSnapshot(fund) });
   });

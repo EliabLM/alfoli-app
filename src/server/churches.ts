@@ -43,9 +43,19 @@ export async function createChurch(db: Db, input: NewChurchInput): Promise<{ chu
     await enterChurch(tx, churchId);
     await tx.church.create({ data: { id: churchId, name: plan.churchName } });
     await tx.membership.create({ data: { id: randomUUID(), churchId, userId, role: 'TREASURER' } });
-    await tx.fund.createMany({ data: plan.funds.map((fund) => ({ id: randomUUID(), churchId, ...fund })) });
-    await tx.ministry.createMany({
-      data: plan.ministries.map((ministry) => ({ id: randomUUID(), churchId, ...ministry })),
+    const funds = plan.funds.map((fund) => ({ id: randomUUID(), churchId, ...fund }));
+    await tx.fund.createMany({ data: funds });
+    const ministries = plan.ministries.map((ministry) => ({ id: randomUUID(), churchId, ...ministry }));
+    await tx.ministry.createMany({ data: ministries });
+    const titheOfTithesId = funds.find((fund) => fund.kind === 'TITHE_OF_TITHES')!.id;
+    const administrationId = ministries.find((ministry) => ministry.kind === 'ADMINISTRATION')!.id;
+    await tx.lineItem.createMany({
+      data: plan.lineItems.map((lineItem) => ({
+        id: randomUUID(),
+        churchId,
+        ...lineItem,
+        ...(lineItem.type === 'TRANSFER' ? { toFundId: titheOfTithesId } : { ministryId: administrationId }),
+      })),
     });
     await tx.moneyAccount.createMany({
       data: plan.accounts.map((account) => ({ id: randomUUID(), churchId, ...account })),
@@ -62,6 +72,7 @@ export async function createChurch(db: Db, input: NewChurchInput): Promise<{ chu
         funds: plan.funds.map((fund) => fund.name),
         ministries: plan.ministries.map((ministry) => ministry.name),
         accounts: plan.accounts.map((account) => account.name),
+        lineItems: plan.lineItems.map((lineItem) => lineItem.name),
       },
     });
   });
