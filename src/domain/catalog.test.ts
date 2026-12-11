@@ -32,7 +32,7 @@ describe('planNewItem', () => {
       ok: false,
       errors: ['Falta el nombre del ministerio.'],
     });
-    expect(planNewItem('rubro', items, { name: '' })).toEqual({ ok: false, errors: ['Falta el nombre del rubro.'] });
+    expect(planNewItem('rubro', items, { name: '' })).toEqual({ ok: false, errors: ['Escriba el nombre del rubro.'] });
   });
 
   it('rejects a name that is too long', () => {
@@ -135,5 +135,15 @@ describe('planItemDeletion', () => {
       ok: false,
       errors: ['El rubro no existe.'],
     });
+  });
+});
+
+describe('a ministry that line items use by default (issue 163)', () => {
+  it('is not deleted: it can be deactivated', () => {
+    expect(planItemDeletion('ministerio', items, 'd', { movementCount: 0, defaultOf: ['Arriendo', 'Aseo'] })).toEqual({
+      ok: false,
+      errors: ['El ministerio «Damas» es el ministerio por defecto de «Arriendo», «Aseo»: no se puede borrar, solo desactivar.'],
+    });
+    expect(planItemDeletion('ministerio', items, 'd', { movementCount: 0, defaultOf: [] })).toMatchObject({ ok: true });
   });
 });

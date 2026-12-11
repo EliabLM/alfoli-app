@@ -178,3 +178,13 @@ describe('planFundDeletion', () => {
     });
   });
 });
+
+describe('a fund that line items transfer to (issue 163)', () => {
+  it('is not deleted: it can be deactivated', () => {
+    expect(planFundDeletion(funds, protemplo.id, { entryCount: 0, destinationOf: ['Construcción'] })).toEqual({
+      ok: false,
+      errors: ['El fondo «Protemplo» es el destino de «Construcción»: no se puede borrar, solo desactivar.'],
+    });
+    expect(planFundDeletion(funds, protemplo.id, { entryCount: 0, destinationOf: [] })).toMatchObject({ ok: true });
+  });
+});

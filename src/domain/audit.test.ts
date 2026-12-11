@@ -425,3 +425,39 @@ describe('the catalog of accounts in the audit log (issue 160)', () => {
     ]);
   });
 });
+
+describe('the line items in the log (issue 163)', () => {
+  const names = { admin: 'Administración', temple: 'Protemplo' };
+
+  it('says what a payment is, with its ministry', () => {
+    expect(
+      describeChanges(null, { name: 'Aseo', kind: 'REGULAR', type: 'PAYMENT', ministryId: 'admin', toFundId: null, active: true }, names, 'LineItem'),
+    ).toEqual([
+      { field: 'Nombre', before: null, after: 'Aseo' },
+      { field: 'Tipo', before: null, after: 'Pago' },
+      { field: 'Ministerio', before: null, after: 'Administración' },
+      { field: 'Estado', before: null, after: 'Activo' },
+    ]);
+  });
+
+  it('says when it becomes a transfer to a fund', () => {
+    expect(
+      describeChanges(
+        { name: 'Aseo', type: 'PAYMENT', ministryId: 'admin', toFundId: null },
+        { name: 'Aseo', type: 'TRANSFER', ministryId: null, toFundId: 'temple' },
+        names,
+        'LineItem',
+      ),
+    ).toEqual([
+      { field: 'Tipo', before: 'Pago', after: 'Traslado a un fondo' },
+      { field: 'Ministerio', before: 'Administración', after: null },
+      { field: 'Fondo de destino', before: null, after: 'Protemplo' },
+    ]);
+  });
+
+  it('lists them among what a new church starts with', () => {
+    expect(describeChanges(null, { lineItems: ['Nómina', 'Otros gastos'] }, names, 'Church')).toEqual([
+      { field: 'Rubros', before: null, after: 'Nómina, Otros gastos' },
+    ]);
+  });
+});

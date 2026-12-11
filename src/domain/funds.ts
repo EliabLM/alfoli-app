@@ -92,7 +92,8 @@ export function planFundRestricted(funds: readonly Fund[], fundId: string, restr
 export function planFundDeletion(
   funds: readonly Fund[],
   fundId: string,
-  usage: { entryCount: number },
+  /** `destinationOf`: the line items that transfer to it. */
+  usage: { entryCount: number; destinationOf?: readonly string[] },
 ): { ok: true; fund: Fund } | Rejection {
   const fund = findFund(funds, fundId);
   if (!fund) return reject('El fondo no existe.');
