@@ -58,7 +58,7 @@ test('diezmo con miembro: the treasurer records a tithe under the member who gav
 
   const tithe = entryLine(page, member);
   await expect(tithe).toContainText(`Diezmo de diciembre ${tag}`);
-  await expect(tithe).toContainText('General');
+  // The Libro is the book of the fund General (issue 173): the line does not repeat the fund.
   await expect(tithe).toContainText('Nequi del tesorero');
   await expect(tithe).toContainText('$350.000');
 
