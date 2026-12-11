@@ -141,9 +141,18 @@ export function planOutflowDeletion(fund: Fund | undefined): { ok: true } | Reje
 /** A change of the book: the entry as it is and as it would be. A new one has no `before`; a deleted one, no `after`. */
 export type BookChange = { before?: PlannedEntry; after?: PlannedEntry };
 
-/** Why a change of the book is refused for what it does to a deactivated fund, or null (issue 225). */
-export function deactivatedFundRejection(_funds: readonly Fund[], _change: BookChange): Rejection | null {
-  return null;
+/**
+ * Why a change of the book is refused (issue 225), or null: no change leaves
+ * money in a deactivated fund, nor takes any out. One that leaves its balance
+ * as it was, such as another concept or date, goes through.
+ */
+export function deactivatedFundRejection(funds: readonly Fund[], { before, after }: BookChange): Rejection | null {
+  const was = fundBalances(before ? [before] : []);
+  const would = fundBalances(after ? [after] : []);
+  const errors = funds
+    .filter((fund) => !fund.active && (was.get(fund.id) ?? 0n) !== (would.get(fund.id) ?? 0n))
+    .map((fund) => `El fondo «${fund.name}» está desactivado. Reactívelo para cambiar este movimiento.`);
+  return errors.length > 0 ? { ok: false, errors } : null;
 }
 
 const pesosText = (amount: Cents) => groupPesos((amount / 100n).toString());

@@ -617,7 +617,7 @@ function direction(entry: Pick<Entry, 'type' | 'reversedType' | 'amount'>): { ty
 }
 
 /** What an entry adds to the funds and the accounts; a transfer takes from one place and gives to another. */
-function effects(entry: Entry): Effect[] {
+function effects(entry: PlannedEntry): Effect[] {
   const { fundId, accountId } = entry;
   const { type, amount } = direction(entry);
   switch (type) {
@@ -640,7 +640,7 @@ function effects(entry: Entry): Effect[] {
 }
 
 /** The balance of every fund that has entries, added up from them. */
-export function fundBalances(entries: readonly Entry[]): Map<string, Cents> {
+export function fundBalances(entries: readonly PlannedEntry[]): Map<string, Cents> {
   const balances = new Map<string, Cents>();
   for (const entry of entries) {
     for (const effect of effects(entry)) {
