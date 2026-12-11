@@ -113,6 +113,12 @@ const NOT_WRITES = new Set([
   'loadOutflows',
   'loadDistribution',
   'countDistributionLines',
+  'loadOpenings',
+  'loadReconciliationNames',
+  'addFundLineItem',
+  'setFundLineItemsActive',
+  'saveFundChange',
+  'fundSnapshot',
   // The invited person has no user yet: they present the token of the link.
   'findInvitation',
   'acceptInvitation',

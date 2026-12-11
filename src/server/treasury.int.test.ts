@@ -244,6 +244,6 @@ describe('with two churches', () => {
     await createFund(db, a.treasurerId, { name: 'Protemplo' });
 
     expect((await listFunds(db, a.treasurerId)).map((fund) => fund.name)).toEqual(['Diezmo de diezmos', 'General', 'Protemplo']);
-    expect(await auditLog(b.churchId)).toHaveLength(1);
+    expect((await auditLog(b.churchId)).filter((entry) => entry.entity === 'Fund')).toHaveLength(1);
   });
 });

@@ -261,13 +261,15 @@ describe('a fund with entries', () => {
   const oldIncome = () =>
     oldEntry(a, { type: 'INCOME', date: '2026-12-06', concept: 'Protemplo de antes', amount: '150000.00', fundId: building.id, accountId: a.cashId });
 
-  it('is not deleted, only deactivated, and keeps its money in its own book', async () => {
+  it('is not deleted, nor deactivated while it holds money, and keeps it in its own book', async () => {
     await oldIncome();
 
     await expect(deleteFund(db, a.treasurerId, building.id)).rejects.toMatchObject({
       errors: ['El fondo «Protemplo» tiene movimientos: no se puede borrar, solo desactivar.'],
     });
-    await setFundActive(db, a.treasurerId, building.id, false);
+    await expect(setFundActive(db, a.treasurerId, building.id, false)).rejects.toMatchObject({
+      errors: ['No se puede desactivar: el fondo tiene $150.000. Cuando sus salidas lo dejen en $0, podrá desactivarlo.'],
+    });
 
     expect(await getFundLedger(db, a.treasurerId, building.id)).toMatchObject({ balance: 15_000_000n });
   });

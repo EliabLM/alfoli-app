@@ -134,6 +134,7 @@ describe('a line item of the treasurer', () => {
     const general = await fundOf(a.treasurerId, 'GENERAL');
     const temple = await createFund(db, a.treasurerId, { name: 'Protemplo' });
     await setFundActive(db, a.treasurerId, temple.id, false);
+    const logged = await log(a.churchId);
 
     await expect(createLineItem(db, a.treasurerId, { name: 'X', type: 'TRANSFER', toFundId: general.id })).rejects.toMatchObject({
       errors: ['El fondo General no puede ser el destino: de él sale la plata.'],
@@ -141,7 +142,7 @@ describe('a line item of the treasurer', () => {
     await expect(createLineItem(db, a.treasurerId, { name: 'X', type: 'TRANSFER', toFundId: temple.id })).rejects.toMatchObject({
       errors: ['El fondo «Protemplo» está desactivado: elija otro.'],
     });
-    expect(await log(a.churchId)).toEqual([]);
+    expect(await log(a.churchId)).toEqual(logged);
   });
 
   it('does not point to a fund or a ministry of another church', async () => {
