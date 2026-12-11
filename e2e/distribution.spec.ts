@@ -27,6 +27,17 @@ test('reparto: fills the distribution from the template, keeps it while open and
   await page.getByRole('button', { name: 'Abrir conciliación' }).click();
   const distribution = page.getByRole('region', { name: 'Reparto', exact: true });
   await expect(distribution).toContainText('Es el primer reparto: salen todos los rubros activos en cero.');
+
+  // The steps of the meeting lead to each part, the real money too on a phone, where it is a tab of the count.
+  const steps = page.getByRole('navigation', { name: 'Pasos' });
+  await steps.getByRole('link', { name: '2 Plata real' }).click();
+  await expect(page.getByRole('region', { name: 'Plata real' })).toBeInViewport();
+  await steps.getByRole('link', { name: '3 Reparto' }).click();
+  await expect(steps.getByRole('link', { name: '3 Reparto' })).toHaveAttribute('aria-current', 'step');
+  await expect(distribution.getByRole('heading', { name: 'Reparto' })).toBeInViewport();
+  // On a very wide screen the lines are a table, as in the Design; narrower, one card each.
+  const header = distribution.getByTestId('lines-header');
+  await expect(header).toBeHidden();
   const left = distribution.getByRole('region', { name: 'Lo que queda' });
   await expect(left.getByTestId('left')).toHaveText('$4.000.000');
   // Otros gastos is for one fortnight: it is not in the template.
@@ -52,6 +63,15 @@ test('reparto: fills the distribution from the template, keeps it while open and
   await expect(distribution.getByRole('status').filter({ hasText: 'Guardado' })).toHaveText('Guardado · la conciliación sigue abierta');
   await expectNoSidewaysScroll(page);
   await page.screenshot({ path: testInfo.outputPath('reparto.png'), fullPage: true });
+  if (testInfo.project.name === 'laptop') {
+    const size = page.viewportSize()!;
+    await page.setViewportSize({ width: 1600, height: size.height });
+    await expect(header).toHaveText(/Rubro\s*Concepto\s*Cuenta y monto\s*Total/i);
+    await expect(distribution.getByRole('group', { name: /^Nómina/ }).getByText('$1.800.000', { exact: true })).toBeVisible();
+    await expectNoSidewaysScroll(page);
+    await page.screenshot({ path: testInfo.outputPath('reparto-ancho.png'), fullPage: true });
+    await page.setViewportSize(size);
+  }
 
   // It is there when the treasurer comes back.
   await page.reload();
