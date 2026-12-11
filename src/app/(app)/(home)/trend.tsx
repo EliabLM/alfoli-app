@@ -1,21 +1,10 @@
 import type { Trend } from '@/domain/home';
-import { formatPesos } from '@/domain/money';
+import { formatPesos, shortPesos } from '@/domain/money';
 
 // Tendencia, the last block of the home page (Design, «Inicio · spec 181»;
 // issue 185): the tithes and offerings of the last meetings, stacked, one bar
 // each. The bars are drawn with the figures of the domain (../../../domain/home.ts);
 // no money is added up here, only scaled to a height.
-
-/** A short total so that six of them fit a phone: «$1,5 M», «$500 mil». Rounded, for the eye only. */
-function shortPesos(cents: bigint): string {
-  const pesos = cents / 100n;
-  if (pesos >= 1_000_000n) {
-    const tenths = (pesos + 50_000n) / 100_000n;
-    return `$${tenths / 10n}${tenths % 10n === 0n ? '' : `,${tenths % 10n}`} M`;
-  }
-  if (pesos >= 1_000n) return `$${(pesos + 500n) / 1_000n} mil`;
-  return formatPesos(cents);
-}
 
 /** The share of the tallest bar, in whole percent: nothing negative is drawn. */
 const percent = (part: bigint, tallest: bigint) =>

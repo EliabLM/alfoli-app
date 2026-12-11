@@ -46,6 +46,17 @@ export function formatPesos(cents: Cents): string {
   return `${sign}$${group((absolute / CENTS_PER_PESO).toString())}`;
 }
 
+/** A short total so that six of them fit a phone: «$1,5 M», «$500 mil». Rounded, for the eye only. */
+export function shortPesos(cents: Cents): string {
+  const pesos = cents / 100n;
+  if (pesos >= 1_000_000n) {
+    const tenths = (pesos + 50_000n) / 100_000n;
+    return `$${tenths / 10n}${tenths % 10n === 0n ? '' : `,${tenths % 10n}`} M`;
+  }
+  if (pesos >= 1_000n) return `$${(pesos + 500n) / 1_000n} mil`;
+  return formatPesos(cents);
+}
+
 /** Regroups an amount while the treasurer types it, keeping only the digits. */
 export function groupPesos(text: string, options: { allowZero?: boolean } = {}): string {
   const typed = text.replace(/\D/g, '');
