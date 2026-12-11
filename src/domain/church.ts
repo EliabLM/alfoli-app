@@ -1,5 +1,6 @@
 import type { MinistryKind } from './catalog';
 import type { FundKind } from './funds';
+import type { LineItemKind, LineItemType } from './line-items';
 import { planUserName } from './user-name';
 
 /**
@@ -18,7 +19,11 @@ export type NewChurchPlan = {
   funds: { name: string; kind: FundKind }[];
   ministries: { name: string; kind: MinistryKind }[];
   accounts: { name: string; kind: MoneyAccountKind }[];
+  lineItems: InitialLineItem[];
 };
+
+/** The Diezmo de diezmos transfers to its fund; the payments are of Administración. */
+export type InitialLineItem = { name: string; kind: LineItemKind; type: LineItemType };
 
 /** CASH marks the account Efectivo (spec 155). */
 export type MoneyAccountKind = 'REGULAR' | 'CASH';
@@ -41,6 +46,12 @@ const INITIAL_MINISTRIES: { name: string; kind: MinistryKind }[] = [
 const INITIAL_ACCOUNTS: { name: string; kind: MoneyAccountKind }[] = [
   { name: 'Efectivo', kind: 'CASH' },
   { name: 'Nequi del tesorero', kind: 'REGULAR' },
+];
+/** The fixed line items of the distribution (issue 163). */
+const INITIAL_LINE_ITEMS: InitialLineItem[] = [
+  { name: 'Diezmo de diezmos', kind: 'TITHE_OF_TITHES', type: 'TRANSFER' },
+  { name: 'Nómina', kind: 'PAYROLL', type: 'PAYMENT' },
+  { name: 'Otros gastos', kind: 'OTHER_EXPENSES', type: 'PAYMENT' },
 ];
 
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
@@ -71,6 +82,7 @@ export function planNewChurch(input: NewChurchInput): PlanResult {
       funds: INITIAL_FUNDS.map((fund) => ({ ...fund })),
       ministries: INITIAL_MINISTRIES.map((ministry) => ({ ...ministry })),
       accounts: INITIAL_ACCOUNTS.map((account) => ({ ...account })),
+      lineItems: INITIAL_LINE_ITEMS.map((lineItem) => ({ ...lineItem })),
     },
   };
 }

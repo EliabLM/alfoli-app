@@ -101,5 +101,9 @@ export function planFundDeletion(
   if (usage.entryCount > 0) {
     return reject(`El fondo «${fund.name}» tiene movimientos: no se puede borrar, solo desactivar.`);
   }
+  if (usage.destinationOf?.length) {
+    const lineItems = usage.destinationOf.map((name) => `«${name}»`).join(', ');
+    return reject(`El fondo «${fund.name}» es el destino de ${lineItems}: no se puede borrar, solo desactivar.`);
+  }
   return { ok: true, fund };
 }
