@@ -6,7 +6,9 @@
 --   the three fixed ones are added: «Diezmo de diezmos» (a transfer to that
 --     fund), «Nómina» and «Otros gastos» (payments of Administración). A line
 --     item the church already had with one of those names, whatever its
---     capitals or accents, becomes the fixed one, active again.
+--     capitals or accents, becomes the fixed one, active again. Except a
+--     «Diezmo de diezmos» with expenses: it stays a payment, and the fixed one
+--     is added apart as «Diezmo de diezmos (traslado)».
 -- ---------------------------------------------------------------------------
 
 BEGIN;
@@ -25,6 +27,7 @@ ALTER TABLE "churches" NO FORCE ROW LEVEL SECURITY;
 ALTER TABLE "funds" NO FORCE ROW LEVEL SECURITY;
 ALTER TABLE "ministries" NO FORCE ROW LEVEL SECURITY;
 ALTER TABLE "line_items" NO FORCE ROW LEVEL SECURITY;
+ALTER TABLE "entries" NO FORCE ROW LEVEL SECURITY;
 
 UPDATE "line_items" l SET "ministry_id" = m."id"
 FROM "ministries" m
@@ -38,21 +41,35 @@ INSERT INTO "fixed_line_items" VALUES
   ('OTHER_EXPENSES', 'Otros gastos', 'otros gastos');
 
 -- The one each church already had: of two that differ by an accent, the one
--- written as the fixed one.
+-- written as the fixed one. One with expenses never becomes a transfer.
 UPDATE "line_items" l SET "kind" = found."kind", "active" = true
 FROM (
   SELECT DISTINCT ON (i."church_id", f."kind") i."id", f."kind"
   FROM "line_items" i
   JOIN "fixed_line_items" f ON translate(lower(i."name"), 'áéíóúÁÉÍÓÚ', 'aeiouaeiou') = f."plain"
+  WHERE f."kind" <> 'TITHE_OF_TITHES'
+    OR NOT EXISTS (SELECT 1 FROM "entries" e WHERE e."church_id" = i."church_id" AND e."line_item_id" = i."id")
   ORDER BY i."church_id", f."kind", (lower(i."name") = lower(f."name")) DESC, i."created_at", i."id"
 ) found
 WHERE l."id" = found."id";
 
+-- With the first of its names that the church has free.
 INSERT INTO "line_items" ("id", "church_id", "name", "kind", "ministry_id")
-SELECT gen_random_uuid(), c."id", f."name", f."kind", m."id"
+SELECT gen_random_uuid(), c."id", free."name", f."kind", m."id"
 FROM "churches" c
 CROSS JOIN "fixed_line_items" f
 JOIN "ministries" m ON m."church_id" = c."id" AND m."kind" = 'ADMINISTRATION'
+CROSS JOIN LATERAL (
+  SELECT n."name"
+  FROM (
+    SELECT s AS "position",
+      f."name" || CASE s WHEN 0 THEN '' WHEN 1 THEN ' (traslado)' ELSE ' (traslado ' || s || ')' END AS "name"
+    FROM generate_series(0, 100) s
+  ) n
+  WHERE NOT EXISTS (SELECT 1 FROM "line_items" l WHERE l."church_id" = c."id" AND lower(l."name") = lower(n."name"))
+  ORDER BY n."position"
+  LIMIT 1
+) free
 WHERE NOT EXISTS (SELECT 1 FROM "line_items" l WHERE l."church_id" = c."id" AND l."kind" = f."kind");
 
 UPDATE "line_items" l SET "type" = 'TRANSFER', "ministry_id" = NULL, "to_fund_id" = g."id"
@@ -78,6 +95,7 @@ CREATE UNIQUE INDEX "line_items_one_fixed_per_church" ON "line_items"("church_id
 CREATE INDEX "line_items_church_id_ministry_id_idx" ON "line_items"("church_id", "ministry_id");
 CREATE INDEX "line_items_church_id_to_fund_id_idx" ON "line_items"("church_id", "to_fund_id");
 
+ALTER TABLE "entries" FORCE ROW LEVEL SECURITY;
 ALTER TABLE "line_items" FORCE ROW LEVEL SECURITY;
 ALTER TABLE "ministries" FORCE ROW LEVEL SECURITY;
 ALTER TABLE "funds" FORCE ROW LEVEL SECURITY;
