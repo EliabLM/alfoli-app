@@ -71,6 +71,17 @@ describe('planNewFund', () => {
     });
     expect(planNewFund(withInactive, { name: 'ofrendas' })).toMatchObject({ ok: false });
   });
+
+  it('rejects a name that differs only in its accents, as with the line items', () => {
+    const withMissions = [...funds, { ...protemplo, id: 'f-3', name: 'Misiones' }];
+    const taken = { ok: false, errors: ['Ya hay un fondo con ese nombre. Use otro.'] };
+
+    expect(planNewFund(withMissions, { name: 'Misíones' })).toEqual(taken);
+    expect(planNewFund(withMissions, { name: 'MISIÓNES' })).toEqual(taken);
+    expect(planFundRename(withMissions, protemplo.id, 'Misiónes')).toEqual(taken);
+    // A fund can be renamed to add or drop its own accent.
+    expect(planFundRename(withMissions, 'f-3', 'Misíones')).toMatchObject({ ok: true, after: { name: 'Misíones' } });
+  });
 });
 
 describe('planFundRename', () => {
