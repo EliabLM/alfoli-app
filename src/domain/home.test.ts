@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { MoneyAccount } from './accounts';
 import type { Outflow } from './fund-ledger';
 import type { Fund } from './funds';
-import { home, lastMeetingOf, type HomeInput, type LastMinutes } from './home';
+import { home, lastMeetingOf, recentMeetingsOf, type HomeInput, type LastMinutes } from './home';
 import type { Entry } from './ledger';
 import { fortnightName, planOpen, type AccountDifference, type Reconciliation } from './reconciliation';
 
@@ -60,6 +60,7 @@ const input = (extra: Partial<HomeInput> = {}): HomeInput => ({
   entries: [],
   reconciliations: [openingOne, lastMeeting],
   lastMinutes: null,
+  recentMinutes: [],
   accounts,
   outflows: [],
   openings: [],
@@ -349,5 +350,74 @@ describe('home: Última reunión (issue 184)', () => {
     expect(lastMeetingOf([lastMeeting, open, earlier, openingOne])).toBe(lastMeeting);
     expect(lastMeetingOf([openingOne, open])).toBeNull();
     expect(lastMeetingOf([])).toBeNull();
+  });
+});
+
+// Issue 185: Tendencia, the last 6 closed reconciliations as stacked bars.
+describe('home: Tendencia (issue 185)', () => {
+  /** A closed one, with the minutes the trend reads its tithes and offerings from. */
+  const meeting = (n: number, fortnight: string, tithes: number, offerings: number) => {
+    const closed = reconciliation(`r-t${n}`, fortnight, '2026-12-20', { closedAt: new Date(Date.UTC(2026, 0, n, 22)) });
+    const minutes: LastMinutes = {
+      id: closed.id,
+      fortnight,
+      meetingDate: closed.meetingDate,
+      sheet: { summary: { ...summary, tithes: pesos(tithes), offerings: pesos(offerings), fortnight: pesos(tithes + offerings) }, control: null },
+    };
+    return { closed, minutes };
+  };
+  const trendOf = (meetings: ReturnType<typeof meeting>[], extra: Partial<HomeInput> = {}) =>
+    home(
+      input({
+        reconciliations: [openingOne, ...meetings.map(({ closed }) => closed)],
+        recentMinutes: meetings.map(({ minutes }) => minutes),
+        ...extra,
+      }),
+    ).trend;
+
+  it('has no trend in a church with no closed meeting, the opening balances apart', () => {
+    expect(home(input({ reconciliations: [openingOne] })).trend).toBeNull();
+    expect(home(input({ reconciliations: [] })).trend).toBeNull();
+  });
+
+  it('draws one bar per closed meeting, oldest first, labelled with its fortnight and with tithes and offerings apart', () => {
+    const trend = trendOf([meeting(1, '2026-11-15', 800_000, 200_000), meeting(2, '2026-11-30', 650_000, 150_000)]);
+
+    expect(trend?.bars).toEqual([
+      { reconciliationId: 'r-t1', label: '15 nov', fortnight: 'Quincena del 15 de noviembre', tithes: pesos(800_000), offerings: pesos(200_000), total: pesos(1_000_000) },
+      { reconciliationId: 'r-t2', label: '30 nov', fortnight: 'Quincena del 30 de noviembre', tithes: pesos(650_000), offerings: pesos(150_000), total: pesos(800_000) },
+    ]);
+  });
+
+  it('keeps only the last 6 closed, even when there are more', () => {
+    const fortnights = ['2026-09-30', '2026-10-15', '2026-10-31', '2026-11-15', '2026-11-30', '2026-12-15', '2026-12-31'];
+    const meetings = fortnights.map((fortnight, index) => meeting(index + 1, fortnight, 100_000 * (index + 1), 10_000));
+
+    expect(trendOf(meetings)?.bars.map((bar) => bar.reconciliationId)).toEqual(['r-t2', 'r-t3', 'r-t4', 'r-t5', 'r-t6', 'r-t7']);
+  });
+
+  it('leaves no gap for a skipped fortnight: the bars are the meetings that were held', () => {
+    // 15-nov, then 30-nov and 15-dic never reconciled, then 31-dic.
+    const trend = trendOf([meeting(1, '2026-11-15', 100_000, 0), meeting(2, '2026-12-31', 300_000, 0)]);
+
+    expect(trend?.bars.map((bar) => bar.label)).toEqual(['15 nov', '31 dic']);
+  });
+
+  it('never counts the opening balances, the open reconciliation, nor a closed one without minutes', () => {
+    const closed = meeting(1, '2026-12-15', 100_000, 20_000);
+    const open = reconciliation('r-open', '2026-12-31', '2027-01-04', { status: 'OPEN', closedAt: null });
+
+    const trend = home(
+      input({ reconciliations: [openingOne, closed.closed, open], recentMinutes: [closed.minutes] }),
+    ).trend;
+
+    expect(trend?.bars.map((bar) => bar.reconciliationId)).toEqual(['r-t1']);
+  });
+
+  it('picks the reconciliations whose minutes the home page loads: the last 6 closed, latest first, never the opening one', () => {
+    const closed = [1, 2, 3, 4, 5, 6, 7].map((n) => meeting(n, '2026-12-15', 0, 0).closed);
+
+    expect(recentMeetingsOf([openingOne, ...closed]).map(({ id }) => id)).toEqual(['r-t7', 'r-t6', 'r-t5', 'r-t4', 'r-t3', 'r-t2']);
+    expect(recentMeetingsOf([openingOne])).toEqual([]);
   });
 });
