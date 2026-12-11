@@ -15,6 +15,7 @@ import {
   noteRealMoney,
   openOpeningBalances,
   openReconciliation,
+  recordIncome,
   reverseEntry,
   saveOpeningBalances,
   TreasuryError,
@@ -214,6 +215,33 @@ describe('opening balances', () => {
     );
     expect(opened.byAccount[0].check).toMatchObject({ difference: -2_000_000n, note: 'Faltan dos billetes' });
     expect(opened.byAccount[1].check).toBeUndefined();
+  });
+
+  it('take the pending tithes without moving their tithe of tithes: all of it stays in the General (issue 228)', async () => {
+    await recordIncome(db, a.treasurerId, {
+      date: '2027-01-02',
+      concept: '',
+      amount: '1.000.000',
+      fundId: tithesId,
+      incomeClass: 'TITHE',
+      accountId: a.cashId,
+      anonymous: true,
+    });
+    const meeting = await open();
+    await save(meeting.id, [line(tithesId, a.cashId, '500.000')]);
+    await note(meeting.id, a.cashId, '1.500.000');
+    await note(meeting.id, a.nequiId, '0');
+    await close(meeting.id);
+
+    expect((await getReconciliations(db, a.treasurerId)).closed[0]).toMatchObject({ opening: true, entryCount: 2, titheTransfer: 0n });
+    const book = await getLedger(db, a.treasurerId);
+    expect(book.rows.filter((row) => row.type === 'FUND_TRANSFER')).toEqual([]);
+    // The 10 % ($100.000) did not leave the General.
+    expect(book.total).toBe(150_000_000n);
+
+    // Nor does the next meeting propose it: it only looks at its own tithes.
+    await openReconciliation(db, a.treasurerId, new Date('2027-01-17T20:00:00Z'));
+    expect((await getReconciliations(db, a.treasurerId)).open!.distribution).toMatchObject({ tithes: 0n, titheProposal: 0n });
   });
 
   it('ask for the real money before closing', async () => {
