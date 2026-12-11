@@ -32,6 +32,8 @@ export type HomeInput = {
   reconciliations: readonly Reconciliation[];
   /** The minutes of the reconciliation `lastMeetingOf` picks; null when there is none. */
   lastMinutes: LastMinutes | null;
+  /** The minutes of the reconciliations `recentMeetingsOf` picks, for the trend; any order. */
+  recentMinutes: readonly LastMinutes[];
   /** In the order of the catalog: Efectivo first. */
   accounts: readonly MoneyAccount[];
   /** The outflows of the set-aside funds. */
@@ -87,11 +89,27 @@ export type Balances = {
   openingNote: string | null;
 };
 
+/** Tendencia (issue 185): one stacked bar per meeting held, oldest first. */
+export type Trend = {
+  bars: {
+    reconciliationId: string;
+    /** «15 nov»: the short label under the bar. */
+    label: string;
+    /** «Quincena del 15 de noviembre». */
+    fortnight: string;
+    tithes: Cents;
+    offerings: Cents;
+    total: Cents;
+  }[];
+};
+
 export type Home = {
   nextMeeting: NextMeeting;
   balances: Balances;
   /** Null until the church closes its first meeting. */
   lastMeeting: LastMeeting | null;
+  /** Null until the church closes its first meeting. */
+  trend: Trend | null;
 };
 
 export const FIRST_STEP = 'Registre los diezmos de la quincena y haga el primer conteo.';
@@ -121,7 +139,16 @@ const touches = (entries: readonly Entry[]) =>
 
 /** The reconciliation of the last meeting: the last closed one, never that of the opening balances. */
 export function lastMeetingOf(reconciliations: readonly Reconciliation[]): Reconciliation | null {
-  return closedLatestFirst(reconciliations).find((reconciliation) => !reconciliation.opening) ?? null;
+  return recentMeetingsOf(reconciliations, 1)[0] ?? null;
+}
+
+export const TREND_MEETINGS = 6;
+
+/** The meetings of the trend: the last closed ones, latest first, never that of the opening balances. */
+export function recentMeetingsOf(reconciliations: readonly Reconciliation[], count = TREND_MEETINGS): Reconciliation[] {
+  return closedLatestFirst(reconciliations)
+    .filter((reconciliation) => !reconciliation.opening)
+    .slice(0, count);
 }
 
 const closedLatestFirst = (reconciliations: readonly Reconciliation[]) =>
@@ -166,6 +193,31 @@ function lastMeetingBlock({ id, fortnight, meetingDate, sheet }: LastMinutes): L
   };
 }
 
+const SHORT_MONTHS = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic'];
+
+/** 2026-11-15 → «15 nov». */
+const shortDay = (date: string) => {
+  const [, month, day] = date.split('-').map(Number);
+  return `${day} ${SHORT_MONTHS[month - 1]}`;
+};
+
+/** One bar per meeting held, oldest first: the quincenas nobody reconciled leave no gap. */
+function homeTrend({ reconciliations, recentMinutes }: HomeInput): Trend | null {
+  const minutesOf = new Map(recentMinutes.map((minutes) => [minutes.id, minutes]));
+  const bars = recentMeetingsOf(reconciliations)
+    .flatMap(({ id }) => minutesOf.get(id) ?? [])
+    .reverse()
+    .map(({ id, fortnight, sheet: { summary } }) => ({
+      reconciliationId: id,
+      label: shortDay(fortnight),
+      fortnight: capitalized(fortnightName(fortnight)),
+      tithes: summary.tithes,
+      offerings: summary.offerings,
+      total: summary.tithes + summary.offerings,
+    }));
+  return bars.length > 0 ? { bars } : null;
+}
+
 export function home(input: HomeInput): Home {
   const { today, funds, entries, reconciliations, lastMinutes } = input;
   const open = reconciliations.find((reconciliation) => reconciliation.status === 'OPEN') ?? null;
@@ -184,6 +236,7 @@ export function home(input: HomeInput): Home {
   return {
     balances: homeBalances(input, isNew),
     lastMeeting: lastMinutes && lastMeetingBlock(lastMinutes),
+    trend: homeTrend(input),
     nextMeeting: {
       fortnight: capitalized(fortnightName(fortnight)),
       skippedWarning: skippedFortnightWarning(skippedFortnights(reconciliations, open?.meetingDate ?? today)),
