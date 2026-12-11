@@ -297,6 +297,19 @@ describe('dividing a line between accounts (issue 166)', () => {
     );
   });
 
+  it('keeps the same field, and its focus, when the account of a part changes', () => {
+    show();
+    const pay = lineOf(TREASURER_PAY);
+    fireEvent.click(pay.getByRole('button', { name: 'Dividir' }));
+    const account = pay.getByRole('combobox', { name: 'Cuenta de Tesorera Lucía Vargas, parte 2' });
+    account.focus();
+
+    fireEvent.change(account, { target: { value: 'a-np' } });
+
+    expect(pay.getByRole('combobox', { name: 'Cuenta de Tesorera Lucía Vargas, parte 2' })).toBe(account);
+    expect(document.activeElement).toBe(account);
+  });
+
   it('removes a part, and Dividir is gone while the line uses every account', async () => {
     show();
     const pay = lineOf(TREASURER_PAY);
