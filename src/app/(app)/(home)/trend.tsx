@@ -27,9 +27,9 @@ export function TrendBlock({ trend: { bars } }: { trend: Trend }) {
           <li
             key={reconciliationId}
             aria-label={`${fortnight}: diezmo ${formatPesos(tithes)}, ofrenda ${formatPesos(offerings)}, total ${formatPesos(total)}`}
-            className="flex min-w-0 flex-1 flex-col items-center gap-1"
+            className="flex min-w-0 flex-1 flex-col items-center gap-1 overflow-hidden"
           >
-            <span data-total className="text-xs font-semibold whitespace-nowrap tabular-nums md:text-sm">
+            <span data-total className="max-w-full overflow-hidden text-xs font-semibold text-ellipsis whitespace-nowrap tabular-nums md:text-sm">
               {shortPesos(total)}
             </span>
             {/* The column the bar grows from: the offerings sit on top of the tithes. */}
@@ -37,7 +37,7 @@ export function TrendBlock({ trend: { bars } }: { trend: Trend }) {
               <div data-part="offerings" style={{ height: percent(offerings, tallest) }} className="bg-primary/35" />
               <div data-part="tithes" style={{ height: percent(tithes, tallest) }} className="bg-primary" />
             </div>
-            <span aria-hidden="true" className="text-xs whitespace-nowrap text-muted-foreground md:text-sm">
+            <span aria-hidden="true" className="max-w-full overflow-hidden text-xs text-ellipsis whitespace-nowrap text-muted-foreground md:text-sm">
               {label}
             </span>
           </li>
