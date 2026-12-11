@@ -141,8 +141,10 @@ function mainAccount(tithes: readonly Entry[], accounts: readonly MoneyAccount[]
 
 /**
  * The transfer between funds the closing records, from the tithes to the
- * Diezmo de diezmos; none when the amount is zero. A fund transfer stays in
- * one account and does not change the accounts' balances.
+ * Diezmo de diezmos; none when the amount is zero, or when a line of the
+ * distribution already moves it (issue 165): then what that line moves is the
+ * amount. A fund transfer stays in one account and does not change the
+ * accounts' balances.
  */
 export function planTitheTransfer(
   funds: readonly Fund[],
@@ -150,8 +152,16 @@ export function planTitheTransfer(
   meeting: Pick<Reconciliation, 'meetingDate'>,
   stored: Cents | null,
   accounts: readonly MoneyAccount[],
+  /** What the closing records from the distribution (issue 165): a line of it may already move the tithe of tithes. */
+  distribution: readonly PlannedEntry[] = [],
 ): { ok: true; amount: Cents; proposal: Cents; entry: PlannedEntry | null } | Rejection {
+  const titheFund = funds.find((fund) => fund.kind === 'TITHE_OF_TITHES')?.id;
   const { amount, proposal } = titheTransferSummary(funds, entries, stored);
+  // The money moved once: by the line of the distribution when it has any, as no closing moves it twice.
+  const byLine = distribution
+    .filter((entry) => entry.type === 'FUND_TRANSFER' && titheFund && entry.toFundId === titheFund)
+    .reduce((total, entry) => total + entry.amount, 0n);
+  if (byLine > 0n) return { ok: true, amount: byLine, proposal, entry: null };
   if (amount === 0n) return { ok: true, amount, proposal, entry: null };
 
   // The account is where the tithes are, even if it was deactivated since.
@@ -160,7 +170,7 @@ export function planTitheTransfer(
     concept: TRANSFER_CONCEPT,
     amount: (amount / 100n).toString(),
     fromFundId: generalFund(funds)?.id ?? '',
-    toFundId: funds.find((fund) => fund.kind === 'TITHE_OF_TITHES')?.id ?? '',
+    toFundId: titheFund ?? '',
     accountId: mainAccount(pendingTithes(entries), accounts),
   });
   return planned.ok ? { ok: true, amount, proposal, entry: planned.entry } : planned;

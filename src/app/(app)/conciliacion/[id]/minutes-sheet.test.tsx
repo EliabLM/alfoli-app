@@ -188,6 +188,71 @@ describe('MinutesBlocks', () => {
     expect(reparto.textContent).toContain('Total repartido $14.202.000 · Queda $1.603.000');
   });
 
+  describe('a distribution its closing passed to the book (issue 165)', () => {
+    const part = (id: string, position: number, index: number) => ({ distribution: true, distributionLine: { id, position, part: index } });
+    const toFund = (name: string) => ({ toFundName: name, toAccountId: null, toAccountName: null });
+    const passed = block(
+      'DISTRIBUTION',
+      [
+        line({ type: 'FUND_TRANSFER', concept: 'Diezmo de diezmos', lineItemName: 'Diezmo de diezmos', ...money(144_000), net: 0n, transfer: toFund('Diezmo de diezmos'), ...part('l-dd', 0, 0) }),
+        line({ type: 'EXPENSE', concept: 'Pastor Samuel Ortiz', lineItemName: 'Nómina', ...money(-1_800_000), ...part('l-pastor', 1, 0) }),
+        line({ type: 'EXPENSE', concept: 'Pastor Samuel Ortiz', lineItemName: 'Nómina', ...money(-1_200_000), accountName: 'Nequi del tesorero', ...part('l-pastor', 1, 1) }),
+        line({ type: 'FUND_TRANSFER', concept: 'Gabinete infantil', lineItemName: 'Gabinete infantil', ...money(150_000), net: 0n, transfer: toFund('Gabinete infantil'), ...part('l-kids', 2, 0) }),
+      ],
+      3_294_000,
+    );
+    const money_ = {
+      available: pesos(7_287_500),
+      distributed: pesos(3_294_000),
+      left: pesos(3_993_500),
+      overdrafts: [],
+      accounts: [
+        { accountId: 'a-ef', name: 'Efectivo', available: pesos(3_250_000), distributed: pesos(1_950_000), left: pesos(1_300_000) },
+        { accountId: 'a-nt', name: 'Nequi del tesorero', available: pesos(2_637_500), distributed: pesos(1_344_000), left: pesos(1_293_500) },
+        { accountId: 'a-np', name: 'Nequi del pastor', available: pesos(1_400_000), distributed: 0n, left: pesos(1_400_000) },
+      ],
+    };
+
+    it('has a row for each part: the first one of a line with its concept, line item and type, the rest with their account', () => {
+      render(<MinutesBlocks sheet={{ summary, blocks: [passed], distribution: money_ }} />);
+
+      expect(within(region('Reparto')).getAllByRole('listitem').map((row) => row.textContent)).toEqual([
+        'Diezmo de diezmosDiezmo de diezmos · Traslado a Diezmo de diezmos$144.000Efectivo',
+        'Pastor Samuel OrtizNómina · Pago$1.800.000Efectivo',
+        'Nequi del tesorero$1.200.000',
+        'Gabinete infantilGabinete infantil · Traslado a Gabinete infantil$150.000Efectivo',
+      ]);
+    });
+
+    it('starts a line at its first row, even when the parts before it were in zero and created nothing', () => {
+      const onlyNequi = block(
+        'DISTRIBUTION',
+        [line({ type: 'EXPENSE', concept: 'Pastor Samuel Ortiz', lineItemName: 'Nómina', ...money(-1_200_000), accountName: 'Nequi del tesorero', ...part('l-pastor', 0, 1) })],
+        1_200_000,
+      );
+      render(<MinutesBlocks sheet={{ summary, blocks: [onlyNequi], distribution: money_ }} />);
+
+      expect(within(region('Reparto')).getAllByRole('listitem').map((row) => row.textContent)).toEqual([
+        'Pastor Samuel OrtizNómina · Pago$1.200.000Nequi del tesorero',
+      ]);
+    });
+
+    it('says what there was, what was distributed and what is left, in all and in each account', () => {
+      render(<MinutesBlocks sheet={{ summary, blocks: [passed], distribution: money_ }} />);
+      const totals = within(region('Reparto')).getByRole('group', { name: 'Lo que queda' });
+
+      expect(within(totals).getAllByRole('term').map((term) => [term.textContent, term.nextElementSibling?.textContent])).toEqual([
+        ['Disponible', '$7.287.500'],
+        ['Total repartido', '$3.294.000'],
+        ['Queda', '$3.993.500'],
+        ['Queda en Efectivo', '$1.300.000'],
+        ['Queda en Nequi del tesorero', '$1.293.500'],
+        ['Queda en Nequi del pastor', '$1.400.000'],
+      ]);
+      expect(region('Reparto').textContent).toContain('Las líneas en cero no salen.');
+    });
+  });
+
   it('tells the other expenses, the transfers and the reversals with their detail', () => {
     render(<MinutesBlocks sheet={sheet} />);
 

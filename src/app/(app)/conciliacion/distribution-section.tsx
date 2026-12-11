@@ -1,7 +1,7 @@
 'use client';
 
 import Link from 'next/link';
-import { useEffect, useId, useRef, useState } from 'react';
+import { type RefObject, useEffect, useId, useRef, useState } from 'react';
 import { Check, Plus, Split, Trash2, X } from 'lucide-react';
 import { Alert } from '@/components/ui/alert';
 import { Badge } from '@/components/ui/badge';
@@ -35,9 +35,18 @@ import { Block } from './block';
 // by themselves after each change; the figures of the book come from the
 // server. The money is added up by the domain.
 
+/** A part as the treasurer types it; its key only lives on the screen, so changing its account keeps the same fields. */
+type DraftPart = DistributionLineInput['parts'][number] & { key: string };
+
 type DraftLine = Omit<DistributionLine, 'parts'> & {
-  parts: DistributionLineInput['parts'];
+  parts: DraftPart[];
 };
+
+const draftPart = (accountId: string, amount = ''): DraftPart => ({ key: crypto.randomUUID(), accountId, amount });
+
+/** The lines as the server takes them, without the keys of the screen. */
+const toInput = (lines: readonly DraftLine[]): DistributionLineInput[] =>
+  lines.map((line) => ({ ...line, parts: line.parts.map(({ accountId, amount }) => ({ accountId, amount })) }));
 
 /** An amount as the field writes it: 1.200.000; empty for zero, so the treasurer types over nothing. */
 const typed = (cents: bigint) => (cents === 0n ? '' : formatPesos(cents).replace('$', ''));
@@ -45,10 +54,7 @@ const typed = (cents: bigint) => (cents === 0n ? '' : formatPesos(cents).replace
 const toDraft = (lines: readonly DistributionLine[]): DraftLine[] =>
   lines.map((line) => ({
     ...line,
-    parts: line.parts.map((part) => ({
-      accountId: part.accountId,
-      amount: typed(part.amount),
-    })),
+    parts: line.parts.map((part) => draftPart(part.accountId, typed(part.amount))),
   }));
 
 const inCents = (line: DraftLine) => ({
@@ -75,32 +81,38 @@ function useAutosave(reconciliationId: string, saved: boolean, delay: number) {
   const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const inFlight = useRef(false);
   const again = useRef(false);
+  // The save on its way, and whether the last one went through.
+  const running = useRef<Promise<void>>(Promise.resolve());
+  const lastOk = useRef(true);
 
-  async function flush() {
+  function flush(): Promise<void> {
     clearTimeout(timer.current);
     timer.current = undefined;
-    if (!latest.current) return;
+    if (!latest.current) return Promise.resolve();
     if (inFlight.current) {
       again.current = true;
-      return;
+      return running.current;
     }
     inFlight.current = true;
-    setSaving({ state: 'saving' });
-    try {
-      const result = await saveDistributionAction({
-        reconciliationId,
-        lines: latest.current,
-      });
-      setSaving(result.error ? { state: 'failed', error: result.error } : { state: 'saved' });
-    } catch {
-      setSaving({ state: 'failed', error: OFFLINE });
-    } finally {
-      inFlight.current = false;
+    const lines = latest.current;
+    running.current = (async () => {
+      setSaving({ state: 'saving' });
+      try {
+        const result = await saveDistributionAction({ reconciliationId, lines: toInput(lines) });
+        lastOk.current = !result.error;
+        setSaving(result.error ? { state: 'failed', error: result.error } : { state: 'saved' });
+      } catch {
+        lastOk.current = false;
+        setSaving({ state: 'failed', error: OFFLINE });
+      } finally {
+        inFlight.current = false;
+      }
       if (again.current) {
         again.current = false;
-        void flush();
+        await flush();
       }
-    }
+    })();
+    return running.current;
   }
 
   // Leaving the screen, hiding the page or closing the tab with a change still
@@ -129,7 +141,14 @@ function useAutosave(reconciliationId: string, saved: boolean, delay: number) {
     timer.current = setTimeout(() => void pending.current(), delay);
   }
 
-  return { saving, schedule, retry: () => void flush() };
+  /** Saves at once what is waiting or failed, and waits for the save on its way: true if everything is saved. */
+  async function settle() {
+    if (timer.current || !lastOk.current) await pending.current();
+    else await running.current;
+    return lastOk.current;
+  }
+
+  return { saving, schedule, settle, retry: () => void flush() };
 }
 
 function typeText(item: DistributionLineItem | undefined) {
@@ -233,6 +252,7 @@ export function DistributionSection({
   canWrite,
   reloading,
   saveDelay = 600,
+  beforeClose,
 }: {
   reconciliationId: string;
   distribution: OpenDistribution;
@@ -241,6 +261,8 @@ export function DistributionSection({
   reloading: Reloading;
   /** How long it waits after the last change before saving. */
   saveDelay?: number;
+  /** Where the section leaves how to save at once what is waiting, before the reconciliation closes. */
+  beforeClose?: RefObject<(() => Promise<boolean>) | null>;
 }) {
   const id = useId();
   const { available, lineItems, ministries, accounts, fromPrevious, saved } = distribution;
@@ -249,7 +271,17 @@ export function DistributionSection({
   const [adding, setAdding] = useState('');
   const [addMissing, setAddMissing] = useState(false);
   const [toast, setToast] = useState<{ key: number; text: string } | null>(null);
-  const { saving, schedule, retry } = useAutosave(reconciliationId, saved, saveDelay);
+  const { saving, schedule, settle, retry } = useAutosave(reconciliationId, saved, saveDelay);
+  // Closing the reconciliation first saves the last change: the close must not win the race (issue 165).
+  const settleNow = useRef(settle);
+  settleNow.current = settle;
+  useEffect(() => {
+    if (!beforeClose) return;
+    beforeClose.current = () => settleNow.current();
+    return () => {
+      beforeClose.current = null;
+    };
+  }, [beforeClose]);
 
   const itemOf = (lineItemId: string) => lineItems.find((item) => item.id === lineItemId);
   const accountName = (accountId: string) => accounts.find((account) => account.id === accountId)?.name ?? '';
@@ -283,7 +315,7 @@ export function DistributionSection({
       lineItemId: item.id,
       concept: '',
       ministryId: item.type === 'PAYMENT' ? item.ministryId : null,
-      parts: cash ? [{ accountId: cash.id, amount: '' }] : [],
+      parts: cash ? [draftPart(cash.id)] : [],
     };
     change([...lines, line]);
     setAdding('');
@@ -408,7 +440,7 @@ export function DistributionSection({
                         </div>
                         <div className="space-y-2 2xl:col-start-3 2xl:row-start-1 2xl:row-span-2">
                           {line.parts.map((part, index) => (
-                            <div key={part.accountId} className="flex gap-1.5">
+                            <div key={part.key} className="flex gap-1.5">
                               <Select
                                 aria-label={divided ? `Cuenta de ${label}, parte ${index + 1}` : `Cuenta de ${label}`}
                                 value={part.accountId}
@@ -469,7 +501,7 @@ export function DistributionSection({
                                 variant="ghost"
                                 size="sm"
                                 className="px-2 text-primary"
-                                onClick={() => updateParts(line.id, (was) => [...was, { accountId: splitInto.id, amount: '' }])}
+                                onClick={() => updateParts(line.id, (was) => [...was, draftPart(splitInto.id)])}
                               >
                                 <Split aria-hidden="true" />
                                 Dividir
@@ -635,7 +667,9 @@ export function DistributionSection({
                 <Button asChild size="lg" className="w-full sm:w-auto">
                   <a href="#cerrar">Siguiente: cerrar la conciliación</a>
                 </Button>
-                <p className="text-sm text-muted-foreground">Lo que queda sigue en el fondo General.</p>
+                <p className="text-sm text-muted-foreground">
+                  Al cerrar, cada línea con monto pasa al libro con la fecha de la reunión. Lo que queda sigue en el fondo General.
+                </p>
               </div>
             )}
           </div>

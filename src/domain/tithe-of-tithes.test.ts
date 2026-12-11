@@ -145,6 +145,27 @@ describe('planTitheTransfer', () => {
     expect(planTitheTransfer(funds, [], meeting, null, accounts)).toMatchObject({ ok: true, amount: 0n, entry: null });
   });
 
+  it('moves nothing apart when the distribution already moves money to the Diezmo de diezmos (issue 165)', () => {
+    const fromDistribution = [
+      { ...entry({ type: 'FUND_TRANSFER', incomeClass: null, amount: 9_000_00n, toFundId: 'ddd' }), distributionLineId: 'l-dd' },
+      { ...entry({ type: 'FUND_TRANSFER', incomeClass: null, amount: 1_000_00n, toFundId: 'ddd', accountId: 'nequi-pastor' }), distributionLineId: 'l-dd' },
+      { ...entry({ type: 'EXPENSE', incomeClass: null, amount: 5_000_00n }), distributionLineId: 'l-rent' },
+    ];
+
+    expect(planTitheTransfer(funds, [entry({})], meeting, null, accounts, fromDistribution)).toEqual({
+      ok: true,
+      amount: 10_000_00n,
+      proposal: 10_000_00n,
+      entry: null,
+    });
+  });
+
+  it('moves the proposal as before when the line of the distribution is in zero or was taken out', () => {
+    const rent = [{ ...entry({ type: 'EXPENSE', incomeClass: null, amount: 5_000_00n }), distributionLineId: 'l-rent' }];
+
+    expect(planTitheTransfer(funds, [entry({})], meeting, null, accounts, rent)).toMatchObject({ amount: 10_000_00n, entry: { amount: 10_000_00n } });
+  });
+
   it('takes the account where most of the tithes came, among all of them', () => {
     const entries = [
       entry({ amount: 40_000_00n }),

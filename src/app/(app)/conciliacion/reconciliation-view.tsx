@@ -1,7 +1,7 @@
 'use client';
 
 import Link from 'next/link';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { ChevronRight } from 'lucide-react';
 import { Alert } from '@/components/ui/alert';
 import { Badge } from '@/components/ui/badge';
@@ -71,6 +71,8 @@ export function ReconciliationView({
   // the route has no loading state). Ask again, so no old figure stays.
   useEffect(reload, [reload]);
   const [unsaved, setUnsaved] = useState(false);
+  // How the step Reparto saves at once what it has waiting, so closing does not leave it out.
+  const saveDistribution = useRef<(() => Promise<boolean>) | null>(null);
   // After a failed reload no block of the open one shows its old figures.
   const current = status === 'ready';
   const reloading = { status, retry };
@@ -164,6 +166,7 @@ export function ReconciliationView({
                 distribution={open.distribution}
                 canWrite={canWrite}
                 reloading={reloading}
+                beforeClose={saveDistribution}
               />
             )}
 
@@ -231,6 +234,7 @@ export function ReconciliationView({
                     differences={open.differences}
                     titheTransfer={open.titheTransfer.amount}
                     opening={open.openingSheet ? { loaded: open.openingSheet.totals.total > 0n, unsaved } : undefined}
+                    beforeClose={() => saveDistribution.current?.() ?? Promise.resolve(true)}
                   />
                 </div>
               ) : (

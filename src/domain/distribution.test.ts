@@ -3,10 +3,12 @@ import type { MoneyAccount } from './accounts';
 import type { CatalogItem } from './catalog';
 import {
   accountToSplit,
+  availableAtClosing,
   availableMoney,
   conceptMissing,
   distributionLineSnapshot,
   distributionSheet,
+  distributionEntries,
   distributionTemplate,
   MAX_DISTRIBUTION_LINES,
   partAmount,
@@ -277,6 +279,27 @@ describe('availableMoney', () => {
     const sheet = distributionSheet(available, lines);
     expect(sheet.accounts.reduce((sum, row) => sum + row.distributed, 0n)).toBe(sheet.distributed);
     expect(sheet.accounts.at(-1)).toMatchObject({ distributed: pesos(50_000), left: pesos(-50_000) });
+  });
+});
+
+describe('availableAtClosing: what a closed meeting had to distribute (issue 165)', () => {
+  it('is the money of the fund General in each account before the distribution of that closing, in every account', () => {
+    const atClosing = [
+      entry({ id: 'e1', type: 'INCOME', incomeClass: 'OFFERING', amount: pesos(3_000_000), reconciliationId: 'r-1' }),
+      entry({ id: 'e2', type: 'INCOME', incomeClass: 'OFFERING', amount: pesos(500_000), accountId: pastorNequi.id, reconciliationId: 'r-1' }),
+      // What its closing created from the distribution, and the old transfer to the Diezmo de diezmos.
+      entry({ id: 'e3', type: 'EXPENSE', amount: pesos(1_800_000), lineItemId: payroll.id, distributionLineId: 'l-1', reconciliationId: 'r-1' }),
+      entry({ id: 'e4', type: 'FUND_TRANSFER', amount: pesos(300_000), toFundId: titheFund.id, reconciliationId: 'r-1' }),
+      // A loose expense the meeting took is already gone.
+      entry({ id: 'e5', type: 'EXPENSE', amount: pesos(100_000), reconciliationId: 'r-1' }),
+    ];
+
+    expect(availableAtClosing(funds, atClosing, 'r-1', accounts)).toEqual([
+      { accountId: cash.id, name: 'Efectivo', available: pesos(2_900_000) },
+      { accountId: treasurerNequi.id, name: 'Nequi del tesorero', available: 0n },
+      { accountId: pastorNequi.id, name: 'Nequi del pastor', available: pesos(500_000) },
+      { accountId: closedEmpty.id, name: 'Cuenta cerrada', available: 0n },
+    ]);
   });
 });
 
@@ -842,5 +865,110 @@ describe('distributionLineSnapshot', () => {
         { accountId: treasurerNequi.id, amount: '1200000.00' },
       ],
     });
+  });
+});
+
+describe('distributionEntries: what the closing records (issue 165)', () => {
+  const meeting = { meetingDate: '2026-12-16' };
+  const plan = (lines: DistributionLine[], fundsNow: Fund[] = funds) => distributionEntries(lines, { funds: fundsNow, lineItems }, meeting);
+
+  it('records each part of a payment as an expense of the fund General, with the ministry and the concept of its line', () => {
+    const planned = plan([
+      line('l-pastor', payroll.id, [
+        [cash.id, 1_800_000],
+        [treasurerNequi.id, 1_200_000],
+      ], { concept: 'Pastor Samuel Ortiz', ministryId: praise.id }),
+    ]);
+
+    expect(planned).toEqual({
+      ok: true,
+      entries: [
+        {
+          type: 'EXPENSE',
+          date: '2026-12-16',
+          concept: 'Pastor Samuel Ortiz',
+          amount: pesos(1_800_000),
+          fundId: general.id,
+          accountId: cash.id,
+          toAccountId: null,
+          toFundId: null,
+          memberId: null,
+          ministryId: praise.id,
+          lineItemId: payroll.id,
+          relatedParty: false,
+          distributionLineId: 'l-pastor',
+        },
+        expect.objectContaining({ type: 'EXPENSE', amount: pesos(1_200_000), accountId: treasurerNequi.id, distributionLineId: 'l-pastor' }),
+      ],
+    });
+  });
+
+  it('records each part of a transfer as a transfer from the fund General to the fund of its line item, in the account of the part', () => {
+    const planned = plan([line('l-dd', tithe.id, [[treasurerNequi.id, 144_000]]), line('l-children', cabinet.id, [[cash.id, 150_000]])]);
+
+    expect(planned).toEqual({
+      ok: true,
+      entries: [
+        {
+          type: 'FUND_TRANSFER',
+          date: '2026-12-16',
+          concept: 'Diezmo de diezmos',
+          amount: pesos(144_000),
+          fundId: general.id,
+          toFundId: titheFund.id,
+          accountId: treasurerNequi.id,
+          toAccountId: null,
+          memberId: null,
+          ministryId: null,
+          lineItemId: null,
+          relatedParty: false,
+          distributionLineId: 'l-dd',
+        },
+        expect.objectContaining({ type: 'FUND_TRANSFER', concept: 'Gabinete infantil', toFundId: children.id, accountId: cash.id }),
+      ],
+    });
+  });
+
+  it('names a payment without concept after its line item', () => {
+    const planned = plan([line('l-rent', rent.id, [[pastorNequi.id, 1_200_000]], { ministryId: administration.id })]);
+
+    expect(planned).toMatchObject({ ok: true, entries: [{ concept: 'Arriendo', lineItemId: rent.id, ministryId: administration.id }] });
+  });
+
+  it('creates nothing for a line or a part in zero', () => {
+    const planned = plan([
+      line('l-zero', rent.id, [[cash.id, 0]], { ministryId: administration.id }),
+      line('l-half', payroll.id, [
+        [cash.id, 0],
+        [pastorNequi.id, 400_000],
+      ], { concept: 'Tesorera', ministryId: administration.id }),
+    ]);
+
+    expect(planned).toMatchObject({ ok: true, entries: [{ accountId: pastorNequi.id, amount: pesos(400_000), distributionLineId: 'l-half' }] });
+    expect(plan([])).toEqual({ ok: true, entries: [] });
+  });
+
+  it('asks for the concept of a line of Otros gastos with money, and lets one in zero go', () => {
+    expect(plan([line('l-others', others.id, [[cash.id, 150_000]], { ministryId: administration.id })])).toEqual({
+      ok: false,
+      errors: ['Escriba el concepto de la línea de Otros gastos antes de cerrar: es obligatorio.'],
+    });
+    expect(plan([line('l-others', others.id, [[cash.id, 0]], { ministryId: administration.id })])).toEqual({ ok: true, entries: [] });
+  });
+
+  it('refuses a transfer to a fund deactivated since, unless the line is in zero', () => {
+    const closedChildren = [general, titheFund, { ...children, active: false }];
+
+    expect(plan([line('l-children', cabinet.id, [[cash.id, 150_000]])], closedChildren)).toEqual({
+      ok: false,
+      errors: ['La línea «Gabinete infantil» traslada al fondo «Gabinete infantil», que está desactivado: déjela en cero o quítela del reparto.'],
+    });
+    expect(plan([line('l-children', cabinet.id, [[cash.id, 0]])], closedChildren)).toEqual({ ok: true, entries: [] });
+  });
+
+  it('keeps a line whose line item, ministry or account was deactivated after it was saved', () => {
+    const planned = plan([line('l-old', oldItem.id, [[closedEmpty.id, 10_000]], { ministryId: youth.id })]);
+
+    expect(planned).toMatchObject({ ok: true, entries: [{ lineItemId: oldItem.id, ministryId: youth.id, accountId: closedEmpty.id }] });
   });
 });

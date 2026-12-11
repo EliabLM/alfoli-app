@@ -99,12 +99,13 @@ Cada uno de los tres rubros que toda iglesia tiene: **Diezmo de diezmos** (trasl
 _Avoid_: rubro por defecto, rubro del sistema
 
 **Diezmo de diezmos**:
-Fondo propio que recibe el 10 % de los diezmos en cada conciliación. La app propone el 10 % del total de diezmos de la conciliación, truncado al peso; el tesorero puede cambiarlo o dejarlo en cero, y al cerrar queda como un traslado desde el **Fondo General**. Lo no trasladado no queda pendiente.
+Fondo propio que recibe el 10 % de los diezmos en cada conciliación. La app propone el 10 % del total de diezmos de la conciliación, truncado al peso; el tesorero puede cambiarlo o dejarlo en cero, y al cerrar queda como un traslado desde el **Fondo General**. Si el **Reparto** tiene una línea con plata hacia el fondo Diezmo de diezmos, el traslado es esa línea y no se hace también el del conteo. Lo no trasladado no queda pendiente.
 _Avoid_: ofrenda de alabanzas, diezmo del diezmo
 
 **Reparto**:
 Lo que deciden los pastores en la reunión con la plata de la quincena: primero el diezmo de diezmos y luego los pagos y los traslados a otros fondos. En el acta, lo repartido se resta del total y lo que queda es el saldo anterior de la próxima reunión. Las conciliaciones cerradas antes de que la app tuviera el paso del reparto muestran como reparto solo su traslado al diezmo de diezmos.
 En la conciliación abierta, el reparto se arma con **Líneas del reparto** sobre lo que hay para repartir: el saldo del **Fondo General** en cada cuenta, con los gastos pendientes ya descontados. Muestra lo que queda en cada cuenta y se guarda solo con la conciliación abierta, sin tocar el libro. La primera vez sale con los rubros activos en cero (menos Otros gastos); después, lleno con el último reparto cerrado.
+Al cerrar la conciliación, cada parte con plata pasa al libro, ya conciliada y con la fecha de la reunión: un pago es un gasto del **Fondo General** con el concepto y el ministerio de su línea; un traslado, un traslado del General al fondo de su rubro. Las líneas y partes en cero no crean nada. Lo que queda sigue en el General. Si el tesorero nunca tocó el reparto, se cierra con el que salió lleno.
 _Avoid_: ejecución de presupuesto, presupuesto, distribución
 
 **Línea del reparto**:
@@ -138,7 +139,7 @@ Las cinco líneas de la hoja de la reunión, al final del conteo: **Diezmo** (lo
 _Avoid_: balance, informe, cierre de la quincena
 
 **Plata real**:
-La plata del **Fondo General** que de verdad hay en cada cuenta el día de la reunión: el efectivo que tienen los pastores y el saldo de cada cuenta digital. La plata de los fondos apartados se guarda aparte y no se cuenta. Se cuenta antes del **Reparto** de esa reunión: lo repartido sale de las cuentas al cerrar, y la reunión siguiente ya no lo espera. Se anota en la conciliación, un monto por cuenta, y puede ser cero. Se anota la de cada cuenta activa y la de las desactivadas que todavía tengan saldo del General. Las conciliaciones cerradas antes de que fuera solo del General la compararon con todos los fondos, y su acta conserva esas cifras.
+La plata del **Fondo General** que de verdad hay en cada cuenta el día de la reunión: el efectivo que tienen los pastores y el saldo de cada cuenta digital. La plata de los fondos apartados se guarda aparte y no se cuenta. Se cuenta antes del **Reparto** de esa reunión: lo repartido sale de las cuentas al cerrar, así que los movimientos que crea el cierre no entran en la comparación, y la reunión siguiente ya no los espera. Se anota en la conciliación, un monto por cuenta, y puede ser cero. Se anota la de cada cuenta activa y la de las desactivadas que todavía tengan saldo del General. Las conciliaciones cerradas antes de que fuera solo del General la compararon con todos los fondos, y su acta conserva esas cifras.
 _Avoid_: saldo real, arqueo, conteo
 
 **Diferencia**:
@@ -146,7 +147,7 @@ Plata real menos lo que dice el libro del **Fondo General**, por cuenta. Si es n
 _Avoid_: descuadre, ajuste, faltante (como nombre del campo)
 
 **Conciliación**:
-La reunión con los pastores que cierra una quincena. Se lleva todos los movimientos pendientes hasta ese momento, sin importar su fecha; contiene el conteo, compara el saldo de cada cuenta del libro con su plata real, deja constancia de las diferencias en su acta y hace el traslado del diezmo de diezmos. Una vez cerrada, sus movimientos no se editan; solo se anulan.
+La reunión con los pastores que cierra una quincena. Se lleva todos los movimientos pendientes hasta ese momento, sin importar su fecha; contiene el conteo, compara el saldo de cada cuenta del libro con su plata real, deja constancia de las diferencias en su acta y pasa su **Reparto** al libro. Una vez cerrada, sus movimientos no se editan; solo se anulan.
 _Avoid_: cierre, arqueo, auditoría
 
 **Quincena**:
@@ -158,7 +159,7 @@ Una quincena que quedó sin conciliación: las que hay entre la última concilia
 _Avoid_: quincena vencida, atraso
 
 **Acta**:
-Lo que queda de una conciliación cerrada y se lee como la hoja de la reunión: arriba, el resumen de la quincena en siete líneas (diezmos, ofrendas, total quincena, saldo anterior, total, repartido y lo que queda, que es el total menos lo repartido) junto a los presentes; debajo, los movimientos por bloques, cada uno con su subtotal y solo si tiene algo (diezmos por miembro en orden alfabético con los anónimos al final y el subtotal por cuenta, ofrendas, reparto con el diezmo de diezmos como primera línea, otros gastos, traslados y anulaciones); al final, el **Control**. Los otros gastos y las anulaciones no cambian el resumen: solo salen en su bloque. Desde un acta se pasa al **Acta anterior** y al **Acta siguiente**: las conciliaciones cerradas de la iglesia, por la fecha de la reunión. Se imprime o se guarda en PDF desde el navegador, en una hoja en blanco y negro con lugares para firmar a mano y la línea «Documento interno de la iglesia: contiene datos personales». No se guarda aparte: se arma con los movimientos que tomó, así que un acta ya cerrada se lee igual sin migrar datos. De cada presente guarda el nombre que tenía al cerrarse la conciliación, para que el acta no cambie si luego lo cambia.
+Lo que queda de una conciliación cerrada y se lee como la hoja de la reunión: arriba, el resumen de la quincena en siete líneas (diezmos, ofrendas, total quincena, saldo anterior, total, repartido y lo que queda, que es el total menos lo repartido) junto a los presentes; debajo, los movimientos por bloques, cada uno con su subtotal y solo si tiene algo (diezmos por miembro en orden alfabético con los anónimos al final y el subtotal por cuenta, ofrendas, reparto con el diezmo de diezmos como primera línea y una fila por parte con plata; si el cierre pasó líneas al libro, al pie van lo disponible, lo repartido y lo que queda en el **Fondo General**, en total y por cuenta, y si no, el total repartido y lo que queda del resumen, como en las actas cerradas antes; otros gastos, traslados y anulaciones); al final, el **Control**. Los otros gastos y las anulaciones no cambian el resumen: solo salen en su bloque, salvo la anulación de una línea del reparto, que se descuenta de lo repartido. Por eso, cuando el cierre pasó líneas al libro, lo que queda al pie del bloque Reparto (el General al cerrar) puede no ser lo que queda del resumen (el total menos lo repartido). Desde un acta se pasa al **Acta anterior** y al **Acta siguiente**: las conciliaciones cerradas de la iglesia, por la fecha de la reunión. Se imprime o se guarda en PDF desde el navegador, en una hoja en blanco y negro con lugares para firmar a mano y la línea «Documento interno de la iglesia: contiene datos personales». No se guarda aparte: se arma con los movimientos que tomó, así que un acta ya cerrada se lee igual sin migrar datos. De cada presente guarda el nombre que tenía al cerrarse la conciliación, para que el acta no cambie si luego lo cambia.
 _Avoid_: informe, reporte
 
 **Anulado después**:

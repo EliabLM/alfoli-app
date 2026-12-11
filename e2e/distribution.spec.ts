@@ -1,6 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 import { expectNoSidewaysScroll } from './layout';
-import { openRecord, pickAccount, pickFund, save } from './ledger-page';
+import { entryLine, openRecord, pickAccount, pickFund, save } from './ledger-page';
 import { goTo } from './navigation';
 import { addPastorNequi, registerChurch, signInAndAccept } from './own-church';
 
@@ -14,7 +14,7 @@ async function recordOffering(page: Page, amount: string, account: 'Efectivo' | 
   await save(form, 'Ingreso');
 }
 
-test('reparto: fills the distribution from the template, keeps it while open and the next one starts from it', async ({ page }, testInfo) => {
+test('reparto: fills the distribution from the template, keeps it while open, passes it to the book and the next one starts from it', async ({ page }, testInfo) => {
   test.slow();
   const church = registerChurch('Reparto', 'Rosa Reparto', `${testInfo.project.name} ${testInfo.retry} ${Date.now()}`);
   await addPastorNequi(church.email);
@@ -86,6 +86,22 @@ test('reparto: fills the distribution from the template, keeps it while open and
   await open.getByRole('button', { name: 'Cerrar conciliación' }).click();
   await page.getByRole('alertdialog', { name: 'Cerrar conciliación' }).getByRole('button', { name: 'Cerrar', exact: true }).click();
   await expect(distribution).toHaveCount(0);
+
+  // Closing passed each line with money to the book, and the minutes read it part by part (issue 165).
+  await page.getByRole('region', { name: 'Conciliaciones cerradas' }).getByRole('link', { name: /Ver acta/ }).first().click();
+  const minutes = page.getByRole('region', { name: 'Reparto', exact: true });
+  await expect(minutes.getByRole('listitem')).toHaveText([
+    /^Pastor Samuel OrtizNómina · Pago\$1\.800\.000Nequi del pastor$/,
+    /^Ayuda por calamidadOtros gastos · Pago\$150\.000Efectivo$/,
+  ]);
+  const minutesLeft = minutes.getByRole('group', { name: 'Lo que queda' });
+  await expect(minutesLeft).toContainText('Total repartido$1.950.000');
+  await expect(minutesLeft).toContainText('Queda en Nequi del pastor−$800.000');
+  await page.screenshot({ path: testInfo.outputPath('acta-reparto.png'), fullPage: true });
+  await goTo(page, 'Libro');
+  await expect(entryLine(page, 'Pastor Samuel Ortiz')).toContainText('1.800.000');
+  await expect(entryLine(page, 'Ayuda por calamidad')).toContainText('150.000');
+  await goTo(page, 'Conciliar');
 
   // The next one starts from the last closed, without Otros gastos.
   await page.getByRole('button', { name: 'Abrir conciliación' }).click();

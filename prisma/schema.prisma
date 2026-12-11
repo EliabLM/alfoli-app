@@ -228,65 +228,69 @@ enum EntryType {
 /// church, so an entry cannot point to a fund of another church, and it is
 /// RESTRICT: a fund with entries is deactivated, never deleted (story 18).
 model Entry {
-  id                  String          @id @db.Uuid
-  churchId            String          @map("church_id") @db.Uuid
+  id                  String            @id @db.Uuid
+  churchId            String            @map("church_id") @db.Uuid
   type                EntryType
   /// The real date of the money, in the church's time zone.
-  date                DateTime        @db.Date
+  date                DateTime          @db.Date
   concept             String
   /// Always positive (CHECK in the migration): the type says which way it goes.
-  amount              Decimal         @db.Decimal(14, 2)
+  amount              Decimal           @db.Decimal(14, 2)
   /// The fund of the entry; the fund of origin of a fund transfer.
-  fundId              String          @map("fund_id") @db.Uuid
+  fundId              String            @map("fund_id") @db.Uuid
   /// Tithe or offering: every income of the fund General has one, and only it
   /// (a trigger in the migration checks it); its reversal copies it.
-  incomeClass         IncomeClass?    @map("income_class")
+  incomeClass         IncomeClass?      @map("income_class")
   /// Fund of destination: only a fund transfer has one (CHECK in the migration).
-  toFundId            String?         @map("to_fund_id") @db.Uuid
+  toFundId            String?           @map("to_fund_id") @db.Uuid
   /// The account of the entry; the account of origin of a transfer between
   /// accounts. Loose cash is in Efectivo and a transfer of the count in a
   /// digital one (a trigger in the migration checks it).
-  accountId           String          @map("account_id") @db.Uuid
+  accountId           String            @map("account_id") @db.Uuid
   /// Account of destination: only a transfer between accounts has one, another one (CHECK in the migration).
-  toAccountId         String?         @map("to_account_id") @db.Uuid
+  toAccountId         String?           @map("to_account_id") @db.Uuid
   /// Only an expense has a ministry (CHECK in the migration).
-  ministryId          String?         @map("ministry_id") @db.Uuid
-  lineItemId          String?         @map("line_item_id") @db.Uuid
+  ministryId          String?           @map("ministry_id") @db.Uuid
+  lineItemId          String?           @map("line_item_id") @db.Uuid
   /// Payment to a person tied to the treasury: listed apart.
-  relatedParty        Boolean         @default(false) @map("related_party")
+  relatedParty        Boolean           @default(false) @map("related_party")
   /// The member who gave it: only a tithe has one, unless it is anonymous. Never copied into the concept or the audit log.
-  memberId            String?         @map("member_id") @db.Uuid
+  memberId            String?           @map("member_id") @db.Uuid
   /// A tithe whose giver is not identified: it has no member (CHECK and trigger in the migration).
-  anonymous           Boolean         @default(false)
+  anonymous           Boolean           @default(false)
   /// The reconciliation that took it; empty while it is pending. Once set, a
   /// trigger refuses any UPDATE or DELETE of the entry: it is only reversed.
-  reconciliationId    String?         @map("reconciliation_id") @db.Uuid
+  reconciliationId    String?           @map("reconciliation_id") @db.Uuid
   /// Only on a cash offering noted in a count (loose cash): the reconciliation
   /// it was counted in. A reconciliation can have several.
-  looseCashOfId       String?         @map("loose_cash_of_id") @db.Uuid
+  looseCashOfId       String?           @map("loose_cash_of_id") @db.Uuid
   /// Only on an income by transfer recorded in a count: the reconciliation it
   /// was recorded in. The ones recorded in the book have none.
-  countedTransferOfId String?         @map("counted_transfer_of_id") @db.Uuid
+  countedTransferOfId String?           @map("counted_transfer_of_id") @db.Uuid
   /// Only on a reversal: the entry it undoes and why. The rest of the columns
   /// copy the original (a trigger in the migration checks it).
-  reversesId          String?         @map("reverses_id") @db.Uuid
-  reversalReason      String?         @map("reversal_reason")
-  recordedBy          String          @map("recorded_by")
-  recordedAt          DateTime        @default(now()) @map("recorded_at") @db.Timestamptz(3)
-  church              Church          @relation(fields: [churchId], references: [id], onDelete: Restrict, onUpdate: Restrict)
-  fund                Fund            @relation("EntryFund", fields: [churchId, fundId], references: [churchId, id], onDelete: Restrict, onUpdate: Restrict)
-  toFund              Fund?           @relation("EntryToFund", fields: [churchId, toFundId], references: [churchId, id], onDelete: Restrict, onUpdate: Restrict)
-  account             MoneyAccount    @relation("EntryAccount", fields: [churchId, accountId], references: [churchId, id], onDelete: Restrict, onUpdate: Restrict)
-  toAccount           MoneyAccount?   @relation("EntryToAccount", fields: [churchId, toAccountId], references: [churchId, id], onDelete: Restrict, onUpdate: Restrict)
-  ministry            Ministry?       @relation(fields: [churchId, ministryId], references: [churchId, id], onDelete: Restrict, onUpdate: Restrict)
-  lineItem            LineItem?       @relation(fields: [churchId, lineItemId], references: [churchId, id], onDelete: Restrict, onUpdate: Restrict)
-  member              Member?         @relation(fields: [churchId, memberId], references: [churchId, id], onDelete: Restrict, onUpdate: Restrict)
-  reconciliation      Reconciliation? @relation("ReconciliationEntries", fields: [churchId, reconciliationId], references: [churchId, id], onDelete: Restrict, onUpdate: Restrict)
-  looseCashOf         Reconciliation? @relation("ReconciliationLooseCash", fields: [churchId, looseCashOfId], references: [churchId, id], onDelete: Restrict, onUpdate: Restrict)
-  countedTransferOf   Reconciliation? @relation("ReconciliationCountedTransfers", fields: [churchId, countedTransferOfId], references: [churchId, id], onDelete: Restrict, onUpdate: Restrict)
-  recorder            User            @relation(fields: [recordedBy], references: [id], onDelete: Restrict, onUpdate: Restrict)
-  reverses            Entry?          @relation("EntryReversal", fields: [churchId, reversesId], references: [churchId, id], onDelete: Restrict, onUpdate: Restrict)
-  reversal            Entry?          @relation("EntryReversal")
+  reversesId          String?           @map("reverses_id") @db.Uuid
+  reversalReason      String?           @map("reversal_reason")
+  /// Only on an expense or a transfer between funds the closing created from
+  /// its distribution (issue 165): the line it comes from (CHECK in the migration).
+  distributionLineId  String?           @map("distribution_line_id") @db.Uuid
+  recordedBy          String            @map("recorded_by")
+  recordedAt          DateTime          @default(now()) @map("recorded_at") @db.Timestamptz(3)
+  church              Church            @relation(fields: [churchId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  fund                Fund              @relation("EntryFund", fields: [churchId, fundId], references: [churchId, id], onDelete: Restrict, onUpdate: Restrict)
+  toFund              Fund?             @relation("EntryToFund", fields: [churchId, toFundId], references: [churchId, id], onDelete: Restrict, onUpdate: Restrict)
+  account             MoneyAccount      @relation("EntryAccount", fields: [churchId, accountId], references: [churchId, id], onDelete: Restrict, onUpdate: Restrict)
+  toAccount           MoneyAccount?     @relation("EntryToAccount", fields: [churchId, toAccountId], references: [churchId, id], onDelete: Restrict, onUpdate: Restrict)
+  ministry            Ministry?         @relation(fields: [churchId, ministryId], references: [churchId, id], onDelete: Restrict, onUpdate: Restrict)
+  lineItem            LineItem?         @relation(fields: [churchId, lineItemId], references: [churchId, id], onDelete: Restrict, onUpdate: Restrict)
+  member              Member?           @relation(fields: [churchId, memberId], references: [churchId, id], onDelete: Restrict, onUpdate: Restrict)
+  reconciliation      Reconciliation?   @relation("ReconciliationEntries", fields: [churchId, reconciliationId], references: [churchId, id], onDelete: Restrict, onUpdate: Restrict)
+  looseCashOf         Reconciliation?   @relation("ReconciliationLooseCash", fields: [churchId, looseCashOfId], references: [churchId, id], onDelete: Restrict, onUpdate: Restrict)
+  countedTransferOf   Reconciliation?   @relation("ReconciliationCountedTransfers", fields: [churchId, countedTransferOfId], references: [churchId, id], onDelete: Restrict, onUpdate: Restrict)
+  recorder            User              @relation(fields: [recordedBy], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  reverses            Entry?            @relation("EntryReversal", fields: [churchId, reversesId], references: [churchId, id], onDelete: Restrict, onUpdate: Restrict)
+  reversal            Entry?            @relation("EntryReversal")
+  distributionLine    DistributionLine? @relation(fields: [churchId, distributionLineId], references: [churchId, id], onDelete: Restrict, onUpdate: Restrict)
 
   /// Target of the reversals' foreign key, so a reversal cannot point to an entry of another church.
   @@unique([churchId, id])
@@ -301,6 +305,7 @@ model Entry {
   @@index([churchId, relatedParty])
   @@index([churchId, memberId])
   @@index([churchId, reconciliationId])
+  @@index([churchId, distributionLineId])
   @@map("entries")
 }
 
@@ -440,6 +445,8 @@ model DistributionLine {
   lineItem         LineItem           @relation(fields: [churchId, lineItemId], references: [churchId, id], onDelete: Restrict, onUpdate: Restrict)
   ministry         Ministry?          @relation(fields: [churchId, ministryId], references: [churchId, id], onDelete: Restrict, onUpdate: Restrict)
   parts            DistributionPart[]
+  /// What the closing passed to the book from this line (issue 165).
+  entries          Entry[]
 
   /// Target of the parts' foreign key, so a part cannot point to a line of another church.
   @@unique([churchId, id])

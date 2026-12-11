@@ -1,4 +1,5 @@
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { createRef } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { OpenDistribution } from '@/server/treasury';
 import { saveDistributionAction } from './actions';
@@ -112,6 +113,8 @@ describe('the step Reparto of the reconciliation (issue 164)', () => {
     expect(lineOf('Nómina · Tesorera Lucía Vargas').getByText('Pago')).toBeTruthy();
     expect(lineOf('Arriendo · Arriendo del templo').getByRole<HTMLSelectElement>('combobox', { name: 'Cuenta de Arriendo del templo' }).value).toBe('a-np');
     expect(lineOf('Gabinete infantil').getByText('En cero: no se registra ni sale en el acta, pero sigue en la plantilla.')).toBeTruthy();
+    // What closing does with it (issue 165).
+    expect(screen.getByText('Al cerrar, cada línea con monto pasa al libro con la fecha de la reunión. Lo que queda sigue en el fondo General.')).toBeTruthy();
   });
 
   it('lowers what is left as the treasurer types an amount or changes the account, and saves it by itself', async () => {
@@ -223,6 +226,33 @@ describe('the step Reparto of the reconciliation (issue 164)', () => {
     expect(lastSaved().lines[2].parts).toEqual([{ accountId: 'a-np', amount: '1.400.000' }]);
   });
 
+  it('saves at once what is waiting when the reconciliation is about to close, and says whether it could', async () => {
+    const beforeClose = createRef<() => Promise<boolean>>();
+    render(
+      <DistributionSection
+        reconciliationId="r1"
+        distribution={distribution()}
+        canWrite
+        reloading={{ status: 'ready', retry: () => {} }}
+        saveDelay={60_000}
+        beforeClose={beforeClose}
+      />,
+    );
+    const amount = () => screen.getByRole('textbox', { name: 'Monto de Arriendo del templo en Nequi del pastor' });
+
+    await expect(beforeClose.current!()).resolves.toBe(true);
+    expect(save).not.toHaveBeenCalled();
+
+    fireEvent.change(amount(), { target: { value: '1300000' } });
+    await expect(beforeClose.current!()).resolves.toBe(true);
+    expect(save).toHaveBeenCalledTimes(1);
+    expect(lastSaved().lines[2].parts).toEqual([{ accountId: 'a-np', amount: '1.300.000' }]);
+
+    save.mockResolvedValueOnce({ error: 'No se pudo guardar.', done: 0 });
+    fireEvent.change(amount(), { target: { value: '1400000' } });
+    await expect(beforeClose.current!()).resolves.toBe(false);
+  });
+
   it('shows no old figure when the reconciliation could not be loaded again', () => {
     show({ status: 'failed' });
 
@@ -293,6 +323,19 @@ describe('dividing a line between accounts (issue 166)', () => {
         { accountId: 'a-np', amount: '50.000' },
       ]),
     );
+  });
+
+  it('keeps the same field, and its focus, when the account of a part changes', () => {
+    show();
+    const pay = lineOf(TREASURER_PAY);
+    fireEvent.click(pay.getByRole('button', { name: 'Dividir' }));
+    const account = pay.getByRole('combobox', { name: 'Cuenta de Tesorera Lucía Vargas, parte 2' });
+    account.focus();
+
+    fireEvent.change(account, { target: { value: 'a-np' } });
+
+    expect(pay.getByRole('combobox', { name: 'Cuenta de Tesorera Lucía Vargas, parte 2' })).toBe(account);
+    expect(document.activeElement).toBe(account);
   });
 
   it('removes a part, and Dividir is gone while the line uses every account', async () => {

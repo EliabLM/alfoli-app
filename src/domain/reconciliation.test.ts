@@ -300,6 +300,15 @@ describe('the real money against the fund General only (issue 173)', () => {
     expect(closingDifferences(entries, accounts, {}, { fundId: general, reconciliationId: 'c-1' })).toEqual([line(cash, 100_000_000n), line(nequi, 0n)]);
   });
 
+  it('leaves out of the comparison everything the closing of the meeting created from its distribution (issue 165)', () => {
+    const payment = entry('2026-12-06', { type: 'EXPENSE', incomeClass: null, amount: 30_000_000n, distributionLineId: 'l-1', reconciliationId: 'c-1' });
+    const book = [...entries, payment];
+
+    expect(closingDifferences(book, accounts, {}, { fundId: general, reconciliationId: 'c-1' })).toEqual([line(cash, 100_000_000n), line(nequi, 0n)]);
+    // The next meeting counts the money after it left.
+    expect(accountDifferences(book, accounts, {}, general)).toEqual([line(cash, 60_000_000n), line(nequi, 0n), line(pastorNequi, 0n)]);
+  });
+
   it('asks for no real money in a deactivated account that only holds money of a set-aside fund', () => {
     const left = [entry('2026-12-05', { incomeClass: null, fundId: 'f-pt', accountId: old.id })];
 

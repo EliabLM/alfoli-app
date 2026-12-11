@@ -58,6 +58,7 @@ const ENTRY_FIELDS = {
   countedTransferOfId: true,
   reversesId: true,
   reversalReason: true,
+  distributionLineId: true,
   reverses: { select: { type: true } },
 } as const;
 
@@ -86,6 +87,7 @@ type EntryRow = {
   countedTransferOfId: string | null;
   reversesId: string | null;
   reversalReason: string | null;
+  distributionLineId: string | null;
   reverses: { type: Entry['type'] } | null;
 };
 
@@ -179,6 +181,7 @@ async function insertEntry({ tx, churchId }: WriteContext, userId: string, plann
       countedTransferOfId: planned.countedTransferOfId,
       reversesId: planned.reversesId,
       reversalReason: planned.reversalReason,
+      distributionLineId: planned.distributionLineId,
       recordedBy: userId,
     },
     select: ENTRY_FIELDS,

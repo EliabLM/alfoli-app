@@ -17,6 +17,7 @@ import {
   type ReversibleType,
 } from './ledger';
 import type { CountedCash } from './count';
+import { distributionSheet, type AvailableMoney, type DistributionSheet } from './distribution';
 import type { Cents } from './money';
 import type { AccountDifference, Reconciliation } from './reconciliation';
 
@@ -153,6 +154,10 @@ export type MinutesRow = Pick<
   reversedType: ReversibleType | null;
   /** Born of the distribution (reparto) of the closing. The transfer to the Diezmo de diezmos always is. */
   distribution?: boolean;
+  /** The line of the distribution it was born of (issue 165): its place in the distribution, and the place of its part in the line. */
+  distributionLine?: { id: string; position: number; part: number } | null;
+  /** On a reversal: the entry it undoes was born of a distribution (issue 165). */
+  reversesDistribution?: boolean;
 };
 
 /** The blocks of the minutes, in the order they are read. */
@@ -205,6 +210,8 @@ export type MinutesClosing = {
   /** Each account as it was at the closing (`closingDifferences`). */
   differences: readonly AccountDifference[];
   countedCash: CountedCash | null;
+  /** The money of the fund General in each account before the distribution of the closing (issue 165). */
+  available?: readonly AvailableMoney[];
 };
 
 /** The summary of the fortnight on top of the minutes, the seven lines of the sheet of the meeting. */
@@ -230,6 +237,8 @@ export type MinutesSheet<R extends MinutesRow = MinutesRow> = {
   blocks: MinutesBlock<R>[];
   /** Null on the opening one: there was no count. */
   control: MinutesControl | null;
+  /** What there was to distribute, what was distributed and what is left, in each account (issue 165); null with no distribution. */
+  distribution: DistributionSheet | null;
 };
 
 /**
@@ -255,7 +264,9 @@ export function minutesSheet<R extends MinutesRow>(
     if (row.type === 'REVERSAL') return 'REVERSALS';
     if (row.type === 'OPENING_BALANCE') return 'OPENING';
     // The opening one has no distribution: what it moved is read as any transfer or expense.
-    if (!closing.opening && (row.distribution || isTitheOfTithes(row))) return 'DISTRIBUTION';
+    // Only money going out is distributed: an income marked so would leave the tithes or the offerings.
+    const goesOut = row.type === 'EXPENSE' || row.type === 'FUND_TRANSFER';
+    if (!closing.opening && goesOut && (row.distribution || isTitheOfTithes(row))) return 'DISTRIBUTION';
     if (row.type === 'INCOME') {
       const kind = incomeOf(row);
       return kind === 'TITHE' ? 'TITHES' : kind === 'OFFERING' ? 'OFFERINGS' : 'OTHER_INCOMES';
@@ -265,8 +276,12 @@ export function minutesSheet<R extends MinutesRow>(
 
   const grouped = new Map<MinutesBlockKind, R[]>(BLOCK_ORDER.map((kind) => [kind, []]));
   for (const row of rows) grouped.get(blockOf(row))!.push(row);
-  // The tithe of tithes is the first line of the distribution, as on paper.
-  grouped.get('DISTRIBUTION')!.sort((a, b) => Number(isTitheOfTithes(b)) - Number(isTitheOfTithes(a)));
+  // The tithe of tithes is the first line of the distribution, as on paper; then the lines and their parts in their order.
+  const place = (row: MinutesRow) => [Number(!isTitheOfTithes(row)), row.distributionLine?.position ?? -1, row.distributionLine?.part ?? -1];
+  grouped.get('DISTRIBUTION')!.sort((a, b) => {
+    const [x, y] = [place(a), place(b)];
+    return x[0] - y[0] || x[1] - y[1] || x[2] - y[2];
+  });
   grouped.get('TITHES')!.sort(byMember);
 
   // The opening one always reads its balances by account, even if they are all zero.
@@ -295,11 +310,18 @@ export function minutesSheet<R extends MinutesRow>(
   const general = generalFund(funds);
   const previous = (general && fundBalances(before).get(general.id)) || 0n;
   const total = tithes + offerings + previous;
-  const distributed = blocks.find((one) => one.kind === 'DISTRIBUTION')?.subtotal ?? 0n;
+  const distributionBlock = blocks.find((one) => one.kind === 'DISTRIBUTION');
+  // A line of a distribution before, reversed, gives back what it took (issue 165): what is left still adds up.
+  const givenBack = sum(rows.filter((row) => row.type === 'REVERSAL' && row.reversesDistribution).map((row) => row.amount));
+  const distributed = (distributionBlock?.subtotal ?? 0n) - givenBack;
   return {
     summary: { tithes, offerings, fortnight: tithes + offerings, previous, total, distributed, left: total - distributed },
     blocks,
     control: closing.opening ? null : { accounts: [...closing.differences], countedCash: closing.countedCash },
+    // Only a distribution its closing passed to the book has the money of the block; the minutes before keep their foot.
+    distribution: distributionBlock?.rows.some((row) => row.distributionLine)
+      ? distributionMoney(distributionBlock.rows, accounts, closing.available ?? [])
+      : null,
   };
 }
 
@@ -315,6 +337,23 @@ const BLOCK_ORDER: MinutesBlockKind[] = [
 ];
 
 const sum = (amounts: readonly Cents[]) => amounts.reduce((total, amount) => total + amount, 0n);
+
+/**
+ * What the meeting had to distribute, what it distributed and what is left, in
+ * each account (issue 165): the accounts that had money or that a part came out of.
+ */
+function distributionMoney(
+  rows: readonly MinutesRow[],
+  accounts: readonly Pick<MoneyAccount, 'id' | 'name'>[],
+  available: readonly AvailableMoney[],
+): DistributionSheet {
+  const used = new Set(rows.map((row) => row.accountId));
+  const money = accounts.flatMap((account): AvailableMoney[] => {
+    const had = available.find((one) => one.accountId === account.id)?.available ?? 0n;
+    return had !== 0n || used.has(account.id) ? [{ accountId: account.id, name: account.name, available: had }] : [];
+  });
+  return distributionSheet(money, rows.map((row) => ({ parts: [{ accountId: row.accountId, amount: row.amount }] })));
+}
 
 /** By member, whatever the capitals or accents; the anonymous ones last, in the order of the book. */
 function byMember(a: MinutesRow, b: MinutesRow): number {

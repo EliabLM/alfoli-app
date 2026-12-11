@@ -1,6 +1,7 @@
 import { Ban } from 'lucide-react';
 import Link from 'next/link';
 import { Fragment, useId } from 'react';
+import type { DistributionSheet } from '@/domain/distribution';
 import type {
   LaterReversal,
   MinutesAccountLine,
@@ -93,8 +94,17 @@ export function blockFoot(block: MinutesBlock<MinutesLine>, left: bigint): strin
   return block.rows.every((row) => !row.transfer?.toFundName) ? 'Entre cuentas: no cambian el total.' : 'No cambian el total.';
 }
 
-/** What a row reads: its name, the detail under it, the amount and the account on the right. */
-export function rowWords(kind: MinutesBlockKind, row: MinutesLine): { title: string; detail?: string; amount: bigint; account?: string } {
+/**
+ * What a row reads: its name, the detail under it, the amount and the account
+ * on the right. A part of a line of the distribution after the first row of
+ * its line (`before` is the row above) only reads its account, as the title
+ * (`part`), as in the Design of spec 156.
+ */
+export function rowWords(
+  kind: MinutesBlockKind,
+  row: MinutesLine,
+  before?: MinutesLine,
+): { title: string; detail?: string; amount: bigint; account?: string; part?: boolean } {
   const withDate = (...parts: (string | null)[]) => [...parts, dayLabel(row.date)].filter(Boolean).join(' · ');
   switch (kind) {
     case 'TITHES':
@@ -103,6 +113,12 @@ export function rowWords(kind: MinutesBlockKind, row: MinutesLine): { title: str
       return { title: row.concept, detail: row.fundName, amount: row.net, account: row.accountName };
     case 'DISTRIBUTION': {
       const toFund = row.transfer?.toFundName;
+      // A line of a distribution passed to the book (issue 165): its concept, its line item and whether it is a payment.
+      if (row.distributionLine) {
+        if (before?.distributionLine?.id === row.distributionLine.id) return { title: row.accountName, amount: row.amount, part: true };
+        const type = toFund ? `Traslado a ${toFund}` : 'Pago';
+        return { title: row.concept, detail: [row.lineItemName, type].filter(Boolean).join(' · '), amount: row.amount, account: row.accountName };
+      }
       return toFund
         ? { title: toFund, detail: `Traslado al fondo ${toFund}`, amount: row.amount, account: row.accountName }
         : { title: row.concept, detail: row.lineItemName ?? undefined, amount: row.amount, account: row.accountName };
@@ -157,13 +173,21 @@ function ReversedMark({ reversal }: { reversal: LaterReversal }) {
   );
 }
 
-function Row({ kind, row }: { kind: MinutesBlockKind; row: MinutesLine }) {
-  const { title, detail, amount, account } = rowWords(kind, row);
+function Row({ kind, row, before }: { kind: MinutesBlockKind; row: MinutesLine; before?: MinutesLine }) {
+  const { title, detail, amount, account, part } = rowWords(kind, row, before);
   const nameless = kind === 'TITHES' && !row.memberName;
   return (
     <li className="flex items-start gap-3 py-2.5">
       <div className="flex min-w-0 flex-1 flex-col items-start gap-0.5">
-        <span className={cn('text-[15px] break-words', nameless ? 'font-medium italic' : 'font-semibold')}>{title}</span>
+        <span
+          className={cn(
+            'break-words',
+            part ? 'text-[13px] text-muted-foreground' : 'text-[15px]',
+            !part && (nameless ? 'font-medium italic' : 'font-semibold'),
+          )}
+        >
+          {title}
+        </span>
         {detail && <span className="text-[13px] break-words text-muted-foreground">{detail}</span>}
         {row.earlier && (
           <Badge variant="info" className="mt-0.5">
@@ -217,12 +241,45 @@ function OpeningRow({ line: { name, amount, check }, balances }: { line: Minutes
   );
 }
 
-function Block({ block, left }: { block: MinutesBlock<MinutesLine>; left: bigint }) {
+/** What the meeting had, distributed and left, in all and in each account (issue 165): the totals with a double line, as on the sheet. */
+function DistributionMoney({ money }: { money: DistributionSheet }) {
+  const id = useId();
+  const term = 'text-[15px]';
+  const amount = 'text-right text-[15px] whitespace-nowrap tabular-nums';
+  return (
+    <div role="group" aria-labelledby={id} className="-mx-4 flex flex-col gap-2 border-t border-border px-4 py-2.5">
+      <span id={id} className="sr-only">
+        Lo que queda
+      </span>
+      <dl className="grid grid-cols-[minmax(0,1fr)_auto] gap-x-3 gap-y-1.5">
+        <dt className={term}>Disponible</dt>
+        <dd className={amount}>{formatPesos(money.available)}</dd>
+        <dt className={term}>Total repartido</dt>
+        <dd className={cn(amount, 'font-bold')}>{formatPesos(money.distributed)}</dd>
+        <dt className={cn(term, 'border-t-[3px] border-double border-border pt-1.5 font-semibold')}>Queda</dt>
+        <dd className="border-t-[3px] border-double border-border pt-1.5 text-right font-serif text-xl font-bold whitespace-nowrap tabular-nums">
+          {formatPesos(money.left)}
+        </dd>
+        {money.accounts.map((account) => (
+          <Fragment key={account.accountId}>
+            <dt className="min-w-0 text-sm break-words text-muted-foreground">Queda en {account.name}</dt>
+            <dd className="text-right text-sm whitespace-nowrap tabular-nums">{formatPesos(account.left)}</dd>
+          </Fragment>
+        ))}
+      </dl>
+      <p className="text-[13px] text-muted-foreground">Las líneas en cero no salen.</p>
+    </div>
+  );
+}
+
+function Block({ block, left, money }: { block: MinutesBlock<MinutesLine>; left: bigint; money?: DistributionSheet | null }) {
   const id = useId();
   const accountsId = useId();
   // The opening balances read by account, not entry by entry.
   const opening = block.kind === 'OPENING';
-  const foot = blockFoot(block, left);
+  // A closing with its distribution says what is left in each account; one of before, what is left of the summary.
+  const distributionMoney = block.kind === 'DISTRIBUTION' && money ? money : null;
+  const foot = distributionMoney ? null : blockFoot(block, left);
   return (
     <Card asChild className="flex flex-col px-4 pt-4">
       <section aria-labelledby={id}>
@@ -240,7 +297,7 @@ function Block({ block, left }: { block: MinutesBlock<MinutesLine>; left: bigint
             ? block.byAccount.map((line) => (
                 <OpeningRow key={line.accountId} line={line} balances={block.rows.filter((row) => row.accountId === line.accountId)} />
               ))
-            : block.rows.map((row) => <Row key={row.id} kind={block.kind} row={row} />)}
+            : block.rows.map((row, index) => <Row key={row.id} kind={block.kind} row={row} before={block.rows[index - 1]} />)}
         </ul>
         {block.kind === 'TITHES' && block.byAccount.length > 0 && (
           <div role="group" aria-labelledby={accountsId} className="-mx-4 flex flex-col gap-1 border-t border-border bg-muted px-4 py-2.5">
@@ -255,6 +312,7 @@ function Block({ block, left }: { block: MinutesBlock<MinutesLine>; left: bigint
             ))}
           </div>
         )}
+        {distributionMoney && <DistributionMoney money={distributionMoney} />}
         {foot && <p className="-mx-4 border-t border-border px-4 py-2.5 text-sm font-semibold">{foot}</p>}
         <div className="h-2" />
       </section>
@@ -263,11 +321,11 @@ function Block({ block, left }: { block: MinutesBlock<MinutesLine>; left: bigint
 }
 
 /** The entries of the minutes by blocks, each with its subtotal; an empty one is not there. */
-export function MinutesBlocks({ sheet }: { sheet: Pick<MinutesSheet<MinutesLine>, 'summary' | 'blocks'> }) {
+export function MinutesBlocks({ sheet }: { sheet: Pick<MinutesSheet<MinutesLine>, 'summary' | 'blocks'> & Partial<Pick<MinutesSheet<MinutesLine>, 'distribution'>> }) {
   return (
     <>
       {sheet.blocks.map((block) => (
-        <Block key={block.kind} block={block} left={sheet.summary.left} />
+        <Block key={block.kind} block={block} left={sheet.summary.left} money={sheet.distribution} />
       ))}
     </>
   );

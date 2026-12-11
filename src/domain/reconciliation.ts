@@ -268,14 +268,16 @@ function compare(account: MoneyAccount, book: Map<string, Cents>, noted: NotedMo
 
 /**
  * The book a meeting compares with the real money of one fund (issue 173):
- * without the transfers between funds the meeting takes, its distribution.
- * The pastors count the money before it is set apart, and it leaves the
+ * without its distribution, that is the transfers between funds it takes and
+ * every entry its closing created from the lines of the distribution (issue
+ * 165). The pastors count the money before it is distributed, and it leaves the
  * accounts of the General with the closing: the next meeting no longer counts
  * it. `reconciliationId` is the meeting's, or null for the pending entries of
  * the open one.
  */
 export function beforeDistribution(entries: readonly Entry[], reconciliationId: string | null): Entry[] {
-  return entries.filter((entry) => entry.type !== 'FUND_TRANSFER' || (entry.reconciliationId ?? null) !== reconciliationId);
+  const distributed = (entry: Entry) => entry.type === 'FUND_TRANSFER' || Boolean(entry.distributionLineId);
+  return entries.filter((entry) => !distributed(entry) || (entry.reconciliationId ?? null) !== reconciliationId);
 }
 
 /**

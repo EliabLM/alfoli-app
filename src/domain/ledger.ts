@@ -68,6 +68,12 @@ export type Entry = {
   reversesId?: string | null;
   reversedType?: ReversibleType | null;
   reversalReason?: string | null;
+  /**
+   * Only on an expense or a transfer between funds the closing of a
+   * reconciliation created from its distribution (issue 165): the line of the
+   * distribution it comes from. The real money of that meeting is compared without it.
+   */
+  distributionLineId?: string | null;
 };
 
 /** An entry of the book about to be saved, already in its account. */

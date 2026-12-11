@@ -32,6 +32,7 @@ import {
   type TitheTransfer,
 } from '@/domain/tithe-of-tithes';
 import { Prisma } from '@/generated/prisma/client';
+import { availableAtClosing, distributionEntries } from '@/domain/distribution';
 import { ledger, type Entry, type LedgerRow } from '@/domain/ledger';
 import { centsFromDecimal, decimalFromCents } from '@/domain/money';
 import type { Fund, Rejection } from '@/domain/funds';
@@ -41,7 +42,7 @@ import type { Tx } from '../tenancy';
 import { loadAccounts, withBalances, type AccountWithBalance } from './accounts';
 import { asTreasurer, inChurchOf, orThrow, TreasuryError } from './context';
 import { loadEntryCatalogs } from './catalogs';
-import { loadDistribution, type OpenDistribution } from './distribution';
+import { distributionToClose, loadClosedLines, loadDistribution, type OpenDistribution } from './distribution';
 import { loadFunds } from './funds';
 import { loadEntries, saveEntry } from './ledger';
 import { loadMembers } from './members';
@@ -289,8 +290,12 @@ export function getMinutes(db: Db, userId: string, reconciliationId: string): Pr
     const summary = toClosed(row, closedRows, entries, accounts, funds);
     const taken = entries.filter((entry) => entry.reconciliationId === row.id);
     const atClosing = entriesAtClosing(entries, closedRows, row.id);
-    const book = ledger(funds, taken, { ...(await loadEntryCatalogs(tx)), members: await loadMembers(tx), accounts });
+    const catalogs = await loadEntryCatalogs(tx);
+    const book = ledger(funds, taken, { ...catalogs, members: await loadMembers(tx), accounts });
     const byId = new Map(entries.map((entry) => [entry.id, entry]));
+    // What the closing passed to the book from its distribution, by line and part (issue 165).
+    const distribution = await loadClosedLines(tx, row.id);
+    const lineItemName = new Map(catalogs.lineItems.map((item) => [item.id, item.name]));
     const closedById = new Map(closedRows.map((closed) => [closed.id, toReconciliation(closed)]));
     // Read from the whole book: the reversal is not among what this one took.
     const reversedLater = laterReversals(entries, [...closedById.values()]);
@@ -298,8 +303,22 @@ export function getMinutes(db: Db, userId: string, reconciliationId: string): Pr
       const entry = byId.get(line.id)!;
       const original = entry.reversesId ? byId.get(entry.reversesId) : undefined;
       const took = original?.reconciliationId ? closedById.get(original.reconciliationId) : undefined;
+      const position = distribution.findIndex((one) => one.id === entry.distributionLineId);
+      const from = distribution[position];
       return {
         ...line,
+        ...(from && {
+          distribution: true,
+          // Only the parts with money passed to the book: a part in zero is not counted.
+          distributionLine: {
+            id: from.id,
+            position,
+            part: from.parts.filter((part) => part.amount > 0n).findIndex((part) => part.accountId === entry.accountId),
+          },
+          // A transfer has no line item in the book: its line has.
+          lineItemName: line.lineItemName ?? lineItemName.get(from.lineItemId) ?? null,
+        }),
+        reversesDistribution: Boolean(original?.distributionLineId),
         earlier: isLateEntry(line, summary.fortnight),
         reversedType: entry.reversedType ?? null,
         reverses: took ? { fortnight: took.fortnight, opening: took.opening } : null,
@@ -316,6 +335,7 @@ export function getMinutes(db: Db, userId: string, reconciliationId: string): Pr
         opening: summary.opening ?? false,
         differences: summary.differences,
         countedCash,
+        available: availableAtClosing(funds, atClosing, row.id, accounts),
       }),
       totals: minutesTotals(funds, taken, atClosing, accounts, comparedFund(toReconciliation(row), funds)),
       tithe: { ...takenTithes(funds, taken), transferred: summary.titheTransfer },
@@ -383,10 +403,12 @@ export function openOpeningBalances(db: Db, userId: string, now: Date = new Date
 
 /**
  * Closes the open reconciliation (story 54): it takes every pending entry,
- * whatever its date (story 41), and keeps who was present (story 53). It also
- * records the transfer to the Diezmo de diezmos for the final amount (stories
- * 50 and 51). From then on its entries are not edited or deleted, and it is
- * never reopened.
+ * whatever its date (story 41), and keeps who was present (story 53). It
+ * passes its distribution to the book, dated the day of the meeting (issue
+ * 165), and records the transfer to the Diezmo de diezmos for the final
+ * amount (stories 50 and 51) unless a line of the distribution already moves
+ * it. From then on its entries are not edited or deleted, only reversed, and
+ * it is never reopened.
  */
 export function closeReconciliation(
   db: Db,
@@ -412,10 +434,15 @@ export function closeReconciliation(
       planClose(row, entries, people, input.attendeeIds, notedMoney(noted?.realMoney ?? []), accounts, compared),
     );
     const reconciliationId = row!.id;
-    // Added up from the same entries the closing takes.
+    // Each part with money of the distribution goes to the book (issue 165), the template too if it was never touched.
+    const lines = await distributionToClose(context, row!);
+    const { lineItems } = await loadEntryCatalogs(tx);
+    const distributed = orThrow(distributionEntries(lines, { funds, lineItems }, row!)).entries;
+    // Added up from the same entries the closing takes; a line of the distribution may already move it.
     const { titheTransfer } = noted!;
-    const transfer = orThrow(planTitheTransfer(funds, entries, row!, toCents(titheTransfer), accounts));
+    const transfer = orThrow(planTitheTransfer(funds, entries, row!, toCents(titheTransfer), accounts, distributed));
     if (transfer.entry) entryIds.push((await saveEntry(context, userId, transfer.entry)).id);
+    for (const planned of distributed) entryIds.push((await saveEntry(context, userId, planned)).id);
 
     await tx.reconciliationAttendee.createMany({
       data: attendees.map(({ userId: attendee, name }) => ({ churchId, reconciliationId, userId: attendee, name })),
