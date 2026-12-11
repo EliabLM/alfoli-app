@@ -108,6 +108,13 @@ describe('planItemActive', () => {
 });
 
 describe('planItemDeletion', () => {
+  it('only deactivates an item a distribution uses (issue 164)', () => {
+    expect(planItemDeletion('rubro', items, 'd', { movementCount: 0, distributionCount: 2 })).toEqual({
+      ok: false,
+      errors: ['El rubro «Damas» está en un reparto: no se puede borrar, solo desactivar.'],
+    });
+  });
+
   it('allows deleting an item with no movements', () => {
     expect(planItemDeletion('rubro', items, 'd', { movementCount: 0 })).toEqual({ ok: true, item: damas });
   });

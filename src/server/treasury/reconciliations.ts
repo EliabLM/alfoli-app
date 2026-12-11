@@ -41,6 +41,7 @@ import type { Tx } from '../tenancy';
 import { loadAccounts, withBalances, type AccountWithBalance } from './accounts';
 import { asTreasurer, inChurchOf, orThrow, TreasuryError } from './context';
 import { loadEntryCatalogs } from './catalogs';
+import { loadDistribution, type OpenDistribution } from './distribution';
 import { loadFunds } from './funds';
 import { loadEntries, saveEntry } from './ledger';
 import { loadMembers } from './members';
@@ -145,6 +146,8 @@ export type Reconciliations = {
         titheTransfer: TitheTransfer;
         /** The opening balances by fund and account; only in the opening one. */
         openingSheet: OpeningSheet | null;
+        /** What the meeting distributes (issue 164); the opening one has none. */
+        distribution: OpenDistribution | null;
       })
     | null;
   /** The church has held none yet, so it can still load its opening balances (story 19). */
@@ -167,6 +170,7 @@ const SUMMARY_FIELDS = {
   realMoney: { select: REAL_MONEY_FIELDS },
   titheTransfer: true,
   countedCash: true,
+  distributionSaved: true,
   attendees: { select: { userId: true, name: true, membership: { select: { role: true } } } },
   _count: { select: { entries: true } },
 } as const;
@@ -221,6 +225,7 @@ export function getReconciliations(db: Db, userId: string, now: Date = new Date(
           summary: fortnightSummary(await loadFunds(tx), entries, closed[0] ?? null),
           titheTransfer: titheTransferSummary(await loadFunds(tx), entries, toCents(openRow.titheTransfer)),
           openingSheet: openRow.opening ? openingBalanceSheet(await loadFunds(tx), entries, accounts) : null,
+          distribution: await loadDistribution(tx, toReconciliation(openRow), openRow.distributionSaved, funds, entries),
         }
       : null;
     const today = localDate(now);

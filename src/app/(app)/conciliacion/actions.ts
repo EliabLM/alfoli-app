@@ -1,5 +1,6 @@
 'use server';
 
+import type { DistributionLineInput } from '@/domain/distribution';
 import { requireAppAccess } from '@/server/current';
 import { getDb } from '@/server/db';
 import {
@@ -15,6 +16,7 @@ import {
   recordCountTransfer,
   recordEnvelope,
   recordLooseCash,
+  saveDistribution,
   saveOpeningBalances,
   type Reconciliations,
 } from '@/server/treasury';
@@ -124,6 +126,22 @@ export async function saveOpeningBalancesAction(_state: FormState, form: FormDat
   return inPlace((userId) =>
     saveOpeningBalances(getDb(), userId, { reconciliationId: text(form, 'reconciliationId'), date: text(form, 'date'), balances }),
   );
+}
+
+/** The distribution as the treasurer leaves it: the screen saves it by itself after each change. */
+export async function saveDistributionAction(input: { reconciliationId: string; lines: DistributionLineInput[] }): Promise<FormState> {
+  // What reaches an action comes from the browser: only the fields of a line, as text.
+  const lines = (Array.isArray(input?.lines) ? input.lines : []).map((line) => ({
+    id: String(line?.id ?? ''),
+    lineItemId: String(line?.lineItemId ?? ''),
+    concept: String(line?.concept ?? ''),
+    ministryId: line?.ministryId ? String(line.ministryId) : null,
+    parts: (Array.isArray(line?.parts) ? line.parts : []).map((part) => ({
+      accountId: String(part?.accountId ?? ''),
+      amount: String(part?.amount ?? ''),
+    })),
+  }));
+  return inPlace((userId) => saveDistribution(getDb(), userId, { reconciliationId: String(input?.reconciliationId ?? ''), lines }));
 }
 
 /** The reconciliations of the church, for the screen to load them again after a change. */

@@ -17,10 +17,12 @@ import { RecordEntryProvider } from '../libro/record-entry';
 import { NotLoaded } from '../load-state';
 import { useReloadable } from '../use-reloadable';
 import { CountSection } from './count-section';
+import { DistributionSection } from './distribution-section';
 import { OpeningParts } from './opening-parts';
 import { OpeningSection } from './opening-section';
 import { DifferenceBadge, RealMoneySection } from './real-money-section';
 import { CloseReconciliationForm, OpenReconciliationForm } from './reconciliation-forms';
+import { ReconciliationSteps } from './reconciliation-steps';
 import { TitheSection } from './tithe-section';
 
 type Option = { id: string; name: string };
@@ -94,7 +96,7 @@ export function ReconciliationView({
 
   const page = (
     <div>
-      <main className={cn('mx-auto max-w-3xl px-4 py-8', counting && 'xl:max-w-6xl')}>
+      <main className={cn('mx-auto max-w-3xl px-4 py-8', counting && 'xl:max-w-6xl 2xl:max-w-7xl')}>
         <h1 className="text-2xl font-semibold tracking-tight">Conciliación</h1>
         <p className="mt-1 text-muted-foreground">
           La reunión con los pastores cierra la quincena: se lleva todos los movimientos pendientes, sin importar su fecha.
@@ -118,6 +120,9 @@ export function ReconciliationView({
                 {open.opening && 'Primera conciliación · '}Reunión del {showDate(open.meetingDate)}
               </p>
             </div>
+
+            {/* The opening balances have no distribution: their steps are the tabs of their parts. */}
+            {open.distribution && <ReconciliationSteps />}
 
             {open.openingSheet ? (
               <OpeningParts
@@ -149,6 +154,16 @@ export function ReconciliationView({
                 canWrite={canWrite}
                 reloading={reloading}
                 onSaved={reload}
+              />
+            )}
+
+            {open.distribution && (
+              <DistributionSection
+                key={`distribution-${open.id}`}
+                reconciliationId={open.id}
+                distribution={open.distribution}
+                canWrite={canWrite}
+                reloading={reloading}
               />
             )}
 
@@ -208,7 +223,7 @@ export function ReconciliationView({
               {/* Closing cannot be undone: not with the figures of before. The form stays, with who was marked. */}
               {canWrite && <NotLoaded reloading={reloading} what="las cifras del cierre" />}
               {canWrite ? (
-                <div hidden={!current}>
+                <div id="cerrar" hidden={!current} className="scroll-mt-4">
                   <CloseReconciliationForm
                     reconciliationId={open.id}
                     people={people}

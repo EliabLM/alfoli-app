@@ -274,7 +274,7 @@ function compare(account: MoneyAccount, book: Map<string, Cents>, noted: NotedMo
  * it. `reconciliationId` is the meeting's, or null for the pending entries of
  * the open one.
  */
-function beforeDistribution(entries: readonly Entry[], reconciliationId: string | null): Entry[] {
+export function beforeDistribution(entries: readonly Entry[], reconciliationId: string | null): Entry[] {
   return entries.filter((entry) => entry.type !== 'FUND_TRANSFER' || (entry.reconciliationId ?? null) !== reconciliationId);
 }
 

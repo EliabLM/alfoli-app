@@ -51,6 +51,10 @@ async function toRows(tx: Tx, logs: Log[]): Promise<AuditRow[]> {
     ids.add(log.entityId);
     for (const side of [snapshot(log.before), snapshot(log.after)]) {
       for (const key of REFERENCES) if (typeof side?.[key] === 'string') ids.add(side[key] as string);
+      // The parts of a line of the distribution divided between accounts (issue 164).
+      for (const part of Array.isArray(side?.parts) ? side.parts : []) {
+        if (typeof part?.accountId === 'string') ids.add(part.accountId);
+      }
     }
   }
   const where = { id: { in: [...ids] } };

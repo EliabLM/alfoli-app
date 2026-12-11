@@ -99,7 +99,7 @@ export function planItemDeletion<T extends CatalogItem>(
   items: readonly T[],
   id: string,
   /** `defaultOf`: the line items that have it as their default ministry. */
-  usage: { movementCount: number; defaultOf?: readonly string[] },
+  usage: { movementCount: number; defaultOf?: readonly string[]; distributionCount?: number },
 ): { ok: true; item: T } | Rejection {
   const item = findItem(items, id);
   if (!item) return reject(`El ${noun} no existe.`);
@@ -107,6 +107,7 @@ export function planItemDeletion<T extends CatalogItem>(
   if (usage.movementCount > 0) {
     return reject(`El ${noun} «${item.name}» tiene movimientos: no se puede borrar, solo desactivar.`);
   }
+  if (usage.distributionCount) return reject(`El ${noun} «${item.name}» está en un reparto: no se puede borrar, solo desactivar.`);
   if (usage.defaultOf?.length) {
     const lineItems = usage.defaultOf.map((name) => `«${name}»`).join(', ');
     return reject(`El ${noun} «${item.name}» es el ministerio por defecto de ${lineItems}: no se puede borrar, solo desactivar.`);

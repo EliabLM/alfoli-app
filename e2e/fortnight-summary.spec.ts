@@ -95,7 +95,7 @@ test('resumen de la quincena: sube con cada movimiento, trae el saldo anterior y
     await expect(envelopes).toBeHidden();
     await expect(transfers).toBeHidden();
     // What is not of the count stays below.
-    await expect(page.getByRole('region', { name: 'Reparto y gastos' })).toBeVisible();
+    await expect(page.getByRole('region', { name: 'Gastos sueltos' })).toBeVisible();
 
     const line = page.getByRole('button', { name: /^Efectivo contado: / });
     await line.click();
@@ -114,7 +114,7 @@ test('resumen de la quincena: sube con cada movimiento, trae el saldo anterior y
 
     // From far down a long part, the next one starts in sight.
     await showPart(page, 'Sobres');
-    await page.getByRole('region', { name: 'Reparto y gastos' }).scrollIntoViewIfNeeded();
+    await page.getByRole('region', { name: 'Gastos sueltos' }).scrollIntoViewIfNeeded();
     await expect(line).toBeInViewport({ ratio: 1 });
     await showPart(page, 'Resumen');
     await expect(summary.getByTestId('summary-tithes')).toBeInViewport();

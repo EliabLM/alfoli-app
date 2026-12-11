@@ -37,7 +37,7 @@ test('conteo: envelopes, cash offerings, transfers and distribution go into the 
   await countOffering(offerings, '350000');
   await expect(offerings.getByTestId('loose-cash-total')).toHaveText('$350.000');
 
-  const distribution = page.getByRole('region', { name: 'Reparto y gastos' });
+  const distribution = page.getByRole('region', { name: 'Gastos sueltos' });
   await distribution.getByRole('button', { name: 'Registrar gasto' }).click();
   const expense = page.getByRole('dialog', { name: /^Registrar (movimiento|gasto)$/ });
   await expense.getByLabel('Monto').pressSequentially('80000');

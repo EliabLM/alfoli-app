@@ -80,7 +80,8 @@ test('conciliación sin conexión: cada bloque dice que no cargó y no se puede 
     ['Ofrendas en efectivo', 'las ofrendas en efectivo', 'Ofrendas'],
     ['Transferencias', 'las transferencias', 'Transferencias'],
     ['Resumen de la quincena', 'el resumen', 'Resumen'],
-    ['Reparto y gastos', 'los gastos'],
+    ['Gastos sueltos', 'los gastos'],
+    ['Reparto', 'el reparto'],
     ['Plata real', 'la plata real', 'Plata real'],
     ['Diezmo de diezmos', 'el diezmo de diezmos'],
   ] as const;

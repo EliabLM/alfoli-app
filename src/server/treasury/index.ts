@@ -6,6 +6,7 @@ export * from './account-catalog';
 export * from './ledger';
 export * from './members';
 export * from './reconciliations';
+export * from './distribution';
 export * from './count';
 export * from './opening-balances';
 export * from './team';
