@@ -83,4 +83,31 @@ describe('Tendencia (issue 185)', () => {
     expect((empty.querySelector('[data-part="tithes"]') as HTMLElement).style.height).toBe('0%');
     expect(empty.querySelector('[data-total]')?.textContent).toBe('$0');
   });
+
+  it('a meeting with a negative total (only reversals) writes it short with its sign and draws no height', () => {
+    const block = show({
+      bars: [
+        bar('r-4', '15 sep', 'Quincena del 15 de septiembre', 0n, -1_333_300n),
+        bar('r-5', '30 sep', 'Quincena del 30 de septiembre', -25_000_000n, 0n),
+        TREND.bars[0],
+      ],
+    });
+    const [first, second, third] = barsOf(block);
+    const heights = (item: HTMLElement) => ['tithes', 'offerings'].map((part) => (item.querySelector(`[data-part="${part}"]`) as HTMLElement).style.height);
+
+    expect([first, second, third].map((one) => one.querySelector('[data-total]')?.textContent)).toEqual(['\u2212$13 mil', '\u2212$250 mil', '$1 M']);
+    expect(heights(first)).toEqual(['0%', '0%']);
+    expect(heights(second)).toEqual(['0%', '0%']);
+    // The accessible name keeps the full figures.
+    expect(first.getAttribute('aria-label')).toBe('Quincena del 15 de septiembre: diezmo $0, ofrenda \u2212$13.333, total \u2212$13.333');
+  });
+
+  it('the totals stay inside their column: they are clipped, never wider than it', () => {
+    const [first] = barsOf(show());
+    const total = first.querySelector('[data-total]') as HTMLElement;
+
+    expect(first.className).toContain('min-w-0');
+    expect(total.className).toMatch(/\bmax-w-full\b/);
+    expect(total.className).toMatch(/\boverflow-hidden\b/);
+  });
 });
