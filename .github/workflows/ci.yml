@@ -83,19 +83,31 @@ jobs:
       fail-fast: false
       matrix:
         shard: [1, 2, 3, 4]
+    # Imagen oficial de Playwright: trae Chromium y sus dependencias del
+    # sistema, así que no se instalan por apt en cada corrida. La versión de la
+    # imagen y la de `@playwright/test` (package.json y pnpm-lock.yaml) se
+    # actualizan juntas; si no coinciden, Playwright no encuentra el navegador.
+    container: mcr.microsoft.com/playwright:v1.65.2-noble
+    # Dentro del contenedor, PostgreSQL se alcanza por el nombre del servicio.
+    env:
+      DATABASE_URL: postgresql://alfoli_owner:ci_only_owner@postgres:5432/alfoli_test
+      DATABASE_URL_APP: postgresql://alfoli_app:ci_only_app@postgres:5432/alfoli_test
     services: *services
     steps:
       - *checkout
       - *node
       - *pnpm
       - *dependencias
-      - *base
+      # La imagen no trae `psql`: el mismo SQL se corre con node-postgres.
+      - name: Crear base de datos y roles (dueño y rol de la app)
+        run: |
+          node scripts/db/provision-roles.mjs "postgresql://postgres:ci_only_superuser@postgres:5432/postgres" \
+            database=alfoli_test owner=alfoli_owner owner_password=ci_only_owner \
+            app=alfoli_app app_password=ci_only_app
       - name: Aplicar migraciones
         run: pnpm db:migrate
       - name: Build
         run: pnpm build
-      - name: Instalar Chromium
-        run: pnpm exec playwright install --with-deps chromium
       - name: E2E con Playwright
         run: pnpm test:e2e --project=laptop --project=celular --shard=${{ matrix.shard }}/4
       - name: Subir reporte de Playwright
