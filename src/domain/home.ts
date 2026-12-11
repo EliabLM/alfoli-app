@@ -10,6 +10,7 @@ import { incomeKind, type Entry } from './ledger';
 import type { MinutesSheet, MinutesSummary } from './minutes';
 import type { Cents } from './money';
 import {
+  differenceLabel,
   fortnightName,
   fortnightOf,
   pendingEntries,
@@ -18,6 +19,7 @@ import {
   skippedFortnightWarning,
   type Reconciliation,
 } from './reconciliation';
+import { dayLabel } from './time';
 
 export type HomeInput = {
   /** The day the home page is read (YYYY-MM-DD), in the church's time zone. */
@@ -100,15 +102,31 @@ const touches = (entries: readonly Entry[]) =>
 
 /** The reconciliation of the last meeting: the last closed one, never that of the opening balances. */
 export function lastMeetingOf(reconciliations: readonly Reconciliation[]): Reconciliation | null {
-  void reconciliations;
-  return null;
+  return closedLatestFirst(reconciliations).find((reconciliation) => !reconciliation.opening) ?? null;
 }
 
-export function home({ today, funds, entries, reconciliations }: HomeInput): Home {
-  const open = reconciliations.find((reconciliation) => reconciliation.status === 'OPEN') ?? null;
-  const closed = reconciliations
+const closedLatestFirst = (reconciliations: readonly Reconciliation[]) =>
+  reconciliations
     .filter((reconciliation) => reconciliation.status === 'CLOSED')
     .sort((a, b) => (b.closedAt?.getTime() ?? 0) - (a.closedAt?.getTime() ?? 0));
+
+/** The last meeting as its minutes read it: the summary as it is, and only the accounts that differ. */
+function lastMeetingBlock({ id, fortnight, meetingDate, sheet }: LastMinutes): LastMeeting {
+  return {
+    reconciliationId: id,
+    fortnight: capitalized(fortnightName(fortnight)),
+    meeting: `Reunión del ${dayLabel(meetingDate)}`,
+    summary: sheet.summary,
+    // An account whose real money was not noted has no difference.
+    differences: (sheet.control?.accounts ?? []).flatMap(({ accountId, name, difference, note }) =>
+      difference ? [{ accountId, account: name, difference: differenceLabel(difference), note }] : [],
+    ),
+  };
+}
+
+export function home({ today, funds, entries, reconciliations, lastMinutes }: HomeInput): Home {
+  const open = reconciliations.find((reconciliation) => reconciliation.status === 'OPEN') ?? null;
+  const closed = closedLatestFirst(reconciliations);
   const lastClosed = closed[0] ?? null;
 
   const summary = fortnightSummary(funds, entries, lastClosed);
@@ -116,12 +134,12 @@ export function home({ today, funds, entries, reconciliations }: HomeInput): Hom
   const registered = touches(pending);
 
   // A church that has not held a meeting yet: the opening balances are not one.
-  const isNew = !closed.some((reconciliation) => !reconciliation.opening);
+  const isNew = !lastMeetingOf(reconciliations);
   // The open one, or the one `planOpen` would open today: the same rule, even when that fortnight is already closed.
   const fortnight = open?.fortnight ?? fortnightOf(today);
 
   return {
-    lastMeeting: null,
+    lastMeeting: lastMinutes && lastMeetingBlock(lastMinutes),
     nextMeeting: {
       fortnight: capitalized(fortnightName(fortnight)),
       skippedWarning: skippedFortnightWarning(skippedFortnights(reconciliations, open?.meetingDate ?? today)),
