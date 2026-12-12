@@ -11,6 +11,7 @@ import { Input } from '@/components/ui/input';
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from '@/components/ui/sheet';
 import { cn } from '@/lib/utils';
 import { INITIAL_FORM_STATE, type FormState } from '../form-state';
+import { orOffline } from '../or-offline';
 
 type Action = (state: FormState, form: FormData) => Promise<FormState>;
 export type TeamActions = { invite: Action; resend: Action };
@@ -96,7 +97,10 @@ const NEXT_STEPS = [
 ];
 
 function InviteSheet({ action, onClose, onDone }: { action: Action; onClose: () => void; onDone: (link: string, email: string) => void }) {
-  const [state, submit, pending] = useActionState(action, INITIAL_FORM_STATE);
+  const [state, submit, pending] = useActionState(
+    orOffline(action, 'No se creó la invitación. Revise la conexión e intente de nuevo.'),
+    INITIAL_FORM_STATE,
+  );
   const [email, setEmail] = useState('');
   useEffect(() => {
     if (state.done && state.link) onDone(state.link, email.trim().toLowerCase());
