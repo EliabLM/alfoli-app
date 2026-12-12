@@ -4,7 +4,7 @@ import { PrismaClient } from '@/generated/prisma/client';
 export type Db = PrismaClient;
 
 export function createDb(connectionString: string): Db {
-  return new PrismaClient({ adapter: new PrismaPg({ connectionString }) });
+  return new PrismaClient({ adapter: new PrismaPg({ connectionString, options: '-c TimeZone=UTC' }) });
 }
 
 const globalForDb = globalThis as unknown as { alfoliDb?: Db };
