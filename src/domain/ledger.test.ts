@@ -29,7 +29,6 @@ const fund = (id: string, name: string, extra: Partial<Fund> = {}): Fund => ({
 });
 
 const titheOfTithes = fund('f-dd', 'Diezmo de diezmos', { kind: 'TITHE_OF_TITHES' });
-/** Tithes and offerings live together in it: the class of the income tells them apart (issue 162). */
 const general = fund('f-gn', 'General', { kind: 'GENERAL' });
 const building = fund('f-pt', 'Protemplo');
 const closed = fund('f-cl', 'Fondo viejo', { active: false });
@@ -40,7 +39,6 @@ const rincon = member('m-1', 'Rincón Ortega');
 const retired = member('m-2', 'Galvis Mora', { active: false });
 const members = [rincon, retired];
 
-// Three accounts, not only the two the migration made: the book works with any number of them.
 const account = (id: string, name: string, extra: Partial<MoneyAccount> = {}): MoneyAccount => ({ id, name, kind: 'REGULAR', active: true, ...extra });
 const cash = account('a-ef', 'Efectivo', { kind: 'CASH' });
 const treasurerNequi = account('a-nt', 'Nequi del tesorero');
@@ -739,7 +737,6 @@ describe('ledger with transfers', () => {
       transfer: { toFundName: null, toAccountId: 'a-np', toAccountName: 'Nequi del pastor' },
     });
     expect(rows[0].transfer).toBeNull();
-    // The amount is on the row, positive, without being counted as income or expense.
     expect(rows[0]).toMatchObject({ amount: 50_000_000n, income: 50_000_000n });
   });
 
@@ -900,7 +897,6 @@ describe('editing a pending entry (story 35)', () => {
     });
     const retiredTithe: Entry = { ...tithe, memberId: 'm-2' };
     expect(planEdit(catalogs, retiredTithe, { ...entryInput(retiredTithe), concept: 'Diezmo corregido' })).toMatchObject({ ok: true, entry: { memberId: 'm-2' } });
-    // Choosing it anew is still refused.
     expect(planEdit(catalogs, expense, { ...entryInput(expense), ministryId: 'mi-2' })).toMatchObject({ ok: false });
     expect(planEdit(catalogs, expense, { ...entryInput(expense), accountId: 'a-old' })).toMatchObject({ ok: false });
     expect(planEdit(catalogs, tithe, { ...entryInput(tithe), memberId: 'm-2' })).toMatchObject({ ok: false });

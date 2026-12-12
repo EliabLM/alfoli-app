@@ -1,15 +1,5 @@
-/**
- * Privacy notice and data-processing authorization template (spec #1, stories
- * 6 and 7). Pure: no database or framework.
- *
- * The texts are PROVISIONAL: the legal text comes from the church owner. When
- * it arrives, replace the sections below, set `provisional` to false and bump
- * PRIVACY_NOTICE_VERSION so every treasurer accepts the new text.
- */
-
 export type Role = 'TREASURER' | 'PASTOR';
 
-/** Identifies the text a treasurer accepted. Bump it when the text changes. */
 export const PRIVACY_NOTICE_VERSION = '2026-12-provisional';
 
 export const PRIVACY_NOTICE = {
@@ -35,14 +25,12 @@ export const PRIVACY_NOTICE = {
   ],
 } as const;
 
-/** Only the treasurer accepts; pastors only read. A new version asks again. */
 export function mustAcceptPrivacyNotice(role: Role, acceptedVersion: string | null): boolean {
   return role === 'TREASURER' && acceptedVersion !== PRIVACY_NOTICE_VERSION;
 }
 
 export type AuthorizationTemplate = { fileName: string; content: string };
 
-/** Plain-text form a member signs to authorize the church to process their data. */
 export function authorizationTemplate(churchName: string): AuthorizationTemplate {
   const line = '________________________________';
   const content = [

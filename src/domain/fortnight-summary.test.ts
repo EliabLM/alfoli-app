@@ -4,7 +4,6 @@ import type { Fund } from './funds';
 import type { Entry } from './ledger';
 
 const fund = (id: string, name: string, kind: Fund['kind']): Fund => ({ id, name, kind, active: true, restricted: false });
-/** Tithes and offerings live together in it: the class of the income tells them apart (issue 162). */
 const general = fund('f-gn', 'General', 'GENERAL');
 const temple = fund('f-te', 'Protemplo', 'REGULAR');
 const titheOfTithes = fund('f-dd', 'Diezmo de diezmos', 'TITHE_OF_TITHES');
@@ -82,10 +81,8 @@ describe('fortnightSummary (spec 128, stories 25 to 34)', () => {
       tithe(500_000, taken),
       offering(200_000, { ...taken, accountId: 'a-nt' }),
       entry({ ...taken, type: 'EXPENSE', incomeClass: null, amount: pesos(30_000) }),
-      // What the closing moved to the Diezmo de diezmos is no longer of the fund General.
       entry({ ...taken, type: 'FUND_TRANSFER', incomeClass: null, toFundId: titheOfTithes.id, amount: pesos(50_000) }),
       entry({ ...taken, fundId: temple.id, incomeClass: null, amount: pesos(900_000) }),
-      // Pending: of this fortnight, not of the previous balance.
       tithe(10_000),
     ];
 

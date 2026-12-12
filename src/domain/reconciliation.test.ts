@@ -75,7 +75,6 @@ describe('the fortnight of a meeting (story 42, ADR 0002)', () => {
   it('is the last 15th or end of month already passed on the day of the meeting', () => {
     expect(fortnightOf('2026-12-16')).toBe('2026-12-15');
     expect(fortnightOf('2026-12-31')).toBe('2026-12-15');
-    // The 15th has not passed yet on the 15th: the meeting closes the fortnight before.
     expect(fortnightOf('2026-12-15')).toBe('2026-11-30');
     expect(fortnightOf('2027-01-01')).toBe('2026-12-31');
     expect(fortnightOf('2027-03-02')).toBe('2027-02-28');
@@ -87,7 +86,6 @@ describe('the fortnight of a meeting (story 42, ADR 0002)', () => {
 
 describe('opening a reconciliation (story 41)', () => {
   it('opens on the day of the meeting, in the church time zone, with the name of its fortnight', () => {
-    // 6-dic 9 p. m. in Bogotá is already 7-dic in UTC.
     expect(planOpen([closed], new Date('2026-12-07T02:00:00Z'))).toEqual({
       ok: true,
       reconciliation: { meetingDate: '2026-12-06', fortnight: '2026-11-30' },
@@ -271,9 +269,7 @@ describe('closingDifferences: what a closed reconciliation shows', () => {
 describe('the real money against the fund General only (issue 173)', () => {
   const general = offerings.id;
   const offering = entry('2026-12-04', { amount: 100_000_000n, reconciliationId: 'c-1' });
-  // The distribution of the meeting before moved money to the Diezmo de diezmos: the pastors keep it apart, out of the count.
   const toTithes = entry('2026-12-06', { type: 'FUND_TRANSFER', incomeClass: null, amount: 10_000_000n, toFundId: 'f-dd', reconciliationId: 'c-1' });
-  // An old income of a set-aside fund, recorded in the book before.
   const oldBuilding = entry('2026-11-20', { incomeClass: null, amount: 7_000_000n, fundId: 'f-pt', accountId: nequi.id, reconciliationId: 'c-1' });
   const entries = [offering, toTithes, oldBuilding];
 
@@ -296,7 +292,6 @@ describe('the real money against the fund General only (issue 173)', () => {
     const pending = [{ ...offering, reconciliationId: null }, { ...toTithes, reconciliationId: null }];
 
     expect(accountDifferences(pending, accounts, {}, general)).toEqual([line(cash, 100_000_000n), line(nequi, 0n), line(pastorNequi, 0n)]);
-    // Its minutes show what the meeting saw; the next one no longer counts what was set apart.
     expect(closingDifferences(entries, accounts, {}, { fundId: general, reconciliationId: 'c-1' })).toEqual([line(cash, 100_000_000n), line(nequi, 0n)]);
   });
 
@@ -305,7 +300,6 @@ describe('the real money against the fund General only (issue 173)', () => {
     const book = [...entries, payment];
 
     expect(closingDifferences(book, accounts, {}, { fundId: general, reconciliationId: 'c-1' })).toEqual([line(cash, 100_000_000n), line(nequi, 0n)]);
-    // The next meeting counts the money after it left.
     expect(accountDifferences(book, accounts, {}, general)).toEqual([line(cash, 60_000_000n), line(nequi, 0n), line(pastorNequi, 0n)]);
   });
 
@@ -344,7 +338,6 @@ describe('entriesAtClosing', () => {
     const entries = [
       entry('2026-11-20', { id: 'first', reconciliationId: 'c-1' }),
       entry('2026-12-04', { id: 'second', reconciliationId: 'c-2' }),
-      // Forgotten from November, taken later.
       entry('2026-11-18', { id: 'later', reconciliationId: 'c-3' }),
       entry('2026-12-01', { id: 'pending' }),
     ];
@@ -406,7 +399,6 @@ describe('skippedFortnights: a whole fortnight left without a reconciliation (st
   const closedOn = (...fortnights: string[]) => fortnights.map((fortnight) => ({ status: 'CLOSED' as const, fortnight }));
 
   it('is the fortnights between the last one reconciled and the one a meeting held today would close', () => {
-    // Last closed: 31-oct. A meeting on 6-dic closes 30-nov: 15-nov was left out.
     expect(skippedFortnights(closedOn('2026-10-31'), '2026-12-06')).toEqual(['2026-11-15']);
     expect(skippedFortnights(closedOn('2026-10-15'), '2026-12-06')).toEqual(['2026-10-31', '2026-11-15']);
   });
@@ -414,7 +406,6 @@ describe('skippedFortnights: a whole fortnight left without a reconciliation (st
   it('is none when the meeting comes in time, or twice in the same fortnight', () => {
     expect(skippedFortnights(closedOn('2026-11-15'), '2026-12-06')).toEqual([]);
     expect(skippedFortnights(closedOn('2026-11-30'), '2026-12-15')).toEqual([]);
-    // On the 15th the fortnight before is still the one being closed.
     expect(skippedFortnights(closedOn('2026-11-15'), '2026-12-15')).toEqual([]);
     expect(skippedFortnights(closedOn('2026-11-15'), '2026-12-16')).toEqual(['2026-11-30']);
   });
@@ -443,7 +434,6 @@ describe('skippedFortnights: a whole fortnight left without a reconciliation (st
     expect(skippedFortnightWarning(['2026-10-31', '2026-11-15'])).toBe(
       'Quedaron sin conciliación 2 quincenas: la del 31 de octubre y la del 15 de noviembre.',
     );
-    // A long gap names only its ends.
     expect(skippedFortnightWarning(['2026-09-30', '2026-10-15', '2026-10-31'])).toBe(
       'Quedaron sin conciliación 3 quincenas, desde la del 30 de septiembre hasta la del 31 de octubre.',
     );
@@ -458,7 +448,6 @@ describe('proposedIncomeDate (spec 113, stories 21 to 23)', () => {
 
   it('is the last 15th or end of month passed, while no reconciliation has closed it', () => {
     expect(proposedIncomeDate('2026-12-16', null, '2026-11-30')).toBe('2026-12-15');
-    // A church that has held none yet.
     expect(proposedIncomeDate('2026-12-08', null, null)).toBe('2026-11-30');
   });
 
@@ -469,7 +458,6 @@ describe('proposedIncomeDate (spec 113, stories 21 to 23)', () => {
   });
 
   it('counts the 15th and the end of month as not passed on the day of a meeting held then', () => {
-    // The meeting of 15-dic closes the quincena del 30-nov: what comes in afterwards is of the 15th.
     expect(proposedIncomeDate('2026-12-15', null, fortnightOf('2026-12-15'))).toBe('2026-12-15');
     expect(proposedIncomeDate('2026-12-31', null, fortnightOf('2026-12-31'))).toBe('2026-12-31');
   });
@@ -481,7 +469,6 @@ describe('proposedIncomeDate (spec 113, stories 21 to 23)', () => {
   });
 
   it('starts from the first reconciliation, of the opening balances', () => {
-    // While it is open it is the open one; closed, it is named after the date of the balances.
     expect(proposedIncomeDate('2026-12-08', '2026-11-30', null)).toBe('2026-11-30');
     expect(proposedIncomeDate('2026-12-08', null, '2026-11-30')).toBe('2026-12-15');
     expect(proposedIncomeDate('2026-12-08', null, '2026-11-15')).toBe('2026-11-30');

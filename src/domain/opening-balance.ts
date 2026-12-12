@@ -1,11 +1,3 @@
-/**
- * The opening balances (Saldos iniciales) of a church (spec #1, stories 19 to
- * 21). Pure: no database or framework. What each fund held in each account
- * after the last meeting on paper enters the book as entries of their own
- * type, inside the first reconciliation: it is compared with the real money
- * and closing it leaves them reconciled, like any other.
- */
-
 import type { MoneyAccount } from './accounts';
 import { deactivatedFundRejection } from './fund-ledger';
 import type { Fund, Rejection } from './funds';
@@ -17,7 +9,6 @@ const OPENING_CONCEPT = 'Saldo inicial';
 
 const reject = (error: string): Rejection => ({ ok: false, errors: [error] });
 
-/** Opens the opening reconciliation: only a church that has held none yet. */
 export function planOpenOpening(
   reconciliations: readonly Pick<Reconciliation, 'status'>[],
   now: Date,
@@ -27,7 +18,6 @@ export function planOpenOpening(
   return planned.ok ? { ok: true, reconciliation: { ...planned.reconciliation, opening: true } } : planned;
 }
 
-/** What the treasurer typed for one fund in one account; empty or zero means it holds nothing. */
 export type OpeningBalanceInput = { fundId: string; accountId: string; amount: string };
 
 export type OpeningBalancesPlan = {
@@ -37,7 +27,6 @@ export type OpeningBalancesPlan = {
   remove: Entry[];
 };
 
-/** The pending opening balances of the book. */
 const loaded = (entries: readonly Entry[]) => entries.filter((entry) => entry.type === 'OPENING_BALANCE' && !entry.reconciliationId);
 
 const keyOf = ({ fundId, accountId }: { fundId: string; accountId: string }) => `${fundId}:${accountId}`;
@@ -57,11 +46,6 @@ const newBalance = (date: string, fundId: string, account: MoneyAccount, amount:
   relatedParty: false,
 });
 
-/**
- * What saving the form changes: one entry per fund and account with money.
- * Saving again corrects them; a line not sent stays as it is. `date` is that of
- * the balances (the last meeting on paper), the same for all.
- */
 export function planOpeningBalances(
   funds: readonly Fund[],
   meeting: (Pick<Reconciliation, 'status' | 'meetingDate'> & { opening?: boolean }) | null,
@@ -83,7 +67,6 @@ export function planOpeningBalances(
   const plan: OpeningBalancesPlan = { ok: true, create: [], update: [], remove: [] };
 
   for (const line of input.balances) {
-    // Funds and accounts come from the church of the user: those of another church are not there.
     const fund = funds.find((candidate) => candidate.id === line.fundId);
     const account = accounts.find((candidate) => candidate.id === line.accountId);
     if (!fund) errors.push('El fondo no existe.');
@@ -102,7 +85,6 @@ export function planOpeningBalances(
       if (existing) plan.remove.push(existing);
       continue;
     }
-    // A balance already loaded stays valid even if its fund or account was deactivated since.
     if (!existing && !fund.active) errors.push(`El fondo «${fund.name}» está inactivo: actívelo o elija otro.`);
     if (!existing && !account.active) errors.push(`La cuenta «${account.name}» está desactivada: reactívela o elija otra.`);
     const next = newBalance(date, fund.id, account, parsed.cents);
@@ -111,7 +93,6 @@ export function planOpeningBalances(
   }
 
   if (errors.length > 0) return { ok: false, errors };
-  // Correcting or removing one must not change what a deactivated fund holds (issue 225).
   const changes = [...plan.update.map(({ current: before, next: after }) => ({ before, after })), ...plan.remove.map((before) => ({ before }))];
   for (const change of changes) {
     const refused = deactivatedFundRejection(funds, change);
@@ -123,24 +104,19 @@ export function planOpeningBalances(
 export type OpeningBalanceLine = {
   fundId: string;
   name: string;
-  /** What the fund held in each account of the sheet, by id. */
   balances: Record<string, Cents>;
   total: Cents;
 };
 
 export type OpeningSheet = {
-  /** The date of the balances; null while none is loaded. */
   date: string | null;
-  /** Every active account, and a deactivated one that has a balance loaded, in their order. */
   accounts: MoneyAccount[];
-  /** Every active fund, and an inactive one that has a balance loaded, by name. */
   lines: OpeningBalanceLine[];
   totals: { byAccount: Record<string, Cents>; total: Cents };
 };
 
 const total = (amounts: readonly Cents[]) => amounts.reduce((sum, amount) => sum + amount, 0n);
 
-/** The pending opening balances by fund and account, as the form and the pastors read them. */
 export function openingBalanceSheet(funds: readonly Fund[], entries: readonly Entry[], accounts: readonly MoneyAccount[]): OpeningSheet {
   const balances = loaded(entries);
   const shown = accounts.filter((account) => account.active || balances.some((entry) => entry.accountId === account.id));

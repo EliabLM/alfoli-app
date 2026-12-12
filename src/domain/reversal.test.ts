@@ -32,7 +32,6 @@ const expense = (over: Partial<Entry> = {}) =>
 
 const WHY = { reason: 'Se registró dos veces.', date: '2026-12-12' };
 
-/** The reversal as it is saved: pending, with its own id and instant. */
 function reverse(original: Entry, others: readonly Entry[] = []): Entry {
   const planned = planReversal([original, ...others], original, WHY);
   if (!planned.ok) throw new Error(planned.errors.join(' '));
@@ -126,7 +125,6 @@ describe('reversedTitle: how a reversal names what it undoes (issue #212)', () =
   const members = [{ id: 'm1', name: 'Familia Ríos Prueba', type: 'FAMILY' as const, active: true }];
   const tithe = (over: Partial<Entry> = {}) => entry({ incomeClass: 'TITHE', memberId: 'm1', concept: 'Diezmo', ...over });
   const anonymous = (over: Partial<Entry> = {}) => tithe({ memberId: null, anonymous: true, concept: 'Diezmo anónimo', ...over });
-  /** The title read from the row of the book of the reversal of an entry. */
   const titleOf = (original: Entry) => reversedTitle(ledger(funds, [reverse(original)], { members }).rows[0]);
 
   it('names the member of a tithe', () => {

@@ -32,7 +32,6 @@ const retired = fund('f-rt', 'Diezmos', { kind: 'RETIRED', active: false });
 const closed = fund('f-cl', 'Fondo viejo', { active: false });
 
 let clock = 0;
-/** Recorded in the order they are written, as the database would. */
 const at = () => new Date(Date.UTC(2026, 11, 1, 12, 0, clock++));
 
 const entry = (id: string, extra: Partial<Entry>): Entry => ({
@@ -70,7 +69,6 @@ const reconciliations = [
   { id: 'r-2', fortnight: '2026-11-30', opening: false },
 ];
 
-/** Paper balance, two transfers of the closings, an old expense reversed later and two outflows. */
 const opening = entry('e-opening', { type: 'OPENING_BALANCE', date: '2026-10-31', concept: 'Saldo inicial', amount: 30_000_000n, reconciliationId: 'r-0' });
 const firstTransfer = entry('e-t1', {
   type: 'FUND_TRANSFER',
@@ -111,7 +109,6 @@ const reversal = entry('e-rev', {
 const leader = outflow('o-leader', { date: '2026-12-05', concept: 'Líder de alabanza: Ana Gómez', amount: 15_000_000n });
 const drummer = outflow('o-drummer', { date: '2026-12-06', concept: 'Baterista: Luis Pérez', amount: 8_000_000n });
 
-/** What is in the book of other funds, or does not move this one's money. */
 const offering = entry('e-offering', { type: 'INCOME', concept: 'Ofrenda', amount: 50_000_000n, fundId: general.id, incomeClass: 'OFFERING' });
 const accountMove = entry('e-acc', { type: 'ACCOUNT_TRANSFER', concept: 'Consignación', amount: 5_000_000n, toAccountId: 'a-nq' });
 const buildingOutflow = outflow('o-building', { fundId: building.id, concept: 'Cemento', amount: 2_000_000n });
@@ -372,7 +369,6 @@ describe('fundsOverview, the screen Fondos (issue 172)', () => {
 describe('a deactivated fund keeps its balance (issue 225)', () => {
   const funds = [general, building, closed];
   const refusal = { ok: false, errors: ['El fondo «Fondo viejo» está desactivado. Reactívelo para cambiar este movimiento.'] };
-  /** An old expense of the deactivated fund, from the book. */
   const old = entry('e-old', { fundId: closed.id, amount: 4_000_000n, ministryId: 'mi-1' });
   const received = entry('e-received', { type: 'FUND_TRANSFER', fundId: general.id, toFundId: closed.id, amount: 4_000_000n, reconciliationId: 'r-1' });
   const reversalOf = (original: Entry): Entry => {

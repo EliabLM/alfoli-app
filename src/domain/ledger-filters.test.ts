@@ -170,7 +170,6 @@ describe('the filters in the address', () => {
 
   it('ignores what the book does not have: another church, an old link with a fund or a typo', () => {
     expect(read('fondo=f-otra&ministerio=x&rubro=x&cuenta=a-otra&miembro=x&estado=anulado&otro=1')).toEqual({});
-    // The book is that of the fund General (issue 173): it has no filter by fund.
     expect(read('fondo=f-of')).toEqual({});
   });
 });

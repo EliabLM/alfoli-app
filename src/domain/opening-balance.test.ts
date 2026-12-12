@@ -51,7 +51,6 @@ const meeting = { id: 'r-1', status: 'OPEN' as const, meetingDate: '2027-01-03',
 const line = (fundId: string, accountId: string, amount: string) => ({ fundId, accountId, amount });
 const plan = (balances: ReturnType<typeof line>[], entries: Entry[] = [], date = '2026-12-27', on = meeting) =>
   planOpeningBalances(funds, on, entries, { date, balances }, accounts);
-/** An opening balance in an account: Efectivo is cash; any other, a transfer. */
 const openingIn = (fundId: string, accountId: string, amount: bigint, extra: Partial<Entry> = {}): Entry =>
   opening(fundId, accountId === cash.id ? 'CASH' : 'TRANSFER', amount, { accountId, ...extra });
 
@@ -167,7 +166,6 @@ describe('planOpeningBalances', () => {
       ok: false,
       errors: ['La cuenta «Cuenta vieja» está desactivada: reactívela o elija otra.'],
     });
-    // One loaded before it was deactivated can still be corrected.
     const loadedBefore = openingIn(general.id, closedAccount.id, 1_000n);
     expect(plan([line(general.id, closedAccount.id, '20')], [loadedBefore])).toMatchObject({ ok: true });
   });
@@ -320,7 +318,6 @@ describe('the fortnight of the opening reconciliation (issue #76)', () => {
   const people: ChurchPerson[] = [{ userId: 'u-1', name: 'Tesorera', role: 'TREASURER' }];
   const nothing = { amount: 0n, note: null };
   const noted: NotedMoney = { [cash.id]: nothing, [nequi.id]: nothing, [pastorNequi.id]: nothing };
-  // Opened on 7-dic, so until it closes it is named after the meeting: quincena del 30-nov.
   const current = { status: 'OPEN' as const, opening: true, meetingDate: '2026-12-07', fortnight: '2026-11-30' };
   const close = (entries: Entry[]) => planClose(current, entries, people, ['u-1'], noted, accounts);
 

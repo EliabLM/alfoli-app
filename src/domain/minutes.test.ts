@@ -43,11 +43,9 @@ const entry = (extra: Partial<Entry> = {}): Entry => ({
 
 describe('isEarlierDated: what came in late (story 56)', () => {
   it('marks a date of a fortnight before the one of the reconciliation', () => {
-    // Quincena del 30 de noviembre: from the 15th back is an earlier one.
     expect(isEarlierDated('2026-11-15', '2026-11-30')).toBe(true);
     expect(isEarlierDated('2026-10-02', '2026-11-30')).toBe(true);
     expect(isEarlierDated('2026-11-16', '2026-11-30')).toBe(false);
-    // What came after the fortnight and before the meeting is not late.
     expect(isEarlierDated('2026-12-04', '2026-11-30')).toBe(false);
   });
 
@@ -86,7 +84,6 @@ describe('minutesTotals: the totals by fund and by account of the minutes (story
         income: 20_000_000n,
         expense: 5_000_000n,
         transfers: -10_000_000n,
-        // The 50 of the meeting before are still there.
         balance: 55_000_000n,
       },
       { id: 'building', name: 'Protemplo', income: 0n, expense: 0n, transfers: 10_000_000n, balance: 10_000_000n },
@@ -105,12 +102,10 @@ describe('minutesTotals: the totals by fund and by account of the minutes (story
     const general = minutesTotals(funds, taken, [before, ...taken], accounts, 'offerings');
 
     expect(general.byAccount).toEqual([
-      // The transfer to Protemplo takes the money out of the accounts of the fund.
       { id: 'a-ef', name: 'Efectivo', income: 20_000_000n, expense: 5_000_000n, transfers: -40_000_000n, balance: 25_000_000n },
       { id: 'a-nt', name: 'Nequi del tesorero', income: 0n, expense: 0n, transfers: -10_000_000n, balance: -10_000_000n },
       { id: 'a-np', name: 'Nequi del pastor', income: 0n, expense: 0n, transfers: 40_000_000n, balance: 40_000_000n },
     ]);
-    // The funds and the whole stay as they were.
     expect(general.byFund).toEqual(totals.byFund);
     expect(general.total).toEqual(totals.total);
   });
@@ -146,7 +141,6 @@ describe('minutesTotals: the totals by fund and by account of the minutes (story
 
 describe('minutesSheet: the minutes read as the sheet of the meeting (spec #175, ticket #176)', () => {
   const pesos = (amount: number) => BigInt(amount) * 100n;
-  // The tithes and the offerings live in the fund General, told apart by their class (issue 162).
   const sheetFunds = [
     ...funds,
     fund('gn', 'General', { kind: 'GENERAL' }),
@@ -175,11 +169,9 @@ describe('minutesSheet: the minutes read as the sheet of the meeting (spec #175,
       amount: pesos(amount),
       date: '2026-12-06',
       concept: 'Traslado al Diezmo de diezmos',
-      // Recorded at the closing, after everything else.
       recordedAt: new Date('2026-12-06T23:00:00Z'),
     });
 
-  /** The rows of the book the service hands over: `distribution` marks what the reparto of the closing created. */
   function sheetOf(taken: Entry[], before: Entry[] = [], distribution: Entry[] = [], closing: Partial<MinutesClosing> = {}) {
     const byId = new Map(taken.map((one) => [one.id, one]));
     const marked = new Set(distribution.map((one) => one.id));
@@ -195,7 +187,6 @@ describe('minutesSheet: the minutes read as the sheet of the meeting (spec #175,
   const block = (sheet: ReturnType<typeof sheetOf>, kind: MinutesBlockKind) => sheet.blocks.find((one) => one.kind === kind)!;
 
   describe('the sheet of the 30th of November', () => {
-    // Invented figures with the totals of the sheet: 15.024.000 + 781.000 = 15.805.000.
     const tithes = [
       tithe('m-rios', 5_000_000),
       tithe('m-bernal', 6_000_000, inNequi),
@@ -274,7 +265,6 @@ describe('minutesSheet: the minutes read as the sheet of the meeting (spec #175,
       tithe('m-zea', 300_000, { reconciliationId: 'before' }),
       offering(50_000, 'Ofrenda de antes', { reconciliationId: 'before' }),
       expense(100_000, 'Pago de antes', { reconciliationId: 'before' }),
-      // Another fund is not part of it.
       entry({ fundId: 'building', amount: pesos(999_000), reconciliationId: 'before' }),
     ];
     const sheet = sheetOf([offering(40_000, 'Ofrenda')], before);
@@ -306,7 +296,6 @@ describe('minutesSheet: the minutes read as the sheet of the meeting (spec #175,
       ['TRANSFERS', pesos(310_000), 2],
       ['REVERSALS', pesos(40_000), 1],
     ]);
-    // None of these has amounts by account: only the tithes and the opening balances of the opening one.
     expect(sheet.blocks.filter((one) => one.kind !== 'OPENING').every((one) => one.byAccount.length === 0)).toBe(true);
   });
 
@@ -357,7 +346,6 @@ describe('minutesSheet: the minutes read as the sheet of the meeting (spec #175,
   });
 
   describe('the distribution its closing passed to the book (issue 165)', () => {
-    // The lines of the distribution, in the order the treasurer left them: each part one entry.
     const lineOf = (id: string, position: number, part = 0) => ({ distributionLine: { id, position, part } });
     const rent = expense(1_200_000, 'Arriendo del templo', { date: '2026-12-16', accountId: 'a-np', lineItemId: 'r-rent' });
     const pastorInCash = expense(1_800_000, 'Pastor Samuel Ortiz', { date: '2026-12-16' });
@@ -365,7 +353,6 @@ describe('minutesSheet: the minutes read as the sheet of the meeting (spec #175,
     const tot = entry({ type: 'FUND_TRANSFER', fundId: 'gn', toFundId: 'tot', amount: pesos(144_000), date: '2026-12-16', concept: 'Diezmo de diezmos', ...inNequi });
     const kids = entry({ type: 'FUND_TRANSFER', fundId: 'gn', toFundId: 'kids', amount: pesos(150_000), date: '2026-12-16', concept: 'Gabinete infantil' });
     const marks = new Map<string, Partial<MinutesRow>>([
-      // Saved in the book in any order: they were all recorded at the same moment.
       [kids.id, lineOf('l-kids', 3)],
       [pastorInNequi.id, lineOf('l-pastor', 1, 1)],
       [rent.id, lineOf('l-rent', 2)],
@@ -375,7 +362,6 @@ describe('minutesSheet: the minutes read as the sheet of the meeting (spec #175,
     const distribution = [kids, pastorInNequi, rent, pastorInCash, tot];
     const taken = [tithe('m-zea', 1_440_000), offering(5_000_000, 'Ofrenda'), expense(50_000, 'Bombillos'), ...distribution];
 
-    /** The rows as the service hands them over, with their line of the distribution. */
     function marked(rows: Entry[], before: Entry[] = [], closing: Partial<MinutesClosing> = {}, extra: Map<string, Partial<MinutesRow>> = marks) {
       const byId = new Map(rows.map((one) => [one.id, one]));
       const lines = ledger(sheetFunds, rows, { members, accounts }).rows.map((row) => ({
@@ -404,7 +390,6 @@ describe('minutesSheet: the minutes read as the sheet of the meeting (spec #175,
         { accountId: 'a-ef', name: 'Efectivo', available: pesos(3_250_000) },
         { accountId: 'a-nt', name: 'Nequi del tesorero', available: pesos(2_637_500) },
         { accountId: 'a-np', name: 'Nequi del pastor', available: pesos(1_400_000) },
-        // An account with nothing and nothing distributed from it is not said.
         { accountId: 'a-later', name: 'Cuenta creada después', available: 0n },
       ];
 
@@ -458,7 +443,6 @@ describe('minutesSheet: the minutes read as the sheet of the meeting (spec #175,
         concept: 'Anulación: Gabinete infantil',
         reversesId: 'e-old-kids',
       });
-      // The reversal of an expense recorded loose stays where it was: only in its block.
       const loose = entry({ type: 'REVERSAL', reversedType: 'EXPENSE', fundId: 'gn', amount: pesos(40_000), concept: 'Anulación: Escobas', reversesId: 'e-old-loose' });
       const before = [entry({ fundId: 'gn', incomeClass: 'OFFERING', amount: pesos(2_000_000), reconciliationId: 'before' })];
       const sheet = marked(
@@ -508,7 +492,6 @@ describe('minutesSheet: the minutes read as the sheet of the meeting (spec #175,
     const opening = (fundId: string, accountId: string, amount: number) =>
       entry({ type: 'OPENING_BALANCE', fundId, accountId, amount: pesos(amount), concept: 'Saldo inicial', date: '2026-09-30' });
     const balances = [
-      // The tithes and the offerings of before add up in one opening balance of the fund General (issue 162).
       opening('gn', 'a-ef', 1_250_000),
       opening('building', 'a-nt', 2_340_000),
     ];
@@ -559,7 +542,6 @@ describe('minutesSheet: the minutes read as the sheet of the meeting (spec #175,
       const taken = [...balances, tithe('m-zea', 100_000), titheOfTithes(10_000)];
       const withTithe = sheetOf(taken, [], [], { opening: true, differences: square });
 
-      // What else it took reads as in any minutes.
       expect(kinds(withTithe)).toEqual(['OPENING', 'TITHES', 'TRANSFERS']);
       expect(block(withTithe, 'TRANSFERS').subtotal).toBe(pesos(10_000));
       expect(withTithe.summary.distributed).toBe(0n);

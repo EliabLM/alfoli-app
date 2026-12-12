@@ -18,14 +18,12 @@ import type { Entry } from './ledger';
 import type { Member } from './members';
 
 const fund = (id: string, name: string, kind: Fund['kind']): Fund => ({ id, name, kind, active: true, restricted: false });
-/** Tithes and offerings live together in it: the class of the income tells them apart (issue 162). */
 const general = fund('f-gn', 'General', 'GENERAL');
 const temple = fund('f-te', 'Protemplo', 'REGULAR');
 const funds = [general, temple];
 
 const TITHE = { fundId: general.id, incomeClass: 'TITHE' } as const;
 const OFFERING = { fundId: general.id, incomeClass: 'OFFERING' } as const;
-/** Any other income has no class. */
 const TEMPLE = { fundId: temple.id, incomeClass: null };
 
 const rios: Member = { id: 'm-1', name: 'Familia Ríos Prueba', type: 'FAMILY', active: true };
@@ -40,7 +38,6 @@ const accounts: MoneyAccount[] = [
 
 const meeting = { id: 'c-1', status: 'OPEN' as const, meetingDate: '2026-12-06', fortnight: '2026-11-30' };
 
-/** An entry in «Nequi del tesorero», or in the other digital account. */
 const NEQUI = { accountId: 'a-nt' };
 const PASTOR_NEQUI = { accountId: 'a-np' };
 
@@ -380,7 +377,6 @@ describe('countSheet with an anonymous envelope', () => {
 });
 
 describe('countedCashCheck (spec 128, stories 1 to 9)', () => {
-  // $800.000 of envelopes, $786.000 of offerings of the count, $120.000 recorded in the book for the temple.
   const pending = [
     entry({ ...TITHE, memberId: rios.id, amount: 80_000_000n }),
     entry({ concept: 'Ofrenda suelta', amount: 48_600_000n, looseCashOfId: meeting.id }),

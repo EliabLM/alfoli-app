@@ -6,15 +6,22 @@ La razón es que de un fondo se busca su trazabilidad: cuánta plata tiene y en 
 
 El saldo de un fondo apartado es su saldo inicial, más los traslados que le hizo el reparto, menos sus salidas y los gastos viejos que salieron de él desde el libro, con sus anulaciones. Esos gastos viejos se quedan en el libro con su regla de siempre: si ya están conciliados, solo se anulan.
 
+Un fondo nuevo puede traer lo que ya tenía en papel. Es opcional, dejarlo vacío es lo mismo que cero y, como las salidas, queda fuera del libro principal.
+
 ## Consecuencias
 
 - La plata real se compara solo con el fondo General: la plata de los fondos no entra en el conteo.
 - El saldo de un fondo no se reparte por cuenta: una salida no dice de qué cuenta salió.
 - Una salida no sale en el acta ni en el resumen de la quincena.
+- El Libro es el del fondo General: un traslado del reparto es plata que sale de él. El saldo de una cuenta es solo plata del General, y los avisos de cuenta en negativo miran esa plata.
+- Solo el General recibe ingresos, gastos y traslados entre cuentas nuevos. A un fondo apartado la plata nueva le entra solo por el reparto.
+- Un ingreso o un gasto viejo de un fondo apartado que siga pendiente se corrige en su fondo o se pasa al General. Mientras siga en su fondo, no saca plata de las cuentas del General.
+- Un traslado entre cuentas no sale en el libro del fondo, porque no mueve su plata.
+- Las salidas de un fondo desactivado no se tocan hasta que se reactive.
 
 ## Considered Options
 
 - **Salidas como gastos del libro, con cuenta y conciliadas:** es lo que había. Obligaba a elegir cuenta, ministerio y rubro para cada pago del fondo, a contar la plata de cada fondo dentro de la plata real y a anular para corregir un pago ya conciliado. Se descartó por eso.
 - **Salidas fuera del libro, sin cuenta y sin conciliación (elegida):** refleja cómo se maneja la plata de los fondos. El costo es que la app ya no dice en qué cuenta está la plata de un fondo, y que corregir una salida no deja un movimiento inverso: queda en la bitácora.
 
-Aplica a: `src/domain/fund-ledger.ts`, `src/domain/funds.ts`, `src/server/treasury` y `src/app/(app)/fondos`.
+Aplica a: `src/domain/fund-ledger.ts`, `src/domain/funds.ts`, `src/domain/ledger.ts`, `src/domain/ledger-filters.ts`, `src/domain/warnings.ts`, `src/server/treasury` y `src/app/(app)/fondos`.
