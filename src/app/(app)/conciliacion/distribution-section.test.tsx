@@ -1025,6 +1025,17 @@ describe('leaving the screen with a change that could not be saved (issue 298)',
     expect(lastSaved().lines[1].concept).toBe('Pastor Samuel');
   });
 
+  it('does not say what was filled is saved when the screen cannot load and a change is held', async () => {
+    const { leave, enter } = app();
+    await failToSave('Pastor Samuel');
+    leave();
+
+    enter({ status: 'failed' });
+
+    expect(screen.queryByText(/Lo que ya llenó está guardado/)).toBeNull();
+    expect(screen.getByText(/El último cambio no se guardó/)).toBeTruthy();
+  });
+
   it('does not show it in another reconciliation', async () => {
     const { leave, enter } = app();
     await failToSave('Pastor Samuel');
