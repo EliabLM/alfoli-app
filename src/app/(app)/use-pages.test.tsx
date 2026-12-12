@@ -42,4 +42,17 @@ describe('usePages: more rows', () => {
     act(() => result.current.more());
     expect(asked[1].request.after).toBe('after 41');
   });
+
+  it('keeps what was on screen when they do not arrive, and can ask again', async () => {
+    const { asked, result } = setup();
+
+    act(() => result.current.more());
+    await asked[0].fail();
+    expect(result.current).toMatchObject({ moreStatus: 'failed', status: 'ready' });
+    expect(result.current.data.page.rows).toHaveLength(30);
+
+    act(() => result.current.more());
+    await asked[1].reply(answer({ from: 70 }));
+    expect(result.current.data.page.rows).toHaveLength(60);
+  });
 });
