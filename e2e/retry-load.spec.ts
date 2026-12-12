@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test';
+import { expect, test, type Page } from '@playwright/test';
 import pg from 'pg';
 import { registerChurch, signInAndAccept } from './own-church';
 
@@ -15,6 +15,19 @@ async function asOwner(sql: string) {
 async function breakTable(table: string) {
   await asOwner(`ALTER TABLE "${table}" RENAME TO "${table}_unavailable"`);
   return () => asOwner(`ALTER TABLE "${table}_unavailable" RENAME TO "${table}"`);
+}
+
+async function holdReloads(page: Page) {
+  let release = () => {};
+  const released = new Promise<void>((resolve) => (release = resolve));
+  await page.route(
+    (url) => url.searchParams.has('_rsc'),
+    async (route) => {
+      if (!route.request().headers()['next-router-prefetch']) await released;
+      await route.continue();
+    },
+  );
+  return release;
 }
 
 test('«Intentar de nuevo» vuelve a pedir los datos en cada pantalla que no cargó', async ({ page }, testInfo) => {
@@ -41,9 +54,13 @@ test('«Intentar de nuevo» vuelve a pedir los datos en cada pantalla que no car
       } finally {
         await restore();
       }
+      const release = await holdReloads(page);
       await main.getByRole('button', { name: 'Intentar de nuevo' }).click();
+      await expect.soft(main.getByRole('button', { name: 'Reintentando…' }), path).toBeDisabled();
+      release();
       await expect.soft(loaded, path).toBeVisible();
       await expect.soft(error, path).toHaveCount(0);
+      await page.unrouteAll({ behavior: 'wait' });
     });
   }
 });
