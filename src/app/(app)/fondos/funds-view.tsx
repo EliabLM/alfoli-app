@@ -33,7 +33,7 @@ function useOnDone(state: FormState, onDone: () => void) {
 }
 
 function RenameForm({ fund, action, onRenamed, onCancel }: { fund: FundCard; action: Action; onRenamed: () => void; onCancel: () => void }) {
-  const [state, submit, pending] = useActionState(action, INITIAL_FORM_STATE);
+  const [state, submit, pending] = useActionState(orOffline(action), INITIAL_FORM_STATE);
   const [name, setName] = useState(fund.name);
   const id = useId();
   useOnDone(state, onRenamed);
