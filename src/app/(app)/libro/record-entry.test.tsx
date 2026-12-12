@@ -98,9 +98,9 @@ describe('«Registrar diezmo» from the home page (issue 182)', () => {
 });
 
 describe('registrar sin conexión (issue 281)', () => {
-  const NOT_SAVED = 'No se guardó. Revise la conexión e intente de nuevo.';
+  const UNSURE = 'No sabemos si se guardó. Cuando vuelva la conexión, revise si ya aparece antes de repetirlo.';
 
-  it('un ingreso dice que no se guardó y conserva lo escrito', async () => {
+  it('un ingreso dice que no sabe si se guardó y conserva lo escrito', async () => {
     vi.mocked(recordIncomeAction).mockRejectedValue(new TypeError('Failed to fetch'));
     open(undefined, true);
     const form = within(screen.getByRole('form', { name: 'Registrar ingreso' }));
@@ -109,12 +109,12 @@ describe('registrar sin conexión (issue 281)', () => {
 
     fireEvent.click(form.getByRole('button', { name: 'Guardar ingreso' }));
 
-    expect((await form.findByRole('alert')).textContent).toBe(NOT_SAVED);
+    expect((await form.findByRole('alert')).textContent).toBe(UNSURE);
     expect(form.getByLabelText<HTMLInputElement>('Monto').value).toBe('5.000');
     expect(form.getByRole<HTMLInputElement>('checkbox', { name: 'Anónimo' }).checked).toBe(true);
   });
 
-  it('un gasto dice que no se guardó y conserva lo escrito', async () => {
+  it('un gasto dice que no sabe si se guardó y conserva lo escrito', async () => {
     vi.mocked(recordExpenseAction).mockRejectedValue(new TypeError('Failed to fetch'));
     open(undefined, true);
     fireEvent.click(screen.getByRole('tab', { name: 'Gasto' }));
@@ -125,7 +125,7 @@ describe('registrar sin conexión (issue 281)', () => {
 
     fireEvent.click(form.getByRole('button', { name: 'Guardar gasto' }));
 
-    expect((await form.findByRole('alert')).textContent).toBe(NOT_SAVED);
+    expect((await form.findByRole('alert')).textContent).toBe(UNSURE);
     expect(form.getByLabelText<HTMLInputElement>('Concepto').value).toBe('Arreglo inventado');
     expect(form.getByLabelText<HTMLSelectElement>('Ministerio').value).toBe('m1');
   });
