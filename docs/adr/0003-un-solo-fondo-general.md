@@ -30,3 +30,5 @@ Es el único lugar que reescribe movimientos conciliados.
 - **Dos fondos, y que la app saque primero de diezmos:** el gasto no pregunta de qué fondo sale, pero el saldo de ofrendas queda intacto mientras haya diezmos, y el de diezmos refleja una regla de la app, no una decisión de la iglesia.
 - **Dos fondos, y que la app saque en proporción:** reparte cada gasto según el peso de cada fondo. Los dos saldos quedan con cifras que nadie decidió, con centavos que hay que redondear y que nadie puede explicar en la reunión.
 - **Un fondo General con la clase del ingreso (elegida):** refleja cómo se maneja la plata. El costo es una migración destructiva y que ya no hay un «saldo de ofrendas» aparte: lo que se quiere apartar va a un fondo propio.
+
+Aplica a: `src/domain`, `src/server/treasury`, `prisma/schema.prisma` y las pantallas de Libro, Conciliación y Fondos en `src/app/(app)`.

@@ -2,7 +2,6 @@ import * as React from 'react';
 import { Check } from 'lucide-react';
 import { cn } from '@/lib/utils';
 
-/** The Design's checkbox: a 22 px box that fills with the primary color. A native input, so forms and labels work as always. */
 export function Checkbox({ className, ...props }: Omit<React.ComponentProps<'input'>, 'type'>) {
   return (
     <span data-slot="checkbox" className={cn('relative inline-flex size-[22px] shrink-0', className)}>

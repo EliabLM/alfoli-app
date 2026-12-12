@@ -2,7 +2,6 @@ import { act, cleanup, fireEvent, render, screen, within } from '@testing-librar
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ThemeProvider, ThemeSwitcher } from './theme';
 
-/** jsdom has no matchMedia: the device's mode is the one each test sets. */
 function deviceIn(mode: 'light' | 'dark') {
   vi.stubGlobal(
     'matchMedia',

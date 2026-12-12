@@ -5,11 +5,6 @@ import * as DialogPrimitive from '@radix-ui/react-dialog';
 import { X } from 'lucide-react';
 import { cn } from '@/lib/utils';
 
-/**
- * "Registrar movimiento" of the Design: the whole screen on a phone, a panel
- * on the right from `md` up. Its header carries the title and the close
- * button; the body scrolls and the footer stays in sight.
- */
 export const Sheet = DialogPrimitive.Root;
 
 export function SheetContent({ className, children, ...props }: React.ComponentProps<typeof DialogPrimitive.Content>) {

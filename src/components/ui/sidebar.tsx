@@ -6,12 +6,6 @@ import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/comp
 import { SIDEBAR_COOKIE, SIDEBAR_COOKIE_MAX_AGE } from '@/lib/sidebar-state';
 import { cn } from '@/lib/utils';
 
-/**
- * The side menu of a desktop, after shadcn's Sidebar with `collapsible="icon"`,
- * cut down to what the app uses: visible (248 px) or hidden down to its icons
- * (72 px). There is no phone version: a phone keeps its bottom bar.
- */
-
 const SIDEBAR_WIDTH = '15.5rem';
 const SIDEBAR_WIDTH_ICON = '4.5rem';
 
@@ -32,7 +26,6 @@ export function useSidebar(): SidebarContextValue {
   return context;
 }
 
-/** `defaultOpen` is what the server read from this device's cookie. */
 export function SidebarProvider({ defaultOpen = true, children }: { defaultOpen?: boolean; children: React.ReactNode }) {
   const [open, setOpenState] = React.useState(defaultOpen);
 
@@ -53,7 +46,6 @@ export function SidebarProvider({ defaultOpen = true, children }: { defaultOpen?
   );
 }
 
-/** Only from `md` up. It stays in sight while the page scrolls. */
 export function Sidebar({ className, style, children, ...props }: React.ComponentProps<'aside'>) {
   const { state } = useSidebar();
   return (
@@ -74,11 +66,6 @@ export function Sidebar({ className, style, children, ...props }: React.Componen
   );
 }
 
-/**
- * With the menu hidden only the icons are left: each one shows its name at
- * its right when the mouse rests on it or the keyboard reaches it. With the
- * menu visible the name is already written and there is no tooltip.
- */
 export function SidebarTooltip({ label, children }: { label: string; children: React.ReactElement }) {
   const { open } = useSidebar();
   if (open) return children;
@@ -92,7 +79,6 @@ export function SidebarTooltip({ label, children }: { label: string; children: R
   );
 }
 
-/** The panel button: hides the menu or shows it again. Its name says which. */
 export function SidebarTrigger({ className, ...props }: React.ComponentProps<'button'>) {
   const { open, toggleSidebar } = useSidebar();
   const label = open ? 'Ocultar menú' : 'Mostrar menú';

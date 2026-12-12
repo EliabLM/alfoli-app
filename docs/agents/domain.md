@@ -7,7 +7,7 @@ How the engineering skills should consume this repo's domain documentation when 
 - **`docs/STATUS.md`** first, once it exists: current state of the project and next step.
 - **`GLOSSARY.md`** at the repo root.
 - **The term table in `AGENTS.md`**: the English name each domain term takes in code.
-- **`docs/adr/`**: read ADRs that touch the area you're about to work in.
+- **`docs/adr/README.md`**: the index of ADRs by area. Read the ADRs of the area you're about to work in before changing code.
 
 `GLOSSARY.md` and `docs/adr/` exist and are in use. If the term or decision you need isn't documented yet, **proceed silently**. Don't flag the gap or suggest creating files upfront; the `/domain-modeling` skill extends them when terms or decisions actually get resolved.
 
@@ -20,10 +20,8 @@ Single-context repo:
 ├── AGENTS.md
 ├── GLOSSARY.md
 └── docs/adr/
-    ├── 0001-sin-partida-doble-en-v1.md
-    ├── 0002-el-corte-es-la-reunion.md
-    ├── 0003-un-solo-fondo-general.md
-    └── 0004-salidas-fuera-del-libro.md
+    ├── README.md        # index by area
+    └── NNNN-<tema>.md
 ```
 
 ## Use the glossary's vocabulary

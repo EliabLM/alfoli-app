@@ -18,11 +18,6 @@ const toastVariants = cva(
   },
 );
 
-/**
- * What just happened, as the Design's toast: dark when all went well, amber
- * when it was saved with warnings. It stays until it is closed; without
- * `onClose` it has no button and whoever shows it takes it away.
- */
 export function Toast({
   className,
   variant = 'default',
@@ -50,12 +45,6 @@ export function Toast({
 
 const BRIEF_MS = 3000;
 
-/**
- * "Sobre guardado." of the Design (spec 113), while the treasurer keeps
- * typing: it leaves by itself, above the bottom of a phone and at the top right
- * from `md` up. It has no button, so clicks pass through to what it covers. A
- * new `key` starts its time again.
- */
 export function SavedToast({ onDone, children }: { onDone: () => void; children: React.ReactNode }) {
   const done = React.useRef(onDone);
   React.useEffect(() => {
