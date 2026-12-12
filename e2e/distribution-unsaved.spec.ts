@@ -63,10 +63,10 @@ test('a change that could not be saved does not overwrite the reparto saved from
   await reconnect();
   await goTo(page, 'Conciliar');
 
-  await expect(distribution.getByText(/después se guardó otro reparto/)).toBeVisible();
+  await expect(distribution.getByText(/ya hay un reparto más nuevo/)).toBeVisible();
   await expect(concept).toHaveValue('Tesorera Marta Díaz');
   await expect(retry).toBeHidden();
   await distribution.getByRole('button', { name: 'Entendido' }).click();
-  await expect(distribution.getByText(/después se guardó otro reparto/)).toBeHidden();
+  await expect(distribution.getByText(/ya hay un reparto más nuevo/)).toBeHidden();
   await expect(saved).toHaveText('Guardado · la conciliación sigue abierta');
 });

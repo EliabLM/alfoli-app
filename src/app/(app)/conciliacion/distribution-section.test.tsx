@@ -884,10 +884,10 @@ describe('leaving the screen with a change that could not be saved (issue 298)',
     enter({ distribution: savedWith('Tesorera Marta Díaz') });
 
     expect(concept().value).toBe('Tesorera Marta Díaz');
-    expect(screen.getByText(/después se guardó otro reparto/)).toBeTruthy();
+    expect(screen.getByText(/ya hay un reparto más nuevo/)).toBeTruthy();
     expect(retryButton()).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: 'Entendido' }));
-    expect(screen.queryByText(/después se guardó otro reparto/)).toBeNull();
+    expect(screen.queryByText(/ya hay un reparto más nuevo/)).toBeNull();
     await waitFor(() => expect(leaving()).toBe(false));
     expect(save).toHaveBeenCalledTimes(1);
   });
@@ -901,7 +901,7 @@ describe('leaving the screen with a change that could not be saved (issue 298)',
     enter({ distribution: savedWith('Tesorera Marta Díaz') });
 
     expect(concept().value).toBe('Pastor Samuel');
-    expect(screen.queryByText(/después se guardó otro reparto/)).toBeNull();
+    expect(screen.queryByText(/ya hay un reparto más nuevo/)).toBeNull();
   });
 
   it('shows it again when the server has an earlier change of the same screen whose answer was lost', async () => {
@@ -913,7 +913,7 @@ describe('leaving the screen with a change that could not be saved (issue 298)',
     enter({ distribution: savedWith('Pastor') });
 
     expect(concept().value).toBe('Pastor Samuel');
-    expect(screen.queryByText(/después se guardó otro reparto/)).toBeNull();
+    expect(screen.queryByText(/ya hay un reparto más nuevo/)).toBeNull();
   });
 
   it('does not show it again when the saved one already has it', async () => {
@@ -970,6 +970,42 @@ describe('leaving the screen with a change that could not be saved (issue 298)',
 
     expect(screen.queryByText(/esa conciliación ya se cerró/)).toBeNull();
     expect(leaving()).toBe(true);
+  });
+
+  const failLater = () => {
+    let fail = () => {};
+    save.mockReturnValueOnce(new Promise((_, reject) => (fail = () => reject(new Error('offline')))));
+    return () => act(async () => fail());
+  };
+
+  it('shows it when the save fails after coming back to the screen', async () => {
+    const fail = failLater();
+    const { leave, enter } = app();
+    type('Pastor Samuel');
+    await waitFor(() => expect(save).toHaveBeenCalledTimes(1));
+    leave();
+    enter();
+
+    await fail();
+
+    expect(concept().value).toBe('Pastor Samuel');
+    expect(screen.getByText(/quedó un cambio del reparto sin guardar/)).toBeTruthy();
+    expect(retryButton()).toBeTruthy();
+  });
+
+  it('does not overwrite what was typed after coming back when an earlier save fails late', async () => {
+    const fail = failLater();
+    const { leave, enter } = app();
+    type('Pastor');
+    await waitFor(() => expect(save).toHaveBeenCalledTimes(1));
+    leave();
+    enter();
+    type('Tesorera Marta Díaz');
+
+    await fail();
+
+    expect(concept().value).toBe('Tesorera Marta Díaz');
+    expect(screen.getByText(/ya hay un reparto más nuevo/)).toBeTruthy();
   });
 
   it('does not show it in another reconciliation', async () => {
