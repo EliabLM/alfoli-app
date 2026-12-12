@@ -99,4 +99,17 @@ describe('ledgerPage', () => {
       pendingCount: rows.filter((row) => !row.reconciled).length,
     });
   });
+
+  it('goes on from the cursor when an entry is recorded, corrected or deleted between pages', () => {
+    const first = ledgerPage(whole(), entries).page;
+    const after = first.nextCursor!;
+    const seen = first.rows.map((row) => row.id);
+    const rest = [...whole().rows].reverse().slice(30);
+    const next = (changed: Entry[]) => ledgerPage(whole(changed), changed, { after }).page.rows.map((row) => row.id);
+    const restIds = rest.slice(0, 30).map((row) => row.id);
+
+    expect(next([...entries, entry('e-new', { date: '2026-12-31' })])).toEqual(restIds);
+    expect(next(entries.filter((item) => item.id !== seen.at(-1)))).toEqual(restIds);
+    expect(next(entries.map((item) => (item.id === seen[3] ? { ...item, amount: 9_000_00n } : item)))).toEqual(restIds);
+  });
 });
