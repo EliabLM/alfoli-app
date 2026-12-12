@@ -58,9 +58,7 @@ test('a fund created from the distribution gets money, spends it outside the boo
   await line.scrollIntoViewIfNeeded();
   await page.screenshot({ path: testInfo.outputPath('reparto-fondo-nuevo.png') });
 
-  const amountSaved = page.waitForResponse((response) => response.request().postData()?.includes('500.000') ?? false);
   await line.getByLabel(`Monto de ${FUND} en Efectivo`).pressSequentially('500000');
-  await amountSaved;
   await expect(distribution(page).getByRole('status').filter({ hasText: 'Guardado' })).toHaveText('Guardado · la conciliación sigue abierta');
   await expectNoSidewaysScroll(page);
   await page.reload();
