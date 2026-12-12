@@ -55,4 +55,18 @@ describe('usePages: more rows', () => {
     await asked[1].reply(answer({ from: 70 }));
     expect(result.current.data.page.rows).toHaveLength(60);
   });
+
+  it('brings everything again, from the top, if something changed since the last page', async () => {
+    const { asked, result } = setup();
+
+    act(() => result.current.more());
+    await asked[0].reply(answer({ from: 70, revision: 2 }));
+    expect(asked[1].request).toEqual({ query: '', size: 60 });
+    expect(result.current.data.page.rows).toHaveLength(30);
+    expect(result.current.moreStatus).toBe('loading');
+
+    const fresh = answer({ from: 101, count: 60, total: 101, revision: 2 });
+    await asked[1].reply(fresh);
+    expect(result.current).toMatchObject({ data: fresh, moreStatus: 'idle' });
+  });
 });
