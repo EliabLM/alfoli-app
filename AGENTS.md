@@ -2,7 +2,7 @@
 
 Webapp de contabilidad simple para iglesias. El tesorero lleva el libro (ingresos, gastos y traslados por fondo, ministerio, rubro y cuenta), concilia con los pastores en cada reunión y los pastores consultan sin poder cambiar nada. El alcance de v1 está en el issue «Spec: Alfolí v1, arranque de la iglesia piloto».
 
-Antes de trabajar, lee `GLOSSARY.md`, los ADR de `docs/adr/` y `docs/agents/` (issue tracker, etiquetas de triage y documentación de dominio).
+Antes de trabajar, lee `GLOSSARY.md` y `docs/agents/` (issue tracker, etiquetas de triage y documentación de dominio). Antes de cambiar código, lee el índice de decisiones por zona, [`docs/adr/README.md`](docs/adr/README.md), y los ADR de la zona que vas a tocar.
 
 ## Stack
 
@@ -15,9 +15,9 @@ Antes de trabajar, lee `GLOSSARY.md`, los ADR de `docs/adr/` y `docs/agents/` (i
 
 - **Código en inglés, UI en español.** Identificadores, tablas, columnas, rutas de código y mensajes de log en inglés; todo lo que ve el usuario en español. Los términos del dominio siguen la tabla de abajo.
 - **Sin comentarios:** el código TypeScript y JavaScript va sin comentarios; la regla de lint `alfoli/no-comments` los rechaza, también en pruebas, scripts y configuración.
-  - Si ibas a explicar una decisión que no es obvia, escríbela en un ADR de `docs/adr/`. Si ibas a justificar algo a medias, arréglalo o abre un issue. Si no, sobra: deja que el nombre lo diga.
+  - Si ibas a explicar una decisión que no es obvia, escríbela en un ADR de `docs/adr/` y anótala en su índice. Si ibas a justificar algo a medias, arréglalo o abre un issue. Si no, sobra: deja que el nombre lo diga.
   - Solo pasan las directivas que lee una herramienta: `eslint-disable` con el nombre de la regla, `@ts-expect-error`, `/// <reference>`, `@type` en archivos JavaScript, `#__PURE__` y la primera línea `#!`.
-  - Los comentarios viejos están contados por archivo en `eslint-suppressions.json`, y ese total solo puede bajar. Si borras uno, baja la base con `pnpm lint:prune` e inclúyela en el mismo commit. Nunca la subas, ni uses `eslint-disable` sin nombre de regla, ni apagues esta regla: el CI falla.
+  - Los comentarios viejos están contados por archivo en `eslint-suppressions.json`, y ese total solo puede bajar. Si borras uno, baja la base con `pnpm lint:prune` e inclúyela en el mismo commit. Nunca la subas, ni uses `eslint-disable` sin nombre de regla, ni apagues esta regla: el CI falla. Para limpiar una carpeta completa, usa la skill `/delete-comment`.
 - **Dinero:** montos `Decimal(14,2)`. Nunca se opera con números de punto flotante. La UI captura pesos enteros con separador de miles. Zona horaria `America/Bogota`.
 - **Multi-iglesia:** toda tabla lleva `churchId`, con RLS **forzado** desde la primera migración. La app se conecta con un rol que no es dueño de las tablas.
 - **Capas:**
