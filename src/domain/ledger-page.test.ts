@@ -115,8 +115,8 @@ describe('ledgerPage', () => {
 
   it.each(FILTERS)('with %j, the pages together are the whole book filtered, with the same figures', (filters) => {
     const book = whole();
-    const expected = filterRows(book.rows, filters).reverse();
-    const { rows: _rows, ...figures } = book;
+    const { rows, ...figures } = book;
+    const expected = filterRows(rows, filters).reverse();
     const pages = [];
     let after: string | undefined;
     do {
