@@ -100,11 +100,18 @@ Busca la zona que vas a tocar y lee sus ADR antes de cambiar código. Un ADR pue
 - [0021](0021-desactivar-no-cambia-lo-registrado.md): Desactivar no cambia lo ya registrado
 - [0022](0022-las-reglas-miran-el-tipo-no-el-nombre.md): Las reglas miran el tipo, no el nombre
 - [0023](0023-cada-rubro-es-un-pago-o-un-traslado.md): Cada rubro es un pago o un traslado
+- [0025](0025-un-nombre-no-se-repite-por-mayusculas-o-tildes.md): Un nombre no se repite por mayúsculas o tildes
 - [0027](0027-el-dominio-decide-y-el-servicio-guarda.md): El dominio decide y el servicio guarda
 - [0028](0028-la-fecha-es-la-de-bogota.md): La fecha es la de Bogotá
 - [0029](0029-el-aviso-de-privacidad-lleva-version.md): El aviso de privacidad lleva versión
 - [0031](0031-los-filtros-del-libro-van-en-la-direccion.md): Los filtros del Libro van en la dirección
 - [0034](0034-cada-cambio-se-guarda-con-su-bitacora.md): Cada cambio se guarda en una transacción, con su registro en la bitácora
+- [0045](0045-la-pantalla-vuelve-a-pedir-los-datos.md): La pantalla vuelve a pedir los datos después de escribir
+- [0046](0046-sin-las-cifras-nuevas-no-se-muestran-las-de-antes.md): Sin las cifras nuevas no se muestran las de antes
+- [0047](0047-el-cursor-va-a-donde-sigue-la-captura.md): El cursor va a donde sigue la captura
+- [0048](0048-lo-que-falta-se-marca-al-guardar.md): Lo que falta se marca solo después de guardar
+- [0049](0049-en-el-celular-una-parte-a-la-vez.md): En el celular, una parte a la vez
+- [0050](0050-un-enlace-que-abre-un-formulario-tiene-su-direccion.md): Un enlace que abre un formulario tiene su propia dirección
 
 ## Pantalla Fondos
 

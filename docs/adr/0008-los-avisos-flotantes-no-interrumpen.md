@@ -4,4 +4,6 @@ Un aviso flotante dice qué acaba de pasar, y se queda hasta que la persona lo c
 
 El de "guardado" es distinto, porque sale mientras el tesorero sigue escribiendo, por ejemplo un sobre detrás de otro en la reunión. Se va solo a los 3 segundos, no tiene botón y deja pasar los clics a lo que tapa. Si se guarda otra vez, el tiempo empieza de nuevo con un `key` nuevo.
 
+Con el panel de registro abierto, el aviso va dentro de él: fuera, el panel modal se queda con los clics y con el lector de pantalla. El de «Miembro creado y elegido» se quita cuando se quita el miembro, para no tapar el del diezmo guardado.
+
 Aplica a: `src/components/ui/toast.tsx` y a las pantallas de `src/app/(app)` que lo muestran.
