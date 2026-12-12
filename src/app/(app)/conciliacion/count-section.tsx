@@ -250,7 +250,7 @@ export function CountSection({
           <Block title="Gastos sueltos" hint="Los gastos pendientes registrados aparte del reparto. Ya están descontados de lo que hay para repartir.">
             <NotLoaded reloading={reloading} what="los gastos" />
             {current && <Lines lines={expenses.lines} editLabel={canWrite ? (line) => `Corregir el gasto «${line.concept}»` : undefined} />}
-            {canWrite && <RecordExpenseButton />}
+            {canWrite && current && <RecordExpenseButton />}
             {current && <Total label="Total" amount={expenses.total} testId="expenses-total" />}
           </Block>
         </div>
