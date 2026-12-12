@@ -41,7 +41,7 @@ Está listo cuando cada comentario del inventario tiene su línea, con los desti
 - **Decisiones:** agrupa por decisión todos los Decision Record de la zona y sigue [ADR](#adr).
 - **Excusas:** agrupa por causa y sigue [Issues](#issues).
 
-Está listo cuando todo Decision Record y toda Excuse tienen un destino que ya existe, y al leer el destino no hace falta el comentario.
+Está listo cuando todo Decision Record y toda Excuse tienen un destino que ya existe, al leer el destino no hace falta el comentario, y cada razón escrita en un ADR consta en su fuente.
 
 ### 4. Borrar
 
@@ -102,7 +102,8 @@ Casos dudosos:
 ## ADR
 
 - Busca primero en el índice `docs/adr/README.md` y con `grep` en `docs/adr/`. Si un ADR ya trata esa decisión, amplíalo.
-- Uno por decisión, aunque salga de varios comentarios. Sigue la numeración y el formato de los que hay: título, la decisión con su porqué, y `Considered Options` solo si hubo alternativas reales.
+- Uno por decisión, aunque salga de varios comentarios. Sigue la numeración y el formato de los que hay: título, la decisión con su porqué, y `Considered Options` si hubo alternativas.
+- El porqué sale del comentario, o del spec, el issue o el commit que lo trajo (`git log -S "<texto>"`). Si en ninguno está la razón, escribe solo qué se decidió. Las alternativas, igual: solo las que consten.
 - Termina con una línea `Aplica a:` con las rutas del código.
 - Anótalo en el índice, en cada zona donde aplica.
 - En el código no queda ninguna referencia al ADR.
