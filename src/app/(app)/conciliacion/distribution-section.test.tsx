@@ -5,6 +5,7 @@ import type { OpenDistribution } from '@/server/treasury';
 import { createFundAction } from '../fondos/actions';
 import { saveDistributionAction } from './actions';
 import { DistributionSection } from './distribution-section';
+import { LostDistributionNotice, UnsavedDistributionProvider } from './unsaved-distribution';
 
 vi.mock('./actions', () => ({ saveDistributionAction: vi.fn() }));
 vi.mock('../fondos/actions', () => ({ createFundAction: vi.fn() }));
@@ -796,18 +797,283 @@ describe('closing or reloading the tab with changes to save (issue 293)', () => 
     await waitFor(() => expect(leaving()).toBe(false));
   });
 
-  it('stops warning after leaving the screen once a failed save is over, since the change is no longer held', async () => {
+});
+
+describe('leaving the screen with a change that could not be saved (issue 298)', () => {
+  const concept = () => screen.getByRole<HTMLInputElement>('textbox', { name: 'Concepto de Nómina' });
+  const type = (value: string) => fireEvent.change(concept(), { target: { value } });
+  const retryButton = () => screen.queryByRole('button', { name: 'Intentar de nuevo' });
+
+  function app() {
+    const beforeClose = createRef<() => Promise<boolean>>();
+    const section = (
+      screenProps: { distribution?: OpenDistribution; reconciliationId?: string; confirming?: boolean; status?: 'ready' | 'failed' } | null,
+      screen?: { openId: string | null; confirmed: boolean },
+      owner = 'church-1:user-1',
+    ) => (
+      <UnsavedDistributionProvider owner={owner}>
+        {screen && <LostDistributionNotice {...screen} />}
+        {screenProps && (
+          <DistributionSection
+            key={screenProps.reconciliationId ?? 'r1'}
+            reconciliationId={screenProps.reconciliationId ?? 'r1'}
+            distribution={screenProps.distribution ?? distribution()}
+            canWrite
+            reloading={{ status: screenProps.status ?? 'ready', retry: () => {}, confirming: screenProps.confirming ?? false }}
+            onFundCreated={() => {}}
+            saveDelay={0}
+            beforeClose={beforeClose}
+          />
+        )}
+      </UnsavedDistributionProvider>
+    );
+    const view = render(section({}));
+    return {
+      canClose: () => act(() => beforeClose.current!()),
+      leave: () => view.rerender(section(null)),
+      switchTo: (owner: string) => view.rerender(section(null, undefined, owner)),
+      enterAs: (owner: string) => view.rerender(section({}, undefined, owner)),
+      close: () => view.unmount(),
+      arrive: (openId: string | null, confirmed = true) => view.rerender(section(null, { openId, confirmed })),
+      enter: (props: Parameters<typeof section>[0] = {}) => view.rerender(section(props)),
+    };
+  }
+
+  async function failToSave(value: string) {
+    save.mockRejectedValueOnce(new Error('offline'));
+    type(value);
+    await waitFor(() => expect(retryButton()).toBeTruthy());
+  }
+
+  it('shows it again on return, says it was not saved, and saves it on retry', async () => {
+    const { leave, enter } = app();
+    await failToSave('Pastor Samuel');
+
+    leave();
+    expect(leaving()).toBe(true);
+    enter();
+
+    expect(concept().value).toBe('Pastor Samuel');
+    expect(screen.getByText(/quedó un cambio del reparto sin guardar/)).toBeTruthy();
+    fireEvent.click(retryButton()!);
+    await waitFor(() => expect(leaving()).toBe(false));
+    expect(lastSaved().lines[1].concept).toBe('Pastor Samuel');
+    expect(screen.queryByText(/quedó un cambio del reparto sin guardar/)).toBeNull();
+    leave();
+    enter();
+    expect(concept().value).toBe('Tesorera Lucía Vargas');
+    expect(retryButton()).toBeNull();
+  });
+
+  it('keeps it when the save fails after leaving the screen', async () => {
     let fail = () => {};
     save.mockReturnValueOnce(new Promise((_, reject) => (fail = () => reject(new Error('offline')))));
-    const { unmount } = show();
+    const { leave, enter } = app();
     type('Pastor Samuel');
     await waitFor(() => expect(save).toHaveBeenCalledTimes(1));
 
-    unmount();
-    expect(leaving()).toBe(true);
+    leave();
     await act(async () => fail());
+    expect(leaving()).toBe(true);
+    enter();
+
+    expect(concept().value).toBe('Pastor Samuel');
+  });
+
+  const savedWith = (value: string) =>
+    distribution({ saved: true, lines: LINES.map((one, at) => (at === 1 ? { ...one, concept: value } : one)) });
+
+  it('does not overwrite a newer distribution saved some other way, and says the change was lost', async () => {
+    const { leave, enter } = app();
+    await failToSave('Pastor Samuel');
+
+    leave();
+    enter({ distribution: savedWith('Tesorera Marta Díaz') });
+
+    expect(concept().value).toBe('Tesorera Marta Díaz');
+    expect(screen.getByText(/ya hay un reparto más nuevo/)).toBeTruthy();
+    expect(retryButton()).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Entendido' }));
+    expect(screen.queryByText(/ya hay un reparto más nuevo/)).toBeNull();
+    await waitFor(() => expect(leaving()).toBe(false));
+    expect(save).toHaveBeenCalledTimes(1);
+  });
+
+  it('shows it again over the saved distribution it was made from', async () => {
+    const { leave, enter } = app();
+    enter({ distribution: savedWith('Tesorera Marta Díaz') });
+    await failToSave('Pastor Samuel');
+
+    leave();
+    enter({ distribution: savedWith('Tesorera Marta Díaz') });
+
+    expect(concept().value).toBe('Pastor Samuel');
+    expect(screen.queryByText(/ya hay un reparto más nuevo/)).toBeNull();
+  });
+
+  it('shows it again when the server has an earlier change of the same screen whose answer was lost', async () => {
+    const { leave, enter } = app();
+    await failToSave('Pastor');
+    await failToSave('Pastor Samuel');
+
+    leave();
+    enter({ distribution: savedWith('Pastor') });
+
+    expect(concept().value).toBe('Pastor Samuel');
+    expect(screen.queryByText(/ya hay un reparto más nuevo/)).toBeNull();
+  });
+
+  it('does not show it again when the saved one already has it', async () => {
+    const { leave, enter } = app();
+    await failToSave('  Pastor   Samuel ');
+
+    leave();
+    enter({ distribution: savedWith('Pastor Samuel') });
+
+    expect(concept().value).toBe('Pastor Samuel');
+    expect(retryButton()).toBeNull();
+    expect(screen.queryByText(/quedó un cambio del reparto sin guardar/)).toBeNull();
+    await waitFor(() => expect(leaving()).toBe(false));
+  });
+
+  it('does not come back after a later change of the returned screen is saved', async () => {
+    const { leave, enter } = app();
+    await failToSave('Pastor');
+
+    leave();
+    enter();
+    type('Pastor Samuel');
+    await waitFor(() => expect(leaving()).toBe(false));
+    leave();
+    enter({ distribution: savedWith('Pastor Samuel') });
+
+    expect(concept().value).toBe('Pastor Samuel');
+    expect(retryButton()).toBeNull();
+  });
+
+  it('drops it and says so once the server confirms that reconciliation is no longer open', async () => {
+    const { leave, arrive, enter } = app();
+    await failToSave('Pastor Samuel');
+    leave();
+
+    arrive(null, false);
+    expect(screen.queryByText(/esa conciliación ya se cerró/)).toBeNull();
+    expect(leaving()).toBe(true);
+    arrive(null);
+
+    expect(screen.getByText(/esa conciliación ya se cerró/)).toBeTruthy();
+    expect(leaving()).toBe(false);
+    enter();
+    expect(concept().value).toBe('Tesorera Lucía Vargas');
+    expect(retryButton()).toBeNull();
+  });
+
+  it('keeps it while its reconciliation is still the open one', async () => {
+    const { leave, arrive } = app();
+    await failToSave('Pastor Samuel');
+    leave();
+
+    arrive('r1');
+
+    expect(screen.queryByText(/esa conciliación ya se cerró/)).toBeNull();
+    expect(leaving()).toBe(true);
+  });
+
+  const failLater = () => {
+    let fail = () => {};
+    save.mockReturnValueOnce(new Promise((_, reject) => (fail = () => reject(new Error('offline')))));
+    return () => act(async () => fail());
+  };
+
+  it('shows it when the save fails after coming back to the screen', async () => {
+    const fail = failLater();
+    const { leave, enter } = app();
+    type('Pastor Samuel');
+    await waitFor(() => expect(save).toHaveBeenCalledTimes(1));
+    leave();
+    enter();
+
+    await fail();
+
+    expect(concept().value).toBe('Pastor Samuel');
+    expect(screen.getByText(/quedó un cambio del reparto sin guardar/)).toBeTruthy();
+    expect(retryButton()).toBeTruthy();
+  });
+
+  it('does not overwrite what was typed after coming back when an earlier save fails late', async () => {
+    const fail = failLater();
+    const { leave, enter } = app();
+    type('Pastor');
+    await waitFor(() => expect(save).toHaveBeenCalledTimes(1));
+    leave();
+    enter();
+    type('Tesorera Marta Díaz');
+
+    await fail();
+
+    expect(concept().value).toBe('Tesorera Marta Díaz');
+    expect(screen.getByText(/ya hay un reparto más nuevo/)).toBeTruthy();
+  });
+
+  it('does not let the reconciliation close before it is back on screen', async () => {
+    const { leave, enter, canClose } = app();
+    await failToSave('Pastor Samuel');
+    leave();
+
+    enter({ confirming: true });
+    expect(await canClose()).toBe(false);
+    expect(save).toHaveBeenCalledTimes(1);
+    enter();
+
+    expect(await canClose()).toBe(true);
+    expect(lastSaved().lines[1].concept).toBe('Pastor Samuel');
+  });
+
+  it('does not say what was filled is saved when the screen cannot load and a change is held', async () => {
+    const { leave, enter } = app();
+    await failToSave('Pastor Samuel');
+    leave();
+
+    enter({ status: 'failed' });
+
+    expect(screen.queryByText(/Lo que ya llenó está guardado/)).toBeNull();
+    expect(screen.getByText(/El último cambio no se guardó/)).toBeTruthy();
+  });
+
+  it('forgets it when the church or the person changes', async () => {
+    const { leave, switchTo, enterAs } = app();
+    await failToSave('Pastor Samuel');
+    leave();
+
+    switchTo('church-2:user-1');
+    await waitFor(() => expect(leaving()).toBe(false));
+    enterAs('church-2:user-1');
+
+    expect(concept().value).toBe('Tesorera Lucía Vargas');
+    expect(retryButton()).toBeNull();
+  });
+
+  it('forgets it when the person signs out, even if the save fails afterwards', async () => {
+    const fail = failLater();
+    const { close } = app();
+    type('Pastor Samuel');
+    await waitFor(() => expect(save).toHaveBeenCalledTimes(1));
+
+    close();
+    await fail();
 
     expect(leaving()).toBe(false);
+  });
+
+  it('does not show it in another reconciliation', async () => {
+    const { leave, enter } = app();
+    await failToSave('Pastor Samuel');
+
+    leave();
+    enter({ reconciliationId: 'r2' });
+
+    expect(concept().value).toBe('Tesorera Lucía Vargas');
+    expect(retryButton()).toBeNull();
   });
 });
 

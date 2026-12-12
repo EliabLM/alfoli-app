@@ -18,6 +18,7 @@ import { NotLoaded } from '../load-state';
 import { useReloadable } from '../use-reloadable';
 import { CountSection } from './count-section';
 import { DistributionSection } from './distribution-section';
+import { LostDistributionNotice } from './unsaved-distribution';
 import { OpeningParts } from './opening-parts';
 import { OpeningSection } from './opening-section';
 import { DifferenceBadge, RealMoneySection } from './real-money-section';
@@ -85,6 +86,8 @@ export function ReconciliationView({
         <p className="mt-1 text-muted-foreground">
           La reunión con los pastores cierra la quincena: se lleva todos los movimientos pendientes, sin importar su fecha.
         </p>
+
+        <LostDistributionNotice openId={open?.id ?? null} confirmed={confirmed && current} />
 
         {warning && (
           <Alert variant="warning" className="mt-4">

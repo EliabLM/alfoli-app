@@ -3,6 +3,7 @@ import { isSidebarOpen, SIDEBAR_COOKIE } from '@/lib/sidebar-state';
 import { requireAppAccess } from '@/server/current';
 import { BottomBar } from './app-nav';
 import { AppSidebar } from './app-sidebar';
+import { UnsavedDistributionProvider } from './conciliacion/unsaved-distribution';
 import { CreatedMembersProvider } from './libro/member-catalog';
 import { navigationFor, ROLE_LABEL } from './navigation';
 
@@ -23,7 +24,9 @@ export default async function AppLayout({ children }: Readonly<{ children: React
         />
       </div>
       <div className="min-w-0 flex-1 pb-[calc(4.5rem+env(safe-area-inset-bottom))] md:pb-0 print:pb-0">
-        <CreatedMembersProvider>{children}</CreatedMembersProvider>
+        <CreatedMembersProvider>
+          <UnsavedDistributionProvider owner={`${church?.id}:${user.id}`}>{children}</UnsavedDistributionProvider>
+        </CreatedMembersProvider>
       </div>
       <div className="contents print:hidden">
         <BottomBar tabs={tabs} more={more} />
