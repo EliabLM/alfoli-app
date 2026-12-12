@@ -728,3 +728,40 @@ describe('the notice of the distribution while there are changes to save (issue 
     await waitFor(() => expect(screen.getByText(SAVED)).toBeTruthy());
   });
 });
+
+const leaving = () => {
+  const event = new Event('beforeunload', { cancelable: true });
+  window.dispatchEvent(event);
+  return event.defaultPrevented;
+};
+
+describe('closing or reloading the tab with changes to save (issue 293)', () => {
+  const concept = () => screen.getByRole<HTMLInputElement>('textbox', { name: 'Concepto de Nómina' });
+  const type = (value: string) => fireEvent.change(concept(), { target: { value } });
+  const held = () => {
+    let finish = () => {};
+    save.mockReturnValueOnce(new Promise((resolve) => (finish = () => resolve({ error: null, done: 1 }))));
+    return () => act(async () => finish());
+  };
+
+  it('warns from the change until the server confirms the last one', async () => {
+    const first = held();
+    const second = held();
+    show({ saveDelay: 50 });
+    expect(leaving()).toBe(false);
+
+    type('Pastor Samuel');
+    expect(leaving()).toBe(true);
+    await waitFor(() => expect(save).toHaveBeenCalledTimes(1));
+    expect(leaving()).toBe(true);
+
+    type('Pastor Samuel Ortiz');
+    await first();
+    expect(leaving()).toBe(true);
+    await waitFor(() => expect(save).toHaveBeenCalledTimes(2));
+    expect(leaving()).toBe(true);
+    await second();
+
+    expect(leaving()).toBe(false);
+  });
+});
