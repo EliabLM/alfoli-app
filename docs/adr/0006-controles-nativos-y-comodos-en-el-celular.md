@@ -1,6 +1,6 @@
 # Controles nativos y cómodos en el celular
 
-Las listas y las casillas son las del navegador (`<select>` e `<input type="checkbox">`) con el estilo de la app, no copias hechas con otros elementos. En el celular, la lista nativa abre el selector del teléfono, que es el más cómodo. Los formularios, las etiquetas y el teclado funcionan sin código propio.
+Las listas y las casillas son las del navegador (`<select>` e `<input type="checkbox">`) con el estilo de la app, no copias hechas con otros elementos. En el celular, la lista nativa es la más cómoda. La casilla nativa funciona con los formularios y las etiquetas sin código propio.
 
 Las medidas también salen del celular:
 
