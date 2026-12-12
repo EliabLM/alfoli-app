@@ -10,4 +10,12 @@ Un contador verá movimientos con fecha de un mes dentro del informe del mes ant
 - **Por vínculo con fecha de corte:** evita reabrir, pero sigue partiendo en dos la plata que se cuenta junta en la reunión.
 - **Por reunión (elegida):** replica la práctica real y no deja diferencias falsas. El costo es que el periodo de un informe no coincide exactamente con el mes calendario.
 
+## Cómo se aplica
+
+- **Un 15 o un fin de mes no ha pasado ese mismo día.** La reunión del 15-dic cierra la quincena del 30-nov.
+- **Solo hay una conciliación abierta a la vez,** y una cerrada no se reabre.
+- **Para cerrar hace falta al menos una persona presente,** y todas tienen que ser de la iglesia.
+- **Un ingreso nuevo propone la fecha de la quincena que cerrará la próxima reunión,** como en el libro de papel. Si hay una conciliación abierta, es la de ella. Si no, es el último 15 o fin de mes ya pasado, o el siguiente si ese ya se cerró.
+- **La conciliación de los saldos iniciales es la excepción:** toma la quincena de la fecha de los saldos ([0015](0015-los-saldos-iniciales-son-la-primera-conciliacion.md)).
+
 Aplica a: `src/domain/reconciliation.ts`, `src/domain/minutes.ts`, `src/server/treasury` y `src/app/(app)/conciliacion`.

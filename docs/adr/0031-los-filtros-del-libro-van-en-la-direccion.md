@@ -1,0 +1,10 @@
+# Los filtros del Libro van en la dirección
+
+Los filtros viven en la dirección de la página, con palabras en español, porque el usuario la ve y la comparte. Un valor que la pantalla no ofrece se ignora, como si no hubiera filtro.
+
+- **Las opciones son lo que aparece en el Libro,** también si está desactivado. Las cuentas se ofrecen todas.
+- **Filtrar solo cambia la lista.** Los saldos siguen siendo los de todo el libro ([0011](0011-los-saldos-se-suman-del-libro.md)).
+- **Un traslado entre cuentas pertenece a las dos.** Al filtrar por una, sale con signo: positivo si la plata llegó a ella y negativo si salió.
+- **No hay filtro de fondo,** porque el Libro es el del General ([0004](0004-salidas-fuera-del-libro.md)).
+
+Aplica a: `src/domain/ledger-filters.ts` y `src/app/(app)/libro`.

@@ -10,6 +10,29 @@ Busca la zona que vas a tocar y lee sus ADR antes de cambiar código. Un ADR pue
 - [0002](0002-el-corte-es-la-reunion.md): El corte de la conciliación es la reunión, no una fecha
 - [0003](0003-un-solo-fondo-general.md): Un solo fondo General para diezmos y ofrendas
 - [0004](0004-salidas-fuera-del-libro.md): Las salidas de los fondos van fuera del libro principal
+- [0010](0010-los-montos-van-en-centavos.md): Los montos van en centavos enteros
+- [0011](0011-los-saldos-se-suman-del-libro.md): Los saldos se suman del libro
+- [0012](0012-un-movimiento-conciliado-solo-se-anula.md): Un movimiento conciliado solo se anula
+- [0013](0013-un-acta-cerrada-no-cambia.md): Un acta cerrada no cambia
+- [0014](0014-el-acta-se-lee-como-la-hoja.md): El acta se lee como la hoja de la reunión
+- [0015](0015-los-saldos-iniciales-son-la-primera-conciliacion.md): Los saldos iniciales son la primera conciliación
+- [0016](0016-la-plata-real-se-compara-antes-del-reparto.md): La plata real se compara antes del reparto
+- [0017](0017-el-reparto-sale-del-anterior.md): El reparto sale del anterior y pasa al libro al cerrar
+- [0018](0018-el-diezmo-de-diezmos-se-propone-en-miles.md): El diezmo de diezmos se propone en miles y no se acumula
+- [0019](0019-el-conteo-registra-en-el-libro.md): El conteo registra movimientos del libro
+- [0020](0020-los-avisos-no-bloquean.md): Los avisos no bloquean
+- [0021](0021-desactivar-no-cambia-lo-registrado.md): Desactivar no cambia lo ya registrado
+- [0022](0022-las-reglas-miran-el-tipo-no-el-nombre.md): Las reglas miran el tipo, no el nombre
+- [0023](0023-cada-rubro-es-un-pago-o-un-traslado.md): Cada rubro es un pago o un traslado
+- [0024](0024-una-sola-regla-para-el-nombre-de-las-personas.md): Una sola regla para el nombre de las personas
+- [0025](0025-un-nombre-no-se-repite-por-mayusculas-o-tildes.md): Un nombre no se repite por mayúsculas o tildes
+- [0026](0026-la-bitacora-guarda-codigos-y-se-lee-en-espanol.md): La bitácora guarda códigos y se lee en español
+- [0027](0027-el-dominio-decide-y-el-servicio-guarda.md): El dominio decide y el servicio guarda
+- [0028](0028-la-fecha-es-la-de-bogota.md): La fecha es la de Bogotá
+- [0029](0029-el-aviso-de-privacidad-lleva-version.md): El aviso de privacidad lleva versión
+- [0030](0030-invitaciones-y-claves.md): Invitaciones y claves
+- [0031](0031-los-filtros-del-libro-van-en-la-direccion.md): Los filtros del Libro van en la dirección
+- [0032](0032-el-inicio-muestra-cifras-ya-calculadas.md): El Inicio muestra cifras que ya calcula otra pantalla
 
 ## Servidor y base de datos
 
@@ -19,6 +42,28 @@ Busca la zona que vas a tocar y lee sus ADR antes de cambiar código. Un ADR pue
 - [0002](0002-el-corte-es-la-reunion.md): El corte de la conciliación es la reunión, no una fecha
 - [0003](0003-un-solo-fondo-general.md): Un solo fondo General para diezmos y ofrendas
 - [0004](0004-salidas-fuera-del-libro.md): Las salidas de los fondos van fuera del libro principal
+- [0010](0010-los-montos-van-en-centavos.md): Los montos van en centavos enteros
+- [0011](0011-los-saldos-se-suman-del-libro.md): Los saldos se suman del libro
+- [0012](0012-un-movimiento-conciliado-solo-se-anula.md): Un movimiento conciliado solo se anula
+- [0013](0013-un-acta-cerrada-no-cambia.md): Un acta cerrada no cambia
+- [0014](0014-el-acta-se-lee-como-la-hoja.md): El acta se lee como la hoja de la reunión
+- [0015](0015-los-saldos-iniciales-son-la-primera-conciliacion.md): Los saldos iniciales son la primera conciliación
+- [0016](0016-la-plata-real-se-compara-antes-del-reparto.md): La plata real se compara antes del reparto
+- [0017](0017-el-reparto-sale-del-anterior.md): El reparto sale del anterior y pasa al libro al cerrar
+- [0018](0018-el-diezmo-de-diezmos-se-propone-en-miles.md): El diezmo de diezmos se propone en miles y no se acumula
+- [0019](0019-el-conteo-registra-en-el-libro.md): El conteo registra movimientos del libro
+- [0020](0020-los-avisos-no-bloquean.md): Los avisos no bloquean
+- [0021](0021-desactivar-no-cambia-lo-registrado.md): Desactivar no cambia lo ya registrado
+- [0022](0022-las-reglas-miran-el-tipo-no-el-nombre.md): Las reglas miran el tipo, no el nombre
+- [0023](0023-cada-rubro-es-un-pago-o-un-traslado.md): Cada rubro es un pago o un traslado
+- [0024](0024-una-sola-regla-para-el-nombre-de-las-personas.md): Una sola regla para el nombre de las personas
+- [0025](0025-un-nombre-no-se-repite-por-mayusculas-o-tildes.md): Un nombre no se repite por mayúsculas o tildes
+- [0026](0026-la-bitacora-guarda-codigos-y-se-lee-en-espanol.md): La bitácora guarda códigos y se lee en español
+- [0027](0027-el-dominio-decide-y-el-servicio-guarda.md): El dominio decide y el servicio guarda
+- [0028](0028-la-fecha-es-la-de-bogota.md): La fecha es la de Bogotá
+- [0029](0029-el-aviso-de-privacidad-lleva-version.md): El aviso de privacidad lleva versión
+- [0030](0030-invitaciones-y-claves.md): Invitaciones y claves
+- [0032](0032-el-inicio-muestra-cifras-ya-calculadas.md): El Inicio muestra cifras que ya calcula otra pantalla
 
 ## Pantallas de Conciliación y Libro
 
@@ -26,8 +71,24 @@ Busca la zona que vas a tocar y lee sus ADR antes de cambiar código. Un ADR pue
 
 - [0002](0002-el-corte-es-la-reunion.md): El corte de la conciliación es la reunión, no una fecha
 - [0003](0003-un-solo-fondo-general.md): Un solo fondo General para diezmos y ofrendas
+- [0004](0004-salidas-fuera-del-libro.md): Las salidas de los fondos van fuera del libro principal
 - [0007](0007-un-formulario-rechazado-conserva-lo-escrito.md): Un formulario rechazado conserva lo escrito
 - [0008](0008-los-avisos-flotantes-no-interrumpen.md): Los avisos flotantes no interrumpen al tesorero
+- [0010](0010-los-montos-van-en-centavos.md): Los montos van en centavos enteros
+- [0011](0011-los-saldos-se-suman-del-libro.md): Los saldos se suman del libro
+- [0012](0012-un-movimiento-conciliado-solo-se-anula.md): Un movimiento conciliado solo se anula
+- [0013](0013-un-acta-cerrada-no-cambia.md): Un acta cerrada no cambia
+- [0014](0014-el-acta-se-lee-como-la-hoja.md): El acta se lee como la hoja de la reunión
+- [0015](0015-los-saldos-iniciales-son-la-primera-conciliacion.md): Los saldos iniciales son la primera conciliación
+- [0016](0016-la-plata-real-se-compara-antes-del-reparto.md): La plata real se compara antes del reparto
+- [0017](0017-el-reparto-sale-del-anterior.md): El reparto sale del anterior y pasa al libro al cerrar
+- [0018](0018-el-diezmo-de-diezmos-se-propone-en-miles.md): El diezmo de diezmos se propone en miles y no se acumula
+- [0019](0019-el-conteo-registra-en-el-libro.md): El conteo registra movimientos del libro
+- [0020](0020-los-avisos-no-bloquean.md): Los avisos no bloquean
+- [0021](0021-desactivar-no-cambia-lo-registrado.md): Desactivar no cambia lo ya registrado
+- [0027](0027-el-dominio-decide-y-el-servicio-guarda.md): El dominio decide y el servicio guarda
+- [0028](0028-la-fecha-es-la-de-bogota.md): La fecha es la de Bogotá
+- [0031](0031-los-filtros-del-libro-van-en-la-direccion.md): Los filtros del Libro van en la dirección
 
 ## Pantalla Fondos
 
@@ -37,6 +98,15 @@ Busca la zona que vas a tocar y lee sus ADR antes de cambiar código. Un ADR pue
 - [0004](0004-salidas-fuera-del-libro.md): Las salidas de los fondos van fuera del libro principal
 - [0007](0007-un-formulario-rechazado-conserva-lo-escrito.md): Un formulario rechazado conserva lo escrito
 - [0008](0008-los-avisos-flotantes-no-interrumpen.md): Los avisos flotantes no interrumpen al tesorero
+- [0010](0010-los-montos-van-en-centavos.md): Los montos van en centavos enteros
+- [0012](0012-un-movimiento-conciliado-solo-se-anula.md): Un movimiento conciliado solo se anula
+- [0020](0020-los-avisos-no-bloquean.md): Los avisos no bloquean
+- [0021](0021-desactivar-no-cambia-lo-registrado.md): Desactivar no cambia lo ya registrado
+- [0022](0022-las-reglas-miran-el-tipo-no-el-nombre.md): Las reglas miran el tipo, no el nombre
+- [0023](0023-cada-rubro-es-un-pago-o-un-traslado.md): Cada rubro es un pago o un traslado
+- [0025](0025-un-nombre-no-se-repite-por-mayusculas-o-tildes.md): Un nombre no se repite por mayúsculas o tildes
+- [0027](0027-el-dominio-decide-y-el-servicio-guarda.md): El dominio decide y el servicio guarda
+- [0028](0028-la-fecha-es-la-de-bogota.md): La fecha es la de Bogotá
 
 ## Las demás pantallas y el marco de la app
 
@@ -46,6 +116,18 @@ El resto de `src/app`
 - [0007](0007-un-formulario-rechazado-conserva-lo-escrito.md): Un formulario rechazado conserva lo escrito
 - [0008](0008-los-avisos-flotantes-no-interrumpen.md): Los avisos flotantes no interrumpen al tesorero
 - [0009](0009-la-a-de-alfoli-es-un-trazo.md): La A de Alfolí es un trazo, no texto
+- [0010](0010-los-montos-van-en-centavos.md): Los montos van en centavos enteros
+- [0021](0021-desactivar-no-cambia-lo-registrado.md): Desactivar no cambia lo ya registrado
+- [0022](0022-las-reglas-miran-el-tipo-no-el-nombre.md): Las reglas miran el tipo, no el nombre
+- [0023](0023-cada-rubro-es-un-pago-o-un-traslado.md): Cada rubro es un pago o un traslado
+- [0024](0024-una-sola-regla-para-el-nombre-de-las-personas.md): Una sola regla para el nombre de las personas
+- [0025](0025-un-nombre-no-se-repite-por-mayusculas-o-tildes.md): Un nombre no se repite por mayúsculas o tildes
+- [0026](0026-la-bitacora-guarda-codigos-y-se-lee-en-espanol.md): La bitácora guarda códigos y se lee en español
+- [0027](0027-el-dominio-decide-y-el-servicio-guarda.md): El dominio decide y el servicio guarda
+- [0028](0028-la-fecha-es-la-de-bogota.md): La fecha es la de Bogotá
+- [0029](0029-el-aviso-de-privacidad-lleva-version.md): El aviso de privacidad lleva versión
+- [0030](0030-invitaciones-y-claves.md): Invitaciones y claves
+- [0032](0032-el-inicio-muestra-cifras-ya-calculadas.md): El Inicio muestra cifras que ya calcula otra pantalla
 
 ## Componentes compartidos
 
@@ -56,3 +138,4 @@ El resto de `src/app`
 - [0007](0007-un-formulario-rechazado-conserva-lo-escrito.md): Un formulario rechazado conserva lo escrito
 - [0008](0008-los-avisos-flotantes-no-interrumpen.md): Los avisos flotantes no interrumpen al tesorero
 - [0009](0009-la-a-de-alfoli-es-un-trazo.md): La A de Alfolí es un trazo, no texto
+- [0024](0024-una-sola-regla-para-el-nombre-de-las-personas.md): Una sola regla para el nombre de las personas

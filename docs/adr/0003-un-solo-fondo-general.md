@@ -31,4 +31,11 @@ Es el único lugar que reescribe movimientos conciliados.
 - **Dos fondos, y que la app saque en proporción:** reparte cada gasto según el peso de cada fondo. Los dos saldos quedan con cifras que nadie decidió, con centavos que hay que redondear y que nadie puede explicar en la reunión.
 - **Un fondo General con la clase del ingreso (elegida):** refleja cómo se maneja la plata. El costo es una migración destructiva y que ya no hay un «saldo de ofrendas» aparte: lo que se quiere apartar va a un fondo propio.
 
+## Cómo se aplica
+
+- **El fondo General se reconoce por su tipo, nunca por su nombre.** Un ingreso en él siempre es diezmo u ofrenda. Los ingresos viejos de otro fondo no llevan clase.
+- **Una ofrenda no lleva miembro aunque haya llegado en un sobre.** Un gasto no lleva clase ni miembro.
+- **La anulación copia la clase de su original,** y así resta de los diezmos o de las ofrendas.
+- **El formulario escribe el concepto** («Diezmo», «Diezmo anónimo» u «Ofrenda») y lo cambia cuando cambia la clase. Si el tesorero escribió otro, se conserva.
+
 Aplica a: `src/domain`, `src/server/treasury`, `prisma/schema.prisma` y las pantallas de Libro, Conciliación y Fondos en `src/app/(app)`.

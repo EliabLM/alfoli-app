@@ -90,6 +90,10 @@ _Avoid_: préstamo, transferencia, traslado entre cuentas
 Movimiento que pasa plata de una cuenta a otra sin cambiar de fondo: un pastor consigna efectivo al Nequi, el tesorero saca del Nequi para pagar en efectivo o pasa plata de su Nequi al del pastor. Ni el fondo ni el total cambian.
 _Avoid_: consignación, retiro, traslado entre fondos, traslado entre medios
 
+**Persona vinculada**:
+Persona vinculada a la tesorería a la que la iglesia le hace un pago. El gasto se marca como «Pago a una persona vinculada a la tesorería», y el **Libro** muestra esos pagos aparte, con su total, para revisarlos.
+_Avoid_: beneficiario
+
 **Rubro**:
 La línea del **Reparto**. Es un **pago** (un gasto: arriendo, aseo, servicios públicos, mantenimiento, ayuda a necesitados, santa cena…), con su ministerio por defecto, normalmente Administración, o un **traslado a un fondo** (gabinete infantil, protemplo), con su fondo de destino: uno activo y distinto del **Fondo General**. El tesorero los crea y edita en el catálogo de Rubros; un fondo o un ministerio al que apunte un rubro no se borra, solo se desactiva. En el libro, el rubro es una dimensión opcional del gasto, además de fondo y ministerio, que se elige entre los de pago y sirve para reportes.
 _Avoid_: categoría, partida, fondo

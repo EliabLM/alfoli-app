@@ -1,0 +1,14 @@
+# El diezmo de diezmos se propone en miles y no se acumula
+
+La app propone el 10 % de los diezmos que toma la conciliación, **truncado a miles**: para $12.345.678, propone $1.234.000. Cuenta los diezmos en todas las cuentas, con los anónimos y menos las anulaciones. Es la misma cifra de diezmos del resumen de la quincena. La propuesta va en la primera línea del reparto, y el tesorero la puede cambiar o dejar en cero.
+
+- **Lo que no se traslada no queda pendiente.** La conciliación siguiente solo mira sus propios diezmos.
+- **Anular un diezmo ya conciliado resta de los diezmos de la conciliación que toma la anulación.** Si no, anular un diezmo y registrarlo de nuevo trasladaría su 10 % dos veces. Si se anuló más de lo que entró, la propuesta es cero.
+- **Solo hay una línea del Diezmo de diezmos por reparto.** Con dos, el fondo recibiría el doble. Se revisa al guardar y otra vez al cerrar, por si un reparto se guardó con dos antes de esta regla. También se rechaza si una está en cero.
+
+## Considered Options
+
+- **Revisar las dos líneas solo al guardar:** una conciliación abierta que ya tuviera dos trasladaría el doble.
+- **Contar solo las líneas con plata,** o **limitar por fondo de destino** y no por rubro. La regla es una línea del rubro fijo por reparto.
+
+Aplica a: `src/domain/tithe-of-tithes.ts`, `src/domain/distribution.ts` y `src/domain/fortnight-summary.ts`.
