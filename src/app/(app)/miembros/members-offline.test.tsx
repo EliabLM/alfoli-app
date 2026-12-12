@@ -36,3 +36,15 @@ describe('agregar un miembro sin conexión (issue 302)', () => {
     expect(name().value).toBe('Nombre Escrito');
   });
 });
+
+describe('editar un miembro sin conexión (issue 302)', () => {
+  it('dice que no se guardó y conserva el nombre', async () => {
+    renderView();
+    edit('Persona Inventada');
+    fireEvent.change(name(), { target: { value: 'Nombre Escrito' } });
+    press('Guardar cambios');
+
+    expect(await alert()).toBe('No se guardó. Revise la conexión e intente de nuevo.');
+    expect(name().value).toBe('Nombre Escrito');
+  });
+});
