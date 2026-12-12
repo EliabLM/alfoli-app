@@ -139,3 +139,12 @@ describe('la conciliación que no cargó (issue 281)', () => {
     expect(screen.getByText('Revise la conexión a internet e intente de nuevo. Si estaba guardando algo, compruebe que haya quedado.')).toBeTruthy();
   });
 });
+
+describe('el Libro que no cargó (issue 281)', () => {
+  it('no dice que lo registrado está guardado, sino que lo compruebe', () => {
+    render(<LedgerError error={new Error('sin conexión')} reset={() => {}} />);
+
+    expect(screen.queryByText(/está guardado/)).toBeNull();
+    expect(screen.getByText('Revise la conexión a internet e intente de nuevo. Si estaba guardando algo, compruebe que haya quedado.')).toBeTruthy();
+  });
+});
