@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { MoneyAccount } from './accounts';
 import type { Fund } from './funds';
 import { ledger, type Entry } from './ledger';
+import { accountNet, filterRows, type LedgerFilters } from './ledger-filters';
 import { entryPosition, ledgerPage } from './ledger-page';
 
 const fund = (id: string, name: string, extra: Partial<Fund> = {}): Fund => ({ id, name, kind: 'REGULAR', active: true, restricted: false, ...extra });
@@ -98,6 +99,44 @@ describe('ledgerPage', () => {
       entryCount: 200,
       pendingCount: rows.filter((row) => !row.reconciled).length,
     });
+  });
+
+  const FILTERS: LedgerFilters[] = [
+    {},
+    { accountId: 'a-ef' },
+    { accountId: 'a-nt' },
+    { ministryId: 'mi-adm' },
+    { lineItemId: 'li-aseo' },
+    { memberId: 'm-2' },
+    { status: 'PENDING' },
+    { status: 'RECONCILED', accountId: 'a-nt' },
+    { ministryId: 'mi-adm', status: 'PENDING', accountId: 'a-ef' },
+  ];
+
+  it.each(FILTERS)('with %j, the pages together are the whole book filtered, with the same figures', (filters) => {
+    const book = whole();
+    const expected = filterRows(book.rows, filters).reverse();
+    const { rows: _rows, ...figures } = book;
+    const pages = [];
+    let after: string | undefined;
+    do {
+      const next = ledgerPage(book, entries, { filters, after });
+      expect(next).toMatchObject(figures);
+      expect(next.page.total).toBe(expected.length);
+      pages.push(next.page.rows);
+      after = next.page.nextCursor ?? undefined;
+    } while (after);
+
+    expect(pages.flat()).toEqual(expected);
+    expect(pages).toHaveLength(Math.max(1, Math.ceil(expected.length / 30)));
+  });
+
+  it('shows a transfer between accounts in both accounts, with its sign in each one', () => {
+    const transfer = [entry('e-tr', { type: 'ACCOUNT_TRANSFER', toAccountId: 'a-nt', amount: 5_000_00n })];
+    const inAccount = (accountId: string) => ledgerPage(whole(transfer), transfer, { filters: { accountId } }).page.rows;
+
+    expect(inAccount('a-ef').map((row) => accountNet(row, 'a-ef'))).toEqual([-5_000_00n]);
+    expect(inAccount('a-nt').map((row) => accountNet(row, 'a-nt'))).toEqual([5_000_00n]);
   });
 
   it('goes on from the cursor when an entry is recorded, corrected or deleted between pages', () => {

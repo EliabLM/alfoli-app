@@ -1,9 +1,12 @@
 import type { Entry, Ledger, LedgerRow } from './ledger';
+import type { LedgerFilters } from './ledger-filters';
 import { pageOf, type Page, type PageRequest } from './pagination';
 
 export function entryPosition({ date, recordedAt, id }: Pick<Entry, 'id' | 'date' | 'recordedAt'>): string {
   return `${date} ${recordedAt.toISOString()} ${id}`;
 }
+
+export type LedgerPageRequest = PageRequest & { filters?: LedgerFilters };
 
 export type LedgerPage = Omit<Ledger, 'rows'> & {
   page: Page<LedgerRow>;
@@ -11,7 +14,7 @@ export type LedgerPage = Omit<Ledger, 'rows'> & {
   pendingCount: number;
 };
 
-export function ledgerPage({ rows, ...figures }: Ledger, entries: readonly Entry[], request: PageRequest = {}): LedgerPage {
+export function ledgerPage({ rows, ...figures }: Ledger, entries: readonly Entry[], request: LedgerPageRequest = {}): LedgerPage {
   const positions = new Map(entries.map((entry) => [entry.id, entryPosition(entry)]));
   return {
     ...figures,
