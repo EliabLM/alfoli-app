@@ -6,3 +6,5 @@ La webapp de contabilidad para iglesias registra en v1 solo ingresos, gastos y t
 
 - **Partida doble desde v1:** cumple con NIIF y con el Código de Comercio, pero exige plan de cuentas, comprobantes y capacitación del tesorero. Se descartó por el costo de adopción.
 - **Libro de tres columnas digital (elegida):** replica lo que el tesorero ya hace. El riesgo es que el formato de exportación no sirva para la declaración anual; se mitiga validándolo con un contador antes de ofrecerlo.
+
+Aplica a: `src/domain`, `src/server/treasury` y `prisma/schema.prisma`.

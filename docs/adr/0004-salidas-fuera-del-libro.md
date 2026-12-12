@@ -16,3 +16,5 @@ El saldo de un fondo apartado es su saldo inicial, más los traslados que le hiz
 
 - **Salidas como gastos del libro, con cuenta y conciliadas:** es lo que había. Obligaba a elegir cuenta, ministerio y rubro para cada pago del fondo, a contar la plata de cada fondo dentro de la plata real y a anular para corregir un pago ya conciliado. Se descartó por eso.
 - **Salidas fuera del libro, sin cuenta y sin conciliación (elegida):** refleja cómo se maneja la plata de los fondos. El costo es que la app ya no dice en qué cuenta está la plata de un fondo, y que corregir una salida no deja un movimiento inverso: queda en la bitácora.
+
+Aplica a: `src/domain/fund-ledger.ts`, `src/domain/funds.ts`, `src/server/treasury` y `src/app/(app)/fondos`.

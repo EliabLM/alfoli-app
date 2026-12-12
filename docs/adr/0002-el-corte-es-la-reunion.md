@@ -9,3 +9,5 @@ Un contador verá movimientos con fecha de un mes dentro del informe del mes ant
 - **Por fecha (1–15 y 16–fin):** lo esperado en contabilidad, pero un movimiento olvidado obliga a reabrir una quincena ya revisada con los pastores o a registrarlo con fecha falsa, y una reunión tardía compara el saldo del libro con una plata real que ya incluye movimientos de la quincena siguiente.
 - **Por vínculo con fecha de corte:** evita reabrir, pero sigue partiendo en dos la plata que se cuenta junta en la reunión.
 - **Por reunión (elegida):** replica la práctica real y no deja diferencias falsas. El costo es que el periodo de un informe no coincide exactamente con el mes calendario.
+
+Aplica a: `src/domain/reconciliation.ts`, `src/domain/minutes.ts`, `src/server/treasury` y `src/app/(app)/conciliacion`.
