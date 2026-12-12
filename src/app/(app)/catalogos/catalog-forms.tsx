@@ -13,13 +13,11 @@ import { Label } from '@/components/ui/label';
 
 type Action = (state: FormState, form: FormData) => Promise<FormState>;
 
-/** The server actions of one catalog, passed by its page. */
 export type CatalogActions = { create: Action; rename: Action; change: Action };
 
 
 export function NewItemForm({ noun, action }: { noun: CatalogNoun; action: Action }) {
   const [state, submit, pending] = useActionState(action, INITIAL_FORM_STATE);
-  // Controlled, so a refused name stays to be corrected (React resets the form after each action).
   const [name, setName] = useState('');
   useEffect(() => {
     if (state.done) setName('');

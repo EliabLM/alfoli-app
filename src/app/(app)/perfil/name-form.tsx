@@ -10,10 +10,6 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import type { NameAnswer } from './actions';
 
-/**
- * The change of name (Design, "Nombre"): a card beside the data on a laptop,
- * the whole screen on a phone, whose title is already in the header.
- */
 export function NameForm({
   name,
   action,
@@ -24,7 +20,6 @@ export function NameForm({
   onSaved: () => void;
 }) {
   const [saved, setSaved] = useState(name);
-  // Controlled field: a rejection must not wipe what was typed.
   const [value, setValue] = useState(name);
   const [error, setError] = useState<string>();
   const [offline, setOffline] = useState(false);
@@ -44,7 +39,6 @@ export function NameForm({
         setValue(answer.name);
         onSaved();
       } catch (failure) {
-        // A redirect of the server (the session ended) is not a failure to save.
         unstable_rethrow(failure);
         setOffline(true);
       }

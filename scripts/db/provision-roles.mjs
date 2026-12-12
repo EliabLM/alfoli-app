@@ -1,12 +1,3 @@
-// Runs scripts/db/provision-roles.sql with node-postgres, for environments
-// without `psql` (the Playwright container in CI). Same variables as psql:
-//
-//   node scripts/db/provision-roles.mjs "$SUPERUSER_URL" \
-//     database=alfoli_test owner=alfoli_owner owner_password=... \
-//     app=alfoli_app app_password=...
-//
-// It understands only what that file uses: `:"name"` (identifier), `:'name'`
-// (literal) and one `\connect`.
 import { readFileSync } from 'node:fs';
 import pg from 'pg';
 

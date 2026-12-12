@@ -25,4 +25,8 @@ Un fondo nuevo puede traer lo que ya tenía en papel. Es opcional, dejarlo vací
 - **Salidas como gastos del libro, con cuenta y conciliadas:** es lo que había. Obligaba a elegir cuenta, ministerio y rubro para cada pago del fondo, a contar la plata de cada fondo dentro de la plata real y a anular para corregir un pago ya conciliado. Se descartó por eso.
 - **Salidas fuera del libro, sin cuenta y sin conciliación (elegida):** refleja cómo se maneja la plata de los fondos. El costo es que la app ya no dice en qué cuenta está la plata de un fondo, y que corregir una salida no deja un movimiento inverso: queda en la bitácora.
 
-Aplica a: `src/domain/fund-ledger.ts`, `src/domain/funds.ts`, `src/domain/ledger.ts`, `src/domain/ledger-filters.ts`, `src/domain/warnings.ts`, `src/server/treasury` y `src/app/(app)/fondos`.
+**La pantalla del Libro del fondo** se hizo sin Design: sigue al Libro y al catálogo de Cuentas, con una lista que pasa a columnas donde hay espacio y el formulario al lado. El fondo General, uno retirado o uno de otra iglesia no tienen esta pantalla.
+
+**Un movimiento viejo de un fondo apartado** sale en ella como «Del libro», y se corrige o se anula en el Libro, como antes. El servicio ya no registra movimientos así, de modo que una prueba que necesita uno lo escribe directo en la base, con el rol de la app y bajo RLS.
+
+Aplica a: `src/domain/fund-ledger.ts`, `src/domain/funds.ts`, `src/domain/ledger.ts`, `src/domain/ledger-filters.ts`, `src/domain/warnings.ts`, `src/server/treasury`, `src/app/(app)/fondos` y `src/test/old-entries.ts`.

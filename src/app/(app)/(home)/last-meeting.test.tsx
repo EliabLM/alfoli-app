@@ -5,7 +5,6 @@ import { LastMeetingBlock } from './last-meeting';
 
 afterEach(cleanup);
 
-/** Invented figures: never those of the pilot church. */
 const LAST: LastMeeting = {
   reconciliationId: 'r-1',
   fortnight: 'Quincena del 15 de diciembre',

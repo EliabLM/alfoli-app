@@ -24,15 +24,9 @@ import { CreateFundDialog } from './create-fund-dialog';
 type Action = (state: FormState, form: FormData) => Promise<FormState>;
 export type FundActions = { create: Action; rename: Action; change: Action; load: () => Promise<FundsOverview> };
 
-// Screen "Fondos" of the Alfolí Design (spec 168): a card for each set-aside
-// fund with its balance, whose top opens its ledger; below, the deactivated ones,
-// folded.
-
-/** Runs `onDone` once each time the action finishes without an error. */
 function useOnDone(state: FormState, onDone: () => void) {
   useEffect(() => {
     if (state.done) onDone();
-    // `onDone` is a fresh function each render; only a new `done` counts.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [state.done]);
 }
@@ -61,7 +55,6 @@ function RenameForm({ fund, action, onRenamed, onCancel }: { fund: FundCard; act
   );
 }
 
-/** The amber notice of a fund that cannot be deactivated. */
 function Refusal({ children, onClose }: { children: React.ReactNode; onClose: () => void }) {
   return (
     <div role="alert" className="mx-2 mb-2 flex items-start gap-2 rounded-lg bg-warning-soft py-2.5 pr-1 pl-3 text-sm leading-5 text-warning">
@@ -74,7 +67,6 @@ function Refusal({ children, onClose }: { children: React.ReactNode; onClose: ()
   );
 }
 
-/** «¿Desactivar?»: it asks first, and says why if the server refuses. */
 function DeactivateQuestion({
   fund,
   action,
@@ -90,7 +82,6 @@ function DeactivateQuestion({
 }) {
   const [state, submit, pending] = useActionState(action, INITIAL_FORM_STATE);
   useOnDone(state, onDeactivated);
-  // Refused: the balance on screen may not be the one of the fund any more.
   useEffect(() => {
     if (state.error) onRefused();
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -261,11 +252,6 @@ function InactiveItem({
   );
 }
 
-/**
- * The set-aside funds. The list is state of the screen: after a change it asks
- * for it again, as Cuentas does (see ./actions.ts). The treasurer creates and
- * changes them; a pastor only reads. None is deleted from here.
- */
 export function FundsView({ overview, canWrite, actions }: { overview: FundsOverview; canWrite: boolean; actions: FundActions }) {
   const { data, status, reload, retry } = useReloadable(overview, actions.load);
   const [notice, setNotice] = useState<{ id: number; message: string } | null>(null);

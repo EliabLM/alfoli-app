@@ -6,10 +6,8 @@ import { WifiOff } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { ProfileFrame } from './profile-frame';
 
-/** Perfil did not load: no connection or a server failure (Design, "No cargó"). */
 export default function ProfileError({ reset }: { error: Error & { digest?: string }; reset: () => void }) {
   const router = useRouter();
-  // The data is read on the server: `reset` alone would draw the same failure again.
   const retry = () =>
     startTransition(() => {
       router.refresh();

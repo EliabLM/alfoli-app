@@ -13,7 +13,6 @@ import { isActive, PROFILE_HREF, type NavItem } from './navigation';
 import { useSignOut } from './sign-out-button';
 
 type AppSidebarProps = {
-  /** Read by the server from this device's cookie: visible the first time. */
   defaultOpen: boolean;
   churchName: string | null;
   user: { name: string; email: string };
@@ -21,7 +20,6 @@ type AppSidebarProps = {
   items: NavItem[];
 };
 
-/** The side menu of a desktop (spec #78): the A, the sections and the user's foot. */
 export function AppSidebar({ defaultOpen, churchName, user, roleLabel, items }: AppSidebarProps) {
   return (
     <SidebarProvider defaultOpen={defaultOpen}>
@@ -36,7 +34,6 @@ export function AppSidebar({ defaultOpen, churchName, user, roleLabel, items }: 
 
 const LOGO_LINK = 'flex items-center gap-2.5 rounded-[9px] outline-none focus-visible:ring-[3px] focus-visible:ring-ring/40';
 
-/** Visible: the A, the name and the church, with the panel button at the right. Hidden: the A over the panel button. */
 function Header({ churchName }: { churchName: string | null }) {
   const { open } = useSidebar();
 
@@ -69,12 +66,6 @@ function Header({ churchName }: { churchName: string | null }) {
 const FOOT_ICON_BUTTON =
   'flex size-11 flex-none items-center justify-center rounded-lg text-muted-foreground outline-none hover:bg-secondary hover:text-foreground focus-visible:ring-[3px] focus-visible:ring-ring/40';
 
-/**
- * Visible: the user (initials, name, role and email), then Perfil, Tema and
- * Cerrar sesión, always in sight. Hidden: the initials, which open Perfil, the
- * theme as an icon that moves on to the next one, and the sign out icon, each
- * named on hover.
- */
 function Foot({ user, roleLabel }: { user: { name: string; email: string }; roleLabel: string | null }) {
   const { open } = useSidebar();
   const signOut = useSignOut();

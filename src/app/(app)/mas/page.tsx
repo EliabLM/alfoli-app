@@ -14,11 +14,6 @@ export const metadata: Metadata = { title: 'Más' };
 const ROW =
   'flex min-h-14 items-center gap-3 px-4 py-3 text-[15px] outline-none hover:bg-secondary focus-visible:ring-[3px] focus-visible:ring-ring/40';
 
-/**
- * What does not fit in the bottom bar (spec #78): the account with the way to
- * Perfil, the theme, the sections and Cerrar sesión, as the foot of the side
- * menu does on a desktop.
- */
 export default async function MorePage() {
   const { user, church } = await requireAppAccess();
   const { more } = navigationFor(church?.role ?? null);

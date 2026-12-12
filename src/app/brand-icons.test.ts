@@ -4,13 +4,8 @@ import { describe, expect, it } from 'vitest';
 import { BRAND_COLOR, FAVICON_GLYPH } from '@/lib/brand';
 import manifest from './manifest';
 
-/**
- * The «A» of Alfolí (ALF-34, Design «Ícono de la A y pestaña»): white on the
- * brand green, drawn as a path so it does not wait for any font.
- */
 const read = (...path: string[]) => readFileSync(join(process.cwd(), ...path));
 
-/** Size and whether it has an alpha channel, from the IHDR chunk of a PNG. */
 function png(file: Buffer) {
   expect(file.subarray(1, 4).toString()).toBe('PNG');
   return { width: file.readUInt32BE(16), height: file.readUInt32BE(20), alpha: [4, 6].includes(file[25]) };

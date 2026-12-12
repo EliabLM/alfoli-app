@@ -15,7 +15,6 @@ export async function renameMinistryAction(_state: FormState, form: FormData): P
   return run((userId) => renameMinistry(getDb(), userId, String(form.get('itemId')), String(form.get('name') ?? '')));
 }
 
-/** Buttons on a row; the pressed one sends `operation`. */
 export async function changeMinistryAction(_state: FormState, form: FormData): Promise<FormState> {
   const id = String(form.get('itemId'));
   return run((userId) => {

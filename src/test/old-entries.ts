@@ -2,23 +2,15 @@ import { randomUUID } from 'node:crypto';
 import { asApp } from './db';
 import type { Church } from './church';
 
-/**
- * An entry of a set-aside fund recorded in the book before issue 173, when the
- * Libro still took incomes, expenses and transfers of any fund. The service no
- * longer records them, so the test writes it as the app role, under RLS, with
- * the rules of the database. It is pending until a reconciliation takes it.
- */
 export type OldEntry = {
   type: 'INCOME' | 'EXPENSE' | 'FUND_TRANSFER' | 'ACCOUNT_TRANSFER';
   date: string;
   concept: string;
-  /** In pesos, as the column keeps it: '40000.00'. */
   amount: string;
   fundId: string;
   accountId: string;
   toFundId?: string;
   toAccountId?: string;
-  /** Only an expense, and it needs one. */
   ministryId?: string;
 };
 

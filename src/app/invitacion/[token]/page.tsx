@@ -20,11 +20,6 @@ function Brand() {
   );
 }
 
-/**
- * The page of the link of an invitation. The visitor has no account yet, so it
- * lives outside the (app) group (and outside its gate); the token of the link
- * is the only thing that opens it, and the service reads just that invitation.
- */
 export default async function InvitationPage({ params }: { params: Promise<{ token: string }> }) {
   const { token } = await params;
   const invitation = await findInvitation(getDb(), token);

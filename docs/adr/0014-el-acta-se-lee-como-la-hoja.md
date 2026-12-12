@@ -36,4 +36,6 @@ El **acta de apertura** no tuvo conteo ni reparto:
 - De una línea del reparto en varias cuentas, la primera fila dice el concepto y las siguientes solo su cuenta.
 - La fila de la anulación de un traslado muestra lo que movió, aunque en el total valga cero.
 
+**En papel no sale la navegación** de la app, solo la página.
+
 Aplica a: `src/domain/minutes.ts`, `src/domain/reconciliation.ts`, `src/server/treasury/reconciliations.ts` y `src/app/(app)/conciliacion/[id]`.

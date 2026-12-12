@@ -35,7 +35,7 @@ Estos pasos los hace Eliab u `ops`; el desarrollo no toca Coolify ni los secreto
    | `TZ` | `America/Bogota` |
    | `AUTH_TRUSTED_PROXIES` | Opcional; ver abajo |
 
-   El servidor no arranca sin `DATABASE_URL_APP`, `BETTER_AUTH_SECRET` y `BETTER_AUTH_URL`; el contenedor no arranca sin `DATABASE_URL`.
+   Sin `DATABASE_URL_APP`, `BETTER_AUTH_SECRET` o `BETTER_AUTH_URL` el servidor arranca, pero escribe cuál falta en el log y responde 500 a todo (ADR 0041); el contenedor no arranca sin `DATABASE_URL`.
 4. Chequeo de salud: ruta `/api/health`, puerto 3000. Responde `200 {"ok":true,"database":"up"}` con la base arriba y `503 {"ok":false,"database":"down"}` si no. La imagen trae además su propio `HEALTHCHECK`. `ops` puede usar la misma ruta en su revisión diaria.
 5. Desplegar. El primer arranque contra una base vacía aplica todas las migraciones; si una falla, el contenedor termina y la app no inicia.
 

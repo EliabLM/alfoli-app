@@ -6,15 +6,10 @@ import { MORE_HREF } from '../navigation';
 const BACK =
   '-ml-1 inline-flex h-11 items-center gap-1 rounded-lg text-[15px] font-semibold text-primary outline-none focus-visible:ring-[3px] focus-visible:ring-ring/40';
 
-/**
- * Title of Perfil, shared by the screen and its "Cargando" and "No cargó"
- * states: a phone goes back to Más; a desktop explains what the screen holds.
- */
 export function ProfileFrame({
   screen,
   children,
 }: {
-  /** On a phone, the form that is open instead of Perfil: its title and the way back. */
   screen?: { title: string; onBack: () => void };
   children: React.ReactNode;
 }) {

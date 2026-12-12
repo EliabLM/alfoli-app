@@ -8,4 +8,6 @@ Better Auth trae rutas HTTP para cambiar la clave y el nombre. Están cerradas (
 
 Al cambiarla se cierran las sesiones de los otros equipos y la de este sigue abierta. No se hace con la opción `revokeOtherSessions` del cambio de clave, porque esa también reemplaza la sesión de este equipo: la página que Next vuelve a dibujar leería la cookie vieja y mandaría al usuario al login. Se hace aparte, después del cambio.
 
+Después de cambiar el nombre se revalida todo el diseño de la app, porque el nombre sale en el menú lateral, en Más y en cada lista que dice quién.
+
 Aplica a: `src/server/profile.ts`, `src/server/auth.ts` y `src/app/(app)/perfil`.

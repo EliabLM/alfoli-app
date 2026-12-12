@@ -2,7 +2,6 @@ import { ProfileFrame } from './profile-frame';
 
 const BLOCKS = ['h-5 w-2/5', 'h-14', 'h-14', 'h-14', 'h-14 w-[70%]'];
 
-/** Perfil while it loads (Design, "Cargando"). */
 export default function ProfileLoading() {
   return (
     <ProfileFrame>

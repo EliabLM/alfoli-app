@@ -76,6 +76,7 @@ Busca la zona que vas a tocar y lee sus ADR antes de cambiar código. Un ADR pue
 - [0042](0042-la-ruta-de-salud-no-da-detalles.md): La ruta de salud no da detalles
 - [0043](0043-las-cuentas-en-el-orden-en-que-se-crearon.md): Efectivo va primero y las demás cuentas, en el orden en que se crearon
 - [0044](0044-las-migraciones-de-datos-se-prueban-con-datos-de-antes.md): Una migración que cambia datos se prueba con los datos de antes
+- [0060](0060-como-se-prueba-la-app.md): Cómo se prueba la app
 
 ## Pantallas de Conciliación y Libro
 
@@ -112,6 +113,11 @@ Busca la zona que vas a tocar y lee sus ADR antes de cambiar código. Un ADR pue
 - [0048](0048-lo-que-falta-se-marca-al-guardar.md): Lo que falta se marca solo después de guardar
 - [0049](0049-en-el-celular-una-parte-a-la-vez.md): En el celular, una parte a la vez
 - [0050](0050-un-enlace-que-abre-un-formulario-tiene-su-direccion.md): Un enlace que abre un formulario tiene su propia dirección
+- [0052](0052-que-pantallas-tienen-cargando-y-no-cargo.md): Qué pantallas tienen «Cargando» y «No cargó»
+- [0053](0053-los-colores-salen-de-los-tokens.md): Los colores salen de los tokens
+- [0057](0057-la-app-trata-de-usted.md): La app trata de usted
+- [0059](0059-un-texto-largo-se-rechaza-no-se-corta.md): Un texto largo se rechaza, no se corta
+- [0060](0060-como-se-prueba-la-app.md): Cómo se prueba la app
 
 ## Pantalla Fondos
 
@@ -132,16 +138,25 @@ Busca la zona que vas a tocar y lee sus ADR antes de cambiar código. Un ADR pue
 - [0028](0028-la-fecha-es-la-de-bogota.md): La fecha es la de Bogotá
 - [0029](0029-el-aviso-de-privacidad-lleva-version.md): El aviso de privacidad lleva versión
 - [0034](0034-cada-cambio-se-guarda-con-su-bitacora.md): Cada cambio se guarda en una transacción, con su registro en la bitácora
+- [0045](0045-la-pantalla-vuelve-a-pedir-los-datos.md): La pantalla vuelve a pedir los datos después de escribir
+- [0046](0046-sin-las-cifras-nuevas-no-se-muestran-las-de-antes.md): Sin las cifras nuevas no se muestran las de antes
+- [0052](0052-que-pantallas-tienen-cargando-y-no-cargo.md): Qué pantallas tienen «Cargando» y «No cargó»
+- [0053](0053-los-colores-salen-de-los-tokens.md): Los colores salen de los tokens
+- [0057](0057-la-app-trata-de-usted.md): La app trata de usted
+- [0059](0059-un-texto-largo-se-rechaza-no-se-corta.md): Un texto largo se rechaza, no se corta
+- [0060](0060-como-se-prueba-la-app.md): Cómo se prueba la app
 
 ## Las demás pantallas y el marco de la app
 
 El resto de `src/app`
 
+- [0004](0004-salidas-fuera-del-libro.md): Las salidas de los fondos van fuera del libro principal
 - [0005](0005-el-tema-y-el-menu-se-recuerdan-en-el-equipo.md): El tema y el menú lateral se recuerdan en el equipo
 - [0007](0007-un-formulario-rechazado-conserva-lo-escrito.md): Un formulario rechazado conserva lo escrito
 - [0008](0008-los-avisos-flotantes-no-interrumpen.md): Los avisos flotantes no interrumpen al tesorero
 - [0009](0009-la-a-de-alfoli-es-un-trazo.md): La A de Alfolí es un trazo, no texto
 - [0010](0010-los-montos-van-en-centavos.md): Los montos van en centavos enteros
+- [0014](0014-el-acta-se-lee-como-la-hoja.md): El acta se lee como la hoja de la reunión
 - [0020](0020-los-avisos-no-bloquean.md): Los avisos no bloquean
 - [0021](0021-desactivar-no-cambia-lo-registrado.md): Desactivar no cambia lo ya registrado
 - [0022](0022-las-reglas-miran-el-tipo-no-el-nombre.md): Las reglas miran el tipo, no el nombre
@@ -154,12 +169,27 @@ El resto de `src/app`
 - [0029](0029-el-aviso-de-privacidad-lleva-version.md): El aviso de privacidad lleva versión
 - [0030](0030-invitaciones-y-claves.md): Invitaciones y claves
 - [0032](0032-el-inicio-muestra-cifras-ya-calculadas.md): El Inicio muestra cifras que ya calcula otra pantalla
+- [0033](0033-cada-iglesia-ve-solo-lo-suyo.md): Cada iglesia ve solo lo suyo, aunque falte un filtro
 - [0034](0034-cada-cambio-se-guarda-con-su-bitacora.md): Cada cambio se guarda en una transacción, con su registro en la bitácora
 - [0035](0035-la-bitacora-guarda-ids-y-no-nombres.md): La bitácora guarda ids, no los nombres de las personas
 - [0038](0038-el-nombre-y-la-clave-solo-desde-perfil.md): El nombre y la clave solo se cambian desde Perfil
+- [0039](0039-nadie-se-registra-solo.md): Nadie se registra solo
+- [0040](0040-los-intentos-de-entrada-se-cuentan-por-ip.md): Los intentos de entrada se cuentan por la IP del cliente
 - [0042](0042-la-ruta-de-salud-no-da-detalles.md): La ruta de salud no da detalles
 - [0045](0045-la-pantalla-vuelve-a-pedir-los-datos.md): La pantalla vuelve a pedir los datos después de escribir
+- [0046](0046-sin-las-cifras-nuevas-no-se-muestran-las-de-antes.md): Sin las cifras nuevas no se muestran las de antes
+- [0049](0049-en-el-celular-una-parte-a-la-vez.md): En el celular, una parte a la vez
 - [0050](0050-un-enlace-que-abre-un-formulario-tiene-su-direccion.md): Un enlace que abre un formulario tiene su propia dirección
+- [0051](0051-las-secciones-salen-de-una-sola-lista-por-rol.md): Las secciones salen de una sola lista por rol
+- [0052](0052-que-pantallas-tienen-cargando-y-no-cargo.md): Qué pantallas tienen «Cargando» y «No cargó»
+- [0053](0053-los-colores-salen-de-los-tokens.md): Los colores salen de los tokens
+- [0054](0054-las-fuentes-viven-en-el-repo.md): Las fuentes viven en el repo
+- [0055](0055-cada-pagina-declara-solo-su-nombre.md): Cada página declara solo su nombre
+- [0056](0056-una-sola-pagina-de-no-encontrado.md): Una sola página de «no encontrado»
+- [0057](0057-la-app-trata-de-usted.md): La app trata de usted
+- [0058](0058-la-clave-nunca-va-en-la-direccion.md): La clave nunca va en la dirección
+- [0059](0059-un-texto-largo-se-rechaza-no-se-corta.md): Un texto largo se rechaza, no se corta
+- [0060](0060-como-se-prueba-la-app.md): Cómo se prueba la app
 
 ## Componentes compartidos
 
@@ -171,3 +201,20 @@ El resto de `src/app`
 - [0008](0008-los-avisos-flotantes-no-interrumpen.md): Los avisos flotantes no interrumpen al tesorero
 - [0009](0009-la-a-de-alfoli-es-un-trazo.md): La A de Alfolí es un trazo, no texto
 - [0024](0024-una-sola-regla-para-el-nombre-de-las-personas.md): Una sola regla para el nombre de las personas
+- [0053](0053-los-colores-salen-de-los-tokens.md): Los colores salen de los tokens
+- [0057](0057-la-app-trata-de-usted.md): La app trata de usted
+- [0059](0059-un-texto-largo-se-rechaza-no-se-corta.md): Un texto largo se rechaza, no se corta
+- [0060](0060-como-se-prueba-la-app.md): Cómo se prueba la app
+
+## Configuración, scripts y pruebas
+
+Los archivos de configuración de la raíz, `scripts`, `src/test` y las pruebas
+
+- [0027](0027-el-dominio-decide-y-el-servicio-guarda.md): El dominio decide y el servicio guarda
+- [0033](0033-cada-iglesia-ve-solo-lo-suyo.md): Cada iglesia ve solo lo suyo, aunque falte un filtro
+- [0039](0039-nadie-se-registra-solo.md): Nadie se registra solo
+- [0040](0040-los-intentos-de-entrada-se-cuentan-por-ip.md): Los intentos de entrada se cuentan por la IP del cliente
+- [0041](0041-la-app-se-construye-sin-base-de-datos.md): La app se construye sin base de datos, pero no atiende sin su configuración
+- [0043](0043-las-cuentas-en-el-orden-en-que-se-crearon.md): Efectivo va primero y las demás cuentas, en el orden en que se crearon
+- [0059](0059-un-texto-largo-se-rechaza-no-se-corta.md): Un texto largo se rechaza, no se corta
+- [0060](0060-como-se-prueba-la-app.md): Cómo se prueba la app

@@ -5,7 +5,6 @@ import { getCurrentChurch } from '@/server/current';
 import { getDb } from '@/server/db';
 import { acceptPrivacyNotice } from '@/server/privacy';
 
-/** The treasurer accepts the privacy notice; then goes to the app. */
 export async function acceptPrivacyNoticeAction(): Promise<void> {
   const current = await getCurrentChurch();
   if (!current) redirect('/login');

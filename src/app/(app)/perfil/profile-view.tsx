@@ -13,11 +13,9 @@ import { ProfileFrame } from './profile-frame';
 
 const TOAST_MS = 4000;
 
-/** The forms a phone opens as screens of their own, under the title of each. */
 const SCREENS = { name: 'Cambiar nombre', password: 'Cambiar clave' } as const;
 type Screen = keyof typeof SCREENS;
 
-/** A row of the phone that leads to one of the forms. */
 function Option({ screen, detail, onOpen }: { screen: Screen; detail: string; onOpen: (screen: Screen) => void }) {
   return (
     <button
@@ -34,11 +32,6 @@ function Option({ screen, detail, onOpen }: { screen: Screen; detail: string; on
   );
 }
 
-/**
- * Perfil with what can be changed (Design, "Perfil · spec #79"). A laptop shows
- * the data and the forms side by side; a phone lists what can be changed under
- * the data and opens each form as a screen of its own.
- */
 export function ProfileView({
   name,
   changeName,
@@ -48,11 +41,9 @@ export function ProfileView({
   name: string;
   changeName: (name: string) => Promise<NameAnswer>;
   changePassword: (input: PasswordChange) => Promise<PasswordAnswer>;
-  /** The data of the user. */
   children: React.ReactNode;
 }) {
   const [editing, setEditing] = useState<Screen | null>(null);
-  /** When it was saved, so that a second save starts its own four seconds. */
   const [saved, setSaved] = useState(0);
 
   useEffect(() => {
@@ -79,7 +70,6 @@ export function ProfileView({
           </Card>
         </div>
         <div className={cn('min-w-0 flex-col gap-5 md:flex md:flex-[1.4_1_380px]', editing ? 'flex' : 'hidden')}>
-          {/* Both stay mounted: going back must not lose what a laptop shows at once. */}
           <div className={cn('md:block', editing !== 'name' && 'hidden')}>
             <NameForm name={name} action={changeName} onSaved={onSaved} />
           </div>

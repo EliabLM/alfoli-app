@@ -29,7 +29,6 @@ const BADGE: Record<AuditTone, 'reconciled' | 'info' | 'negative' | 'restricted'
   other: 'restricted',
 };
 
-/** The days of the page, newest first, each with its entries. */
 function byDay(items: AuditItem[]): { day: string; dayText: string; items: AuditItem[] }[] {
   const days: { day: string; dayText: string; items: AuditItem[] }[] = [];
   for (const item of items) {
@@ -40,7 +39,6 @@ function byDay(items: AuditItem[]): { day: string; dayText: string; items: Audit
   return days;
 }
 
-/** Phone: the log by day; a row opens what changed. */
 function AuditList({ items, today }: { items: AuditItem[]; today: string }) {
   return (
     <div className="flex flex-col gap-3 md:hidden">
@@ -60,7 +58,6 @@ function AuditList({ items, today }: { items: AuditItem[]; today: string }) {
                       <span className="text-[15px] leading-[1.35]">
                         <b className="font-semibold">{item.who}</b> {item.sentence}
                       </span>
-                      {/* A change of name or password is told by its summary, whole (Design, "En la bitácora"). */}
                       {item.action === 'user.nameChanged' || item.action === 'user.passwordChanged' ? (
                         <span className="text-[13px] break-words text-muted-foreground">{item.summary}</span>
                       ) : (
@@ -89,7 +86,6 @@ function ToneIcon({ icon }: { icon: AuditIcon }) {
   );
 }
 
-/** Laptop: the log as a table; «Ver antes y después» opens what changed in the row itself. */
 function AuditTable({ items }: { items: AuditItem[] }) {
   const [open, setOpen] = useState<Set<string>>(new Set());
   const toggle = (id: string) =>
@@ -165,7 +161,6 @@ function AuditTable({ items }: { items: AuditItem[] }) {
 
 export type AuditActions = (cursor: string) => Promise<AuditBatch>;
 
-/** Bitácora of the Design: a list by day on a phone, a table on a laptop, and older days on request. */
 export function AuditView({
   churchName,
   today,
@@ -173,7 +168,6 @@ export function AuditView({
   loadMore,
 }: {
   churchName: string;
-  /** YYYY-MM-DD in the church's time zone. */
   today: string;
   first: AuditBatch;
   loadMore: AuditActions;

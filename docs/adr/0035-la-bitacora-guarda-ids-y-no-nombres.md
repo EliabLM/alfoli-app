@@ -19,7 +19,7 @@ Como el nombre se busca al leer, la bitácora muestra el nombre que cada persona
 
 ## El orden
 
-Se muestra de lo más nuevo a lo más viejo por `seq`, el orden real de escritura, y no por la hora: los registros de una misma transacción pueden tener el mismo `created_at`. `seq` también es el cursor de las páginas, y viaja como texto porque un `bigint` no cruza al navegador.
+Se muestra de lo más nuevo a lo más viejo por `seq`, el orden real de escritura, y no por la hora: los registros de una misma transacción pueden tener el mismo `created_at`. Las pruebas leen la bitácora en ese mismo orden. `seq` también es el cursor de las páginas, y viaja como texto porque un `bigint` no cruza al navegador.
 
 El fondo no guarda qué día se desactivó. La pantalla Fondos lo lee del último registro `fund.deactivated`.
 

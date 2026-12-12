@@ -18,7 +18,6 @@ beforeEach(async () => {
 
 describe('auditLog (test helper)', () => {
   it('returns the entries of one transaction in the order they were written, whatever their ids', async () => {
-    // Same transaction → same created_at; the ids go against the writing order on purpose.
     await asApp({ churchId: a.churchId }, async (client) => {
       for (const [id, action] of [
         ['ffffffff-ffff-4fff-8fff-ffffffffffff', 'test.first'],

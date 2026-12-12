@@ -23,13 +23,8 @@ import { MORE_HREF } from '../navigation';
 type Action = (state: FormState, form: FormData) => Promise<FormState>;
 export type LineItemActions = { create: Action; update: Action; change: Action };
 
-// Screen "Rubros" of the Alfolí Design (spec 156): on a phone, a list with the
-// form above it; where there is room, one table with the form beside it.
-
-/** The columns of the table: line item, type and what can be done. */
 const COLUMNS = '@xl:grid-cols-[minmax(0,1fr)_11rem_13rem] @xl:gap-x-3';
 
-/** What each fixed one is for, in the distribution. */
 const FIXED_NOTE: Record<Exclude<LineItemKind, 'REGULAR'>, string> = {
   TITHE_OF_TITHES: 'Fija. Primera línea de cada reparto; la app propone el 10 % de los diezmos.',
   PAYROLL: 'Fija. Una línea por persona; cargo y nombre en el concepto.',
@@ -43,7 +38,6 @@ const TYPES: { value: LineItemType; label: string }[] = [
 
 const cleaned = (name: string) => name.trim().replace(/\s+/g, ' ');
 
-/** The form of a new line item, or of the one being edited. */
 function LineItemForm({
   item,
   funds,
@@ -60,7 +54,6 @@ function LineItemForm({
   onCancel: () => void;
 }) {
   const id = useId();
-  // Controlled, so a refused one stays to be corrected (React resets the form after each action).
   const [name, setName] = useState(item?.name ?? '');
   const [type, setType] = useState<LineItemType>(item?.type ?? 'PAYMENT');
   const [ministryId, setMinistryId] = useState(
@@ -75,7 +68,6 @@ function LineItemForm({
 
   const title = item ? 'Editar rubro' : 'Rubro nuevo';
   const fixed = item?.protected ?? false;
-  // What it already has is offered even if it was deactivated since.
   const offeredMinistries = ministries.filter((ministry) => ministry.active || ministry.id === item?.ministryId);
   const destinations = destinationFunds(funds);
   const offeredFunds = funds.filter((fund) => destinations.includes(fund) || fund.id === item?.toFundId);
@@ -100,7 +92,6 @@ function LineItemForm({
                   value={option.value}
                   className="sr-only"
                   disabled={fixed}
-                  // Not `checked`: the reset after the action goes back to the default, so the default follows.
                   defaultChecked={type === option.value}
                   onChange={() => setType(option.value)}
                 />
@@ -129,7 +120,6 @@ function LineItemForm({
               id={`${id}-fund`}
               name="toFundId"
               value={toFundId}
-              // The Diezmo de diezmos always goes to its fund.
               disabled={item?.kind === 'TITHE_OF_TITHES'}
               onChange={(event) => setToFundId(event.target.value)}
             >
@@ -157,7 +147,6 @@ function LineItemForm({
   );
 }
 
-/** One line item. A fixed one is only edited: it is never deactivated or deleted. */
 function LineItemRow({
   item,
   typeText,
@@ -176,7 +165,6 @@ function LineItemRow({
   onChanged: (message: string) => void;
 }) {
   const nameId = useId();
-  // The message is said from here: a deleted row is gone by the time the action returns.
   const [state, submit, pending] = useActionState(async (previous: FormState, form: FormData) => {
     const next = await action(previous, form);
     const done = { activate: 'Se reactivó', deactivate: 'Se desactivó', delete: 'Se borró' }[String(form.get('operation'))];
@@ -244,7 +232,6 @@ function LineItemRow({
   );
 }
 
-/** The catalog of line items. The treasurer creates and changes them; a pastor only reads. */
 export function LineItemsView({
   items,
   funds,
@@ -258,7 +245,6 @@ export function LineItemsView({
   canWrite: boolean;
   actions: LineItemActions;
 }) {
-  /** The form open: a new one ('new'), the id of the one being edited, or none. */
   const [open, setOpen] = useState<string>();
   const [notice, setNotice] = useState<{ id: number; message: string } | null>(null);
   const say = (message: string) => setNotice({ id: Date.now(), message });
@@ -297,7 +283,6 @@ export function LineItemsView({
           <div className="flex flex-col lg:w-[300px] lg:flex-none">
             {open === 'new' || editing ? (
               <LineItemForm
-                // Another one starts the form again.
                 key={open}
                 item={editing}
                 funds={funds}

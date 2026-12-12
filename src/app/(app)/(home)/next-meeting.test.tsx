@@ -5,7 +5,6 @@ import { NextMeetingBlock } from './next-meeting';
 
 afterEach(cleanup);
 
-/** Invented figures: never those of the pilot church. */
 const NEXT: NextMeeting = {
   fortnight: 'Quincena del 31 de diciembre',
   skippedWarning: null,

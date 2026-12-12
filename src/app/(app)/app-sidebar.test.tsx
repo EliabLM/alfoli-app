@@ -15,7 +15,6 @@ vi.mock('next/navigation', () => ({ usePathname: () => location.pathname, useRou
 
 vi.mock('@/lib/auth-client', () => ({ authClient: { signOut } }));
 
-/** Invented data: never a real member or treasurer of the pilot church. */
 const USER = { name: 'Lucía Vargas', email: 'lucia.vargas@correo.com' };
 
 function renderSidebar(defaultOpen: boolean) {
@@ -27,7 +26,6 @@ function renderSidebar(defaultOpen: boolean) {
   );
 }
 
-/** The value this device keeps for the menu, as the next request would send it. */
 function savedCookie(): string | undefined {
   return document.cookie
     .split('; ')
@@ -44,7 +42,6 @@ beforeEach(() => {
   document.documentElement.removeAttribute('style');
   vi.clearAllMocks();
   location.pathname = '/libro';
-  // jsdom has no matchMedia: the device is in light mode.
   vi.stubGlobal(
     'matchMedia',
     vi.fn((query: string) => ({
@@ -58,7 +55,6 @@ beforeEach(() => {
       dispatchEvent: vi.fn(),
     })),
   );
-  // jsdom does not lay out: the tooltips only need these to exist.
   vi.stubGlobal(
     'ResizeObserver',
     class {
@@ -74,7 +70,6 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-/** What the mouse does when it rests on an element. */
 function hover(element: HTMLElement) {
   act(() => {
     fireEvent.pointerMove(element, { pointerType: 'mouse' });
@@ -98,7 +93,6 @@ describe('AppSidebar: hide and show (ALF-35)', () => {
     });
     expect(menu().dataset.state).toBe('collapsed');
     expect(screen.queryByRole('button', { name: 'Ocultar menú' })).toBeNull();
-    // Every section is still there, as an icon that keeps its name for screen readers.
     expect(screen.getByRole('link', { name: 'Miembros' })).toBeTruthy();
 
     act(() => {
@@ -158,7 +152,6 @@ describe('AppSidebar: names of the hidden icons (ALF-35)', () => {
   });
 });
 
-/** The foot of the menu: what is under the line below the sections. */
 const foot = () => within(screen.getByRole('group', { name: 'Usuario' }));
 
 describe('AppSidebar: the foot (ALF-35)', () => {
@@ -170,7 +163,6 @@ describe('AppSidebar: the foot (ALF-35)', () => {
     }
     const theme = foot().getByRole('radiogroup', { name: 'Tema' });
     const signOutButton = foot().getByRole('button', { name: 'Cerrar sesión' });
-    // In sight without opening any menu, the theme first.
     expect(theme.compareDocumentPosition(signOutButton) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
 
@@ -191,7 +183,6 @@ describe('AppSidebar: the foot (ALF-35)', () => {
     const themeButton = () => foot().getByRole('button', { name: /^Tema: / });
     const icon = () => themeButton().querySelector('svg')!.getAttribute('class');
 
-    // Sistema by default: the screen icon, and the name says what comes next.
     expect(themeButton().getAttribute('aria-label')).toBe('Tema: Sistema. Cambiar a Claro');
     expect(icon()).toContain('lucide-monitor');
 

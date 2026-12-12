@@ -3,7 +3,6 @@ import { BackLink } from './back-link';
 
 const WIDTHS = ['w-[70%]', 'w-[56%]', 'w-[80%]', 'w-[62%]', 'w-[74%]', 'w-[58%]'];
 
-/** The shape of the list, with no spinner of page: the heading and the back link are already real. */
 export function AuditSkeleton() {
   return (
     <div aria-busy="true" aria-label="Cargando la bitácora" className="flex flex-col gap-4 md:gap-5">

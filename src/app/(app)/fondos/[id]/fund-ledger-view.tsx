@@ -19,27 +19,18 @@ import { INITIAL_FORM_STATE, type FormState } from '../../form-state';
 import { AmountField } from '../../libro/entry-form';
 
 type Action = (state: FormState, form: FormData) => Promise<FormState>;
-/** record and edit take the form of an outflow (edit carries `outflowId`); remove takes `outflowId`. */
 export type OutflowActions = { record: Action; edit: Action; remove: Action };
 
 export type FundLedgerViewProps = {
-  /** A deactivated fund is only read: none of its outflows changes. */
   fund: { id: string; name: string; active: boolean };
   rows: FundLedgerRow[];
   balance: Cents;
   negative: boolean;
   canWrite: boolean;
-  /** YYYY-MM-DD in the church's time zone: the date a new or repeated outflow starts with. */
   today: string;
   actions: OutflowActions;
 };
 
-// The ledger of a set-aside fund (issue 170): Fecha | Concepto | Entra | Sale |
-// Saldo, the most recent first, and the form of its outflows. The Design of
-// spec 168 has no screen for it yet: it follows the book and the catalog of
-// Cuentas (a list that becomes columns where the list has room, the form beside it).
-
-/** The columns where there is room: date, concept, in, out, balance and what can be done. */
 const COLUMNS = '@min-[40rem]:grid-cols-[6rem_minmax(0,1fr)_6.5rem_6.5rem_7rem] @min-[40rem]:gap-x-3';
 
 type Mode = { kind: 'new' } | { kind: 'edit'; outflowId: string };
@@ -68,7 +59,6 @@ function OutflowForm({
   actions: OutflowActions;
   formRef: React.RefObject<HTMLFormElement | null>;
 }) {
-  // What was sent, for the message: the mode is back to «new» by the time the answer comes.
   const sent = useRef<Mode>(mode);
   const [state, submit, pending] = useActionState((previous: FormState, form: FormData) => {
     sent.current = form.get('outflowId') ? { kind: 'edit', outflowId: String(form.get('outflowId')) } : { kind: 'new' };
@@ -76,7 +66,6 @@ function OutflowForm({
   }, INITIAL_FORM_STATE);
   useEffect(() => {
     if (state.done) onSaved(state, sent.current.kind === 'edit');
-    // `onSaved` is a fresh function each render; only a new `done` counts.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [state.done]);
   const id = useId();
@@ -138,7 +127,6 @@ function OutflowForm({
   );
 }
 
-/** «Borrar» of one outflow: it asks first, as it cannot be undone. */
 function DeleteButton({ row, fundId, action, onDeleted }: { row: FundLedgerRow; fundId: string; action: Action; onDeleted: () => void }) {
   const [state, submit, pending] = useActionState(action, INITIAL_FORM_STATE);
   useEffect(() => {
@@ -171,7 +159,6 @@ function DeleteButton({ row, fundId, action, onDeleted }: { row: FundLedgerRow; 
   );
 }
 
-/** A figure of a row: with its word on a phone («Sale $80.000»); in its column, under its heading, where there is room. */
 function Figure({ label, amount }: { label: string; amount: Cents }) {
   return (
     <>
@@ -184,7 +171,6 @@ function Figure({ label, amount }: { label: string; amount: Cents }) {
   );
 }
 
-/** Where an old entry of the book says what it is: it is corrected or reversed in the book, as before. */
 function entryNote(row: FundLedgerRow): string | null {
   if (row.source !== 'ENTRY') return null;
   return `Del libro · ${row.reconciled ? 'Conciliado' : 'Pendiente'}`;
@@ -203,7 +189,6 @@ function Movement({
   row: FundLedgerRow;
   fundId: string;
   canWrite: boolean;
-  /** Whether its outflows can change: not those of a deactivated fund. */
   canRecord: boolean;
   actions: OutflowActions;
   onRepeat: () => void;
@@ -272,11 +257,6 @@ function Movement({
   );
 }
 
-/**
- * The ledger of a set-aside fund: its balance, what came in and what went
- * out, the most recent first. The treasurer records, repeats, corrects and
- * deletes its outflows here; the pastor only reads.
- */
 export function FundLedgerView({ fund, rows, balance, negative, canWrite, today, actions }: FundLedgerViewProps) {
   const [mode, setMode] = useState<Mode>({ kind: 'new' });
   const [values, setValues] = useState<OutflowInput>(EMPTY(today));

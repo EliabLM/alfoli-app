@@ -8,7 +8,6 @@ import { LineItemsView } from './line-items-view';
 
 export const metadata: Metadata = { title: 'Rubros' };
 
-/** Rubros of the Design: the treasurer creates and changes them; a pastor only reads. */
 export default async function RubrosPage() {
   const current = await requireAppAccess();
   if (!current.church) redirect('/');

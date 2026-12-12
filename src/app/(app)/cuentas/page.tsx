@@ -8,7 +8,6 @@ import { changeAccountAction, createAccountAction, loadAccountsAction, renameAcc
 
 export const metadata: Metadata = { title: 'Cuentas' };
 
-/** Cuentas of the Design: the treasurer creates and changes them; a pastor only reads. */
 export default async function CuentasPage() {
   const current = await requireAppAccess();
   if (!current.church) redirect('/');

@@ -6,17 +6,6 @@ import { AppSidebar } from './app-sidebar';
 import { CreatedMembersProvider } from './libro/member-catalog';
 import { navigationFor, ROLE_LABEL } from './navigation';
 
-/**
- * Every page of the app lives in this group and inherits the gate: signed in,
- * and the treasurer has accepted the privacy notice. /login and /privacidad
- * stay outside so the redirects do not loop. Server actions are not covered
- * by a layout: each one that writes checks the notice itself.
- *
- * The group's layout also draws the navigation: bottom bar on a phone, side
- * menu on a desktop (sections by role in ./navigation.ts). The side menu is
- * drawn visible or hidden as this device left it. On paper there is no
- * navigation, only the page.
- */
 export default async function AppLayout({ children }: Readonly<{ children: React.ReactNode }>) {
   const { user, church } = await requireAppAccess();
   const { tabs, more } = navigationFor(church?.role ?? null);

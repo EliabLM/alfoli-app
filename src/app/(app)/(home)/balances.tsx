@@ -4,15 +4,10 @@ import type { Balances } from '@/domain/home';
 import { formatPesos } from '@/domain/money';
 import { cn } from '@/lib/utils';
 
-// Saldos, the second block of the home page (Design, «Inicio · spec 181»;
-// issue 183). The figures come from the domain (../../../domain/home.ts): this
-// only lays them out. The treasurer and the pastors read the same.
-
 const FOCUS = 'outline-none focus-visible:ring-[3px] focus-visible:ring-ring/40';
 
 const negative = (balance: bigint) => balance < 0n && 'text-destructive';
 
-/** The fund General, highlighted, with what each account holds of it. The whole card opens the Libro. */
 function General({ general: { total, byAccount } }: Pick<Balances, 'general'>) {
   return (
     <Link

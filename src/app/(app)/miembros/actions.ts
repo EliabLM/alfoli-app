@@ -13,12 +13,6 @@ import {
 import type { FormState } from '../form-state';
 import { runTreasuryAction } from '../run-treasury-action';
 
-// Each one goes through runTreasuryAction: it checks the session and the
-// privacy notice, which the (app) layout does not do for a server action.
-// The page has a loading state (loading.tsx). A server refresh after a write
-// (revalidatePath or router.refresh) went through its Suspense boundary and
-// left the form stuck on "Guardando…" or the list stale, so the writes do not
-// revalidate: the screen asks for the list again with loadMembersAction.
 const run = (operation: (userId: string) => Promise<unknown>) =>
   runTreasuryAction('/miembros', operation, { revalidate: false });
 
@@ -37,7 +31,6 @@ export async function updateMemberAction(_state: FormState, form: FormData): Pro
   );
 }
 
-/** Buttons on a row; the pressed one sends `operation`. Members are never deleted. */
 export async function changeMemberAction(_state: FormState, form: FormData): Promise<FormState> {
   const id = String(form.get('memberId'));
   return run((userId) => {
@@ -52,7 +45,6 @@ export async function changeMemberAction(_state: FormState, form: FormData): Pro
   });
 }
 
-/** The members of the church with their tithes, for the screen to reload its list after a change. */
 export async function loadMembersAction(): Promise<MemberSummary[]> {
   const { user } = await requireAppAccess();
   return listMemberSummaries(getDb(), user.id);

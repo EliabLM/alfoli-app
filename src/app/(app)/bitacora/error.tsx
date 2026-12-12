@@ -5,7 +5,6 @@ import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { BackLink } from './back-link';
 
-/** The log did not load: no connection or a server failure. */
 export default function AuditError({ reset }: { error: Error & { digest?: string }; reset: () => void }) {
   return (
     <main className="mx-auto flex max-w-[1240px] flex-col gap-4 px-4 pt-2 pb-24 md:px-8 md:pt-7">
