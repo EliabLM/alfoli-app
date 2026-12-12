@@ -1,0 +1,64 @@
+import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { OpeningSection } from './opening-section';
+
+vi.mock('./actions', () => ({ saveOpeningBalancesAction: vi.fn(), noteRealMoneyAction: vi.fn() }));
+vi.mock('../libro/entry-form', () => ({ AmountField: () => null }));
+
+afterEach(cleanup);
+
+const sheet = (date: string | null, cash: bigint, bank: bigint) =>
+  ({
+    date,
+    accounts: [
+      { id: 'a-ef', name: 'Efectivo' },
+      { id: 'a-nt', name: 'Nequi del tesorero' },
+    ],
+    lines: [{ fundId: 'f-general', name: 'General', balances: { 'a-ef': cash, 'a-nt': bank }, total: cash + bank }],
+    totals: { byAccount: { 'a-ef': cash, 'a-nt': bank }, total: cash + bank },
+  }) as unknown as Parameters<typeof OpeningSection>[0]['sheet'];
+
+const empty = sheet(null, 0n, 0n);
+const saved = sheet('2026-11-29', 50_000_000n, 20_000_000n);
+
+const section = (data: typeof empty, onUnsaved: (unsaved: boolean) => void = () => {}) => (
+  <OpeningSection
+    reconciliationId="r1"
+    meetingDate="2026-12-06"
+    sheet={data}
+    canWrite
+    reloading={{ status: 'ready', retry: () => {} }}
+    onSaved={() => {}}
+    onUnsaved={onUnsaved}
+  />
+);
+const field = (account: string) => screen.getByRole<HTMLInputElement>('textbox', { name: `General en ${account}` });
+const date = () => screen.getByLabelText<HTMLInputElement>('Fecha de los saldos');
+
+describe('back in the screen, when the saved opening balances arrive late (issue 280)', () => {
+  it('shows the balances and their date, with nothing left to save', () => {
+    const onUnsaved = vi.fn();
+    const { rerender } = render(section(empty, onUnsaved));
+
+    rerender(section(saved, onUnsaved));
+
+    expect(field('Efectivo').value).toBe('500.000');
+    expect(field('Nequi del tesorero').value).toBe('200.000');
+    expect(date().value).toBe('2026-11-29');
+    expect(screen.queryByText('Hay cambios sin guardar')).toBeNull();
+    expect(onUnsaved).toHaveBeenLastCalledWith(false);
+  });
+
+  it('keeps what is being typed, and brings the fields that were not touched', () => {
+    const { rerender } = render(section(empty));
+    fireEvent.change(field('Efectivo'), { target: { value: '600000' } });
+    fireEvent.change(date(), { target: { value: '2026-11-22' } });
+
+    rerender(section(saved));
+
+    expect(field('Efectivo').value).toBe('600.000');
+    expect(field('Nequi del tesorero').value).toBe('200.000');
+    expect(date().value).toBe('2026-11-22');
+    expect(screen.getByText('Hay cambios sin guardar')).toBeTruthy();
+  });
+});
