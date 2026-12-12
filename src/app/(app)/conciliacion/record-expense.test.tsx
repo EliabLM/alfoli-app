@@ -142,10 +142,27 @@ describe('registering an expense blind after a failed reload (issue 272)', () =>
 
     await screen.findByText('No pudimos cargar los gastos');
     expect(button()).toBeNull();
+    expect(screen.queryByText(/El último gasto se guardó/)).toBeNull();
 
     failing = false;
     fireEvent.click(within(screen.getByText('No pudimos cargar los gastos').closest('[role="alert"]') as HTMLElement).getByRole('button'));
 
     await waitFor(() => expect(button()).not.toBeNull());
+  });
+
+  it('says that the last expense was saved', async () => {
+    let failing = false;
+    server.save = () => {
+      failing = true;
+    };
+    show(async () => {
+      if (failing) throw new Error('offline');
+      return reconciliations();
+    });
+    await saveExpense();
+
+    const failed = (await screen.findByText('No pudimos cargar los gastos')).closest('[role="alert"]');
+
+    expect(failed?.textContent).toContain('El último gasto se guardó.');
   });
 });
