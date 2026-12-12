@@ -2,11 +2,12 @@ import { cleanup, fireEvent, render, screen, within } from '@testing-library/rea
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { AccountTransferForm } from './transfer-forms';
 
-const server = vi.hoisted(() => ({ count: 0, accept: false, warnings: [] as string[], sent: [] as Record<string, FormDataEntryValue>[] }));
+const server = vi.hoisted(() => ({ count: 0, accept: false, offline: false, warnings: [] as string[], sent: [] as Record<string, FormDataEntryValue>[] }));
 
 vi.mock('./actions', () => {
   const record = async (_state: unknown, form: FormData) => {
     server.sent.push(Object.fromEntries(form));
+    if (server.offline) throw new TypeError('Failed to fetch');
     return server.accept ? { error: null, done: 1, warnings: server.warnings } : { error: `Rechazo ${++server.count}`, done: 0 };
   };
   return { recordAccountTransferAction: record };
@@ -14,7 +15,7 @@ vi.mock('./actions', () => {
 
 afterEach(() => {
   cleanup();
-  Object.assign(server, { count: 0, accept: false, warnings: [], sent: [] });
+  Object.assign(server, { count: 0, accept: false, offline: false, warnings: [], sent: [] });
 });
 
 const FUNDS = [
@@ -126,5 +127,20 @@ describe('the transfer between accounts (spec 155, issue 158)', () => {
     );
     expect(screen.getByLabelText<HTMLInputElement>('Monto').value).toBe('');
     expect(screen.getAllByRole<HTMLInputElement>('radio').some((input) => input.checked)).toBe(false);
+  });
+});
+
+describe('el traslado entre cuentas sin conexión (issue 281)', () => {
+  it('dice que no se guardó y conserva lo escrito', async () => {
+    server.offline = true;
+    render(<AccountTransferForm funds={FUNDS} accounts={ACCOUNTS} today="2026-12-08" initial={{ from: 'a-ef', to: 'a-nt' }} onSaved={vi.fn()} />);
+    fireEvent.change(screen.getByLabelText('Monto'), { target: { value: '5000' } });
+    fireEvent.change(screen.getByLabelText('Concepto (opcional)'), { target: { value: 'Consignación inventada' } });
+
+    fireEvent.click(screen.getByRole('button', { name: 'Registrar traslado entre cuentas' }));
+
+    expect((await screen.findByRole('alert')).textContent).toBe('No se guardó. Revise la conexión e intente de nuevo.');
+    expect(screen.getByLabelText<HTMLInputElement>('Monto').value).toBe('5.000');
+    expect(screen.getByLabelText<HTMLInputElement>('Concepto (opcional)').value).toBe('Consignación inventada');
   });
 });
