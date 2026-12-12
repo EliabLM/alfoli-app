@@ -25,6 +25,7 @@ export function AccountTransferForm({
   today: string;
   initial?: { from?: string; to?: string };
   onSaved: (message: string, warnings: string[]) => void;
+  onEarlier?: () => void;
   footer?: ReactNode;
 }) {
   const [state, action, pending] = useActionState(useSendOnce(recordAccountTransferAction), INITIAL_FORM_STATE);

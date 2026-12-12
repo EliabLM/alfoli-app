@@ -20,7 +20,7 @@ afterEach(cleanup);
 const EMPTY = { lines: [], total: 0n };
 const previous = { balance: 0n, closed: null };
 
-const show = () =>
+const show = (onSaved: () => void = () => {}) =>
   render(
     <CountSection
       reconciliationId="r1"
@@ -33,7 +33,7 @@ const show = () =>
       members={[]}
       canWrite
       reloading={{ status: 'ready', retry: () => {} }}
-      onSaved={() => {}}
+      onSaved={onSaved}
     />,
   );
 
@@ -69,5 +69,19 @@ describe('repetir el sobre (issue 301)', () => {
 
     const [first, second] = vi.mocked(recordEnvelopeAction).mock.calls.map(([, data]) => data.get('submissionId'));
     expect([first, second]).toEqual([expect.stringMatching(/^[0-9a-f-]{36}$/), first]);
+  });
+});
+
+describe('el sobre que ya había quedado (issue 301)', () => {
+  it('lo dice y vuelve a pedir el conteo', async () => {
+    vi.mocked(recordEnvelopeAction).mockReset().mockResolvedValue({ error: 'El envío anterior sí quedó guardado.', done: 0, earlier: true });
+    const onSaved = vi.fn();
+    show(onSaved);
+    const form = within(screen.getByRole('form', { name: 'Sobre de diezmo' }));
+
+    fireEvent.click(form.getByRole('button', { name: 'Guardar sobre' }));
+
+    await form.findByRole('alert');
+    expect(onSaved).toHaveBeenCalledTimes(1);
   });
 });

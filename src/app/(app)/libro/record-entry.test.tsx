@@ -23,7 +23,7 @@ const FUNDS = [
   { id: 'f-pt', name: 'Protemplo', kind: 'REGULAR' as const },
 ];
 
-function open(transferWith?: string, recordTithe = false) {
+function open(transferWith?: string, recordTithe = false, onSaved: () => void = vi.fn()) {
   render(
     <RecordEntryProvider
       funds={FUNDS}
@@ -35,7 +35,7 @@ function open(transferWith?: string, recordTithe = false) {
       incomeDate="2026-11-30"
       titheTotals={{ fortnight: { total: 0n, envelopes: 0n, transfers: 0n, reversals: 0n }, previous: { balance: 0n, closed: null } }}
       reloading={{ status: 'ready', retry: vi.fn() }}
-      onSaved={vi.fn()}
+      onSaved={onSaved}
       transferWith={transferWith}
       recordTithe={recordTithe}
     >
@@ -155,5 +155,22 @@ describe('repetir un ingreso o un gasto (issue 301)', () => {
 
     const [first, second] = vi.mocked(action).mock.calls.map(([, data]) => data.get('submissionId'));
     expect([first, second]).toEqual([expect.stringMatching(/^[0-9a-f-]{36}$/), first]);
+  });
+});
+
+describe('el ingreso que ya había quedado (issue 301)', () => {
+  it('lo dice, deja el formulario abierto y vuelve a pedir el libro', async () => {
+    vi.mocked(recordIncomeAction).mockReset().mockResolvedValue({ error: 'El envío anterior sí quedó guardado.', done: 0, earlier: true });
+    const onSaved = vi.fn();
+    open(undefined, true, onSaved);
+    const form = within(screen.getByRole('form', { name: 'Registrar ingreso' }));
+    fireEvent.click(form.getByRole('checkbox', { name: 'Anónimo' }));
+    fireEvent.change(form.getByLabelText('Monto'), { target: { value: '5000' } });
+
+    fireEvent.click(form.getByRole('button', { name: 'Guardar ingreso' }));
+
+    await form.findByRole('alert');
+    expect(onSaved).toHaveBeenCalledTimes(1);
+    expect(form.getByLabelText<HTMLInputElement>('Monto').value).toBe('5.000');
   });
 });

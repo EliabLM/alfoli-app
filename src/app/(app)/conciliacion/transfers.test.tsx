@@ -4,12 +4,13 @@ import { Transfers } from './transfers';
 
 const REFUSAL = 'El concepto debe tener como máximo 200 caracteres.';
 
-const network = vi.hoisted(() => ({ down: false, ids: [] as unknown[] }));
+const network = vi.hoisted(() => ({ down: false, ids: [] as unknown[], earlier: false }));
 
 vi.mock('./actions', () => ({
   recordCountTransferAction: async (_state: unknown, form: FormData) => {
     network.ids.push(form.get('submissionId'));
     if (network.down) throw new TypeError('Failed to fetch');
+    if (network.earlier) return { error: 'El envío anterior sí quedó guardado.', done: 0, earlier: true };
     return { error: 'El concepto debe tener como máximo 200 caracteres.', done: 0 };
   },
 }));
@@ -20,6 +21,7 @@ afterEach(cleanup);
 afterEach(() => {
   network.down = false;
   network.ids = [];
+  network.earlier = false;
 });
 
 const account = (id: string, name: string, balance: bigint) => ({ id, name, kind: 'REGULAR' as const, active: true, balance });
@@ -144,5 +146,20 @@ describe('repetir la transferencia del conteo (issue 301)', () => {
     }
 
     expect(network.ids).toEqual([expect.stringMatching(/^[0-9a-f-]{36}$/), network.ids[0]]);
+  });
+});
+
+describe('la transferencia que ya había quedado (issue 301)', () => {
+  it('lo dice y vuelve a pedir el conteo', async () => {
+    network.earlier = true;
+    const onSaved = vi.fn();
+    show({ onSaved });
+    fireEvent.click(screen.getByRole('radio', { name: 'Ofrenda' }));
+    fireEvent.change(screen.getByLabelText('Monto'), { target: { value: '1000' } });
+
+    fireEvent.click(screen.getByRole('button', { name: 'Guardar transferencia' }));
+
+    await screen.findByRole('alert');
+    expect(onSaved).toHaveBeenCalledTimes(1);
   });
 });

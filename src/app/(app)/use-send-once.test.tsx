@@ -45,3 +45,17 @@ describe('el identificador del envío (issue 301)', () => {
     expect(ids[1]).not.toBe('');
   });
 });
+
+describe('cuando el envío anterior sí había quedado (issue 301)', () => {
+  it.each([
+    ['avisa a la pantalla', { ...REFUSED, earlier: true }, 1],
+    ['no la avisa en otro rechazo', REFUSED, 0],
+  ])('%s', async (_, answer, times) => {
+    const onEarlier = vi.fn();
+    const { result } = renderHook(() => useSendOnce(async () => answer, onEarlier));
+
+    await result.current(INITIAL_FORM_STATE, new FormData());
+
+    expect(onEarlier).toHaveBeenCalledTimes(times);
+  });
+});
