@@ -1,19 +1,10 @@
 'use client';
 
-import { startTransition } from 'react';
-import { useRouter } from 'next/navigation';
 import { WifiOff } from 'lucide-react';
-import { Button } from '@/components/ui/button';
+import { RetryButton } from '../retry-button';
 import { ProfileFrame } from './profile-frame';
 
 export default function ProfileError({ reset }: { error: Error & { digest?: string }; reset: () => void }) {
-  const router = useRouter();
-  const retry = () =>
-    startTransition(() => {
-      router.refresh();
-      reset();
-    });
-
   return (
     <ProfileFrame>
       <div className="flex flex-col items-center gap-2.5 px-4 py-12 text-center md:rounded-2xl md:border md:border-border md:bg-card">
@@ -22,9 +13,7 @@ export default function ProfileError({ reset }: { error: Error & { digest?: stri
         </span>
         <h2 className="font-sans text-[17px] font-bold">No pudimos cargar su perfil</h2>
         <p className="text-[15px] text-muted-foreground">Revise la conexión a internet e intente de nuevo.</p>
-        <Button variant="outline" size="lg" className="mt-1.5" onClick={retry}>
-          Intentar de nuevo
-        </Button>
+        <RetryButton reset={reset} size="lg" className="mt-1.5" />
       </div>
     </ProfileFrame>
   );

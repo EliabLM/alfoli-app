@@ -1,8 +1,8 @@
 'use client';
 
 import { WifiOff } from 'lucide-react';
-import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
+import { RetryButton } from '../retry-button';
 
 export default function LedgerError({ reset }: { error: Error & { digest?: string }; reset: () => void }) {
   return (
@@ -16,9 +16,7 @@ export default function LedgerError({ reset }: { error: Error & { digest?: strin
         <p className="text-[15px] leading-normal text-muted-foreground">
           Revise la conexión a internet e intente de nuevo. Lo que ya registró está guardado.
         </p>
-        <Button variant="outline" size="lg" className="mt-2 w-full" onClick={reset}>
-          Intentar de nuevo
-        </Button>
+        <RetryButton reset={reset} size="lg" className="mt-2 w-full" />
       </Card>
     </main>
   );

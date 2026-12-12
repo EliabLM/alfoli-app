@@ -1,11 +1,14 @@
 import { WifiOff } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
+import { RetryButton } from './retry-button';
 import type { Reloading } from './use-reloadable';
 
 export const skeletonClassName = 'animate-pulse rounded-md bg-muted';
 
-export function LoadFailed({ title, detail, onRetry, className }: { title: string; detail?: string; onRetry: () => void; className?: string }) {
+type Retry = { onRetry: () => void; reset?: never } | { reset: () => void; onRetry?: never };
+
+export function LoadFailed({ title, detail, onRetry, reset, className }: { title: string; detail?: string; className?: string } & Retry) {
   return (
     <div role="alert" className={cn('flex flex-col items-center gap-2.5 px-4 py-10 text-center', className)}>
       <span className="flex size-14 items-center justify-center rounded-full bg-muted text-muted-foreground">
@@ -15,9 +18,13 @@ export function LoadFailed({ title, detail, onRetry, className }: { title: strin
       <span className="text-[15px] text-muted-foreground">
         Revise la conexión a internet e intente de nuevo.{detail && ` ${detail}`}
       </span>
-      <Button type="button" variant="outline" className="mt-1.5" onClick={onRetry}>
-        Intentar de nuevo
-      </Button>
+      {reset ? (
+        <RetryButton reset={reset} className="mt-1.5" />
+      ) : (
+        <Button type="button" variant="outline" className="mt-1.5" onClick={onRetry}>
+          Intentar de nuevo
+        </Button>
+      )}
     </div>
   );
 }
