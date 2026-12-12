@@ -66,3 +66,12 @@ describe('desactivar un rubro sin conexión (issue 302)', () => {
     expect(await alert()).toBe('No se guardó. Revise la conexión e intente de nuevo.');
   });
 });
+
+describe('borrar un rubro sin conexión (issue 302)', () => {
+  it('dice que no se borró', async () => {
+    renderView();
+    fireEvent.click(row().getByRole('button', { name: 'Borrar' }));
+
+    expect(await alert()).toBe('No se borró. Revise la conexión e intente de nuevo.');
+  });
+});
