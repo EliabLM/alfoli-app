@@ -5,6 +5,7 @@ import { goTo } from './navigation';
 import { registerChurch, signInAndAccept } from './own-church';
 
 const NOT_SAVED = 'No se guardó. Revise la conexión e intente de nuevo.';
+const UNSURE = 'No sabemos si se guardó. Cuando vuelva la conexión, revise si ya aparece antes de repetirlo.';
 const CLOSE_UNKNOWN = 'No sabemos si la conciliación se cerró. Cuando vuelva la conexión, recargue la página para comprobarlo.';
 
 async function fresh(page: Page, testInfo: TestInfo, kind: string) {
@@ -62,7 +63,7 @@ test('sin conexión, el sobre y la plata real avisan y conservan lo escrito', as
 
   await context.setOffline(true);
   await envelopes.getByRole('button', { name: 'Guardar sobre' }).click();
-  await expect(envelopes.getByRole('alert')).toHaveText(NOT_SAVED);
+  await expect(envelopes.getByRole('alert')).toHaveText(UNSURE);
   await expect(envelopes.getByLabel('Monto')).toHaveValue('5.000');
   await expect(envelopes.getByRole('checkbox', { name: 'Anónimo' })).toBeChecked();
 
@@ -129,7 +130,7 @@ test('sin conexión, registrar y corregir en el Libro avisan y conservan lo escr
 
   await context.setOffline(true);
   await form.getByRole('button', { name: 'Guardar ingreso' }).click();
-  await expect(form.getByRole('alert')).toHaveText(NOT_SAVED);
+  await expect(form.getByRole('alert')).toHaveText(UNSURE);
   await expect(form.getByLabel('Concepto')).toHaveValue('Ofrenda inventada');
 
   await context.setOffline(false);
