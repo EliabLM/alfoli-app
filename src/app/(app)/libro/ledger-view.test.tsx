@@ -51,6 +51,7 @@ const book = (over: Partial<LedgerBook> = {}): LedgerBook => ({
   pendingCount: 50,
   options: { ministries: [], lineItems: [], members: [], accounts: [{ id: 'a-ef', name: 'Efectivo', active: true }] },
   filters: {},
+  summary: null,
   query: '',
   revision: 1,
   byAccount: [{ accountId: 'a-ef', name: 'Efectivo', active: true, balance: 50_000_00n }],

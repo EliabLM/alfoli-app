@@ -4,6 +4,7 @@ import type { Fund } from './funds';
 import { ledger, type Entry } from './ledger';
 import { accountNet, filterOptions, filterRows, type LedgerFilters } from './ledger-filters';
 import { entryPosition, ledgerPage } from './ledger-page';
+import { rangeSummary } from './range-summary';
 
 const fund = (id: string, name: string, extra: Partial<Fund> = {}): Fund => ({ id, name, kind: 'REGULAR', active: true, restricted: false, ...extra });
 const funds = [fund('f-gn', 'General', { kind: 'GENERAL' }), fund('f-pt', 'Protemplo')];
@@ -158,6 +159,27 @@ describe('ledgerPage', () => {
 
     expect(options).toEqual(filterOptions(book.rows, accounts));
     expect(filters).toEqual({ memberId: 'm-2', status: 'PENDING' });
+  });
+
+  it('sums the range over all that passes the filters, not over the page', () => {
+    const book = whole();
+    const filters: LedgerFilters = { from: '2026-02-01', to: '2026-11-30' };
+    const first = ledgerPage(book, entries, accounts, { filters });
+
+    expect(first.page.total).toBeGreaterThan(30);
+    expect(first.summary).toEqual(rangeSummary(book.rows, filters));
+    expect(first.summary?.income).toBeGreaterThan(0n);
+    expect(ledgerPage(book, entries, accounts, { filters, after: first.page.nextCursor! }).summary).toEqual(first.summary);
+  });
+
+  it('sums the range with the filters it applied, and has no summary without dates', () => {
+    const book = whole();
+    const dates: LedgerFilters = { from: '2026-02-01', to: '2026-11-30' };
+
+    expect(ledgerPage(book, entries, accounts, { filters: { ...dates, ministryId: 'mi-borrado' } }).summary).toEqual(
+      rangeSummary(book.rows, dates),
+    );
+    expect(ledgerPage(book, entries, accounts, { filters: { accountId: 'a-nt' } }).summary).toBeNull();
   });
 
   it('ignores a filter the book does not have', () => {

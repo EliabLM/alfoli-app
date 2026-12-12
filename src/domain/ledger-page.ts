@@ -2,6 +2,7 @@ import type { MoneyAccount } from './accounts';
 import type { Entry, Ledger, LedgerRow } from './ledger';
 import { filterOptions, filterRows, offeredFilters, type FilterOptions, type LedgerFilters } from './ledger-filters';
 import { pageOf, type Page, type PageRequest } from './pagination';
+import type { RangeSummary } from './range-summary';
 
 export function entryPosition({ date, recordedAt, id }: Pick<Entry, 'id' | 'date' | 'recordedAt'>): string {
   return `${date} ${recordedAt.toISOString()} ${id}`;
@@ -15,6 +16,7 @@ export type LedgerPage = Omit<Ledger, 'rows'> & {
   pendingCount: number;
   options: FilterOptions;
   filters: LedgerFilters;
+  summary: RangeSummary | null;
 };
 
 export function ledgerPage(
@@ -35,5 +37,6 @@ export function ledgerPage(
     pendingCount: rows.filter((row) => !row.reconciled).length,
     options,
     filters,
+    summary: null,
   };
 }
