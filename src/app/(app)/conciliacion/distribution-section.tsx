@@ -161,10 +161,10 @@ function useAutosave(reconciliationId: string, saved: boolean, delay: number) {
     window.addEventListener('pagehide', now);
     window.addEventListener('beforeunload', warn);
     return () => {
-      window.removeEventListener('beforeunload', warn);
       document.removeEventListener('visibilitychange', onHidden);
       window.removeEventListener('pagehide', now);
       now();
+      void running.current.then(() => window.removeEventListener('beforeunload', warn));
     };
   }, []);
 
