@@ -2,7 +2,7 @@ import { Linter } from 'eslint';
 import { describe, expect, it } from 'vitest';
 import { noComments, RULE_ID } from './no-comments';
 
-function reported(code: string, filename = 'example.ts') {
+function reported(code: string, filename = 'example.ts', allowInlineConfig = true) {
   const messages = new Linter().verify(
     code,
     [
@@ -14,7 +14,7 @@ function reported(code: string, filename = 'example.ts') {
         rules: { [RULE_ID]: 'error' },
       },
     ],
-    { filename },
+    { filename, allowInlineConfig },
   );
   expect(messages.filter((message) => message.ruleId === null)).toEqual([]);
   return messages.filter((message) => message.ruleId === RULE_ID);
@@ -77,5 +77,22 @@ describe('las directivas de herramientas', () => {
     ['@type con una explicación', '/** @type {string} el nombre */', 'next.config.mjs'],
   ])('rechaza %s', (_, code, filename?: string) => {
     expect(lines(`${code}\n`, filename)).toEqual([1]);
+  });
+});
+
+describe('los intentos de apagar la regla', () => {
+  it.each([
+    ['eslint-disable sin nombre de regla', '/* eslint-disable */'],
+    ['eslint-disable sin regla, solo con su motivo', '/* eslint-disable -- es temporal */'],
+    ['eslint-disable-next-line sin nombre de regla', '// eslint-disable-next-line'],
+    ['eslint-disable-line sin nombre de regla', 'const a = 1; // eslint-disable-line'],
+    ['eslint-disable de esta regla', '/* eslint-disable alfoli/no-comments */'],
+    ['eslint-disable de esta regla junto a otra', '// eslint-disable-next-line no-console, "alfoli/no-comments"'],
+    ['esta regla apagada en un comentario de configuración', '/* eslint alfoli/no-comments: "off" */'],
+  ])('distingue %s de un comentario cualquiera', (_, code) => {
+    const messages = reported(`${code}\n`, 'example.ts', false);
+
+    expect(messages).toMatchObject([{ line: 1, messageId: 'bypass' }]);
+    expect(messages[0].message).toContain('alfoli/no-comments');
   });
 });
