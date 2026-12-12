@@ -579,6 +579,15 @@ describe('distributionTemplate', () => {
     ]);
   });
 
+  it('copies with Administración a line whose ministry and that of its line item were deactivated (issue 271)', () => {
+    const inactive = { ...catalogs, ministries: [administration, { ...praise, active: false }, youth] };
+    const previous = [line('p1', sound.id, [[cash.id, 20_000]], { concept: 'Cables', ministryId: praise.id })];
+
+    expect(distributionTemplate(previous, inactive, ids(), pesos(144_000))[1]).toEqual(
+      line('new-2', sound.id, [[cash.id, 20_000]], { concept: 'Cables', ministryId: administration.id }),
+    );
+  });
+
   it('starts with the tithe of tithes with the proposal of this meeting, never the amount of the last one (issue 167)', () => {
     const previous = [
       line('p1', rent.id, [[cash.id, 1_200_000]], { concept: 'Arriendo del templo', ministryId: administration.id }),
