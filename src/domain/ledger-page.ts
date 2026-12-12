@@ -7,7 +7,7 @@ export function entryPosition({ date, recordedAt, id }: Pick<Entry, 'id' | 'date
   return `${date} ${recordedAt.toISOString()} ${id}`;
 }
 
-export type LedgerPageRequest = PageRequest & { filters?: LedgerFilters };
+export type LedgerPageRequest = PageRequest & { filters?: LedgerFilters; showing?: string };
 
 export type LedgerPage = Omit<Ledger, 'rows'> & {
   page: Page<LedgerRow>;

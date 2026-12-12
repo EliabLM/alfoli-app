@@ -166,4 +166,17 @@ describe('ledgerPage', () => {
     expect(filters).toEqual({});
     expect(page.total).toBe(200);
   });
+
+  it('reaches down to the entry just saved, if the filters let it through', () => {
+    const book = whole();
+    const old = [...book.rows].reverse().findIndex((row) => row.memberId === 'm-1' && row.date < '2026-04-01');
+    const showing = [...book.rows].reverse()[old].id;
+    const shown = (filters: LedgerFilters) => ledgerPage(book, entries, accounts, { filters, showing }).page.rows;
+
+    expect(old).toBeGreaterThan(30);
+    expect(shown({})).toHaveLength(old + 1);
+    expect(shown({}).at(-1)?.id).toBe(showing);
+    expect(shown({ accountId: 'a-nt' })).toHaveLength(30);
+    expect(ledgerPage(book, entries, accounts, { showing: 'e-borrado' }).page.rows).toHaveLength(30);
+  });
 });
