@@ -6,8 +6,9 @@ import {
   accountNet,
   filterOptions,
   filterRows,
-  filtersFromQuery,
   filtersToQuery,
+  offeredFilters,
+  readFilters,
   type LedgerFilters,
 } from './ledger-filters';
 
@@ -155,7 +156,7 @@ describe('the filters in the address', () => {
     memberId: 'm-1',
     status: 'PENDING',
   };
-  const read = (query: string) => filtersFromQuery(new URLSearchParams(query), filterOptions(rows, accounts));
+  const read = (query: string) => offeredFilters(readFilters(new URLSearchParams(query)), filterOptions(rows, accounts));
 
   it('writes them with words in Spanish and reads them back', () => {
     const query = filtersToQuery(all);
@@ -171,5 +172,13 @@ describe('the filters in the address', () => {
   it('ignores what the book does not have: another church, an old link with a fund or a typo', () => {
     expect(read('fondo=f-otra&ministerio=x&rubro=x&cuenta=a-otra&miembro=x&estado=anulado&otro=1')).toEqual({});
     expect(read('fondo=f-of')).toEqual({});
+  });
+
+  it('are read without the book, and only what the book offers is applied', () => {
+    const read = readFilters(new URLSearchParams('miembro=m-borrado&cuenta=a-ef&estado=anulado'));
+
+    expect(read).toEqual({ memberId: 'm-borrado', accountId: 'a-ef' });
+    expect(offeredFilters(read, filterOptions(rows, accounts))).toEqual({ accountId: 'a-ef' });
+    expect(offeredFilters(all, filterOptions(rows, accounts))).toEqual(all);
   });
 });

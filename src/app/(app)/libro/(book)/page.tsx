@@ -1,23 +1,26 @@
 import type { Metadata } from 'next';
 import { redirect } from 'next/navigation';
+import { queryFromPage } from '@/domain/query-filters';
 import { reconciliationName } from '@/domain/reconciliation';
 import { dayLabel, localDate } from '@/domain/time';
 import { requireAppAccess } from '@/server/current';
 import { getDb } from '@/server/db';
-import { getLedger, getReconciliations, listFunds, listLineItems, listMembers, listMinistries } from '@/server/treasury';
+import { getReconciliations, listFunds, listLineItems, listMembers, listMinistries } from '@/server/treasury';
 import { loadLedgerAction } from '../actions';
 import { LedgerView } from '../ledger-view';
+import { loadBook } from '../load-book';
 
 export const metadata: Metadata = { title: 'Libro' };
 
-export default async function LedgerPage() {
+export default async function LedgerPage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   const current = await requireAppAccess();
   if (!current.church) redirect('/');
   const canWrite = current.church.role === 'TREASURER';
+  const query = queryFromPage(await searchParams);
   const db = getDb();
   const userId = current.user.id;
   const [book, funds, reconciliations, ministries, lineItems, members] = await Promise.all([
-    getLedger(db, userId),
+    loadBook(userId, { query }),
     listFunds(db, userId),
     getReconciliations(db, userId),
     listMinistries(db, userId, { activeOnly: true }),

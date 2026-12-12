@@ -99,7 +99,7 @@ async function expectLines(page: Page, shown: string[]) {
 
 const clear = (page: Page) => page.getByRole('button', { name: 'Quitar filtros' }).click();
 
-async function filterTheBook(page: Page, ministry: string, total: number) {
+async function filterTheBook(page: Page, ministry: string) {
   await expectLines(page, CONCEPTS);
 
   await filterBy(page, { Estado: 'Conciliados' });
@@ -117,13 +117,13 @@ async function filterTheBook(page: Page, ministry: string, total: number) {
   await expectLines(page, ['Ofrenda de prueba', 'Escobas de prueba']);
   await filterBy(page, { Ministerio: ministry, Rubro: 'Aseo' });
   await expectLines(page, ['Escobas de prueba']);
-  await expect(page.getByText(`1 de ${total} movimientos`)).toBeVisible();
+  await expect(page.getByText('1 de 1 movimiento', { exact: true })).toBeVisible();
   await expect(entryLine(page, 'Escobas de prueba')).toContainText('$130.000');
   await expectNoSidewaysScroll(page);
 
   await page.reload();
   await expectLines(page, ['Escobas de prueba']);
-  await expect(page.getByText(`1 de ${total} movimientos`)).toBeVisible();
+  await expect(page.getByText('1 de 1 movimiento', { exact: true })).toBeVisible();
 }
 
 test('filtros del libro: the treasurer and the pastor combine them, and the address keeps them', async ({ page, context }, testInfo) => {
@@ -139,7 +139,7 @@ test('filtros del libro: the treasurer and the pastor combine them, and the addr
     const accounts = await page.getByRole('region', { name: 'Saldos por cuenta' }).boundingBox();
     expect(accounts!.height).toBeLessThan(250);
   }
-  await filterTheBook(page, ministry, 4);
+  await filterTheBook(page, ministry);
   await page.screenshot({ path: testInfo.outputPath('filtros-tesorero.png'), fullPage: true });
   const shared = page.url();
 
@@ -155,7 +155,7 @@ test('filtros del libro: the treasurer and the pastor combine them, and the addr
   await form.getByLabel('Concepto').fill('Ofrenda nueva');
   await save(form, 'Ingreso');
   await expect(entryLine(page, 'Ofrenda nueva')).toBeVisible();
-  await expect(page.getByText('3 de 5 movimientos')).toBeVisible();
+  await expect(page.getByText('3 de 3 movimientos', { exact: true })).toBeVisible();
   await expect(page).toHaveURL(/\?estado=pendiente/);
 
   await signOut(page);
@@ -169,6 +169,6 @@ test('filtros del libro: the treasurer and the pastor combine them, and the addr
   await page.goto(shared);
   await expectLines(page, ['Escobas de prueba']);
   await clear(page);
-  await filterTheBook(page, ministry, 5);
+  await filterTheBook(page, ministry);
   await page.screenshot({ path: testInfo.outputPath('filtros-pastor.png'), fullPage: true });
 });

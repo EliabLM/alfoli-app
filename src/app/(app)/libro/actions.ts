@@ -5,7 +5,6 @@ import { getDb } from '@/server/db';
 import {
   deleteEntry,
   editEntry,
-  getLedger,
   recordAccountTransfer,
   recordExpense,
   recordIncome,
@@ -13,7 +12,8 @@ import {
 } from '@/server/treasury';
 import type { FormState } from '../form-state';
 import { runTreasuryAction } from '../run-treasury-action';
-import type { LedgerBook } from './ledger-view';
+import type { PagesRequest } from '../use-pages';
+import { loadBook, type LedgerBook } from './load-book';
 
 const run = (operation: (userId: string) => Promise<unknown>) => runTreasuryAction('/libro', operation, { revalidate: false });
 
@@ -91,7 +91,7 @@ export async function reverseEntryAction(_state: FormState, form: FormData): Pro
   return run((userId) => reverseEntry(getDb(), userId, text(form, 'entryId'), { reason: text(form, 'reason') }));
 }
 
-export async function loadLedgerAction(): Promise<LedgerBook> {
+export async function loadLedgerAction(request: PagesRequest): Promise<LedgerBook> {
   const { user } = await requireAppAccess();
-  return getLedger(getDb(), user.id);
+  return loadBook(user.id, request);
 }

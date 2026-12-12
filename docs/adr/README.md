@@ -33,6 +33,7 @@ Busca la zona que vas a tocar y lee sus ADR antes de cambiar código. Un ADR pue
 - [0030](0030-invitaciones-y-claves.md): Invitaciones y claves
 - [0031](0031-los-filtros-del-libro-van-en-la-direccion.md): Los filtros del Libro van en la dirección
 - [0032](0032-el-inicio-muestra-cifras-ya-calculadas.md): El Inicio muestra cifras que ya calcula otra pantalla
+- [0062](0062-las-listas-largas-van-por-paginas.md): Las listas largas se filtran en el servidor y van por páginas
 
 ## Servidor y base de datos
 
@@ -78,6 +79,7 @@ Busca la zona que vas a tocar y lee sus ADR antes de cambiar código. Un ADR pue
 - [0044](0044-las-migraciones-de-datos-se-prueban-con-datos-de-antes.md): Una migración que cambia datos se prueba con los datos de antes
 - [0060](0060-como-se-prueba-la-app.md): Cómo se prueba la app
 - [0061](0061-repetir-un-envio-no-registra-dos-veces.md): Repetir un envío no registra la plata dos veces
+- [0062](0062-las-listas-largas-van-por-paginas.md): Las listas largas se filtran en el servidor y van por páginas
 
 ## Pantallas de Conciliación y Libro
 
@@ -120,6 +122,7 @@ Busca la zona que vas a tocar y lee sus ADR antes de cambiar código. Un ADR pue
 - [0059](0059-un-texto-largo-se-rechaza-no-se-corta.md): Un texto largo se rechaza, no se corta
 - [0060](0060-como-se-prueba-la-app.md): Cómo se prueba la app
 - [0061](0061-repetir-un-envio-no-registra-dos-veces.md): Repetir un envío no registra la plata dos veces
+- [0062](0062-las-listas-largas-van-por-paginas.md): Las listas largas se filtran en el servidor y van por páginas
 
 ## Pantalla Fondos
 
@@ -193,6 +196,7 @@ El resto de `src/app`
 - [0058](0058-la-clave-nunca-va-en-la-direccion.md): La clave nunca va en la dirección
 - [0059](0059-un-texto-largo-se-rechaza-no-se-corta.md): Un texto largo se rechaza, no se corta
 - [0060](0060-como-se-prueba-la-app.md): Cómo se prueba la app
+- [0062](0062-las-listas-largas-van-por-paginas.md): Las listas largas se filtran en el servidor y van por páginas
 
 ## Componentes compartidos
 

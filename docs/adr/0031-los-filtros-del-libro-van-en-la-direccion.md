@@ -9,6 +9,6 @@ Los filtros viven en la dirección de la página, con palabras en español, porq
 
 - En el celular, los saldos por cuenta ocupan solo su alto, como en el Design, para que la lista quede cerca.
 - Tocar el saldo de una cuenta filtra el Libro por ella, y tocarlo otra vez quita ese filtro.
-- Cambiar un filtro solo cambia la dirección, sin pedir nada al servidor, porque el libro completo ya está en la pantalla.
+- Cambiar un filtro cambia la dirección y pide al servidor la primera página de lo filtrado ([0062](0062-las-listas-largas-van-por-paginas.md)).
 
-Aplica a: `src/domain/ledger-filters.ts` y `src/app/(app)/libro`.
+Aplica a: `src/domain/ledger-filters.ts`, `src/domain/query-filters.ts` y `src/app/(app)/libro`.

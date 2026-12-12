@@ -3,27 +3,25 @@
 import { useEffect, useState } from 'react';
 import { usePathname, useSearchParams } from 'next/navigation';
 import { BookOpen } from 'lucide-react';
-import type { MoneyAccount } from '@/domain/accounts';
-import { ledgerByDay, type Ledger } from '@/domain/ledger';
-import { filterOptions, filterRows, filtersFromQuery, filtersToQuery, type LedgerFilters } from '@/domain/ledger-filters';
+import { ledgerByDay } from '@/domain/ledger';
+import { filtersToQuery, offeredFilters, readFilters, type LedgerFilters } from '@/domain/ledger-filters';
 import type { Member } from '@/domain/members';
 import { formatPesos } from '@/domain/money';
-import type { TitheTotals } from '@/domain/tithe-of-tithes';
 import { dayLabel } from '@/domain/time';
 import { Alert } from '@/components/ui/alert';
 import { Card } from '@/components/ui/card';
 import { NotLoaded } from '../load-state';
-import { useReloadable } from '../use-reloadable';
+import { LoadMore } from '../load-more';
+import { usePages, type PagesRequest } from '../use-pages';
 import type { AccountOption } from './account-picker';
 import { Balances, OverdrawnAccounts } from './balances';
 import { EntriesByDay, EntriesTable, NO_MATCH } from './entries';
 import type { FundOption } from './entry-form';
-import { FilterPills, FilterSheet, FilterSummary } from './filters';
+import { FilterPills, FilterSheet, FilterSummary, MOVEMENTS } from './filters';
+import type { LedgerBook } from './load-book';
 import { RecordButtons, RecordEntryProvider, RecordFirstButton } from './record-entry';
 import { RECORD_TITHE_PATH } from './record-tithe-path';
 import { accountOfTransferPath } from './transfer-path';
-
-export type LedgerBook = Ledger & { overdrawnAccounts: string[]; accounts: MoneyAccount[]; titheTotals: TitheTotals };
 
 type Option = { id: string; name: string };
 
@@ -50,22 +48,24 @@ export function LedgerView({
   members: Member[];
   today: string;
   incomeDate: string;
-  load: () => Promise<LedgerBook>;
+  load: (request: PagesRequest) => Promise<LedgerBook>;
 }) {
-  const { data: book, status, reload, retry } = useReloadable(initialBook, load);
+  const params = useSearchParams();
+  const pathname = usePathname();
+  const asked = readFilters(params);
+  const { data: book, filtering: waiting, status, reload, retry, more, moreStatus } = usePages(initialBook, load, filtersToQuery(asked));
   const [newId, setNewId] = useState<string>();
   const showSaved = (entryId?: string) => {
     setNewId(entryId);
-    reload();
+    reload(entryId);
   };
-  const empty = book.rows.length === 0;
+  const { rows, total } = book.page;
+  const empty = book.entryCount === 0;
   const current = status === 'ready';
   const reloading = { status, retry };
 
-  const params = useSearchParams();
-  const pathname = usePathname();
-  const options = filterOptions(book.rows, book.accounts);
-  const filters = filtersFromQuery(params, options);
+  const { options } = book;
+  const filters = offeredFilters(asked, options);
   const filtering = Object.keys(filters).length > 0;
   const [recordTithe] = useState(() => pathname === RECORD_TITHE_PATH);
   const [transferWith] = useState(() => accountOfTransferPath(pathname));
@@ -73,7 +73,6 @@ export function LedgerView({
     if (pathname !== RECORD_TITHE_PATH && accountOfTransferPath(pathname) === undefined) return;
     window.history.replaceState(null, '', params.size > 0 ? `/libro?${params}` : '/libro');
   }, [params, pathname]);
-  const shown = filterRows(book.rows, filters);
   const setFilters = (next: LedgerFilters) => {
     const query = filtersToQuery(next);
     window.history.replaceState(null, '', query ? `${pathname}?${query}` : pathname);
@@ -87,6 +86,11 @@ export function LedgerView({
     return account ? [{ name: account.name, amount: formatPesos(balance.get(id) ?? 0n) }] : [];
   });
 
+  const loadMore = (className: string) =>
+    !waiting && (
+      <LoadMore shown={rows.length} total={total} noun={MOVEMENTS} filtered={filtering} status={moreStatus} onMore={more} className={className} />
+    );
+
   const page = (
     <main className="mx-auto flex max-w-[1240px] flex-col gap-4 px-4 pt-4 pb-24 md:gap-5 md:px-8 md:pt-7 md:pb-12">
       <header className="flex flex-wrap items-end justify-between gap-4">
@@ -95,7 +99,7 @@ export function LedgerView({
           <h1 className="text-[28px] leading-[34px] font-semibold md:text-[32px] md:leading-10">Libro</h1>
           <p className="text-sm text-muted-foreground">{lastReconciliation}</p>
         </div>
-        {current && !empty && <FilterSheet options={options} filters={filters} onChange={setFilters} shown={shown.length} />}
+        {current && !empty && <FilterSheet options={options} filters={filters} onChange={setFilters} total={total} waiting={waiting} />}
         {canWrite && <RecordButtons bookEmpty={current && empty} />}
       </header>
 
@@ -128,7 +132,7 @@ export function LedgerView({
           <OverdrawnAccounts accounts={overdrawnAccounts} />
           <Balances
             total={formatPesos(book.total)}
-            pending={book.rows.filter((row) => !row.reconciled).length}
+            pending={book.pendingCount}
             byAccount={book.byAccount.map((item) => ({
               key: item.accountId,
               label: item.active ? item.name : `${item.name} (desactivada)`,
@@ -138,16 +142,26 @@ export function LedgerView({
             accountId={filters.accountId}
             onPickAccount={pickAccount}
           />
-          {filtering && <FilterSummary shown={shown.length} total={book.rows.length} onClear={() => setFilters({})} />}
-          {shown.length === 0 && <Card className="border-dashed px-5 py-8 text-center text-[15px] text-muted-foreground md:hidden">{NO_MATCH}</Card>}
-          <EntriesByDay days={ledgerByDay(shown)} today={today} canWrite={canWrite} newId={newId} accountId={filters.accountId} />
-          <EntriesTable
-            rows={[...shown].reverse()}
+          {filtering && <FilterSummary shown={rows.length} total={total} waiting={waiting} onClear={() => setFilters({})} />}
+          {total === 0 && <Card className="border-dashed px-5 py-8 text-center text-[15px] text-muted-foreground md:hidden">{NO_MATCH}</Card>}
+          <EntriesByDay
+            days={ledgerByDay([...rows].reverse())}
+            today={today}
             canWrite={canWrite}
             newId={newId}
-            accountId={filters.accountId}
-            filters={<FilterPills options={options} filters={filters} onChange={setFilters} />}
+            accountId={book.filters.accountId}
+            busy={waiting}
           />
+          <EntriesTable
+            rows={rows}
+            canWrite={canWrite}
+            newId={newId}
+            accountId={book.filters.accountId}
+            busy={waiting}
+            filters={<FilterPills options={options} filters={filters} onChange={setFilters} />}
+            footer={loadMore('border-t border-border px-4 py-4')}
+          />
+          {loadMore('md:hidden')}
         </>
       )}
 

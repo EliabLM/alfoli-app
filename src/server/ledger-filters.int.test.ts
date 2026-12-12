@@ -1,13 +1,13 @@
 import { afterAll, beforeEach, describe, expect, it } from 'vitest';
 import { appPool, ownerPool, resetDatabase } from '@/test/db';
 import { church as makeChurch, type Church } from '@/test/church';
-import { filterRows, type LedgerFilters } from '@/domain/ledger-filters';
+import type { LedgerFilters } from '@/domain/ledger-filters';
 import { createDb } from './db';
 import {
   closeReconciliation,
   createLineItem,
   createMember,
-  getLedger,
+  getLedgerPage,
   getReconciliations,
   listFunds,
   listMinistries,
@@ -66,7 +66,7 @@ afterAll(async () => {
 });
 
 const concepts = async (userId: string, filters: LedgerFilters) =>
-  filterRows((await getLedger(db, userId)).rows, filters).map((row) => row.concept);
+  (await getLedgerPage(db, userId, { filters })).page.rows.map((row) => row.concept);
 
 describe('filters over the book of a church', () => {
   it('treasurer and pastor filter the same book of their church', async () => {
@@ -80,10 +80,11 @@ describe('filters over the book of a church', () => {
     }
   });
 
-  it('filtering by the ministry, line item, member or account of another church shows nothing of it', async () => {
+  it('filtering by the ministry, line item, member or account of another church is ignored and shows nothing of it', async () => {
     for (const userId of [b.treasurerId, b.pastorId]) {
       for (const [name, id] of Object.entries(a.ids)) {
-        expect(await concepts(userId, { [name]: id })).toEqual([]);
+        expect(await concepts(userId, { [name]: id })).toEqual(await concepts(userId, {}));
+        expect(await concepts(userId, { [name]: id })).not.toContain('Diezmo Iglesia A');
       }
       expect(await concepts(userId, { status: 'RECONCILED' })).not.toContain('Diezmo Iglesia A');
     }
