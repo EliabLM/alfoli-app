@@ -46,3 +46,23 @@ describe('renombrar una cuenta sin conexión (issue 302)', () => {
     expect(value('Nuevo nombre')).toBe('Nombre escrito');
   });
 });
+
+describe('desactivar una cuenta sin conexión (issue 302)', () => {
+  it('avisa sin mandar a trasladar y deja la lista', async () => {
+    renderView();
+    fireEvent.click(row('Banco inventado').getByRole('button', { name: 'Desactivar' }));
+
+    expect(await alert()).toBe('No se guardó. Revise la conexión e intente de nuevo.');
+    expect(row('Banco inventado').queryByRole('link', { name: 'Trasladar entre cuentas' })).toBeNull();
+  });
+});
+
+describe('reactivar una cuenta sin conexión (issue 302)', () => {
+  it('dice que no se guardó y deja la cuenta', async () => {
+    renderView();
+    fireEvent.click(row('Ahorro inventado').getByRole('button', { name: 'Reactivar' }));
+
+    expect(await alert()).toBe('No se guardó. Revise la conexión e intente de nuevo.');
+    expect(row('Ahorro inventado').getByRole('button', { name: 'Reactivar' })).toBeTruthy();
+  });
+});
