@@ -911,6 +911,34 @@ describe('leaving the screen with a change that could not be saved (issue 298)',
     expect(screen.queryByText(/después se guardó otro reparto/)).toBeNull();
   });
 
+  it('does not show it again when the saved one already has it', async () => {
+    const { leave, enter } = app();
+    await failToSave('  Pastor   Samuel ');
+
+    leave();
+    enter({ distribution: savedWith('Pastor Samuel') });
+
+    expect(concept().value).toBe('Pastor Samuel');
+    expect(retryButton()).toBeNull();
+    expect(screen.queryByText(/quedó un cambio del reparto sin guardar/)).toBeNull();
+    await waitFor(() => expect(leaving()).toBe(false));
+  });
+
+  it('does not come back after a later change of the returned screen is saved', async () => {
+    const { leave, enter } = app();
+    await failToSave('Pastor');
+
+    leave();
+    enter();
+    type('Pastor Samuel');
+    await waitFor(() => expect(leaving()).toBe(false));
+    leave();
+    enter({ distribution: savedWith('Pastor Samuel') });
+
+    expect(concept().value).toBe('Pastor Samuel');
+    expect(retryButton()).toBeNull();
+  });
+
   it('does not show it in another reconciliation', async () => {
     const { leave, enter } = app();
     await failToSave('Pastor Samuel');
