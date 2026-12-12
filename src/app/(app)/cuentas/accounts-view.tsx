@@ -82,7 +82,7 @@ function RenameForm({
   onRenamed: (name: string) => void;
   onCancel: () => void;
 }) {
-  const [state, submit, pending] = useActionState(action, INITIAL_FORM_STATE);
+  const [state, submit, pending] = useActionState(orOffline(action), INITIAL_FORM_STATE);
   const [name, setName] = useState(account.name);
   const id = useId();
   useOnDone(state, () => onRenamed(cleaned(name)));
