@@ -5,7 +5,8 @@ import { goTo } from './navigation';
 import { registerChurch, signInAndAccept } from './own-church';
 
 const NOT_SAVED = 'No se guardó. Revise la conexión e intente de nuevo.';
-const UNSURE = 'No sabemos si se guardó. Cuando vuelva la conexión, revise si ya aparece antes de repetirlo.';
+const UNSURE =
+  'No sabemos si se guardó. Cuando vuelva la conexión, guárdelo otra vez sin cerrar este formulario: no quedará repetido. Si lo cerró o recargó la página, revise primero si ya aparece.';
 const notCreated = (what: string) => `No se creó ${what}. Revise la conexión e intente de nuevo.`;
 
 function churchFor(testInfo: TestInfo, kind: string) {
