@@ -34,3 +34,15 @@ describe('crear un fondo sin conexión (issue 302)', () => {
     expect(value('Nombre')).toBe('Fondo escrito');
   });
 });
+
+describe('renombrar un fondo sin conexión (issue 302)', () => {
+  it('dice que no se guardó y conserva el nombre', async () => {
+    renderView();
+    fireEvent.click(card().getByRole('button', { name: 'Renombrar' }));
+    type('Nuevo nombre', 'Nombre escrito');
+    fireEvent.click(card().getByRole('button', { name: 'Guardar' }));
+
+    expect(await alert()).toBe('No se guardó. Revise la conexión e intente de nuevo.');
+    expect(value('Nuevo nombre')).toBe('Nombre escrito');
+  });
+});
