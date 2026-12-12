@@ -347,7 +347,8 @@ export function FilterBar({ title, titleId, groupLabel, sheetTitle, filters, sho
       )}
       <Sheet open={sheet} onOpenChange={setSheet}>
         <SheetContent className="top-auto max-h-[92dvh] rounded-t-2xl">
-          <SheetHeader closeLabel="Cerrar los filtros">
+          <div aria-hidden="true" className="mx-auto mt-2 h-1 w-9 flex-none rounded-full bg-border md:hidden" />
+          <SheetHeader closeLabel="Cerrar los filtros" className="flex-row-reverse justify-between pl-5">
             <SheetTitle>{sheetTitle}</SheetTitle>
           </SheetHeader>
           <SheetDescription>Elija qué quiere ver.</SheetDescription>

@@ -190,6 +190,11 @@ test('filtros de la bitácora: by dates, who and about what, kept in the address
   await expect(note('36 registros con estos filtros.')).toBeVisible();
   await expect(lines).toHaveCount(36);
   await expect(line(page, 'Fondo de marzo')).toHaveCount(1);
+  if (isPhone(page)) {
+    await line(page, 'Fondo de marzo').scrollIntoViewIfNeeded();
+    await expect(records.getByRole('button', { name: /^Filtrar/ })).toBeInViewport();
+    await expect(records.getByRole('button', { name: 'Quitar el filtro Rosa Bitácora' })).toBeInViewport();
+  }
 
   await filterTheLog(
     page,
