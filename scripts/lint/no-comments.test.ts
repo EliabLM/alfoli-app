@@ -19,6 +19,8 @@ function reported(code: string, filename = 'example.ts') {
   return messages.filter((message) => message.ruleId === RULE_ID);
 }
 
+const lines = (code: string, filename?: string) => reported(code, filename).map((message) => message.line);
+
 describe('los comentarios', () => {
   it('rechaza los de línea y los de bloque, y dice qué hacer con ellos', () => {
     const messages = reported('// uno\nconst a = 1; // dos\n/* tres\n cuatro */\n/** cinco */\nexport { a };\n');
@@ -26,5 +28,11 @@ describe('los comentarios', () => {
     expect(messages.map((message) => message.line)).toEqual([1, 2, 3, 5]);
     expect(messages[0].message).toMatch(/docs\/adr/);
     expect(messages[0].message).toMatch(/issue/);
+  });
+
+  it('rechaza los de JSX', () => {
+    const code = 'export const A = () => (\n  <p>\n    {/* uno */}\n    <b /* dos */ />\n  </p>\n);\n';
+
+    expect(lines(code, 'example.jsx')).toEqual([3, 4]);
   });
 });
