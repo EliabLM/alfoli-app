@@ -11,11 +11,11 @@ export type LedgerPage = Omit<Ledger, 'rows'> & {
   pendingCount: number;
 };
 
-export function ledgerPage({ rows, ...figures }: Ledger, entries: readonly Entry[], _request: PageRequest = {}): LedgerPage {
+export function ledgerPage({ rows, ...figures }: Ledger, entries: readonly Entry[], request: PageRequest = {}): LedgerPage {
   const positions = new Map(entries.map((entry) => [entry.id, entryPosition(entry)]));
   return {
     ...figures,
-    page: pageOf([...rows].reverse(), (row) => positions.get(row.id) ?? ''),
+    page: pageOf([...rows].reverse(), (row) => positions.get(row.id) ?? '', request),
     entryCount: rows.length,
     pendingCount: rows.filter((row) => !row.reconciled).length,
   };
