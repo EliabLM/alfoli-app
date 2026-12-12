@@ -64,3 +64,29 @@ test('«Intentar de nuevo» vuelve a pedir los datos en cada pantalla que no car
     });
   }
 });
+
+test('sin conexión, «Intentar de nuevo» deja la pantalla de error de la app', async ({ page, context }, testInfo) => {
+  test.slow();
+  const church = registerChurch('ReintentoSinRed', 'Rosa Sin Red', `${testInfo.project.name} ${testInfo.retry} ${Date.now()}`);
+  await signInAndAccept(page, church);
+  const main = page.getByRole('main');
+  const error = main.getByText('No pudimos cargar los miembros');
+  const retry = main.getByRole('button', { name: 'Intentar de nuevo' });
+  const restore = await breakTable('members');
+  try {
+    await page.goto('/miembros');
+    await expect(error).toBeVisible();
+  } finally {
+    await restore();
+  }
+
+  await context.setOffline(true);
+  await retry.click();
+  await page.waitForTimeout(2000);
+  await expect(page).toHaveURL(/\/miembros$/);
+  await expect(error).toBeVisible();
+
+  await context.setOffline(false);
+  await retry.click();
+  await expect(main.getByRole('heading', { name: 'Agregue a quienes diezman' })).toBeVisible();
+});
