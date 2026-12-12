@@ -12,7 +12,6 @@ async function signIn(page: Page) {
 }
 
 test('the treasurer creates, renames, deactivates and deletes a ministry', async ({ page }, testInfo) => {
-  // Both projects (laptop and celular) share one database: one name each.
   const name = `Prueba ministerio ${testInfo.project.name}`;
   await signIn(page);
 
@@ -38,7 +37,6 @@ test('the treasurer creates, renames, deactivates and deletes a ministry', async
   await expect(renamed.getByText('Inactivo')).toBeVisible();
   await expect(renamed.getByRole('button', { name: 'Activar' })).toBeVisible();
 
-  // Fits the screen: no sideways scroll on a phone or a laptop.
   const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
   expect(overflow).toBeLessThanOrEqual(0);
 
@@ -65,7 +63,6 @@ test('rubros: the treasurer creates a payment and a transfer, edits them, deacti
   await goTo(page, 'Rubros');
   await expect(page.getByRole('heading', { name: 'Rubros', level: 1 })).toBeVisible();
 
-  // The fixed ones are there, and are only edited.
   for (const name of ['Diezmo de diezmos', 'Nómina', 'Otros gastos']) {
     await expect(row(name).getByText('Fijo', { exact: true })).toBeVisible();
     await expect(row(name).getByRole('button')).toHaveText(['Editar']);
@@ -83,7 +80,6 @@ test('rubros: the treasurer creates a payment and a transfer, edits them, deacti
   await form.getByRole('button', { name: 'Guardar' }).click();
   await expect(row(transfer)).toContainText('Traslado a Diezmo de diezmos');
 
-  // The payment becomes a transfer, with another name.
   await row(payment).getByRole('button', { name: 'Editar' }).click();
   const edit = page.getByRole('form', { name: 'Editar rubro' });
   await edit.getByLabel('Nombre').fill(`${payment} nuevo`);
@@ -96,7 +92,6 @@ test('rubros: the treasurer creates a payment and a transfer, edits them, deacti
   await expect(row(transfer).getByText('Desactivado', { exact: true })).toBeVisible();
   await expect(row(transfer).getByRole('button', { name: 'Reactivar' })).toBeVisible();
 
-  // Fits the screen: no sideways scroll on a phone or a laptop.
   const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
   expect(overflow).toBeLessThanOrEqual(0);
 

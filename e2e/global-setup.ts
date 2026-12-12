@@ -6,10 +6,6 @@ import { acceptPrivacyNotice } from '../src/server/privacy';
 import { emptyTestDatabase } from '../src/test/reset';
 import { TEST_CHURCH } from './fixtures';
 
-/**
- * Empties the test database (only if its name ends in _test) and registers
- * the test church with the real onboarding script.
- */
 export default async function globalSetup() {
   const owner = new pg.Pool({ connectionString: process.env.DATABASE_URL });
   try {
@@ -25,8 +21,6 @@ export default async function globalSetup() {
     { env: { ...process.env, TREASURER_PASSWORD: treasurer.password }, stdio: 'inherit' },
   );
 
-  // The test church has already accepted the privacy notice, so the other
-  // specs reach the app; privacy.spec.ts registers churches of its own.
   const db = createDb(process.env.DATABASE_URL_APP!);
   try {
     const user = await db.user.findUniqueOrThrow({ where: { email: treasurer.email }, select: { id: true } });

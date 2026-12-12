@@ -6,8 +6,6 @@ import { goTo } from './navigation';
 import { bothThemes, cutAfterSaving } from './offline';
 import { registerChurch, signInAndAccept } from './own-church';
 
-/** Issue 126: when the totals of tithes cannot be loaded again, the screen says so instead of keeping the old ones. */
-
 const totalsOf = (scope: Page | Locator) => scope.getByRole('region', { name: 'Totales de diezmos' });
 
 test('totales de diezmos sin conexión: says they did not load, and retrying brings them back', async ({ page }, testInfo) => {
@@ -32,9 +30,7 @@ test('totales de diezmos sin conexión: says they did not load, and retrying bri
 
   await expect(page.getByText('No pudimos cargar los sobres')).toBeVisible();
   await expect(envelopes.getByText('Revise la conexión a internet e intente de nuevo.')).toBeVisible();
-  // The envelope was saved, and it is still said so: nobody records it twice.
   await expect(page.getByRole('status').filter({ hasText: 'Sobre guardado.' })).toBeVisible();
-  // No old figure stays as if it were the current one.
   await expect(totals.getByText('Diezmos de la quincena')).toBeVisible();
   await expect(fortnight).toHaveCount(0);
   await expect(totals.getByTestId('previous-tithes-balance')).toHaveCount(0);
@@ -44,7 +40,6 @@ test('totales de diezmos sin conexión: says they did not load, and retrying bri
   await totals.scrollIntoViewIfNeeded();
   await bothThemes(page, (file) => testInfo.outputPath(file), 'no-cargo-sobres');
 
-  // Still without a connection, it keeps saying so.
   await envelopes.getByRole('button', { name: 'Intentar de nuevo' }).click();
   await expect(page.getByText('No pudimos cargar los sobres')).toBeVisible();
   await expect(fortnight).toHaveCount(0);
@@ -56,7 +51,6 @@ test('totales de diezmos sin conexión: says they did not load, and retrying bri
   await expect(envelopes.getByTestId('envelopes-total')).toHaveText('$200.000');
   await expect(envelopes.getByRole('button', { name: 'Guardar sobre' })).toBeVisible();
 
-  // «Nuevo ingreso»: the form stays, only its totals say they did not load.
   await page.goto('/libro');
   const form = await openRecord(page, 'Ingreso');
   await pickFund(form, 'Diezmo');

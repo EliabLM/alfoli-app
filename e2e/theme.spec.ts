@@ -3,24 +3,12 @@ import { TEST_CHURCH } from './fixtures';
 import { signOut } from './navigation';
 import { isPhone } from './ledger-page';
 
-/**
- * Tema oscuro (ALF-33, spec #78): Sistema by default, the choice is kept on
- * this device (not in the account) and the page never shows the wrong theme
- * first, the login included.
- */
-
 declare global {
   interface Window {
-    /** Classes of <html> at the moment the page's first <main> reaches the DOM. */
     __classesWhenContentArrived?: string;
   }
 }
 
-/**
- * Records the classes of <html> when the first content reaches the DOM, long
- * before React hydrates. If the theme were set by React, the dark class would
- * still be missing at that moment: that is the flash of the wrong theme.
- */
 async function watchFirstContent(page: Page) {
   await page.addInitScript(() => {
     const observer = new MutationObserver(() => {
@@ -46,10 +34,8 @@ async function signIn(page: Page) {
   await expect(page.getByRole('heading', { name: TEST_CHURCH.name })).toBeVisible();
 }
 
-/** The selector is in the side menu on a laptop and in Más on a phone. */
 async function themeSelector(page: Page) {
   const selector = page.getByRole('radiogroup', { name: 'Tema' });
-  // Only a phone has to go to Más; `isVisible` does not wait, so a laptop never asks it.
   if (isPhone(page) && !(await selector.isVisible())) {
     await page.getByRole('link', { name: 'Más', exact: true }).click();
     await expect(page.getByRole('heading', { name: 'Más' })).toBeVisible();

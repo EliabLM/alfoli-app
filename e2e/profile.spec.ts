@@ -3,8 +3,6 @@ import { TEST_CHURCH } from './fixtures';
 import { expectNoSidewaysScroll } from './layout';
 import { goTo, signOut } from './navigation';
 
-/** Perfil (ALF-93, spec #79): both roles open it and read their own data. */
-
 type Person = { name: string; email: string; password: string };
 
 async function signIn(page: Page, person: Person) {
@@ -15,7 +13,6 @@ async function signIn(page: Page, person: Person) {
   await expect(page.getByRole('heading', { name: TEST_CHURCH.name, exact: true })).toBeVisible();
 }
 
-/** The profile screen, with the data of whoever is signed in. */
 async function expectProfileOf(page: Page, person: Person, role: string) {
   await expect(page).toHaveURL(/\/perfil$/);
   await expect(page).toHaveTitle('Perfil | Alfolí App');
@@ -29,7 +26,6 @@ async function expectProfileOf(page: Page, person: Person, role: string) {
   await expectNoSidewaysScroll(page);
 }
 
-/** From the foot of the side menu on a laptop (visible and hidden), from Más on a phone. */
 async function openProfileEveryWay(page: Page, person: Person, role: string, isMobile: boolean) {
   if (isMobile) {
     await page.getByRole('navigation', { name: 'Principal' }).getByRole('link', { name: 'Más', exact: true }).click();
@@ -57,11 +53,9 @@ async function openProfileEveryWay(page: Page, person: Person, role: string, isM
   await menu.getByRole('button', { name: 'Mostrar menú' }).click();
 }
 
-// One test: the invitation of the pastor is used once.
 test('el tesorero y el pastor abren su perfil', async ({ page, context, isMobile }, testInfo) => {
   test.slow();
   const tag = `${testInfo.project.name.replace(/\W+/g, '')}${testInfo.retry}${testInfo.repeatEachIndex}${Date.now()}`;
-  // A name carries no numbers: the digits of the tag are written as letters.
   const surname = tag.replace(/\d/g, (digit) => 'abcdefghij'[Number(digit)]);
   const pastor: Person = { name: `Pablo ${surname}`, email: `perfil-${tag}@ejemplo.test`, password: 'clave-del-pastor-1' };
 

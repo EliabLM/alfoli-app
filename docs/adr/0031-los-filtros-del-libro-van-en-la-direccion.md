@@ -7,6 +7,7 @@ Los filtros viven en la dirección de la página, con palabras en español, porq
 - **Un traslado entre cuentas pertenece a las dos.** Al filtrar por una, sale con signo: positivo si la plata llegó a ella y negativo si salió.
 - **No hay filtro de fondo,** porque el Libro es el del General ([0004](0004-salidas-fuera-del-libro.md)).
 
+- En el celular, los saldos por cuenta ocupan solo su alto, como en el Design, para que la lista quede cerca.
 - Tocar el saldo de una cuenta filtra el Libro por ella, y tocarlo otra vez quita ese filtro.
 - Cambiar un filtro solo cambia la dirección, sin pedir nada al servidor, porque el libro completo ya está en la pantalla.
 

@@ -36,6 +36,6 @@ El **acta de apertura** no tuvo conteo ni reparto:
 - De una línea del reparto en varias cuentas, la primera fila dice el concepto y las siguientes solo su cuenta.
 - La fila de la anulación de un traslado muestra lo que movió, aunque en el total valga cero.
 
-**En papel no sale la navegación** de la app, solo la página.
+**En papel no sale la navegación** de la app, solo la página, en blanco y negro con cualquier tema. La impresión fuerza además el esquema de color claro: con los «gráficos de fondo» activados, uno oscuro pinta de negro los márgenes de la hoja ([#212](https://github.com/EliabLM/alfoli-app/issues/212)).
 
-Aplica a: `src/domain/minutes.ts`, `src/domain/reconciliation.ts`, `src/server/treasury/reconciliations.ts` y `src/app/(app)/conciliacion/[id]`.
+Aplica a: `src/domain/minutes.ts`, `src/domain/reconciliation.ts`, `src/server/treasury/reconciliations.ts`, `src/app/(app)/conciliacion/[id]` y `src/app/globals.css`.

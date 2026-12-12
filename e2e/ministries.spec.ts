@@ -4,7 +4,6 @@ import { goTo } from './navigation';
 import { registerChurch, signInAndAccept } from './own-church';
 
 test('a new church only has Administración, and Alabanzas is one more ministry', async ({ page }, testInfo) => {
-  // A church of its own: the other specs add ministries to the shared one.
   const church = registerChurch('ministerios', 'Tesorera de Prueba', `${testInfo.project.name} ${testInfo.retry}`);
   await signInAndAccept(page, church);
 

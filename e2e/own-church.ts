@@ -6,12 +6,6 @@ import { inChurchOf } from '../src/server/treasury';
 import { TEST_CHURCH } from './fixtures';
 import { goTo, signOut } from './navigation';
 
-/**
- * A church of its own for a spec that closes a reconciliation: closing takes
- * every pending entry of the church, so each project (laptop, celular) and
- * each retry registers one with the onboarding script and the other specs keep
- * their pending entries.
- */
 export function registerChurch(kind: string, treasurer: string, tag: string) {
   const { password } = TEST_CHURCH.treasurer;
   const church = {
@@ -39,7 +33,6 @@ export async function signInAndAccept(page: Page, church: ReturnType<typeof regi
   await expect(page.getByRole('heading', { name: church.name })).toBeVisible();
 }
 
-/** Adds «Nequi del pastor» to the church, as the catalog of accounts will (issue 160). */
 export async function addPastorNequi(email: string) {
   const db = createDb(process.env.DATABASE_URL_APP!);
   try {
@@ -52,7 +45,6 @@ export async function addPastorNequi(email: string) {
   }
 }
 
-/** The treasurer invites a pastor from Equipo, signs out, and the pastor accepts with a clave. */
 export async function enterAsNewPastor(page: Page, church: ReturnType<typeof registerChurch>) {
   const email = `pastor-de-${church.email}`;
   await goTo(page, 'Equipo');

@@ -3,8 +3,6 @@ import { expectNoSidewaysScroll } from './layout';
 import { goTo, signOut } from './navigation';
 import { registerChurch, signInAndAccept } from './own-church';
 
-/** Cambiar la clave desde Perfil (ALF-96, spec #79): both roles change it and sign in with the new one. */
-
 const NEW_PASSWORD = 'clave-nueva-456';
 
 async function signIn(page: Page, email: string, password: string, church: string) {
@@ -15,7 +13,6 @@ async function signIn(page: Page, email: string, password: string, church: strin
   await expect(page.getByRole('heading', { name: church, exact: true })).toBeVisible();
 }
 
-/** The password form: beside the data on a laptop, a screen of its own on a phone. */
 async function openPasswordForm(page: Page, isMobile: boolean) {
   if (isMobile) {
     await page.getByRole('navigation', { name: 'Principal' }).getByRole('link', { name: 'Más', exact: true }).click();
@@ -51,7 +48,6 @@ async function changeAndSignInAgain(
 
   await changePassword(page, person.password, NEW_PASSWORD);
   await expect(page.getByRole('status')).toHaveText('Datos actualizados');
-  // The session of this device stays open.
   await page.reload();
   await expect(page).toHaveURL(/\/perfil$/);
 
@@ -59,7 +55,6 @@ async function changeAndSignInAgain(
   await signIn(page, person.email, NEW_PASSWORD, church);
 }
 
-// One test: the invitation of the pastor is used once.
 test('el tesorero y el pastor cambian su clave y entran con la nueva', async ({ page, context, browser, isMobile }, testInfo) => {
   test.slow();
   const tag = `${testInfo.project.name.replace(/\W+/g, '')}${testInfo.retry}${testInfo.repeatEachIndex}${Date.now()}`;
@@ -67,7 +62,6 @@ test('el tesorero y el pastor cambian su clave y entran con la nueva', async ({ 
   const pastor = { email: `clave-pastor-${tag}@ejemplo.test`, password: 'clave-del-pastor-1' };
 
   await signInAndAccept(page, church);
-  // The same treasurer on another computer.
   const other = await browser.newContext();
   const elsewhere = await other.newPage();
   await signIn(elsewhere, church.email, church.password, church.name);

@@ -10,7 +10,6 @@ async function signIn(page: Page) {
   await expect(page.getByRole('heading', { name: TEST_CHURCH.name })).toBeVisible();
 }
 
-/** Adds a member through the form and waits for the list to show it. */
 async function addMember(page: Page, name: string, type: 'Persona' | 'Familia') {
   await page.getByRole('button', { name: /^Agregar (el primer )?miembro$/ }).first().click();
   const dialog = page.getByRole('dialog', { name: 'Agregar miembro' });
@@ -21,12 +20,10 @@ async function addMember(page: Page, name: string, type: 'Persona' | 'Familia') 
   await expect(rowOf(page, name)).toBeVisible();
 }
 
-/** A member's row: an item of the list on a phone, a row of the table on a laptop. */
 const rowOf = (page: Page, name: string) =>
   page.getByRole('listitem').or(page.getByRole('row')).filter({ hasText: name });
 
 test('the treasurer creates, searches while typing, edits and deactivates a member', async ({ page }, testInfo) => {
-  // Both projects (laptop and celular) share one database: one name each.
   const tag = testInfo.project.name.replace(/\W+/g, '');
   const family = `Zarate${tag} Lozano`;
   const person = `Quintero${tag} Ana`;
@@ -39,7 +36,6 @@ test('the treasurer creates, searches while typing, edits and deactivates a memb
   await addMember(page, person, 'Persona');
   await expect(rowOf(page, family)).toContainText('Familia');
 
-  // The list narrows with each letter, whatever the capitals and accents.
   const search = page.getByLabel('Buscar miembro');
   await search.pressSequentially('zarat');
   await expect(rowOf(page, family)).toBeVisible();
@@ -51,7 +47,6 @@ test('the treasurer creates, searches while typing, edits and deactivates a memb
   await expect(page.getByText('Ningún miembro se llama «no existe ninguno asi»')).toBeVisible();
   await search.fill('');
 
-  // Edit the name and the type.
   await rowOf(page, person).getByRole('button', { name: 'Editar' }).click();
   const dialog = page.getByRole('dialog', { name: 'Editar miembro' });
   await dialog.getByLabel('Nombre como va en el libro').fill(`${person} Mora`);
@@ -60,7 +55,6 @@ test('the treasurer creates, searches while typing, edits and deactivates a memb
   await expect(page.getByRole('status')).toHaveText(/Cambios guardados/);
   await expect(rowOf(page, `${person} Mora`)).toContainText('Familia');
 
-  // Deactivate asks first; the member leaves Activos and shows in Desactivados.
   await rowOf(page, `${person} Mora`).getByRole('button', { name: 'Editar' }).click();
   await page.getByRole('button', { name: 'Desactivar miembro' }).click();
   const confirm = page.getByRole('alertdialog', { name: 'Desactivar miembro' });
@@ -72,7 +66,6 @@ test('the treasurer creates, searches while typing, edits and deactivates a memb
   await expect(rowOf(page, `${person} Mora`)).toBeVisible();
   await expect(page.getByText('no aparece al registrar un diezmo nuevo')).toBeVisible();
 
-  // Members are never deleted; the treasurer activates it again.
   await expect(page.getByRole('button', { name: 'Borrar' })).toHaveCount(0);
   await rowOf(page, `${person} Mora`).getByRole('button', { name: 'Editar' }).click();
   await page.getByRole('button', { name: 'Volver a activar' }).click();
@@ -80,7 +73,6 @@ test('the treasurer creates, searches while typing, edits and deactivates a memb
   await page.getByRole('tab', { name: /Activos/ }).click();
   await expect(rowOf(page, `${person} Mora`)).toBeVisible();
 
-  // Fits the screen: no sideways scroll on a phone or a laptop.
   const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
   expect(overflow).toBeLessThanOrEqual(0);
 });
@@ -108,7 +100,6 @@ test('a repeated name is rejected, and a deactivated one is offered to be activa
   await addMember(page, name, 'Persona');
   await addMember(page, other, 'Familia');
 
-  // Same name with other capitals, accents and spaces: rejected, nothing is created.
   await page.getByRole('button', { name: 'Agregar miembro' }).first().click();
   let dialog = page.getByRole('dialog', { name: 'Agregar miembro' });
   await dialog.getByLabel('Nombre como va en el libro').fill(`  ${name.toUpperCase().replace('RIOS', 'RÍOS')} `);
@@ -118,7 +109,6 @@ test('a repeated name is rejected, and a deactivated one is offered to be activa
   await dialog.getByRole('button', { name: 'Cerrar sin guardar' }).click();
   await expect(rowOf(page, name)).toHaveCount(1);
 
-  // Renaming one member to another's name is rejected too.
   await rowOf(page, other).getByRole('button', { name: 'Editar' }).click();
   dialog = page.getByRole('dialog', { name: 'Editar miembro' });
   await dialog.getByLabel('Nombre como va en el libro').fill(name);
@@ -126,7 +116,6 @@ test('a repeated name is rejected, and a deactivated one is offered to be activa
   await expect(dialog.getByRole('alert')).toHaveText('Ya hay un miembro con ese nombre.');
   await dialog.getByRole('button', { name: 'Cerrar sin guardar' }).click();
 
-  // Deactivate it: now the screen offers to activate it instead of creating another.
   await rowOf(page, name).getByRole('button', { name: 'Editar' }).click();
   await page.getByRole('button', { name: 'Desactivar miembro' }).click();
   await page.getByRole('alertdialog').getByRole('button', { name: 'Desactivar' }).click();
@@ -191,14 +180,13 @@ test('the list shows how many tithes each member has: a table on a laptop, rows 
 test('a name over 80 characters is refused whole, typed or pasted, never cut (#138)', async ({ page, context }, testInfo) => {
   const tag = testInfo.project.name.replace(/\W+/g, '');
   const name = `Largo${tag} Pardo`;
-  const long = `${name} ${'a'.repeat(80 - name.length)}`; // 81 characters
+  const long = `${name} ${'a'.repeat(80 - name.length)}`;
   const refusal = 'El nombre puede tener hasta 80 caracteres.';
   await context.grantPermissions(['clipboard-read', 'clipboard-write']);
   await signIn(page);
   await page.goto('/miembros');
   await addMember(page, name, 'Persona');
 
-  // Creating, typing it.
   await page.getByRole('button', { name: 'Agregar miembro' }).first().click();
   let dialog = page.getByRole('dialog', { name: 'Agregar miembro' });
   let field = dialog.getByLabel('Nombre como va en el libro');
@@ -210,7 +198,6 @@ test('a name over 80 characters is refused whole, typed or pasted, never cut (#1
   await page.screenshot({ path: testInfo.outputPath('miembros-agregar.png') });
   await dialog.getByRole('button', { name: 'Cerrar sin guardar' }).click();
 
-  // Renaming, pasting it.
   await rowOf(page, name).getByRole('button', { name: 'Editar' }).click();
   dialog = page.getByRole('dialog', { name: 'Editar miembro' });
   field = dialog.getByLabel('Nombre como va en el libro');
@@ -223,7 +210,6 @@ test('a name over 80 characters is refused whole, typed or pasted, never cut (#1
   await page.screenshot({ path: testInfo.outputPath('miembros-renombrar.png') });
   await dialog.getByRole('button', { name: 'Cerrar sin guardar' }).click();
 
-  // Nothing was saved, cut or whole.
   await expect(rowOf(page, `Largo${tag}`)).toHaveCount(1);
   await expect(rowOf(page, `Largo${tag}`)).not.toContainText('aaa');
 });
@@ -231,7 +217,7 @@ test('a name over 80 characters is refused whole, typed or pasted, never cut (#1
 test('after a refused save the chosen type stays checked, creating and editing (#141)', async ({ page }, testInfo) => {
   const tag = testInfo.project.name.replace(/\W+/g, '');
   const name = `Tipo${tag} Prueba`;
-  const long = `${name} ${'a'.repeat(80 - name.length)}`; // 81 characters, refused by the server
+  const long = `${name} ${'a'.repeat(80 - name.length)}`;
   await signIn(page);
   await page.goto('/miembros');
   await addMember(page, name, 'Persona');

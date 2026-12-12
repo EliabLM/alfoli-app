@@ -5,11 +5,8 @@ import { entryLine, openRecord, pickFund } from './ledger-page';
 import { goTo } from './navigation';
 import { registerChurch, signInAndAccept } from './own-church';
 
-/** Spec 113, stories 9 to 15: a new member without leaving the register. */
-
 const dialogOf = (page: Page) => page.getByRole('dialog', { name: 'Nuevo miembro' });
 
-/** Types a name nobody has and opens the dialog from the keyboard. */
 async function createFrom(page: Page, form: Locator, typed: string) {
   const search = form.getByLabel('Miembro que diezma');
   await search.focus();
@@ -23,7 +20,6 @@ async function createFrom(page: Page, form: Locator, typed: string) {
   return dialog;
 }
 
-/** Light and dark, for the pull request. */
 async function bothThemes(page: Page, path: (name: string) => string, name: string) {
   for (const colorScheme of ['light', 'dark'] as const) {
     await page.emulateMedia({ colorScheme });
@@ -43,7 +39,6 @@ test('miembro nuevo en los sobres: created and given its tithe without leaving t
   const search = envelopes.getByLabel('Miembro que diezma');
 
   const dialog = await createFrom(page, envelopes, 'Ríos Patiño');
-  // Cancelling goes back to the search with what was typed.
   await page.keyboard.press('Escape');
   await expect(dialog).toHaveCount(0);
   await expect(search).toBeFocused();
@@ -70,13 +65,11 @@ test('miembro nuevo en los sobres: created and given its tithe without leaving t
   await expect(envelopes.getByTestId('envelopes-total')).toHaveText('$90.000');
   await expect(search).toBeFocused();
 
-  // It is found for the next envelope.
   await page.keyboard.type('patiño');
   await expect(envelopes.getByRole('option', { name: /Ríos Patiño/ })).toContainText('familia');
   await expect(envelopes.getByRole('option', { name: /^Crear / })).toHaveCount(0);
   await search.fill('');
 
-  // The name of an active member is not repeated: the dialog offers to choose it.
   const repeated = await createFrom(page, envelopes, 'Galvis Moran');
   await repeated.getByLabel('Nombre como va en el libro').fill('galvis mora');
   await repeated.getByRole('button', { name: 'Crear miembro' }).click();
@@ -86,7 +79,6 @@ test('miembro nuevo en los sobres: created and given its tithe without leaving t
   await expect(repeated).toHaveCount(0);
   await expect(envelopes.getByLabel('Monto')).toBeFocused();
 
-  // The new one is in the catalog and in the log, as one created in Miembros.
   await goTo(page, 'Miembros');
   await expect(page.getByRole('listitem').or(page.getByRole('row')).filter({ hasText: 'Ríos Patiño' })).toContainText('Familia');
   await goTo(page, 'Bitácora');
@@ -103,7 +95,6 @@ test('miembro nuevo en Nuevo ingreso: the panel stays open and the tithe is save
   await pickFund(form, 'Diezmo');
 
   await createFrom(page, form, 'Marta Inventada');
-  // Escape closes only the dialog, not the panel.
   await page.keyboard.press('Escape');
   await expect(dialogOf(page)).toHaveCount(0);
   await expect(form).toBeVisible();
@@ -133,7 +124,7 @@ test('miembro nuevo con más de 80 caracteres: refused whole in the dialog, neve
   await pickFund(form, 'Diezmo');
   const dialog = await createFrom(page, form, 'Marta Inventada');
   const field = dialog.getByLabel('Nombre como va en el libro');
-  const long = `Marta ${'a'.repeat(75)}`; // 81 characters
+  const long = `Marta ${'a'.repeat(75)}`;
 
   await field.fill(long);
   await expect(field).toHaveValue(long);
@@ -143,7 +134,6 @@ test('miembro nuevo con más de 80 caracteres: refused whole in the dialog, neve
   await expectNoSidewaysScroll(page);
   await bothThemes(page, (file) => testInfo.outputPath(file), 'modal-largo');
 
-  // Nobody was created.
   await page.goto('/miembros');
   await expect(page.getByRole('heading', { name: 'Agregue a quienes diezman' })).toBeVisible();
 });

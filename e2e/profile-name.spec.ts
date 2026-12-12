@@ -3,9 +3,6 @@ import { expectNoSidewaysScroll } from './layout';
 import { goTo, signOut } from './navigation';
 import { registerChurch, signInAndAccept } from './own-church';
 
-/** Cambiar el nombre desde Perfil (ALF-95, spec #79): both roles change it and see it at once. */
-
-/** The name form: beside the data on a laptop, a screen of its own on a phone. */
 async function openNameForm(page: Page, isMobile: boolean) {
   if (isMobile) {
     await page.getByRole('navigation', { name: 'Principal' }).getByRole('link', { name: 'Más', exact: true }).click();
@@ -18,7 +15,6 @@ async function openNameForm(page: Page, isMobile: boolean) {
   await expect(page.getByRole('heading', { level: 1, name: 'Perfil' })).toBeVisible();
 }
 
-/** The foot of the side menu on a laptop, Más on a phone: the name and the circle of initials. */
 async function expectNameInTheApp(page: Page, name: string, initials: string, isMobile: boolean) {
   if (isMobile) {
     await page.getByRole('navigation', { name: 'Principal' }).getByRole('link', { name: 'Más', exact: true }).click();
@@ -46,7 +42,6 @@ async function changeName(page: Page, name: string, initials: string, isMobile: 
   await expectNameInTheApp(page, name, initials, isMobile);
 }
 
-// One test: the invitation of the pastor is used once.
 test('el tesorero y el pastor cambian su nombre', async ({ page, context, isMobile }, testInfo) => {
   test.slow();
   const tag = `${testInfo.project.name.replace(/\W+/g, '')}${testInfo.retry}${testInfo.repeatEachIndex}${Date.now()}`;

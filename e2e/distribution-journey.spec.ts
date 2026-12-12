@@ -6,21 +6,13 @@ import { createPayment } from './line-items-page';
 import { goTo } from './navigation';
 import { addPastorNequi, enterAsNewPastor, registerChurch, signInAndAccept } from './own-church';
 
-/**
- * The whole of spec 156 (issue 167): the treasurer sets up the line items, fills
- * the distribution from the template with the tithe of tithes proposed, fixes an
- * overdraft, closes, finds it in the book and the minutes, and the next one
- * starts from it. A pastor reads it all, without forms. Invented figures.
- */
 test('reparto de punta a punta: rubros, plantilla, sobregiro, cierre, libro, acta, la siguiente y el pastor', async ({ page }, testInfo) => {
-  // The whole spec in one journey: each expect keeps its own 5 s.
   test.setTimeout(180_000);
   const church = registerChurch('Reparto completo', 'Rosa Completa', `${testInfo.project.name} ${testInfo.retry} ${Date.now()}`);
   await addPastorNequi(church.email);
   await signInAndAccept(page, church);
   await addMember(page, 'Familia Ríos Prueba');
 
-  // 1. A line item of payment, and one of transfer: the one a new fund is born with.
   await page.goto('/rubros');
   await createPayment(page, 'Arriendo');
   await goTo(page, 'Fondos');
@@ -41,7 +33,6 @@ test('reparto de punta a punta: rubros, plantilla, sobregiro, cierre, libro, act
     await save(income, 'Ingreso');
   }
 
-  // 2. The distribution comes from the template, with the tithe of tithes proposed first.
   await goTo(page, 'Conciliar');
   await page.getByRole('button', { name: 'Abrir conciliación' }).click();
   await countEnvelope(page.getByRole('region', { name: 'Sobres' }), 'Familia Ríos Prueba', '1456789');
@@ -54,7 +45,6 @@ test('reparto de punta a punta: rubros, plantilla, sobregiro, cierre, libro, act
   await group('Arriendo').getByLabel('Monto de Arriendo en Efectivo').pressSequentially('500000');
   await group('Construcción').getByLabel('Monto de Construcción en Efectivo').pressSequentially('200000');
 
-  // 3. The line of the pastor, divided; the overdraft is warned, fixed, and it closes.
   const payroll = group(/^Nómina/);
   await payroll.getByLabel('Concepto de Nómina').fill('Pastor Samuel Ortiz');
   await payroll.getByLabel('Monto de Pastor Samuel Ortiz en Efectivo').pressSequentially('1000000');
@@ -76,7 +66,6 @@ test('reparto de punta a punta: rubros, plantilla, sobregiro, cierre, libro, act
   await page.getByRole('alertdialog', { name: 'Cerrar conciliación' }).getByRole('button', { name: 'Cerrar', exact: true }).click();
   await expect(distribution).toHaveCount(0);
 
-  // 4. The distribution in the minutes, and its entries in the book.
   await page.getByRole('region', { name: 'Conciliaciones cerradas' }).getByRole('link', { name: /Ver acta/ }).first().click();
   const minutes = page.getByRole('region', { name: 'Reparto', exact: true });
   await expect(minutes.getByRole('listitem').first()).toContainText('Diezmo de diezmos');
@@ -90,7 +79,6 @@ test('reparto de punta a punta: rubros, plantilla, sobregiro, cierre, libro, act
   await expect(entryLine(page, 'Arriendo').filter({ hasText: '$500.000' })).toContainText('Conciliado');
   await expect(entryLine(page, 'Construcción').filter({ hasText: '$200.000' })).toContainText('Conciliado');
 
-  // 5. The next one comes filled; the tithe of tithes is not copied: it is the one of its own tithes.
   await goTo(page, 'Conciliar');
   await page.getByRole('button', { name: 'Abrir conciliación' }).click();
   await expect(distribution).toContainText('Sale lleno con el último reparto cerrado.');
@@ -101,7 +89,6 @@ test('reparto de punta a punta: rubros, plantilla, sobregiro, cierre, libro, act
   await countEnvelope(page.getByRole('region', { name: 'Sobres' }), 'Familia Ríos Prueba', '309000');
   await expect(tithe.getByLabel('Monto de Diezmo de diezmos en Efectivo')).toHaveValue('30.000');
 
-  // The pastor sees it all, without forms.
   await enterAsNewPastor(page, church);
   await goTo(page, 'Actas');
   await expect(distribution).toContainText('Usted ve el reparto en modo de solo lectura.');

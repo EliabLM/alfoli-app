@@ -3,11 +3,6 @@ import { expectNoSidewaysScroll } from './layout';
 import { goTo } from './navigation';
 import { registerChurch, signInAndAccept } from './own-church';
 
-/**
- * The screen Fondos (issue 172). Its own church: a fund with an opening
- * balance and its line item would change what the other specs count.
- */
-
 const card = (page: Page, name: string) => page.getByRole('listitem', { name, exact: true });
 const toast = (page: Page) => page.getByRole('status');
 const link = (page: Page, name: string, balance: string) =>
@@ -32,11 +27,9 @@ test('the treasurer creates funds with and without money, renames, deactivates a
   await expect(card(page, 'General')).toHaveCount(0);
   await expect(page.getByText('Por ahora la iglesia solo tiene el Diezmo de diezmos.', { exact: false })).toBeVisible();
 
-  // With what it had on paper.
   await createFund(page, 'Misiones', '200000');
   await expect(toast(page)).toContainText('Se creó el fondo «Misiones» y su rubro de traslado. Saldrá en el próximo reparto.');
   await expect(link(page, 'Misiones', '$200.000')).toContainText('Entró $200.000 · Saldo inicial');
-  // Without.
   await createFund(page, 'Ayuda');
   await expect(link(page, 'Ayuda', '$0')).toContainText('Sin movimientos todavía');
   await expect(page.getByText('3 fondos apartados')).toBeVisible();
@@ -48,11 +41,9 @@ test('the treasurer creates funds with and without money, renames, deactivates a
   await card(page, 'Ayuda').getByRole('button', { name: 'Guardar' }).click();
   await expect(link(page, 'Ayuda social', '$0')).toBeVisible();
 
-  // With money it is not deactivated.
   await card(page, 'Misiones').getByRole('button', { name: 'Desactivar' }).click();
   await expect(card(page, 'Misiones').getByRole('alert')).toContainText('No se puede desactivar: el fondo tiene $200.000.');
 
-  // With nothing, it asks and goes to the deactivated ones; from there it comes back.
   await card(page, 'Ayuda social').getByRole('button', { name: 'Desactivar' }).click();
   await expect(card(page, 'Ayuda social')).toContainText('¿Desactivar «Ayuda social»?');
   await card(page, 'Ayuda social').getByRole('button', { name: 'Desactivar' }).click();
@@ -64,12 +55,10 @@ test('the treasurer creates funds with and without money, renames, deactivates a
   await expect(toast(page)).toContainText('Se reactivó «Ayuda social» y su rubro de traslado');
   await expect(link(page, 'Ayuda social', '$0')).toBeVisible();
 
-  // The card opens the ledger of the fund, with the opening balance as its first entry.
   await link(page, 'Misiones', '$200.000').click();
   await expect(page.getByRole('heading', { level: 1, name: 'Misiones' })).toBeVisible();
   await expect(page.getByRole('listitem', { name: 'Saldo inicial', exact: true })).toContainText('Entra $200.000');
 
-  // The line item of each fund is in the catalog, for the distribution.
   await goTo(page, 'Rubros');
   await expect(page.getByRole('listitem').filter({ hasText: 'Misiones' })).toBeVisible();
 });

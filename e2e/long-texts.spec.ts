@@ -4,12 +4,6 @@ import { entryLine, openAccountTransfer, openRecord, pickFund, save } from './le
 import { goTo } from './navigation';
 import { registerChurch, signInAndAccept } from './own-church';
 
-/**
- * Issue 142: a text over its limit is refused whole with its message, never cut
- * by the browser. Every one is pasted, which is what `maxlength` cuts in silence.
- */
-
-/** A text one character over `limit`, with no spaces the server could collapse. */
 const over = (limit: number) => 'x'.repeat(limit + 1);
 
 async function paste(field: Locator, text: string) {
@@ -20,7 +14,6 @@ async function paste(field: Locator, text: string) {
   await expect(field).toHaveValue(text);
 }
 
-/** Saves and expects the refusal, with the whole text still in the field. */
 async function refused(scope: Locator, field: Locator, button: string, message: string) {
   const text = await field.inputValue();
   await scope.getByRole('button', { name: button }).click();
@@ -37,7 +30,6 @@ test('a pasted name over 60 characters is refused whole in funds, ministries and
   const church = registerChurch('Nombres', 'Rosa Nombres', `${testInfo.project.name} ${testInfo.retry} ${Date.now()}`);
   await signInAndAccept(page, church);
 
-  // A fund is created in its own window (issue 172) and renamed in its card.
   await page.goto('/fondos');
   const fundMessage = 'El nombre del fondo debe tener como máximo 60 caracteres.';
   await page.getByRole('button', { name: 'Crear fondo' }).click();
@@ -59,21 +51,18 @@ test('a pasted name over 60 characters is refused whole in funds, ministries and
     const message = `El nombre del ${noun} debe tener como máximo 60 caracteres.`;
     await page.goto(path);
 
-    // Creating: what was typed and marked stays, to be corrected.
     const create = page.locator('form').filter({ has: page.getByLabel(`Nombre del ${noun} nuevo`) });
     const field = create.getByLabel(`Nombre del ${noun} nuevo`);
     await paste(field, over(60));
     await refused(create, field, `Crear ${noun}`, message);
     await page.screenshot({ path: testInfo.outputPath(`${noun}-nuevo.png`) });
 
-    // Corrected, it is saved and the form is empty again.
     await field.fill(`Prueba ${noun}`);
     await create.getByRole('button', { name: `Crear ${noun}` }).click();
     const item = page.getByRole('listitem').filter({ hasText: `Prueba ${noun}` });
     await expect(item).toBeVisible();
     await expect(field).toHaveValue('');
 
-    // Renaming.
     await item.getByRole('button', { name: 'Renombrar' }).click();
     const rename = item.getByLabel('Nuevo nombre');
     await paste(rename, over(60));
@@ -82,7 +71,6 @@ test('a pasted name over 60 characters is refused whole in funds, ministries and
     await expect(page.getByText('xxxxxxxxxx')).toHaveCount(0);
   }
 
-  // A line item has one form for creating and for editing.
   const message = 'El nombre del rubro debe tener como máximo 60 caracteres.';
   await page.goto('/rubros');
   await page.getByRole('button', { name: 'Crear rubro' }).click();
@@ -104,13 +92,11 @@ test('a pasted name over 60 characters is refused whole in funds, ministries and
 });
 
 test('a pasted concept, note or reason over its limit is refused whole, never cut (#142)', async ({ page }, testInfo) => {
-  // The book, a whole reconciliation and a reversal in one church.
   test.slow();
   const church = registerChurch('Textos', 'Rosa Textos', `${testInfo.project.name} ${testInfo.retry} ${Date.now()}`);
   await signInAndAccept(page, church);
   const conceptMessage = 'El concepto debe tener como máximo 200 caracteres.';
 
-  // An income of the book.
   await page.goto('/libro');
   const income = await openRecord(page, 'Ingreso');
   await income.getByLabel('Monto').pressSequentially('20000');
@@ -121,7 +107,6 @@ test('a pasted concept, note or reason over its limit is refused whole, never cu
   await income.getByLabel('Concepto').fill('Ofrenda de prueba');
   await save(income, 'Ingreso');
 
-  // The transfer between accounts of the book, in its panel.
   const accounts = await openAccountTransfer(page);
   await accounts.getByLabel('Monto').pressSequentially('1000');
   await accounts.getByRole('radiogroup', { name: 'Cuenta de origen' }).getByRole('radio', { name: /^Efectivo/ }).check({ force: true });
@@ -132,7 +117,6 @@ test('a pasted concept, note or reason over its limit is refused whole, never cu
   await expect(accounts.getByLabel('Concepto (opcional)')).toHaveValue(over(200));
   await accounts.getByRole('button', { name: 'Cerrar sin guardar' }).click();
 
-  // The count: a cash offering and an offering by transfer.
   await goTo(page, 'Conciliar');
   await page.getByRole('button', { name: 'Abrir conciliación' }).click();
   await showPart(page, 'Ofrendas');
@@ -148,14 +132,12 @@ test('a pasted concept, note or reason over its limit is refused whole, never cu
   await paste(transfers.getByLabel('Concepto (opcional)'), over(200));
   await refused(transfers, transfers.getByLabel('Concepto (opcional)'), 'Guardar transferencia', conceptMessage);
 
-  // The note of the real money.
   await showPart(page, 'Plata real');
   const cash = page.getByRole('region', { name: 'Plata real' }).getByRole('group', { name: 'Efectivo' });
   await cash.getByLabel('Efectivo que tienen los pastores').pressSequentially('20000');
   await paste(cash.getByLabel('Nota de la diferencia'), over(500));
   await refused(cash, cash.getByLabel('Nota de la diferencia'), 'Guardar', 'La nota debe tener como máximo 500 caracteres.');
 
-  // The reason of a reversal, of the income once reconciled.
   const open = page.getByRole('region', { name: /conciliación abierta/i });
   await open.getByRole('checkbox', { name: church.treasurer }).check();
   await open.getByRole('button', { name: 'Cerrar conciliación' }).click();

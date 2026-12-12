@@ -10,4 +10,6 @@ El formulario guarda un movimiento por cada fondo y cuenta con plata, y pone la 
 
 El acta de apertura se fecha con los saldos, no con el día en que se cargaron.
 
+La bitácora tampoco la nombra por su quincena, que después tendrá una conciliación real: la nombra «Saldos iniciales», y en lo que cambió dice la fecha de los saldos ([#74](https://github.com/EliabLM/alfoli-app/issues/74), [#76](https://github.com/EliabLM/alfoli-app/issues/76)).
+
 Aplica a: `src/domain/opening-balance.ts`, `src/domain/reconciliation.ts` y `src/server/treasury/opening-balances.ts`.

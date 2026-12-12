@@ -6,15 +6,12 @@ import { registerChurch, signInAndAccept } from './own-church';
 import { openRecord, pickAccount, pickFund, save } from './ledger-page';
 
 test('conteo: envelopes, cash offerings, transfers and distribution go into the open reconciliation', async ({ page }, testInfo) => {
-  // A long journey in one test: on a loaded machine the whole of it does not fit
-  // in the default 30 s. Each expect keeps its own 5 s.
   test.slow();
   const church = registerChurch('Conteo', 'Rosa Conteo', `${testInfo.project.name} ${testInfo.retry} ${Date.now()}`);
   await signInAndAccept(page, church);
   await addMember(page, 'Familia Ríos Prueba');
   await addMember(page, 'Marta Inventada');
 
-  // A transfer recorded before the meeting.
   await page.goto('/libro');
   const form = await openRecord(page, 'Ingreso');
   await form.getByLabel('Monto').pressSequentially('200000');
@@ -46,14 +43,12 @@ test('conteo: envelopes, cash offerings, transfers and distribution go into the 
   await save(expense, 'Gasto');
   await expect(distribution.getByRole('listitem').filter({ hasText: 'Aseo del templo' })).toContainText('$80.000');
 
-  // The transfers are still what was recorded before the meeting.
   await showPart(page, 'Transferencias');
   await expect(transfers.getByTestId('transfers-offerings')).toHaveText('$200.000');
   await expect(page.getByRole('heading', { name: '5 movimientos pendientes' })).toBeVisible();
   await expectNoSidewaysScroll(page);
   await page.screenshot({ path: testInfo.outputPath('conteo.png'), fullPage: true });
 
-  // An envelope is corrected in its own screen, which comes back to the meeting.
   await showPart(page, 'Sobres');
   await envelopes.getByRole('link', { name: 'Corregir el sobre de Marta Inventada' }).click();
   await expect(page.getByRole('heading', { name: 'Editar movimiento' })).toBeVisible();
@@ -70,7 +65,6 @@ test('conteo: envelopes, cash offerings, transfers and distribution go into the 
 
   await expect(envelopes).toHaveCount(0);
   const closed = page.getByRole('region', { name: 'Conciliaciones cerradas' });
-  // The five counted and the line of the tithe of tithes, which the closing passes to the book.
   await expect(closed.getByRole('listitem').first()).toContainText('6 movimientos');
 });
 
@@ -84,7 +78,6 @@ test('back in the meeting, the count shows what was counted even if the menu pre
   await countEnvelope(envelopes, 'Marta Inventada', '50000');
   await expect(envelopes.getByTestId('envelopes-total')).toHaveText('$50.000');
 
-  // Next preloads a link of the menu when the pointer or the finger gets near it.
   const preloaded = page.waitForResponse(
     (response) => response.url().includes('/conciliacion?') && response.request().headers()['next-router-prefetch'] === '1',
   );

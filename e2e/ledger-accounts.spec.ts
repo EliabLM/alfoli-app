@@ -2,12 +2,6 @@ import { expect, test, type Page } from '@playwright/test';
 import { accountBalances, entryLine, isPhone, openAccountTransfer, openRecord, pickAccount, pickFund, save } from './ledger-page';
 import { addPastorNequi, registerChurch, signInAndAccept } from './own-church';
 
-/**
- * The book by account (spec 155, issue 158): a third account, an expense that
- * leaves it below zero, the balances that filter the book, and the transfer
- * between accounts that fixes it.
- */
-
 async function enter(page: Page, tag: string) {
   const church = registerChurch('Cuentas', 'Rosa Cuentas', tag);
   await addPastorNequi(church.email);
@@ -45,7 +39,6 @@ test('libro por cuenta: an expense warns before leaving its account below zero, 
   await expect(byAccount.getByRole('listitem')).toHaveText(['Efectivo$100.000', 'Nequi del tesorero$0', 'Nequi del pastor · En negativo−$60.000']);
   await expect(entryLine(page, 'Gasto desde el Nequi del pastor')).toContainText('Nequi del pastor');
 
-  // Touching an account filters the book by it; touching it again shows everything.
   await byAccount.getByRole('button', { name: /^Nequi del pastor/ }).click();
   await expect(page).toHaveURL(/cuenta=/);
   await expect(entryLine(page, 'Gasto desde el Nequi del pastor')).toBeVisible();
@@ -62,7 +55,6 @@ test('trasladar entre cuentas: the money goes from one account to the other, the
   const transfer = await openAccountTransfer(page);
   await expect(transfer.getByText('De su Nequi al del pastor, o consignar el efectivo. El total no cambia.')).toBeVisible();
   await transfer.getByLabel('Monto').pressSequentially('40000');
-  // The money of the accounts is that of the fund General (issue 173): the form asks no fund.
   await expect(transfer.getByLabel('Fondo')).toHaveCount(0);
   const from = transfer.getByRole('radiogroup', { name: 'Cuenta de origen' });
   const to = transfer.getByRole('radiogroup', { name: 'Cuenta de destino' });
@@ -81,7 +73,6 @@ test('trasladar entre cuentas: the money goes from one account to the other, the
   await expect(byAccount.getByRole('listitem')).toHaveText(['Efectivo$60.000', 'Nequi del tesorero$0', 'Nequi del pastor$40.000']);
   await expect(byAccount).toContainText('Total $100.000');
 
-  // Filtered by the account it came into, it shows with its sign.
   await (await accountBalances(page)).getByRole('button', { name: /^Nequi del pastor/ }).click();
   await expect(entryLine(page, 'Traslado entre cuentas')).toContainText(isPhone(page) ? '+$40.000' : '$40.000');
 });

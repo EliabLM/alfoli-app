@@ -6,17 +6,12 @@ import { goTo } from './navigation';
 import { bothThemes } from './offline';
 import { registerChurch, signInAndAccept } from './own-church';
 
-/** Issue 129: several cash offerings in the count of one reconciliation. */
-
 test('ofrendas en efectivo: se anotan varias, se corrigen y se borran, y el pastor solo las ve', async ({ page, context }, testInfo) => {
-  // A long journey in one test: on a loaded machine the whole of it does not fit
-  // in the default 30 s. Each expect keeps its own 5 s.
   test.slow();
   const tag = `${testInfo.project.name} ${testInfo.retry} ${Date.now()}`;
   const church = registerChurch('Ofrendas', 'Rosa Ofrendas', tag);
   await signInAndAccept(page, church);
 
-  // A cash offering recorded in the book before the meeting.
   await page.goto('/libro');
   const income = await openRecord(page, 'Ingreso');
   await income.getByLabel('Monto').pressSequentially('20000');
@@ -44,7 +39,6 @@ test('ofrendas en efectivo: se anotan varias, se corrigen y se borran, y el past
   await expect(offerings).toContainText('2 ofrendas');
   await expect(offerings.getByTestId('loose-cash-total')).toHaveText('$786.000');
 
-  // Corrected without leaving the count.
   await offerings.getByRole('button', { name: 'Corregir Ofrenda Ferretería de Prueba' }).click();
   await expect(offerings).toContainText('Corrigiendo "Ofrenda Ferretería de Prueba".');
   await expect(offerings.getByLabel('Monto')).toHaveValue('300.000');
@@ -58,7 +52,6 @@ test('ofrendas en efectivo: se anotan varias, se corrigen y se borran, y el past
   await offerings.scrollIntoViewIfNeeded();
   await bothThemes(page, (file) => testInfo.outputPath(file), 'ofrendas');
 
-  // Deleting asks first.
   await offerings.getByRole('button', { name: 'Borrar Ofrenda suelta' }).click();
   const dialog = page.getByRole('alertdialog', { name: '¿Borrar "Ofrenda suelta"?' });
   await expect(dialog).toContainText('Sale del conteo y del libro, y el total de ofrendas baja $486.000.');
@@ -72,7 +65,6 @@ test('ofrendas en efectivo: se anotan varias, se corrigen y se borran, y el past
   await expect(offerings).toContainText('1 ofrenda');
   await expect(offerings.getByTestId('loose-cash-total')).toHaveText('$250.000');
 
-  // The pastor sees the list, without forms.
   const pastor = { email: `pastor-${tag.replace(/\W+/g, '-')}@ejemplo.test`, password: 'clave-del-pastor-1' };
   await goTo(page, 'Equipo');
   await page.getByRole('button', { name: 'Invitar a un pastor' }).filter({ visible: true }).click();
@@ -87,7 +79,6 @@ test('ofrendas en efectivo: se anotan varias, se corrigen y se borran, y el past
   await page.getByRole('button', { name: 'Crear clave y entrar' }).click();
   await expect(page.getByRole('heading', { name: church.name })).toBeVisible();
 
-  // goTo looks at the menu as it is: wait for it after signing in.
   await expect(page.getByRole('navigation', { name: 'Principal' }).getByRole('link', { name: 'Actas', exact: true })).toBeVisible();
   await goTo(page, 'Actas');
   await expect(page.getByText('Usted ve el conteo en modo de solo lectura.')).toBeVisible();

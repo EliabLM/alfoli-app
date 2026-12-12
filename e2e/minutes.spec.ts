@@ -18,7 +18,6 @@ import { registerChurch, signInAndAccept } from './own-church';
 
 const daysAgo = (days: number) => new Date(Date.now() - days * 24 * 60 * 60 * 1000);
 
-/** What the app cannot do from its screens, such as a meeting held weeks ago, is done through the service. */
 async function withService<T>(email: string, work: (db: ReturnType<typeof createDb>, userId: string) => Promise<T>): Promise<T> {
   const db = createDb(process.env.DATABASE_URL_APP!);
   try {
@@ -36,7 +35,6 @@ async function recordOffering(page: Page, concept: string, amount: string, date?
   await form.getByLabel('Concepto').fill(concept);
   if (date) await form.getByLabel('Fecha').fill(date);
   await save(form, 'Ingreso');
-  // The book reloads: wait for the line before the next one.
   await expect(entryLine(page, concept)).toBeVisible();
 }
 
@@ -55,7 +53,6 @@ async function expectMinutes(page: Page, treasurer: string) {
   await expect(page.getByRole('main').getByText(/^Reunión del /)).toBeVisible();
   await expect(page.getByRole('region', { name: 'Presentes' })).toContainText(treasurer);
 
-  // On top, the summary of the fortnight as the sheet of the meeting.
   const summary = page.getByRole('region', { name: 'Resumen de la quincena' });
   for (const [term, amount] of [
     ['Diezmos', '$0'],
@@ -69,7 +66,6 @@ async function expectMinutes(page: Page, treasurer: string) {
     await expect(summary.getByRole('term').filter({ hasText: new RegExp(`^${term}$`) }).locator('xpath=following-sibling::dd[1]')).toHaveText(amount);
   }
 
-  // The entries by blocks, each with its subtotal; an empty block is not there.
   const offerings = page.getByRole('region', { name: 'Ofrendas', exact: true });
   await expect(offerings.getByTestId('block-head')).toContainText('2 ofrendas');
   await expect(offerings.getByTestId('block-head')).toContainText('$300.000');
@@ -77,11 +73,9 @@ async function expectMinutes(page: Page, treasurer: string) {
   await expect(offerings.getByRole('listitem').filter({ hasText: 'Ofrenda del culto' })).not.toContainText('Fecha anterior');
   await expect(page.getByRole('region', { name: 'Diezmos', exact: true })).toHaveCount(0);
   await expect(page.getByRole('region', { name: 'Reparto' })).toHaveCount(0);
-  // The totals by fund and the section of the tithe of tithes are gone.
   await expect(page.getByRole('region', { name: 'Totales por fondo' })).toHaveCount(0);
   await expect(page.getByRole('region', { name: 'Diezmo de diezmos' })).toHaveCount(0);
 
-  // At the end, the control: what the book said and the money there was.
   const control = page.getByRole('region', { name: 'Control' });
   const cash = control.getByRole('group', { name: 'Efectivo' });
   await expect(cash).toContainText('Según el libro$300.000');
@@ -98,7 +92,6 @@ test('acta: the treasurer and the pastor read the minutes of a closed reconcilia
   await signInAndAccept(page, church);
   await page.goto('/libro');
   await recordOffering(page, 'Ofrenda del culto', '250000');
-  // Dated well before the fortnight: it comes in late.
   await recordOffering(page, 'Ofrenda olvidada', '50000', localDate(daysAgo(60)));
 
   await goTo(page, 'Conciliar');
@@ -119,7 +112,6 @@ test('acta: the treasurer and the pastor read the minutes of a closed reconcilia
   await expectMinutes(page, church.treasurer);
   await page.screenshot({ path: testInfo.outputPath('acta-tesorero.png'), fullPage: true });
 
-  // The pastor joins and reads the same minutes from Actas, with nothing to change.
   const pastor = { email: church.email.replace('tesorero-', 'pastor-'), password: 'clave-del-pastor-1' };
   const { token } = await withService(church.email, (db, userId) => invitePastor(db, userId, { email: pastor.email }));
   const db = createDb(process.env.DATABASE_URL_APP!);
@@ -139,7 +131,6 @@ test('acta: the treasurer and the pastor read the minutes of a closed reconcilia
   await goTo(page, 'Actas');
   await page.getByRole('link', { name: /Ver acta/ }).click();
   await expectMinutes(page, church.treasurer);
-  // Nothing to change: the only button prints.
   await expect(page.getByRole('main').getByRole('button')).toHaveText(['Imprimir / guardar PDF']);
   await expect(page.getByRole('main').getByRole('textbox')).toHaveCount(0);
   await page.screenshot({ path: testInfo.outputPath('acta-pastor.png'), fullPage: true });
@@ -153,7 +144,6 @@ test('acta: «Acta anterior» and «Acta siguiente» move between the closed rec
       const { id } = await openReconciliation(db, userId, instant);
       await closeReconciliation(db, userId, { reconciliationId: id, attendeeIds: [userId] });
     }
-    // The open one is never a minutes to go to.
     await openReconciliation(db, userId);
   });
   const [older, newer] = instants.map((instant) => fortnightName(fortnightOf(localDate(instant))));
@@ -164,7 +154,6 @@ test('acta: «Acta anterior» and «Acta siguiente» move between the closed rec
   await goTo(page, 'Conciliar');
   await page.getByRole('region', { name: 'Conciliaciones cerradas' }).getByRole('link', { name: /Ver acta/ }).first().click();
 
-  // The last one: there is nothing after it.
   await expect(title(newer)).toBeVisible();
   await expect(others.getByRole('link', { name: 'No hay un acta siguiente' })).toBeDisabled();
   await expectNoSidewaysScroll(page);
@@ -224,7 +213,6 @@ test('anulado después: the minutes keep the entry, say it was reversed and lead
   await expect(page.getByRole('region', { name: 'Anulaciones' })).toContainText('Se registró dos veces');
 });
 
-/** The amount of a line of the summary of the fortnight on screen. */
 async function expectSummary(page: Page, lines: [string, string][]) {
   const summary = page.getByRole('region', { name: 'Resumen de la quincena' });
   for (const [term, amount] of lines) {
@@ -232,7 +220,6 @@ async function expectSummary(page: Page, lines: [string, string][]) {
   }
 }
 
-/** Every colour on the sheet is a gray: it prints in black and white. */
 async function expectBlackAndWhite(page: Page) {
   const coloured = await page.evaluate(() =>
     [...document.querySelectorAll('html, body, article, article *')].flatMap((element) => {
@@ -249,13 +236,11 @@ async function expectBlackAndWhite(page: Page) {
   expect(coloured).toEqual([]);
 }
 
-// The whole spec 175 from end to end.
 test('acta completa: close with a distribution, read the minutes, print them and go to the one before', async ({ page }, testInfo) => {
   const church = registerChurch('Acta completa', 'Rosa Completa', `${testInfo.project.name} ${testInfo.retry} ${Date.now()}`);
   await signInAndAccept(page, church);
   await addMember(page, 'Familia Ríos Prueba');
 
-  // The meeting before took an offering and an expense of the same amount, so it left nothing.
   await page.goto('/libro');
   await recordOffering(page, 'Ofrenda anterior', '10000');
   await recordExpense(page, 'Recibo repetido', '10000');
@@ -263,7 +248,6 @@ test('acta completa: close with a distribution, read the minutes, print them and
   await withService(church.email, async (db, userId) => {
     const { id } = await openReconciliation(db, userId, before);
     await closeReconciliation(db, userId, { reconciliationId: id, attendeeIds: [userId] });
-    // The expense is reversed afterwards: this fortnight takes the reversal.
     const receipt = (await getMinutes(db, userId, id))!.movements.find((row) => row.concept === 'Recibo repetido')!;
     await reverseEntry(db, userId, receipt.id, { reason: 'Se registró dos veces' });
   });
@@ -274,7 +258,6 @@ test('acta completa: close with a distribution, read the minutes, print them and
   await page.getByRole('button', { name: 'Abrir conciliación' }).click();
   await countEnvelope(page.getByRole('region', { name: 'Sobres' }), 'Familia Ríos Prueba', '200000');
   await countOffering(page.getByRole('region', { name: 'Ofrendas en efectivo' }), '50000');
-  // The distribution of the meeting: the 10 % of the tithes goes to the Diezmo de diezmos.
   await expect(page.getByLabel('Monto de Diezmo de diezmos en Efectivo')).toHaveValue('20.000');
   await showPart(page, 'Plata real');
   const cash = page.getByRole('region', { name: 'Plata real' }).getByRole('group', { name: 'Efectivo' });
@@ -304,20 +287,17 @@ test('acta completa: close with a distribution, read the minutes, print them and
   await expect(block('Diezmos').getByRole('listitem')).toContainText(['Familia Ríos Prueba']);
   await expect(block('Diezmos').getByTestId('block-head')).toContainText('$200.000');
   await expect(block('Ofrendas').getByTestId('block-head')).toContainText('$50.000');
-  // The tithe of tithes is a line of the distribution (issue 167): what there was, less the bulbs and the reversal, and what was left.
   await expect(block('Reparto').getByRole('group', { name: 'Lo que queda' })).toContainText('Disponible$230.000Total repartido$20.000Queda$210.000');
   await expect(block('Otros gastos').getByRole('listitem')).toContainText(['Compra de bombillos']);
   await expect(block('Anulaciones')).toContainText('Anula «Recibo repetido» (Se registró dos veces)');
   await expect(block('Control').getByRole('group', { name: 'Efectivo', exact: true })).toContainText('Cuadra');
 
-  // The treasurer uses the dark theme: the app keeps it in this device.
   await page.evaluate(() => localStorage.setItem('theme', 'dark'));
   await page.reload();
   const root = page.locator('html');
   await expect(root).toHaveClass(/\bdark\b/);
   await expect(root).toHaveCSS('color-scheme', 'dark');
 
-  // The button opens the printing of the browser.
   const print = page.getByRole('button', { name: 'Imprimir / guardar PDF' });
   await expect(print).toBeVisible();
   await expectContentToFit(print);
@@ -331,12 +311,10 @@ test('acta completa: close with a distribution, read the minutes, print them and
   await print.click();
   await expect(page.locator('body')).toHaveAttribute('data-printed', 'yes');
 
-  // The sheet is only on paper: no menu, no buttons and in black and white, whatever the theme.
   const sheet = page.getByRole('article', { name: 'Hoja de impresión' });
   await expect(sheet).toBeHidden();
   await page.emulateMedia({ media: 'print', colorScheme: 'dark' });
   await expect(sheet).toBeVisible();
-  // With «background graphics» on, a dark color scheme paints the margins of the paper black (issue #212).
   await expect(root).toHaveClass(/\bdark\b/);
   await expect(root).toHaveCSS('color-scheme', 'light');
   await expect(page.getByRole('navigation')).toHaveCount(0);
@@ -356,11 +334,9 @@ test('acta completa: close with a distribution, read the minutes, print them and
   await page.pdf({ path: testInfo.outputPath('acta-impresa.pdf'), preferCSSPageSize: true });
   await page.emulateMedia({ media: null, colorScheme: null });
 
-  // And from there to the minutes before.
   await page.getByRole('navigation', { name: 'Otras actas' }).getByRole('link', { name: `Acta anterior: ${older}` }).click();
   await expect(title(older)).toBeVisible();
   await expect(print).toBeVisible();
-  // It keeps the expense that was reversed later, says where and leads there; on paper, without the link.
   const reversed = `Anulado en la ${newer}`;
   const link = block('Otros gastos').getByRole('listitem').filter({ hasText: 'Recibo repetido' }).getByRole('link', { name: `${reversed} · Ver acta` });
   await expect(link).toBeVisible();
@@ -392,7 +368,6 @@ test('quincena saltada: the treasurer is told which fortnight was left without a
   await expectNoSidewaysScroll(page);
   await page.screenshot({ path: testInfo.outputPath('quincena-saltada.png'), fullPage: true });
 
-  // It only warns: the meeting opens, and the warning stays until it closes.
   await page.getByRole('button', { name: 'Abrir conciliación' }).click();
   const open = page.getByRole('region', { name: /conciliación abierta/i });
   await expect(open).toBeVisible();

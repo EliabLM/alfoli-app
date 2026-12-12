@@ -8,7 +8,7 @@ Los fondos, las cuentas, los ministerios, los rubros y los miembros se desactiva
 
 **Un fondo o una cuenta se desactiva solo con saldo cero,** para no esconder plata. El saldo de una cuenta es el del fondo General. Si una cuenta desactivada todavía tiene saldo, sigue en el Libro, el Inicio y la conciliación; un fondo, en los desactivados de la pantalla Fondos, pero no en el Inicio. En un fondo desactivado ningún cambio puede mover su saldo: ni una salida, ni una anulación, ni un saldo inicial, ni editar el monto de un movimiento. Corregir el concepto o la fecha de un movimiento pendiente del libro sí se puede; una salida no se toca hasta reactivar el fondo.
 
-**Una cuenta se desactiva sin preguntar,** porque se puede reactivar; si todavía tiene plata, su fila dice por qué no y cómo moverla. Un fondo sí pregunta antes.
+**Una cuenta se desactiva sin preguntar,** porque se puede reactivar; si todavía tiene plata, su fila dice por qué no y cómo moverla. Un fondo y un miembro sí preguntan antes.
 
 **En la búsqueda de miembros,** uno desactivado sale aparte: el tesorero ve por qué no se le ofrece y dónde activarlo. Crear otro con el mismo nombre pide activar el que ya existe, igual que en las cuentas.
 

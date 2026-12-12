@@ -15,7 +15,6 @@ async function signIn(page: Page) {
 test('registrar un gasto: the treasurer records expenses of the fund General and sees the related-party payments apart', async ({
   page,
 }, testInfo) => {
-  // Both projects (laptop and celular) and a retry share one database: one name each.
   const tag = `${testInfo.project.name} ${testInfo.retry}`;
   const lineItem = `Aseo ${tag}`;
   await signIn(page);
@@ -34,10 +33,8 @@ test('registrar un gasto: the treasurer records expenses of the fund General and
   const amount = form.getByLabel('Monto');
   await amount.pressSequentially('120000');
   await expect(amount).toHaveValue('120.000');
-  // The expense leaves the fund General (issue 173): the form asks no fund.
   await expect(form.getByRole('group', { name: 'Fondo' })).toHaveCount(0);
   await form.getByLabel('Ministerio').selectOption({ label: 'Administración' });
-  // An expense takes a line item that is a payment: a transfer is not offered.
   await expect(form.getByLabel('Rubro').getByRole('option', { name: 'Diezmo de diezmos' })).toHaveCount(0);
   await form.getByLabel('Rubro').selectOption({ label: lineItem });
   await form.getByLabel('Concepto').fill(`Aseo del templo ${tag}`);
@@ -54,7 +51,6 @@ test('registrar un gasto: the treasurer records expenses of the fund General and
   await expect(row).toContainText('$120.000');
   await expect(page.getByText('8-dic-2026').filter({ visible: true }).first()).toBeVisible();
 
-  // A second expense that is not a related-party payment, from the Nequi.
   form = await openRecord(page, 'Gasto');
   await form.getByLabel('Monto').pressSequentially('30000');
   await form.getByLabel('Ministerio').selectOption({ label: 'Administración' });
@@ -63,12 +59,10 @@ test('registrar un gasto: the treasurer records expenses of the fund General and
   await save(form, 'Gasto');
   await expect(entryLine(page, `Papelería ${tag}`)).toBeVisible();
 
-  // The related-party payments are listed apart: only the marked one.
   const apart = page.getByRole('region', { name: 'Pagos a personas vinculadas' });
   await expect(apart.getByRole('row').filter({ hasText: `Aseo del templo ${tag}` })).toBeVisible();
   await expect(apart.getByText(`Papelería ${tag}`)).toHaveCount(0);
 
-  // Fits the screen: no sideways scroll on a phone or a laptop.
   const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
   expect(overflow).toBeLessThanOrEqual(0);
 });

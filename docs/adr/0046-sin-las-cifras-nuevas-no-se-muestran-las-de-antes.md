@@ -8,6 +8,7 @@ Tampoco se ofrece lo que se haría a ciegas:
 
 - En el conteo, los formularios de sobres, ofrendas y transferencias se esconden sin sus listas, porque guardar otra vez registraría dos veces. El del sobre sigue diciendo que el último se guardó.
 - En la conciliación, «Registrar gasto» no se ofrece sin las cifras, y el panel que ya estaba abierto esconde sus formularios, con lo escrito todavía ahí. Si antes se guardó un gasto, los dos dicen que el último se guardó. El panel de registro del Libro sí deja registrar.
+- Lo que no depende de las cifras, como anotar la plata real, se sigue pudiendo escribir.
 - El efectivo contado no se corrige sin sus cifras: sería corregir a ciegas.
 - Las cuentas van sin saldo en las transferencias del conteo y en el panel de registro, del Libro y de la conciliación.
 - La conciliación no se puede cerrar, porque no se puede deshacer. El formulario sigue montado, con los presentes que ya estaban marcados.

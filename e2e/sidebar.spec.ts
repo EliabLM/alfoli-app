@@ -1,12 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 import { TEST_CHURCH } from './fixtures';
 
-/**
- * Menú lateral que se oculta (ALF-35, spec #78): only on a laptop. Visible
- * (248 px) the first time on a device, hidden (72 px) down to its icons, and
- * the device remembers how it was left.
- */
-
 async function signIn(page: Page) {
   await page.goto('/login');
   await page.getByLabel('Correo').fill(TEST_CHURCH.treasurer.email);
@@ -55,7 +49,6 @@ test.describe('laptop, menu hidden', () => {
     const nav = page.getByRole('navigation', { name: 'Principal' });
 
     for (const section of ['Inicio', 'Libro', 'Conciliar', 'Miembros', 'Fondos', 'Cuentas', 'Ministerios', 'Rubros', 'Equipo', 'Bitácora']) {
-      // Off the menu first, as a hand does between two icons, so the last name closes.
       await page.mouse.move(600, 400, { steps: 4 });
       await expect(page.getByRole('tooltip')).toHaveCount(0);
       await nav.getByRole('link', { name: section, exact: true }).hover();

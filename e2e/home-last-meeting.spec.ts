@@ -3,7 +3,6 @@ import { expectNoSidewaysScroll } from './layout';
 import { goTo } from './navigation';
 import { registerChurch, signInAndAccept } from './own-church';
 
-/** Issue 184: the block Última reunión of the home page (Inicio). */
 test('última reunión: not there until the first meeting closes, and it opens its minutes', async ({ page }, testInfo) => {
   test.slow();
   const church = registerChurch('Reunion', 'Rosa Reunion', `${testInfo.project.name} ${testInfo.retry} ${Date.now()}`);

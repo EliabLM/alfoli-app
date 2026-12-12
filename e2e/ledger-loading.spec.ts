@@ -12,7 +12,6 @@ async function signIn(page: Page) {
   await expect(page.getByRole('heading', { name: TEST_CHURCH.name })).toBeVisible();
 }
 
-/** Slows down what the server answers to a navigation, so the loading state can be seen. */
 async function slowNavigations(page: Page, ms: number) {
   await page.route(
     (url) => url.searchParams.has('_rsc'),
@@ -25,11 +24,6 @@ async function slowNavigations(page: Page, ms: number) {
 
 const skeleton = (page: Page) => page.getByLabel('Cargando el libro');
 
-/**
- * Holds what the server answers to a navigation until the returned function is
- * called; prefetches go through. What shows meanwhile is what the user looks at
- * on a slow connection, however fast this machine is.
- */
 async function holdNavigations(page: Page) {
   let release = () => {};
   const released = new Promise<void>((resolve) => (release = resolve));
@@ -43,14 +37,12 @@ async function holdNavigations(page: Page) {
   return release;
 }
 
-/** The skeleton has the shape of the page: the title and no spinner. */
 async function expectSkeleton(page: Page) {
   await expect(skeleton(page)).toBeVisible();
   await expect(skeleton(page).getByRole('heading', { name: 'Libro', exact: true })).toBeVisible();
 }
 
 test('esqueleto de carga del libro: entering the book shows its shape while it loads, and the book follows', async ({ page }) => {
-  // Right after signing in, with the links of the home page already asking for what a tap shows at once.
   const prefetched = page.waitForResponse(
     (response) => new URL(response.url()).pathname === '/libro' && !!response.request().headers()['next-router-prefetch'],
   );
@@ -62,14 +54,12 @@ test('esqueleto de carga del libro: entering the book shows its shape while it l
   await expectSkeleton(page);
   release();
 
-  // The book follows: the treasurer can record (an empty book offers it in its card).
   await expect(page.getByRole('button', { name: /^Registrar/ }).first()).toBeVisible();
   await expect(skeleton(page)).toHaveCount(0);
 });
 
 test('esqueleto de carga desde «Registrar diezmo»: the book shows its shape and then opens the form', async ({ page }) => {
   await signIn(page);
-  // Opening the app anew, which prefetches the links in another order than signing in does.
   await page.reload({ waitUntil: 'networkidle' });
   const release = await holdNavigations(page);
 
@@ -78,13 +68,11 @@ test('esqueleto de carga desde «Registrar diezmo»: the book shows its shape an
   release();
 
   await expect(page.getByRole('dialog').getByRole('button', { name: 'Guardar ingreso' })).toBeVisible();
-  // The address is left clean: a reload does not open the form again.
   await expect(page).toHaveURL(/\/libro$/);
 });
 
 test('esqueleto de carga desde «Trasladar entre cuentas»: the book shows its shape and then opens the transfer', async ({ page }, testInfo) => {
   test.slow();
-  // A church of its own: only an account with money offers the transfer.
   const church = registerChurch('Trasladar', 'Rosa Trasladar', `${testInfo.project.name} ${testInfo.retry} ${Date.now()}`);
   await signInAndAccept(page, church);
   await page.goto('/libro');
@@ -109,12 +97,10 @@ test('esqueleto de carga desde «Trasladar entre cuentas»: the book shows its s
 
   const transfer = page.getByRole('dialog', { name: 'Trasladar entre cuentas' });
   await expect(transfer.getByRole('radiogroup', { name: 'Cuenta de origen' }).getByRole('radio', { name: /^Nequi del tesorero/ })).toBeChecked();
-  // The address is left clean: a reload does not open the transfer again.
   await expect(page).toHaveURL(/\/libro$/);
 });
 
 test('guardar no cuelga el libro: an income, an expense and an edit refresh the book without getting stuck', async ({ page }, testInfo) => {
-  // Both projects (laptop and celular) and a retry share one church: each line has its own concept.
   const tag = `${testInfo.project.name} ${testInfo.retry} ${Date.now()}`;
   await signIn(page);
   await slowNavigations(page, 400);
@@ -137,7 +123,6 @@ test('guardar no cuelga el libro: an income, an expense and an edit refresh the 
   await save(expense, 'Gasto');
   await expect(entryLine(page, `Gasto ${tag}`)).toContainText('$50.000');
 
-  // The edit screen is not the book: it does not borrow its skeleton.
   await entryLine(page, `Ingreso ${tag}`).getByRole('link', { name: 'Editar' }).click();
   await page.waitForTimeout(300);
   await expect(skeleton(page)).toHaveCount(0);

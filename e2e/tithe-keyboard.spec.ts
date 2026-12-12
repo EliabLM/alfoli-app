@@ -5,9 +5,6 @@ import { entryLine, isPhone, openRecord, pickFund } from './ledger-page';
 import { goTo } from './navigation';
 import { registerChurch, signInAndAccept } from './own-church';
 
-/** Spec 113, stories 1 to 8: one tithe after another without leaving the keyboard. */
-
-/** From the empty search: type, mark with the arrows, Enter, the amount, Enter. */
 async function typeTithe(page: Page, form: Locator, typed: string, downs: number, member: string, amount: string) {
   const search = form.getByLabel('Miembro que diezma');
   await expect(search).toBeFocused();
@@ -33,13 +30,11 @@ test('teclado en los sobres: three envelopes in a row without the mouse', async 
   await page.getByRole('button', { name: 'Abrir conciliación' }).click();
   const envelopes = page.getByRole('region', { name: 'Sobres' });
 
-  // The keys are explained where there is a keyboard.
   await expect(envelopes.getByText('en el monto guarda y vuelve al buscador')).toBeVisible({ visible: !isPhone(page) });
 
   await envelopes.getByLabel('Miembro que diezma').focus();
   for (const [typed, downs, member, amount, total] of [
     ['rios', 0, 'Familia Ríos Prueba', '120000', '$120.000'],
-    // «Mario» comes before «Marta»: one arrow down reaches the second match.
     ['mar', 1, 'Marta Inventada', '50000', '$170.000'],
     ['mario', 0, 'Mario Inventado', '30000', '$200.000'],
   ] as const) {
@@ -74,7 +69,6 @@ test('teclado en Nuevo ingreso: the panel stays open for the next tithe, and Esc
   await expect(search).toBeFocused();
   await expect(search).toHaveValue('');
   await expect(form.getByLabel('Monto')).toHaveValue('');
-  // What is the same for the next envelope stays.
   await expect(form.getByRole('radio', { name: 'Diezmo', exact: true })).toBeChecked();
   await expect(form.getByRole('radio', { name: /^Nequi del tesorero/ })).toBeChecked();
   await expect(form.getByLabel('Concepto')).toHaveValue('Diezmo');
@@ -90,7 +84,6 @@ test('teclado en Nuevo ingreso: the panel stays open for the next tithe, and Esc
   await expect(form.getByRole('option')).toHaveCount(0);
   await expect(search).toHaveValue('mar');
   await expect(form).toBeVisible();
-  // With the list closed, Escape closes the panel as before.
   await page.keyboard.press('Escape');
   await expect(form).toHaveCount(0);
 

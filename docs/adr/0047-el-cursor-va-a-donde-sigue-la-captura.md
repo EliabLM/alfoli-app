@@ -7,7 +7,8 @@ En la reunión se anota un diezmo detrás de otro, con el teclado o con el dedo.
 - Las flechas recorren las coincidencias, Enter elige la marcada y Escape cierra la lista. Ninguna de esas teclas llega al navegador: Enter guardaría el formulario y Escape borraría el texto. El cursor no sale de la búsqueda, y las flechas son la forma de llegar a una opción con el teclado.
 - «Diezmo anónimo» es la primera opción y la marcada antes de escribir. Al escribir se marca la primera coincidencia o, si no hay ninguna y se puede crear, «Crear»; nunca la anónima.
 - Al quitar el miembro elegido, la búsqueda vacía recibe el cursor.
-- Escape sobre la lista abierta cierra la lista y no el panel.
+- Escape sobre la lista abierta cierra la lista y no el panel, y sobre el diálogo de miembro nuevo, solo el diálogo.
+- La ayuda de las teclas, en el conteo, sale solo desde `md`, donde hay teclado.
 
 **Lo que sigue:**
 

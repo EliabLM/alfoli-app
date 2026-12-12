@@ -3,9 +3,6 @@ import { expectContentToFit, expectNoSidewaysScroll } from './layout';
 import { goTo } from './navigation';
 import { registerChurch, signInAndAccept } from './own-church';
 
-/** Issue 182: the home page (Inicio) and its block Para la próxima reunión. */
-
-/** Light and dark, for the pull request. */
 async function bothThemes(page: Page, path: (name: string) => string, name: string) {
   for (const colorScheme of ['light', 'dark'] as const) {
     await page.emulateMedia({ colorScheme });
@@ -20,7 +17,6 @@ test('para la próxima reunión: from the first step to a reconciliation in cour
   const church = registerChurch('Inicio', 'Rosa Inicio', `${testInfo.project.name} ${testInfo.retry} ${Date.now()}`);
   await signInAndAccept(page, church);
 
-  // A new church: the next step, and the template is no longer here.
   const block = page.getByRole('region', { name: 'Para la próxima reunión' });
   await expect(block).toContainText('Registre los diezmos de la quincena y haga el primer conteo.');
   await expect(block.getByRole('link')).toHaveText(['Registrar diezmo', 'Empezar conteo']);
@@ -28,7 +24,6 @@ test('para la próxima reunión: from the first step to a reconciliation in cour
   await expectNoSidewaysScroll(page);
   await bothThemes(page, shot, 'inicio-nueva');
 
-  // «Registrar diezmo» opens the book with the panel on the tithes fund.
   await block.getByRole('link', { name: 'Registrar diezmo' }).click();
   const form = page.getByRole('dialog', { name: /^Registrar (movimiento|ingreso)$/ });
   await expect(form.getByRole('radio', { name: 'Diezmo', exact: true })).toBeChecked();
@@ -36,7 +31,6 @@ test('para la próxima reunión: from the first step to a reconciliation in cour
   await form.getByLabel('Monto').fill('85000');
   await form.getByRole('button', { name: 'Guardar ingreso' }).click();
   await expect(page.getByRole('status').filter({ hasText: 'Ingreso guardado.' })).toBeVisible();
-  // The address is read once: reloading the book does not open the panel again.
   await expect(page).toHaveURL(/\/libro$/);
   await page.reload();
   await expect(page.getByRole('heading', { name: 'Libro', exact: true })).toBeVisible();
@@ -47,7 +41,6 @@ test('para la próxima reunión: from the first step to a reconciliation in cour
   await expect(block).toContainText('1 diezmo registrado, aún sin conciliar.');
   await bothThemes(page, shot, 'inicio-pendientes');
 
-  // «Empezar conteo» goes to the reconciliation; once open, the home page offers to go on.
   await block.getByRole('link', { name: 'Empezar conteo' }).click();
   await page.getByRole('button', { name: 'Abrir conciliación' }).click();
   await expect(page.getByRole('region', { name: /conciliación abierta/i })).toBeVisible();

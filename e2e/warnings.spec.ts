@@ -2,15 +2,10 @@ import { expect, test } from '@playwright/test';
 import { entryLine, openRecord, pickFund, save } from './ledger-page';
 import { registerChurch, signInAndAccept } from './own-church';
 
-// The warnings of the Libro are those of its accounts, with the money of the
-// fund General (issue 173). A restricted fund no longer warns here: its money
-// leaves by an outflow, with its own warning in the book of the fund.
-
 test('avisos al editar: correcting an expense so its account goes below zero shows the warning before going back to the book', async ({
   page,
 }, testInfo) => {
   test.slow();
-  // A church of its own: the balance of its Efectivo is only what this test records.
   const church = registerChurch('Avisos', 'Rosa Avisos', `${testInfo.project.name} ${testInfo.retry} ${Date.now()}`);
   await signInAndAccept(page, church);
   await page.goto('/libro');
@@ -36,7 +31,6 @@ test('avisos al editar: correcting an expense so its account goes below zero sho
   await edit.getByLabel('Monto').pressSequentially('150000');
   await edit.getByRole('button', { name: 'Guardar cambios' }).click();
 
-  // Saved anyway: the warning stays on screen until the treasurer goes back.
   const notice = page.getByRole('status');
   await expect(notice).toContainText('Cambios guardados, con avisos.');
   await expect(notice).toContainText('Este gasto deja «Efectivo» en −$50.000. Revise que la plata salió de esa cuenta.');

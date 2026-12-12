@@ -1,8 +1,6 @@
 import { expect, test } from '@playwright/test';
 import { TEST_CHURCH } from './fixtures';
 
-/** Tab titles and the login's help texts (ALF-34, spec #78). */
-
 const HOME_TITLE = 'Alfolí App - Contabilidad para su iglesia';
 
 test('entrar: título de la pestaña y textos de ayuda en los campos', async ({ page }) => {
