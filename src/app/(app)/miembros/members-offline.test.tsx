@@ -60,3 +60,15 @@ describe('desactivar un miembro sin conexión (issue 302)', () => {
     expect(screen.getByRole('alertdialog')).toBeTruthy();
   });
 });
+
+describe('activar un miembro sin conexión (issue 302)', () => {
+  it('dice que no se guardó y deja el formulario', async () => {
+    renderView();
+    fireEvent.click(screen.getByRole('tab', { name: /Desactivados/ }));
+    edit('Familia Inventada');
+    press('Volver a activar');
+
+    expect(await alert()).toBe('No se guardó. Revise la conexión e intente de nuevo.');
+    expect(screen.getByRole('dialog', { name: 'Editar miembro' })).toBeTruthy();
+  });
+});
