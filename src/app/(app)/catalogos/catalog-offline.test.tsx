@@ -29,3 +29,15 @@ describe('crear un ministerio sin conexión (issue 302)', () => {
     expect(value('Nombre del ministerio nuevo')).toBe('Ministerio escrito');
   });
 });
+
+describe('renombrar un ministerio sin conexión (issue 302)', () => {
+  it('dice que no se guardó y conserva el nombre', async () => {
+    renderRow();
+    press('Renombrar');
+    type('Nuevo nombre', 'Nombre escrito');
+    press('Guardar');
+
+    expect(await alert()).toBe('No se guardó. Revise la conexión e intente de nuevo.');
+    expect(value('Nuevo nombre')).toBe('Nombre escrito');
+  });
+});
