@@ -34,3 +34,15 @@ describe('crear una cuenta sin conexión (issue 302)', () => {
     expect(value('Nombre de la cuenta nueva')).toBe('Cuenta escrita');
   });
 });
+
+describe('renombrar una cuenta sin conexión (issue 302)', () => {
+  it('dice que no se guardó y conserva el nombre', async () => {
+    renderView();
+    fireEvent.click(row('Banco inventado').getByRole('button', { name: 'Renombrar' }));
+    type('Nuevo nombre', 'Nombre escrito');
+    fireEvent.click(screen.getByRole('button', { name: 'Guardar' }));
+
+    expect(await alert()).toBe('No se guardó. Revise la conexión e intente de nuevo.');
+    expect(value('Nuevo nombre')).toBe('Nombre escrito');
+  });
+});
