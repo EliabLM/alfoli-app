@@ -484,7 +484,7 @@ export function MembersView({
           ) : (
             <Card className="flex flex-col items-center gap-2 px-5 py-8 text-center">
               <Search aria-hidden="true" className="size-8 text-muted-foreground" strokeWidth={1.6} />
-              <b className="text-[17px] break-words">
+              <b className="text-[17px] [overflow-wrap:anywhere]">
                 {text ? `Ningún miembro se llama «${text}»` : tab === 'active' ? 'No hay miembros activos' : 'No hay miembros desactivados'}
               </b>
               {text && (
