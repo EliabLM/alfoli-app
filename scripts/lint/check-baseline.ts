@@ -2,12 +2,19 @@ import { execFileSync } from 'node:child_process';
 import { existsSync, readFileSync } from 'node:fs';
 import { BASELINE_FILE, parseBaseline, totalComments } from './baseline';
 
+const RULE_FILE = 'scripts/lint/no-comments.ts';
+
 const [ref] = process.argv.slice(2);
 
 const git = (...args: string[]) => execFileSync('git', args, { encoding: 'utf8' });
 const existsInRef = (file: string) => git('ls-tree', '--name-only', ref, '--', file) !== '';
 
-const before = existsInRef(BASELINE_FILE) ? totalComments(parseBaseline(git('show', `${ref}:${BASELINE_FILE}`))) : Infinity;
+function totalInRef() {
+  if (existsInRef(BASELINE_FILE)) return totalComments(parseBaseline(git('show', `${ref}:${BASELINE_FILE}`)));
+  return existsInRef(RULE_FILE) ? 0 : Infinity;
+}
+
+const before = totalInRef();
 const after = existsSync(BASELINE_FILE) ? totalComments(parseBaseline(readFileSync(BASELINE_FILE, 'utf8'))) : 0;
 
 if (after > before) {
