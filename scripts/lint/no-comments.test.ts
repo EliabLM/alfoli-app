@@ -35,4 +35,17 @@ describe('los comentarios', () => {
 
     expect(lines(code, 'example.jsx')).toEqual([3, 4]);
   });
+
+  it('no confunde con un comentario el texto de una cadena, una URL, una plantilla, una expresión regular o JSX', () => {
+    const code = [
+      "const url = 'https://example.com/a';",
+      "const text = '/* no es un comentario */';",
+      'const template = `// tampoco ${url} /* ni esto */`;',
+      'const pattern = /\\/\\/.*/;',
+      'const view = <a href="https://example.com">https://example.com {text}</a>;',
+      'export { template, pattern, view }; // este sí',
+    ].join('\n');
+
+    expect(lines(code, 'example.jsx')).toEqual([6]);
+  });
 });
