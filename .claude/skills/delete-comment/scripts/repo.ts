@@ -14,11 +14,14 @@ export function fail(...problems: string[]): never {
   process.exit(1);
 }
 
-export async function codeFiles(zones: string[]) {
+function pathsOf(zones: string[]) {
   const missing = zones.filter((zone) => !existsSync(zone));
   if (missing.length > 0) fail(...missing.map((zone) => `No existe la zona ${zone}.`));
+  return zones.length > 0 ? zones : ['.'];
+}
 
-  const listed = git('ls-files', '-z', '--cached', '--others', '--exclude-standard', '--', ...(zones.length > 0 ? zones : ['.']));
+export async function codeFiles(zones: string[]) {
+  const listed = git('ls-files', '-z', '--cached', '--others', '--exclude-standard', '--', ...pathsOf(zones));
   const files = [...new Set(listed.split('\0'))].filter((file) => isCode(file) && existsSync(file)).sort();
   const eslint = new ESLint();
   const ignored = await Promise.all(files.map((file) => eslint.isPathIgnored(file)));
@@ -36,7 +39,7 @@ export function mergeBase(ref: string) {
 export const readAt = (commit: string, file: string) => git('show', `${commit}:${file}`);
 
 export function changedFiles(commit: string, zones: string[]) {
-  const scope = ['--', ...(zones.length > 0 ? zones : ['.'])];
+  const scope = ['--', ...pathsOf(zones)];
   const fields = git('diff', '--name-status', '--no-renames', '-z', commit, ...scope).split('\0').filter(Boolean);
   const tracked = fields.flatMap((status, index) => (index % 2 === 0 ? [{ status, file: fields[index + 1] }] : []));
   const untracked = git('ls-files', '-z', '--others', '--exclude-standard', ...scope).split('\0').filter(Boolean);
