@@ -223,7 +223,7 @@ function ConfirmDeactivate({
   onCancel: () => void;
   onDone: () => void;
 }) {
-  const [state, submit, pending] = useActionState(action, INITIAL_FORM_STATE);
+  const [state, submit, pending] = useActionState(orOffline(action), INITIAL_FORM_STATE);
   useOnDone(state, onDone);
 
   return (
