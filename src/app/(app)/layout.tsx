@@ -25,7 +25,7 @@ export default async function AppLayout({ children }: Readonly<{ children: React
       </div>
       <div className="min-w-0 flex-1 pb-[calc(4.5rem+env(safe-area-inset-bottom))] md:pb-0 print:pb-0">
         <CreatedMembersProvider>
-          <UnsavedDistributionProvider>{children}</UnsavedDistributionProvider>
+          <UnsavedDistributionProvider owner={`${church?.id}:${user.id}`}>{children}</UnsavedDistributionProvider>
         </CreatedMembersProvider>
       </div>
       <div className="contents print:hidden">
