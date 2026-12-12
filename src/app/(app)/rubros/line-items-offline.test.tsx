@@ -57,3 +57,12 @@ describe('editar un rubro sin conexión (issue 302)', () => {
     expect(value('Nombre')).toBe('Nombre escrito');
   });
 });
+
+describe('desactivar un rubro sin conexión (issue 302)', () => {
+  it('dice que no se guardó', async () => {
+    renderView();
+    fireEvent.click(row().getByRole('button', { name: 'Desactivar' }));
+
+    expect(await alert()).toBe('No se guardó. Revise la conexión e intente de nuevo.');
+  });
+});
