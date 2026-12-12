@@ -26,6 +26,7 @@ import type { DistributionLineItem, OpenDistribution } from '@/server/treasury';
 import { createFundAction } from '../fondos/actions';
 import { CreateFundDialog, type CreatedFund } from '../fondos/create-fund-dialog';
 import { NotLoaded } from '../load-state';
+import { orOffline } from '../or-offline';
 import type { Reloading } from '../use-reloadable';
 import { saveDistributionAction } from './actions';
 import { Block } from './block';
@@ -35,6 +36,8 @@ type DraftPart = DistributionLineInput['parts'][number] & { key: string };
 type DraftLine = Omit<DistributionLine, 'parts'> & {
   parts: DraftPart[];
 };
+
+const createFund = orOffline(createFundAction, 'No se creó el fondo. Revise la conexión e intente de nuevo.');
 
 const draftPart = (accountId: string, amount = ''): DraftPart => ({ key: crypto.randomUUID(), accountId, amount });
 
@@ -752,7 +755,7 @@ export function DistributionSection({
         <CreateFundDialog
           open={creatingFund}
           onOpenChange={setCreatingFund}
-          action={createFundAction}
+          action={createFund}
           onCreated={(fund) => {
             keep();
             awaitNewFund(fund);
