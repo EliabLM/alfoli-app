@@ -20,7 +20,7 @@ import {
   type PlannedEntry,
   type ReversibleType,
 } from '@/domain/ledger';
-import type { LedgerPage, LedgerPageRequest } from '@/domain/ledger-page';
+import { ledgerPage, type LedgerPage, type LedgerPageRequest } from '@/domain/ledger-page';
 import { centsFromDecimal, decimalFromCents } from '@/domain/money';
 import { repeatRejection } from '@/domain/submission';
 import { localDate } from '@/domain/time';
@@ -202,27 +202,27 @@ export async function recordOnce<T extends Entry>(
   );
 }
 
-export function getLedger(
-  db: Db,
-  userId: string,
-): Promise<Ledger & { overdrawnAccounts: string[]; accounts: MoneyAccount[]; titheTotals: TitheTotals }> {
-  return inChurchOf(db, userId, async ({ tx }) => {
-    const funds = await loadFunds(tx);
-    const accounts = await loadAccounts(tx);
-    const entries = await loadEntries(tx);
-    const book = ledger(funds, entries, {
-      ...(await loadEntryCatalogs(tx)),
-      members: await loadMembers(tx),
-      accounts,
-      fundId: generalFund(funds)?.id,
-    });
-    const lastClosed = await tx.reconciliation.findFirst({
-      where: { status: 'CLOSED' },
-      orderBy: [{ closedAt: 'desc' }, { openedAt: 'desc' }],
-      select: { fortnight: true, opening: true },
-    });
-    return {
-      ...book,
+type BookFigures = { overdrawnAccounts: string[]; accounts: MoneyAccount[]; titheTotals: TitheTotals };
+
+async function loadBook(tx: Tx): Promise<{ entries: Entry[]; book: Ledger; figures: BookFigures }> {
+  const funds = await loadFunds(tx);
+  const accounts = await loadAccounts(tx);
+  const entries = await loadEntries(tx);
+  const book = ledger(funds, entries, {
+    ...(await loadEntryCatalogs(tx)),
+    members: await loadMembers(tx),
+    accounts,
+    fundId: generalFund(funds)?.id,
+  });
+  const lastClosed = await tx.reconciliation.findFirst({
+    where: { status: 'CLOSED' },
+    orderBy: [{ closedAt: 'desc' }, { openedAt: 'desc' }],
+    select: { fortnight: true, opening: true },
+  });
+  return {
+    entries,
+    book,
+    figures: {
       overdrawnAccounts: overdrawnAccounts(funds, accounts, entries),
       accounts,
       titheTotals: titheTotals(
@@ -231,14 +231,24 @@ export function getLedger(
         lastClosed && { fortnight: lastClosed.fortnight.toISOString().slice(0, 10), opening: lastClosed.opening },
         accounts,
       ),
-    };
+    },
+  };
+}
+
+export function getLedger(db: Db, userId: string): Promise<Ledger & BookFigures> {
+  return inChurchOf(db, userId, async ({ tx }) => {
+    const { book, figures } = await loadBook(tx);
+    return { ...book, ...figures };
   });
 }
 
-export type BookPage = LedgerPage & { overdrawnAccounts: string[]; accounts: MoneyAccount[]; titheTotals: TitheTotals };
+export type BookPage = LedgerPage & BookFigures;
 
-export function getLedgerPage(_db: Db, _userId: string, _request: LedgerPageRequest = {}): Promise<BookPage> {
-  return Promise.reject(new Error('The book has no pages yet.'));
+export function getLedgerPage(db: Db, userId: string, request: LedgerPageRequest = {}): Promise<BookPage> {
+  return inChurchOf(db, userId, async ({ tx }) => {
+    const { entries, book, figures } = await loadBook(tx);
+    return { ...ledgerPage(book, entries, figures.accounts, request), ...figures };
+  });
 }
 
 export function getEntryRow(db: Db, userId: string, entryId: string): Promise<LedgerRow | null> {
