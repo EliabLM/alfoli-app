@@ -69,3 +69,13 @@ describe('corregir una salida sin conexión (issue 302)', () => {
     expect(value('Concepto')).toBe('Concepto corregido');
   });
 });
+
+describe('borrar una salida sin conexión (issue 302)', () => {
+  it('dice que no se borró y deja la salida', async () => {
+    renderView();
+    press('Borrar');
+
+    expect(await alert()).toBe('No se borró. Revise la conexión e intente de nuevo.');
+    expect(screen.getByRole('listitem', { name: 'Salida inventada' })).toBeTruthy();
+  });
+});
