@@ -85,15 +85,17 @@ export function EntriesByDay({
   canWrite,
   newId,
   accountId,
+  busy = false,
 }: {
   days: LedgerDay[];
   today: string;
   canWrite: boolean;
   newId?: string;
   accountId?: string;
+  busy?: boolean;
 }) {
   return (
-    <div className="flex flex-col gap-4 md:hidden">
+    <div aria-busy={busy} className={cn('flex flex-col gap-4 md:hidden', busy && 'opacity-60')}>
       {days.map((day) => (
         <section key={day.date} aria-labelledby={`day-${day.date}`} className="flex flex-col gap-1">
           <h2 id={`day-${day.date}`} className="font-sans text-xs font-semibold tracking-[.05em] text-muted-foreground uppercase">
@@ -166,13 +168,17 @@ export function EntriesTable({
   canWrite,
   newId,
   filters,
+  footer,
   accountId,
+  busy = false,
 }: {
   rows: LedgerRow[];
   canWrite: boolean;
   newId?: string;
   filters: ReactNode;
+  footer?: ReactNode;
   accountId?: string;
+  busy?: boolean;
 }) {
   return (
     <Card asChild>
@@ -183,7 +189,7 @@ export function EntriesTable({
           </h2>
           {filters}
         </div>
-        <div className="overflow-x-auto">
+        <div aria-busy={busy} className={cn('overflow-x-auto', busy && 'opacity-60')}>
           <table className="w-full min-w-[860px] border-collapse text-sm">
             <thead className="text-left text-xs font-semibold tracking-[.04em] whitespace-nowrap text-muted-foreground uppercase">
               <tr className="border-b border-border">
@@ -247,6 +253,7 @@ export function EntriesTable({
           </table>
         </div>
         {rows.length === 0 && <p className="px-4 py-8 text-center text-[15px] text-muted-foreground">{NO_MATCH}</p>}
+        {footer}
       </section>
     </Card>
   );

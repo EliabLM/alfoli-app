@@ -8,6 +8,7 @@ import { Button } from '@/components/ui/button';
 import { Label } from '@/components/ui/label';
 import { PillSelect, Select } from '@/components/ui/select';
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from '@/components/ui/sheet';
+import { countOf, shownOf, type Noun } from '../load-more';
 
 const STATUS_LABEL: Record<EntryStatus, string> = { PENDING: 'Pendientes', RECONCILED: 'Conciliados' };
 
@@ -76,9 +77,9 @@ export function FilterPills(props: Props) {
   );
 }
 
-const movements = (count: number) => (count === 1 ? '1 movimiento' : `${count} movimientos`);
+export const MOVEMENTS: Noun = ['movimiento', 'movimientos'];
 
-export function FilterSheet({ shown, ...props }: Props & { shown: number }) {
+export function FilterSheet({ total, waiting, ...props }: Props & { total: number; waiting: boolean }) {
   const [open, setOpen] = useState(false);
   const id = useId();
   const active = Object.values(props.filters).filter(Boolean).length;
@@ -123,7 +124,7 @@ export function FilterSheet({ shown, ...props }: Props & { shown: number }) {
               Quitar filtros
             </Button>
             <Button size="lg" className="flex-1" onClick={() => setOpen(false)}>
-              Ver {movements(shown)}
+              Ver {waiting ? MOVEMENTS[1] : countOf(total, MOVEMENTS)}
             </Button>
           </div>
         </SheetContent>
@@ -132,14 +133,12 @@ export function FilterSheet({ shown, ...props }: Props & { shown: number }) {
   );
 }
 
-export function FilterSummary({ shown, total, onClear }: { shown: number; total: number; onClear: () => void }) {
+export function FilterSummary({ shown, total, waiting, onClear }: { shown: number; total: number; waiting: boolean; onClear: () => void }) {
   return (
     <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1">
       <p aria-live="polite" className="text-sm text-muted-foreground">
-        <strong className="font-semibold text-foreground">
-          {shown} de {movements(total)}
-        </strong>
-        . El saldo de cada línea es el del libro completo.
+        <strong className="font-semibold text-foreground">{waiting ? 'Filtrando…' : shownOf(shown, total, MOVEMENTS)}</strong>
+        {!waiting && total > 0 && '. El saldo de cada línea es el del libro completo.'}
       </p>
       <Button variant="ghost" size="sm" onClick={onClear}>
         Quitar filtros
