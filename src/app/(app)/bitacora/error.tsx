@@ -1,8 +1,8 @@
 'use client';
 
 import { WifiOff } from 'lucide-react';
-import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
+import { RetryButton } from '../retry-button';
 import { BackLink } from './back-link';
 
 export default function AuditError({ reset }: { error: Error & { digest?: string }; reset: () => void }) {
@@ -18,9 +18,7 @@ export default function AuditError({ reset }: { error: Error & { digest?: string
         </div>
         <h2 className="text-[22px] font-semibold">No pudimos cargar la bitácora</h2>
         <p className="text-[15px] leading-normal text-muted-foreground">Revise la conexión a internet e intente de nuevo.</p>
-        <Button variant="outline" size="lg" className="mt-2 w-full" onClick={reset}>
-          Intentar de nuevo
-        </Button>
+        <RetryButton reset={reset} size="lg" className="mt-2 w-full" />
       </Card>
     </main>
   );

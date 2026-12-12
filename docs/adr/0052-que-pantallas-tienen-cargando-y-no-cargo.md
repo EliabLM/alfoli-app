@@ -7,6 +7,6 @@ Inicio, Libro, Bitácora, Cuentas, la lista de Fondos, Miembros y Perfil tienen 
 - **El esqueleto del Libro** tiene la forma de la página, con su título y sin giro de página.
 - **El esqueleto de la Bitácora** no usa un giro de página: el título y el enlace para volver ya son los de verdad.
 - **«No cargó»** dice qué falló y ofrece intentar de nuevo. En un bloque de una pantalla (`LoadFailed`), el botón es de tipo `button`, para que nunca envíe el formulario en el que esté. Las pantallas de error del Libro y de Miembros dicen además que lo guardado sigue ahí; lo que falla del mensaje del Libro está en [#281](https://github.com/EliabLM/alfoli-app/issues/281).
-- **Reintentar una pantalla que se lee en el servidor** necesita `router.refresh()` además de `reset()`: `reset` solo vuelve a dibujar el mismo fallo. Perfil lo hace; las demás pantallas todavía no ([#283](https://github.com/EliabLM/alfoli-app/issues/283)).
+- **Reintentar una pantalla que se lee en el servidor** necesita `router.refresh()` además de `reset()`: `reset` solo vuelve a dibujar el mismo fallo. Las siete lo hacen con un mismo botón (`RetryButton`), dentro de una transición: mientras llegan los datos dice «Reintentando…» y no acepta otro toque. Sin conexión (`navigator.onLine`) no pide nada: sin red, `router.refresh()` hace que Next cargue la página entera y la persona queda en la página «sin conexión» del navegador, fuera de la app.
 
-Aplica a: los `loading.tsx` y `error.tsx` de `src/app/(app)` y `src/app/(app)/load-state.tsx`.
+Aplica a: los `loading.tsx` y `error.tsx` de `src/app/(app)`, `src/app/(app)/load-state.tsx` y `src/app/(app)/retry-button.tsx`.
