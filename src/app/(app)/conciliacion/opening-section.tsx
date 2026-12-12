@@ -15,13 +15,8 @@ import { Block } from './block';
 import { TAB_BLOCK } from './part-tabs';
 import { typed } from './real-money-section';
 
-// The opening balances (Saldos iniciales) of the first reconciliation. A card
-// per fund on a phone; where there is room, the same groups line up as a table
-// of funds by accounts.
-
 const key = (fundId: string, accountId: string) => `${fundId}:${accountId}`;
 
-/** What the fields show for what is saved; empty where a fund holds nothing. */
 function savedValues(sheet: OpeningSheet): Record<string, string> {
   return Object.fromEntries(
     sheet.lines.flatMap((line) =>
@@ -33,16 +28,11 @@ function savedValues(sheet: OpeningSheet): Record<string, string> {
   );
 }
 
-/** The columns of the table: the fund, one per account and the total of the fund. */
 const columns = (sheet: OpeningSheet) =>
   ({ '--columns': `minmax(7rem,1.2fr) repeat(${sheet.accounts.length}, minmax(6rem,1fr)) minmax(7rem,auto)` }) as CSSProperties;
 
 const ROW = '@2xl:grid-cols-(--columns) @2xl:items-center @2xl:gap-3';
 
-/**
- * Every fund with what it held in each account, and the totals. `cell` draws
- * one amount: a field for the treasurer, the figure for a pastor.
- */
 function Sheet({
   sheet,
   cell,
@@ -50,7 +40,6 @@ function Sheet({
 }: {
   sheet: OpeningSheet;
   cell: (line: OpeningSheet['lines'][number], account: OpeningSheet['accounts'][number]) => ReactNode;
-  /** False while the saved figures are not the ones on screen. */
   totals: boolean;
 }) {
   const id = useId();
@@ -145,11 +134,9 @@ function OpeningForm({
     if (!state.done) return;
     setSaved(true);
     onSaved();
-    // `onSaved` is a fresh function each render; only a new `done` counts.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [state.done]);
   useEffect(() => onUnsaved(unsaved), [unsaved, onUnsaved]);
-  // Without the new figures, what was just saved still differs from the old ones.
   const dirty = unsaved && !(saved && reloading.status !== 'ready');
 
   return (
@@ -206,7 +193,6 @@ function OpeningForm({
   );
 }
 
-/** What each fund held in each account. A pastor reads the same figures, without the fields. */
 export function OpeningSection({
   reconciliationId,
   meetingDate,

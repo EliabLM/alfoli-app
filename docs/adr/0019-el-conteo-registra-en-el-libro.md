@@ -10,4 +10,10 @@ La cuenta dice cómo llegó la plata: un diezmo en Efectivo es un sobre, y un in
 
 El **efectivo contado** se compara con los ingresos en la cuenta Efectivo, de cualquier fondo, porque los billetes no saben de fondos. Las anulaciones de esos ingresos restan y las cuentas digitales no cuentan. Con la conciliación abierta se miran los pendientes; cerrada, los que tomó. Un cero no se puede anotar, y si nada se anotó no hay diferencia.
 
+## En la pantalla
+
+- Una transferencia propone la primera cuenta digital activa, que al empezar es «Nequi del tesorero».
+- Lo que llegó por transferencia a otro fondo sale como «Otros fondos», aunque el Design no lo dibuje: sin esa línea no estaría en ningún total.
+- Borrar una ofrenda en efectivo la saca también del libro, por eso pide confirmación.
+
 Aplica a: `src/domain/count.ts`, `src/domain/ledger.ts`, `src/domain/tithe-of-tithes.ts`, `src/server/treasury/count.ts` y `src/app/(app)/conciliacion`.

@@ -28,7 +28,6 @@ type Option = { id: string; name: string };
 
 const SHORT_MONTHS = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic'];
 
-/** 2026-12-06 → 6-dic-2026, as the Design writes dates in lists. */
 function showDate(date: string): string {
   const [year, month, day] = date.split('-').map(Number);
   return `${day}-${SHORT_MONTHS[month - 1]}-${year}`;
@@ -36,12 +35,6 @@ function showDate(date: string): string {
 
 const capitalize = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
 
-/**
- * The screen of the reconciliation. What it shows is its own state: after a
- * count it asks for it again with `load` instead of refreshing the route (as
- * the book does). Opening and closing do refresh it, and the state follows.
- * It also asks when it appears: see the effect below.
- */
 export function ReconciliationView({
   initial,
   canWrite,
@@ -59,29 +52,20 @@ export function ReconciliationView({
   ministries: Option[];
   lineItems: Option[];
   members: Member[];
-  /** The accounts and their balances when the screen opened, for the expense of the distribution. */
   accounts: AccountOption[];
   today: string;
   load: () => Promise<Reconciliations>;
 }) {
   const { data, status, reload, retry } = useReloadable(initial, load);
-  // Coming back from another screen, Next may paint what this route rendered
-  // the last time and not ask the server (a preload of the menu keeps it, as
-  // the route has no loading state). Ask again, so no old figure stays.
   useEffect(reload, [reload]);
   const [unsaved, setUnsaved] = useState(false);
-  // How the step Reparto saves at once what it has waiting, so closing does not leave it out.
   const saveDistribution = useRef<(() => Promise<boolean>) | null>(null);
-  // After a failed reload no block of the open one shows its old figures.
   const current = status === 'ready';
   const reloading = { status, retry };
   const { open, closed, people, skipped, canLoadOpening, incomeDate, titheTotals } = data;
-  // In the opening one the balances have their own block: the list is only of what else it takes.
   const listed = open?.openingSheet ? open.pending.filter((entry) => entry.type !== 'OPENING_BALANCE') : (open?.pending ?? []);
-  // Only the treasurer opens meetings, so the warning is theirs (story 43). It never blocks.
   const warning = canWrite ? skippedFortnightWarning(skipped) : null;
 
-  // The count has a column at the side on a wide screen; the rest keeps the width of the one at its left.
   const counting = Boolean(open && !open.openingSheet);
   const realMoney = open && (
     <RealMoneySection
@@ -122,7 +106,6 @@ export function ReconciliationView({
               </p>
             </div>
 
-            {/* The opening balances have no distribution: their steps are the tabs of their parts. */}
             {open.distribution && <ReconciliationSteps />}
 
             {open.openingSheet ? (
@@ -191,7 +174,6 @@ export function ReconciliationView({
                         </thead>
                         <tbody className="divide-y divide-secondary">
                           {listed.map((entry) => {
-                            // Money going out: an expense, or the reversal of an income.
                             const out = bookAmount(entry) < 0n;
                             return (
                               <tr key={entry.id} className="align-top">
@@ -211,7 +193,6 @@ export function ReconciliationView({
                 </div>
               )}
 
-              {/* Closing cannot be undone: not with the figures of before. The form stays, with who was marked. */}
               {canWrite && <NotLoaded reloading={reloading} what="las cifras del cierre" />}
               {canWrite ? (
                 <div id="cerrar" hidden={!current} className="scroll-mt-4">
@@ -319,7 +300,6 @@ export function ReconciliationView({
     </div>
   );
 
-  // The provider holds the panel of the distribution's expense.
   if (!canWrite) return page;
   return (
     <RecordEntryProvider funds={funds} accounts={accounts} ministries={ministries} lineItems={lineItems} members={members} today={today} incomeDate={incomeDate} titheTotals={titheTotals} reloading={reloading} onSaved={reload}>

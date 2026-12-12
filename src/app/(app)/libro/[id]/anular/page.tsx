@@ -10,13 +10,10 @@ import { ReversalForm } from './reversal-form';
 
 export const metadata: Metadata = { title: 'Anular movimiento' };
 
-/** What is about to be reversed, and why (stories 37 and 38). */
 export default async function ReverseEntryPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
   const current = await requireAppAccess();
-  // Only the treasurer changes the book; what cannot be reversed (or is not of the church) goes back to it.
   if (!current.church || current.church.role !== 'TREASURER') redirect('/libro');
-  // From the whole book: an old entry of a set-aside fund is reversed from the book of its fund (issue 173).
   const [row, funds] = await Promise.all([getEntryRow(getDb(), current.user.id, id), listFunds(getDb(), current.user.id)]);
   if (!row?.reversible) redirect('/libro');
   const fund = funds.find((candidate) => candidate.id === row.fundId);

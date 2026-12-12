@@ -23,23 +23,10 @@ import { RecordButtons, RecordEntryProvider, RecordFirstButton } from './record-
 import { RECORD_TITHE_PATH } from './record-tithe-path';
 import { accountOfTransferPath } from './transfer-path';
 
-/** The book of the fund General with the accounts that are below zero, every account and the totals of tithes. */
 export type LedgerBook = Ledger & { overdrawnAccounts: string[]; accounts: MoneyAccount[]; titheTotals: TitheTotals };
 
 type Option = { id: string; name: string };
 
-/**
- * The book (Libro) of the Design, that of the fund General (issue 173): the
- * balances, then the entries the most recent first, as a list by day on a phone and a table on a desktop. The
- * treasurer records from here; a pastor only reads.
- *
- * The book is state of the screen: after a write it asks for the book again
- * with `load`, instead of refreshing the route, which got stuck at the loading
- * state's boundary (see ./actions.ts).
- *
- * The filters live in the address, so a reload or a shared link keeps them.
- * They narrow the list of entries; the balances are always the whole book's.
- */
 export function LedgerView({
   churchName,
   lastReconciliation,
@@ -54,7 +41,6 @@ export function LedgerView({
   load,
 }: {
   churchName: string;
-  /** What the header says about the last reconciliation. */
   lastReconciliation: string;
   canWrite: boolean;
   initialBook: LedgerBook;
@@ -67,14 +53,12 @@ export function LedgerView({
   load: () => Promise<LedgerBook>;
 }) {
   const { data: book, status, reload, retry } = useReloadable(initialBook, load);
-  // The entry recorded last stands out until another one is, or the screen is left.
   const [newId, setNewId] = useState<string>();
   const showSaved = (entryId?: string) => {
     setNewId(entryId);
     reload();
   };
   const empty = book.rows.length === 0;
-  // After a failed reload no figure shows: they are those of before the save.
   const current = status === 'ready';
   const reloading = { status, retry };
 
@@ -83,9 +67,6 @@ export function LedgerView({
   const options = filterOptions(book.rows, book.accounts);
   const filters = filtersFromQuery(params, options);
   const filtering = Object.keys(filters).length > 0;
-  // «Registrar diezmo» of the home page and «Trasladar entre cuentas» of the
-  // catalog of accounts come here on paths of their own: each is read once and
-  // the address is left on /libro, so a reload does not open the form again.
   const [recordTithe] = useState(() => pathname === RECORD_TITHE_PATH);
   const [transferWith] = useState(() => accountOfTransferPath(pathname));
   useEffect(() => {
@@ -93,16 +74,12 @@ export function LedgerView({
     window.history.replaceState(null, '', params.size > 0 ? `/libro?${params}` : '/libro');
   }, [params, pathname]);
   const shown = filterRows(book.rows, filters);
-  // The whole book is already here: only the address changes, without asking the server again.
   const setFilters = (next: LedgerFilters) => {
     const query = filtersToQuery(next);
     window.history.replaceState(null, '', query ? `${pathname}?${query}` : pathname);
   };
-  // Touching an account filters the book by it; touching it again shows the whole book.
   const pickAccount = (accountId: string) => setFilters({ ...filters, accountId: filters.accountId === accountId ? undefined : accountId });
 
-  // The forms show every account with what the book says it holds; without the
-  // book, no balance: it would be the one of before the save.
   const balance = new Map(book.byAccount.map((item) => [item.accountId, item.balance]));
   const accounts: AccountOption[] = book.accounts.map((account) => ({ ...account, balance: current ? (balance.get(account.id) ?? 0n) : null }));
   const overdrawnAccounts = book.overdrawnAccounts.flatMap((id) => {
@@ -218,8 +195,6 @@ export function LedgerView({
     </main>
   );
 
-  // The provider holds the panel for the whole page, so it stays open while the
-  // book loads again after saving, even when the empty book's card goes away.
   if (!canWrite) return page;
   return (
     <RecordEntryProvider funds={funds} accounts={accounts} ministries={ministries} lineItems={lineItems} members={members} today={today} incomeDate={incomeDate} titheTotals={book.titheTotals} reloading={reloading} onSaved={showSaved} transferWith={transferWith} recordTithe={recordTithe}>

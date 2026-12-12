@@ -2,8 +2,6 @@ import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { EntryEditForm } from './[id]/editar/entry-edit-form';
 
-/** Spec 113, story 31: a pending anonymous tithe is given its member in the same form. */
-
 vi.mock('next/navigation', () => ({ useRouter: () => ({ push: vi.fn() }) }));
 vi.mock('./actions', () => ({ editEntryAction: vi.fn(), deleteEntryAction: vi.fn() }));
 vi.mock('../miembros/actions', () => ({}));

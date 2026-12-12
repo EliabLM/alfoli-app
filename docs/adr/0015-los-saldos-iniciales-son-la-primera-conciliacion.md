@@ -8,4 +8,6 @@ Lo que cada fondo tenía en cada cuenta después de la última reunión en papel
 
 El formulario guarda un movimiento por cada fondo y cuenta con plata, y pone la misma fecha en todas las líneas que envía. Guardarlo otra vez corrige lo que había: una línea en cero borra su saldo (salvo en un fondo desactivado, [0021](0021-desactivar-no-cambia-lo-registrado.md)) y una línea que no llegó se queda como estaba.
 
+El acta de apertura se fecha con los saldos, no con el día en que se cargaron.
+
 Aplica a: `src/domain/opening-balance.ts`, `src/domain/reconciliation.ts` y `src/server/treasury/opening-balances.ts`.

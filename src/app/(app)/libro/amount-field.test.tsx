@@ -2,7 +2,6 @@ import { cleanup, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { AmountField } from './entry-form';
 
-// The form of the same module calls server actions, which a component test cannot load.
 vi.mock('./actions', () => ({}));
 
 afterEach(cleanup);

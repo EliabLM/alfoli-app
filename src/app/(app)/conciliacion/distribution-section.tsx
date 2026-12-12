@@ -30,17 +30,6 @@ import type { Reloading } from '../use-reloadable';
 import { saveDistributionAction } from './actions';
 import { Block } from './block';
 
-// The step Reparto of the reconciliation, as the Design of spec 156: what is
-// left of the fund General follows every line as it is typed, a strip at the
-// top of a phone and a panel at the side from xl up. A line can be divided
-// between accounts, and an overdrawn one is warned about in amber, without
-// blocking anything (issue 166). The treasurer's lines live here and are saved
-// by themselves after each change; the figures of the book come from the
-// server. The money is added up by the domain. The line of the tithe of tithes
-// says how its proposal was worked out and offers it again once the amount
-// differs (issue 167).
-
-/** A part as the treasurer types it; its key only lives on the screen, so changing its account keeps the same fields. */
 type DraftPart = DistributionLineInput['parts'][number] & { key: string };
 
 type DraftLine = Omit<DistributionLine, 'parts'> & {
@@ -49,11 +38,9 @@ type DraftLine = Omit<DistributionLine, 'parts'> & {
 
 const draftPart = (accountId: string, amount = ''): DraftPart => ({ key: crypto.randomUUID(), accountId, amount });
 
-/** The lines as the server takes them, without the keys of the screen. */
 const toInput = (lines: readonly DraftLine[]): DistributionLineInput[] =>
   lines.map((line) => ({ ...line, parts: line.parts.map(({ accountId, amount }) => ({ accountId, amount })) }));
 
-/** An amount as the field writes it: 1.200.000; empty for zero, so the treasurer types over nothing. */
 const typed = (cents: bigint) => (cents === 0n ? '' : formatPesos(cents).replace('$', ''));
 
 const toDraft = (lines: readonly DistributionLine[]): DraftLine[] =>
@@ -62,7 +49,6 @@ const toDraft = (lines: readonly DistributionLine[]): DraftLine[] =>
     parts: line.parts.map((part) => draftPart(part.accountId, typed(part.amount))),
   }));
 
-/** What the lines hold, without their ids: the template gets new ones on every load. */
 const contentOf = (lines: readonly DistributionLine[]) =>
   JSON.stringify(
     lines.map(({ lineItemId, concept, ministryId, parts }) => [
@@ -73,11 +59,6 @@ const contentOf = (lines: readonly DistributionLine[]) =>
     ]),
   );
 
-/**
- * The lines as the treasurer has them. Until they change something, and while
- * nothing is saved, they follow the template of the server: the proposal of the
- * tithe of tithes moves with the count (issue 167).
- */
 function useDraftLines({ lines: fromServer, saved }: OpenDistribution) {
   const [lines, setLines] = useState(() => toDraft(fromServer));
   const [touched, setTouched] = useState(false);
@@ -89,7 +70,6 @@ function useDraftLines({ lines: fromServer, saved }: OpenDistribution) {
   return { lines, setLines, keep: () => setTouched(true) };
 }
 
-/** How the proposal of the tithe of tithes was worked out, and the way back to it. */
 function TitheProposal({ tithes, proposal, total, onUse }: { tithes: bigint; proposal: bigint; total: bigint; onUse: () => void }) {
   return (
     <div className="space-y-1.5 text-sm text-muted-foreground">
@@ -111,17 +91,14 @@ const inCents = (line: DraftLine) => ({
   })),
 });
 
-/** The columns of the table of lines on a very wide screen (2xl): line item, concept, accounts and amounts, total and remove. */
 const TABLE_COLUMNS = '2xl:grid-cols-[10rem_minmax(0,1fr)_19.5rem_6.5rem_2.75rem] 2xl:gap-x-3';
 
-/** A badge that breaks its text in lines inside its column when the name it carries is long (issue 244). */
 const WRAPPING_BADGE = 'max-w-full whitespace-normal text-left [overflow-wrap:anywhere]';
 
 const OFFLINE = 'No pudimos guardar el reparto. Revise la conexión a internet; lo que cambie se guarda al volver.';
 
 type Saving = { state: 'idle' | 'saving' | 'saved' } | { state: 'failed'; error: string };
 
-/** Saves the lines a moment after the last change, one save at a time, always the latest lines. */
 function useAutosave(reconciliationId: string, saved: boolean, delay: number) {
   const [saving, setSaving] = useState<Saving>({
     state: saved ? 'saved' : 'idle',
@@ -130,7 +107,6 @@ function useAutosave(reconciliationId: string, saved: boolean, delay: number) {
   const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const inFlight = useRef(false);
   const again = useRef(false);
-  // The save on its way, and whether the last one went through.
   const running = useRef<Promise<void>>(Promise.resolve());
   const lastOk = useRef(true);
 
@@ -164,8 +140,6 @@ function useAutosave(reconciliationId: string, saved: boolean, delay: number) {
     return running.current;
   }
 
-  // Leaving the screen, hiding the page or closing the tab with a change still
-  // waiting saves it at once: the browser may not wait for the delay.
   const pending = useRef(flush);
   pending.current = flush;
   useEffect(() => {
@@ -190,7 +164,6 @@ function useAutosave(reconciliationId: string, saved: boolean, delay: number) {
     timer.current = setTimeout(() => void pending.current(), delay);
   }
 
-  /** Saves at once what is waiting or failed, and waits for the save on its way: true if everything is saved. */
   async function settle() {
     if (timer.current || !lastOk.current) await pending.current();
     else await running.current;
@@ -211,17 +184,11 @@ function conceptPlaceholder(item: DistributionLineItem) {
   return 'Concepto';
 }
 
-/** What is left in an account, or how much it is missing when the lines overdraw it. */
 function leftText(sheet: DistributionSheet, account: AccountLeft) {
   const overdraft = sheet.overdrafts.find((candidate) => candidate.accountId === account.accountId);
   return overdraft ? `Faltan ${formatPesos(overdraft.missing)}` : formatPesos(account.left);
 }
 
-/**
- * What is left in all and in each account, and the warnings of the overdrawn
- * ones. On a phone the figures are a strip that stays at the top, with the
- * warnings under it; from xl up, both make the panel at the side.
- */
 function LeftPanel({ sheet }: { sheet: DistributionSheet }) {
   return (
     <div className="contents xl:sticky xl:top-4 xl:col-start-2 xl:row-start-1 xl:block xl:space-y-3 xl:rounded-xl xl:border xl:border-border xl:bg-card xl:p-4">
@@ -294,10 +261,6 @@ function Bar({ used, of }: { used: bigint; of: bigint }) {
   );
 }
 
-/**
- * The fund just created from the distribution (issue 174) waits here until the
- * reconciliation brings its line item back; then `onLineItem` runs, once.
- */
 function useNewFund(lineItems: readonly DistributionLineItem[], onLineItem: (item: DistributionLineItem, fundName: string) => void) {
   const [waiting, setWaiting] = useState<CreatedFund | null>(null);
   const item = waiting && lineItems.find((candidate) => candidate.active && candidate.toFundId === waiting.id);
@@ -305,13 +268,11 @@ function useNewFund(lineItems: readonly DistributionLineItem[], onLineItem: (ite
     if (!waiting || !item) return;
     setWaiting(null);
     onLineItem(item, waiting.name);
-    // `onLineItem` is a fresh function each render; only the arrival of the line item counts.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [waiting, item]);
   return setWaiting;
 }
 
-/** The distribution (Reparto) of the open reconciliation (spec 156, issue 164). A pastor reads it, without forms. */
 export function DistributionSection({
   reconciliationId,
   distribution,
@@ -324,13 +285,9 @@ export function DistributionSection({
   reconciliationId: string;
   distribution: OpenDistribution;
   canWrite: boolean;
-  /** Whether the reconciliation could be loaded again after the last change. */
   reloading: Reloading;
-  /** Asks for the reconciliation again: it brings the line item of the fund just created. */
   onFundCreated: () => void;
-  /** How long it waits after the last change before saving. */
   saveDelay?: number;
-  /** Where the section leaves how to save at once what is waiting, before the reconciliation closes. */
   beforeClose?: RefObject<(() => Promise<boolean>) | null>;
 }) {
   const id = useId();
@@ -341,10 +298,8 @@ export function DistributionSection({
   const [addMissing, setAddMissing] = useState(false);
   const [toast, setToast] = useState<{ key: number; text: string } | null>(null);
   const [creatingFund, setCreatingFund] = useState(false);
-  // The lines of the funds created in this visit, to point them out.
   const [newFundLines, setNewFundLines] = useState<readonly string[]>([]);
   const { saving, schedule, settle, retry } = useAutosave(reconciliationId, saved, saveDelay);
-  // Closing the reconciliation first saves the last change: the close must not win the race (issue 165).
   const settleNow = useRef(settle);
   settleNow.current = settle;
   useEffect(() => {
@@ -358,11 +313,9 @@ export function DistributionSection({
   const itemOf = (lineItemId: string) => lineItems.find((item) => item.id === lineItemId);
   const accountName = (accountId: string) => accounts.find((account) => account.id === accountId)?.name ?? '';
   const activeMinistries = ministries.filter((ministry) => ministry.active);
-  // With only Administración there is nothing to choose (grill of 9-dec).
   const choosesMinistry = activeMinistries.length > 1;
   const cash = accounts.find((account) => account.kind === 'CASH' && account.active) ?? accounts.find((account) => account.active);
   const sheet = distributionSheet(available, lines.map(inCents));
-  // The tithe of tithes has one line per distribution: it is not offered while it is there (issue 228).
   const addable = lineItems.filter(
     (item) => item.active && !(item.kind === 'TITHE_OF_TITHES' && lines.some((line) => line.lineItemId === item.id)),
   );
@@ -381,10 +334,6 @@ export function DistributionSection({
     updateParts(lineId, (parts) => parts.map((part, at) => (at === index ? { ...part, ...changes } : part)));
   const say = (text: string) => setToast({ key: Date.now(), text });
 
-  /**
-   * Adds a line of a line item in zero and in Efectivo, without touching the
-   * others: at the end, except the tithe of tithes, which is the first one.
-   */
   function insertLine(item: DistributionLineItem) {
     const line: DraftLine = {
       id: crypto.randomUUID(),
@@ -434,7 +383,6 @@ export function DistributionSection({
       hint="Lo que deciden en la reunión con la plata del fondo General: cada línea es un pago o un traslado a un fondo."
     >
       <NotLoaded reloading={reloading} what="el reparto" detail="Lo que ya llenó está guardado." />
-      {/* The lines stay in this component while it reloads: only what is drawn waits. */}
       {current && (
         <div className="flex flex-col gap-3 xl:grid xl:grid-cols-[minmax(0,1fr)_22rem] xl:items-start xl:gap-x-6 xl:gap-y-0 2xl:grid-cols-[minmax(0,1fr)_19rem]">
           <LeftPanel sheet={sheet} />
@@ -450,8 +398,6 @@ export function DistributionSection({
               <p className="text-sm text-muted-foreground">No hay líneas en el reparto.{canWrite && ' Agregue una abajo.'}</p>
             )}
             {lines.length > 0 && (
-              // On a very wide screen the lines are the rows of a table, as in the Design: below, with the menu
-              // and what is left at the side, five columns leave the concept no room.
               <div
                 aria-hidden="true"
                 data-testid="lines-header"
@@ -525,7 +471,6 @@ export function DistributionSection({
                               proposal={distribution.titheProposal}
                               total={total}
                               onUse={() =>
-                                // In one account: the one of the first part.
                                 updateParts(line.id, ([first]) => {
                                   const accountId = first?.accountId ?? cash?.id;
                                   if (!accountId) return [];
@@ -563,7 +508,6 @@ export function DistributionSection({
                                 className={cn('min-w-0 flex-1', divided && 'pr-1 pl-2')}
                                 onChange={(event) => updatePart(line.id, index, { accountId: event.target.value })}
                               >
-                                {/* A line has one part per account: the ones of its other parts are not offered. */}
                                 {accountOptions
                                   .filter(
                                     (account) => account.id === part.accountId || !line.parts.some((other) => other.accountId === account.id),
@@ -577,7 +521,6 @@ export function DistributionSection({
                               <label
                                 className={cn(
                                   'flex h-11 flex-none items-center gap-1 rounded-lg border border-input bg-card focus-within:border-primary focus-within:ring-[3px] focus-within:ring-ring/25',
-                                  // A divided line gives some width to the button that removes the part.
                                   divided ? 'w-28 px-2' : 'w-36 px-3 2xl:w-32',
                                 )}
                               >
@@ -624,7 +567,6 @@ export function DistributionSection({
                               </Button>
                             )}
                             {divided && (
-                              // The table has its own column for the total.
                               <p data-testid="line-total-parts" className="ml-auto text-sm 2xl:hidden">
                                 Total de la línea <b className="tabular-nums">{formatPesos(total)}</b>
                               </p>
@@ -799,7 +741,6 @@ export function DistributionSection({
           onOpenChange={setCreatingFund}
           action={createFundAction}
           onCreated={(fund) => {
-            // The template that comes back already has the new line item: its line is added below.
             keep();
             awaitNewFund(fund);
             onFundCreated();

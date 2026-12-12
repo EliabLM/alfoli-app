@@ -6,7 +6,6 @@ import { createFundAction } from '../fondos/actions';
 import { saveDistributionAction } from './actions';
 import { DistributionSection } from './distribution-section';
 
-// The section saves through server actions, which a component test cannot load.
 vi.mock('./actions', () => ({ saveDistributionAction: vi.fn() }));
 vi.mock('../fondos/actions', () => ({ createFundAction: vi.fn() }));
 
@@ -20,7 +19,6 @@ beforeEach(() => {
 });
 afterEach(cleanup);
 
-// The invented figures of the Design of spec 156.
 const PESO = 100n;
 const pesos = (amount: number) => BigInt(amount) * PESO;
 
@@ -120,7 +118,6 @@ describe('the step Reparto of the reconciliation (issue 164)', () => {
     expect(lineOf('Nómina · Tesorera Lucía Vargas').getByText('Pago')).toBeTruthy();
     expect(lineOf('Arriendo · Arriendo del templo').getByRole<HTMLSelectElement>('combobox', { name: 'Cuenta de Arriendo del templo' }).value).toBe('a-np');
     expect(lineOf('Gabinete infantil').getByText('En cero: no se registra ni sale en el acta, pero sigue en la plantilla.')).toBeTruthy();
-    // What closing does with it (issue 165).
     expect(screen.getByText('Al cerrar, cada línea con monto pasa al libro con la fecha de la reunión. Lo que queda sigue en el fondo General.')).toBeTruthy();
   });
 
@@ -401,7 +398,6 @@ describe('the warning of an overdrawn account (issue 166)', () => {
     expect(warnings()).toEqual(['Faltan $200.000 en Nequi del pastor. Cambie la cuenta de alguna línea o baje un monto. No impide cerrar.']);
     expect(strip().getByTestId('left-a-np').textContent).toBe('Faltan $200.000');
     expect(totals().getByText('Faltan $200.000')).toBeTruthy();
-    // It never blocks: what is typed is saved anyway.
     await waitFor(() => expect(lastSaved().lines[2].parts).toEqual([{ accountId: 'a-np', amount: '1.600.000' }]));
 
     fireEvent.change(screen.getByRole('textbox', { name: 'Monto de Tesorera Lucía Vargas en Nequi del tesorero' }), { target: { value: '3000000' } });
@@ -450,7 +446,6 @@ describe('«Crear fondo» from the distribution (issue 174)', () => {
     expect(createFund.mock.calls[0][1].get('name')).toBe('Ayuda social');
     expect(screen.queryByRole('dialog')).toBeNull();
 
-    // The reconciliation comes back with the line item the fund was born with; its template is not taken again.
     rerender(section(reload, distribution({ lineItems: [tithe, payroll, rent, services, cabinet, aid, others], lines: [] })));
 
     const added = lineOf('Ayuda social');
@@ -514,7 +509,6 @@ describe('the line of the tithe of tithes (issue 167)', () => {
       saveDelay={0}
     />
   );
-  /** The same reconciliation after one more tithe: new proposal, and the template with new ids. */
   const afterAnotherTithe = (extra: Partial<OpenDistribution> = {}) =>
     distribution({
       tithes: pesos(2_000_000),
@@ -598,7 +592,6 @@ describe('the line of the tithe of tithes (issue 167)', () => {
   it('is not offered by «Agregar línea» while the distribution has it, and is again once removed (issue 228)', () => {
     show();
     expect(offered()).not.toContain('Diezmo de diezmos · traslado');
-    // Any other line item can have several lines.
     expect(offered()).toContain('Nómina');
     expect(offered()).toContain('Gabinete infantil · traslado');
 

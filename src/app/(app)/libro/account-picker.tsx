@@ -8,21 +8,13 @@ import { Alert } from '@/components/ui/alert';
 import { Select } from '@/components/ui/select';
 import { cn } from '@/lib/utils';
 
-/** An account of the church with what the book says it holds; null when the book did not load. */
 export type AccountOption = MoneyAccount & { balance: Cents | null };
 
-/** With more active accounts than this the buttons become a list (Design, decision 7). */
 const MAX_BUTTONS = 6;
 
-/** Efectivo, which a new entry proposes; the first account if there were none. */
 export const proposedAccount = (accounts: readonly AccountOption[]): string =>
   (accounts.find((account) => account.kind === 'CASH' && account.active) ?? accounts.find((account) => account.active))?.id ?? '';
 
-/**
- * The warning before money leaves an account that does not hold it (Design,
- * decision 8): amber, and it never blocks. Nothing while the amount is not a
- * valid one, the account is not chosen or its balance is not known.
- */
 export function OutflowWarning({
   type,
   accounts,
@@ -45,16 +37,6 @@ export function OutflowWarning({
   );
 }
 
-/**
- * Where the money of a movement is (spec 155): the active accounts as buttons in
- * two columns with their balance, or as a list when there are more than six.
- * The own account of an entry being corrected is offered even if it was
- * deactivated since, and says so. `disabledId` is the account of origin, which
- * cannot be the destination.
- *
- * The radios are not controlled: `defaultChecked` follows the choice, so the
- * form reset after a refusal keeps it (issue 147).
- */
 export function AccountPicker({
   accounts,
   value,
@@ -69,12 +51,9 @@ export function AccountPicker({
   accounts: readonly AccountOption[];
   value: string;
   onChange: (id: string) => void;
-  /** The field the form sends. */
   name: string;
   legend: string;
-  /** The accessible name of the group: «Cuenta de origen» under «Sale de». */
   label: string;
-  /** The account an entry already has. */
   own?: string;
   disabledId?: string;
   error?: string;
@@ -121,7 +100,6 @@ export function AccountPicker({
         {offered.map((account) => {
           const disabled = account.id === disabledId;
           const chosen = account.id === value && !disabled;
-          // Without the book, the account goes without a balance.
           const note = disabled ? 'Es la de origen' : account.balance === null ? null : `Saldo ${formatPesos(account.balance)}`;
           return (
             <label

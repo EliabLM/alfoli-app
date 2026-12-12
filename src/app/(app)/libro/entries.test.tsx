@@ -76,7 +76,6 @@ describe('the account of each entry in the book (spec 155, issue 158)', () => {
 
     render(<EntriesTable rows={[moved]} canWrite={false} filters={null} accountId="a-np" />);
     const [, transfer] = screen.getAllByRole('row');
-    // Fecha, Concepto, Cuenta, Estado, Ingreso, Gasto, Saldo: it comes into the account filtered.
     const cells = within(transfer).getAllByRole('cell').map((cell) => cell.textContent);
     expect(cells.slice(4, 6)).toEqual(['$200.000', '']);
   });

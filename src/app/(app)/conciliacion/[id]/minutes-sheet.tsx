@@ -18,11 +18,6 @@ import { Card } from '@/components/ui/card';
 import { cn } from '@/lib/utils';
 import type { MinutesLine } from '@/server/treasury';
 
-// The minutes read as the sheet of the meeting, as the Design (spec 175,
-// tickets 176 to 178): the summary of the fortnight and the entries by blocks. The
-// figures come from the domain; this only words them, for the screen and, with
-// what is exported, for the printed sheet.
-
 function SummaryLine({ label, amount, className, big = false }: { label: string; amount: bigint; className?: string; big?: boolean }) {
   return (
     <div className={cn('flex items-baseline justify-between gap-3 py-1', className)}>
@@ -34,7 +29,6 @@ function SummaryLine({ label, amount, className, big = false }: { label: string;
   );
 }
 
-/** The summary of the fortnight on top of the minutes: the seven lines of the sheet of the meeting. */
 export function MinutesSummary({ summary }: { summary: MinutesSheet['summary'] }) {
   const id = useId();
   return (
@@ -49,7 +43,6 @@ export function MinutesSummary({ summary }: { summary: MinutesSheet['summary'] }
           <SummaryLine label="Total quincena" amount={summary.fortnight} className="mt-1 border-t border-border pt-2 font-semibold" />
           <SummaryLine label="Saldo anterior" amount={summary.previous} />
           <SummaryLine label="Total" amount={summary.total} className="mt-1 border-t-[3px] border-double border-border pt-2 font-semibold" />
-          {/* What was distributed goes out of the total. */}
           <SummaryLine label="Repartido" amount={-summary.distributed} />
           <SummaryLine label="Queda" amount={summary.left} className="font-semibold" big />
         </dl>
@@ -80,13 +73,11 @@ const COUNTED: Record<MinutesBlockKind, [string, string]> = {
   REVERSALS: ['anulación', 'anulaciones'],
 };
 
-/** «3 diezmos»: how many a block has. The opening one counts its accounts. */
 export function blockCount(block: MinutesBlock<MinutesLine>): string {
   const n = block.kind === 'OPENING' ? block.byAccount.length : block.rows.length;
   return `${n} ${COUNTED[block.kind][n === 1 ? 0 : 1]}`;
 }
 
-/** The sentence under the rows of a block, if it has one. */
 export function blockFoot(block: MinutesBlock<MinutesLine>, left: bigint): string | null {
   if (block.kind === 'OPENING') return 'Lo que había en cada cuenta al empezar a usar Alfolí. Entra al fondo General.';
   if (block.kind === 'DISTRIBUTION') return `Total repartido ${formatPesos(block.subtotal)} · Queda ${formatPesos(left)}`;
@@ -94,12 +85,6 @@ export function blockFoot(block: MinutesBlock<MinutesLine>, left: bigint): strin
   return block.rows.every((row) => !row.transfer?.toFundName) ? 'Entre cuentas: no cambian el total.' : 'No cambian el total.';
 }
 
-/**
- * What a row reads: its name, the detail under it, the amount and the account
- * on the right. A part of a line of the distribution after the first row of
- * its line (`before` is the row above) only reads its account, as the title
- * (`part`), as in the Design of spec 156.
- */
 export function rowWords(
   kind: MinutesBlockKind,
   row: MinutesLine,
@@ -113,7 +98,6 @@ export function rowWords(
       return { title: row.concept, detail: row.fundName, amount: row.net, account: row.accountName };
     case 'DISTRIBUTION': {
       const toFund = row.transfer?.toFundName;
-      // A line of a distribution passed to the book (issue 165): its concept, its line item and whether it is a payment.
       if (row.distributionLine) {
         if (before?.distributionLine?.id === row.distributionLine.id) return { title: row.accountName, amount: row.amount, part: true };
         const type = toFund ? `Traslado a ${toFund}` : 'Pago';
@@ -135,7 +119,6 @@ export function rowWords(
       return {
         title: `Anula «${reversedTitle(row)}»${reason ? ` (${reason})` : ''}`,
         detail: of ? `Movimiento ${of}` : undefined,
-        // A transfer moves nothing in the total: its reversal reads what it moved.
         amount: row.net === 0n ? row.amount : row.net,
         account: row.accountName,
       };
@@ -145,12 +128,10 @@ export function rowWords(
   }
 }
 
-/** «Anulado en la quincena del …», or that no meeting has taken the reversal yet. */
 export function reversedWords({ takenBy }: LaterReversal): string {
   return takenBy ? `Anulado en la ${reconciliationName(takenBy)}` : 'Anulado · pendiente de conciliar';
 }
 
-/** The mark of an entry reversed after this meeting; once a meeting took the reversal, it leads to its minutes. */
 function ReversedMark({ reversal }: { reversal: LaterReversal }) {
   const { takenBy } = reversal;
   const badge = (
@@ -204,11 +185,6 @@ function Row({ kind, row, before }: { kind: MinutesBlockKind; row: MinutesLine; 
   );
 }
 
-/**
- * An account of the opening balances: what it held and, if its real money did
- * not square, why. `balances` are the entries that add up to it: a reversed one
- * is marked here, with its fund if the account has more than one.
- */
 function OpeningRow({ line: { name, amount, check }, balances }: { line: MinutesAccountLine; balances: MinutesLine[] }) {
   return (
     <li className="flex items-start gap-3 py-2.5">
@@ -241,7 +217,6 @@ function OpeningRow({ line: { name, amount, check }, balances }: { line: Minutes
   );
 }
 
-/** What the meeting had, distributed and left, in all and in each account (issue 165): the totals with a double line, as on the sheet. */
 function DistributionMoney({ money }: { money: DistributionSheet }) {
   const id = useId();
   const term = 'text-[15px]';
@@ -275,9 +250,7 @@ function DistributionMoney({ money }: { money: DistributionSheet }) {
 function Block({ block, left, money }: { block: MinutesBlock<MinutesLine>; left: bigint; money?: DistributionSheet | null }) {
   const id = useId();
   const accountsId = useId();
-  // The opening balances read by account, not entry by entry.
   const opening = block.kind === 'OPENING';
-  // A closing with its distribution says what is left in each account; one of before, what is left of the summary.
   const distributionMoney = block.kind === 'DISTRIBUTION' && money ? money : null;
   const foot = distributionMoney ? null : blockFoot(block, left);
   return (
@@ -320,7 +293,6 @@ function Block({ block, left, money }: { block: MinutesBlock<MinutesLine>; left:
   );
 }
 
-/** The entries of the minutes by blocks, each with its subtotal; an empty one is not there. */
 export function MinutesBlocks({ sheet }: { sheet: Pick<MinutesSheet<MinutesLine>, 'summary' | 'blocks'> & Partial<Pick<MinutesSheet<MinutesLine>, 'distribution'>> }) {
   return (
     <>

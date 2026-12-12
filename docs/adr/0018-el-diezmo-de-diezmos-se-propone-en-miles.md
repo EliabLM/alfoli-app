@@ -11,4 +11,8 @@ La app propone el 10 % de los diezmos que toma la conciliación, **truncado a mi
 - **Revisar las dos líneas solo al guardar:** una conciliación abierta que ya tuviera dos trasladaría el doble.
 - **Contar solo las líneas con plata,** o **limitar por fondo de destino** y no por rubro. La regla es una línea del rubro fijo por reparto.
 
+## En la pantalla
+
+«Usar» deja la propuesta en una sola cuenta, la de la primera parte de la línea. La línea dice cómo se calculó la propuesta.
+
 Aplica a: `src/domain/tithe-of-tithes.ts`, `src/domain/distribution.ts`, `src/domain/fortnight-summary.ts` y `src/server/treasury`.

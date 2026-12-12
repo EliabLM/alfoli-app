@@ -29,4 +29,11 @@ El **acta de apertura** no tuvo conteo ni reparto:
 - **Adivinar qué es del reparto por la fecha o por el rubro:** mezclaría los gastos sueltos del día de la reunión.
 - **Marcar los movimientos que crea el cierre (elegida).**
 
+## En la pantalla
+
+- El Control va con borde punteado, para que se lea como constancia y no estorbe.
+- **Acta anterior** y **Acta siguiente** sirven para comparar quincenas sin volver a la lista. En la primera y en la última, el botón queda apagado en su sitio, para que la fila no salte.
+- De una línea del reparto en varias cuentas, la primera fila dice el concepto y las siguientes solo su cuenta.
+- La fila de la anulación de un traslado muestra lo que movió, aunque en el total valga cero.
+
 Aplica a: `src/domain/minutes.ts`, `src/domain/reconciliation.ts`, `src/server/treasury/reconciliations.ts` y `src/app/(app)/conciliacion/[id]`.

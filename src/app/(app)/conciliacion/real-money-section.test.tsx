@@ -2,7 +2,6 @@ import { cleanup, render, screen, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { RealMoneySection } from './real-money-section';
 
-// The section's forms call server actions, which a component test cannot load.
 vi.mock('./actions', () => ({ noteRealMoneyAction: vi.fn() }));
 vi.mock('../libro/entry-form', () => ({ AmountField: ({ label }: { label: string }) => <input aria-label={label} /> }));
 

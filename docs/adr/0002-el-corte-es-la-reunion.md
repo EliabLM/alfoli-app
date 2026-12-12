@@ -18,4 +18,8 @@ Un contador verá movimientos con fecha de un mes dentro del informe del mes ant
 - **Un ingreso nuevo propone la fecha de la quincena que cerrará la próxima reunión,** como en el libro de papel. Si hay una conciliación abierta, es la de ella. Si no, es el último 15 o fin de mes ya pasado, o el siguiente si ese ya se cerró.
 - **La conciliación de los saldos iniciales es la excepción:** toma la quincena de la fecha de los saldos ([0015](0015-los-saldos-iniciales-son-la-primera-conciliacion.md)).
 
+## En la pantalla
+
+- **Cerrar pide confirmación,** porque no se puede deshacer.
+
 Aplica a: `src/domain/reconciliation.ts`, `src/domain/minutes.ts`, `src/server/treasury` y `src/app/(app)/conciliacion`.

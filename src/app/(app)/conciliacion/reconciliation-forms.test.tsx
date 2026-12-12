@@ -2,7 +2,6 @@ import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/re
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { CloseReconciliationForm } from './reconciliation-forms';
 
-/** What each close sent, in order; the server refuses every one. */
 const sent = vi.hoisted(() => [] as FormDataEntryValue[][]);
 
 vi.mock('./actions', () => ({

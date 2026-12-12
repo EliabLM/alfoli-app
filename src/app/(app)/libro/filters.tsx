@@ -17,7 +17,6 @@ type Props = {
   onChange: (filters: LedgerFilters) => void;
 };
 
-/** The five filters of the book (story 31), as both screens draw them: none by fund, as it is the book of the fund General. */
 function fields({ options, filters }: Props) {
   const named = (items: FilterOptions['ministries']) => items.map((item) => ({ value: item.id, label: item.name }));
   return [
@@ -26,7 +25,6 @@ function fields({ options, filters }: Props) {
       name: 'Cuenta',
       all: 'Todas las cuentas',
       value: filters.accountId,
-      // A deactivated one is offered too, saying so: its entries stay in the book.
       choices: options.accounts.map((account) => ({ value: account.id, label: account.active ? account.name : `${account.name} (desactivada)` })),
     },
     { key: 'ministryId', name: 'Ministerio', all: 'Todos los ministerios', value: filters.ministryId, choices: named(options.ministries) },
@@ -60,7 +58,6 @@ const withValue = (filters: LedgerFilters, key: Field['key'], value: string): Le
   [key]: value || undefined,
 });
 
-/** Desktop: the pills next to "Movimientos". */
 export function FilterPills(props: Props) {
   return (
     <div role="group" aria-label="Filtros del libro" className="flex flex-wrap gap-2">
@@ -81,7 +78,6 @@ export function FilterPills(props: Props) {
 
 const movements = (count: number) => (count === 1 ? '1 movimiento' : `${count} movimientos`);
 
-/** Phone: the button of the header and the panel it opens. The list changes as each one is picked. */
 export function FilterSheet({ shown, ...props }: Props & { shown: number }) {
   const [open, setOpen] = useState(false);
   const id = useId();
@@ -136,7 +132,6 @@ export function FilterSheet({ shown, ...props }: Props & { shown: number }) {
   );
 }
 
-/** What the filters left, above the list, with the way back to the whole book. */
 export function FilterSummary({ shown, total, onClear }: { shown: number; total: number; onClear: () => void }) {
   return (
     <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1">

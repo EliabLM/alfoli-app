@@ -31,11 +31,6 @@ import { LooseCash } from './loose-cash';
 import { TitheKeysHelp } from './tithe-keys-help';
 import { Transfers } from './transfers';
 
-// The count (Conteo) of the meeting, as the Design (specs 128 and 155):
-// envelopes, cash offerings, transfers, the real money, counted cash and
-// summary, one tab each on a phone, and the loose expenses below. On a wide screen the counted cash and the summary
-// stay at the side.
-
 function Total({ label, amount, testId }: { label: string; amount: bigint; testId: string }) {
   return (
     <p className="flex items-baseline justify-between gap-3 border-t border-border pt-3">
@@ -47,10 +42,8 @@ function Total({ label, amount, testId }: { label: string; amount: bigint; testI
   );
 }
 
-/** Who an entry of the count is from, or its concept. */
 const lineName = (line: CountLine) => line.memberName ?? (line.anonymous ? ANONYMOUS_TITHE : line.concept);
 
-/** The entries of a block; with `editLabel`, each one can be corrected and comes back here. */
 function Lines({ lines, editLabel }: { lines: CountLine[]; editLabel?: (line: CountLine) => string }) {
   if (lines.length === 0) return null;
   return (
@@ -75,11 +68,6 @@ function Lines({ lines, editLabel }: { lines: CountLine[]; editLabel?: (line: Co
   );
 }
 
-/**
- * One envelope after another: saving leaves the form empty, ready for the next
- * one. `hidden` takes the form away but keeps saying that the last one was
- * saved, so nobody records it twice.
- */
 function EnvelopeForm({
   reconciliationId,
   members,
@@ -100,7 +88,6 @@ function EnvelopeForm({
 
   function pickMember(next: Member | null) {
     setMember(next);
-    // At once, inside the touch or the key, so a phone opens its numeric keyboard.
     if (next) amountInput.current?.focus();
   }
 
@@ -113,13 +100,11 @@ function EnvelopeForm({
 
   useEffect(() => {
     if (!state.done) return;
-    // Without a member or the mark the search comes back, and takes the cursor.
     setMember(null);
     setAnonymous(false);
     setAmount('');
     setSaved(true);
     onSaved();
-    // `onSaved` is a fresh function each render; only a new `done` counts.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [state.done]);
 
@@ -148,7 +133,6 @@ function EnvelopeForm({
   );
 }
 
-/** What the meeting counts. A pastor sees the same figures, without the forms. */
 export function CountSection({
   reconciliationId,
   count,
@@ -168,11 +152,9 @@ export function CountSection({
   countedCash: CountedCash;
   summary: FortnightSummary;
   accounts: AccountOption[];
-  /** The real money by account, which goes after the transfers. */
   realMoney: ReactNode;
   members: Member[];
   canWrite: boolean;
-  /** Whether the figures could be loaded again after the last save. */
   reloading: Reloading;
   onSaved: () => void;
 }) {
@@ -180,7 +162,6 @@ export function CountSection({
   const { status } = reloading;
   const current = status === 'ready';
   const tabs = usePartTabs(COUNT_PARTS);
-  // On a phone the real money is a tab: the step «Plata real» shows it before the page goes there.
   const { select } = tabs;
   useEffect(() => {
     const onStep = (event: Event) => {
@@ -190,7 +171,6 @@ export function CountSection({
     return () => window.removeEventListener(STEP_EVENT, onStep);
   }, [select]);
   return (
-    // The tabs are fixed at the top of a phone: the field the cursor goes back to stays below them.
     <div id="conteo" ref={tabs.start} className="scroll-mt-4 space-y-5 max-md:[&_input]:scroll-mt-32">
       {!canWrite && <Alert variant="info">Usted ve el conteo en modo de solo lectura.</Alert>}
       <PartTabs tabs={tabs} label="Partes del conteo">
@@ -247,7 +227,6 @@ export function CountSection({
           <div {...tabs.panel('money')}>{realMoney}</div>
         </div>
 
-        {/* Taller than the screen, the side column scrolls on its own: the summary is always within reach. */}
         <div className="min-w-0 space-y-5 xl:sticky xl:top-4 xl:col-start-2 xl:row-span-2 xl:row-start-1 xl:-mx-1 xl:max-h-[calc(100dvh-2rem)] xl:overflow-y-auto xl:px-1">
           <div {...tabs.panel('counted')}>
             <Block title="Efectivo contado" hint="El total de billetes que contó en la reunión. No es la plata real de los pastores." className={TAB_BLOCK}>

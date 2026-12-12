@@ -13,9 +13,6 @@ import { INITIAL_FORM_STATE } from '../../../form-state';
 import { deleteEntryAction, editEntryAction } from '../../actions';
 import { EntryForm, type AccountOption, type FundOption } from '../../entry-form';
 
-// The Design has no screen to edit or delete an entry: it uses the form of
-// "Registrar movimiento" and the confirmation dialog of "Miembros".
-
 type Option = { id: string; name: string };
 
 const EDIT_ACTIONS = { INCOME: editEntryAction, EXPENSE: editEntryAction };
@@ -24,7 +21,6 @@ function DeleteDialog({ entryId, onCancel, onDeleted }: { entryId: string; onCan
   const [state, action, pending] = useActionState(deleteEntryAction, INITIAL_FORM_STATE);
   useEffect(() => {
     if (state.done) onDeleted();
-    // `onDeleted` is a fresh function each render; only a new `done` counts.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [state.done]);
 
@@ -56,17 +52,11 @@ function DeleteDialog({ entryId, onCancel, onDeleted }: { entryId: string; onCan
   );
 }
 
-/** The amount typed in the form ("120.000") as every screen shows pesos: $120.000. */
 function formatInitialAmount(text: string): string {
   const parsed = parsePesos(text);
   return parsed.ok ? formatPesos(parsed.cents) : text;
 }
 
-/**
- * The form to correct a pending entry, and the button to delete it. Saved
- * with warnings of the funds, it shows them before going back to the book:
- * they never block (stories 33 and 34).
- */
 export function EntryEditForm({
   entryId,
   returnTo,
@@ -79,7 +69,6 @@ export function EntryEditForm({
   members,
 }: {
   entryId: string;
-  /** Where saving, deleting or cancelling goes back to: the book, the reconciliation or the book of a set-aside fund. */
   returnTo: string;
   type: EntryType;
   initial: ExpenseInput;
@@ -96,8 +85,6 @@ export function EntryEditForm({
   const backLabel = returnTo === '/libro' ? 'Volver al libro' : returnTo === '/conciliacion' ? 'Volver a la conciliación' : 'Volver al fondo';
 
   if (type !== 'INCOME' && type !== 'EXPENSE') {
-    // A transfer is deleted and recorded again, so the two ends always agree;
-    // a reversal too, so it is always the inverse of its original.
     const [heading, advice] = {
       FUND_TRANSFER: ['Traslado entre fondos', 'Un traslado no se edita: si hay un error, bórrelo y regístrelo de nuevo.'],
       ACCOUNT_TRANSFER: ['Traslado entre cuentas', 'Un traslado no se edita: si hay un error, bórrelo y regístrelo de nuevo.'],

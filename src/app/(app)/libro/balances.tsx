@@ -4,7 +4,6 @@ import { Alert } from '@/components/ui/alert';
 import { Badge } from '@/components/ui/badge';
 import { cn } from '@/lib/utils';
 
-/** A balance already written as pesos; `negative` marks an account below zero: red, and said in words too. */
 export type BalanceItem = { key: string; label: string; amount: string; negative?: boolean };
 
 const tileClassName = (item: BalanceItem) =>
@@ -30,7 +29,6 @@ function TileContent({ item }: { item: BalanceItem }) {
   );
 }
 
-/** The balances of the accounts: each one filters the book, and the one filtered stands out. */
 function BalanceList({
   items,
   className,
@@ -70,11 +68,6 @@ function BalanceList({
   );
 }
 
-/**
- * The accounts below zero, in red above the book (Design, decision 8): money
- * that went out of an account that did not hold it is usually recorded in the
- * wrong one. Nothing when there is none.
- */
 export function OverdrawnAccounts({ accounts }: { accounts: { name: string; amount: string }[] }) {
   if (accounts.length === 0) return null;
   return (
@@ -85,13 +78,6 @@ export function OverdrawnAccounts({ accounts }: { accounts: { name: string; amou
   );
 }
 
-/**
- * The balances of the Design, of the fund General (issue 173): on a phone one
- * card with the book's total and the accounts; on a desktop the accounts with
- * the total beside their title. The balances of the set-aside funds are in
- * the book of each fund. Touching an account filters the book by it (spec
- * 155, decision 9).
- */
 export function Balances({
   total,
   pending,
@@ -102,7 +88,6 @@ export function Balances({
   total: string;
   pending: number;
   byAccount: BalanceItem[];
-  /** The account the book is filtered by, if any. */
   accountId?: string;
   onPickAccount: (accountId: string) => void;
 }) {

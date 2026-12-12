@@ -20,14 +20,6 @@ export const metadata: Metadata = { title: 'Acta' };
 
 const count = (n: number) => (n === 1 ? '1 movimiento' : `${n} movimientos`);
 
-/**
- * The minutes (Acta) of one closed reconciliation, read as the sheet of the
- * meeting (spec 175): the summary of the fortnight next to the attendees, the
- * entries by blocks and, at the end, the control. The opening one has the same
- * design with its balances by account, and neither summary nor control.
- * Treasurer and pastors read the same screen: nothing here writes. Printed, the
- * screen gives way to a sheet of its own.
- */
 export default async function MinutesPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
   const current = await requireAppAccess();
@@ -35,7 +27,6 @@ export default async function MinutesPage({ params }: { params: Promise<{ id: st
   const minutes = await getMinutes(getDb(), current.user.id, id);
   if (!minutes) notFound();
   const { sheet, opening } = minutes;
-  // The balances are dated at the last meeting on paper, not at the day they were loaded.
   const balancesDate = minutes.movements.find((row) => row.type === 'OPENING_BALANCE')?.date ?? minutes.meetingDate;
 
   const title = opening ? 'Acta de apertura' : `Acta · ${reconciliationName(minutes)}`;
@@ -65,7 +56,6 @@ export default async function MinutesPage({ params }: { params: Promise<{ id: st
         </div>
 
         <div className={cn('grid items-start gap-4', !opening && 'md:grid-cols-2')}>
-          {/* The opening one has no fortnight: only its opening balances. */}
           {!opening && <MinutesSummary summary={sheet.summary} />}
           <Card asChild className="flex flex-col gap-2 p-4">
             <section aria-labelledby="attendees-title">

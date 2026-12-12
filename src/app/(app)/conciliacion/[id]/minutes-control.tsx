@@ -6,10 +6,6 @@ import { Badge } from '@/components/ui/badge';
 import { Card } from '@/components/ui/card';
 import { DifferenceBadge } from '../real-money-section';
 
-// The control at the end of the minutes, as the Design (spec 175, ticket 177):
-// dashed, so it reads as the record it is and does not get in the way. A card
-// per account, side by side where there is room, and one of the counted cash.
-
 function Figure({ label, children, strong = false }: { label: string; children: React.ReactNode; strong?: boolean }) {
   return (
     <>

@@ -3,7 +3,6 @@ import { useState } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { EntryForm, type AccountOption, type EntryKind } from './entry-form';
 
-// The form takes its actions as props; the module they come from is never loaded.
 vi.mock('./actions', () => ({}));
 vi.mock('../miembros/actions', () => ({}));
 
@@ -11,7 +10,6 @@ afterEach(cleanup);
 
 const NOTHING = { date: '2026-12-08', concept: '', amount: '', fundId: '', accountId: 'a-ef', memberId: '', ministryId: '', lineItemId: '', relatedParty: false };
 
-/** Efectivo and two digital accounts, with their balances; a deactivated one is not offered. */
 const ACCOUNTS = [
   { id: 'a-ef', name: 'Efectivo', kind: 'CASH' as const, active: true, balance: 10_000_000n },
   { id: 'a-nt', name: 'Nequi del tesorero', kind: 'REGULAR' as const, active: true, balance: 25_000_000n },
@@ -19,13 +17,11 @@ const ACCOUNTS = [
   { id: 'a-old', name: 'Cuenta vieja', kind: 'REGULAR' as const, active: false, balance: 0n },
 ];
 
-/** The fund General, where the tithes and the offerings are (issue 162), and another fund. */
 const FUNDS_OF_PANEL = [
   { id: 'f-gn', name: 'General', kind: 'GENERAL' as const },
   { id: 'f-pt', name: 'Protemplo', kind: 'REGULAR' as const },
 ];
 
-/** The panel of "Registrar movimiento", with the tabs of the phone. */
 function Panel({
   onDone,
   incomeDate,
@@ -79,7 +75,6 @@ describe('the class of an income, chosen where the fund is (issue 162)', () => {
   const names = () => chips().map((input) => input.labels?.[0]?.textContent);
   const concept = () => screen.getByLabelText<HTMLInputElement>('Concepto').value;
 
-  /** The panel whose server refuses each save, and what each one sent. */
   function refusingPanel() {
     const sent: Record<string, FormDataEntryValue>[] = [];
     const save = async (_state: unknown, form: FormData) => {
@@ -296,7 +291,6 @@ describe('the fund and the account of an entry (#147)', () => {
   });
 
   it('stay as chosen after a refused correction, not as the entry had them', async () => {
-    // An old income of a set-aside fund, recorded before issue 173: it can stay there or go to the General.
     render(<Form initial={{ ...NOTHING, fundId: 'f-pt', accountId: 'a-ef' }} />);
     expect(screen.getAllByRole<HTMLInputElement>('radio').filter((input) => input.name === 'fundChoice').map((input) => input.labels?.[0]?.textContent)).toEqual([
       'Diezmo',
@@ -322,7 +316,6 @@ describe('the lists and the boxes of a refused entry (#152)', () => {
   const list = (name: RegExp) => screen.getByLabelText<HTMLSelectElement>(name);
   const relatedParty = () => screen.getByRole<HTMLInputElement>('checkbox', { name: /persona vinculada/ });
 
-  /** What each save sent, in order; the server refuses every one. */
   function renderForm(type: EntryKind, initial: typeof NOTHING & { anonymous?: boolean; incomeClass?: string }) {
     const sent: Record<string, FormDataEntryValue>[] = [];
     const refuse = async (_state: unknown, form: FormData) => {

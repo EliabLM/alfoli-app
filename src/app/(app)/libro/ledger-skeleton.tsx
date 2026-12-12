@@ -3,11 +3,6 @@ import { Card } from '@/components/ui/card';
 const WIDTHS = ['w-[70%]', 'w-[55%]', 'w-[80%]', 'w-[62%]', 'w-[74%]'];
 const bar = 'animate-pulse rounded-md bg-muted';
 
-/**
- * The book while it loads (Design, "Cargando"): the shape of the real page,
- * with no spinner. The balances are a card on a phone and two on a desktop;
- * the entries are a list on a phone and a table on a desktop.
- */
 export function LedgerSkeleton() {
   return (
     <div aria-busy="true" aria-label="Cargando el libro" className="flex flex-col gap-4 md:gap-5">

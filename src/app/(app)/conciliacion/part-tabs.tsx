@@ -4,11 +4,6 @@ import { useId, useRef, useState, type KeyboardEvent, type ReactNode } from 'rea
 import { flushSync } from 'react-dom';
 import { cn } from '@/lib/utils';
 
-// On a phone the count shows one part at a time, as the Design (specs 128 and
-// 155), and so does the opening reconciliation. Every part stays mounted, so
-// what was typed is not lost. From md up there are no tabs: all of them show at
-// once.
-
 type Parts = readonly (readonly [string, string])[];
 
 export const COUNT_PARTS = [
@@ -25,24 +20,20 @@ export const OPENING_PARTS = [
   ['money', 'Plata real'],
 ] as const;
 
-/** On a phone a part starts right under the bar of the tabs, which already draws the line. */
 export const TAB_BLOCK = 'max-md:border-t-0 max-md:pt-0';
 
 export function usePartTabs<P extends Parts>(parts: P) {
   type Part = P[number][0];
   const id = useId();
   const [selected, setSelected] = useState<Part>(parts[0][0]);
-  /** Where the parts start: a part chosen from further down is shown from there. */
   const start = useRef<HTMLDivElement>(null);
 
   function select(part: Part) {
-    // Rendered before scrolling: the height of the page changes with the part.
     flushSync(() => setSelected(part));
     document.getElementById(`${id}-${part}-tab`)?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
     if (start.current && start.current.getBoundingClientRect().top < 0) start.current.scrollIntoView({ block: 'start' });
   }
 
-  /** The attributes of the box of one part. */
   const panel = (part: Part) => ({
     id: `${id}-${part}`,
     role: 'tabpanel',
@@ -53,7 +44,6 @@ export function usePartTabs<P extends Parts>(parts: P) {
   return { id, parts, selected, select, panel, start };
 }
 
-/** The bar that stays at the top of a phone: the tabs and, below them, `children`. */
 export function PartTabs<P extends Parts>({
   tabs,
   label: listLabel,
@@ -65,7 +55,6 @@ export function PartTabs<P extends Parts>({
 }) {
   const { id, parts, selected, select } = tabs;
 
-  /** The arrows, Home and End move between the tabs, as in any list of tabs. */
   function onKeyDown(event: KeyboardEvent<HTMLDivElement>) {
     const at = parts.findIndex(([part]) => part === selected);
     const to = { ArrowLeft: at - 1, ArrowRight: at + 1, Home: 0, End: parts.length - 1 }[event.key];

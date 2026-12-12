@@ -10,10 +10,6 @@ import { Textarea } from '@/components/ui/textarea';
 import { INITIAL_FORM_STATE } from '../../../form-state';
 import { reverseEntryAction } from '../../actions';
 
-/**
- * The reason of the reversal. The text is kept if the service refuses it.
- * `returnTo` is the book it came from: the Libro, or that of a set-aside fund.
- */
 export function ReversalForm({ entryId, returnTo }: { entryId: string; returnTo: string }) {
   const router = useRouter();
   const [state, action, pending] = useActionState(reverseEntryAction, INITIAL_FORM_STATE);

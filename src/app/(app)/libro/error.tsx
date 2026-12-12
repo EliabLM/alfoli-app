@@ -4,7 +4,6 @@ import { WifiOff } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 
-/** The book did not load: no connection or a server failure (Design, "No cargó"). What was recorded is saved. */
 export default function LedgerError({ reset }: { error: Error & { digest?: string }; reset: () => void }) {
   return (
     <main className="mx-auto flex max-w-[1240px] flex-col gap-4 px-4 pt-4 pb-24 md:px-8 md:pt-7">

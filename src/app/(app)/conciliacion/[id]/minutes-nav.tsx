@@ -16,7 +16,6 @@ function Neighbour({ to, side }: { to: MinutesLink | null; side: 'previous' | 'n
       {side === 'next' && <ChevronRight aria-hidden="true" />}
     </>
   );
-  // At either end it stays in its place, off, so the row does not jump.
   if (!to) {
     return (
       <span
@@ -36,7 +35,6 @@ function Neighbour({ to, side }: { to: MinutesLink | null; side: 'previous' | 'n
   );
 }
 
-/** «Acta anterior» and «Acta siguiente»: to compare fortnights without going back to the list (spec 175). */
 export function MinutesNav({ neighbours }: { neighbours: Minutes['neighbours'] }) {
   return (
     <nav aria-label="Otras actas" className="flex gap-2">

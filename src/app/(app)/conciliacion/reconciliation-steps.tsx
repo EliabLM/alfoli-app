@@ -3,12 +3,6 @@
 import { useEffect, useState } from 'react';
 import { cn } from '@/lib/utils';
 
-// The steps of a meeting at the top of the open reconciliation (Design of
-// spec 156): Conteo · Plata real · Reparto · Cerrar. The reconciliation is one
-// page, so each step leads to its part of it, and the one in view is marked.
-// On a phone the real money is a tab of the count: choosing the step tells the
-// count to show it (the event `reconciliation-step`) before the page scrolls.
-
 const STEPS = [
   ['conteo', 'Conteo'],
   ['plata-real', 'Plata real'],
@@ -23,7 +17,6 @@ export const STEP_EVENT = 'reconciliation-step';
 export function ReconciliationSteps() {
   const [current, setCurrent] = useState<Step>('conteo');
 
-  // The step whose part is at the top of the screen, as the treasurer scrolls.
   useEffect(() => {
     if (typeof IntersectionObserver === 'undefined') return;
     const inView = new Set<string>();

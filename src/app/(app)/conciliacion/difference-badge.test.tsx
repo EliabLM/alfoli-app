@@ -2,13 +2,11 @@ import { cleanup, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { DifferenceBadge } from './real-money-section';
 
-// The section's forms call server actions, which a component test cannot load.
 vi.mock('./actions', () => ({ noteRealMoneyAction: vi.fn() }));
 vi.mock('../libro/entry-form', () => ({ AmountField: () => null }));
 
 afterEach(cleanup);
 
-/** The four warnings of the Design (Conciliar), each told by its words and its tokens. */
 describe('DifferenceBadge', () => {
   it.each([
     [-2_000_000n, 'Falta $20.000', ['bg-destructive-soft', 'text-destructive']],

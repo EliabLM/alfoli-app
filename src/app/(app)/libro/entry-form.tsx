@@ -34,10 +34,6 @@ import { AccountPicker, OutflowWarning, type AccountOption } from './account-pic
 
 export type { AccountOption } from './account-picker';
 
-// "Registrar movimiento" of the Alfolí Design (phone and desktop), also used to
-// edit a pending entry: 44 px touch targets, 16 px in fields, fund chips, the
-// member found while typing, and what is missing marked in red on Save.
-
 export type EntryKind = 'INCOME' | 'EXPENSE';
 export type FundOption = Pick<Fund, 'id' | 'name' | 'kind'>;
 type Option = { id: string; name: string };
@@ -52,15 +48,8 @@ const optionClassName = (marked: boolean, extra: string) =>
   );
 const asFund = (fund: FundOption): Fund => ({ ...fund, active: true, restricted: false });
 
-/** A chip of «Fondo»: a fund, or in an income one of the two classes of the fund General. */
 type FundChip = { key: string; label: string; fundId: string; incomeClass: IncomeClass | '' };
 
-/**
- * The book is that of the fund General (issue 173): an income is «Diezmo» or
- * «Ofrenda» of it, chosen where the fund was (issue 162), and an expense
- * leaves it. Only an old entry of a set-aside fund, being corrected, also
- * offers its own fund, so it can stay there.
- */
 function fundChips(funds: readonly FundOption[], isIncome: boolean, own: string): FundChip[] {
   const chip = (fund: FundOption): FundChip => ({ key: fund.id, label: fund.name, fundId: fund.id, incomeClass: '' });
   const general = funds.find((fund) => fund.kind === 'GENERAL');
@@ -74,13 +63,8 @@ function fundChips(funds: readonly FundOption[], isIncome: boolean, own: string)
   ];
 }
 
-/**
- * On a phone the refusal of the server lands below the fields, out of sight under
- * the footer of the panel (issue 149): each new one is brought into view.
- */
 function useRefusalInView(state: FormState, alert: RefObject<HTMLDivElement | null>) {
   useEffect(() => {
-    // Below `md`, the phone version; a laptop stays where it was.
     if (state.error && window.matchMedia?.('(max-width: 767px)').matches) alert.current?.scrollIntoView({ block: 'nearest' });
   }, [state, alert]);
 }
@@ -94,7 +78,6 @@ function FieldError({ id, message }: { id: string; message?: string }) {
   );
 }
 
-/** The amount in whole pesos, large, grouped in thousands while typing. */
 export function AmountField({
   value,
   onChange,
@@ -107,9 +90,7 @@ export function AmountField({
   onChange: (value: string) => void;
   error?: string;
   label?: string;
-  /** For the real money of an account, which can be nothing. */
   allowZero?: boolean;
-  /** For a form that moves the cursor to the amount, once the member of a tithe is chosen. */
   inputRef?: Ref<HTMLInputElement>;
 }) {
   const id = useId();
@@ -145,16 +126,6 @@ export function AmountField({
   );
 }
 
-/**
- * The member who gave a tithe, found while typing (story 17); a deactivated one
- * is not offered, and the form says why. It works as a combobox (spec 113,
- * stories 2 to 5): the arrows walk the matches, Enter chooses the marked one,
- * Escape closes the list, and when the chosen member is taken away the empty
- * search gets the cursor back. When nothing matches, the last option creates the
- * member without leaving (stories 9 to 15) and leaves it chosen. The tithe can
- * also be anonymous (stories 27 and 28): with the box next to the label, or with
- * the first option of the list, which is the marked one before typing.
- */
 export function MemberPicker({
   members,
   member,
@@ -173,20 +144,16 @@ export function MemberPicker({
   const id = useId();
   const [query, setQuery] = useState('');
   const [open, setOpen] = useState(true);
-  /** The option the arrows moved to; null while they have not. */
   const [moved, setMoved] = useState<number | null>(null);
   const [catalog, addToCatalog] = useMemberCatalog(members);
   const { found, deactivated } = useMemo(() => searchTitheMembers(catalog, query), [catalog, query]);
   const shown = open ? found.slice(0, MAX_RESULTS) : [];
   const newName = normalizeName(query);
   const offersNew = open && newName !== '' && found.length === 0 && deactivated.length === 0;
-  // «Diezmo anónimo» is option 0; the matches and «Crear» follow.
   const options = open ? 1 + shown.length + (offersNew ? 1 : 0) : 0;
-  // Once something is typed the first match is marked, never the anonymous one: with no match, nothing is.
   const first = !query.trim() ? 0 : options > 1 ? 1 : -1;
   const active = Math.min(moved ?? first, options - 1);
   const createIndex = shown.length + 1;
-  /** What the dialog of a new member starts with; null while it is closed. */
   const [creating, setCreating] = useState<string | null>(null);
   const [created, setCreated] = useState(0);
   const optionId = (index: number) => `${id}-option-${index}`;
@@ -221,7 +188,6 @@ export function MemberPicker({
   function onKeyDown(event: KeyboardEvent<HTMLInputElement>) {
     const { key } = event;
     if (!['ArrowDown', 'ArrowUp', 'Enter', 'Escape'].includes(key) || event.nativeEvent.isComposing) return;
-    // None of them reaches the browser: Enter would save the form and Escape would clear the text.
     event.preventDefault();
     if (key === 'Escape') {
       setOpen(false);
@@ -246,7 +212,6 @@ export function MemberPicker({
           Miembro que diezma
         </label>
         <label className="flex min-h-11 cursor-pointer items-center gap-2 text-[15px] font-medium">
-          {/* Also marked from the list: `checked` draws it, and the default follows for the reset after a refusal. */}
           <input
             ref={(box) => {
               if (box) box.defaultChecked = anonymous;
@@ -260,7 +225,6 @@ export function MemberPicker({
         </label>
       </div>
       <input type="hidden" name="memberId" value={member?.id ?? ''} />
-      {/* The box has no name: the mark travels apart. */}
       {anonymous && <input type="hidden" name="anonymous" value="on" />}
       {anonymous ? (
         <div className="flex min-h-12 flex-wrap items-center gap-x-2.5 rounded-lg border border-dashed border-input bg-muted px-3 py-2 text-[15px]">
@@ -304,7 +268,6 @@ export function MemberPicker({
               aria-describedby={error ? `${id}-member-error` : undefined}
               onChange={(event) => type(event.target.value)}
               onKeyDown={onKeyDown}
-              // Under something fixed it counts as visible and the browser leaves it there: its scroll margin brings it out.
               onFocus={(event) => event.currentTarget.scrollIntoView?.({ block: 'nearest' })}
               className="block h-full w-full min-w-0 bg-transparent text-base outline-none placeholder:text-muted-foreground"
             />
@@ -331,7 +294,6 @@ export function MemberPicker({
                 type="button"
                 role="option"
                 aria-selected={index + 1 === active}
-                // The cursor stays in the search: the arrows are how the keyboard reaches an option.
                 tabIndex={-1}
                 onClick={() => pick(candidate)}
                 className={optionClassName(index + 1 === active, 'gap-1')}
@@ -390,11 +352,6 @@ export function MemberPicker({
   );
 }
 
-/**
- * The form of an income or an expense. Recording, it switches between the two
- * with the tabs (`onTypeChange`); editing, the type stays. The service checks
- * everything again and its rejection shows at the bottom.
- */
 export function EntryForm({
   type,
   onTypeChange,
@@ -417,27 +374,19 @@ export function EntryForm({
   type: EntryKind;
   onTypeChange?: (type: EntryKind) => void;
   initial: ExpenseInput;
-  /** Recording, the date a new income proposes instead of `initial.date` (spec 113, story 21). */
   incomeDate?: string;
-  /** Recording, what is shown once the tithes fund is chosen (spec 113, story 37). */
   titheTotals?: TitheTotals;
-  /** With the totals: whether they could be loaded again after the last save. */
   reloading?: Reloading;
-  /** Extra hidden fields, such as the entry being edited. */
   hidden?: Record<string, string>;
   funds: FundOption[];
-  /** Every account of the church with its balance: the active ones are offered, and the entry's own. */
   accounts: AccountOption[];
   ministries: Option[];
   lineItems: Option[];
   members: Member[];
   actions: Record<EntryKind, Action>;
-  /** The form's accessible name. */
   label: string;
-  /** In the sheet the fields scroll and the footer stays at the bottom. */
   layout: 'sheet' | 'page';
   footer: (pending: boolean) => ReactNode;
-  /** `another` when the form stays on the screen, ready for the next tithe. */
   onDone: (state: FormState, another: boolean) => void;
 }) {
   const id = useId();
@@ -446,12 +395,9 @@ export function EntryForm({
   const [state, action, pending] =
     type === 'INCOME' ? [incomeState, incomeAction, incomePending] : [expenseState, expenseAction, expensePending];
   const refusal = useRef<HTMLDivElement>(null);
-  // Each on its own: going to the other tab and back is not a new refusal.
   useRefusalInView(incomeState, refusal);
   useRefusalInView(expenseState, refusal);
 
-  // Controlled, so a rejected entry keeps what was typed (React resets the form after each action).
-  // Null until typed by hand: until then each kind shows the date it proposes.
   const [typedDate, setDate] = useState<string | null>(null);
   const proposed = type === 'INCOME' ? incomeDate : undefined;
   const date = typedDate ?? proposed ?? initial.date;
@@ -466,17 +412,14 @@ export function EntryForm({
   const [ministryId, setMinistryId] = useState(initial.ministryId);
   const [lineItemId, setLineItemId] = useState(initial.lineItemId);
   const [relatedParty, setRelatedParty] = useState(initial.relatedParty);
-  // What is missing is marked only after the first Save, never before.
   const [tried, setTried] = useState(false);
   const amountInput = useRef<HTMLInputElement>(null);
 
   const allFunds = useMemo(() => funds.map(asFund), [funds]);
   const isIncome = type === 'INCOME';
   const chips = fundChips(funds, isIncome, initial.fundId);
-  // An expense with nothing to choose leaves the fund General, without asking.
   const fundId = !isIncome && chips.length === 1 ? chips[0].fundId : pickedFund;
   const fund = allFunds.find((candidate) => candidate.id === fundId) ?? null;
-  // Only an income of the fund General is a tithe or an offering.
   const kind = isIncome && fund?.kind === 'GENERAL' && isIncomeClass(incomeClass) ? incomeClass : 'OTHER';
   const values: ExpenseInput = {
     date,
@@ -500,7 +443,6 @@ export function EntryForm({
 
   function pickMember(next: Member | null) {
     setMember(next);
-    // At once, inside the touch or the key, so a phone opens its numeric keyboard.
     if (next) amountInput.current?.focus();
   }
 
@@ -516,7 +458,6 @@ export function EntryForm({
     if (isIncome) setConcept(conceptForKind(concept, fund && kind, next.incomeClass || 'OTHER'));
     setFundId(next.fundId);
     setIncomeClass(next.incomeClass);
-    // Going back to the fund and the class it had brings its member, or its mark, back.
     const same = next.fundId === initial.fundId && next.incomeClass === (initial.incomeClass ?? '');
     setMember(same ? ownMember : null);
     setAnonymous(same && (initial.anonymous ?? false));
@@ -524,7 +465,6 @@ export function EntryForm({
 
   function switchType(next: EntryKind) {
     if (next === type || !onTypeChange) return;
-    // The amount and a date typed by hand stay; the rest belongs to the other kind.
     setConcept('');
     setFundId('');
     setIncomeClass('');
@@ -537,13 +477,10 @@ export function EntryForm({
     onTypeChange(next);
   }
 
-  // With the panel open after a tithe, going to Gasto and back shows the same state again: each save counts once.
   const reported = useRef(0);
   useEffect(() => {
     if (!state.done || state.done <= reported.current) return;
     reported.current = state.done;
-    // In the panel a tithe is followed by the next one (spec 113, story 5): the
-    // fund, the account and the date stay, and the empty search gets the cursor.
     const another = layout === 'sheet' && kind === 'TITHE' && fund !== null;
     if (another) {
       setMember(null);
@@ -553,7 +490,6 @@ export function EntryForm({
       setTried(false);
     }
     onDone(state, another);
-    // `onDone` is a fresh function each render; only a new `done` counts.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [state.done]);
 
@@ -599,10 +535,6 @@ export function EntryForm({
         {(isIncome || chips.length > 1) && (
           <fieldset aria-describedby={problems.fund ? errorId('fund') : undefined}>
             <legend className="mb-2 text-sm font-medium">Fondo</legend>
-            {/*
-              `defaultChecked` so the form reset after a refusal keeps the choice (also the account below).
-              Changing kind clears the fund, and a radio already clicked ignores its new default: the `key` draws them again.
-            */}
             <div key={type} className="flex flex-wrap gap-2">
               {chips.map((option) => {
                 const chosen = fundId === option.fundId && incomeClass === option.incomeClass;
@@ -731,7 +663,6 @@ export function EntryForm({
             <input
               type="checkbox"
               name="relatedParty"
-              // `defaultChecked`, as the fund and the account: the reset after a refusal keeps it.
               defaultChecked={relatedParty}
               onChange={(event) => setRelatedParty(event.target.checked)}
               className="mt-0.5 size-[22px] shrink-0 accent-primary"
@@ -749,7 +680,6 @@ export function EntryForm({
           </Alert>
         ) : (
           state.error && (
-            // The margin leaves the gap the panel has below it.
             <Alert ref={refusal} variant="destructive" role="alert" className="scroll-mb-4">
               {state.error}
             </Alert>

@@ -13,7 +13,6 @@ const summaryWith = (closed: FortnightSummary['previous']['closed']): FortnightS
   total: 60_000_000n,
 });
 
-/** Issue 216: the previous balance is the one of the fund General (ADR 0003). */
 describe('FortnightSummaryLines: the detail of the Saldo anterior', () => {
   it.each([
     [{ opening: false, fortnight: '2026-11-30' }, 'Fondo General al cerrar la quincena del 30-nov'],
