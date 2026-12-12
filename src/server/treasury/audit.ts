@@ -6,30 +6,20 @@ import type { Db } from '../db';
 import type { Tx } from '../tenancy';
 import { inChurchOf } from './context';
 
-// ---------------------------------------------------------------------------
-// The audit log, read (spec #1, stories 58 and 59). Tesorero and pastor read
-// it; nobody writes it from here. The log keeps ids (a name saved there could
-// never be removed), so the names are resolved when it is read. The change of a
-// user's own name is the exception: its entry is about the name before and after.
-// ---------------------------------------------------------------------------
-
 export type AuditRow = {
   id: string;
-  /** Real order of writing, as text: a bigint does not cross to the browser. */
   seq: string;
   at: Date;
   who: { name: string; role: MembershipRole | null };
   action: string;
   entity: string;
   label: ActionLabel;
-  /** The thing it was done to: «Diezmo · Familia Rincón Ortega». */
   what: string;
   changes: Change[];
-  /** Only on a reversal: its amount and reason, as the phone shows it. */
   reversal: Change[] | null;
 };
 
-export type AuditPage = { rows: AuditRow[]; /** Pass it as `before` for the next, older page; null on the last. */ nextCursor: string | null };
+export type AuditPage = { rows: AuditRow[]; nextCursor: string | null };
 
 export const AUDIT_PAGE_SIZE = 30;
 const GONE = 'Ya no existe';
@@ -44,14 +34,12 @@ const loadLogs = (tx: Tx, where: object, take: number) =>
 const snapshot = (value: unknown): AuditSnapshot =>
   value && typeof value === 'object' && !Array.isArray(value) ? (value as Record<string, unknown>) : null;
 
-/** Names of everything the entries point to, and the people who wrote them. */
 async function toRows(tx: Tx, logs: Log[]): Promise<AuditRow[]> {
   const ids = new Set<string>();
   for (const log of logs) {
     ids.add(log.entityId);
     for (const side of [snapshot(log.before), snapshot(log.after)]) {
       for (const key of REFERENCES) if (typeof side?.[key] === 'string') ids.add(side[key] as string);
-      // The parts of a line of the distribution divided between accounts (issue 164).
       for (const part of Array.isArray(side?.parts) ? side.parts : []) {
         if (typeof part?.accountId === 'string') ids.add(part.accountId);
       }
@@ -73,12 +61,10 @@ async function toRows(tx: Tx, logs: Log[]): Promise<AuditRow[]> {
   for (const item of [...funds, ...members, ...ministries, ...lineItems, ...churches, ...accounts]) names[item.id] = item.name;
   for (const item of invitations) names[item.id] = item.email;
   for (const item of memberships) names[item.id] = item.user.name;
-  // The opening one has a fortnight too, but it is not the reconciliation of that fortnight.
   for (const item of reconciliations) {
     names[item.id] = item.opening ? 'Saldos iniciales' : `Quincena del ${dayLabel(item.fortnight.toISOString().slice(0, 10))}`;
   }
 
-  // Only the opening one has balances, so every one of the church belongs to it.
   const openingIds = new Set(reconciliations.filter((item) => item.opening).map((item) => item.id));
   const balances = openingIds.size
     ? await tx.entry.findMany({ where: { type: 'OPENING_BALANCE' }, select: { type: true, date: true } })
@@ -97,15 +83,12 @@ async function toRows(tx: Tx, logs: Log[]): Promise<AuditRow[]> {
     const [before, after] = [snapshot(log.before), snapshot(log.after)];
     const subject = snapshot(log.after) ?? before;
     let what = names[log.entityId] ?? (typeof subject?.name === 'string' ? subject.name : GONE);
-    // An outflow of a fund (issue 170) is told by its concept, as an entry of the book.
     if (log.entity === 'Outflow' && typeof subject?.concept === 'string') what = subject.concept;
     if (log.entity === 'Entry' && typeof subject?.concept === 'string') {
       const member = typeof subject.memberId === 'string' ? names[subject.memberId] : undefined;
       what = member ? `${subject.concept} · ${member}` : subject.concept;
     }
-    // An acceptance has no name: it is told apart by the version of the text.
     if (log.entity === 'PrivacyAcceptance') what = `Versión ${String(subject?.noticeVersion ?? '')}`;
-    // What a user changes of their own is about them, under the name they have now.
     if (log.entity === 'User') what = personName.get(log.entityId) ?? GONE;
     return {
       id: log.id,
@@ -124,10 +107,6 @@ async function toRows(tx: Tx, logs: Log[]): Promise<AuditRow[]> {
   });
 }
 
-/**
- * The audit log of the user's church, newest first (the real order of writing,
- * not the clock). `before` is the cursor of the previous page. Pastors read it too.
- */
 export function listAuditLog(
   db: Db,
   userId: string,
@@ -142,7 +121,6 @@ export function listAuditLog(
   });
 }
 
-/** One entry of the log of the user's church (the detail on a phone), or null if there is none like it. */
 export function getAuditEntry(db: Db, userId: string, id: string): Promise<AuditRow | null> {
   return inChurchOf(db, userId, async ({ tx }) => {
     if (!UUID.test(id)) return null;

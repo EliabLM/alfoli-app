@@ -29,8 +29,6 @@ import {
   setFundActive,
 } from './treasury';
 
-// Cerrar la conciliación con reparto (issue 165). Invented figures: never those of a church.
-
 const db = createDb(process.env.DATABASE_URL_APP!);
 const PESO = 100n;
 const pesos = (amount: number) => BigInt(amount) * PESO;
@@ -56,7 +54,6 @@ beforeEach(async () => {
   generalId = (await listFunds(db, a.treasurerId)).find((fund) => fund.kind === 'GENERAL')!.id;
   const administrationId = (await listMinistries(db, a.treasurerId)).find((ministry) => ministry.kind === 'ADMINISTRATION')!.id;
   praiseId = (await createMinistry(db, a.treasurerId, { name: 'Alabanza' })).id;
-  // The fund is born with its transfer line item, «Gabinete infantil» (issue 172).
   childrenId = (await createFund(db, a.treasurerId, { name: 'Gabinete infantil' })).id;
   await createLineItem(db, a.treasurerId, { name: 'Arriendo' });
   items = Object.fromEntries((await listLineItems(db, a.treasurerId)).map((item) => [item.name, item.id]));
@@ -64,7 +61,6 @@ beforeEach(async () => {
   await income('3.250.000', a.cashId, 'TITHE');
   await income('2.637.500', a.nequiId, 'OFFERING');
   await income('1.400.000', pastorNequi, 'OFFERING');
-  // A loose expense recorded before the meeting.
   await recordExpense(db, a.treasurerId, {
     date: '2026-12-14',
     concept: 'Bombillos',
@@ -108,7 +104,6 @@ const save = (lines: DistributionLineInput[], reconciliationId = meeting.id) =>
 
 const close = (reconciliationId = meeting.id) => closeReconciliation(db, a.treasurerId, { reconciliationId, attendeeIds: [a.treasurerId] });
 
-/** The distribution of the Design of spec 156, with a line in zero. */
 const theDistribution = () => [
   line(items['Diezmo de diezmos'], [[a.nequiId, '144.000']]),
   line(
@@ -125,7 +120,6 @@ const theDistribution = () => [
   line(items['Otros gastos'], [[a.cashId, '100.000']], { concept: 'Ayuda por calamidad' }),
 ];
 
-/** The rows of the Libro the closing created: dated the day of the meeting. */
 async function fromTheClosing() {
   const { rows } = await getLedger(db, a.treasurerId);
   return rows
@@ -153,11 +147,9 @@ describe('closing a reconciliation with its distribution', () => {
       { concept: 'Ayuda por calamidad', amount: pesos(100_000), account: 'Efectivo', to: null, ministry: 'Administración', lineItem: 'Otros gastos', reconciled: true },
       { concept: 'Diezmo de diezmos', amount: pesos(144_000), account: 'Nequi del tesorero', to: 'Diezmo de diezmos', ministry: null, lineItem: null, reconciled: true },
       { concept: 'Gabinete infantil', amount: pesos(150_000), account: 'Efectivo', to: 'Gabinete infantil', ministry: null, lineItem: null, reconciled: true },
-      // The ministry is that of the line, not the one of its line item.
       { concept: 'Pastor Samuel Ortiz', amount: pesos(1_800_000), account: 'Efectivo', to: null, ministry: 'Alabanza', lineItem: 'Nómina', reconciled: true },
       { concept: 'Pastor Samuel Ortiz', amount: pesos(1_200_000), account: 'Nequi del tesorero', to: null, ministry: 'Alabanza', lineItem: 'Nómina', reconciled: true },
     ]);
-    // The line in zero creates nothing; the transfer enters the book of its fund.
     expect(rows.some((row) => row.concept === 'Tesorera')).toBe(false);
     expect((await getFundLedger(db, a.treasurerId, childrenId))!.rows.map(({ concept, in: came }) => [concept, came])).toEqual([
       ['Gabinete infantil · quincena del 15 de diciembre', pesos(150_000)],
@@ -225,7 +217,6 @@ describe('closing a reconciliation with its distribution', () => {
 
     const { rows } = await getLedger(db, a.treasurerId);
     const second = rows.filter((row) => row.date === '2026-12-31').map((row) => [row.concept, row.amount]);
-    // The same as the last one, without Otros gastos and with the tithe of tithes of this meeting (issue 167).
     expect(second.sort()).toEqual(
       [
         ['Diezmo de diezmos', pesos(50_000)],
@@ -237,7 +228,6 @@ describe('closing a reconciliation with its distribution', () => {
     );
     const log = await auditLog(a.churchId);
     expect(log.filter((one) => one.entityId === next.id && one.action === 'reconciliation.distributionLineAdded')).toHaveLength(5);
-    // The one after starts from it.
     const third = await openReconciliation(db, a.treasurerId, AFTER_NEXT);
     const distribution = (await getReconciliations(db, a.treasurerId)).open!.distribution!;
     expect(third.id).toBeDefined();
@@ -314,9 +304,7 @@ describe('the minutes of a reconciliation closed with its distribution', () => {
       ['Nequi del tesorero', pesos(2_637_500), pesos(1_344_000), pesos(1_293_500)],
       ['Nequi del pastor', pesos(1_400_000), pesos(1_200_000), pesos(200_000)],
     ]);
-    // Another church sees none of it.
     expect(await getMinutes(db, b.treasurerId, meeting.id)).toBeNull();
-    // The loose expense of before the meeting stays apart.
     expect(sheet.blocks.find((block) => block.kind === 'OTHER_EXPENSES')!.rows.map((row) => row.concept)).toEqual(['Bombillos']);
   });
 
@@ -352,7 +340,6 @@ describe('the minutes of a reconciliation closed with its distribution', () => {
     const { sheet } = (await getMinutes(db, a.treasurerId, next.id))!;
     const reversals = sheet.blocks.find((block) => block.kind === 'REVERSALS')!;
     expect(reversals.rows.map((row) => row.reversesDistribution)).toEqual([true]);
-    // Before: what was available, less the line.
     expect(sheet.summary).toMatchObject({ previous: pesos(6_037_500), distributed: -pesos(1_200_000), left: pesos(7_237_500) });
   });
 

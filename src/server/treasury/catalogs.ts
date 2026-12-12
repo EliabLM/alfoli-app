@@ -24,11 +24,6 @@ import { asTreasurer, inChurchOf, orNameTaken, orThrow, type WriteContext } from
 import { countDistributionLines } from './distribution';
 import { loadFunds } from './funds';
 
-// ---------------------------------------------------------------------------
-// Ministries and line items (rubros): two catalogs with the same rules
-// ---------------------------------------------------------------------------
-
-/** What differs between the two catalogs: the words, the table and the audit names. */
 type Catalog<T extends CatalogItem> = {
   noun: CatalogNoun;
   entity: string;
@@ -36,13 +31,9 @@ type Catalog<T extends CatalogItem> = {
   load: (tx: Tx) => Promise<T[]>;
   update: (tx: Tx, item: T) => Promise<T>;
   remove: (tx: Tx, id: string) => Promise<void>;
-  /** Entries that use the item; the foreign keys (ON DELETE RESTRICT) back the rule in the database. */
   countEntries: (tx: Tx, id: string) => Promise<number>;
-  /** Lines of a distribution that use the item: it is deactivated, never deleted (issue 164). */
   countDistributionLines: (tx: Tx, id: string) => Promise<number>;
-  /** Names of the line items that have the item as their default; only a ministry is one. */
   defaultOf?: (tx: Tx, id: string) => Promise<string[]>;
-  /** What the audit log keeps of an item. */
   snapshot: (item: T) => Record<string, string | boolean | null>;
 };
 
@@ -60,7 +51,6 @@ const ministries: Catalog<CatalogItem> = {
   entity: 'Ministry',
   prefix: 'ministry',
   load: async (tx) => (await tx.ministry.findMany({ select: MINISTRY_FIELDS })).map(toMinistry).sort(byName),
-  // The kind never changes: only the name and the active flag do.
   update: async (tx, { id, name, active }) =>
     toMinistry(await tx.ministry.update({ where: { id }, data: { name, active }, select: MINISTRY_FIELDS })),
   remove: async (tx, id) => {
@@ -84,7 +74,6 @@ const lineItems: Catalog<LineItem> = {
   entity: 'LineItem',
   prefix: 'lineItem',
   load: async (tx) => (await tx.lineItem.findMany({ select: LINE_ITEM_FIELDS })).map(toLineItem).sort(byCatalogOrder),
-  // The kind never changes.
   update: async (tx, { id, name, active, type, ministryId, toFundId }) =>
     toLineItem(
       await tx.lineItem.update({ where: { id }, data: { name, active, type, ministryId, toFundId }, select: LINE_ITEM_FIELDS }),
@@ -97,7 +86,6 @@ const lineItems: Catalog<LineItem> = {
   snapshot: ({ name, kind, type, ministryId, toFundId, active }) => ({ name, kind, type, ministryId, toFundId, active }),
 };
 
-/** The items of the user's church, in the order of the catalog; `activeOnly` leaves out the deactivated ones, for new movements. */
 function list<T extends CatalogItem>(catalog: Catalog<T>, db: Db, userId: string, options?: { activeOnly?: boolean }): Promise<T[]> {
   return inChurchOf(db, userId, async ({ tx }) => {
     const items = await catalog.load(tx);
@@ -105,7 +93,6 @@ function list<T extends CatalogItem>(catalog: Catalog<T>, db: Db, userId: string
   });
 }
 
-/** Saves a planned change to an item and logs it; a change that changes nothing saves and logs nothing. */
 async function saveChange<T extends CatalogItem>(
   catalog: Catalog<T>,
   { tx, log }: WriteContext,
@@ -134,7 +121,6 @@ function setActive<T extends CatalogItem>(catalog: Catalog<T>, db: Db, userId: s
   );
 }
 
-/** Deletes an item no movement uses; one with movements is only deactivated (story 18). */
 function remove<T extends CatalogItem>(catalog: Catalog<T>, db: Db, userId: string, id: string): Promise<void> {
   return asTreasurer(db, userId, async ({ tx, log }) => {
     const { item } = orThrow(
@@ -149,7 +135,6 @@ function remove<T extends CatalogItem>(catalog: Catalog<T>, db: Db, userId: stri
   });
 }
 
-/** Both catalogs as the ledger reads them, to name the ministry and the line item of each entry. */
 export async function loadEntryCatalogs(tx: Tx) {
   return { ministries: await ministries.load(tx), lineItems: await lineItems.load(tx) };
 }
@@ -178,13 +163,11 @@ export const setMinistryActive = (db: Db, userId: string, id: string, active: bo
   setActive(ministries, db, userId, id, active);
 export const deleteMinistry = (db: Db, userId: string, id: string) => remove(ministries, db, userId, id);
 
-/** The funds and ministries a line item can point to. */
 const lineItemTargets = async (tx: Tx) => ({ funds: await loadFunds(tx), ministries: await ministries.load(tx) });
 
 export const listLineItems = (db: Db, userId: string, options?: { activeOnly?: boolean }) =>
   list(lineItems, db, userId, options);
 
-/** Saves a planned line item and logs it, in the transaction of the context. */
 async function addLineItem({ tx, churchId, log }: WriteContext, planned: NewLineItem): Promise<LineItem> {
   const item = await orNameTaken('rubro', planned.name, async () =>
     toLineItem(await tx.lineItem.create({ data: { id: randomUUID(), churchId, ...planned }, select: LINE_ITEM_FIELDS })),
@@ -201,12 +184,10 @@ export function createLineItem(db: Db, userId: string, input: LineItemInput): Pr
   });
 }
 
-/** The transfer line item of a new fund (issue 172), in the transaction that creates the fund. */
 export async function addFundLineItem(context: WriteContext, fund: { id: string; name: string }): Promise<LineItem> {
   return addLineItem(context, planFundLineItem(await lineItems.load(context.tx), fund));
 }
 
-/** Deactivates or reactivates the line items that transfer to a fund, as the fund is (issue 172). */
 export async function setFundLineItemsActive(context: WriteContext, fundId: string, active: boolean): Promise<void> {
   const items = await lineItems.load(context.tx);
   for (const item of items.filter((candidate) => candidate.toFundId === fundId)) {
@@ -214,7 +195,6 @@ export async function setFundLineItemsActive(context: WriteContext, fundId: stri
   }
 }
 
-/** Changes the name, the type or where it points; what is left out stays. A change of name alone is logged as a rename. */
 export function updateLineItem(db: Db, userId: string, id: string, input: LineItemInput): Promise<LineItem> {
   return asTreasurer(db, userId, async (context) => {
     const targets = { ...(await lineItemTargets(context.tx)), entryCount: await lineItems.countEntries(context.tx, id) };

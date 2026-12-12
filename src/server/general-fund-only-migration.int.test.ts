@@ -5,13 +5,6 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createDb, type Db } from './db';
 import { getMinutes, getReconciliations, recordOutflow } from './treasury';
 
-// The migration that makes the reconciliation compare the real money with the
-// fund General only (issue 173). The ones closed before compared it with every
-// fund together, and their minutes must give the same figures: they keep false.
-// The open one, and every one opened since, count the General only. It runs
-// over a database of its own, built with the migrations that came before and
-// filled as the app of then did.
-
 const MIGRATION = '20261218000000_reconciliation_general_fund_only';
 
 const TEMPLATE = 'alfoli_before_general_fund_only_test';
@@ -28,7 +21,6 @@ const appRole = decodeURIComponent(new URL(process.env.DATABASE_URL_APP!).userna
 
 const migration = (name: string) => readFile(`prisma/migrations/${name}/migration.sql`, 'utf8');
 
-/** On a connection of its own: one that fails leaves its transaction open. */
 async function run(database: string, sql: string): Promise<void> {
   const client = new pg.Client({ connectionString: urlOf(process.env.DATABASE_URL!, database) });
   await client.connect();
@@ -42,7 +34,6 @@ async function run(database: string, sql: string): Promise<void> {
 let app: pg.Pool;
 let db: Db;
 
-/** Runs fn as the app role, inside the church. */
 async function asApp<T>(churchId: string, fn: (client: pg.PoolClient) => Promise<T>): Promise<T> {
   const client = await app.connect();
   try {
@@ -70,12 +61,6 @@ const ids = {
   open: randomUUID(),
 };
 
-/**
- * In invented figures: a meeting of 6-dic, closed, that took an offering of
- * $1.000.000 in Efectivo and moved $100.000 of it to the Diezmo de diezmos;
- * the real money noted in Efectivo was $1.000.000, every fund together, so it
- * squared. And the meeting of 20-dic, open, with an offering of $500.000.
- */
 async function churchOfBefore() {
   const { church, user, cash, nequi, general, titheOfTithes, closed, open } = ids;
   await app.query(
@@ -95,7 +80,6 @@ async function churchOfBefore() {
       `INSERT INTO funds (id, church_id, name, kind) VALUES ($1, $3, 'General', 'GENERAL'), ($2, $3, 'Diezmo de diezmos', 'TITHE_OF_TITHES')`,
       [general, titheOfTithes, church],
     );
-    // Every entry is born pending; the closing takes them, as the triggers ask.
     const entry = (fields: Record<string, unknown>) => {
       const row: Record<string, unknown> = { id: randomUUID(), church_id: church, recorded_by: user, account_id: cash, fund_id: general, ...fields };
       const columns = Object.keys(row);
@@ -133,7 +117,6 @@ beforeAll(async () => {
      ALTER DEFAULT PRIVILEGES IN SCHEMA public GRANT SELECT, INSERT, UPDATE, DELETE ON TABLES TO "${appRole}";
      ALTER DEFAULT PRIVILEGES IN SCHEMA public GRANT USAGE, SELECT ON SEQUENCES TO "${appRole}";`,
   );
-  // The first migration takes the grants away from the table Prisma keeps.
   await run(TEMPLATE, 'CREATE TABLE "_prisma_migrations" (id text)');
   const names = (await readdir('prisma/migrations', { withFileTypes: true }))
     .filter((item) => item.isDirectory())
@@ -145,7 +128,6 @@ beforeAll(async () => {
   app = new pg.Pool({ connectionString: urlOf(process.env.DATABASE_URL_APP!, SCRATCH), max: 2 });
   db = createDb(urlOf(process.env.DATABASE_URL_APP!, SCRATCH));
   await churchOfBefore();
-  // This one and the ones after it, as the deploy applies them.
   for (const name of names.filter((one) => one >= MIGRATION)) await run(SCRATCH, await migration(name));
 }, 120_000);
 
@@ -165,7 +147,6 @@ describe('the migration of the reconciliation with the fund General only', () =>
       { accountId: ids.cash, expected: 100_000_000n, real: 100_000_000n, difference: 0n },
       { accountId: ids.nequi, expected: 0n, real: null, difference: null },
     ]);
-    // The outflows of the funds, later, do not change them either.
     await recordOutflow(db, ids.user, ids.titheOfTithes, { date: '2026-12-07', concept: 'Baterista', amount: '60.000' });
     expect(await getMinutes(db, ids.user, ids.closed)).toEqual(before);
   });
@@ -180,7 +161,6 @@ describe('the migration of the reconciliation with the fund General only', () =>
     ]);
     const { open, closed } = await getReconciliations(db, ids.user, new Date('2026-12-20T21:00:00Z'));
 
-    // $1.000.000 less the $100.000 of the distribution, plus the $500.000 of the offering.
     expect(open!.differences.find((line) => line.accountId === ids.cash)).toMatchObject({ expected: 140_000_000n });
     expect(closed[0].differences.find((line) => line.accountId === ids.cash)).toMatchObject({ expected: 100_000_000n, difference: 0n });
   });

@@ -17,14 +17,8 @@ import {
   setFundActive,
 } from './treasury';
 
-/**
- * The screen Fondos (issue 172): a fund is born with its transfer line item
- * and, if it had money on paper, with its opening balance; it is deactivated
- * only with nothing, and its line item goes with it.
- */
 const db = createDb(process.env.DATABASE_URL_APP!);
 
-/** 8 p. m. of 6-dic in Colombia, already 7-dic in UTC. */
 const NOW = new Date('2026-12-07T01:00:00Z');
 
 let a: Church;
@@ -43,7 +37,6 @@ afterAll(async () => {
 const lineItemsTo = async (fundId: string, userId = a.treasurerId) =>
   (await listLineItems(db, userId)).filter((item) => item.toFundId === fundId);
 
-/** The audit entries of the church in the order they were written: those of one transaction share `created_at`. */
 const auditLog = (churchId: string) =>
   asApp({ churchId }, async (client) =>
     (
@@ -178,7 +171,6 @@ describe('deactivating a fund', () => {
 });
 
 describe('the outflows of a deactivated fund', () => {
-  /** A fund deactivated once an outflow left it with nothing. */
   async function deactivated() {
     const fund = await createFund(db, a.treasurerId, { name: 'Misiones', openingBalance: '200.000' }, NOW);
     const saved = await recordOutflow(db, a.treasurerId, fund.id, outflow('200.000'));
@@ -204,7 +196,6 @@ describe('the outflows of a deactivated fund', () => {
     const { fund, saved } = await deactivated();
     let attempt: Promise<unknown> | undefined;
 
-    // Another session is deactivating the fund and has not committed yet.
     await asApp({ churchId: a.churchId }, async (client) => {
       await client.query('SELECT id FROM funds WHERE id = $1 FOR UPDATE', [fund.id]);
       await client.query('UPDATE funds SET active = false WHERE id = $1', [fund.id]);

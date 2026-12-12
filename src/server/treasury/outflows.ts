@@ -20,20 +20,12 @@ import { asTreasurer, inChurchOf, orThrow, TreasuryError } from './context';
 import { loadFunds, lockFund } from './funds';
 import { loadEntries } from './ledger';
 
-// ---------------------------------------------------------------------------
-// The ledger of each set-aside fund and its outflows (Salidas), issue 170 of
-// spec 168 (ADR 0004). An outflow lives outside the book: no account and no
-// reconciliation, so it is corrected and deleted whenever the treasurer wants
-// while its fund is active, and the audit log keeps the before and the after.
-// ---------------------------------------------------------------------------
-
 export type FundLedgerView = FundLedger & { fund: Fund };
 
 const OUTFLOW_FIELDS = { id: true, fundId: true, date: true, concept: true, amount: true, recordedAt: true } as const;
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
-/** A DATE column comes back as midnight UTC of that day. */
 const dateOnly = (date: Date) => date.toISOString().slice(0, 10);
 const dateColumn = (date: string) => new Date(`${date}T00:00:00Z`);
 
@@ -43,22 +35,18 @@ function toOutflow(row: OutflowRow): Outflow {
   return { ...row, date: dateOnly(row.date), amount: centsFromDecimal(row.amount.toFixed(2)) };
 }
 
-/** Every outflow of the user's church. */
 export async function loadOutflows(tx: Tx): Promise<Outflow[]> {
   return (await tx.fundEntry.findMany({ where: { type: 'OUTFLOW' }, select: OUTFLOW_FIELDS })).map(toOutflow);
 }
 
-/** The opening balances the funds of the user's church were created with (issue 172). */
 export async function loadOpenings(tx: Tx): Promise<Outflow[]> {
   return (await tx.fundEntry.findMany({ where: { type: 'OPENING_BALANCE' }, select: OUTFLOW_FIELDS })).map(toOutflow);
 }
 
-/** What the audit log keeps of an outflow: the fund by id and the amount as the database writes it. */
 function outflowSnapshot({ fundId, date, concept, amount }: PlannedOutflow) {
   return { type: 'OUTFLOW', fundId, date, concept, amount: decimalFromCents(amount) };
 }
 
-/** The outflow to correct or delete; one of another church is not visible, so it does not exist. */
 async function findOutflow(tx: Tx, outflowId: string): Promise<Outflow> {
   const row = UUID.test(outflowId)
     ? await tx.fundEntry.findFirst({ where: { id: outflowId, type: 'OUTFLOW' }, select: OUTFLOW_FIELDS })
@@ -67,23 +55,16 @@ async function findOutflow(tx: Tx, outflowId: string): Promise<Outflow> {
   return toOutflow(row);
 }
 
-/** The fund of an outflow about to change, locked: it is not deactivated meanwhile. */
 async function lockedFund(tx: Tx, fundId: string): Promise<Fund | undefined> {
   await lockFund(tx, fundId);
   return (await loadFunds(tx)).find((candidate) => candidate.id === fundId);
 }
 
-/** The reconciliations of the church, to name the fortnight each transfer came from. */
 export async function loadReconciliationNames(tx: Tx) {
   const rows = await tx.reconciliation.findMany({ select: { id: true, fortnight: true, opening: true } });
   return rows.map(({ id, fortnight, opening }) => ({ id, fortnight: dateOnly(fortnight), opening }));
 }
 
-/**
- * The ledger of a set-aside fund of the user's church: what came in, what went
- * out and its balance. Null for the General, a retired fund or one that is not
- * there (one of another church is not visible). Treasurer and pastors read it.
- */
 export function getFundLedger(db: Db, userId: string, fundId: string): Promise<FundLedgerView | null> {
   return inChurchOf(db, userId, async ({ tx }) => {
     if (!UUID.test(fundId)) return null;
@@ -100,16 +81,11 @@ export function getFundLedger(db: Db, userId: string, fundId: string): Promise<F
   });
 }
 
-/** The warnings of an outflow about to be saved: `outflows` without the one being corrected. */
 async function warningsFor(tx: Tx, fund: Fund, outflow: PlannedOutflow, withoutId?: string): Promise<Warning[]> {
   const outflows = (await loadOutflows(tx)).filter((other) => other.id !== withoutId);
   return outflowWarnings({ fund, entries: await loadEntries(tx), outflows, openings: await loadOpenings(tx) }, outflow);
 }
 
-/**
- * Records an outflow of a set-aside fund (issue 170). It comes back with the
- * warning of a fund left below zero, which never refuses it.
- */
 export function recordOutflow(db: Db, userId: string, fundId: string, input: OutflowInput): Promise<Outflow & { warnings: Warning[] }> {
   return asTreasurer(db, userId, async ({ tx, churchId, log }) => {
     const fund = await lockedFund(tx, fundId);
@@ -133,7 +109,6 @@ export function recordOutflow(db: Db, userId: string, fundId: string, input: Out
   });
 }
 
-/** Corrects an outflow of an active fund: the log keeps how it was and how it is now. */
 export function editOutflow(db: Db, userId: string, outflowId: string, input: OutflowInput): Promise<Outflow & { warnings: Warning[] }> {
   return asTreasurer(db, userId, async ({ tx, log }) => {
     const current = await findOutflow(tx, outflowId);
@@ -150,7 +125,6 @@ export function editOutflow(db: Db, userId: string, outflowId: string, input: Ou
   });
 }
 
-/** Deletes an outflow of an active fund: the log keeps what it was. */
 export function deleteOutflow(db: Db, userId: string, outflowId: string): Promise<void> {
   return asTreasurer(db, userId, async ({ tx, log }) => {
     const current = await findOutflow(tx, outflowId);

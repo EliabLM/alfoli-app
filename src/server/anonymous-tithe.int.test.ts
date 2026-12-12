@@ -16,8 +16,6 @@ import {
   reverseEntry,
 } from './treasury';
 
-/** Spec 113, stories 27 to 33: a tithe whose giver is not identified. */
-
 const db = createDb(process.env.DATABASE_URL_APP!);
 
 let a: Church;
@@ -73,7 +71,6 @@ describe('recording an anonymous tithe', () => {
     expect(open).toMatchObject({
       count: { envelopes: { total: 12_000_000n, lines: [{ anonymous: true, concept: 'Diezmo anónimo' }] } },
     });
-    // The first line of the distribution proposes the 10 % (issue 167).
     expect(open!.distribution!.lines[0].parts).toEqual([{ accountId: a.cashId, amount: 1_700_000n }]);
   });
 

@@ -24,30 +24,15 @@ import { loadEntryCatalogs } from './catalogs';
 import { asTreasurer, orThrow, type WriteContext } from './context';
 import { lockReconciliation } from './reconciliations';
 
-// ---------------------------------------------------------------------------
-// The distribution (Reparto) of the open reconciliation (spec 156, issue 164):
-// kept with it while it is open, so the meeting can go on with it later. Until
-// the treasurer saves it, it is the template: the last closed one, or every
-// active line item in zero. Nothing goes to the book until it closes: then
-// each part with money becomes an expense or a transfer between funds (issue 165).
-// ---------------------------------------------------------------------------
-
-/** A line item with the name of the fund it transfers to, as the lines show it. */
 export type DistributionLineItem = LineItem & { toFundName: string | null };
 
 export type OpenDistribution = {
-  /** Whether the treasurer saved it; until then the lines are the template. */
   saved: boolean;
-  /** The template comes from the last closed one, not from the catalog in zero. */
   fromPrevious: boolean;
   lines: DistributionLine[];
-  /** The tithes of the reconciliation, net of reversals. */
   tithes: Cents;
-  /** The tithe of tithes the app proposes for its line: 10 % of them, truncated to thousands. */
   titheProposal: Cents;
-  /** What the fund General holds in each account. */
   available: AvailableMoney[];
-  /** Every line item of the church, in the order of the catalog: the active ones for a new line, all of them to name the lines. */
   lineItems: DistributionLineItem[];
   ministries: CatalogItem[];
   accounts: MoneyAccount[];
@@ -61,7 +46,6 @@ const LINE_FIELDS = {
   parts: { select: { accountId: true, amount: true }, orderBy: { position: 'asc' } },
 } as const;
 
-/** The lines of one reconciliation, in their order. */
 async function loadLines(tx: Tx, reconciliationId: string): Promise<DistributionLine[]> {
   const rows = await tx.distributionLine.findMany({ where: { reconciliationId }, select: LINE_FIELDS, orderBy: { position: 'asc' } });
   return rows.map(({ parts, ...line }) => ({
@@ -70,7 +54,6 @@ async function loadLines(tx: Tx, reconciliationId: string): Promise<Distribution
   }));
 }
 
-/** The lines of the last closed reconciliation whose distribution was saved, or null if there is none. */
 async function previousLines(tx: Tx): Promise<DistributionLine[] | null> {
   const last = await tx.reconciliation.findFirst({
     where: { status: 'CLOSED', distributionSaved: true },
@@ -85,10 +68,6 @@ async function loadCatalogs(tx: Tx) {
   return { ministries, lineItems, accounts: await loadAccounts(tx) };
 }
 
-/**
- * The distribution of the open reconciliation, as the treasurer left it or,
- * until it is saved, its template. The opening one has none.
- */
 export async function loadDistribution(
   tx: Tx,
   reconciliation: Pick<Reconciliation, 'id' | 'opening'>,
@@ -115,7 +94,6 @@ export async function loadDistribution(
   };
 }
 
-/** How many lines of a distribution use a line item or a ministry: such an item is deactivated, never deleted. */
 export const countDistributionLines = (tx: Tx, where: { lineItemId: string } | { ministryId: string }) =>
   tx.distributionLine.count({ where });
 
@@ -138,7 +116,6 @@ async function writeParts(tx: Tx, churchId: string, line: DistributionLine) {
   });
 }
 
-/** The ids of `lines` that are lines of a reconciliation other than this one: a stale or alien id is refused before it collides. */
 async function linesElsewhere(tx: Tx, reconciliationId: string | null, lines: readonly DistributionLineInput[]): Promise<Set<string>> {
   const ids = lines.map((line) => line.id).filter((id) => isLineId(id));
   if (!reconciliationId || !ids.length) return new Set();
@@ -149,12 +126,6 @@ async function linesElsewhere(tx: Tx, reconciliationId: string | null, lines: re
   return new Set(found.map((row) => row.id));
 }
 
-/**
- * Keeps the distribution of the open reconciliation as the treasurer leaves it
- * (stories 15, 18, 19 and 25): every line, in its order. Each line added,
- * changed or removed goes to the audit log (story 32); saving it as it was
- * writes and logs nothing. The lock keeps it from slipping into one that is closing.
- */
 export function saveDistribution(
   db: Db,
   userId: string,
@@ -200,19 +171,11 @@ export function saveDistribution(
   });
 }
 
-/** The lines of a closed reconciliation, in their order, for its minutes (issue 165). */
 export const loadClosedLines = loadLines;
 
-/**
- * The distribution the closing passes to the book (issue 165): as the
- * treasurer left it or, if they never touched it, its template, which is kept
- * then, so the next one starts from it. The opening one has none. It runs in
- * the transaction of the closing: if the closing is refused, nothing is kept.
- */
 export async function distributionToClose(
   { tx, churchId, log }: WriteContext,
   reconciliation: Pick<Reconciliation, 'id' | 'opening'>,
-  /** The tithe of tithes the template proposes. */
   titheProposal: Cents,
 ): Promise<DistributionLine[]> {
   if (reconciliation.opening) return [];

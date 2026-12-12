@@ -20,8 +20,6 @@ import {
   saveOpeningBalances,
 } from './treasury';
 
-// Issue 182: the home page (Inicio) and its block Para la próxima reunión.
-
 const db = createDb(process.env.DATABASE_URL_APP!);
 
 let a: Church;
@@ -68,7 +66,6 @@ describe('the home page of a church', () => {
       canWrite: true,
       lastMeeting: expect.objectContaining({ reconciliationId: first.id }),
       nextMeeting: {
-        // The meeting of 6-dic closed the quincena del 30-nov, and one held on 9-dic would be of that one too.
         fortnight: 'Quincena del 30 de noviembre',
         skippedWarning: null,
         pending: {
@@ -193,9 +190,7 @@ describe('the balances of the home page (issue 183)', () => {
   });
 });
 
-// Issue 184: the block Última reunión.
 describe('the last meeting on the home page', () => {
-  /** A meeting with 100.000 of tithes, 15.000 distributed and 5.000 missing in cash. */
   async function meetingWithDistribution() {
     await income('TITHE', '100.000');
     const { id } = await meet();
@@ -266,9 +261,7 @@ describe('the last meeting on the home page', () => {
   });
 });
 
-// Issue 185: the block Tendencia.
 describe('the trend on the home page', () => {
-  /** Closes a meeting of the given day with a tithe and an offering; each takes the fortnight before its day. */
   async function meetingOn(day: string, tithe: string, offering: string) {
     await income('TITHE', tithe);
     await income('OFFERING', offering);

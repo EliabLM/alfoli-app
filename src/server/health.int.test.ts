@@ -3,7 +3,6 @@ import { createDb } from './db';
 import { checkHealth, pingDatabase } from './health';
 
 const dbUp = createDb(process.env.DATABASE_URL_APP!);
-// Nothing listens on port 1: the same as a database that is down.
 const dbDown = createDb('postgresql://nobody:nothing@127.0.0.1:1/none');
 
 afterAll(() => Promise.all([dbUp.$disconnect(), dbDown.$disconnect()]));

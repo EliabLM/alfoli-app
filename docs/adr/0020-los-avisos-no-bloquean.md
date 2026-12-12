@@ -8,8 +8,8 @@ Un aviso le cuenta al tesorero que algo no cuadra, y nunca le impide guardar ni 
 - la diferencia de la plata real y la del efectivo contado, con nota o sin ella;
 - las quincenas saltadas.
 
-El de la cuenta en negativo sale dos veces con las mismas palabras: en el formulario, antes de guardar, y en la respuesta del servicio. El de la salida sale solo después de guardar, y el del reparto, en la pantalla mientras se arma.
+El de la cuenta en negativo sale dos veces con las mismas palabras: en el formulario, antes de guardar, y en la respuesta del servicio. El de la salida sale solo después de guardar, y el del reparto, en la pantalla mientras se arma. Al corregir un gasto o una salida, el aviso se calcula sin contar cómo estaba, como si fuera nuevo.
 
 El aviso del reparto solo sale si alguna línea saca plata de esa cuenta. Pide cambiar la cuenta de una línea o bajar un monto, y en una cuenta que el libro ya tenía en negativo no habría qué cambiar.
 
-Aplica a: `src/domain/warnings.ts`, `src/domain/fund-ledger.ts`, `src/domain/distribution.ts`, `src/domain/reconciliation.ts`, `src/domain/count.ts` y las pantallas que muestran avisos.
+Aplica a: `src/domain/warnings.ts`, `src/domain/fund-ledger.ts`, `src/domain/distribution.ts`, `src/domain/reconciliation.ts`, `src/domain/count.ts`, `src/server/treasury` y las pantallas que muestran avisos.

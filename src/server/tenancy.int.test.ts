@@ -2,7 +2,6 @@ import { randomUUID } from 'node:crypto';
 import { afterAll, beforeEach, describe, expect, it } from 'vitest';
 import { appPool, asApp, insertChurch, ownerPool, resetDatabase } from '@/test/db';
 
-/** Global tables of Better Auth: a user can belong to several churches. */
 const GLOBAL_TABLES = ['users', 'sessions', 'accounts', 'verifications', '_prisma_migrations'];
 const CHURCH_TABLES = [
   'churches',

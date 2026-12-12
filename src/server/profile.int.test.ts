@@ -6,7 +6,6 @@ import { getDb } from './db';
 import { changePassword } from './profile';
 import { acceptInvitation, invitePastor, listAuditLog } from './treasury';
 
-/** The change of password from Perfil (spec #79, stories 11 to 13 and 22). */
 const db = getDb();
 
 afterAll(async () => {
@@ -29,11 +28,9 @@ beforeEach(async () => {
   treasurer = { userId: a.treasurerId, email: 'tesorero-iglesia-a@ejemplo.test' };
 });
 
-/** The Cookie header a browser would send back after these Set-Cookie headers. */
 const cookiesOf = (headers: Headers) =>
   new Headers({ cookie: headers.getSetCookie().map((cookie) => cookie.split(';')[0]).join('; ') });
 
-/** One device signed in: the headers of its requests. */
 async function device(email: string, password = OLD): Promise<Headers> {
   const { headers } = await auth.api.signInEmail({ body: { email, password }, returnHeaders: true });
   return cookiesOf(headers);
@@ -65,7 +62,6 @@ describe('changePassword', () => {
 
     await change(treasurer, here);
 
-    // With the same cookie: a new one would leave the page that is open reading the old one.
     expect(await isOpen(here)).toBe(true);
     expect(await isOpen(elsewhere)).toBe(false);
     const { rows } = await ownerPool.query('SELECT count(*)::int AS open FROM sessions WHERE user_id = $1', [treasurer.userId]);

@@ -5,17 +5,11 @@ import { appPool, asApp, ownerPool, resetDatabase } from '@/test/db';
 import { church as makeChurch } from '@/test/church';
 import { createDb } from './db';
 
-// Cuentas (spec #155, issue #157): where the money is. Every church has the
-// account Efectivo and, for the transfers it already had, «Nequi del
-// tesorero».
-
-/** The migration that creates the accounts, run again over churches registered before it. */
 const migrate = async () =>
   ownerPool.query(await readFile('prisma/migrations/20261210000000_money_accounts/migration.sql', 'utf8'));
 
 const db = createDb(process.env.DATABASE_URL_APP!);
 
-/** A church registered before the accounts existed: no account of its own. */
 async function oldChurch(name: string): Promise<string> {
   const churchId = randomUUID();
   await asApp({ churchId }, (client) => client.query(`INSERT INTO churches (id, name) VALUES ($1, $2)`, [churchId, name]));

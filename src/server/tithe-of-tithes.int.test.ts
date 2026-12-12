@@ -18,9 +18,6 @@ import {
   saveDistribution,
 } from './treasury';
 
-// The tithe of tithes is the first line of the distribution, and its only
-// source (issue 167). Invented figures: never those of a church.
-
 const db = createDb(process.env.DATABASE_URL_APP!);
 const PESO = 100n;
 const pesos = (amount: number) => BigInt(amount) * PESO;
@@ -49,7 +46,6 @@ afterAll(async () => {
 });
 
 let members = 0;
-/** A member's name has no digits: 12 → «Miembro inventado bc». */
 const nextMemberName = () => `Miembro inventado ${String((members += 1)).replace(/\d/g, (digit) => 'abcdefghij'[Number(digit)])}`;
 
 async function tithe(amount: string, extra: { anonymous?: boolean } = {}) {
@@ -100,7 +96,6 @@ describe('the first line of the distribution', () => {
     await reverseEntry(db, a.treasurerId, taken.id, { reason: 'Se registró dos veces' });
     await openReconciliation(db, a.treasurerId, NEXT_MEETING);
 
-    // 15.000.000 + 2.000.000 − 12.345.678 = 4.654.322 → 465.000.
     expect((await firstLine()).parts[0].amount).toBe(pesos(465_000));
   });
 });
@@ -162,7 +157,6 @@ describe('only one line of the tithe of tithes per distribution (issue 228)', ()
 
   it('does not close one that already had two saved, so the fund never gets it twice', async () => {
     await save([titheLine('1.234.000')]);
-    // As the app of before let it be saved: a second line of the same line item.
     const second = randomUUID();
     await asApp({ churchId: a.churchId }, async (client) => {
       await client.query(
@@ -184,7 +178,6 @@ describe('only one line of the tithe of tithes per distribution (issue 228)', ()
 });
 
 describe('the minutes of a meeting closed before the tithe of tithes was a line', () => {
-  /** As the app of before closed it: the transfer of the count, with no line, and its amount in the reconciliation. */
   async function closedAsBefore() {
     const funds = await listFunds(db, a.treasurerId);
     const titheFundId = funds.find((fund) => fund.kind === 'TITHE_OF_TITHES')!.id;
@@ -209,7 +202,6 @@ describe('the minutes of a meeting closed before the tithe of tithes was a line'
     const distribution = minutes.sheet.blocks.find((block) => block.kind === 'DISTRIBUTION')!;
     expect(distribution.rows.map((row) => [row.concept, row.amount])).toEqual([['Traslado al Diezmo de diezmos', 123_456_700n]]);
     expect(minutes.sheet.summary).toMatchObject({ total: pesos(12_345_678), distributed: 123_456_700n, left: pesos(11_111_111) });
-    // Not truncated to thousands again: what was moved is what the book says.
     expect(minutes.titheTransfer).toBe(123_456_700n);
     expect(await getMinutes(db, b.treasurerId, meeting.id)).toBeNull();
   });

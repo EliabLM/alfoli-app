@@ -12,10 +12,6 @@ import {
   recordIncome,
 } from './treasury';
 
-// The warnings of the Libro are those of its accounts, with the money of the
-// fund General (issue 173). A restricted fund no longer warns here: its money
-// leaves by an outflow, with its own warning in the book of the fund.
-
 const db = createDb(process.env.DATABASE_URL_APP!);
 
 let a: Church;
@@ -120,7 +116,6 @@ describe('with two churches', () => {
     expect((await getLedger(db, b.treasurerId)).overdrawnAccounts).toEqual([b.cashId]);
     expect((await getLedger(db, a.treasurerId)).overdrawnAccounts).toEqual([]);
 
-    // The 500.000 of B are not in the Efectivo of A.
     await recordIncome(db, a.treasurerId, income(a, general.id, '5.000'));
     const saved = await recordExpense(db, a.treasurerId, expense(a, general.id, infantil.id, '6.000'));
     expect(saved.warnings[0]?.message).toBe(efectivoBelow('1.000'));

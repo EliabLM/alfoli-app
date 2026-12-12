@@ -21,9 +21,6 @@ import {
   updateLineItem,
 } from './treasury';
 
-// Line items as the lines of the distribution (issue 163): a payment with its
-// default ministry, or a transfer to a fund.
-
 const db = createDb(process.env.DATABASE_URL_APP!);
 
 afterAll(async () => {
@@ -207,7 +204,6 @@ describe('what a line item points to', () => {
     await createLineItem(db, a.treasurerId, { name: 'Flores', ministryId: ladies.id });
 
     await expect(deleteFund(db, a.treasurerId, temple.id)).rejects.toMatchObject({
-      // «Protemplo» is the line item the fund was born with (issue 172).
       errors: ['El fondo «Protemplo» es el destino de «Construcción», «Protemplo»: no se puede borrar, solo desactivar.'],
     });
     await expect(deleteMinistry(db, a.treasurerId, ladies.id)).rejects.toMatchObject({

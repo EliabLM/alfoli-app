@@ -3,11 +3,6 @@ import { readdir, readFile } from 'node:fs/promises';
 import pg from 'pg';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 
-// The migration that makes each line item a payment or a transfer to a fund
-// (issue 163): the ones there become payments of Administración, and every
-// church gets the three fixed ones. It runs over a database of its own, built
-// with the migrations that came before.
-
 const MIGRATION = '20261216000000_line_item_types';
 
 const TEMPLATE = 'alfoli_before_line_item_types_test';
@@ -24,7 +19,6 @@ const appRole = decodeURIComponent(new URL(process.env.DATABASE_URL_APP!).userna
 
 const migration = (name: string) => readFile(`prisma/migrations/${name}/migration.sql`, 'utf8');
 
-/** On a connection of its own: one that fails leaves its transaction open. */
 async function run(database: string, sql: string): Promise<void> {
   const client = new pg.Client({ connectionString: urlOf(process.env.DATABASE_URL!, database) });
   await client.connect();
@@ -37,7 +31,6 @@ async function run(database: string, sql: string): Promise<void> {
 
 let app: pg.Pool | undefined;
 
-/** Runs fn as the app role, inside the church. */
 async function asApp<T>(churchId: string, fn: (client: pg.PoolClient) => Promise<T>): Promise<T> {
   const client = await app!.connect();
   try {
@@ -54,10 +47,6 @@ async function asApp<T>(churchId: string, fn: (client: pg.PoolClient) => Promise
   }
 }
 
-/**
- * A church as it was before, in invented figures, with the line items given.
- * The first one has a reconciled expense: the migration must not touch it.
- */
 async function churchWith(name: string, lineItems: { name: string; active?: boolean }[]) {
   const [churchId, userId, cashId, generalId, titheOfTithesId, administrationId, reconciliationId] = Array.from({ length: 7 }, () =>
     randomUUID(),
@@ -141,7 +130,6 @@ beforeAll(async () => {
      ALTER DEFAULT PRIVILEGES IN SCHEMA public GRANT SELECT, INSERT, UPDATE, DELETE ON TABLES TO "${appRole}";
      ALTER DEFAULT PRIVILEGES IN SCHEMA public GRANT USAGE, SELECT ON SEQUENCES TO "${appRole}";`,
   );
-  // The first migration takes the grants away from the table Prisma keeps.
   await run(TEMPLATE, 'CREATE TABLE "_prisma_migrations" (id text)');
   const names = (await readdir('prisma/migrations', { withFileTypes: true }))
     .filter((item) => item.isDirectory() && item.name < MIGRATION)
@@ -205,7 +193,6 @@ describe('the migration of the line items to payments and transfers', () => {
   });
 
   it('takes as the fixed Diezmo de diezmos the one that has no expenses', async () => {
-    // The expense is of the first one.
     const a = await churchWith('Iglesia A', [{ name: 'Aseo' }, { name: 'Diezmo de diezmos', active: false }]);
 
     await migrate();
@@ -218,7 +205,6 @@ describe('the migration of the line items to payments and transfers', () => {
 
   it('leaves a Diezmo de diezmos with expenses as a payment, and adds the fixed one apart', async () => {
     const a = await churchWith('Iglesia A', [{ name: 'Diezmo de diezmos' }]);
-    // Its name is taken too: the fixed one goes to the next.
     const b = await churchWith('Iglesia B', [{ name: 'diezmo de diezmos' }, { name: 'Diezmo de diezmos (traslado)' }]);
     const before = await entriesOf(a.churchId);
 
@@ -278,13 +264,10 @@ describe('the migration of the line items to payments and transfers', () => {
         ]),
       );
 
-    // A transfer needs its fund, and a payment has none.
     await expect(insert('type, to_fund_id', ['TRANSFER', null])).rejects.toMatchObject({ code: '23514' });
     await expect(insert('type, to_fund_id', ['PAYMENT', a.titheOfTithesId])).rejects.toMatchObject({ code: '23514' });
-    // Nothing of another church.
     await expect(insert('type, to_fund_id', ['TRANSFER', b.titheOfTithesId])).rejects.toMatchObject({ code: '23503' });
     await expect(insert('type, ministry_id', ['PAYMENT', b.administrationId])).rejects.toMatchObject({ code: '23503' });
-    // One of each fixed kind, and never deactivated.
     await expect(insert('type, kind', ['PAYMENT', 'PAYROLL'])).rejects.toMatchObject({ code: '23505' });
     await expect(
       asApp(a.churchId, (client) => client.query(`UPDATE line_items SET active = false WHERE kind = 'PAYROLL'`)),

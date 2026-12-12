@@ -11,25 +11,15 @@ import { FUND_FIELDS, fundSnapshot, loadFunds, lockFund, saveFundChange } from '
 import { loadEntries } from './ledger';
 import { loadOpenings, loadOutflows, loadReconciliationNames } from './outflows';
 
-// ---------------------------------------------------------------------------
-// The screen Fondos (issue 172 of spec 168): the set-aside funds with their
-// balances, and what changes their line item along with them. A fund is born
-// with its transfer line item, and both are deactivated and reactivated
-// together, in one transaction with their audit entries.
-// ---------------------------------------------------------------------------
-
-/** The day each fund was last deactivated, as the audit log has it: the fund itself does not keep it. */
 async function loadDeactivationDays(tx: Tx): Promise<Map<string, string>> {
   const logged = await tx.auditLog.findMany({
     where: { action: 'fund.deactivated' },
     orderBy: { seq: 'asc' },
     select: { entityId: true, createdAt: true },
   });
-  // The last one wins.
   return new Map(logged.map(({ entityId, createdAt }) => [entityId, localDate(createdAt)]));
 }
 
-/** The set-aside funds of the user's church with their balances. Treasurer and pastors read it. */
 export function getFundsOverview(db: Db, userId: string): Promise<FundsOverview> {
   return inChurchOf(db, userId, async ({ tx }) =>
     fundsOverview({
@@ -43,11 +33,6 @@ export function getFundsOverview(db: Db, userId: string): Promise<FundsOverview>
   );
 }
 
-/**
- * Creates a fund with its transfer line item, so it shows in the next
- * distribution, and with what it already had on paper, if anything, as its
- * first entry, dated today.
- */
 export function createFund(
   db: Db,
   userId: string,
@@ -86,10 +71,6 @@ export function createFund(
   });
 }
 
-/**
- * Deactivates a fund that has nothing, or reactivates it; its line item goes
- * with it, so a deactivated fund does not show in the distribution.
- */
 export function setFundActive(db: Db, userId: string, fundId: string, active: boolean): Promise<Fund> {
   return asTreasurer(db, userId, async (context) => {
     const { tx } = context;

@@ -3,7 +3,6 @@ import { readFile } from 'node:fs/promises';
 import { afterAll, beforeEach, describe, expect, it } from 'vitest';
 import { appPool, asApp, ownerPool, resetDatabase } from '@/test/db';
 
-/** The data change of the migration, run again over churches registered before it. */
 const migrate = async () =>
   ownerPool.query(await readFile('prisma/migrations/20261208700100_praise_ministry/migration.sql', 'utf8'));
 

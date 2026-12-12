@@ -14,10 +14,6 @@ import {
   recordIncome,
 } from './treasury';
 
-// The Libro records only the transfer between accounts, of the fund General
-// (issue 173): the transfer between funds is the distribution of a closing.
-// The ones here between funds were recorded before, and the database keeps them.
-
 const db = createDb(process.env.DATABASE_URL_APP!);
 
 let a: Church;
@@ -43,7 +39,6 @@ afterAll(async () => {
 const transferLog = async (churchId: string) =>
   (await auditLog(churchId)).filter((entry) => entry.entity === 'Entry' && entry.after?.type !== 'INCOME');
 
-/** A transfer between funds recorded before issue 173, pending. */
 const oldFundTransfer = (church: Church, fundId: string, toFundId: string, concept = 'Traslado a protemplo', amount = '100000.00') =>
   oldEntry(church, { type: 'FUND_TRANSFER', date: '2026-12-09', concept, amount, fundId, toFundId, accountId: church.cashId });
 
@@ -144,7 +139,6 @@ describe('the entries table, for transfers', () => {
   });
 
   it('refuses a destination on an income', async () => {
-    // In a set-aside fund, as an old income: one of the General would fail first for its missing class.
     await expect(insert({ type: 'INCOME', fundId: building.id, toFundId: general.id })).rejects.toThrow(/check constraint/);
     await expect(insert({ type: 'INCOME', fundId: building.id, toAccountId: a.nequiId })).rejects.toThrow(/check constraint/);
   });

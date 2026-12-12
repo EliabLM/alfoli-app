@@ -16,8 +16,6 @@ import {
   saveOpeningBalances,
 } from './treasury';
 
-// Spec 113, stories 34 to 38: the totals of tithes, read by the reconciliation and by the book.
-
 const db = createDb(process.env.DATABASE_URL_APP!);
 
 let a: Church;
@@ -41,7 +39,6 @@ const tithe = async (amount: string, where: 'cash' | 'nequi', memberId: string, 
   });
 const meet = () => openReconciliation(db, a.treasurerId, new Date('2026-12-06T20:00:00Z'));
 const close = (reconciliationId: string) => closeReconciliation(db, a.treasurerId, { reconciliationId, attendeeIds: [a.treasurerId] });
-/** The reconciliation screen and the book give the same totals. */
 async function totals(userId = a.treasurerId) {
   const { titheTotals } = await getReconciliations(db, userId);
   expect((await getLedger(db, userId)).titheTotals).toEqual(titheTotals);
@@ -84,7 +81,6 @@ describe('with closed reconciliations', () => {
     await close((await meet()).id);
 
     const meeting = await meet();
-    // 500.000 less the 50.000 the closing moved to the Diezmo de diezmos.
     expect(await totals()).toEqual({
       fortnight: { total: 0n, envelopes: 0n, transfers: 0n, reversals: 0n },
       previous: { balance: 45_000_000n, closed: { fortnight: '2026-11-30', opening: false } },

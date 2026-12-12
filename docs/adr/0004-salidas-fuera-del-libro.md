@@ -18,6 +18,7 @@ Un fondo nuevo puede traer lo que ya tenía en papel. Es opcional, dejarlo vací
 - Un ingreso o un gasto viejo de un fondo apartado que siga pendiente se corrige en su fondo o se pasa al General. Mientras siga en su fondo, no saca plata de las cuentas del General.
 - Un traslado entre cuentas no sale en el libro del fondo, porque no mueve su plata.
 - Las salidas de un fondo desactivado no se tocan hasta que se reactive.
+- Un fondo restringido no avisa en el Libro: su plata sale por salidas, que tienen su propio aviso en el libro del fondo.
 
 ## Considered Options
 

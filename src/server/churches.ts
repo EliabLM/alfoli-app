@@ -13,11 +13,6 @@ export class NewChurchError extends Error {
   }
 }
 
-/**
- * Registers a church with its treasurer and initial catalogs, all in one
- * transaction (spec #1, story 1). The treasurer signs in with Better Auth's
- * email and password, so the account is stored the way Better Auth reads it.
- */
 export async function createChurch(db: Db, input: NewChurchInput): Promise<{ churchId: string; userId: string }> {
   const result = planNewChurch(input);
   if (!result.ok) throw new NewChurchError(result.errors);
@@ -82,7 +77,6 @@ export async function createChurch(db: Db, input: NewChurchInput): Promise<{ chu
 
 export type ChurchOfUser = { id: string; name: string; role: 'TREASURER' | 'PASTOR' };
 
-/** The church a signed-in user works in, or null if they have none. v1 has one church per user. */
 export async function findChurchOfUser(db: Db, userId: string): Promise<ChurchOfUser | null> {
   try {
     return await inChurchOf(db, userId, async ({ tx, churchId, role }) => {

@@ -10,7 +10,6 @@ const input = {
   treasurer: { name: 'Ana Prueba', email: 'ana@ejemplo.test', password: 'clave-segura-123' },
 };
 
-/** Users are global (no RLS), so the owner counts them without a church in context. */
 async function countUsers(): Promise<number> {
   const { rows } = await ownerPool.query<{ total: number }>(`SELECT count(*)::int AS total FROM users`);
   return rows[0].total;

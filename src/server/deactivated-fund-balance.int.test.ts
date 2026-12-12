@@ -17,11 +17,6 @@ import {
   setFundActive,
 } from './treasury';
 
-/**
- * No change leaves money in a deactivated fund (issue 225): the old entries of
- * the book that moved it are not corrected, reversed nor deleted if its
- * balance would change.
- */
 const db = createDb(process.env.DATABASE_URL_APP!);
 
 const NOW = new Date('2026-12-12T23:00:00Z');
@@ -34,7 +29,6 @@ let ministryId: string;
 let incomeId: string;
 let expenseId: string;
 
-/** A fund that received 40.000 and spent them through the book, before issue 173: it holds nothing. */
 beforeEach(async () => {
   await resetDatabase();
   a = await makeChurch(db, 'Iglesia A');
@@ -69,7 +63,6 @@ const expense = (change: Partial<{ date: string; concept: string; amount: string
 
 const balance = async () => (await getFundLedger(db, a.treasurerId, fundId))!.balance;
 
-/** Everything the book and the log hold, to see that a refusal changed nothing. */
 async function state() {
   const entries = await asApp({ churchId: a.churchId }, async (client) => (await client.query('SELECT * FROM entries ORDER BY id')).rows);
   return { entries, log: await auditLog(a.churchId) };
@@ -168,7 +161,6 @@ describe('a deactivation in progress', () => {
   ])('is waited for by %s, so the fund never ends deactivated with money', async (_name, change) => {
     let attempt: Promise<unknown> | undefined;
 
-    // Another session is deactivating the fund and has not committed yet.
     await asApp({ churchId: a.churchId }, async (client) => {
       await client.query('SELECT id FROM funds WHERE id = $1 FOR UPDATE', [fundId]);
       await client.query('UPDATE funds SET active = false WHERE id = $1', [fundId]);

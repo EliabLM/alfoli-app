@@ -6,15 +6,12 @@ import { church as makeChurch, type Church } from '@/test/church';
 import { fortnightOf } from '@/domain/reconciliation';
 import { createDb } from './db';
 
-/** The data change of the migration, run again over opening balances closed before it. */
 const migrate = async () =>
   ownerPool.query(await readFile('prisma/migrations/20261208800000_opening_fortnight/migration.sql', 'utf8'));
 
 const db = createDb(process.env.DATABASE_URL_APP!);
-/** The fortnight the app gave before: the one of the day the balances were loaded. */
 const LOADED = '2026-12-31';
 
-/** An opening reconciliation as the app left it before, with a balance of each date given. */
 async function oldOpening(church: Church, dates: string[], close = true): Promise<void> {
   const { churchId, treasurerId } = church;
   const id = randomUUID();
@@ -60,7 +57,6 @@ afterAll(async () => {
 });
 
 describe('the migration of the fortnight of the opening balances', () => {
-  // Both halves of a month and a change of year, as the domain names them.
   it.each(['2026-10-05', '2026-10-15', '2026-10-16', '2026-10-31', '2027-01-03', '2026-03-01'])(
     'names a closed one with balances of %s as the domain does',
     async (date) => {

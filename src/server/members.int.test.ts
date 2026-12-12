@@ -52,7 +52,6 @@ describe('members', () => {
       expect.objectContaining({ action: 'member.deactivated', entityId: id, before: { type: 'FAMILY', active: true }, after: { type: 'FAMILY', active: false } }),
       expect.objectContaining({ action: 'member.activated', entityId: id, before: { type: 'FAMILY', active: false }, after: { type: 'FAMILY', active: true } }),
     ]);
-    // Personal data never reaches the append-only log (decision on the review of #28).
     expect(JSON.stringify(await auditLog(a.churchId))).not.toMatch(/Ana|Gómez|Ruiz/);
   });
 
@@ -79,7 +78,6 @@ describe('members', () => {
 
     expect(await names(a.treasurerId, { query: 'galv' })).toEqual(['Galvis Mora', 'Ruth Galván']);
     expect(await names(a.treasurerId, { query: 'gomez', activeOnly: true })).toEqual([]);
-    // The history keeps the deactivated member.
     expect(await names(a.treasurerId, { query: 'gomez' })).toEqual(['Gómez Díaz']);
   });
 
@@ -95,7 +93,6 @@ describe('members', () => {
     );
     expect(await names(a.treasurerId)).toEqual(['Ana Gómez', 'Caleb Ríos']);
     expect((await log(a.churchId)).map((entry) => entry.action)).toEqual(['member.created', 'member.created']);
-    // Another church may use the same name.
     await expect(createMember(db, b.treasurerId, { name: 'Ana Gómez', type: 'PERSON' })).resolves.toBeDefined();
     expect(id).toBeDefined();
   });
@@ -231,7 +228,6 @@ describe('the names of members in the database itself', () => {
       'Díaz Pérez',
       'JOAO CELIK',
       'zoe aberg',
-      // The same letters typed with separate accents.
       'Joa\u0303o C\u0327elik',
     ]) {
       await expect(insert(a.churchId, repeated)).rejects.toMatchObject({ code: '23505' });
@@ -249,7 +245,6 @@ describe('the migration that makes member names unique', () => {
     try {
       await client.query('BEGIN');
       await client.query('DROP INDEX members_church_id_normalized_name_key');
-      // The owner is also subject to the forced policy: the test opens it like the migration does.
       await client.query('ALTER TABLE members NO FORCE ROW LEVEL SECURITY');
       const old = `INSERT INTO members (id, church_id, name, type, active, created_at) VALUES (gen_random_uuid(), $1, $2, 'PERSON', $3, $4)`;
       await client.query(old, [a.churchId, 'Ana Gómez', true, '2026-01-01']);
@@ -260,11 +255,9 @@ describe('the migration that makes member names unique', () => {
 
       await client.query(sql);
 
-      // The forced policy is back on after the migration.
       expect((await client.query(`SELECT relforcerowsecurity FROM pg_class WHERE relname = 'members'`)).rows[0]).toEqual({
         relforcerowsecurity: true,
       });
-      // The owner needs the policy off to read every church's rows.
       await client.query('ALTER TABLE members NO FORCE ROW LEVEL SECURITY');
       const namesOf = async (churchId: string) =>
         (await client.query(`SELECT name, active FROM members WHERE church_id = $1 ORDER BY created_at, name`, [churchId])).rows.map(

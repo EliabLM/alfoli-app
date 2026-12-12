@@ -15,6 +15,8 @@ Casi todo el reparto se repite cada quincena. Por eso sale lleno con las líneas
 - Una cuenta desactivada sigue en «Lo que queda» mientras tenga saldo o una línea guardada tenga una parte en ella. Así lo que queda por cuenta suma lo mismo que el total.
 - La pantalla crea el id de cada línea, un UUID. El servicio rechaza una línea que sea de otra conciliación.
 
+Si el tesorero nunca guardó el reparto, el cierre arma el mismo que salió lleno y lo guarda, para que el siguiente salga de él.
+
 **Al cerrar,** cada parte con plata crea un movimiento con la fecha de la reunión, en la cuenta de la parte:
 
 - Un pago es un gasto del fondo General con el rubro, el ministerio y el concepto de su línea, o el nombre del rubro si no tiene concepto.

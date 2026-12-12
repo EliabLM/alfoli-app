@@ -51,7 +51,6 @@ const note = (reconciliationId: string, accountId: string, amount: string, text 
 const close = (reconciliationId: string) =>
   closeReconciliation(db, a.treasurerId, { reconciliationId, attendeeIds: [a.treasurerId] });
 
-/** Loads two balances, notes the real money with a difference and closes. */
 async function closedOpening() {
   const meeting = await open();
   await save(meeting.id, [line(tithesId, a.cashId, '500.000'), line(offeringsId, a.nequiId, '200.000')]);
@@ -104,7 +103,6 @@ describe('opening balances', () => {
     const meeting = await open();
     await save(meeting.id, [line(tithesId, a.cashId, '500.000'), line(offeringsId, a.nequiId, '200.000')]);
     await save(meeting.id, [line(tithesId, a.cashId, '550.000'), line(offeringsId, a.nequiId, '')]);
-    // Nothing changed: nothing is logged.
     await save(meeting.id, [line(tithesId, a.cashId, '550.000')]);
 
     expect((await getLedger(db, a.treasurerId)).total).toBe(55_000_000n);
@@ -188,7 +186,6 @@ describe('opening balances', () => {
       }),
     ).rejects.toThrow('conciliado');
     await expect(open()).rejects.toThrow('ya no se pueden cargar');
-    // A mistake is undone as any reconciled entry: with its reversal.
     await expect(reverseEntry(db, a.treasurerId, entry.id, { reason: 'Se anotó de más' })).resolves.toMatchObject({ type: 'REVERSAL' });
   });
 
@@ -236,10 +233,8 @@ describe('opening balances', () => {
     expect((await getReconciliations(db, a.treasurerId)).closed[0]).toMatchObject({ opening: true, entryCount: 2, titheTransfer: 0n });
     const book = await getLedger(db, a.treasurerId);
     expect(book.rows.filter((row) => row.type === 'FUND_TRANSFER')).toEqual([]);
-    // The 10 % ($100.000) did not leave the General.
     expect(book.total).toBe(150_000_000n);
 
-    // Nor does the next meeting propose it: it only looks at its own tithes.
     await openReconciliation(db, a.treasurerId, new Date('2027-01-17T20:00:00Z'));
     expect((await getReconciliations(db, a.treasurerId)).open!.distribution).toMatchObject({ tithes: 0n, titheProposal: 0n });
   });
@@ -279,7 +274,6 @@ describe('opening balances between churches', () => {
     expect((await getLedger(db, b.treasurerId)).rows).toEqual([]);
     await expect(save(meeting.id, [], b.treasurerId)).rejects.toThrow(TreasuryError);
 
-    // Its own opening reconciliation takes no fund of church A.
     const theirs = await open(b.treasurerId);
     await expect(save(theirs.id, [line(tithesId, b.cashId, '1')], b.treasurerId)).rejects.toThrow('El fondo no existe.');
     const theirTithes = (await listFunds(db, b.treasurerId)).find((fund) => fund.kind === 'GENERAL')!.id;

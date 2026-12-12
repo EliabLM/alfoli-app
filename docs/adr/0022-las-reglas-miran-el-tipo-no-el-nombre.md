@@ -1,6 +1,6 @@
 # Las reglas miran el tipo, no el nombre
 
-El fondo General, el fondo Diezmo de diezmos, el ministerio Administración, los rubros fijos y la cuenta Efectivo se reconocen por su tipo. Así el tesorero los renombra sin romper ninguna regla. De ellos, solo la cuenta Efectivo no se renombra.
+El fondo General, el fondo Diezmo de diezmos, el ministerio Administración, los rubros fijos y la cuenta Efectivo se reconocen por su tipo (`kind`), que la app nunca cambia. Así el tesorero los renombra sin romper ninguna regla. De ellos, solo la cuenta Efectivo no se renombra.
 
 Ninguno de ellos se desactiva ni se borra, porque el sistema los necesita. Por ejemplo, todo diezmo y toda ofrenda entran al fondo General, y el diezmo de diezmos se traslada a su fondo.
 

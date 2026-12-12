@@ -18,8 +18,6 @@ import {
   TreasuryError,
 } from './treasury';
 
-// The catalog of accounts (issue 160): create, rename, deactivate and reactivate.
-
 const db = createDb(process.env.DATABASE_URL_APP!);
 
 let a: Church;

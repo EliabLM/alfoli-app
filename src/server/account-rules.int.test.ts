@@ -5,9 +5,6 @@ import { church as makeChurch, type Church } from '@/test/church';
 import { createDb } from './db';
 import { closeReconciliation, listFunds, noteRealMoney, openReconciliation } from './treasury';
 
-// What the database itself keeps true of the account of an entry, even if the
-// service is skipped (spec #155, issue #161).
-
 const db = createDb(process.env.DATABASE_URL_APP!);
 
 let a: Church;
@@ -29,7 +26,6 @@ afterAll(async () => {
 
 const query = (sql: string, values: unknown[] = []) => asApp({ churchId: a.churchId }, (client) => client.query(sql, values));
 
-/** An offering written straight in SQL, in the account given. */
 async function offering(accountId: string | null, mark: 'loose_cash_of_id' | 'counted_transfer_of_id' | null = null) {
   const id = randomUUID();
   await query(

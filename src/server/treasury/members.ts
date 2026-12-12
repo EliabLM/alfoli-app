@@ -11,11 +11,6 @@ import type { Db } from '../db';
 import type { Tx } from '../tenancy';
 import { asTreasurer, inChurchOf, orThrow, orTaken, type WriteContext } from './context';
 
-// ---------------------------------------------------------------------------
-// Members
-// ---------------------------------------------------------------------------
-
-/** Another request took the name between the check and the save: the unique index of the church refused it. */
 const NAME_TAKEN = 'Ya hay un miembro con ese nombre.';
 
 const MEMBER_FIELDS = { id: true, name: true, type: true, active: true } as const;
@@ -25,17 +20,8 @@ export async function loadMembers(tx: Tx): Promise<Member[]> {
   return members.sort((a, b) => a.name.localeCompare(b.name, 'es'));
 }
 
-/**
- * What the audit log keeps of a member: no name, no personal data. The log is
- * append-only, so a name saved there could never be removed (decision on the
- * review of #28). The entry's `entityId` says which member.
- */
 const memberSnapshot = ({ type, active }: Member) => ({ type, active });
 
-/**
- * The members of the user's church, by name. `query` searches part of the
- * name while typing; `activeOnly` leaves out the deactivated ones, for a new tithe.
- */
 export function listMembers(
   db: Db,
   userId: string,
@@ -46,10 +32,8 @@ export function listMembers(
   );
 }
 
-/** A member with how many tithes it has in the ledger and the date of the last one. */
 export type MemberSummary = Member & { titheCount: number; lastTitheOn: string | null };
 
-/** The members of the user's church by name, each with its tithes (the Miembros screen). */
 export function listMemberSummaries(db: Db, userId: string): Promise<MemberSummary[]> {
   return inChurchOf(db, userId, async ({ tx }) => {
     const [members, tithes] = await Promise.all([
@@ -84,7 +68,6 @@ export function createMember(db: Db, userId: string, input: { name: string; type
   });
 }
 
-/** Saves a planned change to a member and logs it; a change that changes nothing saves and logs nothing. */
 async function saveChange(
   { tx, log }: WriteContext,
   result: MemberChangeResult,
@@ -120,7 +103,6 @@ export function updateMember(
   );
 }
 
-/** Deactivating keeps the member and the history of their tithes (story 16). */
 export function setMemberActive(db: Db, userId: string, id: string, active: boolean): Promise<Member> {
   return asTreasurer(db, userId, async (context) =>
     saveChange(context, planMemberActive(await loadMembers(context.tx), id, active), (after) =>

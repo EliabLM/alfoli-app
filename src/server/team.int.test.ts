@@ -29,7 +29,6 @@ beforeEach(async () => {
 });
 
 const EMAIL = 'elena@ejemplo.test';
-/** Forced row level security applies to the owner too, so the update runs inside the church. */
 const expire = (church: Church, ago: string) =>
   asApp({ churchId: church.churchId }, (client) =>
     client.query(`UPDATE invitations SET expires_at = now() - interval '${ago}'`),
@@ -242,7 +241,6 @@ describe('acceptInvitation', () => {
   it('saves a valid name normalized, even if another user already has it', async () => {
     const invitation = await invitePastor(db, a.treasurerId, { email: EMAIL });
 
-    // The treasurer of this church is «Tesorero Iglesia A».
     const accepted = await acceptInvitation(db, invitation.token, { ...input, name: '  Tesorero   Iglesia A ' });
     const other = await invitePastor(db, a.treasurerId, { email: 'otro@ejemplo.test' });
     const curly = await acceptInvitation(db, other.token, { ...input, name: 'Rosa  D’Alessandro' });

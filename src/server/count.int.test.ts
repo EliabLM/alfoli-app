@@ -104,7 +104,6 @@ describe('recordLooseCash', () => {
   });
 
   it('keeps showing the loose cash saved before there was a list, first', async () => {
-    // As the previous version saved it: the one marked entry of the meeting.
     await asApp({ churchId: a.churchId }, (client) =>
       client.query(
         `INSERT INTO entries (id, church_id, type, date, concept, amount, fund_id, income_class, account_id, recorded_by, loose_cash_of_id, recorded_at)
@@ -265,7 +264,6 @@ describe('closing after the count', () => {
     await close();
 
     const { closed } = await getReconciliations(db, a.treasurerId);
-    // The three counted and the transfer to the Diezmo de diezmos the closing records.
     expect(closed[0]).toMatchObject({ id: meeting.id, entryCount: 4 });
     expect((await getLedger(db, a.treasurerId)).rows.every((row) => row.reconciled)).toBe(true);
     await expect(looseCash('1.000')).rejects.toThrow('La conciliación ya está cerrada');

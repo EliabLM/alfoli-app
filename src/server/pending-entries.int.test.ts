@@ -49,7 +49,6 @@ const incomeInput = (fundId: string, extra: Record<string, unknown> = {}) => ({
   concept: 'Ofrenda culto dominical',
   amount: '500.000',
   fundId,
-  // In the fund General, an offering unless the test says otherwise.
   ...(fundId === offerings.id && { incomeClass: 'OFFERING' }),
   accountId: a.cashId,
   ...extra,
@@ -223,7 +222,6 @@ describe('getEntry', () => {
 });
 
 describe('a transfer', () => {
-  // One recorded before issue 173: now only the distribution of a closing moves money between funds.
   const transfer = () =>
     oldEntry(a, { type: 'FUND_TRANSFER', date: '2026-12-06', concept: 'A protemplo', amount: '100000.00', fundId: offerings.id, toFundId: building.id, accountId: a.cashId });
 
