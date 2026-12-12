@@ -1,5 +1,6 @@
 'use server';
 
+import { revalidatePath } from 'next/cache';
 import { requireAppAccess } from '@/server/current';
 import { getDb } from '@/server/db';
 import type { FundsOverview } from '@/domain/fund-ledger';
@@ -59,7 +60,11 @@ const inFund = (form: FormData, operation: (userId: string) => Promise<unknown>)
   runTreasuryAction(`/fondos/${String(form.get('fundId') ?? '')}`, operation);
 
 export async function recordOutflowAction(_state: FormState, form: FormData): Promise<FormState> {
-  return inFund(form, (userId) => recordOutflow(getDb(), userId, String(form.get('fundId') ?? ''), outflowInput(form)));
+  const fundId = String(form.get('fundId') ?? '');
+  const submissionId = String(form.get('submissionId') ?? '');
+  const state = await inFund(form, (userId) => recordOutflow(getDb(), userId, fundId, { ...outflowInput(form), submissionId }));
+  if (state.earlier) revalidatePath(`/fondos/${fundId}`);
+  return state;
 }
 
 export async function editOutflowAction(_state: FormState, form: FormData): Promise<FormState> {
