@@ -805,6 +805,7 @@ describe('leaving the screen with a change that could not be saved (issue 298)',
   const retryButton = () => screen.queryByRole('button', { name: 'Intentar de nuevo' });
 
   function app() {
+    const beforeClose = createRef<() => Promise<boolean>>();
     const section = (
       screenProps: { distribution?: OpenDistribution; reconciliationId?: string; confirming?: boolean; status?: 'ready' | 'failed' } | null,
       screen?: { openId: string | null; confirmed: boolean },
@@ -820,12 +821,14 @@ describe('leaving the screen with a change that could not be saved (issue 298)',
             reloading={{ status: screenProps.status ?? 'ready', retry: () => {}, confirming: screenProps.confirming ?? false }}
             onFundCreated={() => {}}
             saveDelay={0}
+            beforeClose={beforeClose}
           />
         )}
       </UnsavedDistributionProvider>
     );
     const view = render(section({}));
     return {
+      canClose: () => act(() => beforeClose.current!()),
       leave: () => view.rerender(section(null)),
       arrive: (openId: string | null, confirmed = true) => view.rerender(section(null, { openId, confirmed })),
       enter: (props: Parameters<typeof section>[0] = {}) => view.rerender(section(props)),
@@ -1006,6 +1009,20 @@ describe('leaving the screen with a change that could not be saved (issue 298)',
 
     expect(concept().value).toBe('Tesorera Marta Díaz');
     expect(screen.getByText(/ya hay un reparto más nuevo/)).toBeTruthy();
+  });
+
+  it('does not let the reconciliation close before it is back on screen', async () => {
+    const { leave, enter, canClose } = app();
+    await failToSave('Pastor Samuel');
+    leave();
+
+    enter({ confirming: true });
+    expect(await canClose()).toBe(false);
+    expect(save).toHaveBeenCalledTimes(1);
+    enter();
+
+    expect(await canClose()).toBe(true);
+    expect(lastSaved().lines[1].concept).toBe('Pastor Samuel');
   });
 
   it('does not show it in another reconciliation', async () => {
