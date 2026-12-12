@@ -54,7 +54,7 @@ async function seed(email: string) {
 
 const summary = (page: Page) => page.getByRole('region', { name: 'Resumen del rango' });
 const balances = (page: Page) => page.getByRole('region', { name: 'Saldos por cuenta' });
-const note = (page: Page, text: string) => page.getByText(text, { exact: true }).filter({ visible: true });
+const note = (page: Page, text: string) => page.getByText(text, { exact: true }).filter({ visible: true }).first();
 const more = (page: Page) => page.getByRole('button', { name: 'Cargar más' });
 
 async function expectFigures(page: Page, figures: Record<string, string>) {
