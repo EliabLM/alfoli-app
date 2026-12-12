@@ -258,7 +258,8 @@ function useReturnedChange(
     const overtaken = changedHere() || (server.saved && !change.known.includes(onServer));
     if (!overtaken) restore(change);
     setReturned({ state: overtaken ? 'overtaken' : 'restored', at: change.at });
-  });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [ready, change]);
   const unhandled = () => {
     const held = store?.get(reconciliationId);
     return Boolean(held && held.at !== handled.current);
