@@ -3,10 +3,12 @@
 import { useEffect, useState } from 'react';
 import { usePathname, useSearchParams } from 'next/navigation';
 import { BookOpen } from 'lucide-react';
+import { activeRange } from '@/domain/date-filters';
 import { ledgerByDay } from '@/domain/ledger';
 import { filtersToQuery, offeredFilters, readFilters, type LedgerFilters } from '@/domain/ledger-filters';
 import type { Member } from '@/domain/members';
 import { formatPesos } from '@/domain/money';
+import { onlySet } from '@/domain/query-filters';
 import { dayLabel } from '@/domain/time';
 import { Alert } from '@/components/ui/alert';
 import { Card } from '@/components/ui/card';
@@ -20,6 +22,7 @@ import { EntriesByDay, EntriesTable } from './entries';
 import type { FundOption } from './entry-form';
 import { ledgerFilterFields, MOVEMENTS } from './filters';
 import type { LedgerBook } from './load-book';
+import { RangeSummaryCard } from './range-summary';
 import { RecordButtons, RecordEntryProvider, RecordFirstButton } from './record-entry';
 import { RECORD_TITHE_PATH } from './record-tithe-path';
 import { accountOfTransferPath } from './transfer-path';
@@ -67,7 +70,9 @@ export function LedgerView({
 
   const { options } = book;
   const filters = offeredFilters(asked, options);
-  const filtering = Object.keys(filters).length > 0;
+  const { from, to, ...others } = filters;
+  const filtering = Object.keys(onlySet({ ...others, ...activeRange({ from, to }) })).length > 0;
+  const summarized = book.options.accounts.find((account) => account.id === book.filters.accountId);
   const [recordTithe] = useState(() => pathname === RECORD_TITHE_PATH);
   const [transferWith] = useState(() => accountOfTransferPath(pathname));
   useEffect(() => {
@@ -127,25 +132,29 @@ export function LedgerView({
       ) : (
         <>
           <OverdrawnAccounts accounts={overdrawnAccounts} />
-          <Balances
-            total={formatPesos(book.total)}
-            pending={book.pendingCount}
-            byAccount={book.byAccount.map((item) => ({
-              key: item.accountId,
-              label: item.active ? item.name : `${item.name} (desactivada)`,
-              amount: formatPesos(item.balance),
-              negative: item.balance < 0n,
-            }))}
-            accountId={filters.accountId}
-            onPickAccount={pickAccount}
-          />
+          {book.summary ? (
+            <RangeSummaryCard summary={book.summary} filters={book.filters} accountName={summarized?.name} />
+          ) : (
+            <Balances
+              total={formatPesos(book.total)}
+              pending={book.pendingCount}
+              byAccount={book.byAccount.map((item) => ({
+                key: item.accountId,
+                label: item.active ? item.name : `${item.name} (desactivada)`,
+                amount: formatPesos(item.balance),
+                negative: item.balance < 0n,
+              }))}
+              accountId={filters.accountId}
+              onPickAccount={pickAccount}
+            />
+          )}
           <ListSection titleId="ledger-title">
             <FilterBar
               title="Movimientos"
               titleId="ledger-title"
               groupLabel="Filtros del libro"
               sheetTitle="Filtrar el libro"
-              filters={ledgerFilterFields(options, filters, setFilters)}
+              filters={ledgerFilterFields(options, filters, setFilters, today)}
               shown={rows.length}
               total={total}
               noun={MOVEMENTS}
