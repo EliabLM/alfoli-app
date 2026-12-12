@@ -1,5 +1,5 @@
 import { spawnSync } from 'node:child_process';
-import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -13,7 +13,7 @@ const CONFIG = `import { noComments, RULE_ID } from '${RULE}';
 
 export default [
   {
-    files: ['**/*.js'],
+    files: ['**/*.{js,mjs}'],
     plugins: { alfoli: { rules: { 'no-comments': noComments } } },
     rules: { [RULE_ID]: 'error' },
   },
@@ -46,6 +46,7 @@ export function createTestProject(files: Record<string, string>) {
   return {
     commit,
     write,
+    read: (path: string) => readFileSync(join(cwd, path), 'utf8'),
     remove: (path: string) => rmSync(join(cwd, path)),
     eslint: (...args: string[]) => run(process.execPath, [ESLINT, '.', ...args]),
     checkComments: () => run(process.execPath, [TSX, CHECK_COMMENTS]),

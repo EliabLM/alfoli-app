@@ -27,4 +27,17 @@ describe('la comprobación de que la regla sigue activa', { timeout: 30_000 }, (
     expect(project.eslint()).toMatchObject({ passed: true });
     expect(project.checkComments()).toMatchObject({ passed: false, output: expect.stringContaining('new.js:1') });
   });
+
+  it.each([
+    ['apaga la regla', `{ files: ['new.js'], rules: { '${RULE_ID}': 'off' } }`],
+    ['baja la regla a aviso', `{ files: ['new.js'], rules: { '${RULE_ID}': 'warn' } }`],
+    ['ignora el archivo', "{ ignores: ['new.js'] }"],
+  ])('falla si la configuración de ESLint %s', (_, override) => {
+    project.write('new.js', '// uno\nexport const b = 1;\n');
+    project.write('eslint.config.mjs', project.read('eslint.config.mjs').replace('\n];', `\n  ${override},\n];`));
+    project.commit();
+
+    expect(project.eslint()).toMatchObject({ passed: true });
+    expect(project.checkComments()).toMatchObject({ passed: false, output: expect.stringContaining('new.js') });
+  });
 });
