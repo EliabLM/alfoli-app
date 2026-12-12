@@ -220,7 +220,7 @@ function InactiveItem({
   action: Action;
   onChanged: (message: string) => void;
 }) {
-  const [state, submit, pending] = useActionState(action, INITIAL_FORM_STATE);
+  const [state, submit, pending] = useActionState(orOffline(action), INITIAL_FORM_STATE);
   const nameId = useId();
   useOnDone(state, () => onChanged(`Se reactivó «${fund.name}» y su rubro de traslado; vuelve a salir en el reparto.`));
 
