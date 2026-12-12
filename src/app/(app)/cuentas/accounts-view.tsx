@@ -122,13 +122,13 @@ function AccountRow({
   onChanged: (message: string) => void;
   onRefused: () => void;
 }) {
-  const [change, submit, pending] = useActionState(actions.change, INITIAL_FORM_STATE);
+  const [change, submit, pending] = useActionState(orOffline(actions.change), INITIAL_FORM_STATE);
   const nameId = useId();
   const cash = account.kind === 'CASH';
   const asked = useRef('');
   useOnDone(change, () => onChanged(asked.current));
   useEffect(() => {
-    if (change.error) onRefused();
+    if (change.error && !change.offline) onRefused();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [change]);
 
@@ -221,7 +221,7 @@ function AccountRow({
       {change.error && !renaming && (
         <Alert variant="warning" role="alert" className="col-span-full">
           <span>{change.error}</span>
-          {account.active && account.balance !== 0n && (
+          {!change.offline && account.active && account.balance !== 0n && (
             <Link
               href={transferPath(account.id)}
               className="mt-1 flex min-h-11 w-fit items-center gap-1.5 font-bold underline"
