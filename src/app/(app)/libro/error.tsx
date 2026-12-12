@@ -14,7 +14,7 @@ export default function LedgerError({ reset }: { error: Error & { digest?: strin
         </div>
         <h2 className="text-[22px] font-semibold">No pudimos cargar el libro</h2>
         <p className="text-[15px] leading-normal text-muted-foreground">
-          Revise la conexión a internet e intente de nuevo. Lo que ya registró está guardado.
+          Revise la conexión a internet e intente de nuevo. Si estaba guardando algo, compruebe que haya quedado.
         </p>
         <RetryButton reset={reset} size="lg" className="mt-2 w-full" />
       </Card>
