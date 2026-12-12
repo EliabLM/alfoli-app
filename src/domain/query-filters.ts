@@ -1,21 +1,21 @@
 export type QueryParams = Pick<URLSearchParams, 'get'>;
 
-export function queryOf(_values: Record<string, string | undefined>): string {
-  return '';
-}
-
-export function queryFromPage(_params: Record<string, string | string[] | undefined>): string {
-  return '';
-}
-
-export function wordFrom<K extends string>(_params: QueryParams, _name: string, _words: Record<K, string>): K | undefined {
-  return undefined;
-}
-
-export function offered(_items: readonly { id: string }[], _id: string | null | undefined): string | undefined {
-  return undefined;
-}
-
 export function onlySet<T extends object>(filters: T): T {
-  return filters;
+  return Object.fromEntries(Object.entries(filters).filter(([, value]) => value)) as T;
+}
+
+export function queryOf(values: Record<string, string | undefined>): string {
+  return new URLSearchParams(onlySet(values) as Record<string, string>).toString();
+}
+
+export function queryFromPage(params: Record<string, string | string[] | undefined>): string {
+  return queryOf(Object.fromEntries(Object.entries(params).map(([name, value]) => [name, Array.isArray(value) ? value[0] : value])));
+}
+
+export function wordFrom<K extends string>(params: QueryParams, name: string, words: Record<K, string>): K | undefined {
+  return (Object.keys(words) as K[]).find((key) => words[key] === params.get(name));
+}
+
+export function offered(items: readonly { id: string }[], id: string | null | undefined): string | undefined {
+  return items.find((item) => item.id === id)?.id;
 }
