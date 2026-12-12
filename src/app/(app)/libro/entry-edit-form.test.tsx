@@ -1,8 +1,9 @@
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { EntryEditForm } from './[id]/editar/entry-edit-form';
+import { editEntryAction } from './actions';
 
-vi.mock('next/navigation', () => ({ useRouter: () => ({ push: vi.fn() }) }));
+vi.mock('next/navigation', async (original) => ({ ...(await original<object>()), useRouter: () => ({ push: vi.fn() }) }));
 vi.mock('./actions', () => ({ editEntryAction: vi.fn(), deleteEntryAction: vi.fn() }));
 vi.mock('../miembros/actions', () => ({}));
 
@@ -55,5 +56,18 @@ describe('editing a pending anonymous tithe', () => {
     open({ ...tithe, concept: 'Diezmo', memberId: 'm1' });
 
     expect(screen.queryByText(NOTICE)).toBeNull();
+  });
+});
+
+describe('corregir un movimiento sin conexión (issue 281)', () => {
+  it('dice que no se guardó y conserva lo escrito', async () => {
+    vi.mocked(editEntryAction).mockRejectedValue(new TypeError('Failed to fetch'));
+    open({ ...tithe, anonymous: true });
+    fireEvent.change(screen.getByLabelText('Monto'), { target: { value: '60000' } });
+
+    fireEvent.click(screen.getByRole('button', { name: 'Guardar cambios' }));
+
+    expect((await screen.findByText(/No se guardó/)).textContent).toBe('No se guardó. Revise la conexión e intente de nuevo.');
+    expect(screen.getByLabelText<HTMLInputElement>('Monto').value).toBe('60.000');
   });
 });
