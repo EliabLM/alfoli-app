@@ -92,6 +92,7 @@ const NOT_WRITES = new Set([
   'listMemberSummaries',
   'listTeam',
   'getLedger',
+  'getLedgerPage',
   'listMoneyAccounts',
   'getAccountCatalog',
   'getEntry',

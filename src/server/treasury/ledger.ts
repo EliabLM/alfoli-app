@@ -20,6 +20,7 @@ import {
   type PlannedEntry,
   type ReversibleType,
 } from '@/domain/ledger';
+import type { LedgerPage, LedgerPageRequest } from '@/domain/ledger-page';
 import { centsFromDecimal, decimalFromCents } from '@/domain/money';
 import { repeatRejection } from '@/domain/submission';
 import { localDate } from '@/domain/time';
@@ -232,6 +233,12 @@ export function getLedger(
       ),
     };
   });
+}
+
+export type BookPage = LedgerPage & { overdrawnAccounts: string[]; accounts: MoneyAccount[]; titheTotals: TitheTotals };
+
+export function getLedgerPage(_db: Db, _userId: string, _request: LedgerPageRequest = {}): Promise<BookPage> {
+  return Promise.reject(new Error('The book has no pages yet.'));
 }
 
 export function getEntryRow(db: Db, userId: string, entryId: string): Promise<LedgerRow | null> {
