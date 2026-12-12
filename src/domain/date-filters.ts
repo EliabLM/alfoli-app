@@ -71,3 +71,7 @@ export function rangeLabel(range: DateRange, today: string): string {
   if (from.slice(0, 7) === to.slice(0, 7)) return `${Number(from.slice(8))}–${written(to)}`;
   return `${written(from, from.slice(0, 4) !== to.slice(0, 4))} – ${written(to)}`;
 }
+
+export function rangeTitle(range: DateRange): string {
+  return range.from ?? '';
+}
