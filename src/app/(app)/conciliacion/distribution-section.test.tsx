@@ -783,4 +783,30 @@ describe('closing or reloading the tab with changes to save (issue 293)', () => 
     expect(lastSaved().lines[1].concept).toBe('Pastor Samuel Ortiz');
     expect(leaving()).toBe(false);
   });
+
+  it('keeps warning while a save has failed, and stops when the retry goes through', async () => {
+    save.mockRejectedValueOnce(new Error('offline'));
+    show();
+    type('Pastor Samuel');
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Intentar de nuevo' })).toBeTruthy());
+    expect(leaving()).toBe(true);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Intentar de nuevo' }));
+
+    await waitFor(() => expect(leaving()).toBe(false));
+  });
+
+  it('stops warning after leaving the screen once a failed save is over, since the change is no longer held', async () => {
+    let fail = () => {};
+    save.mockReturnValueOnce(new Promise((_, reject) => (fail = () => reject(new Error('offline')))));
+    const { unmount } = show();
+    type('Pastor Samuel');
+    await waitFor(() => expect(save).toHaveBeenCalledTimes(1));
+
+    unmount();
+    expect(leaving()).toBe(true);
+    await act(async () => fail());
+
+    expect(leaving()).toBe(false);
+  });
 });

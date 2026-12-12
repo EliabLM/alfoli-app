@@ -52,3 +52,32 @@ test('closing the tab with a change waiting behind a save on its way warns, and 
   await page.close({ runBeforeUnload: true });
   await closed;
 });
+
+test('moving inside the app with a save on its way does not warn, and the last change gets saved', async ({ page }, testInfo) => {
+  const { concept, saved } = await openDistribution(page, testInfo, 'Paseo', 'Rosa Paseo');
+  const saves = await holdSaves(page);
+  let warnings = 0;
+  page.on('dialog', (dialog) => {
+    warnings += 1;
+    void dialog.accept();
+  });
+  await concept.click();
+  await concept.fill('Pastor Samuel');
+  await expect.poll(saves.sent).toBe(1);
+  await concept.fill('Pastor Samuel Ortiz');
+
+  await goTo(page, 'Libro');
+  await expect(page).toHaveURL(/\/libro$/);
+  const second = page.waitForResponse((response) => response.request().postData()?.includes('Pastor Samuel Ortiz') ?? false);
+  saves.release();
+  await second;
+  expect(saves.sent()).toBe(2);
+  expect(warnings).toBe(0);
+
+  await goTo(page, 'Conciliar');
+  await expect(concept).toHaveValue('Pastor Samuel Ortiz');
+  await expect(saved).toHaveText('Guardado · la conciliación sigue abierta');
+  await page.reload();
+  await expect(concept).toHaveValue('Pastor Samuel Ortiz');
+  expect(warnings).toBe(0);
+});
