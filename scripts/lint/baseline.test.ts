@@ -23,4 +23,14 @@ describe('la base de comentarios', { timeout: 30_000 }, () => {
 
     expect(project.eslint()).toMatchObject({ passed: false, output: expect.stringContaining('old.js') });
   });
+
+  it('rechaza un comentario en un archivo nuevo', () => {
+    project.write('new.js', '// uno\nexport const b = 1;\n');
+
+    const { passed, output } = project.eslint();
+
+    expect(passed).toBe(false);
+    expect(output).toContain('new.js');
+    expect(output).not.toContain('old.js');
+  });
 });
