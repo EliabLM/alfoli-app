@@ -92,4 +92,22 @@ describe('back in the screen, when the saved real money arrives late (issue 280)
     expect(amount().value).toBe('500000');
     expect(note().value).toBe('Faltan dos billetes');
   });
+
+  it('does not let save until what is on screen is confirmed with the server', () => {
+    const at = (confirming: boolean) => (
+      <RealMoneySection
+        reconciliationId="r1"
+        differences={cash(null, null)}
+        canWrite
+        reloading={{ status: 'ready', retry: () => {}, confirming }}
+        onSaved={() => {}}
+      />
+    );
+    const { rerender } = render(at(true));
+    const button = () => screen.getByRole<HTMLButtonElement>('button', { name: 'Guardar' });
+    expect(button().disabled).toBe(true);
+
+    rerender(at(false));
+    expect(button().disabled).toBe(false);
+  });
 });
