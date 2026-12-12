@@ -125,7 +125,8 @@ function useAutosave(reconciliationId: string, saved: boolean, delay: number) {
       try {
         const result = await saveDistributionAction({ reconciliationId, lines: toInput(lines) });
         lastOk.current = !result.error;
-        setSaving(result.error ? { state: 'failed', error: result.error } : { state: 'saved' });
+        const upToDate = latest.current === lines ? 'saved' : 'pending';
+        setSaving(result.error ? { state: 'failed', error: result.error } : { state: upToDate });
       } catch {
         lastOk.current = false;
         setSaving({ state: 'failed', error: OFFLINE });
