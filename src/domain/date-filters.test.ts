@@ -37,7 +37,7 @@ describe('the dates of the address', () => {
     expect(read('hasta=2026-11-30')).toEqual({ to: '2026-11-30' });
   });
 
-  it.each(['', 'desde=ayer', 'desde=2026-02-30', 'desde=2026-13-01', 'desde=26-01-01', 'desde=2026-1-5'])('ignores «%s»', (query) => {
+  it.each(['', 'desde=0000-01-01', 'hasta=9999-12-31', 'desde=ayer', 'desde=2026-02-30', 'desde=2026-13-01', 'desde=26-01-01', 'desde=2026-1-5'])('ignores «%s»', (query) => {
     expect(read(query)).toEqual({});
   });
 
