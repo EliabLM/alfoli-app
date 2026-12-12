@@ -21,14 +21,16 @@ export function ledgerPage(
   { rows, ...figures }: Ledger,
   entries: readonly Entry[],
   accounts: readonly MoneyAccount[],
-  { filters: wanted = {}, ...request }: LedgerPageRequest = {},
+  { filters: wanted = {}, after, size = 0, showing }: LedgerPageRequest = {},
 ): LedgerPage {
   const positions = new Map(entries.map((entry) => [entry.id, entryPosition(entry)]));
   const options = filterOptions(rows, accounts);
   const filters = offeredFilters(wanted, options);
+  const shown = filterRows(rows, filters).reverse();
+  const downToSaved = showing ? shown.findIndex((row) => row.id === showing) + 1 : 0;
   return {
     ...figures,
-    page: pageOf(filterRows(rows, filters).reverse(), (row) => positions.get(row.id) ?? '', request),
+    page: pageOf(shown, (row) => positions.get(row.id) ?? '', { after, size: Math.max(size, downToSaved) }),
     entryCount: rows.length,
     pendingCount: rows.filter((row) => !row.reconciled).length,
     options,
