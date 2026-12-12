@@ -20,9 +20,10 @@ export function usePages<T, P extends Paged<T>>(initial: P, load: (request: Page
     const after = data.page.nextCursor;
     if (!after) return;
     setAsking({ under: data, status: 'loading' });
-    load({ query, after }).then((next) => {
-      setLonger({ first, data: { ...next, page: { ...next.page, rows: [...data.page.rows, ...next.page.rows] } } });
-    });
+    load({ query, after }).then(
+      (next) => setLonger({ first, data: { ...next, page: { ...next.page, rows: [...data.page.rows, ...next.page.rows] } } }),
+      () => setAsking({ under: data, status: 'failed' }),
+    );
   };
 
   return {
