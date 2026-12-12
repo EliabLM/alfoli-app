@@ -50,3 +50,12 @@ describe('desactivar un ministerio sin conexión (issue 302)', () => {
     expect(await alert()).toBe('No se guardó. Revise la conexión e intente de nuevo.');
   });
 });
+
+describe('borrar un ministerio sin conexión (issue 302)', () => {
+  it('dice que no se borró', async () => {
+    renderRow();
+    press('Borrar');
+
+    expect(await alert()).toBe('No se borró. Revise la conexión e intente de nuevo.');
+  });
+});
