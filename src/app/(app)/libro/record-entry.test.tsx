@@ -1,5 +1,6 @@
-import { cleanup, render, screen, within } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { recordExpenseAction, recordIncomeAction } from './actions';
 import { RecordEntryProvider } from './record-entry';
 
 vi.mock('./actions', () => ({
@@ -27,7 +28,7 @@ function open(transferWith?: string, recordTithe = false) {
     <RecordEntryProvider
       funds={FUNDS}
       accounts={ACCOUNTS}
-      ministries={[]}
+      ministries={[{ id: 'm1', name: 'Administración' }]}
       lineItems={[]}
       members={[]}
       today="2026-12-09"
@@ -93,5 +94,39 @@ describe('«Registrar diezmo» from the home page (issue 182)', () => {
     open();
 
     expect(screen.queryByRole('dialog')).toBeNull();
+  });
+});
+
+describe('registrar sin conexión (issue 281)', () => {
+  const NOT_SAVED = 'No se guardó. Revise la conexión e intente de nuevo.';
+
+  it('un ingreso dice que no se guardó y conserva lo escrito', async () => {
+    vi.mocked(recordIncomeAction).mockRejectedValue(new TypeError('Failed to fetch'));
+    open(undefined, true);
+    const form = within(screen.getByRole('form', { name: 'Registrar ingreso' }));
+    fireEvent.click(form.getByRole('checkbox', { name: 'Anónimo' }));
+    fireEvent.change(form.getByLabelText('Monto'), { target: { value: '5000' } });
+
+    fireEvent.click(form.getByRole('button', { name: 'Guardar ingreso' }));
+
+    expect((await form.findByRole('alert')).textContent).toBe(NOT_SAVED);
+    expect(form.getByLabelText<HTMLInputElement>('Monto').value).toBe('5.000');
+    expect(form.getByRole<HTMLInputElement>('checkbox', { name: 'Anónimo' }).checked).toBe(true);
+  });
+
+  it('un gasto dice que no se guardó y conserva lo escrito', async () => {
+    vi.mocked(recordExpenseAction).mockRejectedValue(new TypeError('Failed to fetch'));
+    open(undefined, true);
+    fireEvent.click(screen.getByRole('tab', { name: 'Gasto' }));
+    const form = within(screen.getByRole('form', { name: 'Registrar gasto' }));
+    fireEvent.change(form.getByLabelText('Monto'), { target: { value: '30000' } });
+    fireEvent.change(form.getByLabelText('Ministerio'), { target: { value: 'm1' } });
+    fireEvent.change(form.getByLabelText('Concepto'), { target: { value: 'Arreglo inventado' } });
+
+    fireEvent.click(form.getByRole('button', { name: 'Guardar gasto' }));
+
+    expect((await form.findByRole('alert')).textContent).toBe(NOT_SAVED);
+    expect(form.getByLabelText<HTMLInputElement>('Concepto').value).toBe('Arreglo inventado');
+    expect(form.getByLabelText<HTMLSelectElement>('Ministerio').value).toBe('m1');
   });
 });
