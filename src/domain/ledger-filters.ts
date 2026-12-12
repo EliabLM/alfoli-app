@@ -78,6 +78,14 @@ export function filtersToQuery(filters: LedgerFilters): string {
   return params.toString();
 }
 
+export function readFilters(_params: Pick<URLSearchParams, 'get'>): LedgerFilters {
+  return {};
+}
+
+export function offeredFilters(filters: LedgerFilters, _options: FilterOptions): LedgerFilters {
+  return filters;
+}
+
 export function filtersFromQuery(params: Pick<URLSearchParams, 'get'>, options: FilterOptions): LedgerFilters {
   const known = (items: FilterOption[], name: string) => items.find((item) => item.id === params.get(name))?.id;
   const filters: LedgerFilters = {
