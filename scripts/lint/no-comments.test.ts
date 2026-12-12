@@ -7,8 +7,9 @@ function reported(code: string, filename = 'example.ts') {
     code,
     [
       {
-        files: ['**/*.{js,jsx,ts,tsx}'],
+        files: ['**/*.{js,jsx,mjs,ts,tsx}'],
         languageOptions: { parserOptions: { ecmaFeatures: { jsx: true } } },
+        linterOptions: { reportUnusedDisableDirectives: 'off' },
         plugins: { alfoli: { rules: { 'no-comments': noComments } } },
         rules: { [RULE_ID]: 'error' },
       },
@@ -47,5 +48,34 @@ describe('los comentarios', () => {
     ].join('\n');
 
     expect(lines(code, 'example.jsx')).toEqual([6]);
+  });
+});
+
+describe('las directivas de herramientas', () => {
+  it.each([
+    ['eslint-disable de una regla', '/* eslint-disable no-console */'],
+    ['eslint-disable de varias reglas', '/* eslint-disable no-console, react-hooks/exhaustive-deps */'],
+    ['eslint-disable-next-line', '// eslint-disable-next-line @typescript-eslint/no-explicit-any'],
+    ['eslint-disable-line con su motivo', '// eslint-disable-line no-restricted-syntax -- el código del sobre tiene 4 cifras'],
+    ['@ts-expect-error con su motivo', '// @ts-expect-error la prueba manda un tipo inválido'],
+    ['@ts-expect-error en un bloque', '/* @ts-expect-error tipo inválido */'],
+    ['/// <reference>', '/// <reference types="next" />'],
+    ['#__PURE__', 'export const a = /* #__PURE__ */ Object.freeze({});'],
+    ['la primera línea #!', '#!/usr/bin/env node'],
+    ['@type en un archivo JavaScript', '/** @type {import("next").NextConfig} */', 'next.config.mjs'],
+  ])('deja pasar %s', (_, code, filename?: string) => {
+    expect(lines(`${code}\n`, filename)).toEqual([]);
+  });
+
+  it.each([
+    ['una directiva que la lista no permite', '// @ts-ignore'],
+    ['texto antes de la directiva', '// aquí sobra un @ts-expect-error'],
+    ['texto después de #__PURE__', '/* #__PURE__ porque sí */'],
+    ['eslint-disable con una explicación en lugar de la regla', '/* eslint-disable porque la lista no cambia */'],
+    ['eslint-disable en un comentario de línea, que ESLint no lee', '// eslint-disable no-console'],
+    ['@type en un archivo TypeScript', '/** @type {string} */'],
+    ['@type con una explicación', '/** @type {string} el nombre */', 'next.config.mjs'],
+  ])('rechaza %s', (_, code, filename?: string) => {
+    expect(lines(`${code}\n`, filename)).toEqual([1]);
   });
 });
