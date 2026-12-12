@@ -18,12 +18,12 @@ De ahí salen estos cuidados:
 - **Hasta que el servidor conteste por primera vez, no se guarda sobre lo pintado.** El reparto no se puede editar, porque guarda solo todas sus líneas, y los botones de guardar de la plata real y de los saldos iniciales están desactivados; en esos dos sí se puede escribir. Si la pantalla llega otra vez desde el servidor antes de esa respuesta, también cuenta como contestado.
 - **Cerrar o recargar la pestaña con el reparto sin guardar pide confirmación,** con el aviso del navegador, desde el primer cambio hasta que el servidor confirme el último, también si el guardado falló. Moverse dentro de la app no pregunta: lo que está en espera o en cola se sigue guardando, y el aviso sigue puesto hasta que esos guardados terminen. El navegador del celular puede no mostrar el aviso.
 - **Un reparto que no se pudo guardar se conserva mientras la app siga abierta,** también si falla después de salir de la pantalla. Se guarda en memoria, en el layout de la app, atado a la iglesia, la persona y la conciliación, y el aviso de cerrar la pestaña sigue puesto. Al volver, cuando el servidor conteste:
-  - Si el servidor tiene lo que había antes del cambio, o algo que la misma pantalla envió, el reparto muestra el cambio, dice que no se guardó y ofrece «Intentar de nuevo». No se guarda solo.
+  - Si no hay nada guardado, o lo guardado es lo que había antes del cambio o algo que la misma pantalla envió, el reparto muestra el cambio, dice que no se guardó y ofrece «Intentar de nuevo». No se guarda solo.
   - Si ya tiene el cambio, se suelta sin decir nada.
   - Si tiene otro reparto guardado, o ya se escribió encima al volver, no se pisa: se avisa que el cambio no se guardó.
   - Si esa conciliación ya se cerró, se suelta y la pantalla lo dice.
 
-  Con el cambio conservado, la conciliación no se cierra sin intentar guardarlo primero. Cerrar sesión lo borra sin avisar, igual que cerrar o recargar la pestaña si la persona lo confirma.
+  Con el cambio de vuelta en la pantalla, la conciliación no se cierra sin intentar guardarlo primero. Cerrar sesión lo borra sin avisar, igual que cerrar o recargar la pestaña si la persona lo confirma.
 - **El panel de registro envuelve toda la página,** para que siga abierto y montado mientras los datos se cargan otra vez, aunque desaparezca el botón que lo abrió.
 - **Los miembros creados mientras se registra se guardan para toda la app,** porque cada pantalla recibe su catálogo del servidor y la búsqueda que creó uno puede cerrarse.
 - **Un fondo creado desde el reparto** espera a que la conciliación vuelva con su rubro, y ahí se agrega su línea.
