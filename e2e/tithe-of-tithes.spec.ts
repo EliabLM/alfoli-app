@@ -5,8 +5,6 @@ import { entryLine } from './ledger-page';
 import { goTo } from './navigation';
 import { registerChurch, signInAndAccept } from './own-church';
 
-// Invented figures: never those of a church.
-
 test('diezmo de diezmos: the first line of the distribution proposes the 10 %, follows the count and is what gets recorded', async ({ page }, testInfo) => {
   test.slow();
   const church = registerChurch('Diezmo de diezmos', 'Rosa Décima', `${testInfo.project.name} ${testInfo.retry} ${Date.now()}`);
@@ -21,10 +19,8 @@ test('diezmo de diezmos: the first line of the distribution proposes the 10 %, f
   const amount = line.getByLabel('Monto de Diezmo de diezmos en Efectivo');
   await expect(distribution.getByRole('group').first()).toHaveAccessibleName('Diezmo de diezmos');
   await expect(amount).toHaveValue('');
-  // It lives only there: the count has no block of its own for it.
   await expect(page.getByRole('region', { name: 'Diezmo de diezmos' })).toHaveCount(0);
 
-  // The proposal follows the count: 10 % truncated to thousands.
   await countEnvelope(envelopes, 'Familia Ríos Prueba', '1234567');
   await expect(line).toContainText('Propuesto: 10 % de los diezmos ($1.234.567), truncado a miles.');
   await expect(amount).toHaveValue('123.000');
@@ -35,7 +31,6 @@ test('diezmo de diezmos: the first line of the distribution proposes the 10 %, f
   await expect(line.getByRole('button', { name: 'Usar $123.000' })).toBeVisible();
   await expect(distribution.getByRole('status').filter({ hasText: 'Guardado' })).toHaveText('Guardado · la conciliación sigue abierta');
 
-  // What was chosen is still there on coming back.
   await page.reload();
   await expect(amount).toHaveValue('100.000');
   await expect(line.getByRole('button', { name: 'Usar $123.000' })).toBeVisible();

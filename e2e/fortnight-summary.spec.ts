@@ -6,11 +6,8 @@ import { goTo } from './navigation';
 import { bothThemes } from './offline';
 import { registerChurch, signInAndAccept } from './own-church';
 
-/** Issue 132: the summary of the fortnight in the count, and the tabs of the count on a phone. */
-
 const MEMBER = 'Familia Ríos Prueba';
 
-/** The opening balances, closed: what the summary carries as the previous balance. */
 async function loadOpening(page: Page, treasurer: string) {
   await page.goto('/conciliacion');
   await page.getByRole('button', { name: 'Cargar saldos iniciales' }).click();
@@ -26,7 +23,6 @@ async function loadOpening(page: Page, treasurer: string) {
   await showPart(page, 'Plata real');
   const money = open.getByRole('region', { name: 'Plata real' });
   const cash = money.getByRole('group', { name: 'Efectivo' });
-  // Only the money of the fund General: that of the Diezmo de diezmos is kept apart (issue 173).
   await cash.getByLabel('Efectivo que tienen los pastores').pressSequentially('500000');
   await cash.getByRole('button', { name: 'Guardar' }).click();
   await expect(cash.getByTestId('difference')).toHaveText('Cuadra');
@@ -51,8 +47,6 @@ async function expectSummary(page: Page, lines: { tithes: string; offerings: str
 }
 
 test('resumen de la quincena: sube con cada movimiento, trae el saldo anterior y el pastor lo ve', async ({ page, context }, testInfo) => {
-  // A long journey in one test: on a loaded machine the whole of it does not fit
-  // in the default 30 s. Each expect keeps its own 5 s.
   test.slow();
   const tag = `${testInfo.project.name} ${testInfo.retry} ${Date.now()}`;
   const church = registerChurch('Resumen', 'Rosa Resumen', tag);
@@ -63,7 +57,6 @@ test('resumen de la quincena: sube con cada movimiento, trae el saldo anterior y
   await page.getByRole('button', { name: 'Abrir conciliación' }).click();
   await showPart(page, 'Resumen');
   const summary = page.getByRole('region', { name: 'Resumen de la quincena' });
-  // The Diezmo de diezmos is not part of it.
   await expectSummary(page, { tithes: '$0', offerings: '$0', fortnight: '$0', previous: '$600.000', total: '$600.000' });
   await expect(summary).toContainText('Como en la hoja. Se actualiza con cada movimiento.');
   await expect(summary).toContainText('Sobres y transferencias, anónimos incluidos');
@@ -88,13 +81,11 @@ test('resumen de la quincena: sube con cada movimiento, trae el saldo anterior y
   await bothThemes(page, (file) => testInfo.outputPath(file), 'resumen');
 
   if (isPhone(page)) {
-    // One part at a time, with the line of the counted cash always at hand.
     const tabs = page.getByRole('tablist', { name: 'Partes del conteo' }).getByRole('tab');
     await expect(tabs).toHaveText(['Sobres', 'Ofrendas', 'Transferencias', 'Plata real', 'Efectivo contado', 'Resumen']);
     await expect(page.getByRole('tab', { name: 'Resumen' })).toHaveAttribute('aria-selected', 'true');
     await expect(envelopes).toBeHidden();
     await expect(transfers).toBeHidden();
-    // What is not of the count stays below.
     await expect(page.getByRole('region', { name: 'Gastos sueltos' })).toBeVisible();
 
     const line = page.getByRole('button', { name: /^Efectivo contado: / });
@@ -104,7 +95,6 @@ test('resumen de la quincena: sube con cada movimiento, trae el saldo anterior y
     await expect(summary).toBeHidden();
     await bothThemes(page, (file) => testInfo.outputPath(file), 'pestana-contado');
 
-    // The arrows go from one tab to the next, and what was typed is not lost.
     await page.getByLabel('Billetes contados').pressSequentially('1000');
     await page.getByRole('tab', { name: 'Efectivo contado' }).press('ArrowRight');
     await expect(page.getByRole('tab', { name: 'Resumen' })).toBeFocused();
@@ -112,7 +102,6 @@ test('resumen de la quincena: sube con cada movimiento, trae el saldo anterior y
     await page.getByRole('tab', { name: 'Resumen' }).press('ArrowLeft');
     await expect(page.getByLabel('Billetes contados')).toHaveValue('1.000');
 
-    // From far down a long part, the next one starts in sight.
     await showPart(page, 'Sobres');
     await page.getByRole('region', { name: 'Gastos sueltos' }).scrollIntoViewIfNeeded();
     await expect(line).toBeInViewport({ ratio: 1 });
@@ -120,7 +109,6 @@ test('resumen de la quincena: sube con cada movimiento, trae el saldo anterior y
     await expect(summary.getByTestId('summary-tithes')).toBeInViewport();
     await expectNoSidewaysScroll(page);
   } else {
-    // Everything at once, the counted cash and the summary at the side.
     await expect(page.getByRole('tablist', { name: 'Partes del conteo' })).toBeHidden();
     await expect(envelopes).toBeVisible();
     await expect(transfers).toBeVisible();
@@ -146,7 +134,6 @@ test('resumen de la quincena: sube con cada movimiento, trae el saldo anterior y
   await page.getByLabel('Cree una clave').fill(pastor.password);
   await page.getByRole('button', { name: 'Crear clave y entrar' }).click();
   await expect(page.getByRole('heading', { name: church.name, exact: true })).toBeVisible();
-  // goTo looks at the menu as it is: wait for it after signing in.
   await expect(page.getByRole('navigation', { name: 'Principal' }).getByRole('link', { name: 'Actas', exact: true })).toBeVisible();
   await goTo(page, 'Actas');
   await showPart(page, 'Resumen');

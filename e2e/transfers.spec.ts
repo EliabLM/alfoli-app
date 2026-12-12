@@ -13,7 +13,6 @@ async function signIn(page: Page) {
 }
 
 test('traslados: moving money between accounts changes their balances and not the total', async ({ page }, testInfo) => {
-  // Both projects (laptop and celular) and a retry share one church: each line has its own concept.
   const tag = `${testInfo.project.name} ${testInfo.retry} ${Date.now()}`;
   await signIn(page);
 
@@ -25,7 +24,6 @@ test('traslados: moving money between accounts changes their balances and not th
   await save(income, 'Ingreso');
   await expect(entryLine(page, `Ofrenda de ${tag}`)).toBeVisible();
 
-  // The Libro is the book of the fund General (issue 173): money moves between funds only in the distribution.
   await expect(page.getByRole('form', { name: 'Trasladar entre fondos' })).toHaveCount(0);
   await expectNoSidewaysScroll(page);
 
@@ -51,7 +49,6 @@ test('traslados: moving money between accounts changes their balances and not th
   await expect((await accountBalances(page)).getByRole('listitem').filter({ hasText: 'Nequi del tesorero' })).not.toHaveText(nequiBefore ?? '');
   await expect(total).toHaveText(totalBefore ?? '');
 
-  // Fits the screen: no sideways scroll on a phone or a laptop.
   const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
   expect(overflow).toBeLessThanOrEqual(0);
 });

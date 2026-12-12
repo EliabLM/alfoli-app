@@ -28,7 +28,6 @@ async function noSidewaysScroll(page: Page, shot?: string) {
 test('anular un movimiento conciliado: with its reason, the original stays and the next reconciliation takes the reversal', async ({
   page,
 }, testInfo) => {
-  // Two reconciliations and a new church: more than one flow.
   test.slow();
   const church = registerChurch('Anulación', 'Clara Anulación', `${testInfo.project.name} ${testInfo.retry} ${Date.now()}`);
   const concept = 'Ofrenda repetida del jueves';
@@ -43,7 +42,6 @@ test('anular un movimiento conciliado: with its reason, the original stays and t
   await page.getByRole('alertdialog', { name: 'Cerrar conciliación' }).getByRole('button', { name: 'Cerrar', exact: true }).click();
   await expect(page.getByRole('region', { name: /conciliación abierta/i })).toHaveCount(0);
 
-  // A reconciled entry is not edited: it is reversed, with a reason.
   await page.goto('/libro');
   const original = entryLine(page, concept).filter({ hasNotText: 'Anulación:' });
   await expect(original).toContainText('Conciliado');
@@ -57,7 +55,6 @@ test('anular un movimiento conciliado: with its reason, the original stays and t
   await noSidewaysScroll(page, 'anular');
   await page.getByRole('button', { name: 'Anular movimiento' }).click();
 
-  // The original stays, marked; the inverse movement is pending and the balances are as if it never was.
   await expect(page.getByRole('heading', { name: 'Libro', exact: true })).toBeVisible();
   await expect(original).toContainText('Anulado');
   await expect(original.getByRole('link', { name: 'Anular' })).toHaveCount(0);
@@ -65,11 +62,9 @@ test('anular un movimiento conciliado: with its reason, the original stays and t
   await expect(reversal).toContainText('Pendiente');
   await expect(reversal).toContainText(reason);
   await expect(reversal).toContainText('$250.000');
-  // The balance of the book after the reversal.
   await expect(reversal).toContainText(isPhone(page) ? 'Saldo $0' : '$0');
   await noSidewaysScroll(page, 'libro');
 
-  // A forgotten movement keeps its real date, of a fortnight already reconciled (story 39).
   const forgotten = 'Ofrenda olvidada';
   await recordOffering(page, forgotten, '2026-01-10');
 

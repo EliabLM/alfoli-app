@@ -5,11 +5,8 @@ import { entryLine, openRecord, pickFund } from './ledger-page';
 import { goTo } from './navigation';
 import { registerChurch, signInAndAccept } from './own-church';
 
-/** Spec 113, stories 27 to 32: a tithe whose giver is not identified. */
-
 const box = (form: Locator) => form.getByRole('checkbox', { name: 'Anónimo' });
 
-/** Light and dark, for the pull request. */
 async function bothThemes(page: Page, path: (name: string) => string, name: string, fullPage = false) {
   for (const colorScheme of ['light', 'dark'] as const) {
     await page.emulateMedia({ colorScheme });
@@ -31,7 +28,6 @@ test('sobre anónimo: counted from the keyboard, given its member and named in t
   const envelopes = page.getByRole('region', { name: 'Sobres' });
   const search = envelopes.getByLabel('Miembro que diezma');
 
-  // The first option of the search is the anonymous tithe: Enter marks it and goes to the amount.
   await search.focus();
   await expect(envelopes.getByRole('option', { selected: true })).toHaveText('Diezmo anónimo· sin miembro');
   await bothThemes(page, shot, 'buscador');
@@ -45,11 +41,9 @@ test('sobre anónimo: counted from the keyboard, given its member and named in t
 
   await expect(page.getByRole('status').filter({ hasText: 'Sobre guardado.' })).toBeVisible();
   await expect(envelopes.getByTestId('envelopes-total')).toHaveText('$50.000');
-  // The next envelope starts on the empty search, unmarked.
   await expect(box(envelopes)).not.toBeChecked();
   await expect(search).toBeFocused();
 
-  // With the box and a touch, a second one.
   await box(envelopes).check();
   await expect(envelopes.getByLabel('Monto')).toBeFocused();
   await envelopes.getByLabel('Monto').pressSequentially('30000');
@@ -57,7 +51,6 @@ test('sobre anónimo: counted from the keyboard, given its member and named in t
   await expect(envelopes.getByTestId('envelopes-total')).toHaveText('$80.000');
   await expect(envelopes.getByRole('listitem').filter({ hasText: 'Diezmo anónimo' })).toHaveCount(2);
 
-  // Later it is known who gave the second one.
   await envelopes.getByRole('listitem').filter({ hasText: '$30.000' }).getByRole('link', { name: 'Corregir el sobre anónimo' }).click();
   await expect(page.getByText('Corrigiendo un diezmo anónimo pendiente')).toBeVisible();
   await bothThemes(page, shot, 'corregir');
@@ -69,7 +62,6 @@ test('sobre anónimo: counted from the keyboard, given its member and named in t
   await expect(envelopes.getByRole('listitem').filter({ hasText: 'Marta Inventada' })).toContainText('$30.000');
   await expect(envelopes.getByTestId('envelopes-total')).toHaveText('$80.000');
 
-  // By transfer, from the book.
   await page.goto('/libro');
   const form = await openRecord(page, 'Ingreso');
   await pickFund(form, 'Diezmo');
@@ -84,7 +76,6 @@ test('sobre anónimo: counted from the keyboard, given its member and named in t
   await expect(entryLine(page, 'Diezmo anónimo').filter({ hasText: 'Nequi del tesorero' })).toContainText('$20.000');
   await bothThemes(page, shot, 'libro', true);
 
-  // The 10 % counts them, and the minutes list them last in the block of tithes.
   await goTo(page, 'Conciliar');
   const open = page.getByRole('region', { name: /conciliación abierta/i });
   const titheLine = open.getByRole('group', { name: 'Diezmo de diezmos', exact: true });
@@ -94,7 +85,6 @@ test('sobre anónimo: counted from the keyboard, given its member and named in t
   await open.getByRole('button', { name: 'Cerrar conciliación' }).click();
   await page.getByRole('alertdialog', { name: 'Cerrar conciliación' }).getByRole('button', { name: 'Cerrar', exact: true }).click();
   await page.getByRole('region', { name: 'Conciliaciones cerradas' }).getByRole('link', { name: /Ver acta/ }).click();
-  // In the block of tithes, by member, and the anonymous ones last.
   const tithesBlock = page.getByRole('region', { name: 'Diezmos', exact: true });
   await expect(tithesBlock.getByText('Anónimo', { exact: true })).toHaveCount(2);
   await expect(tithesBlock.getByRole('listitem').filter({ hasText: 'Marta Inventada' })).toContainText('$30.000');

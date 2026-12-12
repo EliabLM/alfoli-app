@@ -6,8 +6,6 @@ import { openRecord, pickFund, save } from './ledger-page';
 import { goTo } from './navigation';
 import { registerChurch, signInAndAccept } from './own-church';
 
-/** Spec 113, stories 21 to 26: a new income proposes the date of the fortnight, an expense today. */
-
 const HINT = 'Fecha propuesta: la quincena que cerrará la próxima reunión. Puede cambiarla.';
 
 test('fecha propuesta: la quincena en los ingresos y en los sobres, hoy en los gastos', async ({ page }, testInfo) => {
@@ -25,7 +23,6 @@ test('fecha propuesta: la quincena en los ingresos y en los sobres, hoy en los g
   await page.keyboard.press('Escape');
   await expect(form).toHaveCount(0);
 
-  // With the meeting open, its envelopes and a new income take its fortnight.
   await goTo(page, 'Conciliar');
   await page.getByRole('button', { name: 'Abrir conciliación' }).click();
   const envelopes = page.getByRole('region', { name: 'Sobres' });
@@ -47,7 +44,6 @@ test('fecha propuesta: la quincena en los ingresos y en los sobres, hoy en los g
   await page.getByRole('alertdialog', { name: 'Cerrar conciliación' }).getByRole('button', { name: 'Cerrar', exact: true }).click();
   await expect(page.getByRole('region', { name: 'Conciliaciones cerradas' }).getByRole('link', { name: /Ver acta/ })).toBeVisible();
 
-  // Closed, the next meeting will close the following one.
   const next = proposedIncomeDate(today, null, fortnight);
   await page.goto('/libro');
   form = await openRecord(page, 'Ingreso');
@@ -55,7 +51,6 @@ test('fecha propuesta: la quincena en los ingresos y en los sobres, hoy en los g
   await pickFund(form, 'Ofrenda');
   await form.getByLabel('Monto').fill('50000');
   await save(form, 'Ingreso');
-  // In the book under that date: a row of the table on a laptop, an item of the day's list on a phone.
   const row = page.getByRole('row').filter({ hasText: dayLabel(next) });
   const item = page.getByRole('region', { name: dayLabel(next) }).getByRole('listitem');
   await expect(row.or(item).filter({ hasText: '$50.000' })).toBeVisible();

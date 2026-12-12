@@ -29,14 +29,12 @@ async function recordIncome(
 test('registrar un movimiento: the treasurer records a cash offering and a transfer and sees them, the most recent first, with their balance', async ({
   page,
 }, testInfo) => {
-  // Both projects (laptop and celular) and a retry share one church: each line has its own concept.
   const tag = `${testInfo.project.name} ${testInfo.retry} ${Date.now()}`;
   await signIn(page);
 
   await goTo(page, 'Libro');
   await expect(page.getByRole('heading', { name: 'Libro', exact: true })).toBeVisible();
 
-  // The amount is written with thousands separators while typing; closing does not save.
   const form = await openRecord(page, 'Ingreso');
   const amount = form.getByLabel('Monto');
   await amount.pressSequentially('150000');
@@ -55,7 +53,6 @@ test('registrar un movimiento: the treasurer records a cash offering and a trans
   await expect(transfer).toContainText('$80.000');
   await expect(page.getByText('6-dic-2026').filter({ visible: true }).first()).toBeVisible();
 
-  // The most recent first: the transfer of the 7th is above the offering of the 6th.
   const lines = await page.getByRole('row').or(page.getByRole('listitem')).allTextContents();
   const transferAt = lines.findIndex((text) => text.includes(`Transferencia ${tag}`));
   const offeringAt = lines.findIndex((text) => text.includes(`Ofrenda culto ${tag}`));
@@ -66,7 +63,6 @@ test('registrar un movimiento: the treasurer records a cash offering and a trans
   await expect(byAccount.getByRole('listitem').filter({ hasText: 'Efectivo' })).toBeVisible();
   await expect(byAccount.getByRole('listitem').filter({ hasText: 'Nequi del tesorero' })).toBeVisible();
 
-  // Fits the screen: no sideways scroll on a phone or a laptop.
   const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
   expect(overflow).toBeLessThanOrEqual(0);
 });
@@ -85,7 +81,6 @@ test('an incomplete income marks in red everything that is missing at once, and 
   await expect(form.getByLabel('Monto')).toHaveAttribute('aria-invalid', 'true');
 });
 
-// --muted-foreground of each theme, whose AA contrast on --card guards theme-tokens.test.ts.
 for (const [colorScheme, muted] of [
   ['light', 'rgb(96, 91, 82)'],
   ['dark', 'rgb(168, 162, 150)'],

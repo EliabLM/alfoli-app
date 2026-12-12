@@ -3,13 +3,6 @@ import { entryLine, openAccountTransfer, openRecord, pickFund, save } from './le
 import { createPayment } from './line-items-page';
 import { registerChurch, signInAndAccept } from './own-church';
 
-/**
- * Issue 152: React resets a form after its action, also when the server refuses.
- * Saving again without touching anything must send what was chosen in the lists
- * and the boxes. Without touching: any change would put them back on the screen.
- */
-
-/** Each test in a church of its own, signed in, with money in the fund General. */
 async function enter(page: Page, testInfo: TestInfo) {
   const church = registerChurch('Listas', 'Rosa Listas', `${testInfo.project.name} ${testInfo.retry} ${Date.now()}`);
   await signInAndAccept(page, church);
@@ -28,12 +21,6 @@ async function create(page: Page, path: string, field: string, button: string, n
   await expect(page.getByRole('listitem').filter({ hasText: name })).toBeVisible();
 }
 
-/**
- * Turns an item of a list off or on in another tab: a form already open still
- * offers it, so the server refuses it while it is off and takes the same form
- * once it is on. The expense and the transfer between accounts are of the fund
- * General (issue 173), which is never off: the ministry and the account are.
- */
 async function toggle(page: Page, path: string, name: string, button: string, then: string) {
   const other = await page.context().newPage();
   await other.goto(path);
@@ -114,7 +101,6 @@ test('a refused close keeps who was present and sends it again (#152)', async ({
   await present.check();
   const userId = await present.getAttribute('value');
 
-  // Closed in another tab: this one is refused, as many times as it is sent.
   const other = await page.context().newPage();
   await other.goto('/conciliacion');
   const there = other.getByRole('region', { name: /conciliación abierta/i });

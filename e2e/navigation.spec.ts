@@ -50,7 +50,6 @@ test.describe('celular', () => {
       await bar(page).getByRole('link', { name: 'Más', exact: true }).click();
       await page.getByRole('main').getByRole('link', { name: section, exact: true }).click();
       await expect(page.getByRole('heading', { name: section, exact: true })).toBeVisible();
-      // Más stays marked while the user is inside one of its sections.
       await expect(bar(page).locator('[aria-current="page"]')).toHaveText('Más');
     }
     await bar(page).getByRole('link', { name: 'Más', exact: true }).click();

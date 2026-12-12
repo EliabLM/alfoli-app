@@ -3,9 +3,6 @@ import { showPart } from './count-page';
 import { expectContentToFit, expectNoSidewaysScroll } from './layout';
 import { registerChurch, signInAndAccept } from './own-church';
 
-/** Issue 183: the block Saldos of the home page. Its own church: it loads opening balances. */
-
-/** Light and dark, for the pull request. */
 async function bothThemes(page: Page, path: (name: string) => string, name: string) {
   for (const colorScheme of ['light', 'dark'] as const) {
     await page.emulateMedia({ colorScheme });
@@ -49,7 +46,6 @@ test('saldos: a new church reads its opening balances and opens the Libro, a fun
   await expectNoSidewaysScroll(page);
   await bothThemes(page, (file) => testInfo.outputPath(file), 'inicio-saldos');
 
-  // On a narrow phone the cards of the funds still hold their text.
   const size = page.viewportSize()!;
   await page.setViewportSize({ width: 320, height: 740 });
   for (const fund of await funds.all()) await expectContentToFit(fund);

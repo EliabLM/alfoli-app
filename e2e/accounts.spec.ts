@@ -5,12 +5,6 @@ import { accountBalances, openAccountTransfer, openRecord, pickAccount, pickFund
 import { goTo } from './navigation';
 import { registerChurch, signInAndAccept } from './own-church';
 
-/**
- * The catalog of accounts (spec 155, issue 160): the treasurer creates «Nequi
- * del pastor», counts a tithe that arrived there, moves money to it and notes
- * the real money of the three accounts with no difference.
- */
-
 async function recordOffering(page: Page, amount: string, account: string) {
   const form = await openRecord(page, 'Ingreso');
   await form.getByLabel('Monto').pressSequentially(amount);
@@ -29,7 +23,6 @@ async function createAccount(page: Page, name: string) {
   await page.getByRole('button', { name: 'Crear cuenta' }).click();
 }
 
-/** A row of the catalog. */
 const row = (page: Page, name: string) => page.getByRole('listitem', { name, exact: true });
 const said = (page: Page, text: string) => expect(page.getByRole('status').filter({ hasText: text })).toBeVisible();
 
@@ -51,24 +44,20 @@ test('cuentas: a new Nequi gets a tithe and a transfer, and the real money of th
   await createAccount(page, 'néqui del PASTOR');
   await expect(page.getByText('Ya hay una cuenta «Nequi del pastor». Use otro nombre.')).toBeVisible();
 
-  // A tithe by transfer that arrived in the new account, counted at the meeting.
   await goTo(page, 'Conciliar');
   await page.getByRole('button', { name: 'Abrir conciliación' }).click();
   await showPart(page, 'Transferencias');
   const transfers = page.getByRole('region', { name: 'Transferencias' });
   await transfers.getByLabel('Miembro que diezma').fill('Marta');
   await transfers.getByLabel('Miembro que diezma').press('Enter');
-  // The member is chosen once the amount has the focus.
   await expect(transfers.getByLabel('Monto')).toBeFocused();
   await transfers.getByLabel('Monto').pressSequentially('80000');
   const arrivedAt = transfers.getByRole('radiogroup', { name: 'Cuenta a la que llegó' });
-  // On a phone the bottom bar may cover it, and the forced click of the hidden radio would land there.
   await arrivedAt.evaluate((element) => element.scrollIntoView({ block: 'center' }));
   await pickAccount(arrivedAt, 'Nequi del pastor');
   await transfers.getByRole('button', { name: 'Guardar transferencia' }).click();
   await expect(transfers.getByRole('listitem').filter({ hasText: 'Llegó a Nequi del pastor' })).toBeVisible();
 
-  // Money from the treasurer's Nequi to the pastor's.
   await goTo(page, 'Libro');
   const transfer = await openAccountTransfer(page);
   await transfer.getByLabel('Monto').pressSequentially('200000');
@@ -78,7 +67,6 @@ test('cuentas: a new Nequi gets a tithe and a transfer, and the real money of th
   await expect(transfer).toHaveCount(0);
   await expect((await accountBalances(page)).getByRole('listitem')).toHaveText(['Efectivo$100.000', 'Nequi del tesorero$100.000', 'Nequi del pastor$280.000']);
 
-  // An account with money is not deactivated: the app says why and leads to the transfer.
   await openAccounts(page);
   await row(page, 'Nequi del pastor').getByRole('button', { name: 'Desactivar' }).click();
   const why = row(page, 'Nequi del pastor').getByRole('alert');
@@ -92,7 +80,6 @@ test('cuentas: a new Nequi gets a tithe and a transfer, and the real money of th
   await page.keyboard.press('Escape');
   await expect(moveOut).toHaveCount(0);
 
-  // The real money of the three accounts, with no difference.
   await goTo(page, 'Conciliar');
   await showPart(page, 'Plata real');
   const money = page.getByRole('region', { name: 'Plata real' });
@@ -134,7 +121,6 @@ test('cuentas: renaming, deactivating at zero and reactivating, in both themes',
   await expect(page.locator('html')).toHaveClass(/dark/);
   await page.screenshot({ path: testInfo.outputPath('cuentas-oscuro.png'), fullPage: true });
 
-  // A deactivated account is not offered for a new movement.
   await page.goto('/libro');
   const income = await openRecord(page, 'Ingreso');
   await expect(income.getByRole('radio', { name: /^Nequi del tesorero/ })).toHaveCount(1);

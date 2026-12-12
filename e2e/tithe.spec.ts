@@ -23,7 +23,6 @@ async function addMember(page: Page, name: string) {
 test('diezmo con miembro: the treasurer records a tithe under the member who gave it and an offering with nobody', async ({
   page,
 }, testInfo) => {
-  // Both projects (laptop and celular) share one database: one name each.
   const tag = testInfo.project.name.replace(/\W+/g, '');
   const member = `Rincon${tag} Ortega`;
   await signIn(page);
@@ -31,26 +30,21 @@ test('diezmo con miembro: the treasurer records a tithe under the member who gav
 
   await page.goto('/libro');
   let form = await openRecord(page, 'Ingreso');
-  // The chip is the label of a visually hidden radio: click what the person sees.
   const fund = (name: string) => form.locator('label').filter({ hasText: new RegExp(`^${name}$`) });
 
-  // A tithe asks for its member, or to be marked as anonymous.
   await fund('Diezmo').click();
   await form.getByLabel('Monto').pressSequentially('350000');
   await form.getByRole('radio', { name: /^Nequi del tesorero/ }).check({ force: true });
-  // The concept fills itself in, and can be changed.
   await expect(form.getByLabel('Concepto')).toHaveValue('Diezmo');
   await form.getByRole('button', { name: 'Guardar ingreso' }).click();
   await expect(form.getByText('Elija el miembro o marque Anónimo.')).toBeVisible();
 
-  // The member is searched while typing, by any part of the name.
   const search = form.getByLabel('Miembro que diezma');
   await search.pressSequentially(`rincon${tag.toLowerCase()} orte`);
   await form.getByRole('option', { name: member }).click();
   await expect(form.getByText(member)).toBeVisible();
   await expect(form.getByLabel('Monto')).toBeFocused();
   await form.getByLabel('Concepto').fill(`Diezmo de diciembre ${tag}`);
-  // After a tithe the panel stays open for the next one: the treasurer closes it.
   await form.getByRole('button', { name: 'Guardar ingreso' }).click();
   await expect(form.getByRole('status')).toHaveText(/Ingreso guardado/);
   await form.getByRole('button', { name: 'Cerrar sin guardar' }).click();
@@ -58,11 +52,9 @@ test('diezmo con miembro: the treasurer records a tithe under the member who gav
 
   const tithe = entryLine(page, member);
   await expect(tithe).toContainText(`Diezmo de diciembre ${tag}`);
-  // The Libro is the book of the fund General (issue 173): the line does not repeat the fund.
   await expect(tithe).toContainText('Nequi del tesorero');
   await expect(tithe).toContainText('$350.000');
 
-  // An offering carries nobody, even if it came in an envelope: no member field.
   form = await openRecord(page, 'Ingreso');
   await fund('Ofrenda').click();
   await expect(form.getByLabel('Miembro que diezma')).toHaveCount(0);
@@ -76,7 +68,6 @@ test('diezmo con miembro: the treasurer records a tithe under the member who gav
   await expect(offering).toContainText('Efectivo');
   await expect(offering).not.toContainText(member);
 
-  // Fits the screen: no sideways scroll on a phone or a laptop.
   const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
   expect(overflow).toBeLessThanOrEqual(0);
 });
@@ -100,7 +91,6 @@ test('the member field of a tithe does not offer a deactivated member and says w
   await expect(form.getByRole('option', { name: member })).toHaveCount(0);
 });
 
-// --muted-foreground of each theme, whose AA contrast guards theme-tokens.test.ts.
 for (const [colorScheme, muted] of [
   ['light', 'rgb(96, 91, 82)'],
   ['dark', 'rgb(168, 162, 150)'],

@@ -1,9 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 import { TEST_CHURCH } from './fixtures';
 
-/** The «A» as icon of the tab and of the phone, and as logo (ALF-34, spec #78). */
-
-/** The mark is green with a white «A» in both themes: it is the brand, not a themed button. */
 async function expectMark(page: Page, mark: ReturnType<Page['locator']>, size: number) {
   await expect(mark).toBeVisible();
   for (const colorScheme of ['light', 'dark'] as const) {
@@ -44,7 +41,6 @@ test('la A reemplaza la casita en el login y está en el menú', async ({ page }
   await expectMark(page, page.getByRole('main').locator('[data-slot="brand-mark"]'), 44);
   await expect(page.locator('.lucide-landmark')).toHaveCount(0);
 
-  // The side menu is only for the computer; the phone keeps its bottom bar.
   if (testInfo.project.name !== 'laptop') return;
   await page.goto('/login');
   await page.getByLabel('Correo').fill(TEST_CHURCH.treasurer.email);

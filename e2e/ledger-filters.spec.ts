@@ -20,7 +20,6 @@ import { registerChurch, signInAndAccept } from './own-church';
 
 const PASTOR_PASSWORD = 'clave-del-pastor-1';
 
-/** A tithe already reconciled (closing also moves its 10 %), then a pending offering and a pending expense; and a pastor. */
 async function seed(email: string, pastorEmail: string) {
   const db = createDb(process.env.DATABASE_URL_APP!);
   try {
@@ -74,10 +73,6 @@ async function seed(email: string, pastorEmail: string) {
 
 type Name = 'Ministerio' | 'Rubro' | 'Cuenta' | 'Miembro' | 'Estado';
 
-/**
- * Picks filters the way the user does: in the pills above the table on a
- * laptop, in the panel behind "Filtrar el libro" on a phone.
- */
 async function filterBy(page: Page, values: Partial<Record<Name, string>>) {
   let place: Locator = page.getByRole('group', { name: 'Filtros del libro' });
   if (isPhone(page)) {
@@ -96,7 +91,6 @@ async function filterBy(page: Page, values: Partial<Record<Name, string>>) {
 
 const CONCEPTS = ['Diezmo de prueba', 'Ofrenda de prueba', 'Escobas de prueba'];
 
-/** Exactly these lines of the book are on the screen. */
 async function expectLines(page: Page, shown: string[]) {
   for (const concept of CONCEPTS) {
     await expect(entryLine(page, concept)).toHaveCount(shown.includes(concept) ? 1 : 0);
@@ -119,24 +113,20 @@ async function filterTheBook(page: Page, ministry: string, total: number) {
   await expectLines(page, ['Diezmo de prueba']);
   await clear(page);
 
-  // Combined: each one narrows what the others left.
   await filterBy(page, { Cuenta: 'Efectivo', Estado: 'Pendientes' });
   await expectLines(page, ['Ofrenda de prueba', 'Escobas de prueba']);
   await filterBy(page, { Ministerio: ministry, Rubro: 'Aseo' });
   await expectLines(page, ['Escobas de prueba']);
   await expect(page.getByText(`1 de ${total} movimientos`)).toBeVisible();
-  // The line keeps the balance of the whole book: 100.000 + 50.000 − 20.000.
   await expect(entryLine(page, 'Escobas de prueba')).toContainText('$130.000');
   await expectNoSidewaysScroll(page);
 
-  // The filters are in the address: reloading keeps them.
   await page.reload();
   await expectLines(page, ['Escobas de prueba']);
   await expect(page.getByText(`1 de ${total} movimientos`)).toBeVisible();
 }
 
 test('filtros del libro: the treasurer and the pastor combine them, and the address keeps them', async ({ page, context }, testInfo) => {
-  // Two users filter the same book, with a record in between.
   test.slow();
   const tag = `${testInfo.project.name} ${testInfo.retry} ${Date.now()}`;
   const church = registerChurch('Filtros', 'Rosa Filtros', tag);
@@ -145,7 +135,6 @@ test('filtros del libro: the treasurer and the pastor combine them, and the addr
   const { ministry } = await seed(church.email, pastorEmail);
 
   await page.goto('/libro');
-  // On a phone the balances take only their own height, as in the Design, so the list stays near.
   if (isPhone(page)) {
     const accounts = await page.getByRole('region', { name: 'Saldos por cuenta' }).boundingBox();
     expect(accounts!.height).toBeLessThan(250);
@@ -154,14 +143,11 @@ test('filtros del libro: the treasurer and the pastor combine them, and the addr
   await page.screenshot({ path: testInfo.outputPath('filtros-tesorero.png'), fullPage: true });
   const shared = page.url();
 
-  // Nothing passes: it says so and offers the way back.
   await filterBy(page, { Estado: 'Conciliados' });
   await expectLines(page, []);
   await expect(page.getByText('Ningún movimiento coincide con los filtros.').filter({ visible: true })).toBeVisible();
   await clear(page);
 
-  // Recording while filtered loads the book again and keeps the filter. Everything is in the fund
-  // General now (issue 162), so the pending ones are what narrows the book.
   await filterBy(page, { Estado: 'Pendientes' });
   const form = await openRecord(page, 'Ingreso');
   await form.getByLabel('Monto').pressSequentially('10000');
@@ -172,7 +158,6 @@ test('filtros del libro: the treasurer and the pastor combine them, and the addr
   await expect(page.getByText('3 de 5 movimientos')).toBeVisible();
   await expect(page).toHaveURL(/\?estado=pendiente/);
 
-  // The pastor opens the link the treasurer shared, and filters too.
   await signOut(page);
   await context.clearCookies();
   await page.goto('/login');

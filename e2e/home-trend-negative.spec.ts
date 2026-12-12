@@ -4,12 +4,6 @@ import { goTo } from './navigation';
 import { entryLine, openRecord, pickFund, save } from './ledger-page';
 import { registerChurch, signInAndAccept } from './own-church';
 
-/**
- * Issue 242: a meeting that only carried reversals has a negative total. On a
- * 360 px phone the Tendencia writes it short, with its sign, and the home page
- * does not get wider. Invented figures.
- */
-
 async function closeMeeting(page: Parameters<typeof goTo>[0], treasurer: string) {
   await goTo(page, 'Conciliar');
   await page.getByRole('button', { name: 'Abrir conciliación' }).click();
@@ -26,7 +20,6 @@ test('la Tendencia con una reunión de total negativo cabe en 360 px, con el tot
   const concept = 'Ofrenda repetida del jueves';
   await signInAndAccept(page, church);
 
-  // An offering, its meeting, its reversal and a second meeting that only holds the reversal.
   await page.goto('/libro');
   const form = await openRecord(page, 'Ingreso');
   await form.getByLabel('Monto').pressSequentially('250000');
@@ -54,7 +47,6 @@ test('la Tendencia con una reunión de total negativo cabe en 360 px, con el tot
     await expect(bars.locator('[data-total]')).toHaveText(['$250 mil', '−$250 mil']);
     await expectNoSidewaysScroll(page);
 
-    // The last meeting's link stays inside the screen, and each total inside its column.
     const link = await page.getByRole('link', { name: 'Última reunión' }).boundingBox();
     expect(link!.x + link!.width).toBeLessThanOrEqual(360);
     for (const bar of await bars.all()) {

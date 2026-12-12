@@ -6,8 +6,6 @@ import { goTo } from './navigation';
 import { bothThemes } from './offline';
 import { registerChurch, signInAndAccept } from './own-church';
 
-/** Issue 131: the counted cash (efectivo contado) of the reconciliation. */
-
 const MEMBER = 'Familia Ríos Prueba';
 
 async function closeMeeting(page: Page, treasurer: string) {
@@ -22,15 +20,12 @@ test('efectivo contado: faltan, cuadra al registrar el sobre, sobran, queda en e
   page,
   context,
 }, testInfo) => {
-  // A long journey in one test: on a loaded machine the whole of it does not fit
-  // in the default 30 s. Each expect keeps its own 5 s.
   test.slow();
   const tag = `${testInfo.project.name} ${testInfo.retry} ${Date.now()}`;
   const church = registerChurch('Contado', 'Rosa Contado', tag);
   await signInAndAccept(page, church);
   await addMember(page, MEMBER);
 
-  // A cash offering recorded in the book before the meeting.
   await page.goto('/libro');
   const income = await openRecord(page, 'Ingreso');
   await income.getByLabel('Monto').pressSequentially('20000');
@@ -55,7 +50,6 @@ test('efectivo contado: faltan, cuadra al registrar el sobre, sobran, queda en e
   await expect(page.getByRole('status').filter({ hasText: 'Efectivo contado guardado.' })).toBeVisible();
   await expect(status).toHaveText('Faltan $50.000 por registrar');
   await expect(counted.getByTestId('counted-cash-amount')).toHaveText('$470.000');
-  // The offering of the book is in the breakdown, with its name.
   const breakdown = counted.getByTestId('cash-breakdown');
   await expect(breakdown).toContainText('Sobres$100.000');
   await expect(breakdown).toContainText('Ofrendas en efectivo$300.000');
@@ -63,7 +57,6 @@ test('efectivo contado: faltan, cuadra al registrar el sobre, sobran, queda en e
   await expect(breakdown).toContainText('· General$20.000');
   await expect(breakdown).toContainText('Registrado en efectivo$420.000');
 
-  // On a phone a line at the top keeps saying how it goes, and takes to its tab.
   const line = page.getByRole('button', { name: /^Efectivo contado: / });
   if (isPhone(page)) {
     await showPart(page, 'Sobres');
@@ -80,14 +73,12 @@ test('efectivo contado: faltan, cuadra al registrar el sobre, sobran, queda en e
   await counted.scrollIntoViewIfNeeded();
   await bothThemes(page, (file) => testInfo.outputPath(file), 'contado-faltan');
 
-  // The envelope that was missing.
   await countEnvelope(envelopes, MEMBER, '50000');
   await showPart(page, 'Efectivo contado');
   await expect(status).toHaveText('Cuadra');
   await counted.scrollIntoViewIfNeeded();
   await bothThemes(page, (file) => testInfo.outputPath(file), 'contado-cuadra');
 
-  // Corrected while the reconciliation is open.
   await counted.getByRole('button', { name: 'Corregir' }).click();
   await expect(counted.getByLabel('Billetes contados')).toHaveValue('470.000');
   await counted.getByLabel('Billetes contados').fill('');
@@ -95,7 +86,6 @@ test('efectivo contado: faltan, cuadra al registrar el sobre, sobran, queda en e
   await counted.getByRole('button', { name: 'Guardar efectivo contado' }).click();
   await expect(status).toHaveText('Sobran $10.000');
 
-  // A difference does not keep it from closing, and the minutes keep it.
   await closeMeeting(page, church.treasurer);
   await page.getByRole('region', { name: 'Conciliaciones cerradas' }).getByRole('link', { name: /Ver acta/ }).click();
   const minutes = page.getByRole('region', { name: 'Control' }).getByRole('group', { name: 'Efectivo contado' });
@@ -106,7 +96,6 @@ test('efectivo contado: faltan, cuadra al registrar el sobre, sobran, queda en e
   await minutes.scrollIntoViewIfNeeded();
   await bothThemes(page, (file) => testInfo.outputPath(file), 'contado-acta');
 
-  // The pastor sees the amount and the comparison, without the form.
   await page.goto('/conciliacion');
   await page.getByRole('button', { name: 'Abrir conciliación' }).click();
   await countOffering(page.getByRole('region', { name: 'Ofrendas en efectivo' }), '30000');
@@ -128,7 +117,6 @@ test('efectivo contado: faltan, cuadra al registrar el sobre, sobran, queda en e
   await page.getByLabel('Cree una clave').fill(pastor.password);
   await page.getByRole('button', { name: 'Crear clave y entrar' }).click();
   await expect(page.getByRole('heading', { name: church.name, exact: true })).toBeVisible();
-  // goTo looks at the menu as it is: wait for it after signing in.
   await expect(page.getByRole('navigation', { name: 'Principal' }).getByRole('link', { name: 'Actas', exact: true })).toBeVisible();
   await goTo(page, 'Actas');
   await showPart(page, 'Efectivo contado');

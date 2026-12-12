@@ -42,7 +42,6 @@ test('plata real: the difference of each account shows, and it closes with a dif
   await cash.getByRole('button', { name: 'Guardar' }).click();
   await expect(cash.getByRole('status')).toHaveText('Guardado');
 
-  // An account can be empty: zero is real money too.
   await nequi.getByLabel('Saldo de Nequi del tesorero').pressSequentially('0');
   await nequi.getByRole('button', { name: 'Guardar' }).click();
   await expect(nequi.getByTestId('difference')).toHaveText('Falta $200.000');
@@ -55,7 +54,6 @@ test('plata real: the difference of each account shows, and it closes with a dif
   await expect(pastorNequi.getByTestId('difference')).toHaveText('Cuadra');
   await expect(money).toContainText('3 cuentas · 1 cuadra · 2 con diferencia');
 
-  // What was noted is still there on coming back.
   await page.reload();
   await showPart(page, 'Plata real');
   await expect(cash.getByLabel('Efectivo que tienen los pastores')).toHaveValue('480.000');

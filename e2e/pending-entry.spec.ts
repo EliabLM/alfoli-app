@@ -13,14 +13,11 @@ async function signIn(page: Page) {
 test('editar y borrar un pendiente: the treasurer corrects an income and then deletes it, and the book follows', async ({
   page,
 }, testInfo) => {
-  // Both projects (laptop and celular) and a retry share one church: each line has its own concept.
   const tag = `${testInfo.project.name} ${testInfo.retry} ${Date.now()}`;
   const concept = `Venta de empanadas ${tag}`;
   await signIn(page);
 
   await page.goto('/libro');
-  // An income that stays: an empty book shows no balances, and this test may run
-  // on a database where no other test has left an entry (CI shards).
   const kept = await openRecord(page, 'Ingreso');
   await kept.getByLabel('Monto').pressSequentially('10000');
   await pickFund(kept, 'Ofrenda');
@@ -36,13 +33,11 @@ test('editar y borrar un pendiente: the treasurer corrects an income and then de
   await expect(row).toContainText('$120.000');
   await expect(row).toContainText('Pendiente');
 
-  // Edit: the form starts with what is saved.
   await row.getByRole('link', { name: 'Editar' }).click();
   const edit = page.getByRole('form', { name: 'Editar movimiento' });
   await expect(edit.getByLabel('Concepto')).toHaveValue(concept);
   await expect(edit.getByLabel('Monto')).toHaveValue('120.000');
 
-  // A rejected edit keeps what was typed and says why.
   await edit.getByLabel('Concepto').fill(`${concept} corregida`);
   await edit.getByLabel('Monto').fill('');
   await edit.getByRole('button', { name: 'Guardar cambios' }).click();
@@ -58,7 +53,6 @@ test('editar y borrar un pendiente: the treasurer corrects an income and then de
   await expect(corrected).toContainText('$95.000');
   await expect(corrected).toContainText('Nequi del tesorero');
 
-  // Delete: asks first, and cancelling keeps it.
   await corrected.getByRole('link', { name: 'Editar' }).click();
   await page.getByRole('button', { name: 'Borrar movimiento' }).click();
   const dialog = page.getByRole('alertdialog', { name: 'Borrar movimiento' });
@@ -71,7 +65,6 @@ test('editar y borrar un pendiente: the treasurer corrects an income and then de
   await expect(entryLine(page, concept)).toHaveCount(0);
   await expect(entryLine(page, `Rifa ${tag}`)).toContainText('$10.000');
 
-  // Fits the screen: no sideways scroll on a phone or a laptop.
   const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
   expect(overflow).toBeLessThanOrEqual(0);
 });

@@ -12,12 +12,10 @@ test('cerrar una conciliación: the treasurer opens it, marks who was present an
   const concept = 'Ofrenda del culto del jueves';
   await signInAndAccept(page, church);
 
-  // A new church starts with an empty book.
   await page.goto('/libro');
   await expect(page.getByRole('heading', { name: 'El libro está vacío' })).toBeVisible();
   await expect(page.getByText('Todavía no hay conciliaciones.')).toBeVisible();
 
-  // A pending entry with a date after the fortnight: the meeting takes it all the same (ADR 0002).
   await page.getByRole('button', { name: 'Registrar un movimiento' }).click();
   const form = page.getByRole('dialog', { name: /^Registrar (movimiento|ingreso)$/ });
   await form.getByLabel('Monto').pressSequentially('250000');
@@ -28,7 +26,6 @@ test('cerrar una conciliación: the treasurer opens it, marks who was present an
   await expect(row).toContainText('Pendiente');
   await expect(row.getByRole('link', { name: 'Editar' })).toBeVisible();
 
-  // Open: named after the last 15th or end of month passed today.
   await goTo(page, 'Conciliar');
   await expect(page.getByRole('heading', { name: 'Conciliación', exact: true })).toBeVisible();
   await page.getByRole('button', { name: 'Abrir conciliación' }).click();
@@ -38,7 +35,6 @@ test('cerrar una conciliación: the treasurer opens it, marks who was present an
   await expect(open.getByRole('row').filter({ hasText: concept })).toContainText('$250.000');
   await expect(page.getByRole('button', { name: 'Abrir conciliación' })).toHaveCount(0);
 
-  // Without anyone present it does not close.
   await open.getByRole('button', { name: 'Cerrar conciliación' }).click();
   let dialog = page.getByRole('alertdialog', { name: 'Cerrar conciliación' });
   await dialog.getByRole('button', { name: 'Cerrar', exact: true }).click();
@@ -48,11 +44,9 @@ test('cerrar una conciliación: the treasurer opens it, marks who was present an
   await open.getByRole('checkbox', { name: church.treasurer }).check();
   await open.getByRole('button', { name: 'Cerrar conciliación' }).click();
   dialog = page.getByRole('alertdialog', { name: 'Cerrar conciliación' });
-  // One pending entry: the whole sentence in singular (issue #74).
   await expect(dialog).toContainText('El movimiento pendiente queda conciliado: ya no se edita ni se borra, solo se anula.');
   await dialog.getByRole('button', { name: 'Cerrar', exact: true }).click();
 
-  // The closed one is listed with its minutes; a new one can be opened.
   await expect(page.getByRole('region', { name: /conciliación abierta/i })).toHaveCount(0);
   const closed = page.getByRole('region', { name: 'Conciliaciones cerradas' });
   const minutes = closed.getByRole('listitem').first();
@@ -61,11 +55,9 @@ test('cerrar una conciliación: the treasurer opens it, marks who was present an
   await expect(minutes).toContainText('1 movimiento');
   await expect(page.getByRole('button', { name: 'Abrir conciliación' })).toBeVisible();
 
-  // Fits the screen: no sideways scroll on a phone or a laptop.
   const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
   expect(overflow).toBeLessThanOrEqual(0);
 
-  // In the book it is reconciled and cannot be edited any more.
   await page.goto('/libro');
   await expect(page.getByText(new RegExp(`Última conciliación: ${fortnight}, cerrada el `, 'i'))).toBeVisible();
   const reconciled = entryLine(page, concept);

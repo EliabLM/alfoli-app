@@ -4,27 +4,18 @@ import { entryLine, openAccountTransfer, openRecord, pickFund, save } from './le
 import { goTo } from './navigation';
 import { registerChurch, signInAndAccept } from './own-church';
 
-/**
- * Issue 147: React resets a form after its action, also when the server refuses.
- * What was chosen in a radio must still be what is checked and what is sent.
- */
-
-/** One character over the limit of a concept: only the server refuses it. */
 const TOO_LONG = 'x'.repeat(201);
 const REFUSAL = 'El concepto debe tener como máximo 200 caracteres.';
 const NEQUI = /^Nequi del tesorero/;
 
-/** A fund or a kind by its exact name; an account by a pattern, since its label also says its balance. */
 async function choose(scope: Locator, name: string | RegExp) {
   const radio = scope.getByRole('radio', { name, exact: true });
-  // In the middle of the screen: at the top of a phone it would be under the fixed tabs.
   await radio.evaluate((element) => element.scrollIntoView({ block: 'center' }));
   await radio.check({ force: true });
 }
 
 const chosen = (scope: Locator, name: string | RegExp) => expect(scope.getByRole('radio', { name, exact: true })).toBeChecked();
 
-/** Each test in a church of its own, signed in. */
 async function enter(page: Page, testInfo: TestInfo) {
   const church = registerChurch('Radios', 'Rosa Radios', `${testInfo.project.name} ${testInfo.retry} ${Date.now()}`);
   await signInAndAccept(page, church);
@@ -43,7 +34,6 @@ test('a refused entry keeps its fund and its account, and is saved with them (#1
   await chosen(income, 'Ofrenda');
   await chosen(income, NEQUI);
 
-  // Correcting only the concept: it is saved as it was chosen.
   await income.getByLabel('Concepto').fill('Ofrenda de prueba');
   await save(income, 'Ingreso');
   await expect(entryLine(page, 'Ofrenda de prueba')).toContainText('Nequi del tesorero');
@@ -52,7 +42,6 @@ test('a refused entry keeps its fund and its account, and is saved with them (#1
 test('a refused transfer between accounts keeps its accounts (#147)', async ({ page }, testInfo) => {
   await enter(page, testInfo);
   await page.goto('/libro');
-  // An empty book offers no transfers: one income first.
   const income = await openRecord(page, 'Ingreso');
   await income.getByLabel('Monto').pressSequentially('20000');
   await pickFund(income, 'Ofrenda');

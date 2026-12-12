@@ -16,16 +16,13 @@ async function signIn(page: Page) {
   await expect(page.getByRole('heading', { name: TEST_CHURCH.name })).toBeVisible();
 }
 
-/** A line of the log: an item of the day's list on a phone, a row of the table on a laptop. */
 const line = (page: Page, text: string) => page.getByRole('main').getByRole('listitem').or(page.getByRole('row')).filter({ hasText: text });
 
 test('the treasurer sees who did what, newest first, and what changed in each entry', async ({ page }, testInfo) => {
-  // Both projects (laptop and celular) share one database: one name each.
   const tag = testInfo.project.name.replace(/\W+/g, '');
   const name = `Bitacora${tag} Mora`;
   await signIn(page);
 
-  // The treasurer adds a member and changes its type: two entries of the log.
   await goTo(page, 'Miembros');
   await page.getByRole('button', { name: /^Agregar (el primer )?miembro$/ }).first().click();
   const form = page.getByRole('dialog', { name: 'Agregar miembro' });
@@ -44,7 +41,6 @@ test('the treasurer sees who did what, newest first, and what changed in each en
   await expect(page.getByText('Nada de aquí se puede borrar.')).toBeVisible();
   await expectNoSidewaysScroll(page);
 
-  // Who, what and on what, with the member's name resolved from its id. Newest first.
   const edited = line(page, 'editó un miembro').filter({ hasText: name });
   const added = line(page, 'agregó un miembro').filter({ hasText: name });
   await expect(edited).toHaveCount(1);
@@ -54,7 +50,6 @@ test('the treasurer sees who did what, newest first, and what changed in each en
   expect(editedBox!.y).toBeLessThan(addedBox!.y);
 
   if (isPhone(page)) {
-    // The list is by day; a row opens what changed, before struck out and after in bold.
     await expect(page.getByText(/^HOY · \d{1,2}-[A-Z]{3}-\d{4}$/).first()).toBeVisible();
     await edited.getByRole('link').click();
     await expect(page.getByRole('heading', { name: 'Miembro editado', level: 1 })).toBeVisible();
@@ -66,13 +61,11 @@ test('the treasurer sees who did what, newest first, and what changed in each en
     await page.getByRole('link', { name: 'Volver a la bitácora' }).click();
     await expect(page.getByRole('heading', { name: 'Bitácora', level: 1 })).toBeVisible();
 
-    // A new thing has no "before": it shows how it was left.
     await added.getByRole('link').click();
     await expect(page.getByRole('heading', { name: 'Miembro agregado', level: 1 })).toBeVisible();
     await expect(page.getByText('ANTES')).toHaveCount(0);
     await expect(page.getByRole('main').getByText('Persona')).toBeVisible();
   } else {
-    // The table opens the same detail in place.
     await expect(page.getByRole('columnheader')).toHaveText(['CUÁNDO', 'QUIÉN', 'QUÉ HIZO', 'SOBRE QUÉ', 'QUÉ CAMBIÓ']);
     await expect(edited).toContainText('1 dato cambió: tipo');
     await edited.getByRole('button', { name: 'Ver antes y después' }).click();
@@ -88,7 +81,6 @@ test('the treasurer sees who did what, newest first, and what changed in each en
 test('the log shows a page at a time and loads the older entries on request', async ({ page }, testInfo) => {
   const tag = testInfo.project.name.replace(/\W+/g, '');
 
-  // 35 entries of the test church, written as the app role inside its church.
   const db = createDb(process.env.DATABASE_URL_APP!);
   const user = await db.user.findUniqueOrThrow({ where: { email: TEST_CHURCH.treasurer.email }, select: { id: true } });
   const church = await findChurchOfUser(db, user.id);
