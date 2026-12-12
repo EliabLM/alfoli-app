@@ -5,6 +5,7 @@ import type { OpenDistribution } from '@/server/treasury';
 import { createFundAction } from '../fondos/actions';
 import { saveDistributionAction } from './actions';
 import { DistributionSection } from './distribution-section';
+import { UnsavedDistributionProvider } from './unsaved-distribution';
 
 vi.mock('./actions', () => ({ saveDistributionAction: vi.fn() }));
 vi.mock('../fondos/actions', () => ({ createFundAction: vi.fn() }));
@@ -796,18 +797,86 @@ describe('closing or reloading the tab with changes to save (issue 293)', () => 
     await waitFor(() => expect(leaving()).toBe(false));
   });
 
-  it('stops warning after leaving the screen once a failed save is over, since the change is no longer held', async () => {
+});
+
+describe('leaving the screen with a change that could not be saved (issue 298)', () => {
+  const concept = () => screen.getByRole<HTMLInputElement>('textbox', { name: 'Concepto de Nómina' });
+  const type = (value: string) => fireEvent.change(concept(), { target: { value } });
+  const retryButton = () => screen.queryByRole('button', { name: 'Intentar de nuevo' });
+
+  function app() {
+    const section = (screenProps: { distribution?: OpenDistribution; reconciliationId?: string; confirming?: boolean; status?: 'ready' | 'failed' } | null) => (
+      <UnsavedDistributionProvider>
+        {screenProps && (
+          <DistributionSection
+            key={screenProps.reconciliationId ?? 'r1'}
+            reconciliationId={screenProps.reconciliationId ?? 'r1'}
+            distribution={screenProps.distribution ?? distribution()}
+            canWrite
+            reloading={{ status: screenProps.status ?? 'ready', retry: () => {}, confirming: screenProps.confirming ?? false }}
+            onFundCreated={() => {}}
+            saveDelay={0}
+          />
+        )}
+      </UnsavedDistributionProvider>
+    );
+    const view = render(section({}));
+    return {
+      leave: () => view.rerender(section(null)),
+      enter: (props: Parameters<typeof section>[0] = {}) => view.rerender(section(props)),
+    };
+  }
+
+  async function failToSave(value: string) {
+    save.mockRejectedValueOnce(new Error('offline'));
+    type(value);
+    await waitFor(() => expect(retryButton()).toBeTruthy());
+  }
+
+  it('shows it again on return, says it was not saved, and saves it on retry', async () => {
+    const { leave, enter } = app();
+    await failToSave('Pastor Samuel');
+
+    leave();
+    expect(leaving()).toBe(true);
+    enter();
+
+    expect(concept().value).toBe('Pastor Samuel');
+    expect(screen.getByText(/quedó un cambio del reparto sin guardar/)).toBeTruthy();
+    fireEvent.click(retryButton()!);
+    await waitFor(() => expect(leaving()).toBe(false));
+    expect(lastSaved().lines[1].concept).toBe('Pastor Samuel');
+    expect(screen.queryByText(/quedó un cambio del reparto sin guardar/)).toBeNull();
+    leave();
+    enter();
+    expect(concept().value).toBe('Tesorera Lucía Vargas');
+    expect(retryButton()).toBeNull();
+  });
+
+  it('keeps it when the save fails after leaving the screen', async () => {
     let fail = () => {};
     save.mockReturnValueOnce(new Promise((_, reject) => (fail = () => reject(new Error('offline')))));
-    const { unmount } = show();
+    const { leave, enter } = app();
     type('Pastor Samuel');
     await waitFor(() => expect(save).toHaveBeenCalledTimes(1));
 
-    unmount();
-    expect(leaving()).toBe(true);
+    leave();
     await act(async () => fail());
+    expect(leaving()).toBe(true);
+    enter();
 
-    expect(leaving()).toBe(false);
+    expect(concept().value).toBe('Pastor Samuel');
+  });
+
+  it('does not show it in another reconciliation', async () => {
+    const { leave, enter } = app();
+    await failToSave('Pastor Samuel');
+
+    leave();
+    enter({ reconciliationId: 'r2' });
+
+    expect(concept().value).toBe('Tesorera Lucía Vargas');
+    expect(retryButton()).toBeNull();
   });
 });
 
