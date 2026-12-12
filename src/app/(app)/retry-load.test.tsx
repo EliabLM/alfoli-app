@@ -75,3 +75,20 @@ describe('Intentar de nuevo en una pantalla que no cargó', () => {
     expect(screen.getByRole<HTMLButtonElement>('button', { name: 'Intentar de nuevo' }).disabled).toBe(false);
   });
 });
+
+describe('Intentar de nuevo sin conexión', () => {
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  it.each(SCREENS)('%s stays as it is, because asking would leave the app', (_, ScreenError) => {
+    vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false);
+    const reset = vi.fn();
+    render(<ScreenError error={new Error('sin conexión')} reset={reset} />);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Intentar de nuevo' }));
+
+    expect(router.refresh).not.toHaveBeenCalled();
+    expect(reset).not.toHaveBeenCalled();
+  });
+});
