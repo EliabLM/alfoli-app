@@ -11,6 +11,7 @@ import {
   createLineItem,
   createMinistry,
   deleteEntry,
+  deleteLineItem,
   editEntry,
   getEntry,
   getFundLedger,
@@ -27,6 +28,8 @@ import {
   reverseEntry,
   saveDistribution,
   setFundActive,
+  setLineItemActive,
+  updateLineItem,
 } from './treasury';
 
 const db = createDb(process.env.DATABASE_URL_APP!);
@@ -350,5 +353,52 @@ describe('the minutes of a reconciliation closed with its distribution', () => {
     expect(titheTransfer).toBe(pesos(325_000));
     expect(sheet.blocks.find((block) => block.kind === 'DISTRIBUTION')!.rows.map((row) => row.concept)).toEqual(['Diezmo de diezmos']);
     expect(sheet.summary).toMatchObject({ total: pesos(7_287_500), distributed: pesos(325_000), left: pesos(6_962_500) });
+  });
+});
+
+describe('a transfer line item a closed distribution used', () => {
+  it('keeps its type, and what was recorded stays as it was (issue 270)', async () => {
+    await save([line(items['Gabinete infantil'], [[a.cashId, '150.000']])]);
+    await close();
+    const rows = (await getLedger(db, a.treasurerId)).rows;
+    const minutes = await getMinutes(db, a.treasurerId, meeting.id);
+
+    await expect(
+      updateLineItem(db, a.treasurerId, items['Gabinete infantil'], { name: 'Gabinete infantil', type: 'PAYMENT' }),
+    ).rejects.toMatchObject({ errors: ['El rubro «Gabinete infantil» ya tiene movimientos: su tipo no cambia.'] });
+
+    expect((await listLineItems(db, a.treasurerId)).find((item) => item.id === items['Gabinete infantil'])).toMatchObject({
+      type: 'TRANSFER',
+      toFundId: childrenId,
+    });
+    expect((await getLedger(db, a.treasurerId)).rows).toEqual(rows);
+    expect(await getMinutes(db, a.treasurerId, meeting.id)).toEqual(minutes);
+  });
+
+  it('is not deleted because it has movements, as a payment one (issue 270)', async () => {
+    await save([line(items['Gabinete infantil'], [[a.cashId, '150.000']])]);
+    await close();
+
+    await expect(deleteLineItem(db, a.treasurerId, items['Gabinete infantil'])).rejects.toMatchObject({
+      errors: ['El rubro «Gabinete infantil» tiene movimientos: no se puede borrar, solo desactivar.'],
+    });
+  });
+
+  it('is renamed, pointed to another fund and deactivated as before (issue 270)', async () => {
+    await save([line(items['Gabinete infantil'], [[a.cashId, '150.000']])]);
+    await close();
+    const other = await createFund(db, a.treasurerId, { name: 'Protemplo' });
+
+    const edited = await updateLineItem(db, a.treasurerId, items['Gabinete infantil'], { name: 'Niños', toFundId: other.id });
+    expect(edited).toMatchObject({ name: 'Niños', type: 'TRANSFER', toFundId: other.id });
+    expect(await setLineItemActive(db, a.treasurerId, edited.id, false)).toMatchObject({ active: false });
+  });
+
+  it('changes its type while it has moved no money, even with a line in zero (issue 270)', async () => {
+    await save([line(items['Gabinete infantil'], [[a.cashId, '']])]);
+    await close();
+
+    const edited = await updateLineItem(db, a.treasurerId, items['Gabinete infantil'], { name: 'Gabinete infantil', type: 'PAYMENT' });
+    expect(edited).toMatchObject({ type: 'PAYMENT', toFundId: null });
   });
 });

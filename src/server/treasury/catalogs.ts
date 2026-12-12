@@ -81,7 +81,7 @@ const lineItems: Catalog<LineItem> = {
   remove: async (tx, id) => {
     await tx.lineItem.delete({ where: { id } });
   },
-  countEntries: (tx, id) => tx.entry.count({ where: { lineItemId: id } }),
+  countEntries: (tx, id) => tx.entry.count({ where: { OR: [{ lineItemId: id }, { distributionLine: { lineItemId: id } }] } }),
   countDistributionLines: (tx, id) => countDistributionLines(tx, { lineItemId: id }),
   snapshot: ({ name, kind, type, ministryId, toFundId, active }) => ({ name, kind, type, ministryId, toFundId, active }),
 };
