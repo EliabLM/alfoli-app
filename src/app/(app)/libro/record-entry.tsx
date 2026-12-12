@@ -1,6 +1,6 @@
 'use client';
 
-import { createContext, useCallback, useContext, useMemo, useState, type ReactNode } from 'react';
+import { createContext, useCallback, useContext, useMemo, useState, type ComponentProps, type ReactNode } from 'react';
 import { ArrowDown, ArrowLeftRight, ArrowUp, Plus } from 'lucide-react';
 import type { Member } from '@/domain/members';
 import type { TitheTotals } from '@/domain/tithe-of-tithes';
@@ -10,8 +10,8 @@ import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from '
 import { SavedToast, Toast } from '@/components/ui/toast';
 import type { FormState } from '../form-state';
 import { NotLoaded } from '../load-state';
-import { orOffline, UNSURE_IF_SAVED } from '../or-offline';
 import type { Reloading } from '../use-reloadable';
+import { useSendOnce } from '../use-send-once';
 import { recordExpenseAction, recordIncomeAction } from './actions';
 import { proposedAccount, type AccountOption } from './account-picker';
 import { EntryForm, type EntryKind, type FundOption } from './entry-form';
@@ -20,10 +20,6 @@ import { AccountTransferForm } from './transfer-forms';
 type Option = { id: string; name: string };
 type Notice = { id: number; message: string; warnings: string[] };
 
-const ACTIONS = {
-  INCOME: orOffline(recordIncomeAction, UNSURE_IF_SAVED),
-  EXPENSE: orOffline(recordExpenseAction, UNSURE_IF_SAVED),
-};
 const TITLE: Record<EntryKind, string> = { INCOME: 'Registrar ingreso', EXPENSE: 'Registrar gasto' };
 const ACCOUNT_TRANSFER = 'Trasladar entre cuentas';
 
@@ -45,6 +41,11 @@ function transferOf(accounts: readonly AccountOption[], accountId: string | unde
   const account = accounts.find((candidate) => candidate.id === accountId && candidate.active);
   if (!account) return undefined;
   return (account.balance ?? 0n) < 0n ? { to: account.id } : { from: account.id };
+}
+
+function NewEntryForm({ onEarlier, ...props }: Omit<ComponentProps<typeof EntryForm>, 'actions'> & { onEarlier: () => void }) {
+  const actions = { INCOME: useSendOnce(recordIncomeAction, onEarlier), EXPENSE: useSendOnce(recordExpenseAction, onEarlier) };
+  return <EntryForm {...props} actions={actions} />;
 }
 
 export function RecordEntryProvider({
@@ -173,10 +174,11 @@ export function RecordEntryProvider({
           <div hidden={held} className={held ? 'hidden' : 'contents'}>
             {transferring ? (
               <div className="flex-1 overflow-y-auto p-4 md:px-6 md:py-5">
-                <AccountTransferForm funds={funds} accounts={accounts} today={today} initial={transfer} onSaved={transferred} footer={cancel} />
+                <AccountTransferForm funds={funds} accounts={accounts} today={today} initial={transfer} onSaved={transferred} onEarlier={() => onSaved()} footer={cancel} />
               </div>
             ) : (
-              <EntryForm
+              <NewEntryForm
+                onEarlier={() => onSaved()}
                 type={type}
                 onTypeChange={setType}
                 initial={{
@@ -199,7 +201,6 @@ export function RecordEntryProvider({
                 ministries={ministries}
                 lineItems={lineItems}
                 members={members}
-                actions={ACTIONS}
                 label={TITLE[type]}
                 layout="sheet"
                 onDone={done}

@@ -35,6 +35,7 @@ model Church {
   fundEntries        FundEntry[]
   distributionLines  DistributionLine[]
   distributionParts  DistributionPart[]
+  submissions        Submission[]
 
   @@map("churches")
 }
@@ -631,4 +632,19 @@ model Member {
   @@unique([churchId, id])
   @@index([churchId])
   @@map("members")
+}
+
+/// The id a form sent with a record (ADR 0061). Append-only, saved in the same
+/// transaction as the entry; entryId has no relation, as a pending entry can
+/// be deleted.
+model Submission {
+  churchId  String   @map("church_id") @db.Uuid
+  id        String   @db.Uuid
+  content   String
+  entryId   String   @map("entry_id") @db.Uuid
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  church    Church   @relation(fields: [churchId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+
+  @@id([churchId, id])
+  @@map("submissions")
 }

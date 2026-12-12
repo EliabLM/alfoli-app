@@ -23,7 +23,7 @@ const FUNDS = [
   { id: 'f-pt', name: 'Protemplo', kind: 'REGULAR' as const },
 ];
 
-function open(transferWith?: string, recordTithe = false) {
+function open(transferWith?: string, recordTithe = false, onSaved: () => void = vi.fn()) {
   render(
     <RecordEntryProvider
       funds={FUNDS}
@@ -35,7 +35,7 @@ function open(transferWith?: string, recordTithe = false) {
       incomeDate="2026-11-30"
       titheTotals={{ fortnight: { total: 0n, envelopes: 0n, transfers: 0n, reversals: 0n }, previous: { balance: 0n, closed: null } }}
       reloading={{ status: 'ready', retry: vi.fn() }}
-      onSaved={vi.fn()}
+      onSaved={onSaved}
       transferWith={transferWith}
       recordTithe={recordTithe}
     >
@@ -128,5 +128,49 @@ describe('registrar sin conexión (issue 281)', () => {
     expect((await form.findByRole('alert')).textContent).toBe(UNSURE);
     expect(form.getByLabelText<HTMLInputElement>('Concepto').value).toBe('Arreglo inventado');
     expect(form.getByLabelText<HTMLSelectElement>('Ministerio').value).toBe('m1');
+  });
+});
+
+describe('repetir un ingreso o un gasto (issue 301)', () => {
+  it.each([
+    ['ingreso', recordIncomeAction],
+    ['gasto', recordExpenseAction],
+  ])('el %s manda el mismo identificador mientras no haya respuesta', async (kind, action) => {
+    vi.mocked(action).mockReset().mockRejectedValue(new TypeError('Failed to fetch'));
+    open(undefined, true);
+    if (kind === 'gasto') fireEvent.click(screen.getByRole('tab', { name: 'Gasto' }));
+    const form = within(screen.getByRole('form', { name: `Registrar ${kind}` }));
+    if (kind === 'ingreso') fireEvent.click(form.getByRole('checkbox', { name: 'Anónimo' }));
+    else {
+      fireEvent.change(form.getByLabelText('Ministerio'), { target: { value: 'm1' } });
+      fireEvent.change(form.getByLabelText('Concepto'), { target: { value: 'Arreglo inventado' } });
+    }
+    fireEvent.change(form.getByLabelText('Monto'), { target: { value: '5000' } });
+
+    for (const attempt of [1, 2]) {
+      fireEvent.click(form.getByRole('button', { name: `Guardar ${kind}` }));
+      await vi.waitFor(() => expect(action).toHaveBeenCalledTimes(attempt));
+      await form.findByRole('button', { name: `Guardar ${kind}` });
+    }
+
+    const [first, second] = vi.mocked(action).mock.calls.map(([, data]) => data.get('submissionId'));
+    expect([first, second]).toEqual([expect.stringMatching(/^[0-9a-f-]{36}$/), first]);
+  });
+});
+
+describe('el ingreso que ya había quedado (issue 301)', () => {
+  it('lo dice, deja el formulario abierto y vuelve a pedir el libro', async () => {
+    vi.mocked(recordIncomeAction).mockReset().mockResolvedValue({ error: 'El envío anterior sí quedó guardado.', done: 0, earlier: true });
+    const onSaved = vi.fn();
+    open(undefined, true, onSaved);
+    const form = within(screen.getByRole('form', { name: 'Registrar ingreso' }));
+    fireEvent.click(form.getByRole('checkbox', { name: 'Anónimo' }));
+    fireEvent.change(form.getByLabelText('Monto'), { target: { value: '5000' } });
+
+    fireEvent.click(form.getByRole('button', { name: 'Guardar ingreso' }));
+
+    await form.findByRole('alert');
+    expect(onSaved).toHaveBeenCalledTimes(1);
+    expect(form.getByLabelText<HTMLInputElement>('Monto').value).toBe('5.000');
   });
 });

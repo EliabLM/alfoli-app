@@ -20,8 +20,8 @@ import { AmountField, MemberPicker } from '../libro/entry-form';
 import { RecordExpenseButton, useSavedExpense } from '../libro/record-entry';
 import { TitheTotalsCard } from '../libro/tithe-totals';
 import { NotLoaded } from '../load-state';
-import { orOffline, UNSURE_IF_SAVED } from '../or-offline';
 import type { Reloading } from '../use-reloadable';
+import { useSendOnce } from '../use-send-once';
 import { recordEnvelopeAction } from './actions';
 import { Block } from './block';
 import { COUNT_PARTS, PartTabs, TAB_BLOCK, usePartTabs } from './part-tabs';
@@ -31,8 +31,6 @@ import { FortnightSummaryLines } from './fortnight-summary';
 import { LooseCash } from './loose-cash';
 import { TitheKeysHelp } from './tithe-keys-help';
 import { Transfers } from './transfers';
-
-const record = orOffline(recordEnvelopeAction, UNSURE_IF_SAVED);
 
 function Total({ label, amount, testId }: { label: string; amount: bigint; testId: string }) {
   return (
@@ -82,7 +80,7 @@ function EnvelopeForm({
   hidden: boolean;
   onSaved: () => void;
 }) {
-  const [state, action, pending] = useActionState(record, INITIAL_FORM_STATE);
+  const [state, action, pending] = useActionState(useSendOnce(recordEnvelopeAction, onSaved), INITIAL_FORM_STATE);
   const [member, setMember] = useState<Member | null>(null);
   const [anonymous, setAnonymous] = useState(false);
   const [amount, setAmount] = useState('');

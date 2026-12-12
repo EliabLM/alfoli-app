@@ -2,12 +2,13 @@ import { cleanup, fireEvent, render, screen, within } from '@testing-library/rea
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { AccountTransferForm } from './transfer-forms';
 
-const server = vi.hoisted(() => ({ count: 0, accept: false, offline: false, warnings: [] as string[], sent: [] as Record<string, FormDataEntryValue>[] }));
+const server = vi.hoisted(() => ({ count: 0, accept: false, offline: false, warnings: [] as string[], sent: [] as Record<string, FormDataEntryValue>[], earlier: false }));
 
 vi.mock('./actions', () => {
   const record = async (_state: unknown, form: FormData) => {
     server.sent.push(Object.fromEntries(form));
     if (server.offline) throw new TypeError('Failed to fetch');
+    if (server.earlier) return { error: 'El envío anterior sí quedó guardado.', done: 0, earlier: true };
     return server.accept ? { error: null, done: 1, warnings: server.warnings } : { error: `Rechazo ${++server.count}`, done: 0 };
   };
   return { recordAccountTransferAction: record };
@@ -15,7 +16,7 @@ vi.mock('./actions', () => {
 
 afterEach(() => {
   cleanup();
-  Object.assign(server, { count: 0, accept: false, offline: false, warnings: [], sent: [] });
+  Object.assign(server, { count: 0, accept: false, offline: false, warnings: [], sent: [], earlier: false });
 });
 
 const FUNDS = [
@@ -142,5 +143,40 @@ describe('el traslado entre cuentas sin conexión (issue 281)', () => {
     expect((await screen.findByRole('alert')).textContent).toBe('No sabemos si se guardó. Cuando vuelva la conexión, revise si ya aparece antes de repetirlo.');
     expect(screen.getByLabelText<HTMLInputElement>('Monto').value).toBe('5.000');
     expect(screen.getByLabelText<HTMLInputElement>('Concepto (opcional)').value).toBe('Consignación inventada');
+  });
+});
+
+describe('repetir el traslado entre cuentas (issue 301)', () => {
+  it('manda el mismo identificador mientras no haya respuesta', async () => {
+    server.offline = true;
+    render(<AccountTransferForm funds={FUNDS} accounts={ACCOUNTS} today="2026-12-08" initial={{ from: 'a-ef', to: 'a-nt' }} onSaved={vi.fn()} />);
+    fireEvent.change(screen.getByLabelText('Monto'), { target: { value: '5000' } });
+
+    for (const attempt of [1, 2]) {
+      fireEvent.click(screen.getByRole('button', { name: 'Registrar traslado entre cuentas' }));
+      await vi.waitFor(() => expect(server.sent).toHaveLength(attempt));
+      await screen.findByRole('button', { name: 'Registrar traslado entre cuentas' });
+    }
+
+    expect(server.sent.map((data) => data.submissionId)).toEqual([
+      expect.stringMatching(/^[0-9a-f-]{36}$/),
+      server.sent[0].submissionId,
+    ]);
+  });
+});
+
+describe('el traslado que ya había quedado (issue 301)', () => {
+  it('lo dice y vuelve a pedir el libro', async () => {
+    server.earlier = true;
+    const onEarlier = vi.fn();
+    render(
+      <AccountTransferForm funds={FUNDS} accounts={ACCOUNTS} today="2026-12-08" initial={{ from: 'a-ef', to: 'a-nt' }} onSaved={vi.fn()} onEarlier={onEarlier} />,
+    );
+    fireEvent.change(screen.getByLabelText('Monto'), { target: { value: '5000' } });
+
+    fireEvent.click(screen.getByRole('button', { name: 'Registrar traslado entre cuentas' }));
+
+    await screen.findByRole('alert');
+    expect(onEarlier).toHaveBeenCalledTimes(1);
   });
 });

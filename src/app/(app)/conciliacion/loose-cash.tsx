@@ -15,10 +15,10 @@ import { INITIAL_FORM_STATE } from '../form-state';
 import { AmountField } from '../libro/entry-form';
 import { NotLoaded } from '../load-state';
 import type { Reloading } from '../use-reloadable';
+import { useSendOnce } from '../use-send-once';
 import { deleteLooseCashAction, saveLooseCashAction } from './actions';
-import { orOffline, UNSURE_IF_SAVED } from '../or-offline';
+import { orOffline } from '../or-offline';
 
-const save = orOffline(saveLooseCashAction, UNSURE_IF_SAVED);
 const remove = orOffline(deleteLooseCashAction, 'No se borró. Revise la conexión e intente de nuevo.');
 
 function OfferingForm({
@@ -26,14 +26,16 @@ function OfferingForm({
   editing,
   onCancel,
   onSaved,
+  onEarlier,
 }: {
   reconciliationId: string;
   editing: CountLine | null;
   onCancel: () => void;
   onSaved: (savedId: string | undefined) => void;
+  onEarlier: () => void;
 }) {
   const id = useId();
-  const [state, action, pending] = useActionState(save, INITIAL_FORM_STATE);
+  const [state, action, pending] = useActionState(useSendOnce(saveLooseCashAction, onEarlier), INITIAL_FORM_STATE);
   const [amount, setAmount] = useState(editing ? groupPesos(formatPesos(editing.amount)) : '');
   const [concept, setConcept] = useState(editing && editing.concept !== LOOSE_CASH_CONCEPT ? editing.concept : '');
   const amountInput = useRef<HTMLInputElement>(null);
@@ -166,6 +168,7 @@ export function LooseCash({
             reconciliationId={reconciliationId}
             editing={editing}
             onCancel={() => setEditing(null)}
+            onEarlier={onSaved}
             onSaved={(savedId) => {
               setNewId(savedId);
               setEditing(null);

@@ -47,6 +47,7 @@ const text = (form: FormData, name: string) => String(form.get(name) ?? '');
 export async function recordEnvelopeAction(_state: FormState, form: FormData): Promise<FormState> {
   return inPlace((userId) =>
     recordEnvelope(getDb(), userId, {
+      submissionId: text(form, 'submissionId'),
       reconciliationId: text(form, 'reconciliationId'),
       memberId: text(form, 'memberId'),
       anonymous: form.get('anonymous') === 'on',
@@ -58,6 +59,7 @@ export async function recordEnvelopeAction(_state: FormState, form: FormData): P
 export async function recordCountTransferAction(_state: FormState, form: FormData): Promise<FormState> {
   return inPlace((userId) =>
     recordCountTransfer(getDb(), userId, {
+      submissionId: text(form, 'submissionId'),
       reconciliationId: text(form, 'reconciliationId'),
       kind: text(form, 'kind'),
       memberId: text(form, 'memberId'),
@@ -73,7 +75,9 @@ export async function saveLooseCashAction(_state: FormState, form: FormData): Pr
   const input = { reconciliationId: text(form, 'reconciliationId'), amount: text(form, 'amount'), concept: text(form, 'concept') };
   const entryId = text(form, 'entryId');
   return inPlace((userId) =>
-    entryId ? correctLooseCash(getDb(), userId, { ...input, entryId }) : recordLooseCash(getDb(), userId, input),
+    entryId
+      ? correctLooseCash(getDb(), userId, { ...input, entryId })
+      : recordLooseCash(getDb(), userId, { ...input, submissionId: text(form, 'submissionId') }),
   );
 }
 

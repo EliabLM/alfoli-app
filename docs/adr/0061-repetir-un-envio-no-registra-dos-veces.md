@@ -1,0 +1,18 @@
+# Repetir un envío no registra la plata dos veces
+
+Si el servidor guarda y la respuesta se pierde, la persona no sabe si quedó y lo manda otra vez. Por eso cada formulario que registra plata crea un identificador de envío y lo manda con los datos: el sobre, la ofrenda en efectivo, la transferencia del conteo, el ingreso, el gasto y el traslado entre cuentas.
+
+- **En la pantalla** (`useSendOnce`), el identificador nace con el primer envío, se conserva mientras no haya respuesta y cambia al guardar o al recibir un rechazo. Dos registros iguales hechos a propósito, uno después de otro, llevan identificadores distintos y quedan los dos.
+- **En la base**, `submissions` lo guarda, con clave primaria por iglesia, en la misma transacción que el movimiento y su registro en la bitácora ([0034](0034-cada-cambio-se-guarda-con-su-bitacora.md)). Si algo falla, no queda ninguno y el identificador sigue libre.
+- **La repetición la decide la clave primaria, no una consulta previa.** El servicio inserta el identificador antes de leer o bloquear nada, con `ON CONFLICT DO NOTHING`: de dos peticiones iguales a la vez, la segunda espera a la primera y recibe lo que ella guardó.
+- **Con los mismos datos** devuelve lo guardado, aunque mientras tanto se haya cerrado la conciliación o desactivado algo. **Con datos distintos**, o si el movimiento ya se borró, no registra nada, avisa que el envío anterior sí quedó y la pantalla vuelve a pedir los datos.
+- **De los datos se guarda un resumen SHA-256**, no una copia: sirve para compararlos y no repite nombres ni montos.
+- **El identificador de un movimiento borrado sigue usado.** Por eso es una tabla aparte y no una columna de `entries`, y `entry_id` no lleva llave foránea. El rol de la app no la cambia ni la borra.
+
+## Hasta dónde llega
+
+El identificador vive en el formulario abierto. Si se cierra el panel o se recarga la página, el formulario nuevo trae otro y repetir sí duplica: el aviso sigue pidiendo revisar antes. En el caso contrario, un segundo registro igual desde el mismo formulario, después de un envío sin respuesta, cuenta como la repetición.
+
+Un envío sin identificador, como el de una página de la versión anterior durante el despliegue, se registra como antes. Las salidas de un fondo apartado no lo llevan: [#301](https://github.com/EliabLM/alfoli-app/issues/301) no las nombra.
+
+Aplica a: `src/domain/submission.ts`, `src/server/treasury`, `src/app/(app)/use-send-once.ts` y los formularios de `src/app/(app)/libro` y `src/app/(app)/conciliacion`.

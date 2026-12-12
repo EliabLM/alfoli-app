@@ -77,6 +77,7 @@ Busca la zona que vas a tocar y lee sus ADR antes de cambiar código. Un ADR pue
 - [0043](0043-las-cuentas-en-el-orden-en-que-se-crearon.md): Efectivo va primero y las demás cuentas, en el orden en que se crearon
 - [0044](0044-las-migraciones-de-datos-se-prueban-con-datos-de-antes.md): Una migración que cambia datos se prueba con los datos de antes
 - [0060](0060-como-se-prueba-la-app.md): Cómo se prueba la app
+- [0061](0061-repetir-un-envio-no-registra-dos-veces.md): Repetir un envío no registra la plata dos veces
 
 ## Pantallas de Conciliación y Libro
 
@@ -118,6 +119,7 @@ Busca la zona que vas a tocar y lee sus ADR antes de cambiar código. Un ADR pue
 - [0057](0057-la-app-trata-de-usted.md): La app trata de usted
 - [0059](0059-un-texto-largo-se-rechaza-no-se-corta.md): Un texto largo se rechaza, no se corta
 - [0060](0060-como-se-prueba-la-app.md): Cómo se prueba la app
+- [0061](0061-repetir-un-envio-no-registra-dos-veces.md): Repetir un envío no registra la plata dos veces
 
 ## Pantalla Fondos
 

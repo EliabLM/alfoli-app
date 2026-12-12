@@ -103,6 +103,7 @@ Antes de trabajar, lee `GLOSSARY.md` y `docs/agents/` (issue tracker, etiquetas 
 | Anulado después | `LaterReversal` |
 | Aviso | `Warning` |
 | Bitácora | `AuditLog` |
+| Envío | `Submission` |
 | Aviso de privacidad | `PrivacyNotice` |
 
 Si necesitas un término que no está en la tabla, agrégalo aquí y en `GLOSSARY.md` en el mismo PR.
