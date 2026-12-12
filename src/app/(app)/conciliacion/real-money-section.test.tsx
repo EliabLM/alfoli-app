@@ -1,9 +1,13 @@
-import { cleanup, render, screen, within } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { RealMoneySection } from './real-money-section';
 
 vi.mock('./actions', () => ({ noteRealMoneyAction: vi.fn() }));
-vi.mock('../libro/entry-form', () => ({ AmountField: ({ label }: { label: string }) => <input aria-label={label} /> }));
+vi.mock('../libro/entry-form', () => ({
+  AmountField: ({ label, value, onChange }: { label: string; value: string; onChange: (value: string) => void }) => (
+    <input aria-label={label} value={value} onChange={(event) => onChange(event.target.value)} />
+  ),
+}));
 
 afterEach(cleanup);
 
@@ -58,5 +62,34 @@ describe('the real money by account (spec 155)', () => {
     expect(account(/^Nequi del tesorero/).getByTestId('difference').textContent).toBe('Falta $10.000');
     expect(screen.queryByRole('textbox')).toBeNull();
     expect(screen.queryByRole('button')).toBeNull();
+  });
+});
+
+describe('back in the screen, when the saved real money arrives late (issue 280)', () => {
+  const cash = (real: bigint | null, note: string | null) =>
+    [line('a-ef', 'Efectivo', { kind: 'CASH', real, note })] as unknown as Parameters<typeof RealMoneySection>[0]['differences'];
+  const section = (differences: Parameters<typeof RealMoneySection>[0]['differences']) => (
+    <RealMoneySection reconciliationId="r1" differences={differences} canWrite reloading={{ status: 'ready', retry: () => {} }} onSaved={() => {}} />
+  );
+  const amount = () => screen.getByRole<HTMLInputElement>('textbox', { name: 'Efectivo que tienen los pastores' });
+  const note = () => screen.getByRole<HTMLTextAreaElement>('textbox', { name: 'Nota de la diferencia' });
+
+  it('shows the amount and the note saved, while the treasurer has not typed', () => {
+    const { rerender } = render(section(cash(null, null)));
+
+    rerender(section(cash(48_000_000n, 'Faltan dos billetes')));
+
+    expect(amount().value).toBe('480.000');
+    expect(note().value).toBe('Faltan dos billetes');
+  });
+
+  it('keeps what is being typed, and brings the field that was not touched', () => {
+    const { rerender } = render(section(cash(null, null)));
+    fireEvent.change(amount(), { target: { value: '500000' } });
+
+    rerender(section(cash(48_000_000n, 'Faltan dos billetes')));
+
+    expect(amount().value).toBe('500000');
+    expect(note().value).toBe('Faltan dos billetes');
   });
 });
