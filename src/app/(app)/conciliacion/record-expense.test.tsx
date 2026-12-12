@@ -129,3 +129,23 @@ describe('«Registrar gasto» in the reconciliation when the figures do not load
     await waitFor(() => expect(panel.textContent).not.toContain('Saldo $'));
   });
 });
+
+describe('registering an expense blind after a failed reload (issue 272)', () => {
+  const button = () => screen.queryByRole('button', { name: 'Registrar gasto' });
+
+  it('is not offered until the figures load again', async () => {
+    let failing = true;
+    show(async () => {
+      if (failing) throw new Error('offline');
+      return reconciliations();
+    });
+
+    await screen.findByText('No pudimos cargar los gastos');
+    expect(button()).toBeNull();
+
+    failing = false;
+    fireEvent.click(within(screen.getByText('No pudimos cargar los gastos').closest('[role="alert"]') as HTMLElement).getByRole('button'));
+
+    await waitFor(() => expect(button()).not.toBeNull());
+  });
+});
