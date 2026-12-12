@@ -3,6 +3,7 @@ import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import HomeError from './(home)/error';
 import AuditError from './bitacora/error';
+import ReconciliationError from './conciliacion/error';
 import AccountsError from './cuentas/error';
 import FundsError from './fondos/(list)/error';
 import LedgerError from './libro/error';
@@ -16,6 +17,7 @@ vi.mock('next/navigation', () => ({ useRouter: () => router }));
 const SCREENS = [
   ['Inicio', HomeError],
   ['Libro', LedgerError],
+  ['Conciliación', ReconciliationError],
   ['Cuentas', AccountsError],
   ['Fondos', FundsError],
   ['Miembros', MembersError],
@@ -125,5 +127,15 @@ describe('«Intentar de nuevo» tocado sin conexión (issue 281)', () => {
     tap();
 
     expect(screen.queryByText(NOTICE)).toBeNull();
+  });
+});
+
+describe('la conciliación que no cargó (issue 281)', () => {
+  it('lo dice en español, sin dar por guardado lo que se intentaba guardar', () => {
+    render(<ReconciliationError error={new Error('sin conexión')} reset={() => {}} />);
+
+    expect(screen.getByRole('heading', { name: 'Conciliación' })).toBeTruthy();
+    expect(screen.getByRole('alert').textContent).toContain('No pudimos cargar la conciliación');
+    expect(screen.getByText('Revise la conexión a internet e intente de nuevo. Si estaba guardando algo, compruebe que haya quedado.')).toBeTruthy();
   });
 });
