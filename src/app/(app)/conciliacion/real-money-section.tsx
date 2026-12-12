@@ -31,8 +31,10 @@ export const typed = (real: bigint | null) => (real === null ? '' : formatPesos(
 function RealMoneyForm({ reconciliationId, line, onSaved }: { reconciliationId: string; line: AccountDifference; onSaved: () => void }) {
   const id = useId();
   const [state, action, pending] = useActionState(noteRealMoneyAction, INITIAL_FORM_STATE);
-  const [amount, setAmount] = useState(typed(line.real));
-  const [note, setNote] = useState(line.note ?? '');
+  const [typedAmount, setAmount] = useState<string | null>(null);
+  const [typedNote, setNote] = useState<string | null>(null);
+  const amount = typedAmount ?? typed(line.real);
+  const note = typedNote ?? line.note ?? '';
   const [saved, setSaved] = useState(false);
 
   useEffect(() => {
