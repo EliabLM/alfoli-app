@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { createRef } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { OpenDistribution } from '@/server/treasury';
@@ -678,5 +678,53 @@ describe('back in the screen, when the saved distribution arrives late (issue 28
     expect(concept().value).toBe('Pastor Samuel Ortiz Ruiz');
     finish();
     await waitFor(() => expect(lastSaved().lines.map((line) => line.concept)).toEqual(['Pastor Samuel Ortiz Ruiz']));
+  });
+});
+
+describe('the notice of the distribution while there are changes to save (issue 288)', () => {
+  const SAVED = 'Guardado · la conciliación sigue abierta';
+  const concept = () => screen.getByRole<HTMLInputElement>('textbox', { name: 'Concepto de Nómina' });
+  const type = (value: string) => fireEvent.change(concept(), { target: { value } });
+
+  it('does not say it is saved from the change until the server confirms', async () => {
+    show({ distribution: distribution({ saved: true }), saveDelay: 50 });
+    expect(screen.getByText(SAVED)).toBeTruthy();
+
+    type('Pastor Samuel');
+
+    expect(screen.queryByText(SAVED)).toBeNull();
+    expect(screen.getByText('Hay cambios sin guardar')).toBeTruthy();
+    await waitFor(() => expect(screen.getByText(SAVED)).toBeTruthy());
+    expect(save).toHaveBeenCalledTimes(1);
+  });
+
+  it('does not say it is saved when an earlier save is confirmed and a later change is still waiting', async () => {
+    let finish = () => {};
+    save.mockReturnValueOnce(new Promise((resolve) => (finish = () => resolve({ error: null, done: 1 }))));
+    show({ saveDelay: 50 });
+    type('Pastor Samuel');
+    await waitFor(() => expect(save).toHaveBeenCalledTimes(1));
+
+    type('Pastor Samuel Ortiz');
+    await act(async () => finish());
+
+    expect(screen.queryByText(SAVED)).toBeNull();
+    expect(screen.getByText('Hay cambios sin guardar')).toBeTruthy();
+    await waitFor(() => expect(screen.getByText(SAVED)).toBeTruthy());
+    expect(lastSaved().lines[1].concept).toBe('Pastor Samuel Ortiz');
+  });
+
+  it('does not say it is saved when the save fails, not even after another change', async () => {
+    save.mockRejectedValueOnce(new Error('offline'));
+    show({ distribution: distribution({ saved: true }), saveDelay: 50 });
+    type('Pastor Samuel');
+    await waitFor(() => expect(screen.getByRole('alert').textContent).toContain('No pudimos guardar el reparto.'));
+    expect(screen.queryByText(SAVED)).toBeNull();
+
+    type('Pastor Samuel Ortiz');
+
+    expect(screen.queryByText(SAVED)).toBeNull();
+    expect(screen.getByRole('button', { name: 'Intentar de nuevo' })).toBeTruthy();
+    await waitFor(() => expect(screen.getByText(SAVED)).toBeTruthy());
   });
 });

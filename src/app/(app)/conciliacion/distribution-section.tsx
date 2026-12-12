@@ -97,7 +97,7 @@ const WRAPPING_BADGE = 'max-w-full whitespace-normal text-left [overflow-wrap:an
 
 const OFFLINE = 'No pudimos guardar el reparto. Revise la conexión a internet; lo que cambie se guarda al volver.';
 
-type Saving = { state: 'idle' | 'saving' | 'saved' } | { state: 'failed'; error: string };
+type Saving = { state: 'idle' | 'pending' | 'saving' | 'saved' } | { state: 'failed'; error: string };
 
 function useAutosave(reconciliationId: string, saved: boolean, delay: number) {
   const [saving, setSaving] = useState<Saving>({
@@ -125,7 +125,8 @@ function useAutosave(reconciliationId: string, saved: boolean, delay: number) {
       try {
         const result = await saveDistributionAction({ reconciliationId, lines: toInput(lines) });
         lastOk.current = !result.error;
-        setSaving(result.error ? { state: 'failed', error: result.error } : { state: 'saved' });
+        const upToDate = latest.current === lines ? 'saved' : 'pending';
+        setSaving(result.error ? { state: 'failed', error: result.error } : { state: upToDate });
       } catch {
         lastOk.current = false;
         setSaving({ state: 'failed', error: OFFLINE });
@@ -160,6 +161,7 @@ function useAutosave(reconciliationId: string, saved: boolean, delay: number) {
 
   function schedule(lines: DraftLine[]) {
     latest.current = lines;
+    setSaving((was) => (was.state === 'failed' ? was : { state: 'pending' }));
     clearTimeout(timer.current);
     timer.current = setTimeout(() => void pending.current(), delay);
   }
@@ -771,6 +773,7 @@ function SaveStatus({ saving, retry }: { saving: Saving; retry: () => void }) {
   }
   const text = {
     idle: 'Se guarda solo con cada cambio.',
+    pending: 'Hay cambios sin guardar',
     saving: 'Guardando…',
     saved: 'Guardado · la conciliación sigue abierta',
   }[saving.state];
