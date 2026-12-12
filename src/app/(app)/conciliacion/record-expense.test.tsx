@@ -1,0 +1,114 @@
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { formatPesos } from '@/domain/money';
+import type { Reconciliations } from '@/server/treasury';
+import { ReconciliationView } from './reconciliation-view';
+
+const server = vi.hoisted(() => ({ cash: 0n, save: () => {} }));
+
+vi.mock('./actions', () => ({
+  openReconciliationAction: vi.fn(),
+  openOpeningBalancesAction: vi.fn(),
+  closeReconciliationAction: vi.fn(),
+  recordEnvelopeAction: vi.fn(),
+  recordCountTransferAction: vi.fn(),
+  saveLooseCashAction: vi.fn(),
+  deleteLooseCashAction: vi.fn(),
+  noteCountedCashAction: vi.fn(),
+  noteRealMoneyAction: vi.fn(),
+  saveOpeningBalancesAction: vi.fn(),
+  saveDistributionAction: vi.fn(),
+  loadReconciliationAction: vi.fn(),
+}));
+vi.mock('../libro/actions', () => ({
+  recordExpenseAction: async () => {
+    server.save();
+    return { done: 1, savedId: 'e1' };
+  },
+  recordIncomeAction: vi.fn(),
+  recordAccountTransferAction: vi.fn(),
+  recordFundTransferAction: vi.fn(),
+}));
+vi.mock('../miembros/actions', () => ({}));
+
+beforeEach(() => {
+  server.cash = 50_000_000n;
+  server.save = () => {
+    server.cash = 2_000_000n;
+  };
+});
+afterEach(cleanup);
+
+const accountsNow = () => [{ id: 'a-ef', name: 'Efectivo', kind: 'CASH' as const, active: true, balance: server.cash }];
+const EMPTY = { lines: [], total: 0n };
+
+const reconciliations = (): Reconciliations => ({
+  open: {
+    id: 'r1',
+    status: 'OPEN',
+    opening: false,
+    fortnight: '2026-11-30',
+    meetingDate: '2026-12-06',
+    openedAt: new Date('2026-12-06T12:00:00Z'),
+    closedAt: null,
+    pending: [],
+    count: { envelopes: EMPTY, looseCash: EMPTY, transfers: { ...EMPTY, tithes: 0n, offerings: 0n, others: 0n, byAccount: [] }, expenses: EMPTY },
+    accounts: accountsNow(),
+    differences: [],
+    countedCash: { counted: null, envelopes: 0n, offerings: 0n, others: { total: 0n, names: [] }, reversals: 0n, registered: 0n, status: 'UNNOTED', difference: null },
+    summary: { tithes: 0n, offerings: 0n, fortnight: 0n, previous: { balance: 0n, closed: null }, total: 0n },
+    openingSheet: null,
+    distribution: null,
+  },
+  canLoadOpening: false,
+  closed: [],
+  people: [],
+  skipped: [],
+  incomeDate: '2026-11-30',
+  titheTotals: { fortnight: { total: 0n, envelopes: 0n, transfers: 0n, reversals: 0n }, previous: { balance: 0n, closed: null } },
+});
+
+function show(load: () => Promise<Reconciliations> = async () => reconciliations()) {
+  render(
+    <ReconciliationView
+      initial={reconciliations()}
+      canWrite
+      funds={[{ id: 'f-gn', name: 'General', kind: 'GENERAL' }]}
+      ministries={[{ id: 'm1', name: 'Administración' }]}
+      lineItems={[]}
+      members={[]}
+      accounts={accountsNow()}
+      today="2026-12-09"
+      load={load}
+    />,
+  );
+}
+
+const openPanel = () => {
+  fireEvent.click(screen.getByRole('button', { name: 'Registrar gasto' }));
+  return screen.getByRole('dialog');
+};
+const type = (panel: HTMLElement, label: string | RegExp, value: string) => fireEvent.change(within(panel).getByLabelText(label), { target: { value } });
+
+async function saveExpense() {
+  const panel = openPanel();
+  type(panel, 'Monto', '480000');
+  type(panel, 'Ministerio', 'm1');
+  type(panel, 'Concepto', 'Servicios');
+  fireEvent.submit(within(panel).getByRole('form', { name: 'Registrar gasto' }));
+  await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+}
+
+describe('the accounts of «Registrar gasto» in the reconciliation (issue 272)', () => {
+  it('shows the balances loaded after saving and warns with them', async () => {
+    show();
+    await saveExpense();
+
+    const panel = openPanel();
+
+    await waitFor(() => expect(panel.textContent).toContain(`Saldo ${formatPesos(2_000_000n)}`));
+    type(panel, 'Monto', '30000');
+
+    expect(panel.textContent).toContain('Puede registrarlo igual.');
+  });
+});
