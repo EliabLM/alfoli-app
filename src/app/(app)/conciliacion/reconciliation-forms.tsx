@@ -33,6 +33,8 @@ export function OpenReconciliationForm({ kind = 'meeting', secondary = false }: 
 type Person = { userId: string; name: string; role: 'TREASURER' | 'PASTOR' };
 
 const DISTRIBUTION_UNSAVED = 'No pudimos guardar el último cambio del reparto. Revise la conexión a internet y cierre otra vez.';
+const CLOSE_UNKNOWN = 'No sabemos si la conciliación se cerró. Cuando vuelva la conexión, recargue la página para comprobarlo.';
+const close = orOffline(closeReconciliationAction, CLOSE_UNKNOWN);
 const ROLE_LABEL = { TREASURER: 'Tesorero', PASTOR: 'Pastor' } as const;
 
 export function CloseReconciliationForm({
@@ -52,7 +54,7 @@ export function CloseReconciliationForm({
 }) {
   const [state, action, pending] = useActionState(async (previous: FormState, form: FormData): Promise<FormState> => {
     if (beforeClose && !(await beforeClose())) return { ...previous, error: DISTRIBUTION_UNSAVED };
-    return closeReconciliationAction(previous, form);
+    return close(previous, form);
   }, INITIAL_FORM_STATE);
   const [present, setPresent] = useState<string[]>([]);
   const [asking, setAsking] = useState(false);
