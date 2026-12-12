@@ -1,6 +1,6 @@
 # El aviso de privacidad lleva versión
 
-De cada aceptación se guarda la versión del aviso. Si el texto cambia, hay que cambiar `PRIVACY_NOTICE_VERSION`, para que todos acepten el texto nuevo.
+De cada aceptación se guarda la versión del aviso. Si el texto cambia, hay que cambiar `PRIVACY_NOTICE_VERSION`, para que cada tesorero acepte el texto nuevo.
 
 Solo acepta el tesorero, que es quien registra los datos. Los pastores solo leen.
 

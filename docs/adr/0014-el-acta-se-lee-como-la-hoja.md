@@ -1,23 +1,23 @@
 # El acta se lee como la hoja de la reunión
 
-El acta sigue la hoja de papel de la reunión: el resumen arriba y los movimientos por bloques, cada uno con su subtotal. Un bloque vacío no aparece. Estas reglas parecen errores si no se conocen:
+El acta sigue la hoja de papel de la reunión: el resumen arriba y los movimientos por bloques, cada uno con su subtotal. Un bloque vacío no aparece, salvo Saldos iniciales en el acta de apertura. Estas reglas parecen errores si no se conocen:
 
 - **El resumen es neto, como el de la reunión.** La anulación de un diezmo va en el bloque Anulaciones, pero resta de los diezmos del resumen. Por eso el subtotal del bloque Diezmos puede ser distinto del resumen.
 - **Queda es el total menos lo repartido.** Los otros gastos salen solo en su bloque.
-- **Anular una línea de un reparto devuelve plata a lo repartido,** para que la cuenta de lo que queda siga cuadrando. Anular un gasto suelto sale solo en su bloque.
-- **El signo del subtotal.** Un gasto resta y una anulación va al contrario de su original. Reparto y Traslados suman lo que mueven, sin signo.
-- **Solo Diezmos y Saldos iniciales** llevan el detalle por cuenta.
+- **Anular una línea que el cierre pasó al libro devuelve plata a lo repartido,** para que la cuenta de lo que queda siga cuadrando. Las demás anulaciones de gastos y traslados salen solo en Anulaciones. Entre ellas está la del traslado al diezmo de diezmos de las actas de antes, que no guarda su línea.
+- **El signo del subtotal.** Un gasto resta y una anulación va al contrario de su original. Reparto y Traslados suman lo que mueven, sin signo. La anulación de un traslado no suma nada en Anulaciones, porque en el total de los fondos un traslado vale cero.
+- **Detalle por cuenta.** Diezmos y Saldos iniciales llevan el subtotal de cada cuenta. El pie del Reparto lleva lo que queda en cada una, si el cierre pasó líneas al libro.
 
 En el bloque **Reparto**:
 
 - El diezmo de diezmos va de primero, como en el papel. Después, las líneas y sus partes en el orden del reparto.
-- Todo traslado al fondo Diezmo de diezmos es del reparto, también en las actas de antes.
-- Solo entra plata que sale. Si un ingreso llegara marcado como del reparto, saldría de los diezmos o de las ofrendas.
+- Todo traslado al fondo Diezmo de diezmos es del reparto, también en las actas de antes. La excepción es el acta de apertura.
+- Solo entran gastos y traslados entre fondos, que son plata que sale. Si un ingreso llegara marcado como del reparto, saldría de los diezmos o de las ofrendas.
 
 El **acta de apertura** no tuvo conteo ni reparto:
 
-- No tiene Control. Si la plata real de una cuenta no cuadró o lleva nota, eso queda en la línea de la cuenta; si no, se perdería.
-- Lo que movió se lee como cualquier gasto o traslado.
+- No muestra el resumen ni el Control. Si la plata real de una cuenta no cuadró o lleva nota, eso queda en la línea de la cuenta; si no, se perdería.
+- Los gastos y traslados que tomó se leen como cualquier otro, sin bloque Reparto.
 - Siempre muestra sus saldos por cuenta, aunque estén en cero.
 - Un saldo inicial nunca se marca como de fecha anterior, porque viene de antes del libro.
 

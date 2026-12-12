@@ -1,6 +1,6 @@
 # La plata real se compara antes del reparto
 
-En la reunión, los pastores cuentan la plata antes de repartirla, y los movimientos del reparto se crean al cerrar. Por eso la plata real de una conciliación se compara con el libro **sin su propio reparto**: sin los traslados entre fondos que tomó ni los movimientos que creó su cierre. El acta muestra así la diferencia que vio la reunión. La reunión siguiente ya no espera esa plata, porque salió de las cuentas.
+En la reunión, los pastores cuentan la plata antes de repartirla, y los movimientos del reparto se crean al cerrar. Por eso la plata real de una conciliación se compara con el libro **sin su propio reparto**: sin los traslados entre fondos que tomó ni los movimientos que creó su cierre. El acta muestra así la diferencia que vio la reunión. Las de antes, que se compararon con todos los fondos, están en [0013](0013-las-cifras-de-un-acta-cerrada-no-cambian.md). La reunión siguiente ya no espera esa plata, porque salió de las cuentas.
 
 Con ese mismo libro se calcula lo que hay para repartir. Los gastos sueltos registrados antes de la reunión ya están descontados.
 

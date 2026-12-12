@@ -14,8 +14,8 @@ Un fondo nuevo puede traer lo que ya tenía en papel. Es opcional, dejarlo vací
 - El saldo de un fondo no se reparte por cuenta: una salida no dice de qué cuenta salió.
 - Una salida no sale en el acta ni en el resumen de la quincena.
 - El Libro es el del fondo General: un traslado del reparto es plata que sale de él. El saldo de una cuenta es solo plata del General, y los avisos de cuenta en negativo miran esa plata.
-- Solo el General recibe ingresos, gastos y traslados entre cuentas nuevos. A un fondo apartado solo le entra plata por el reparto.
-- Un movimiento viejo de un fondo apartado que siga pendiente se corrige en su fondo o se pasa al General. Mientras siga en su fondo, no saca plata de las cuentas del General.
+- Solo el General recibe ingresos, gastos y traslados entre cuentas nuevos. A un fondo apartado la plata nueva le entra solo por el reparto.
+- Un ingreso o un gasto viejo de un fondo apartado que siga pendiente se corrige en su fondo o se pasa al General. Mientras siga en su fondo, no saca plata de las cuentas del General.
 - Un traslado entre cuentas no sale en el libro del fondo, porque no mueve su plata.
 - Las salidas de un fondo desactivado no se tocan hasta que se reactive.
 

@@ -13,7 +13,7 @@ Busca la zona que vas a tocar y lee sus ADR antes de cambiar código. Un ADR pue
 - [0010](0010-los-montos-van-en-centavos.md): Los montos van en centavos enteros
 - [0011](0011-los-saldos-se-suman-del-libro.md): Los saldos se suman del libro
 - [0012](0012-un-movimiento-conciliado-solo-se-anula.md): Un movimiento conciliado solo se anula
-- [0013](0013-un-acta-cerrada-no-cambia.md): Un acta cerrada no cambia
+- [0013](0013-las-cifras-de-un-acta-cerrada-no-cambian.md): Las cifras de un acta cerrada no cambian
 - [0014](0014-el-acta-se-lee-como-la-hoja.md): El acta se lee como la hoja de la reunión
 - [0015](0015-los-saldos-iniciales-son-la-primera-conciliacion.md): Los saldos iniciales son la primera conciliación
 - [0016](0016-la-plata-real-se-compara-antes-del-reparto.md): La plata real se compara antes del reparto
@@ -45,7 +45,7 @@ Busca la zona que vas a tocar y lee sus ADR antes de cambiar código. Un ADR pue
 - [0010](0010-los-montos-van-en-centavos.md): Los montos van en centavos enteros
 - [0011](0011-los-saldos-se-suman-del-libro.md): Los saldos se suman del libro
 - [0012](0012-un-movimiento-conciliado-solo-se-anula.md): Un movimiento conciliado solo se anula
-- [0013](0013-un-acta-cerrada-no-cambia.md): Un acta cerrada no cambia
+- [0013](0013-las-cifras-de-un-acta-cerrada-no-cambian.md): Las cifras de un acta cerrada no cambian
 - [0014](0014-el-acta-se-lee-como-la-hoja.md): El acta se lee como la hoja de la reunión
 - [0015](0015-los-saldos-iniciales-son-la-primera-conciliacion.md): Los saldos iniciales son la primera conciliación
 - [0016](0016-la-plata-real-se-compara-antes-del-reparto.md): La plata real se compara antes del reparto
@@ -77,7 +77,7 @@ Busca la zona que vas a tocar y lee sus ADR antes de cambiar código. Un ADR pue
 - [0010](0010-los-montos-van-en-centavos.md): Los montos van en centavos enteros
 - [0011](0011-los-saldos-se-suman-del-libro.md): Los saldos se suman del libro
 - [0012](0012-un-movimiento-conciliado-solo-se-anula.md): Un movimiento conciliado solo se anula
-- [0013](0013-un-acta-cerrada-no-cambia.md): Un acta cerrada no cambia
+- [0013](0013-las-cifras-de-un-acta-cerrada-no-cambian.md): Las cifras de un acta cerrada no cambian
 - [0014](0014-el-acta-se-lee-como-la-hoja.md): El acta se lee como la hoja de la reunión
 - [0015](0015-los-saldos-iniciales-son-la-primera-conciliacion.md): Los saldos iniciales son la primera conciliación
 - [0016](0016-la-plata-real-se-compara-antes-del-reparto.md): La plata real se compara antes del reparto
@@ -86,6 +86,8 @@ Busca la zona que vas a tocar y lee sus ADR antes de cambiar código. Un ADR pue
 - [0019](0019-el-conteo-registra-en-el-libro.md): El conteo registra movimientos del libro
 - [0020](0020-los-avisos-no-bloquean.md): Los avisos no bloquean
 - [0021](0021-desactivar-no-cambia-lo-registrado.md): Desactivar no cambia lo ya registrado
+- [0022](0022-las-reglas-miran-el-tipo-no-el-nombre.md): Las reglas miran el tipo, no el nombre
+- [0023](0023-cada-rubro-es-un-pago-o-un-traslado.md): Cada rubro es un pago o un traslado
 - [0027](0027-el-dominio-decide-y-el-servicio-guarda.md): El dominio decide y el servicio guarda
 - [0028](0028-la-fecha-es-la-de-bogota.md): La fecha es la de Bogotá
 - [0031](0031-los-filtros-del-libro-van-en-la-direccion.md): Los filtros del Libro van en la dirección
@@ -117,6 +119,7 @@ El resto de `src/app`
 - [0008](0008-los-avisos-flotantes-no-interrumpen.md): Los avisos flotantes no interrumpen al tesorero
 - [0009](0009-la-a-de-alfoli-es-un-trazo.md): La A de Alfolí es un trazo, no texto
 - [0010](0010-los-montos-van-en-centavos.md): Los montos van en centavos enteros
+- [0020](0020-los-avisos-no-bloquean.md): Los avisos no bloquean
 - [0021](0021-desactivar-no-cambia-lo-registrado.md): Desactivar no cambia lo ya registrado
 - [0022](0022-las-reglas-miran-el-tipo-no-el-nombre.md): Las reglas miran el tipo, no el nombre
 - [0023](0023-cada-rubro-es-un-pago-o-un-traslado.md): Cada rubro es un pago o un traslado
