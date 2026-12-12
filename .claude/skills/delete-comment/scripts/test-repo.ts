@@ -10,6 +10,7 @@ export function createTestRepo(files: Record<string, string>) {
     ...project,
     inventory: (...args: string[]) => project.script(script('inventory'), ...args),
     check: (...args: string[]) => project.script(script('check'), ...args),
+    delete: (...args: string[]) => project.script(script('delete'), ...args),
   };
 }
 
