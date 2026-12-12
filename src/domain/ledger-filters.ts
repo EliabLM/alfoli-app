@@ -1,6 +1,7 @@
 import type { MoneyAccount } from './accounts';
 import type { LedgerRow } from './ledger';
 import type { Cents } from './money';
+import { offered, onlySet, queryOf, wordFrom, type QueryParams } from './query-filters';
 
 export type EntryStatus = 'PENDING' | 'RECONCILED';
 
@@ -64,36 +65,37 @@ export function filterOptions(rows: readonly LedgerRow[], accounts: readonly Mon
 
 export const STATUS_PARAM: Record<EntryStatus, string> = { PENDING: 'pendiente', RECONCILED: 'conciliado' };
 
-const keyOf = <K extends string>(words: Record<K, string>, word: string | null): K | undefined =>
-  (Object.keys(words) as K[]).find((key) => words[key] === word);
-
 export function filtersToQuery(filters: LedgerFilters): string {
-  const params = new URLSearchParams();
-  const add = (name: string, value: string | undefined) => value && params.set(name, value);
-  add('ministerio', filters.ministryId);
-  add('rubro', filters.lineItemId);
-  add('cuenta', filters.accountId);
-  add('miembro', filters.memberId);
-  add('estado', filters.status && STATUS_PARAM[filters.status]);
-  return params.toString();
+  return queryOf({
+    ministerio: filters.ministryId,
+    rubro: filters.lineItemId,
+    cuenta: filters.accountId,
+    miembro: filters.memberId,
+    estado: filters.status && STATUS_PARAM[filters.status],
+  });
 }
 
-export function readFilters(_params: Pick<URLSearchParams, 'get'>): LedgerFilters {
-  return {};
+export function readFilters(params: QueryParams): LedgerFilters {
+  const id = (name: string) => params.get(name) ?? undefined;
+  return onlySet({
+    ministryId: id('ministerio'),
+    lineItemId: id('rubro'),
+    accountId: id('cuenta'),
+    memberId: id('miembro'),
+    status: wordFrom(params, 'estado', STATUS_PARAM),
+  });
 }
 
-export function offeredFilters(filters: LedgerFilters, _options: FilterOptions): LedgerFilters {
-  return filters;
+export function offeredFilters(filters: LedgerFilters, options: FilterOptions): LedgerFilters {
+  return onlySet({
+    ministryId: offered(options.ministries, filters.ministryId),
+    lineItemId: offered(options.lineItems, filters.lineItemId),
+    accountId: offered(options.accounts, filters.accountId),
+    memberId: offered(options.members, filters.memberId),
+    status: filters.status,
+  });
 }
 
-export function filtersFromQuery(params: Pick<URLSearchParams, 'get'>, options: FilterOptions): LedgerFilters {
-  const known = (items: FilterOption[], name: string) => items.find((item) => item.id === params.get(name))?.id;
-  const filters: LedgerFilters = {
-    ministryId: known(options.ministries, 'ministerio'),
-    lineItemId: known(options.lineItems, 'rubro'),
-    accountId: known(options.accounts, 'cuenta'),
-    memberId: known(options.members, 'miembro'),
-    status: keyOf(STATUS_PARAM, params.get('estado')),
-  };
-  return Object.fromEntries(Object.entries(filters).filter(([, value]) => value));
+export function filtersFromQuery(params: QueryParams, options: FilterOptions): LedgerFilters {
+  return offeredFilters(readFilters(params), options);
 }
