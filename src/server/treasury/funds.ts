@@ -67,7 +67,8 @@ export function setFundRestricted(db: Db, userId: string, fundId: string, restri
 
 export function deleteFund(db: Db, userId: string, fundId: string): Promise<void> {
   return asTreasurer(db, userId, async ({ tx, log }) => {
-    const entryCount = (await tx.entry.count({ where: { fundId } })) + (await tx.fundEntry.count({ where: { fundId } }));
+    const entryCount =
+      (await tx.entry.count({ where: { OR: [{ fundId }, { toFundId: fundId }] } })) + (await tx.fundEntry.count({ where: { fundId } }));
     const destinationOf = await tx.lineItem.findMany({ where: { toFundId: fundId }, select: { name: true }, orderBy: { name: 'asc' } });
     const { fund } = orThrow(
       planFundDeletion(await loadFunds(tx), fundId, { entryCount, destinationOf: destinationOf.map((lineItem) => lineItem.name) }),

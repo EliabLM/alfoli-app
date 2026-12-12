@@ -8,6 +8,6 @@ El dominio decide y explica con un mensaje. La base de datos sostiene además la
 - **La clase del ingreso:** un ingreso del fondo General es diezmo u ofrenda, y los demás no llevan clase. Una prueba que busca otro rechazo le pone clase al ingreso o usa un fondo apartado; si no, fallaría antes por la clase.
 - **Los rubros:** un traslado lleva su fondo y un pago no, no hay dos del mismo rubro fijo y los fijos no se desactivan.
 - **Todo es de la misma iglesia:** un movimiento, un rubro o una línea del reparto no apunta a algo de otra.
-- **Lo que ya se usó no se borra** ([0021](0021-desactivar-no-cambia-lo-registrado.md)). Cuentan los movimientos del libro, las líneas de un reparto aunque estén en cero, las salidas de un fondo y los rubros que apuntan a él. Lo respaldan las llaves foráneas con `ON DELETE RESTRICT`. Al borrar un fondo, el servicio todavía no cuenta los traslados que recibió: ahí lo impide solo la base, con un error sin explicar (#273).
+- **Lo que ya se usó no se borra** ([0021](0021-desactivar-no-cambia-lo-registrado.md)). Cuentan los movimientos del libro, las líneas de un reparto aunque estén en cero, las salidas de un fondo y los rubros que apuntan a él. Lo respaldan las llaves foráneas con `ON DELETE RESTRICT`. En un fondo, los movimientos son también los traslados que recibió, aunque ningún rubro apunte ya a él.
 
 Aplica a: `prisma/migrations` y `src/server/treasury`.
