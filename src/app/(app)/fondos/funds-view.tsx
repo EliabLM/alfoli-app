@@ -17,6 +17,7 @@ import { Toast } from '@/components/ui/toast';
 import { cn } from '@/lib/utils';
 import { INITIAL_FORM_STATE, type FormState } from '../form-state';
 import { NotLoaded } from '../load-state';
+import { orOffline } from '../or-offline';
 import { MORE_HREF } from '../navigation';
 import { useReloadable } from '../use-reloadable';
 import { CreateFundDialog } from './create-fund-dialog';
@@ -348,7 +349,7 @@ export function FundsView({ overview, canWrite, actions }: { overview: FundsOver
         <CreateFundDialog
           open={creating}
           onOpenChange={setCreating}
-          action={actions.create}
+          action={orOffline(actions.create, 'No se creó el fondo. Revise la conexión e intente de nuevo.')}
           onCreated={({ name, id }) => {
             newId.current = id;
             changed(`Se creó el fondo «${name}» y su rubro de traslado. Saldrá en el próximo reparto.`);
