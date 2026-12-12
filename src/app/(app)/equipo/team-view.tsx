@@ -162,7 +162,10 @@ function InviteSheet({ action, onClose, onDone }: { action: Action; onClose: () 
 }
 
 function ResendButton({ invitationId, action, onDone, className }: { invitationId: string; action: Action; onDone: (link: string, email: null) => void; className?: string }) {
-  const [state, submit, pending] = useActionState(action, INITIAL_FORM_STATE);
+  const [state, submit, pending] = useActionState(
+    orOffline(action, 'No pudimos crear el enlace nuevo. Revise la conexión e intente de nuevo.'),
+    INITIAL_FORM_STATE,
+  );
   useEffect(() => {
     if (state.done && state.link) onDone(state.link, null);
     // eslint-disable-next-line react-hooks/exhaustive-deps
