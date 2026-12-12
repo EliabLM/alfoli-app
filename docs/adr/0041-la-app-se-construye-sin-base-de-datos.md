@@ -8,4 +8,4 @@ A cambio, quien revisa la configuración es `src/instrumentation.ts`: si falta u
 
 El cliente se guarda en `globalThis` para que la recarga en desarrollo use siempre el mismo grupo de conexiones.
 
-Aplica a: `src/server/db.ts` `src/instrumentation.ts` y `next.config.ts`.
+Aplica a: `src/server/db.ts`, `src/instrumentation.ts` y `next.config.ts`.

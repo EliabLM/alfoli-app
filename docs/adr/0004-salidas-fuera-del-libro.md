@@ -29,4 +29,4 @@ Un fondo nuevo puede traer lo que ya tenía en papel. Es opcional, dejarlo vací
 
 **Un movimiento viejo de un fondo apartado** sale en ella como «Del libro», y se corrige o se anula en el Libro, como antes. El servicio ya no registra movimientos así, de modo que una prueba que necesita uno lo escribe directo en la base, con el rol de la app y bajo RLS.
 
-Aplica a: `src/domain/fund-ledger.ts`, `src/server/treasury`, `src/app/(app)/fondos` y `src/test/old-entries.ts`.
+Aplica a: `src/domain/fund-ledger.ts`, `src/domain/funds.ts`, `src/domain/ledger.ts`, `src/domain/ledger-filters.ts`, `src/domain/warnings.ts`, `src/server/treasury`, `src/app/(app)/fondos` y `src/test/old-entries.ts`.

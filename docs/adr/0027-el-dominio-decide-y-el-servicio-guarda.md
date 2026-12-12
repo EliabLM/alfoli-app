@@ -10,4 +10,4 @@ Lo que llega a una server action viene del navegador: del reparto solo se toman 
 
 La pantalla de corregir un movimiento vuelve solo a sitios conocidos, y no a la dirección que venga en la URL.
 
-Aplica a: `src/domain`, `src/server/treasury` los formularios de `src/app` y `eslint.config.mjs`.
+Aplica a: `src/domain`, `src/server/treasury`, los formularios de `src/app` y `eslint.config.mjs`.

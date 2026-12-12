@@ -113,7 +113,7 @@ Busca la zona que vas a tocar y lee sus ADR antes de cambiar código. Un ADR pue
 - [0048](0048-lo-que-falta-se-marca-al-guardar.md): Lo que falta se marca solo después de guardar
 - [0049](0049-en-el-celular-una-parte-a-la-vez.md): En el celular, una parte a la vez
 - [0050](0050-un-enlace-que-abre-un-formulario-tiene-su-direccion.md): Un enlace que abre un formulario tiene su propia dirección
-- [0052](0052-cada-pantalla-tiene-sus-estados-de-cargando-y-no-cargo.md): Cada pantalla tiene sus estados de «Cargando» y «No cargó»
+- [0052](0052-que-pantallas-tienen-cargando-y-no-cargo.md): Qué pantallas tienen «Cargando» y «No cargó»
 - [0053](0053-los-colores-salen-de-los-tokens.md): Los colores salen de los tokens
 - [0057](0057-la-app-trata-de-usted.md): La app trata de usted
 - [0059](0059-un-texto-largo-se-rechaza-no-se-corta.md): Un texto largo se rechaza, no se corta
@@ -140,7 +140,7 @@ Busca la zona que vas a tocar y lee sus ADR antes de cambiar código. Un ADR pue
 - [0034](0034-cada-cambio-se-guarda-con-su-bitacora.md): Cada cambio se guarda en una transacción, con su registro en la bitácora
 - [0045](0045-la-pantalla-vuelve-a-pedir-los-datos.md): La pantalla vuelve a pedir los datos después de escribir
 - [0046](0046-sin-las-cifras-nuevas-no-se-muestran-las-de-antes.md): Sin las cifras nuevas no se muestran las de antes
-- [0052](0052-cada-pantalla-tiene-sus-estados-de-cargando-y-no-cargo.md): Cada pantalla tiene sus estados de «Cargando» y «No cargó»
+- [0052](0052-que-pantallas-tienen-cargando-y-no-cargo.md): Qué pantallas tienen «Cargando» y «No cargó»
 - [0053](0053-los-colores-salen-de-los-tokens.md): Los colores salen de los tokens
 - [0057](0057-la-app-trata-de-usted.md): La app trata de usted
 - [0059](0059-un-texto-largo-se-rechaza-no-se-corta.md): Un texto largo se rechaza, no se corta
@@ -181,7 +181,7 @@ El resto de `src/app`
 - [0049](0049-en-el-celular-una-parte-a-la-vez.md): En el celular, una parte a la vez
 - [0050](0050-un-enlace-que-abre-un-formulario-tiene-su-direccion.md): Un enlace que abre un formulario tiene su propia dirección
 - [0051](0051-las-secciones-salen-de-una-sola-lista-por-rol.md): Las secciones salen de una sola lista por rol
-- [0052](0052-cada-pantalla-tiene-sus-estados-de-cargando-y-no-cargo.md): Cada pantalla tiene sus estados de «Cargando» y «No cargó»
+- [0052](0052-que-pantallas-tienen-cargando-y-no-cargo.md): Qué pantallas tienen «Cargando» y «No cargó»
 - [0053](0053-los-colores-salen-de-los-tokens.md): Los colores salen de los tokens
 - [0054](0054-las-fuentes-viven-en-el-repo.md): Las fuentes viven en el repo
 - [0055](0055-cada-pagina-declara-solo-su-nombre.md): Cada página declara solo su nombre

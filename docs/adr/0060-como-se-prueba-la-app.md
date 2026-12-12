@@ -2,7 +2,7 @@
 
 Vitest tiene tres proyectos:
 
-- **`unit`:** código puro, como el dominio, sin base de datos.
+- **`unit`:** las pruebas `*.test.ts` de `src`, `scripts` y las skills, como las del dominio, sin base de datos.
 - **`component`:** componentes de React en un navegador simulado, sin base de datos ni servidor. `tsconfig` deja el JSX como está para Next, así que las pruebas lo compilan en `vitest.config.ts`.
 - **`integration`:** contra un PostgreSQL 17 real (`DATABASE_URL` y `DATABASE_URL_APP`). Los archivos corren uno a la vez, porque comparten la base. Los valores de Better Auth son inventados y no sirven en ningún despliegue.
 
