@@ -1,6 +1,6 @@
 # Las listas largas se filtran en el servidor y van por páginas
 
-Con cinco mil movimientos, abrir el Libro mandaba 18 MB al navegador. Ahora el servidor filtra toda la historia y entrega 30 filas, y «Cargar más» trae las 30 siguientes. Lo usan el Libro y la Bitácora; las demás tablas del spec [#255](https://github.com/EliabLM/alfoli-app/issues/255) parten de las mismas piezas.
+Con cinco mil movimientos, abrir el Libro mandaba 18 MB al navegador. Ahora el servidor filtra toda la historia y entrega 30 filas, y «Cargar más» trae las 30 siguientes. Lo usan el Libro, la Bitácora y las conciliaciones cerradas; las demás tablas del spec [#255](https://github.com/EliabLM/alfoli-app/issues/255) parten de las mismas piezas.
 
 - **En el Libro se calcula todo y después se filtra y se parte.** El servicio lee todos los movimientos, el dominio suma el saldo de cada uno sobre el libro entero y solo entonces se filtra y se toma la página ([0011](0011-los-saldos-se-suman-del-libro.md)). Los saldos por cuenta, el sobregiro y los totales de diezmos salen de ese mismo cálculo, así que ni un filtro ni una página los cambia. No se suma en SQL: serían dos reglas de saldo que mantener iguales.
 - **El cursor es una posición, no una fila ni un número de página.** En el Libro es la fecha, el instante en que se registró y el id, el orden con el que se suma el saldo. Si algo se registra, se corrige o se borra, incluso la fila de donde salió el cursor, la página siguiente empieza en el mismo lugar.
@@ -19,6 +19,16 @@ La sección «Pagos a personas vinculadas» sigue mostrando todos los suyos: no 
 La Bitácora solo crece y no calcula cifras sobre lo anterior, así que no hace falta leerla entera: el filtro va en la consulta, se cuenta lo filtrado y se piden una fila más de las que se muestran. `pageFrom` arma con eso la misma página que `pageOf`. El cursor es el `seq` del último registro mostrado y la revisión, cuántos registros tiene la bitácora sin filtrar.
 
 «Sobre qué» sale de la entidad de cada registro (`AUDIT_TOPICS`), no de la acción: una acción nueva sobre una entidad conocida cae sola en su grupo. Una entidad nueva hay que agregarla a un grupo.
+
+## Las conciliaciones cerradas
+
+- **Se lee todo y se parte en el dominio,** como el Libro: las diferencias de cada una salen de lo que había en el libro al cerrarla ([0013](0013-las-cifras-de-un-acta-cerrada-no-cambian.md)). `closedPage` deja las que tocan las fechas y toma la página, y las diferencias se calculan solo para las de esa página.
+- **Van de la última cerrada a la primera,** y el cursor es el momento del cierre, el de la apertura y el id. La revisión es la misma del Libro.
+- **Las fechas miran la quincena que la nombra,** no el día de la reunión ni las fechas de sus movimientos ([0002](0002-el-corte-es-la-reunion.md)): del 1 al 15 o del 16 a fin de mes. Sale si un solo día de la quincena cae en el rango (`touchesFortnight`). La de los saldos iniciales usa la quincena de la fecha de los saldos.
+- **La abierta va aparte,** arriba: no entra en el filtro ni en el total.
+- **La pantalla de Conciliación ya no recibe las cerradas con la abierta** (`loadMeeting` las quita): llegarían todas al navegador. El servicio las sigue calculando para el Libro y para las cifras de la abierta.
+- **La lista dice poco de cada una,** como el Design: quincena, reunión, movimientos y cómo cerró (`closingSummary`). Los presentes, las notas y el traslado al Diezmo de diezmos están en el acta.
+- **Al abrirse vuelve a pedir,** para que volver atrás desde un acta no muestre una lista vieja ([0045](0045-la-pantalla-vuelve-a-pedir-los-datos.md)).
 
 ## Las fechas
 
@@ -46,4 +56,4 @@ Mientras hay resumen, reemplaza la tarjeta de los saldos por cuenta; la cuenta s
 
 Las piezas comunes son `pageOf` y `pageFrom` (`src/domain/pagination.ts`), `src/domain/query-filters.ts`, `src/domain/date-filters.ts`, `usePages`, `LoadMore` y `FilterBar`.
 
-Aplica a: `src/domain/pagination.ts`, `src/domain/query-filters.ts`, `src/domain/date-filters.ts`, `src/domain/audit-filters.ts`, `src/domain/entry-kinds.ts`, `src/domain/range-summary.ts`, `src/domain/ledger-filters.ts`, `src/domain/ledger-page.ts`, `src/server/treasury/ledger.ts`, `src/server/treasury/audit.ts`, `src/app/(app)/use-pages.ts`, `src/app/(app)/load-more.tsx`, `src/app/(app)/filter-bar.tsx`, `src/app/(app)/libro` y `src/app/(app)/bitacora`.
+Aplica a: `src/domain/pagination.ts`, `src/domain/query-filters.ts`, `src/domain/date-filters.ts`, `src/domain/audit-filters.ts`, `src/domain/entry-kinds.ts`, `src/domain/range-summary.ts`, `src/domain/ledger-filters.ts`, `src/domain/ledger-page.ts`, `src/domain/reconciliation-page.ts`, `src/server/treasury/ledger.ts`, `src/server/treasury/audit.ts`, `src/server/treasury/reconciliations.ts`, `src/app/(app)/use-pages.ts`, `src/app/(app)/load-more.tsx`, `src/app/(app)/filter-bar.tsx`, `src/app/(app)/libro`, `src/app/(app)/bitacora` y `src/app/(app)/conciliacion`.
