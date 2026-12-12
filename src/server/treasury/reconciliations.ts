@@ -1,5 +1,8 @@
 import { randomUUID } from 'node:crypto';
 import type { MoneyAccount } from '@/domain/accounts';
+import type { DateRange } from '@/domain/date-filters';
+import type { Page } from '@/domain/pagination';
+import type { ClosedPageRequest } from '@/domain/reconciliation-page';
 import { countedCashCheck, countSheet, planCountedCash, type CountedCash, type CountSheet } from '@/domain/count';
 import {
   accountDifferences,
@@ -106,6 +109,12 @@ export type ClosedReconciliation = Reconciliation & {
   differences: AccountDifference[];
   titheTransfer: bigint | null;
 };
+
+export type ClosedList = Page<ClosedReconciliation> & { revision: number; filters: DateRange };
+
+export function listClosedReconciliations(db: Db, userId: string, { filters = {}, after }: ClosedPageRequest = {}): Promise<ClosedList> {
+  return inChurchOf(db, userId, async () => ({ rows: [], total: 0, nextCursor: after ?? null, revision: 0, filters }));
+}
 
 export type Reconciliations = {
   open:

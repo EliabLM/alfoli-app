@@ -98,6 +98,7 @@ const NOT_WRITES = new Set([
   'getEntry',
   'getEntryRow',
   'getReconciliations',
+  'listClosedReconciliations',
   'getMinutes',
   'loadMinutes',
   'getHome',
