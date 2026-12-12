@@ -1,0 +1,32 @@
+import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { saveLooseCashAction } from './actions';
+import { LooseCash } from './loose-cash';
+
+vi.mock('./actions', () => ({ saveLooseCashAction: vi.fn(), deleteLooseCashAction: vi.fn() }));
+
+afterEach(cleanup);
+
+const UNSURE = 'No sabemos si se guardó. Cuando vuelva la conexión, revise si ya aparece antes de repetirlo.';
+const line = { id: 'e1', date: '2026-11-30', concept: 'Ofrenda inventada', amount: 500_000n } as unknown as Parameters<typeof LooseCash>[0]['lines'][number];
+
+const show = () =>
+  render(<LooseCash reconciliationId="r1" lines={[line]} canWrite reloading={{ status: 'ready', retry: () => {} }} onSaved={() => {}} />);
+const amount = () => screen.getByLabelText<HTMLInputElement>('Monto');
+
+describe('la ofrenda sin conexión (issue 281)', () => {
+  it.each([
+    ['al anotarla', null, 'Guardar ofrenda'],
+    ['al corregirla', 'Corregir Ofrenda inventada', 'Guardar cambios'],
+  ])('%s dice que no sabe si se guardó y conserva lo escrito', async (_, edit, submit) => {
+    vi.mocked(saveLooseCashAction).mockRejectedValue(new TypeError('Failed to fetch'));
+    show();
+    if (edit) fireEvent.click(screen.getByRole('button', { name: edit }));
+    fireEvent.change(amount(), { target: { value: '7000' } });
+
+    fireEvent.click(screen.getByRole('button', { name: submit }));
+
+    expect((await screen.findByRole('alert')).textContent).toBe(UNSURE);
+    expect(amount().value).toBe('7.000');
+  });
+});
