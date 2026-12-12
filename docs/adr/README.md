@@ -150,6 +150,7 @@ Busca la zona que vas a tocar y lee sus ADR antes de cambiar código. Un ADR pue
 - [0057](0057-la-app-trata-de-usted.md): La app trata de usted
 - [0059](0059-un-texto-largo-se-rechaza-no-se-corta.md): Un texto largo se rechaza, no se corta
 - [0060](0060-como-se-prueba-la-app.md): Cómo se prueba la app
+- [0061](0061-repetir-un-envio-no-registra-dos-veces.md): Repetir un envío no registra la plata dos veces
 
 ## Las demás pantallas y el marco de la app
 
