@@ -1,6 +1,6 @@
 # Las listas largas se filtran en el servidor y van por páginas
 
-Con cinco mil movimientos, abrir el Libro mandaba 18 MB al navegador. Ahora el servidor filtra toda la historia y entrega 30 filas, y «Cargar más» trae las 30 siguientes. El Libro es la primera tabla que lo usa; las demás del spec [#255](https://github.com/EliabLM/alfoli-app/issues/255) parten de las mismas piezas.
+Con cinco mil movimientos, abrir el Libro mandaba 18 MB al navegador. Ahora el servidor filtra toda la historia y entrega 30 filas, y «Cargar más» trae las 30 siguientes. Lo usan el Libro y la Bitácora; las demás tablas del spec [#255](https://github.com/EliabLM/alfoli-app/issues/255) parten de las mismas piezas.
 
 - **En el Libro se calcula todo y después se filtra y se parte.** El servicio lee todos los movimientos, el dominio suma el saldo de cada uno sobre el libro entero y solo entonces se filtra y se toma la página ([0011](0011-los-saldos-se-suman-del-libro.md)). Los saldos por cuenta, el sobregiro y los totales de diezmos salen de ese mismo cálculo, así que ni un filtro ni una página los cambia. No se suma en SQL: serían dos reglas de saldo que mantener iguales.
 - **El cursor es una posición, no una fila ni un número de página.** En el Libro es la fecha, el instante en que se registró y el id, el orden con el que se suma el saldo. Si algo se registra, se corrige o se borra, incluso la fila de donde salió el cursor, la página siguiente empieza en el mismo lugar.
@@ -14,6 +14,22 @@ No se agregó ningún índice: la consulta del Libro lee todos los movimientos d
 
 La sección «Pagos a personas vinculadas» sigue mostrando todos los suyos: no es una de las tablas del spec.
 
-Las piezas comunes son `pageOf` (`src/domain/pagination.ts`), `src/domain/query-filters.ts`, `usePages` y `LoadMore`.
+## La Bitácora corta en la base
 
-Aplica a: `src/domain/pagination.ts`, `src/domain/query-filters.ts`, `src/domain/ledger-page.ts`, `src/server/treasury/ledger.ts`, `src/app/(app)/use-pages.ts`, `src/app/(app)/load-more.tsx` y `src/app/(app)/libro`.
+La Bitácora solo crece y no calcula cifras sobre lo anterior, así que no hace falta leerla entera: el filtro va en la consulta, se cuenta lo filtrado y se piden una fila más de las que se muestran. `pageFrom` arma con eso la misma página que `pageOf`. El cursor es el `seq` del último registro mostrado y la revisión, cuántos registros tiene la bitácora sin filtrar.
+
+«Sobre qué» sale de la entidad de cada registro (`AUDIT_TOPICS`), no de la acción: una acción nueva sobre una entidad conocida cae sola en su grupo. Una entidad nueva hay que agregarla a un grupo.
+
+## Las fechas
+
+- En la dirección van `desde` y `hasta` como días (`AAAA-MM-DD`). Un atajo escribe las dos, así que el enlace dice lo mismo otro día; el atajo se ve marcado cuando las fechas coinciden con él.
+- Los atajos de quincena salen de `fortnightOf`, la misma función con la que se nombra una conciliación ([0002](0002-el-corte-es-la-reunion.md)): la anterior termina donde ella dice y esta es la que sigue.
+- Si `desde` es posterior a `hasta`, las dos se quedan en la dirección para poder corregirlas, pero no filtran.
+
+## La barra
+
+`FilterBar` recibe los filtros como datos (fechas, u opciones de una o varias) y pinta las píldoras del PC, la hoja del celular y los filtros puestos. Cada tabla pasa los suyos; `ListSection` la deja pegada arriba en el celular y `NoResults` es el «sin resultados».
+
+Las piezas comunes son `pageOf` y `pageFrom` (`src/domain/pagination.ts`), `src/domain/query-filters.ts`, `src/domain/date-filters.ts`, `usePages`, `LoadMore` y `FilterBar`.
+
+Aplica a: `src/domain/pagination.ts`, `src/domain/query-filters.ts`, `src/domain/date-filters.ts`, `src/domain/audit-filters.ts`, `src/domain/ledger-page.ts`, `src/server/treasury/ledger.ts`, `src/server/treasury/audit.ts`, `src/app/(app)/use-pages.ts`, `src/app/(app)/load-more.tsx`, `src/app/(app)/filter-bar.tsx`, `src/app/(app)/libro` y `src/app/(app)/bitacora`.

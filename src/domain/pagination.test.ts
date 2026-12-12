@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { PAGE_SIZE, pageOf } from './pagination';
+import { PAGE_SIZE, pageFrom, pageOf, pageSize } from './pagination';
 
 const position = (item: number) => String(item).padStart(4, '0');
 const newestFirst = (from: number, to: number) => Array.from({ length: from - to + 1 }, (_, index) => from - index);
@@ -38,5 +38,31 @@ describe('pageOf', () => {
     expect(pageOf(list, position, { size: 60 })).toEqual({ rows: newestFirst(75, 16), total: 75, nextCursor: '0016' });
     expect(pageOf(list, position, { size: 200 }).rows).toEqual(list);
     for (const size of [0, -5, 3, Number.NaN]) expect(pageOf(list, position, { size }).rows).toHaveLength(30);
+  });
+});
+
+describe('pageFrom: a page the database already cut', () => {
+  const rows = (count: number) => Array.from({ length: count }, (_, index) => `${100 - index}`);
+  const same = (row: string) => row;
+
+  it('keeps one page and points to the last row it shows when there are more', () => {
+    const page = pageFrom(rows(PAGE_SIZE + 1), 90, same);
+
+    expect(page.rows).toEqual(rows(PAGE_SIZE));
+    expect(page.total).toBe(90);
+    expect(page.nextCursor).toBe(rows(PAGE_SIZE).at(-1));
+  });
+
+  it('has no cursor when nothing is left', () => {
+    expect(pageFrom(rows(3), 33, same)).toEqual({ rows: rows(3), total: 33, nextCursor: null });
+    expect(pageFrom([], 0, same)).toEqual({ rows: [], total: 0, nextCursor: null });
+  });
+
+  it('keeps as many as asked, and never less than a page', () => {
+    expect(pageFrom(rows(61), 61, same, 60).rows).toHaveLength(60);
+    expect(pageFrom(rows(31), 31, same, 2).rows).toHaveLength(PAGE_SIZE);
+    expect(pageSize()).toBe(PAGE_SIZE);
+    expect(pageSize(75.9)).toBe(75);
+    expect(pageSize(Number.NaN)).toBe(PAGE_SIZE);
   });
 });

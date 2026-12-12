@@ -1,17 +1,24 @@
 'use client';
 
 import Link from 'next/link';
-import { useState, useTransition } from 'react';
-import { Check, ChevronDown, ChevronRight, ChevronUp, DollarSign, Loader2, Mail, Pencil, User, X, type LucideIcon } from 'lucide-react';
+import { usePathname, useSearchParams } from 'next/navigation';
+import { useState } from 'react';
+import { Check, ChevronDown, ChevronRight, ChevronUp, DollarSign, Mail, Pencil, User, X, type LucideIcon } from 'lucide-react';
 import type { AuditIcon, AuditTone } from '@/domain/audit';
+import { AUDIT_TOPICS, auditFiltersToQuery, offeredAuditFilters, readAuditFilters, type AuditFilters, type AuditTopic } from '@/domain/audit-filters';
+import { activeRange } from '@/domain/date-filters';
 import { dayHeading } from '@/domain/time';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { cn } from '@/lib/utils';
+import { FilterBar, ListSection, NoResults, type Filter } from '../filter-bar';
+import { NotLoaded } from '../load-state';
+import { LoadMore, type Noun } from '../load-more';
+import { usePages, type PagesRequest } from '../use-pages';
 import { BackLink } from './back-link';
 import { ChangesTable } from './changes';
-import type { AuditBatch, AuditItem } from './items';
+import type { AuditBook, AuditItem } from './items';
 
 const ICON: Record<AuditIcon, LucideIcon> = { money: DollarSign, edit: Pencil, user: User, mail: Mail, void: X, check: Check };
 const ICON_TONE: Record<AuditIcon, string> = {
@@ -39,18 +46,18 @@ function byDay(items: AuditItem[]): { day: string; dayText: string; items: Audit
   return days;
 }
 
-function AuditList({ items, today }: { items: AuditItem[]; today: string }) {
+function AuditList({ items, today, query, busy }: { items: AuditItem[]; today: string; query: string; busy: boolean }) {
   return (
-    <div className="flex flex-col gap-3 md:hidden">
+    <div aria-busy={busy} className={cn('flex flex-col gap-3 md:hidden', busy && 'opacity-60')}>
       {byDay(items).map((day) => (
         <section key={day.day} aria-label={day.dayText} className="flex flex-col gap-2">
-          <h2 className="text-xs font-semibold tracking-[0.04em] text-muted-foreground">{dayHeading(day.day, today)}</h2>
+          <h3 className="font-sans text-xs font-semibold tracking-[0.04em] text-muted-foreground">{dayHeading(day.day, today)}</h3>
           <Card asChild className="divide-y divide-secondary px-1">
             <ul>
               {day.items.map((item) => (
                 <li key={item.id}>
                   <Link
-                    href={`/bitacora/${item.id}`}
+                    href={query ? `/bitacora/${item.id}?${query}` : `/bitacora/${item.id}`}
                     className="flex min-h-16 items-center gap-3 rounded-xl p-2.5 outline-none hover:bg-secondary focus-visible:ring-[3px] focus-visible:ring-ring/40"
                   >
                     <ToneIcon icon={item.icon} />
@@ -86,7 +93,7 @@ function ToneIcon({ icon }: { icon: AuditIcon }) {
   );
 }
 
-function AuditTable({ items }: { items: AuditItem[] }) {
+function AuditTable({ items, busy }: { items: AuditItem[]; busy: boolean }) {
   const [open, setOpen] = useState<Set<string>>(new Set());
   const toggle = (id: string) =>
     setOpen((current) => {
@@ -96,7 +103,7 @@ function AuditTable({ items }: { items: AuditItem[] }) {
     });
 
   return (
-    <Card className="hidden overflow-x-auto md:block">
+    <div aria-busy={busy} className={cn('hidden overflow-x-auto md:block', busy && 'opacity-60')}>
       <table className="w-full min-w-[880px] border-collapse text-sm">
         <thead>
           <tr className="border-b border-border text-left text-xs font-semibold tracking-[0.04em] text-muted-foreground">
@@ -155,41 +162,70 @@ function AuditTable({ items }: { items: AuditItem[] }) {
           })}
         </tbody>
       </table>
-    </Card>
+    </div>
   );
 }
 
-export type AuditActions = (cursor: string) => Promise<AuditBatch>;
+const RECORDS: Noun = ['registro', 'registros'];
+const NO_RECORDS = 'Ningún registro coincide con los filtros.';
+
+function filterFields(filters: AuditFilters, people: AuditBook['people'], today: string, change: (next: AuditFilters) => void): Filter[] {
+  const { from, to, userId, topics = [] } = filters;
+  return [
+    {
+      key: 'dates',
+      label: 'Fechas',
+      type: 'dates',
+      range: { from, to },
+      today,
+      onChange: (range) => change({ ...filters, from: range.from, to: range.to }),
+    },
+    {
+      key: 'who',
+      label: 'Quién',
+      type: 'options',
+      options: people.map((person) => ({ value: person.id, label: person.name })),
+      selected: userId ? [userId] : [],
+      sheet: 'chips',
+      onChange: ([next]) => change({ ...filters, userId: next }),
+    },
+    {
+      key: 'topics',
+      label: 'Sobre qué',
+      type: 'options',
+      options: AUDIT_TOPICS.map((topic) => ({ value: topic.id, label: topic.name })),
+      selected: topics,
+      multiple: true,
+      sheet: 'chips',
+      onChange: (next) => change({ ...filters, topics: next as AuditTopic[] }),
+    },
+  ];
+}
 
 export function AuditView({
   churchName,
   today,
-  first,
-  loadMore,
+  initial,
+  load,
 }: {
   churchName: string;
   today: string;
-  first: AuditBatch;
-  loadMore: AuditActions;
+  initial: AuditBook;
+  load: (request: PagesRequest) => Promise<AuditBook>;
 }) {
-  const [items, setItems] = useState(first.items);
-  const [cursor, setCursor] = useState(first.nextCursor);
-  const [failed, setFailed] = useState(false);
-  const [pending, start] = useTransition();
-
-  const more = () => {
-    if (!cursor) return;
-    setFailed(false);
-    start(async () => {
-      try {
-        const next = await loadMore(cursor);
-        setItems((current) => [...current, ...next.items]);
-        setCursor(next.nextCursor);
-      } catch {
-        setFailed(true);
-      }
-    });
+  const params = useSearchParams();
+  const pathname = usePathname();
+  const asked = readAuditFilters(params);
+  const { data: book, filtering: waiting, status, retry, more, moreStatus } = usePages(initial, load, auditFiltersToQuery(asked));
+  const filters = offeredAuditFilters(asked, book.people);
+  const range = activeRange(book.filters);
+  const filtered = Boolean(range.from || range.to || book.filters.userId || book.filters.topics);
+  const { rows, total } = book.page;
+  const setFilters = (next: AuditFilters) => {
+    const query = auditFiltersToQuery(next);
+    window.history.replaceState(null, '', query ? `${pathname}?${query}` : pathname);
   };
+  const clear = () => setFilters({});
 
   return (
     <>
@@ -203,27 +239,46 @@ export function AuditView({
         </p>
       </header>
 
-      {items.length === 0 ? (
+      {status !== 'ready' ? (
+        <Card className="px-4">
+          <NotLoaded reloading={{ status, retry }} what="los registros" />
+        </Card>
+      ) : total === 0 && !filtered && !waiting ? (
         <Card className="px-5 py-8 text-center text-[15px] text-muted-foreground">Todavía no hay nada en la bitácora.</Card>
       ) : (
-        <>
-          <AuditList items={items} today={today} />
-          <AuditTable items={items} />
-        </>
-      )}
-
-      {failed && (
-        <p role="alert" className="text-center text-sm text-destructive">
-          No pudimos cargar los días anteriores. Intente de nuevo.
-        </p>
-      )}
-      {cursor && (
-        <div className="flex justify-center">
-          <Button type="button" variant="outline" size="lg" disabled={pending} onClick={more} className="w-full md:w-auto">
-            {pending && <Loader2 aria-hidden="true" className="animate-spin" />}
-            Ver días anteriores
-          </Button>
-        </div>
+        <ListSection titleId="records-title">
+          <FilterBar
+            title="Registros"
+            titleId="records-title"
+            groupLabel="Filtros de la bitácora"
+            sheetTitle="Filtrar la bitácora"
+            filters={filterFields(filters, book.people, today, setFilters)}
+            shown={rows.length}
+            total={total}
+            noun={RECORDS}
+            waiting={waiting}
+            onClear={clear}
+          />
+          {total === 0 && !waiting ? (
+            <NoResults title={NO_RECORDS} onClear={clear} />
+          ) : (
+            <>
+              <AuditList items={rows} today={today} query={book.query} busy={waiting} />
+              <AuditTable items={rows} busy={waiting} />
+            </>
+          )}
+          {!waiting && (
+            <LoadMore
+              shown={rows.length}
+              total={total}
+              noun={RECORDS}
+              filtered={filtered}
+              status={moreStatus}
+              onMore={more}
+              className="md:border-t md:border-border md:px-4 md:py-4"
+            />
+          )}
+        </ListSection>
       )}
     </>
   );

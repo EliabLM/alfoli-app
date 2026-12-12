@@ -64,13 +64,12 @@ const book = (over: Partial<LedgerBook> = {}): LedgerBook => ({
 
 const none = book({ page: { rows: [], total: 0, nextCursor: null }, query: 'estado=conciliado', filters: { status: 'RECONCILED' } });
 
-function open() {
+function open(initial: LedgerBook = book()) {
   const asked: { request: PagesRequest; reply: (value: LedgerBook) => Promise<void> }[] = [];
   const load = (request: PagesRequest) =>
     new Promise<LedgerBook>((resolve) => {
       asked.push({ request, reply: (value) => act(async () => resolve(value)) });
     });
-  const initial = book();
   const view = (
     <LedgerView
       churchName="Iglesia de Prueba"
@@ -123,5 +122,43 @@ describe('LedgerView: the pages of the book', () => {
     expect(screen.getByText('Sin resultados')).toBeTruthy();
     expect(table().getByText('Ningún movimiento coincide con los filtros.')).toBeTruthy();
     expect(screen.getByRole('region', { name: 'Saldos por cuenta' }).textContent).toContain('$50.000');
+  });
+});
+
+describe('LedgerView: the common filter bar (#257)', () => {
+  const offered = { ministries: [{ id: 'm-1', name: 'Alabanzas' }], lineItems: [], members: [], accounts: [{ id: 'a-ef', name: 'Efectivo', active: true }] };
+
+  it('picks a filter in its pill, and puts it in the address', () => {
+    const replace = vi.spyOn(window.history, 'replaceState');
+    open(book({ options: offered }));
+
+    fireEvent.click(within(table().getByRole('group', { name: 'Filtros del libro' })).getByRole('button', { name: 'Ministerio' }));
+    fireEvent.click(within(screen.getByRole('dialog', { name: 'Ministerio' })).getByRole('button', { name: 'Alabanzas' }));
+
+    expect(replace).toHaveBeenLastCalledWith(null, '', '/libro?ministerio=m-1');
+    replace.mockRestore();
+  });
+
+  it('lists what is put, each one with a way to take it away', () => {
+    const replace = vi.spyOn(window.history, 'replaceState');
+    address.query = 'ministerio=m-1&estado=pendiente';
+    open(book({ options: offered, filters: { ministryId: 'm-1', status: 'PENDING' }, query: 'ministerio=m-1&estado=pendiente' }));
+
+    const applied = within(table().getByRole('group', { name: 'Filtros puestos' }));
+    expect(applied.getByText('30 de 50 movimientos')).toBeTruthy();
+    fireEvent.click(applied.getByRole('button', { name: 'Quitar el filtro Alabanzas' }));
+    expect(replace).toHaveBeenLastCalledWith(null, '', '/libro?estado=pendiente');
+    fireEvent.click(applied.getByRole('button', { name: 'Quitar filtros' }));
+    expect(replace).toHaveBeenLastCalledWith(null, '', '/libro');
+    replace.mockRestore();
+  });
+
+  it('when nothing matches, says the data is still there and offers to take the filters away', () => {
+    address.query = 'estado=conciliado';
+    open(none);
+
+    expect(table().getByText('Los datos siguen ahí: pruebe con otras fechas o quite los filtros.')).toBeTruthy();
+    expect(table().queryByRole('table')).toBeNull();
+    expect(table().getAllByRole('button', { name: 'Quitar filtros' }).length).toBeGreaterThan(0);
   });
 });

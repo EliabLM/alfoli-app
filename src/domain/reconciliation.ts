@@ -70,7 +70,7 @@ export function neighbourReconciliations(
   return { previous: closed[at - 1] ?? null, next: closed[at + 1] ?? null };
 }
 
-function followingFortnight(fortnight: string): string {
+export function followingFortnight(fortnight: string): string {
   const [year, month, day] = fortnight.split('-').map(Number);
   const next = day === 15 ? Date.UTC(year, month, 0) : Date.UTC(year, month, 15);
   return new Date(next).toISOString().slice(0, 10);

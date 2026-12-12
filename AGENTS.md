@@ -103,6 +103,8 @@ Antes de trabajar, lee `GLOSSARY.md` y `docs/agents/` (issue tracker, etiquetas 
 | Anulado después | `LaterReversal` |
 | Aviso | `Warning` |
 | Bitácora | `AuditLog` |
+| Sobre qué (filtro de la Bitácora) | `AuditTopic` |
+| Atajo de fechas | `DateShortcut` |
 | Envío | `Submission` |
 | Aviso de privacidad | `PrivacyNotice` |
 
