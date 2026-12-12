@@ -5,16 +5,22 @@ import { CloseReconciliationForm, OpenReconciliationForm } from './reconciliatio
 
 const sent = vi.hoisted(() => [] as FormDataEntryValue[][]);
 
+const network = vi.hoisted(() => ({ down: false }));
+
 vi.mock('./actions', () => ({
   openReconciliationAction: vi.fn(),
   openOpeningBalancesAction: vi.fn(),
   closeReconciliationAction: async (_state: unknown, form: FormData) => {
     sent.push(form.getAll('attendeeIds'));
+    if (network.down) throw new TypeError('Failed to fetch');
     return { error: `Rechazo ${sent.length}`, done: 0 };
   },
 }));
 
 afterEach(cleanup);
+afterEach(() => {
+  network.down = false;
+});
 
 describe('who was present at a refused close (#152)', () => {
   it('is sent again when closing without touching anything', async () => {
@@ -85,5 +91,24 @@ describe('abrir sin conexión (issue 281)', () => {
 
     expect((await screen.findByRole('alert')).textContent).toBe('No se abrió. Revise la conexión e intente de nuevo.');
     expect(screen.getByRole<HTMLButtonElement>('button', { name: label }).disabled).toBe(false);
+  });
+});
+
+describe('cerrar sin conexión (issue 281)', () => {
+  it('no afirma que no se cerró, pide recargar y conserva los presentes', async () => {
+    network.down = true;
+    render(
+      <CloseReconciliationForm reconciliationId="r1" people={[{ userId: 'u1', name: 'Rosa Prueba', role: 'TREASURER' }]} pendingCount={0} differences={[]} />,
+    );
+    const present = screen.getByRole<HTMLInputElement>('checkbox', { name: /Rosa/ });
+    fireEvent.click(present);
+    fireEvent.click(screen.getByRole('button', { name: 'Cerrar conciliación' }));
+
+    fireEvent.click(screen.getByRole('button', { name: 'Cerrar' }));
+
+    expect((await screen.findByRole('alert')).textContent).toBe(
+      'No sabemos si la conciliación se cerró. Cuando vuelva la conexión, recargue la página para comprobarlo.',
+    );
+    expect(present.checked).toBe(true);
   });
 });
