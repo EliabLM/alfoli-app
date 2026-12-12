@@ -7,7 +7,6 @@ import { registerChurch, signInAndAccept } from './own-church';
 async function fresh(page: Page, testInfo: TestInfo, kind: string) {
   const church = registerChurch(kind, `Rosa ${kind}`, `${testInfo.project.name} ${testInfo.retry} ${Date.now()}`);
   await signInAndAccept(page, church);
-  await goTo(page, 'Conciliar');
 }
 
 async function sendLosingTheResponse(page: Page, form: Locator, button: string) {
@@ -25,6 +24,7 @@ async function sendLosingTheResponse(page: Page, form: Locator, button: string) 
 
 test('repetir un envío sin respuesta en el conteo no registra la plata dos veces', async ({ page }, testInfo) => {
   await fresh(page, testInfo, 'RepiteConteo');
+  await goTo(page, 'Conciliar');
   await page.getByRole('button', { name: 'Abrir conciliación' }).click();
   await expect(page.getByRole('region', { name: 'Reparto', exact: true }).getByRole('button', { name: 'Agregar' })).toBeEnabled();
 
