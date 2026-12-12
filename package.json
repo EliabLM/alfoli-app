@@ -12,6 +12,7 @@
     "build": "next build",
     "start": "next start",
     "lint": "eslint . && tsc --noEmit && tsx scripts/lint/check-comments.ts",
+    "lint:baseline": "tsx scripts/lint/check-baseline.ts",
     "lint:prune": "eslint . --prune-suppressions",
     "postinstall": "prisma generate",
     "db:migrate": "prisma migrate deploy",
