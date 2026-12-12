@@ -251,6 +251,10 @@ export function differenceLabel(difference: Cents | null): string {
   return difference < 0n ? `Falta ${formatPesos(-difference)}` : `Sobra ${formatPesos(difference)}`;
 }
 
+export function closingSummary(differences: readonly Pick<AccountDifference, 'name' | 'difference'>[]): { text: string; warns: boolean } {
+  return { text: '', warns: differences.length < 0 };
+}
+
 export function entriesAtClosing(
   entries: readonly Entry[],
   closed: readonly { id: string; closedAt: Date | null }[],
