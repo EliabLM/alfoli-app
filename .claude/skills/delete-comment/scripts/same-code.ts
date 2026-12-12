@@ -13,7 +13,8 @@ function tokens(file: string, code: string) {
     if (text.trim()) found.push({ text: text.trim(), start: start + text.length - text.trimStart().length });
   };
   const visit = (node: ts.Node) => {
-    if (ts.isJsxText(node) || isEmptyJsxContainer(node)) return;
+    if (ts.isJsxText(node)) return;
+    if (isEmptyJsxContainer(node)) return add(node.getStart(source) + 1, node.end - 1);
     const children = node.getChildren(source);
     if (children.length > 0) {
       children.forEach(visit);
