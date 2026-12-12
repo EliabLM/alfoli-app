@@ -111,7 +111,10 @@ const inCents = (line: DraftLine) => ({
 });
 
 /** The columns of the table of lines on a very wide screen (2xl): line item, concept, accounts and amounts, total and remove. */
-const TABLE_COLUMNS = '2xl:grid-cols-[7rem_minmax(0,1fr)_19.5rem_6.5rem_2.75rem] 2xl:gap-x-3';
+const TABLE_COLUMNS = '2xl:grid-cols-[10rem_minmax(0,1fr)_19.5rem_6.5rem_2.75rem] 2xl:gap-x-3';
+
+/** A badge that breaks its text in lines inside its column when the name it carries is long (issue 244). */
+const WRAPPING_BADGE = 'max-w-full whitespace-normal text-left [overflow-wrap:anywhere]';
 
 const OFFLINE = 'No pudimos guardar el reparto. Revise la conexión a internet; lo que cambie se guarda al volver.';
 
@@ -488,10 +491,16 @@ export function DistributionSection({
                       total === 0n && !isNewFund && 'opacity-80',
                     )}
                   >
-                    <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 pr-10 2xl:col-start-1 2xl:row-start-1 2xl:flex-col 2xl:items-start 2xl:pr-0 2xl:pt-2.5">
-                      <b className="text-[15px] break-words">{name}</b>
-                      <Badge variant={item?.type === 'TRANSFER' ? 'info' : 'restricted'}>{typeText(item)}</Badge>
-                      {isNewFund && <Badge variant="reconciled">Fondo nuevo</Badge>}
+                    <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 pr-10 2xl:col-start-1 2xl:row-start-1 2xl:flex-col 2xl:flex-nowrap 2xl:items-start 2xl:pr-0 2xl:pt-2.5">
+                      <b className="max-w-full text-[15px] [overflow-wrap:anywhere]">{name}</b>
+                      <Badge variant={item?.type === 'TRANSFER' ? 'info' : 'restricted'} className={WRAPPING_BADGE}>
+                        {typeText(item)}
+                      </Badge>
+                      {isNewFund && (
+                        <Badge variant="reconciled" className={WRAPPING_BADGE}>
+                          Fondo nuevo
+                        </Badge>
+                      )}
                     </div>
                     {canWrite && (
                       <Button
