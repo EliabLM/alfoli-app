@@ -56,6 +56,10 @@ describe('la comprobación de una limpieza', { timeout: 60_000 }, () => {
     expect(repo.check('--base', 'HEAD', 'src/lib', 'src/app')).toMatchObject({ passed: false });
   });
 
+  it('falla si la zona no existe', () => {
+    expect(repo.check('--base', 'HEAD', 'src/otra')).toMatchObject({ passed: false, output: expect.stringContaining('src/otra') });
+  });
+
   it('falla si no hay un commit para comparar', () => {
     expect(repo.check('--base', 'no-existe')).toMatchObject({ passed: false, output: expect.stringContaining('no-existe') });
   });
