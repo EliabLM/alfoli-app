@@ -11,6 +11,7 @@ import {
   createLineItem,
   createMinistry,
   deleteEntry,
+  deleteLineItem,
   editEntry,
   getEntry,
   getFundLedger,
@@ -371,5 +372,14 @@ describe('a transfer line item a closed distribution used', () => {
     });
     expect((await getLedger(db, a.treasurerId)).rows).toEqual(rows);
     expect(await getMinutes(db, a.treasurerId, meeting.id)).toEqual(minutes);
+  });
+
+  it('is not deleted because it has movements, as a payment one (issue 270)', async () => {
+    await save([line(items['Gabinete infantil'], [[a.cashId, '150.000']])]);
+    await close();
+
+    await expect(deleteLineItem(db, a.treasurerId, items['Gabinete infantil'])).rejects.toMatchObject({
+      errors: ['El rubro «Gabinete infantil» tiene movimientos: no se puede borrar, solo desactivar.'],
+    });
   });
 });
