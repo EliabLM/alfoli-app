@@ -111,3 +111,21 @@ describe('the accounts of «Registrar gasto» in the reconciliation (issue 272)'
     expect(panel.textContent).toContain('Puede registrarlo igual.');
   });
 });
+
+function pendingLoad() {
+  let reject!: (reason: Error) => void;
+  const promise = new Promise<Reconciliations>((_resolve, refuse) => (reject = refuse));
+  return { load: vi.fn(() => promise), fail: () => reject(new Error('offline')) };
+}
+
+describe('«Registrar gasto» in the reconciliation when the figures do not load (issue 272)', () => {
+  it('shows no balances', async () => {
+    const { load, fail } = pendingLoad();
+    show(load);
+    const panel = openPanel();
+
+    fail();
+
+    await waitFor(() => expect(panel.textContent).not.toContain('Saldo $'));
+  });
+});
