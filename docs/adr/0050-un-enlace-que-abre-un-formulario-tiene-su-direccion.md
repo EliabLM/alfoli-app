@@ -6,4 +6,4 @@ La razón es que Next guarda una sola precarga por ruta. Si los enlaces la compa
 
 El Libro lee esa dirección una sola vez y deja `/libro` (con sus filtros, si trae), para que al recargar no se abra otra vez el formulario.
 
-Aplica a: `src/app/(app)/libro`.
+Aplica a: `src/app/(app)/libro`, `src/app/(app)/(home)` y `src/app/(app)/cuentas`.

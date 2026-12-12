@@ -42,6 +42,6 @@ Si el tesorero nunca guardó el reparto, el cierre arma el mismo que salió llen
 - Cada parte tiene una clave que solo vive en la pantalla, para que cambiar su cuenta conserve los mismos campos.
 - El campo de un monto en cero sale vacío, para escribir sin borrar.
 - «Agregar línea» pone la línea en cero y en Efectivo (o en la primera cuenta activa), al final y sin tocar las demás. La del diezmo de diezmos va de primera.
-- El ministerio de una línea solo se puede cambiar si hay más de uno activo: con solo Administración no hay nada que elegir.
+- El ministerio de una línea solo se puede cambiar si hay más de uno activo: con uno solo no hay nada que elegir.
 
 Aplica a: `src/domain/distribution.ts`, `src/server/treasury/distribution.ts`, `src/server/treasury/reconciliations.ts` y `src/app/(app)/conciliacion`.

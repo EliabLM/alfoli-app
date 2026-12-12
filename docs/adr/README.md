@@ -158,6 +158,8 @@ El resto de `src/app`
 - [0035](0035-la-bitacora-guarda-ids-y-no-nombres.md): La bitácora guarda ids, no los nombres de las personas
 - [0038](0038-el-nombre-y-la-clave-solo-desde-perfil.md): El nombre y la clave solo se cambian desde Perfil
 - [0042](0042-la-ruta-de-salud-no-da-detalles.md): La ruta de salud no da detalles
+- [0045](0045-la-pantalla-vuelve-a-pedir-los-datos.md): La pantalla vuelve a pedir los datos después de escribir
+- [0050](0050-un-enlace-que-abre-un-formulario-tiene-su-direccion.md): Un enlace que abre un formulario tiene su propia dirección
 
 ## Componentes compartidos
 

@@ -2,6 +2,8 @@
 
 Después de guardar, si las cifras no se pueden cargar otra vez, el Libro y la conciliación abierta no muestran las que tenían: son las de antes del cambio. Lo registrado está guardado.
 
+La excepción es el panel «Registrar gasto» de la conciliación: sigue con las cuentas de la carga inicial, muestra sus saldos y calcula con ellos el aviso ([#272](https://github.com/EliabLM/alfoli-app/issues/272)).
+
 Tampoco se ofrece lo que se haría a ciegas:
 
 - En el conteo, los formularios de sobres, ofrendas y transferencias se esconden sin sus listas, porque guardar otra vez registraría dos veces. El del sobre sigue diciendo que el último se guardó.
