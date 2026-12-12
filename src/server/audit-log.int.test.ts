@@ -176,7 +176,7 @@ describe('listAuditLog: by pages', () => {
     await logged(a, numbered(40));
     const first = await listAuditLog(db, a.treasurerId);
 
-    await createFund(db, a.treasurerId, { name: 'Llegó después' });
+    await createMinistry(db, a.treasurerId, { name: 'Llegó después' });
     const second = await listAuditLog(db, a.treasurerId, { after: first.nextCursor! });
 
     expect(namesOf(second)[0]).toBe('Fondo 10');
