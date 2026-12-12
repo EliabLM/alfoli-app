@@ -48,3 +48,16 @@ test('Miembros fits a 360 px phone for the treasurer and the pastor, empty and w
   await expect(template(page)).toHaveCount(0);
   await expectNoSidewaysScroll(page);
 });
+
+test('a long search with no match keeps Miembros at 360 px (#294)', async ({ page }, testInfo) => {
+  await enterOwnChurch(page, testInfo, 'AngostaBusca');
+  await addMember(page, LONG_NAME);
+
+  await page.getByLabel('Buscar miembro').fill('W'.repeat(80));
+  await expect(page.getByText(/^Ningún miembro se llama/)).toBeVisible();
+  await page.screenshot({ path: testInfo.outputPath('miembros-busqueda-360.png'), fullPage: true });
+  await expectNoSidewaysScroll(page);
+  const add = (await page.getByRole('button', { name: `Agregar «${'W'.repeat(80)}»` }).boundingBox())!;
+  expect(add.x).toBeGreaterThanOrEqual(GUTTER);
+  expect(add.x + add.width).toBeLessThanOrEqual(NARROW.width - GUTTER);
+});
