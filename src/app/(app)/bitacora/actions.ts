@@ -8,7 +8,7 @@ import { toAuditItem, type AuditBatch } from './items';
 
 export async function loadAuditAction(cursor: string): Promise<AuditBatch> {
   const { user } = await requireAppAccess();
-  const page = await listAuditLog(getDb(), user.id, { before: cursor });
+  const page = await listAuditLog(getDb(), user.id, { after: cursor });
   const today = localDate(new Date());
   return { items: page.rows.map((row) => toAuditItem(row, today)), nextCursor: page.nextCursor };
 }

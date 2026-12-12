@@ -113,22 +113,6 @@ describe('listAuditLog', () => {
     expect(actions).toEqual(['fund.deleted', 'fund.renamed', 'fund.created']);
   });
 
-  it('pages: a cursor continues where the page ended, without repeating or skipping', async () => {
-    for (const name of ['Uno', 'Dos', 'Tres', 'Cuatro', 'Cinco']) await createMinistry(db, a.treasurerId, { name });
-
-    const first = await listAuditLog(db, a.treasurerId, { limit: 2 });
-    const second = await listAuditLog(db, a.treasurerId, { limit: 2, before: first.nextCursor! });
-    const third = await listAuditLog(db, a.treasurerId, { limit: 2, before: second.nextCursor! });
-
-    expect(first.rows).toHaveLength(2);
-    expect(first.nextCursor).not.toBeNull();
-    expect(third.nextCursor).toBeNull();
-    const all = [...first.rows, ...second.rows, ...third.rows];
-    expect(new Set(all.map((row) => row.id)).size).toBe(all.length);
-    expect(all).toHaveLength(6);
-    expect(all.at(-1)).toMatchObject({ action: 'church.created' });
-  });
-
   it('a pastor reads the log of their church too', async () => {
     await renameFund(db, a.treasurerId, (await createFund(db, a.treasurerId, { name: 'Obras' })).id, 'Obras mayores');
 
@@ -143,7 +127,7 @@ describe('listAuditLog', () => {
 
     for (const [viewer, own, other] of [[a, 'Solo de A', 'Solo de B'], [b, 'Solo de B', 'Solo de A']] as const) {
       for (const userId of [viewer.treasurerId, viewer.pastorId]) {
-        const seen = (await listAuditLog(db, userId, { limit: 100 })).rows;
+        const seen = (await listAuditLog(db, userId, { size: 100 })).rows;
         expect(seen.map((row) => row.what)).toContain(own);
         expect(seen.map((row) => row.what)).not.toContain(other);
       }
@@ -152,6 +136,118 @@ describe('listAuditLog', () => {
 
   it('a user with no church reads nothing', async () => {
     await expect(listAuditLog(db, randomUUID())).rejects.toBeInstanceOf(NotAllowedError);
+  });
+});
+
+type Logged = { at: string; action?: string; entity?: string; userId?: string; name?: string };
+
+async function logged(church: Church, entries: Logged[]) {
+  await asApp({ churchId: church.churchId }, async (client) => {
+    for (const { at, action = 'fund.created', entity = 'Fund', userId = church.treasurerId, name = at } of entries) {
+      await client.query(
+        `INSERT INTO audit_logs (id, church_id, user_id, action, entity, entity_id, after, created_at) VALUES ($1, $2, $3, $4, $5, $6, $7, $8)`,
+        [randomUUID(), church.churchId, userId, action, entity, randomUUID(), JSON.stringify({ name }), at],
+      );
+    }
+  });
+}
+
+const numbered = (count: number) =>
+  Array.from({ length: count }, (_, index) => ({ at: '2026-03-10T15:00:00.000Z', name: `Fondo ${index + 1}` }));
+
+const namesOf = (book: { rows: { what: string }[] }) => book.rows.map((row) => row.what);
+
+describe('listAuditLog: by pages', () => {
+  it('gives 30 at a time and how many there are, without repeating or skipping', async () => {
+    await logged(a, numbered(65));
+
+    const first = await listAuditLog(db, a.treasurerId);
+    const second = await listAuditLog(db, a.treasurerId, { after: first.nextCursor! });
+    const third = await listAuditLog(db, a.treasurerId, { after: second.nextCursor! });
+
+    expect([first.rows.length, second.rows.length, third.rows.length]).toEqual([30, 30, 6]);
+    expect([first.total, second.total, third.total]).toEqual([66, 66, 66]);
+    expect(third.nextCursor).toBeNull();
+    expect(new Set([first, second, third].flatMap((page) => page.rows.map((row) => row.id))).size).toBe(66);
+    expect(namesOf(first).slice(0, 2)).toEqual(['Fondo 65', 'Fondo 64']);
+  });
+
+  it('goes on from the same place when something is logged between pages, and says the log changed', async () => {
+    await logged(a, numbered(40));
+    const first = await listAuditLog(db, a.treasurerId);
+
+    await createFund(db, a.treasurerId, { name: 'Llegó después' });
+    const second = await listAuditLog(db, a.treasurerId, { after: first.nextCursor! });
+
+    expect(namesOf(second)[0]).toBe('Fondo 10');
+    expect(second.rows).toHaveLength(11);
+    expect(second.total).toBe(42);
+    expect(second.revision).not.toBe(first.revision);
+  });
+
+  it('gives as many rows as asked from the top', async () => {
+    await logged(a, numbered(65));
+
+    expect((await listAuditLog(db, a.treasurerId, { size: 60 })).rows).toHaveLength(60);
+  });
+});
+
+describe('listAuditLog: filtered over the whole history', () => {
+  it('takes whole days of Bogotá, even the ones far below the first page', async () => {
+    await logged(a, [
+      { at: '2026-03-01T04:59:59.999Z', name: 'Antes' },
+      { at: '2026-03-01T05:00:00.000Z', name: 'Primer instante' },
+      { at: '2026-03-02T04:59:59.999Z', name: 'Último instante' },
+      { at: '2026-03-02T05:00:00.000Z', name: 'Después' },
+      ...numbered(35),
+    ]);
+
+    const march = await listAuditLog(db, a.treasurerId, { filters: { from: '2026-03-01', to: '2026-03-01' } });
+
+    expect(namesOf(march)).toEqual(['Último instante', 'Primer instante']);
+    expect(march.total).toBe(2);
+    expect(march.nextCursor).toBeNull();
+    expect((await listAuditLog(db, a.treasurerId, { filters: { from: '2026-03-02', to: '2026-03-01' } })).total).toBe(40);
+  });
+
+  it('keeps what one person did, and offers the people of the church by name', async () => {
+    await logged(a, [{ at: '2026-03-10T15:00:00.000Z', userId: a.pastorId, name: 'Del pastor' }, ...numbered(3)]);
+
+    const book = await listAuditLog(db, a.treasurerId, { filters: { userId: a.pastorId } });
+
+    expect(namesOf(book)).toEqual(['Del pastor']);
+    expect(book.total).toBe(1);
+    expect(book.people).toEqual([
+      { id: a.pastorId, name: 'Pastor Iglesia A' },
+      { id: a.treasurerId, name: 'Tesorero Iglesia A' },
+    ]);
+    expect(book.filters).toEqual({ userId: a.pastorId });
+  });
+
+  it('keeps the groups asked for, and combines them with the other filters', async () => {
+    await createFund(db, a.treasurerId, { name: 'Obras' });
+    await createMinistry(db, a.treasurerId, { name: 'Intercesión' });
+    await createMember(db, a.treasurerId, { name: 'Rincón Ortega', type: 'FAMILY' });
+
+    const funds = await listAuditLog(db, a.treasurerId, { filters: { topics: ['funds'] } });
+    const both = await listAuditLog(db, a.treasurerId, { filters: { topics: ['funds', 'members'], userId: a.treasurerId } });
+
+    expect(namesOf(funds)).toEqual(['Obras']);
+    expect(namesOf(both)).toEqual(['Rincón Ortega', 'Obras']);
+    expect((await listAuditLog(db, a.treasurerId, { filters: { topics: ['funds'], userId: a.pastorId } })).total).toBe(0);
+  });
+
+  it('ignores a person who is not of the church', async () => {
+    await createFund(db, a.treasurerId, { name: 'Solo de A' });
+    await createFund(db, b.treasurerId, { name: 'Solo de B' });
+
+    for (const userId of [a.treasurerId, a.pastorId]) {
+      const book = await listAuditLog(db, userId, { filters: { userId: b.treasurerId, topics: ['funds'] } });
+      expect(namesOf(book)).toEqual(['Solo de A']);
+      expect(book.total).toBe(1);
+      expect(book.filters).toEqual({ topics: ['funds'] });
+      expect(book.people.map((person) => person.id).sort()).toEqual([a.pastorId, a.treasurerId].sort());
+    }
   });
 });
 

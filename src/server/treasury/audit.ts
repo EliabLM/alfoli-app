@@ -1,4 +1,6 @@
 import { describeAction, describeChanges, describeReversal, openingSnapshot, type ActionLabel, type AuditSnapshot, type Change } from '@/domain/audit';
+import type { AuditFilters } from '@/domain/audit-filters';
+import type { Page, PageRequest } from '@/domain/pagination';
 import { balancesDate } from '@/domain/reconciliation';
 import { dayLabel } from '@/domain/time';
 import type { MembershipRole } from '@/generated/prisma/client';
@@ -19,7 +21,9 @@ export type AuditRow = {
   reversal: Change[] | null;
 };
 
-export type AuditPage = { rows: AuditRow[]; nextCursor: string | null };
+export type AuditPage = Page<AuditRow> & { revision: number; filters: AuditFilters; people: { id: string; name: string }[] };
+
+export type AuditPageRequest = PageRequest & { filters?: AuditFilters };
 
 export const AUDIT_PAGE_SIZE = 30;
 const GONE = 'Ya no existe';
@@ -110,14 +114,21 @@ async function toRows(tx: Tx, logs: Log[]): Promise<AuditRow[]> {
 export function listAuditLog(
   db: Db,
   userId: string,
-  options: { before?: string; limit?: number } = {},
+  { after }: AuditPageRequest = {},
 ): Promise<AuditPage> {
-  const limit = options.limit ?? AUDIT_PAGE_SIZE;
+  const limit = AUDIT_PAGE_SIZE;
   return inChurchOf(db, userId, async ({ tx }) => {
-    const where = options.before && /^\d+$/.test(options.before) ? { seq: { lt: BigInt(options.before) } } : {};
+    const where = after && /^\d+$/.test(after) ? { seq: { lt: BigInt(after) } } : {};
     const logs = await loadLogs(tx, where, limit + 1);
     const page = logs.slice(0, limit);
-    return { rows: await toRows(tx, page), nextCursor: logs.length > limit ? page[page.length - 1].seq.toString() : null };
+    return {
+      rows: await toRows(tx, page),
+      nextCursor: logs.length > limit ? page[page.length - 1].seq.toString() : null,
+      total: 0,
+      revision: 0,
+      filters: {},
+      people: [],
+    };
   });
 }
 
