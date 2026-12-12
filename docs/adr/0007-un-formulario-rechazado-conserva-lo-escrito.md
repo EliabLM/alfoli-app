@@ -10,6 +10,14 @@ Por eso el valor por defecto sigue siempre a lo elegido:
 
 ## Sin conexión
 
-Las ofrendas en efectivo, las transferencias y el efectivo contado del conteo dicen en el formulario que no se pudo guardar, con lo escrito todavía ahí. En esos tres, una redirección, como la de una sesión terminada, no se trata como falta de conexión. El nombre y la clave de Perfil avisan igual, y tampoco tratan la redirección como un fallo. Guardar un sobre, anotar la plata real, los saldos iniciales, abrir, cerrar y «Crear fondo» desde el reparto todavía no lo hacen ([#281](https://github.com/EliabLM/alfoli-app/issues/281)).
+En la conciliación y en el Libro, cuando la petición falla, el formulario lo dice en español y conserva lo escrito: la pantalla no se cae. Lo hace `orOffline`, que envuelve la server action; una redirección, como la de una sesión terminada, no se trata como falta de conexión. Vale para el conteo, la plata real, los saldos iniciales, abrir, cerrar, «Crear fondo» desde el reparto y para registrar, trasladar entre cuentas, corregir, borrar y anular un movimiento. El reparto se guarda solo y avisa en su propia línea ([0045](0045-la-pantalla-vuelve-a-pedir-los-datos.md)). El nombre y la clave de Perfil avisan igual, y tampoco tratan la redirección como un fallo.
 
-Aplica a: `src/components/ui/select.tsx` y todo formulario de `src/app`.
+**Al cerrar la conciliación no se afirma que no se cerró.** El servidor puede haberla cerrado y haberse perdido solo la respuesta, y un cierre no se deshace: el aviso dice que no se sabe y pide recargar.
+
+**Los que registran plata tampoco afirman que no se guardó:** el sobre, la ofrenda en efectivo (al anotarla y al corregirla), la transferencia del conteo, el ingreso, el gasto y el traslado entre cuentas. Repetirlos registraría la plata dos veces, así que dicen «No sabemos si se guardó. Cuando vuelva la conexión, revise si ya aparece antes de repetirlo.» Que repetir el envío no registre dos veces es [#301](https://github.com/EliabLM/alfoli-app/issues/301).
+
+Los demás dicen «No se guardó» (o no se abrió, creó, borró o anuló) aunque en ese caso puede haber quedado: repetirlos no duplica nada. La plata real, el efectivo contado y los saldos iniciales reemplazan lo que había; corregir un movimiento escribe el mismo de nuevo; y un segundo envío para borrar, anular, abrir o crear un fondo se rechaza.
+
+Los formularios de Fondos, Cuentas, Miembros, los catálogos y Equipo no usan `orOffline` ([#302](https://github.com/EliabLM/alfoli-app/issues/302)).
+
+Aplica a: `src/components/ui/select.tsx`, `src/app/(app)/or-offline.ts` y todo formulario de `src/app`.

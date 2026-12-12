@@ -10,15 +10,18 @@ import { Alert } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { INITIAL_FORM_STATE } from '../../../form-state';
+import { orOffline } from '../../../or-offline';
 import { deleteEntryAction, editEntryAction } from '../../actions';
 import { EntryForm, type AccountOption, type FundOption } from '../../entry-form';
 
 type Option = { id: string; name: string };
 
-const EDIT_ACTIONS = { INCOME: editEntryAction, EXPENSE: editEntryAction };
+const edit = orOffline(editEntryAction);
+const remove = orOffline(deleteEntryAction, 'No se borró. Revise la conexión e intente de nuevo.');
+const EDIT_ACTIONS = { INCOME: edit, EXPENSE: edit };
 
 function DeleteDialog({ entryId, onCancel, onDeleted }: { entryId: string; onCancel: () => void; onDeleted: () => void }) {
-  const [state, action, pending] = useActionState(deleteEntryAction, INITIAL_FORM_STATE);
+  const [state, action, pending] = useActionState(remove, INITIAL_FORM_STATE);
   useEffect(() => {
     if (state.done) onDeleted();
     // eslint-disable-next-line react-hooks/exhaustive-deps

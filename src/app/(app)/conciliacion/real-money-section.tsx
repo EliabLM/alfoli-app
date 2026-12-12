@@ -11,11 +11,14 @@ import { Textarea } from '@/components/ui/textarea';
 import { cn } from '@/lib/utils';
 import { INITIAL_FORM_STATE } from '../form-state';
 import { NotLoaded } from '../load-state';
+import { orOffline } from '../or-offline';
 import type { Reloading } from '../use-reloadable';
 import { AmountField } from '../libro/entry-form';
 import { noteRealMoneyAction } from './actions';
 import { Block } from './block';
 import { TAB_BLOCK } from './part-tabs';
+
+const saveRealMoney = orOffline(noteRealMoneyAction);
 
 export function DifferenceBadge({ difference }: { difference: bigint | null }) {
   const variant = difference === null ? 'unnoted' : difference === 0n ? 'reconciled' : difference < 0n ? 'negative' : 'pending';
@@ -40,7 +43,7 @@ function RealMoneyForm({
   onSaved: () => void;
 }) {
   const id = useId();
-  const [state, action, pending] = useActionState(noteRealMoneyAction, INITIAL_FORM_STATE);
+  const [state, action, pending] = useActionState(saveRealMoney, INITIAL_FORM_STATE);
   const [typedAmount, setAmount] = useState<string | null>(null);
   const [typedNote, setNote] = useState<string | null>(null);
   const amount = typedAmount ?? typed(line.real);

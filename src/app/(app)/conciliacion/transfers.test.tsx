@@ -4,13 +4,21 @@ import { Transfers } from './transfers';
 
 const REFUSAL = 'El concepto debe tener como máximo 200 caracteres.';
 
+const network = vi.hoisted(() => ({ down: false }));
+
 vi.mock('./actions', () => ({
-  recordCountTransferAction: async () => ({ error: 'El concepto debe tener como máximo 200 caracteres.', done: 0 }),
+  recordCountTransferAction: async () => {
+    if (network.down) throw new TypeError('Failed to fetch');
+    return { error: 'El concepto debe tener como máximo 200 caracteres.', done: 0 };
+  },
 }));
 vi.mock('../libro/actions', () => ({}));
 vi.mock('../miembros/actions', () => ({}));
 
 afterEach(cleanup);
+afterEach(() => {
+  network.down = false;
+});
 
 const account = (id: string, name: string, balance: bigint) => ({ id, name, kind: 'REGULAR' as const, active: true, balance });
 const accounts = [
@@ -103,5 +111,19 @@ describe('the kind of a refused transfer of the count (#147)', () => {
     await screen.findByText(REFUSAL);
 
     expect({ tithe: radio('Diezmo').checked, offering: radio('Ofrenda').checked }).toEqual({ tithe: false, offering: true });
+  });
+});
+
+describe('la transferencia del conteo sin conexión (issue 281)', () => {
+  it('dice que no sabe si se guardó y conserva lo escrito', async () => {
+    network.down = true;
+    show();
+    fireEvent.click(screen.getByRole('radio', { name: 'Ofrenda' }));
+    fireEvent.change(screen.getByLabelText('Monto'), { target: { value: '1000' } });
+
+    fireEvent.click(screen.getByRole('button', { name: 'Guardar transferencia' }));
+
+    expect((await screen.findByRole('alert')).textContent).toBe('No sabemos si se guardó. Cuando vuelva la conexión, revise si ya aparece antes de repetirlo.');
+    expect(screen.getByLabelText<HTMLInputElement>('Monto').value).toBe('1.000');
   });
 });

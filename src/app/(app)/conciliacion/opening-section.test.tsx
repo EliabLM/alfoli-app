@@ -1,5 +1,6 @@
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { saveOpeningBalancesAction } from './actions';
 import { OpeningSection } from './opening-section';
 
 vi.mock('./actions', () => ({ saveOpeningBalancesAction: vi.fn(), noteRealMoneyAction: vi.fn() }));
@@ -80,5 +81,21 @@ describe('back in the screen, when the saved opening balances arrive late (issue
 
     rerender(at(false));
     expect(button().disabled).toBe(false);
+  });
+});
+
+describe('los saldos iniciales sin conexión (issue 281)', () => {
+  it('dicen que no se guardaron y conservan lo escrito', async () => {
+    vi.mocked(saveOpeningBalancesAction).mockRejectedValue(new TypeError('Failed to fetch'));
+    render(section(empty));
+    fireEvent.change(field('Efectivo'), { target: { value: '600000' } });
+    fireEvent.change(date(), { target: { value: '2026-11-22' } });
+
+    fireEvent.click(screen.getByRole('button', { name: 'Guardar saldos iniciales' }));
+
+    expect((await screen.findByRole('alert')).textContent).toBe('No se guardó. Revise la conexión e intente de nuevo.');
+    expect(field('Efectivo').value).toBe('600.000');
+    expect(date().value).toBe('2026-11-22');
+    expect(screen.getByText('Hay cambios sin guardar')).toBeTruthy();
   });
 });

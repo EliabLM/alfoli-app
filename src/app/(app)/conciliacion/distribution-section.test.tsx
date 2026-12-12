@@ -810,3 +810,20 @@ describe('closing or reloading the tab with changes to save (issue 293)', () => 
     expect(leaving()).toBe(false);
   });
 });
+
+describe('«Crear fondo» sin conexión (issue 281)', () => {
+  it('dice que no se creó y conserva lo escrito', async () => {
+    createFund.mockRejectedValue(new TypeError('Failed to fetch'));
+    show();
+    fireEvent.click(screen.getByRole('button', { name: 'Crear fondo' }));
+    const dialog = within(screen.getByRole('dialog', { name: 'Crear fondo' }));
+    fireEvent.change(dialog.getByLabelText('Nombre'), { target: { value: 'Ayuda social' } });
+    fireEvent.change(dialog.getByLabelText('Saldo inicial (opcional)'), { target: { value: '50000' } });
+
+    fireEvent.click(dialog.getByRole('button', { name: 'Crear fondo' }));
+
+    expect((await dialog.findByText(/No se creó/)).textContent).toBe('No se creó el fondo. Revise la conexión e intente de nuevo.');
+    expect(dialog.getByLabelText<HTMLInputElement>('Nombre').value).toBe('Ayuda social');
+    expect(dialog.getByLabelText<HTMLInputElement>('Saldo inicial (opcional)').value).toBe('50.000');
+  });
+});

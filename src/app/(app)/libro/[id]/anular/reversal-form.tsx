@@ -8,11 +8,14 @@ import { Card } from '@/components/ui/card';
 import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
 import { INITIAL_FORM_STATE } from '../../../form-state';
+import { orOffline } from '../../../or-offline';
 import { reverseEntryAction } from '../../actions';
+
+const reverse = orOffline(reverseEntryAction, 'No se anuló. Revise la conexión e intente de nuevo.');
 
 export function ReversalForm({ entryId, returnTo }: { entryId: string; returnTo: string }) {
   const router = useRouter();
-  const [state, action, pending] = useActionState(reverseEntryAction, INITIAL_FORM_STATE);
+  const [state, action, pending] = useActionState(reverse, INITIAL_FORM_STATE);
   const [reason, setReason] = useState('');
   const back = () => router.push(returnTo);
   useEffect(() => {

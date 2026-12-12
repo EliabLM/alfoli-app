@@ -20,7 +20,7 @@ import { AmountField, MemberPicker } from '../libro/entry-form';
 import { NotLoaded } from '../load-state';
 import type { Reloading } from '../use-reloadable';
 import { recordCountTransferAction } from './actions';
-import { orOffline } from './or-offline';
+import { orOffline, UNSURE_IF_SAVED } from '../or-offline';
 import { TitheKeysHelp } from './tithe-keys-help';
 
 type Kind = 'TITHE' | 'OFFERING';
@@ -30,7 +30,7 @@ const KINDS: readonly { value: Kind; label: string }[] = [
   { value: 'OFFERING', label: 'Ofrenda' },
 ];
 
-const record = orOffline(recordCountTransferAction, 'No se guardó. Revise la conexión e intente de nuevo.');
+const record = orOffline(recordCountTransferAction, UNSURE_IF_SAVED);
 
 function TransferForm({
   reconciliationId,

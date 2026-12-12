@@ -3,6 +3,7 @@ import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import HomeError from './(home)/error';
 import AuditError from './bitacora/error';
+import ReconciliationError from './conciliacion/error';
 import AccountsError from './cuentas/error';
 import FundsError from './fondos/(list)/error';
 import LedgerError from './libro/error';
@@ -16,6 +17,7 @@ vi.mock('next/navigation', () => ({ useRouter: () => router }));
 const SCREENS = [
   ['Inicio', HomeError],
   ['Libro', LedgerError],
+  ['Conciliación', ReconciliationError],
   ['Cuentas', AccountsError],
   ['Fondos', FundsError],
   ['Miembros', MembersError],
@@ -90,5 +92,59 @@ describe('Intentar de nuevo sin conexión', () => {
 
     expect(router.refresh).not.toHaveBeenCalled();
     expect(reset).not.toHaveBeenCalled();
+  });
+});
+
+describe('«Intentar de nuevo» tocado sin conexión (issue 281)', () => {
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  const NOTICE = 'Sigue sin conexión. Revise el internet e intente de nuevo.';
+  const tap = () => fireEvent.click(screen.getByRole('button', { name: 'Intentar de nuevo' }));
+
+  it.each(SCREENS)('%s lo dice y lo quita al volver la conexión', (_, ScreenError) => {
+    vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false);
+    render(<ScreenError error={new Error('sin conexión')} reset={() => {}} />);
+    expect(screen.queryByText(NOTICE)).toBeNull();
+
+    tap();
+
+    expect(screen.getByRole('status').textContent).toBe(NOTICE);
+
+    act(() => void window.dispatchEvent(new Event('online')));
+
+    expect(screen.queryByText(NOTICE)).toBeNull();
+  });
+
+  it('se quita al reintentar con conexión', () => {
+    const online = vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false);
+    render(<LedgerError error={new Error('sin conexión')} reset={() => {}} />);
+    tap();
+    expect(screen.getByText(NOTICE)).toBeTruthy();
+
+    online.mockReturnValue(true);
+    tap();
+
+    expect(screen.queryByText(NOTICE)).toBeNull();
+  });
+});
+
+describe('la conciliación que no cargó (issue 281)', () => {
+  it('lo dice en español, sin dar por guardado lo que se intentaba guardar', () => {
+    render(<ReconciliationError error={new Error('sin conexión')} reset={() => {}} />);
+
+    expect(screen.getByRole('heading', { name: 'Conciliación' })).toBeTruthy();
+    expect(screen.getByRole('alert').textContent).toContain('No pudimos cargar la conciliación');
+    expect(screen.getByText('Revise la conexión a internet e intente de nuevo. Si estaba guardando algo, compruebe que haya quedado.')).toBeTruthy();
+  });
+});
+
+describe('el Libro que no cargó (issue 281)', () => {
+  it('no dice que lo registrado está guardado, sino que lo compruebe', () => {
+    render(<LedgerError error={new Error('sin conexión')} reset={() => {}} />);
+
+    expect(screen.queryByText(/está guardado/)).toBeNull();
+    expect(screen.getByText('Revise la conexión a internet e intente de nuevo. Si estaba guardando algo, compruebe que haya quedado.')).toBeTruthy();
   });
 });

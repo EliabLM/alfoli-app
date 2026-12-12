@@ -9,11 +9,14 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { INITIAL_FORM_STATE } from '../form-state';
 import { NotLoaded } from '../load-state';
+import { orOffline } from '../or-offline';
 import type { Reloading } from '../use-reloadable';
 import { saveOpeningBalancesAction } from './actions';
 import { Block } from './block';
 import { TAB_BLOCK } from './part-tabs';
 import { typed } from './real-money-section';
+
+const save = orOffline(saveOpeningBalancesAction);
 
 const key = (fundId: string, accountId: string) => `${fundId}:${accountId}`;
 
@@ -121,7 +124,7 @@ function OpeningForm({
   onUnsaved: (unsaved: boolean) => void;
 }) {
   const id = useId();
-  const [state, action, pending] = useActionState(saveOpeningBalancesAction, INITIAL_FORM_STATE);
+  const [state, action, pending] = useActionState(save, INITIAL_FORM_STATE);
   const stored = savedValues(sheet);
   const [typedValues, setTypedValues] = useState<Record<string, string>>({});
   const [typedDate, setDate] = useState<string | null>(null);

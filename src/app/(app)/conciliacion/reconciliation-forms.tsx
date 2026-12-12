@@ -3,15 +3,18 @@
 import { useActionState, useEffect, useState } from 'react';
 import { differenceLabel, REAL_MONEY_MISSING, type AccountDifference } from '@/domain/reconciliation';
 import { INITIAL_FORM_STATE, type FormState } from '../form-state';
+import { orOffline } from '../or-offline';
 import { closeReconciliationAction, openOpeningBalancesAction, openReconciliationAction } from './actions';
 import { Alert } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
 import { FormError } from '@/components/ui/form-error';
 
+const NOT_OPENED = 'No se abrió. Revise la conexión e intente de nuevo.';
+
 const OPENINGS = {
-  meeting: { run: openReconciliationAction, label: 'Abrir conciliación' },
-  opening: { run: openOpeningBalancesAction, label: 'Cargar saldos iniciales' },
+  meeting: { run: orOffline(openReconciliationAction, NOT_OPENED), label: 'Abrir conciliación' },
+  opening: { run: orOffline(openOpeningBalancesAction, NOT_OPENED), label: 'Cargar saldos iniciales' },
 } as const;
 
 export function OpenReconciliationForm({ kind = 'meeting', secondary = false }: { kind?: keyof typeof OPENINGS; secondary?: boolean }) {
@@ -30,6 +33,8 @@ export function OpenReconciliationForm({ kind = 'meeting', secondary = false }: 
 type Person = { userId: string; name: string; role: 'TREASURER' | 'PASTOR' };
 
 const DISTRIBUTION_UNSAVED = 'No pudimos guardar el último cambio del reparto. Revise la conexión a internet y cierre otra vez.';
+const CLOSE_UNKNOWN = 'No sabemos si la conciliación se cerró. Cuando vuelva la conexión, recargue la página para comprobarlo.';
+const close = orOffline(closeReconciliationAction, CLOSE_UNKNOWN);
 const ROLE_LABEL = { TREASURER: 'Tesorero', PASTOR: 'Pastor' } as const;
 
 export function CloseReconciliationForm({
@@ -49,7 +54,7 @@ export function CloseReconciliationForm({
 }) {
   const [state, action, pending] = useActionState(async (previous: FormState, form: FormData): Promise<FormState> => {
     if (beforeClose && !(await beforeClose())) return { ...previous, error: DISTRIBUTION_UNSAVED };
-    return closeReconciliationAction(previous, form);
+    return close(previous, form);
   }, INITIAL_FORM_STATE);
   const [present, setPresent] = useState<string[]>([]);
   const [asking, setAsking] = useState(false);
