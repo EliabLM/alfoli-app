@@ -1169,81 +1169,6 @@
       "count": 6
     }
   },
-  "src/components/brand-mark.tsx": {
-    "alfoli/no-comments": {
-      "count": 2
-    }
-  },
-  "src/components/initials.tsx": {
-    "alfoli/no-comments": {
-      "count": 1
-    }
-  },
-  "src/components/theme.test.tsx": {
-    "alfoli/no-comments": {
-      "count": 1
-    }
-  },
-  "src/components/theme.tsx": {
-    "alfoli/no-comments": {
-      "count": 4
-    }
-  },
-  "src/components/ui/button.tsx": {
-    "alfoli/no-comments": {
-      "count": 1
-    }
-  },
-  "src/components/ui/checkbox.tsx": {
-    "alfoli/no-comments": {
-      "count": 1
-    }
-  },
-  "src/components/ui/form-error.tsx": {
-    "alfoli/no-comments": {
-      "count": 1
-    }
-  },
-  "src/components/ui/input.tsx": {
-    "alfoli/no-comments": {
-      "count": 1
-    }
-  },
-  "src/components/ui/segmented.tsx": {
-    "alfoli/no-comments": {
-      "count": 3
-    }
-  },
-  "src/components/ui/select.tsx": {
-    "alfoli/no-comments": {
-      "count": 4
-    }
-  },
-  "src/components/ui/sheet.tsx": {
-    "alfoli/no-comments": {
-      "count": 1
-    }
-  },
-  "src/components/ui/sidebar.tsx": {
-    "alfoli/no-comments": {
-      "count": 5
-    }
-  },
-  "src/components/ui/textarea.tsx": {
-    "alfoli/no-comments": {
-      "count": 1
-    }
-  },
-  "src/components/ui/toast.tsx": {
-    "alfoli/no-comments": {
-      "count": 2
-    }
-  },
-  "src/components/ui/tooltip.tsx": {
-    "alfoli/no-comments": {
-      "count": 1
-    }
-  },
   "src/domain/accounts.ts": {
     "alfoli/no-comments": {
       "count": 13
@@ -1457,21 +1382,6 @@
   "src/instrumentation.ts": {
     "alfoli/no-comments": {
       "count": 1
-    }
-  },
-  "src/lib/auth-client.ts": {
-    "alfoli/no-comments": {
-      "count": 1
-    }
-  },
-  "src/lib/brand.ts": {
-    "alfoli/no-comments": {
-      "count": 3
-    }
-  },
-  "src/lib/sidebar-state.ts": {
-    "alfoli/no-comments": {
-      "count": 3
     }
   },
   "src/server/account-catalog.int.test.ts": {

@@ -3,22 +3,14 @@ import { ChevronDown } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { fieldClassName } from './input';
 
-/**
- * Makes the chosen option the default one. React resets a form after its action,
- * also when the server refuses, and a reset goes back to the default: without
- * this, saving again would send another value than the one chosen. React has no
- * prop for it, and `defaultValue` is only read when the list is first drawn.
- */
 function keepOnReset(list: HTMLSelectElement | null, value: React.ComponentProps<'select'>['value']) {
   if (!list || value === undefined) return;
   for (const option of list.options) option.defaultSelected = option.value === value;
 }
 
-/** The native select (best on a phone), dressed like `<Input>`. */
 export function Select({ className, value, ...props }: Omit<React.ComponentProps<'select'>, 'ref'>) {
   return (
     <select
-      // A new function on each draw, so it runs after each one.
       ref={(list) => keepOnReset(list, value)}
       data-slot="select"
       className={cn(fieldClassName, className)}
@@ -28,7 +20,6 @@ export function Select({ className, value, ...props }: Omit<React.ComponentProps
   );
 }
 
-/** The filter of the Design: a native select shaped as a pill, marked while it narrows the list. Desktop only (36 px). */
 export function PillSelect({ className, active, ...props }: React.ComponentProps<'select'> & { active?: boolean }) {
   return (
     <span className="relative inline-flex min-w-0">

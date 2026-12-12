@@ -4,11 +4,6 @@ import * as React from 'react';
 import * as TooltipPrimitive from '@radix-ui/react-tooltip';
 import { cn } from '@/lib/utils';
 
-/**
- * shadcn's Tooltip with the Design's look: dark label on light (light label
- * on dark), at the right of what it names. It opens with the mouse and when
- * the element is reached with the keyboard.
- */
 export const TooltipProvider = TooltipPrimitive.Provider;
 export const Tooltip = TooltipPrimitive.Root;
 export const TooltipTrigger = TooltipPrimitive.Trigger;

@@ -1,7 +1,6 @@
 import { initialsOf } from '@/domain/user-name';
 import { cn } from '@/lib/utils';
 
-/** The circle with the initials of a user. The name is written or announced next to it. */
 export function Initials({ name, className }: { name: string; className?: string }) {
   return (
     <span
