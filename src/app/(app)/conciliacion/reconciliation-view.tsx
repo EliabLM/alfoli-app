@@ -54,12 +54,12 @@ export function ReconciliationView({
   today: string;
   load: () => Promise<Reconciliations>;
 }) {
-  const { data, status, reload, retry } = useReloadable(initial, load);
+  const { data, status, confirmed, reload, retry } = useReloadable(initial, load);
   useEffect(reload, [reload]);
   const [unsaved, setUnsaved] = useState(false);
   const saveDistribution = useRef<(() => Promise<boolean>) | null>(null);
   const current = status === 'ready';
-  const reloading = { status, retry };
+  const reloading = { status, retry, confirming: !confirmed };
   const { open, closed, people, skipped, canLoadOpening, incomeDate, titheTotals } = data;
   const listed = open?.openingSheet ? open.pending.filter((entry) => entry.type !== 'OPENING_BALANCE') : (open?.pending ?? []);
   const warning = canWrite ? skippedFortnightWarning(skipped) : null;

@@ -69,4 +69,24 @@ describe('useReloadable', () => {
     rerender({ initial: 'from the server' });
     expect(result.current).toMatchObject({ status: 'ready', data: 'from the server' });
   });
+
+  it('is not confirmed until a load answers, and a failed one does not confirm', async () => {
+    const { asked, result } = setup();
+    act(() => result.current.reload());
+    expect(result.current.confirmed).toBe(false);
+    await asked[0].fail();
+    expect(result.current.confirmed).toBe(false);
+
+    act(() => result.current.retry());
+    await asked[1].answer('second');
+    expect(result.current.confirmed).toBe(true);
+  });
+
+  it('figures that come later with the page are confirmed, even if the load on its way is dropped', async () => {
+    const { asked, result, rerender } = setup();
+    act(() => result.current.reload());
+    rerender({ initial: 'from the server' });
+    await asked[0].answer('older');
+    expect(result.current).toMatchObject({ confirmed: true, data: 'from the server' });
+  });
 });

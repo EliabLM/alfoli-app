@@ -28,11 +28,23 @@ export function DifferenceBadge({ difference }: { difference: bigint | null }) {
 
 export const typed = (real: bigint | null) => (real === null ? '' : formatPesos(real).replace('$', ''));
 
-function RealMoneyForm({ reconciliationId, line, onSaved }: { reconciliationId: string; line: AccountDifference; onSaved: () => void }) {
+function RealMoneyForm({
+  reconciliationId,
+  line,
+  confirming,
+  onSaved,
+}: {
+  reconciliationId: string;
+  line: AccountDifference;
+  confirming?: boolean;
+  onSaved: () => void;
+}) {
   const id = useId();
   const [state, action, pending] = useActionState(noteRealMoneyAction, INITIAL_FORM_STATE);
-  const [amount, setAmount] = useState(typed(line.real));
-  const [note, setNote] = useState(line.note ?? '');
+  const [typedAmount, setAmount] = useState<string | null>(null);
+  const [typedNote, setNote] = useState<string | null>(null);
+  const amount = typedAmount ?? typed(line.real);
+  const note = typedNote ?? line.note ?? '';
   const [saved, setSaved] = useState(false);
 
   useEffect(() => {
@@ -74,7 +86,7 @@ function RealMoneyForm({ reconciliationId, line, onSaved }: { reconciliationId: 
         </Alert>
       )}
       <div className="flex flex-wrap items-center gap-3">
-        <Button size="lg" type="submit" disabled={pending} className="w-full sm:w-auto">
+        <Button size="lg" type="submit" disabled={pending || confirming} className="w-full sm:w-auto">
           {pending ? 'Guardando…' : 'Guardar'}
         </Button>
         <p role="status" className="text-sm text-muted-foreground">
@@ -90,12 +102,14 @@ function AccountMoney({
   line,
   canWrite,
   current,
+  confirming,
   onSaved,
 }: {
   reconciliationId: string;
   line: AccountDifference;
   canWrite: boolean;
   current: boolean;
+  confirming?: boolean;
   onSaved: () => void;
 }) {
   const id = useId();
@@ -133,7 +147,7 @@ function AccountMoney({
         )}
       </div>
       {canWrite ? (
-        <RealMoneyForm reconciliationId={reconciliationId} line={line} onSaved={onSaved} />
+        <RealMoneyForm reconciliationId={reconciliationId} line={line} confirming={confirming} onSaved={onSaved} />
       ) : (
         current && line.note && <p className="text-sm break-words text-muted-foreground">{line.note}</p>
       )}
@@ -172,6 +186,7 @@ export function RealMoneySection({
             line={line}
             canWrite={canWrite}
             current={current}
+            confirming={reloading.confirming}
             onSaved={onSaved}
           />
         ))}

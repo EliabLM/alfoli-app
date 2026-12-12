@@ -123,8 +123,10 @@ function OpeningForm({
   const id = useId();
   const [state, action, pending] = useActionState(saveOpeningBalancesAction, INITIAL_FORM_STATE);
   const stored = savedValues(sheet);
-  const [values, setValues] = useState(stored);
-  const [date, setDate] = useState(sheet.date ?? meetingDate);
+  const [typedValues, setTypedValues] = useState<Record<string, string>>({});
+  const [typedDate, setDate] = useState<string | null>(null);
+  const values = { ...stored, ...typedValues };
+  const date = typedDate ?? sheet.date ?? meetingDate;
   const [saved, setSaved] = useState(false);
 
   const unsaved =
@@ -168,7 +170,7 @@ function OpeningForm({
                 value={values[field] ?? ''}
                 onChange={(event) => {
                   setSaved(false);
-                  setValues((current) => ({ ...current, [field]: groupPesos(event.target.value) }));
+                  setTypedValues((current) => ({ ...current, [field]: groupPesos(event.target.value) }));
                 }}
               />
             </div>
@@ -182,7 +184,7 @@ function OpeningForm({
         </Alert>
       )}
       <div className="flex flex-wrap items-center gap-3">
-        <Button size="lg" type="submit" disabled={pending} className="w-full sm:w-auto">
+        <Button size="lg" type="submit" disabled={pending || reloading.confirming} className="w-full sm:w-auto">
           {pending ? 'Guardando…' : 'Guardar saldos iniciales'}
         </Button>
         <p role="status" className="text-sm text-muted-foreground">

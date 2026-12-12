@@ -13,7 +13,9 @@ Como la pantalla puede haber cambiado cuando llega la respuesta, lo que dice el 
 
 De ahí salen estos cuidados:
 
-- **La conciliación vuelve a pedir todo cuando aparece.** Al volver de otra pantalla, Next puede pintar lo que dibujó la última vez sin preguntar al servidor, porque la precarga del menú lo guarda cuando la ruta no tiene estado de carga. Aun así, el reparto, la plata real y los saldos iniciales pueden quedarse con los datos viejos ([#280](https://github.com/EliabLM/alfoli-app/issues/280)).
+- **La conciliación vuelve a pedir todo cuando aparece.** Al volver de otra pantalla, Next puede pintar lo que dibujó la última vez sin preguntar al servidor, porque la precarga del menú lo guarda cuando la ruta no tiene estado de carga.
+- **En la conciliación, los formularios que guardan lo que muestran se ponen al día con lo que llega.** Las líneas del reparto, mientras la persona no las haya cambiado; desde su primer cambio quedan las suyas. En la plata real y los saldos iniciales, campo por campo: el que no se ha tocado muestra lo guardado y el que se tocó conserva lo escrito.
+- **Hasta que el servidor conteste por primera vez, no se guarda sobre lo pintado.** El reparto no se puede editar, porque guarda solo todas sus líneas, y los botones de guardar de la plata real y de los saldos iniciales están desactivados; en esos dos sí se puede escribir. Si la pantalla llega otra vez desde el servidor antes de esa respuesta, también cuenta como contestado.
 - **El panel de registro envuelve toda la página,** para que siga abierto y montado mientras los datos se cargan otra vez, aunque desaparezca el botón que lo abrió.
 - **Los miembros creados mientras se registra se guardan para toda la app,** porque cada pantalla recibe su catálogo del servidor y la búsqueda que creó uno puede cerrarse.
 - **Un fondo creado desde el reparto** espera a que la conciliación vuelva con su rubro, y ahí se agrega su línea.

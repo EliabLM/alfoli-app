@@ -59,13 +59,13 @@ const contentOf = (lines: readonly DistributionLine[]) =>
     ]),
   );
 
-function useDraftLines({ lines: fromServer, saved }: OpenDistribution) {
+function useDraftLines({ lines: fromServer }: OpenDistribution) {
   const [lines, setLines] = useState(() => toDraft(fromServer));
   const [touched, setTouched] = useState(false);
   const [seen, setSeen] = useState(fromServer);
   if (fromServer !== seen) {
     setSeen(fromServer);
-    if (!touched && !saved && contentOf(fromServer) !== contentOf(seen)) setLines(toDraft(fromServer));
+    if (!touched && contentOf(fromServer) !== contentOf(seen)) setLines(toDraft(fromServer));
   }
   return { lines, setLines, keep: () => setTouched(true) };
 }
@@ -170,7 +170,9 @@ function useAutosave(reconciliationId: string, saved: boolean, delay: number) {
     return lastOk.current;
   }
 
-  return { saving, schedule, settle, retry: () => void flush() };
+  const shown: Saving = saving.state === 'idle' && saved ? { state: 'saved' } : saving;
+
+  return { saving: shown, schedule, settle, retry: () => void flush() };
 }
 
 function typeText(item: DistributionLineItem | undefined) {
@@ -387,7 +389,7 @@ export function DistributionSection({
         <div className="flex flex-col gap-3 xl:grid xl:grid-cols-[minmax(0,1fr)_22rem] xl:items-start xl:gap-x-6 xl:gap-y-0 2xl:grid-cols-[minmax(0,1fr)_19rem]">
           <LeftPanel sheet={sheet} />
 
-          <div className="min-w-0 space-y-3 xl:col-start-1 xl:row-start-1">
+          <fieldset role="presentation" disabled={reloading.confirming} className="min-w-0 space-y-3 xl:col-start-1 xl:row-start-1">
             {canWrite ? (
               <p className="text-sm text-muted-foreground">{intro}</p>
             ) : (
@@ -732,7 +734,7 @@ export function DistributionSection({
                 </p>
               </div>
             )}
-          </div>
+          </fieldset>
         </div>
       )}
       {canWrite && (

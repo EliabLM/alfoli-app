@@ -616,3 +616,67 @@ describe('the line of the tithe of tithes (issue 167)', () => {
     await waitFor(() => expect(lastSaved().lines.map((saved) => saved.lineItemId)[0]).toBe(tithe.id));
   });
 });
+
+describe('back in the screen, when the saved distribution arrives late (issue 280)', () => {
+  const saved = distribution({ saved: true, fromPrevious: false, lines: [{ ...LINES[1], concept: 'Pastor Samuel Ortiz' }] });
+  const section = (data: OpenDistribution) => (
+    <DistributionSection
+      reconciliationId="r1"
+      distribution={data}
+      canWrite
+      reloading={{ status: 'ready', retry: () => {} }}
+      onFundCreated={() => {}}
+      saveDelay={0}
+    />
+  );
+
+  it('shows it, and says it is saved, while the treasurer has not changed anything', () => {
+    const { rerender } = render(section(distribution()));
+
+    rerender(section(saved));
+
+    expect(screen.getByRole<HTMLInputElement>('textbox', { name: 'Concepto de Nómina' }).value).toBe('Pastor Samuel Ortiz');
+    expect(screen.queryByRole('group', { name: /^Arriendo/ })).toBeNull();
+    expect(screen.getByText('Guardado · la conciliación sigue abierta')).toBeTruthy();
+    expect(save).not.toHaveBeenCalled();
+  });
+
+  it('takes no change until what is on screen is confirmed with the server', () => {
+    const props = {
+      reconciliationId: 'r1',
+      distribution: distribution(),
+      canWrite: true,
+      onFundCreated: () => {},
+      saveDelay: 0,
+    };
+    const { rerender } = render(<DistributionSection {...props} reloading={{ status: 'ready', retry: () => {}, confirming: true }} />);
+    const controls = () => [
+      screen.getByRole('textbox', { name: 'Concepto de Nómina' }),
+      screen.getByRole('textbox', { name: 'Monto de Arriendo del templo en Nequi del pastor' }),
+      screen.getByRole('combobox', { name: 'Cuenta de Arriendo del templo' }),
+      screen.getByRole('button', { name: 'Quitar la línea Arriendo del templo' }),
+      screen.getByRole('button', { name: 'Agregar' }),
+      screen.getByRole('button', { name: 'Crear fondo' }),
+    ];
+    expect(controls().filter((control) => !control.matches(':disabled'))).toEqual([]);
+
+    rerender(<DistributionSection {...props} reloading={{ status: 'ready', retry: () => {}, confirming: false }} />);
+    expect(controls().filter((control) => control.matches(':disabled'))).toEqual([]);
+  });
+
+  it('keeps what is being typed while a save is on its way and older lines arrive', async () => {
+    let finish = () => {};
+    save.mockReturnValueOnce(new Promise((resolve) => (finish = () => resolve({ error: null, done: 1 }))));
+    const { rerender } = render(section(saved));
+    const concept = () => screen.getByRole<HTMLInputElement>('textbox', { name: 'Concepto de Nómina' });
+    fireEvent.change(concept(), { target: { value: 'Pastor Samuel' } });
+    await waitFor(() => expect(save).toHaveBeenCalledTimes(1));
+
+    fireEvent.change(concept(), { target: { value: 'Pastor Samuel Ortiz Ruiz' } });
+    rerender(section({ ...saved, lines: LINES }));
+
+    expect(concept().value).toBe('Pastor Samuel Ortiz Ruiz');
+    finish();
+    await waitFor(() => expect(lastSaved().lines.map((line) => line.concept)).toEqual(['Pastor Samuel Ortiz Ruiz']));
+  });
+});
