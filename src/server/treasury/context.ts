@@ -18,6 +18,16 @@ export class NotAllowedError extends TreasuryError {
   }
 }
 
+export class EarlierSubmissionError extends TreasuryError {
+  constructor(
+    message: string,
+    readonly entryId: string,
+  ) {
+    super([message]);
+    this.name = 'EarlierSubmissionError';
+  }
+}
+
 export type Context = { tx: Tx; churchId: string; userId: string; role: MembershipRole };
 
 export function inChurchOf<T>(db: Db, userId: string, fn: (context: Context) => Promise<T>): Promise<T> {

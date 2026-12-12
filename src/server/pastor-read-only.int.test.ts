@@ -76,6 +76,8 @@ const NOT_WRITES = new Set([
   'TreasuryError',
   'entrySnapshot',
   'saveEntry',
+  'recordOnce',
+  'EarlierSubmissionError',
   'removeEntry',
   'lockReconciliation',
   'loadReconciliations',

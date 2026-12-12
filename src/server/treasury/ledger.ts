@@ -21,17 +21,18 @@ import {
   type ReversibleType,
 } from '@/domain/ledger';
 import { centsFromDecimal, decimalFromCents } from '@/domain/money';
+import { repeatRejection } from '@/domain/submission';
 import { localDate } from '@/domain/time';
 import { cashAccount, type MoneyAccount } from '@/domain/accounts';
 import { accountWarnings, overdrawnAccounts, type Warning } from '@/domain/warnings';
 import type { Db } from '../db';
 import type { Tx } from '../tenancy';
 import { loadAccounts, withBalances, type AccountWithBalance } from './accounts';
-import { asTreasurer, inChurchOf, orTaken, orThrow, TreasuryError, type WriteContext } from './context';
+import { asTreasurer, EarlierSubmissionError, inChurchOf, orTaken, orThrow, TreasuryError, type WriteContext } from './context';
 import { loadEntryCatalogs } from './catalogs';
 import { loadFunds, lockSetAsideFunds } from './funds';
 import { loadMembers } from './members';
-import type { Submitted } from './submissions';
+import { claimSubmission, type Submitted } from './submissions';
 
 const ENTRY_FIELDS = {
   id: true,
@@ -144,10 +145,10 @@ async function findEntry(tx: Tx, entryId: string): Promise<Entry> {
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
-async function insertEntry({ tx, churchId }: WriteContext, userId: string, planned: PlannedEntry): Promise<Entry> {
+async function insertEntry({ tx, churchId }: WriteContext, userId: string, planned: PlannedEntry, id: string = randomUUID()): Promise<Entry> {
   const row = await tx.entry.create({
     data: {
-      id: randomUUID(),
+      id,
       churchId,
       type: planned.type,
       date: new Date(`${planned.date}T00:00:00Z`),
@@ -175,10 +176,29 @@ async function insertEntry({ tx, churchId }: WriteContext, userId: string, plann
   return toEntry(row);
 }
 
-export async function saveEntry(context: WriteContext, userId: string, planned: PlannedEntry): Promise<Entry> {
-  const entry = await insertEntry(context, userId, planned);
+export async function saveEntry(context: WriteContext, userId: string, planned: PlannedEntry, id?: string): Promise<Entry> {
+  const entry = await insertEntry(context, userId, planned, id);
   await context.log({ action: 'entry.created', entity: 'Entry', entityId: entry.id, after: entrySnapshot(entry) });
   return entry;
+}
+
+export async function recordOnce<T extends Entry>(
+  context: WriteContext,
+  kind: string,
+  input: Submitted,
+  record: (entryId: string) => Promise<T>,
+  replay: (saved: Entry, others: Entry[]) => Promise<T> | T,
+): Promise<T> {
+  const claim = await claimSubmission(context, kind, input);
+  if (!claim.repeated) return record(claim.entryId);
+  const entries = await loadEntries(context.tx);
+  const saved = entries.find((entry) => entry.id === claim.entryId);
+  const rejection = repeatRejection(claim.sameContent, Boolean(saved));
+  if (rejection) throw new EarlierSubmissionError(rejection, claim.entryId);
+  return replay(
+    saved!,
+    entries.filter((entry) => entry !== saved),
+  );
 }
 
 export function getLedger(
@@ -248,30 +268,62 @@ async function loadMovementCatalogs(tx: Tx) {
 }
 
 export function recordIncome(db: Db, userId: string, input: IncomeInput & Submitted): Promise<Entry> {
-  return asTreasurer(db, userId, async (context) => {
-    const catalogs = await loadMovementCatalogs(context.tx);
-    const { entry } = orThrow(planIncome({ ...catalogs, members: await loadMembers(context.tx) }, input));
-    return saveEntry(context, userId, entry);
-  });
+  return asTreasurer(db, userId, (context) =>
+    recordOnce(
+      context,
+      'income',
+      input,
+      async (entryId) => {
+        const catalogs = await loadMovementCatalogs(context.tx);
+        const { entry } = orThrow(planIncome({ ...catalogs, members: await loadMembers(context.tx) }, input));
+        return saveEntry(context, userId, entry, entryId);
+      },
+      (saved) => saved,
+    ),
+  );
+}
+
+async function withAccountWarnings(tx: Tx, saved: Entry, others: Entry[]): Promise<Entry & { warnings: Warning[] }> {
+  return { ...saved, warnings: accountWarnings({ ...(await loadMovementCatalogs(tx)), entries: others }, saved) };
 }
 
 export function recordExpense(db: Db, userId: string, input: ExpenseInput & Submitted): Promise<Entry & { warnings: Warning[] }> {
-  return asTreasurer(db, userId, async (context) => {
-    const { funds, accounts } = await loadMovementCatalogs(context.tx);
-    const catalogs = await loadEntryCatalogs(context.tx);
-    const { entry } = orThrow(planExpense({ funds, accounts, ...catalogs }, input));
-    const warnings = accountWarnings({ funds, accounts, entries: await loadEntries(context.tx) }, entry);
-    return { ...(await saveEntry(context, userId, entry)), warnings };
-  });
+  return asTreasurer(db, userId, (context) =>
+    recordOnce(
+      context,
+      'expense',
+      input,
+      async (entryId) => {
+        const { funds, accounts } = await loadMovementCatalogs(context.tx);
+        const catalogs = await loadEntryCatalogs(context.tx);
+        const { entry } = orThrow(planExpense({ funds, accounts, ...catalogs }, input));
+        const warnings = accountWarnings({ funds, accounts, entries: await loadEntries(context.tx) }, entry);
+        return { ...(await saveEntry(context, userId, entry, entryId)), warnings };
+      },
+      (saved, others) => withAccountWarnings(context.tx, saved, others),
+    ),
+  );
 }
 
-export function recordAccountTransfer(db: Db, userId: string, input: AccountTransferInput & Submitted): Promise<Entry & { warnings: Warning[] }> {
-  return asTreasurer(db, userId, async (context) => {
-    const catalogs = await loadMovementCatalogs(context.tx);
-    const { entry } = orThrow(planAccountTransfer(catalogs, input));
-    const warnings = accountWarnings({ ...catalogs, entries: await loadEntries(context.tx) }, entry);
-    return { ...(await saveEntry(context, userId, entry)), warnings };
-  });
+export function recordAccountTransfer(
+  db: Db,
+  userId: string,
+  input: AccountTransferInput & Submitted,
+): Promise<Entry & { warnings: Warning[] }> {
+  return asTreasurer(db, userId, (context) =>
+    recordOnce(
+      context,
+      'accountTransfer',
+      input,
+      async (entryId) => {
+        const catalogs = await loadMovementCatalogs(context.tx);
+        const { entry } = orThrow(planAccountTransfer(catalogs, input));
+        const warnings = accountWarnings({ ...catalogs, entries: await loadEntries(context.tx) }, entry);
+        return { ...(await saveEntry(context, userId, entry, entryId)), warnings };
+      },
+      (saved, others) => withAccountWarnings(context.tx, saved, others),
+    ),
+  );
 }
 
 async function keepDeactivatedFunds(tx: Tx, change: BookChange): Promise<void> {
