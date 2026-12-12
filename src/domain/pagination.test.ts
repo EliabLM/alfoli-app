@@ -33,4 +33,10 @@ describe('pageOf', () => {
     expect(pageOf([80, 79, ...list], position, after).rows).toEqual(newestFirst(45, 16));
     expect(pageOf(list.filter((item) => item !== 46), position, after).rows).toEqual(newestFirst(45, 16));
   });
+
+  it('gives from the top as many as were on screen, never less than a page', () => {
+    expect(pageOf(list, position, { size: 60 })).toEqual({ rows: newestFirst(75, 16), total: 75, nextCursor: '0016' });
+    expect(pageOf(list, position, { size: 200 }).rows).toEqual(list);
+    for (const size of [0, -5, 3, Number.NaN]) expect(pageOf(list, position, { size }).rows).toHaveLength(30);
+  });
 });

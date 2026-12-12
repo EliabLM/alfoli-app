@@ -2,7 +2,7 @@ export const PAGE_SIZE = 30;
 
 export type Page<T> = { rows: T[]; total: number; nextCursor: string | null };
 
-export type PageRequest = { after?: string };
+export type PageRequest = { after?: string; size?: number };
 
 export function pageOf<T>(newestFirst: readonly T[], positionOf: (row: T) => string, { after }: PageRequest = {}): Page<T> {
   const left = after ? newestFirst.filter((row) => positionOf(row) < after) : newestFirst;
