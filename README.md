@@ -11,7 +11,7 @@ src/
 ├── app/         # páginas de Next: solo hablan con src/server
 └── lib/         # ayudas compartidas por servidor y navegador (marca, iniciales, estado del menú, cliente de Better Auth)
 prisma/          # esquema y migraciones (RLS escrito a mano en cada migración)
-scripts/         # alta de iglesias y SQL de aprovisionamiento
+scripts/         # alta de iglesias, SQL de aprovisionamiento y la regla de lint que prohíbe comentarios
 e2e/             # Playwright, en laptop y celular
 ```
 
@@ -33,7 +33,9 @@ Copia `.env.example` a `.env` y pon tus valores; los comandos de Prisma y los sc
 | Comando | Qué hace |
 | --- | --- |
 | `pnpm dev` | App en desarrollo |
-| `pnpm lint` | ESLint y tipos |
+| `pnpm lint` | ESLint, tipos y la comprobación de que la regla sin comentarios sigue activa |
+| `pnpm lint:prune` | Baja la base de comentarios (`eslint-suppressions.json`) después de borrar alguno |
+| `pnpm lint:baseline origin/main` | Falla si el total de esa base sube frente a un commit; el CI lo corre contra `main` |
 | `pnpm test` | Pruebas unitarias y de componentes (Vitest; las `*.test.tsx` corren en jsdom) |
 | `pnpm db:migrate` | Aplica las migraciones |
 | `pnpm test:integration` | Migraciones y pruebas contra PostgreSQL 17 real (vacía la base) |
