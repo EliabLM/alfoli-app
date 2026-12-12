@@ -10,3 +10,15 @@ export function pageOf<T>(newestFirst: readonly T[], positionOf: (row: T) => str
   const last = rows.at(-1);
   return { rows, total: newestFirst.length, nextCursor: last && rows.length < left.length ? positionOf(last) : null };
 }
+
+export function pageSize(size?: number): number {
+  void size;
+  return 0;
+}
+
+export function pageFrom<T>(fetched: readonly T[], total: number, positionOf: (row: T) => string, size?: number): Page<T> {
+  void fetched;
+  void positionOf;
+  void size;
+  return { rows: [], total, nextCursor: null };
+}
