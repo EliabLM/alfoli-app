@@ -7,6 +7,7 @@ import { fileURLToPath } from 'node:url';
 const ESLINT = fileURLToPath(new URL('../../node_modules/eslint/bin/eslint.js', import.meta.url));
 const TSX = fileURLToPath(new URL('../../node_modules/tsx/dist/cli.mjs', import.meta.url));
 const CHECK_COMMENTS = fileURLToPath(new URL('./check-comments.ts', import.meta.url));
+const CHECK_BASELINE = fileURLToPath(new URL('./check-baseline.ts', import.meta.url));
 const RULE = new URL('./no-comments.ts', import.meta.url).href;
 
 const CONFIG = `import { noComments, RULE_ID } from '${RULE}';
@@ -50,6 +51,7 @@ export function createTestProject(files: Record<string, string>) {
     remove: (path: string) => rmSync(join(cwd, path)),
     eslint: (...args: string[]) => run(process.execPath, [ESLINT, '.', ...args]),
     checkComments: () => run(process.execPath, [TSX, CHECK_COMMENTS]),
+    checkBaseline: (...args: string[]) => run(process.execPath, [TSX, CHECK_BASELINE, ...args]),
     destroy: () => rmSync(cwd, { recursive: true, force: true }),
   };
 }
