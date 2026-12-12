@@ -140,7 +140,7 @@ describe('el traslado entre cuentas sin conexión (issue 281)', () => {
 
     fireEvent.click(screen.getByRole('button', { name: 'Registrar traslado entre cuentas' }));
 
-    expect((await screen.findByRole('alert')).textContent).toBe('No sabemos si se guardó. Cuando vuelva la conexión, revise si ya aparece antes de repetirlo.');
+    expect((await screen.findByRole('alert')).textContent).toBe('No sabemos si se guardó. Cuando vuelva la conexión, guárdelo otra vez sin cerrar este formulario: no quedará repetido. Si lo cerró o recargó la página, revise primero si ya aparece.');
     expect(screen.getByLabelText<HTMLInputElement>('Monto').value).toBe('5.000');
     expect(screen.getByLabelText<HTMLInputElement>('Concepto (opcional)').value).toBe('Consignación inventada');
   });

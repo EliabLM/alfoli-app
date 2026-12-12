@@ -98,7 +98,7 @@ describe('«Registrar diezmo» from the home page (issue 182)', () => {
 });
 
 describe('registrar sin conexión (issue 281)', () => {
-  const UNSURE = 'No sabemos si se guardó. Cuando vuelva la conexión, revise si ya aparece antes de repetirlo.';
+  const UNSURE = 'No sabemos si se guardó. Cuando vuelva la conexión, guárdelo otra vez sin cerrar este formulario: no quedará repetido. Si lo cerró o recargó la página, revise primero si ya aparece.';
 
   it('un ingreso dice que no sabe si se guardó y conserva lo escrito', async () => {
     vi.mocked(recordIncomeAction).mockRejectedValue(new TypeError('Failed to fetch'));

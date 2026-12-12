@@ -47,7 +47,7 @@ describe('el sobre sin conexión (issue 281)', () => {
 
     fireEvent.click(form.getByRole('button', { name: 'Guardar sobre' }));
 
-    expect((await form.findByRole('alert')).textContent).toBe('No sabemos si se guardó. Cuando vuelva la conexión, revise si ya aparece antes de repetirlo.');
+    expect((await form.findByRole('alert')).textContent).toBe('No sabemos si se guardó. Cuando vuelva la conexión, guárdelo otra vez sin cerrar este formulario: no quedará repetido. Si lo cerró o recargó la página, revise primero si ya aparece.');
     expect(form.getByLabelText<HTMLInputElement>('Monto').value).toBe('5.000');
     expect(form.getByRole<HTMLInputElement>('checkbox', { name: 'Anónimo' }).checked).toBe(true);
   });

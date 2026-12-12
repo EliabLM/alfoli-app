@@ -5,7 +5,7 @@ import { goTo } from './navigation';
 import { registerChurch, signInAndAccept } from './own-church';
 
 const NOT_SAVED = 'No se guardó. Revise la conexión e intente de nuevo.';
-const UNSURE = 'No sabemos si se guardó. Cuando vuelva la conexión, revise si ya aparece antes de repetirlo.';
+const UNSURE = 'No sabemos si se guardó. Cuando vuelva la conexión, guárdelo otra vez sin cerrar este formulario: no quedará repetido. Si lo cerró o recargó la página, revise primero si ya aparece.';
 const CLOSE_UNKNOWN = 'No sabemos si la conciliación se cerró. Cuando vuelva la conexión, recargue la página para comprobarlo.';
 
 async function fresh(page: Page, testInfo: TestInfo, kind: string) {
