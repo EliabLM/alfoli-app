@@ -168,7 +168,7 @@ function LineItemRow({
 }) {
   const nameId = useId();
   const [state, submit, pending] = useActionState(async (previous: FormState, form: FormData) => {
-    const next = await action(previous, form);
+    const next = await orOffline(action)(previous, form);
     const done = { activate: 'Se reactivó', deactivate: 'Se desactivó', delete: 'Se borró' }[String(form.get('operation'))];
     if (!next.error) onChanged(`${done} «${item.name}».`);
     return next;
