@@ -57,3 +57,15 @@ describe('registrar una salida sin conexión (issue 302)', () => {
     expect(value('Monto')).toBe('5.000');
   });
 });
+
+describe('corregir una salida sin conexión (issue 302)', () => {
+  it('dice que no se guardó y conserva la corrección', async () => {
+    renderView();
+    press('Corregir');
+    type('Concepto', 'Concepto corregido');
+    press('Guardar cambios');
+
+    expect(await alert()).toBe('No se guardó. Revise la conexión e intente de nuevo.');
+    expect(value('Concepto')).toBe('Concepto corregido');
+  });
+});
