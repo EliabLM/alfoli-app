@@ -1,6 +1,6 @@
 import { expect, test, type Page, type TestInfo } from '@playwright/test';
 import { createDb } from '../src/server/db';
-import { createFund } from '../src/server/treasury';
+import { createFund, invitePastor } from '../src/server/treasury';
 import { goTo } from './navigation';
 import { registerChurch, signInAndAccept } from './own-church';
 
@@ -158,6 +158,29 @@ test('sin conexión, invitar a un pastor avisa y conserva el correo', async ({ p
   await context.setOffline(false);
   await dialog.getByRole('button', { name: 'Crear invitación' }).click();
   await expect(page.getByRole('dialog', { name: 'Invitación lista' })).toBeVisible();
+});
+
+test('sin conexión, aceptar la invitación avisa y conserva lo escrito', async ({ page, context }, testInfo) => {
+  const church = churchFor(testInfo, 'SinAceptar');
+  const { token } = await asTreasurerOf(church.email, (db, userId) =>
+    invitePastor(db, userId, { email: `pastor-de-${church.email}` }),
+  );
+  await page.goto(`/invitacion/${token}`);
+  await page.waitForLoadState('networkidle');
+  await page.getByLabel('Su nombre').fill('Samuel Inventado');
+  await page.getByLabel('Cree una clave').fill('clave-del-pastor-1');
+
+  await context.setOffline(true);
+  await page.getByRole('button', { name: 'Crear clave y entrar' }).click();
+  await expect(page.getByRole('main').getByRole('alert')).toHaveText(
+    'No pudimos crear su clave. Revise la conexión e intente de nuevo.',
+  );
+  await expect(page.getByLabel('Su nombre')).toHaveValue('Samuel Inventado');
+  await expect(page.getByLabel('Cree una clave')).toHaveValue('clave-del-pastor-1');
+
+  await context.setOffline(false);
+  await page.getByRole('button', { name: 'Crear clave y entrar' }).click();
+  await expect(page.getByText('Samuel Inventado · Pastor')).toBeVisible();
 });
 
 test('sin conexión, aceptar el aviso de privacidad avisa', async ({ page, context }, testInfo) => {
