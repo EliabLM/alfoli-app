@@ -7,7 +7,7 @@ export type DateRange = { from?: string; to?: string };
 export type DateShortcut = { label: string; from: string; to: string };
 
 const isDay = (value: string) =>
-  /^\d{4}-\d{2}-\d{2}$/.test(value) && !Number.isNaN(Date.parse(value)) && new Date(value).toISOString().startsWith(value);
+  /^(?!0000|9999)\d{4}-\d{2}-\d{2}$/.test(value) && !Number.isNaN(Date.parse(value)) && new Date(value).toISOString().startsWith(value);
 
 export function readDateRange(params: QueryParams): DateRange {
   const day = (name: string) => {
