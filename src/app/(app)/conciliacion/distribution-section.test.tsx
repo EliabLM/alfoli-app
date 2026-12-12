@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { createRef } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { OpenDistribution } from '@/server/treasury';
@@ -696,5 +696,21 @@ describe('the notice of the distribution while there are changes to save (issue 
     expect(screen.getByText('Hay cambios sin guardar')).toBeTruthy();
     await waitFor(() => expect(screen.getByText(SAVED)).toBeTruthy());
     expect(save).toHaveBeenCalledTimes(1);
+  });
+
+  it('does not say it is saved when an earlier save is confirmed and a later change is still waiting', async () => {
+    let finish = () => {};
+    save.mockReturnValueOnce(new Promise((resolve) => (finish = () => resolve({ error: null, done: 1 }))));
+    show({ saveDelay: 50 });
+    type('Pastor Samuel');
+    await waitFor(() => expect(save).toHaveBeenCalledTimes(1));
+
+    type('Pastor Samuel Ortiz');
+    await act(async () => finish());
+
+    expect(screen.queryByText(SAVED)).toBeNull();
+    expect(screen.getByText('Hay cambios sin guardar')).toBeTruthy();
+    await waitFor(() => expect(screen.getByText(SAVED)).toBeTruthy());
+    expect(lastSaved().lines[1].concept).toBe('Pastor Samuel Ortiz');
   });
 });
