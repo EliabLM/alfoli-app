@@ -251,8 +251,19 @@ export function differenceLabel(difference: Cents | null): string {
   return difference < 0n ? `Falta ${formatPesos(-difference)}` : `Sobra ${formatPesos(difference)}`;
 }
 
+const COUNTED_ACCOUNTS = ['dos', 'tres', 'cuatro', 'cinco', 'seis', 'siete', 'ocho', 'nueve', 'diez'];
+
 export function closingSummary(differences: readonly Pick<AccountDifference, 'name' | 'difference'>[]): { text: string; warns: boolean } {
-  return { text: '', warns: differences.length < 0 };
+  if (differences.every((line) => line.difference === null)) return { text: 'No se anotó la plata real', warns: false };
+  const off = differences.filter((line) => line.difference !== 0n);
+  if (off.length === 0) {
+    const count = differences.length;
+    return { text: count === 1 ? 'Cuadró en la cuenta' : `Cuadró en las ${COUNTED_ACCOUNTS[count - 2] ?? count} cuentas`, warns: false };
+  }
+  return {
+    text: off.map((line) => `${line.name}: ${differenceLabel(line.difference)}`).join(' · '),
+    warns: off.some((line) => line.difference !== null),
+  };
 }
 
 export function entriesAtClosing(
