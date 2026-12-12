@@ -85,13 +85,14 @@ test('libro por páginas: opens with 30, loads more without repeating or skippin
   await expect(cash).not.toHaveText(cashBalance!);
   const updated = await cash.textContent();
   if (isPhone(page)) {
-    await page.getByRole('button', { name: 'Filtrar el libro' }).click();
+    await page.getByRole('button', { name: 'Filtrar', exact: true }).click();
     const sheet = page.getByRole('dialog', { name: 'Filtrar el libro' });
     await sheet.getByLabel('Ministerio').selectOption({ label: ministry });
     await sheet.getByRole('button', { name: 'Ver 1 movimiento' }).click();
     await expect(sheet).toHaveCount(0);
   } else {
-    await page.getByRole('group', { name: 'Filtros del libro' }).getByLabel('Ministerio').selectOption({ label: ministry });
+    await page.getByRole('group', { name: 'Filtros del libro' }).getByRole('button', { name: 'Ministerio' }).click();
+    await page.getByRole('dialog', { name: 'Ministerio' }).getByRole('button', { name: ministry, exact: true }).click();
   }
   await expect(lines(page)).toHaveCount(1);
   await expect(entryLine(page, name(2))).toContainText(balances.get(name(2))!);

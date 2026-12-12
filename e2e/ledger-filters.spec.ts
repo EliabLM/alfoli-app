@@ -74,19 +74,22 @@ async function seed(email: string, pastorEmail: string) {
 type Name = 'Ministerio' | 'Rubro' | 'Cuenta' | 'Miembro' | 'Estado';
 
 async function filterBy(page: Page, values: Partial<Record<Name, string>>) {
-  let place: Locator = page.getByRole('group', { name: 'Filtros del libro' });
-  if (isPhone(page)) {
-    await page.getByRole('button', { name: /^Filtrar el libro/ }).click();
-    place = page.getByRole('dialog', { name: 'Filtrar el libro' });
+  if (!isPhone(page)) {
+    const group = page.getByRole('group', { name: 'Filtros del libro' });
+    for (const [name, value] of Object.entries(values)) {
+      await group.getByRole('button', { name: new RegExp(`^${name}(:|$)`) }).click();
+      await page.getByRole('dialog', { name, exact: true }).getByRole('button', { name: value, exact: true }).click();
+    }
+    return;
   }
+  await page.getByRole('button', { name: /^Filtrar($|,)/ }).click();
+  const sheet: Locator = page.getByRole('dialog', { name: 'Filtrar el libro' });
   for (const [name, value] of Object.entries(values)) {
-    await place.getByLabel(name, { exact: true }).selectOption({ label: value });
+    await sheet.getByLabel(name, { exact: true }).selectOption({ label: value });
   }
-  if (isPhone(page)) {
-    await expectNoSidewaysScroll(page);
-    await place.getByRole('button', { name: /^Ver / }).click();
-    await expect(place).toHaveCount(0);
-  }
+  await expectNoSidewaysScroll(page);
+  await sheet.getByRole('button', { name: /^(Ver |Sin resultados)/ }).click();
+  await expect(sheet).toHaveCount(0);
 }
 
 const CONCEPTS = ['Diezmo de prueba', 'Ofrenda de prueba', 'Escobas de prueba'];
@@ -97,7 +100,7 @@ async function expectLines(page: Page, shown: string[]) {
   }
 }
 
-const clear = (page: Page) => page.getByRole('button', { name: 'Quitar filtros' }).click();
+const clear = (page: Page) => page.getByRole('button', { name: 'Quitar filtros' }).first().click();
 
 async function filterTheBook(page: Page, ministry: string) {
   await expectLines(page, CONCEPTS);
@@ -111,6 +114,8 @@ async function filterTheBook(page: Page, ministry: string) {
 
   await filterBy(page, { Miembro: 'Familia Inventada', Cuenta: 'Nequi del tesorero' });
   await expectLines(page, ['Diezmo de prueba']);
+  await page.getByRole('button', { name: 'Quitar el filtro Familia Inventada' }).click();
+  await expect(page).toHaveURL(/\/libro\?cuenta=[^&]+$/);
   await clear(page);
 
   await filterBy(page, { Cuenta: 'Efectivo', Estado: 'Pendientes' });
