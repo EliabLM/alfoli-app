@@ -6,7 +6,7 @@ Cada entrada guarda la acción y los valores de antes y después, con ids y cód
 - **Una acción que el dominio no conoce** se lee «hizo un cambio», nunca con su código.
 - **De un cambio se muestra solo lo que cambió;** de algo creado o borrado, todos sus datos. Hay dos excepciones que salen aunque no cambien, porque dicen de qué se habla: la cuenta de una plata real y el rubro de una línea del reparto.
 - **El reparto deja una entrada por cada línea** agregada, cambiada o quitada. Una sola por guardado escondería qué cambió. Cambiar solo el orden de las líneas no deja entrada.
-- **La carga de saldos iniciales** se nombra con la fecha de los saldos, no con la quincena.
+- **La carga de saldos iniciales** se nombra «Saldos iniciales», no con la quincena, y en lo que cambió dice la fecha de los saldos ([0015](0015-los-saldos-iniciales-son-la-primera-conciliacion.md)).
 - **Un cambio de clave** no guarda ningún valor, y la bitácora lo dice.
 - **El cambio de nombre de un usuario** muestra el nombre completo de antes y el de después. En el celular, ese cambio y el de clave se cuentan con su resumen entero, sin cortarlo.
 - **«Ver en el libro» solo sale** si lo nombrado todavía existe en el libro.
