@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { MoneyAccount } from './accounts';
 import type { Fund } from './funds';
 import { ledger, type Entry } from './ledger';
-import { entryPosition } from './ledger-page';
+import { entryPosition, ledgerPage } from './ledger-page';
 
 const fund = (id: string, name: string, extra: Partial<Fund> = {}): Fund => ({ id, name, kind: 'REGULAR', active: true, restricted: false, ...extra });
 const funds = [fund('f-gn', 'General', { kind: 'GENERAL' }), fund('f-pt', 'Protemplo')];
@@ -43,5 +43,60 @@ describe('entryPosition', () => {
 
     expect(byPosition.map(({ id }) => id)).toEqual(['e-1', 'e-2', 'e-3', 'e-4', 'e-5']);
     expect(ledger(funds, entries, { accounts }).rows.map(({ id }) => id)).toEqual(byPosition.map(({ id }) => id));
+  });
+});
+
+const day = (index: number) => `2026-${String(1 + ((index * 7) % 12)).padStart(2, '0')}-${String(1 + ((index * 5) % 28)).padStart(2, '0')}`;
+
+const KINDS: ((index: number) => Partial<Entry>)[] = [
+  (index) => ({ incomeClass: 'TITHE', memberId: index % 2 ? 'm-1' : 'm-2' }),
+  () => ({ incomeClass: 'OFFERING', accountId: 'a-nt' }),
+  () => ({ type: 'EXPENSE', ministryId: 'mi-adm', lineItemId: 'li-aseo' }),
+  () => ({ type: 'ACCOUNT_TRANSFER', toAccountId: 'a-nt' }),
+  () => ({ type: 'FUND_TRANSFER', toFundId: 'f-pt' }),
+  () => ({ type: 'REVERSAL', reversedType: 'ACCOUNT_TRANSFER', toAccountId: 'a-nt', reversalReason: 'Repetido' }),
+  () => ({ type: 'REVERSAL', reversedType: 'EXPENSE', ministryId: 'mi-adm', lineItemId: 'li-aseo', reversalReason: 'Repetido' }),
+];
+
+const entries = Array.from({ length: 200 }, (_, index) =>
+  entry(`e-${String(index).padStart(3, '0')}`, {
+    date: day(index),
+    amount: BigInt(1 + index * 37) * 1_000n,
+    recordedAt: new Date(Date.UTC(2026, 11, 31, 0, 0, index % 50)),
+    reconciliationId: index % 3 ? 'r-1' : null,
+    ...KINDS[index % KINDS.length](index),
+  }),
+);
+const catalog = (id: string, name: string) => ({ id, name, active: true, protected: false });
+const whole = (from: readonly Entry[] = entries) =>
+  ledger(funds, from, {
+    ministries: [catalog('mi-adm', 'Administración')],
+    lineItems: [catalog('li-aseo', 'Aseo')],
+    members: [
+      { id: 'm-1', name: 'Rincón Ortega', type: 'FAMILY', active: true },
+      { id: 'm-2', name: 'Galvis Mora', type: 'FAMILY', active: false },
+    ],
+    accounts,
+    fundId: 'f-gn',
+  });
+
+describe('ledgerPage', () => {
+  it('opens with the 30 latest entries, each with the balance it has in the whole book', () => {
+    const book = whole();
+    const { page } = ledgerPage(book, entries);
+
+    expect(page.rows).toEqual([...book.rows].reverse().slice(0, 30));
+    expect(page.total).toBe(200);
+    expect(page.nextCursor).not.toBeNull();
+  });
+
+  it('keeps the figures and the counts of the whole book', () => {
+    const { rows, ...figures } = whole();
+
+    expect(ledgerPage({ rows, ...figures }, entries)).toMatchObject({
+      ...figures,
+      entryCount: 200,
+      pendingCount: rows.filter((row) => !row.reconciled).length,
+    });
   });
 });
