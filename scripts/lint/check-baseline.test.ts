@@ -33,4 +33,15 @@ describe('el total de la base frente a main', { timeout: 30_000 }, () => {
 
     expect(project.checkBaseline('HEAD')).toMatchObject({ passed: true });
   });
+
+  it('cuenta cero si main ya tiene la regla y borró su base', () => {
+    const base = project.read('eslint-suppressions.json');
+    project.remove('eslint-suppressions.json');
+    project.write('scripts/lint/no-comments.ts', 'export {};\n');
+    project.commit();
+    expect(project.checkBaseline('HEAD')).toMatchObject({ passed: true });
+
+    project.write('eslint-suppressions.json', base);
+    expect(project.checkBaseline('HEAD')).toMatchObject({ passed: false, output: expect.stringMatching(/de 0 a 3/) });
+  });
 });
