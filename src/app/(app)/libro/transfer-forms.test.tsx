@@ -131,7 +131,7 @@ describe('the transfer between accounts (spec 155, issue 158)', () => {
 });
 
 describe('el traslado entre cuentas sin conexión (issue 281)', () => {
-  it('dice que no se guardó y conserva lo escrito', async () => {
+  it('dice que no sabe si se guardó y conserva lo escrito', async () => {
     server.offline = true;
     render(<AccountTransferForm funds={FUNDS} accounts={ACCOUNTS} today="2026-12-08" initial={{ from: 'a-ef', to: 'a-nt' }} onSaved={vi.fn()} />);
     fireEvent.change(screen.getByLabelText('Monto'), { target: { value: '5000' } });
@@ -139,7 +139,7 @@ describe('el traslado entre cuentas sin conexión (issue 281)', () => {
 
     fireEvent.click(screen.getByRole('button', { name: 'Registrar traslado entre cuentas' }));
 
-    expect((await screen.findByRole('alert')).textContent).toBe('No se guardó. Revise la conexión e intente de nuevo.');
+    expect((await screen.findByRole('alert')).textContent).toBe('No sabemos si se guardó. Cuando vuelva la conexión, revise si ya aparece antes de repetirlo.');
     expect(screen.getByLabelText<HTMLInputElement>('Monto').value).toBe('5.000');
     expect(screen.getByLabelText<HTMLInputElement>('Concepto (opcional)').value).toBe('Consignación inventada');
   });
