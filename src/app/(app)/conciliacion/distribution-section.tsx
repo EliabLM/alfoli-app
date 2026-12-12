@@ -30,12 +30,8 @@ import { orOffline } from '../or-offline';
 import type { Reloading } from '../use-reloadable';
 import { saveDistributionAction } from './actions';
 import { Block } from './block';
-
-type DraftPart = DistributionLineInput['parts'][number] & { key: string };
-
-type DraftLine = Omit<DistributionLine, 'parts'> & {
-  parts: DraftPart[];
-};
+import type { DraftLine, DraftPart } from './draft-line';
+import { useUnsavedStore, type UnsavedChange } from './unsaved-distribution';
 
 const createFund = orOffline(createFundAction, 'No se creó el fondo. Revise la conexión e intente de nuevo.');
 
@@ -103,15 +99,19 @@ const OFFLINE = 'No pudimos guardar el reparto. Revise la conexión a internet; 
 type Saving = { state: 'idle' | 'pending' | 'saving' | 'saved' } | { state: 'failed'; error: string };
 
 function useAutosave(reconciliationId: string, saved: boolean, delay: number) {
+  const store = useUnsavedStore();
   const [saving, setSaving] = useState<Saving>({
     state: saved ? 'saved' : 'idle',
   });
   const latest = useRef<DraftLine[] | null>(null);
+  const changedAt = useRef(0);
+  const onScreen = useRef(true);
   const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const inFlight = useRef(false);
   const again = useRef(false);
   const running = useRef<Promise<void>>(Promise.resolve());
   const lastOk = useRef(true);
+  const failure = useRef('');
   const confirmed = useRef<DraftLine[] | null>(null);
 
   function flush(): Promise<void> {
@@ -130,10 +130,13 @@ function useAutosave(reconciliationId: string, saved: boolean, delay: number) {
         const result = await saveDistributionAction({ reconciliationId, lines: toInput(lines) });
         lastOk.current = !result.error;
         if (!result.error) confirmed.current = lines;
+        if (!result.error && latest.current === lines) store?.drop(reconciliationId, changedAt.current);
+        failure.current = result.error ?? '';
         const upToDate = latest.current === lines ? 'saved' : 'pending';
         setSaving(result.error ? { state: 'failed', error: result.error } : { state: upToDate });
       } catch {
         lastOk.current = false;
+        failure.current = OFFLINE;
         setSaving({ state: 'failed', error: OFFLINE });
       } finally {
         inFlight.current = false;
@@ -145,6 +148,13 @@ function useAutosave(reconciliationId: string, saved: boolean, delay: number) {
     })();
     return running.current;
   }
+
+  function keepFailed() {
+    if (lastOk.current || !latest.current) return;
+    store?.keep(reconciliationId, { at: changedAt.current, lines: latest.current, error: failure.current });
+  }
+  const leave = useRef(keepFailed);
+  leave.current = keepFailed;
 
   const pending = useRef(flush);
   pending.current = flush;
@@ -160,19 +170,26 @@ function useAutosave(reconciliationId: string, saved: boolean, delay: number) {
       event.preventDefault();
       event.returnValue = true;
     };
+    onScreen.current = true;
     document.addEventListener('visibilitychange', onHidden);
     window.addEventListener('pagehide', now);
     window.addEventListener('beforeunload', warn);
     return () => {
       document.removeEventListener('visibilitychange', onHidden);
       window.removeEventListener('pagehide', now);
+      onScreen.current = false;
       now();
-      void running.current.then(() => window.removeEventListener('beforeunload', warn));
+      if (!inFlight.current) leave.current();
+      void running.current.then(() => {
+        if (!onScreen.current) leave.current();
+        window.removeEventListener('beforeunload', warn);
+      });
     };
   }, []);
 
   function schedule(lines: DraftLine[]) {
     latest.current = lines;
+    changedAt.current = store?.next() ?? 0;
     setSaving((was) => (was.state === 'failed' ? was : { state: 'pending' }));
     clearTimeout(timer.current);
     timer.current = setTimeout(() => void pending.current(), delay);
@@ -184,9 +201,32 @@ function useAutosave(reconciliationId: string, saved: boolean, delay: number) {
     return lastOk.current;
   }
 
+  function restore(change: UnsavedChange) {
+    latest.current = change.lines;
+    changedAt.current = change.at;
+    lastOk.current = false;
+    failure.current = change.error;
+    setSaving({ state: 'failed', error: change.error });
+  }
+
   const shown: Saving = saving.state === 'idle' && saved ? { state: 'saved' } : saving;
 
-  return { saving: shown, schedule, settle, retry: () => void flush() };
+  return { saving: shown, schedule, settle, restore, retry: () => void flush() };
+}
+
+function useRestoredChange(reconciliationId: string, ready: boolean, restore: (change: UnsavedChange) => void) {
+  const store = useUnsavedStore();
+  const [restored, setRestored] = useState(false);
+  const done = useRef(false);
+  useEffect(() => {
+    if (!ready || done.current) return;
+    done.current = true;
+    const change = store?.get(reconciliationId);
+    if (!change) return;
+    restore(change);
+    setRestored(true);
+  });
+  return restored;
 }
 
 function typeText(item: DistributionLineItem | undefined) {
@@ -315,7 +355,14 @@ export function DistributionSection({
   const [toast, setToast] = useState<{ key: number; text: string } | null>(null);
   const [creatingFund, setCreatingFund] = useState(false);
   const [newFundLines, setNewFundLines] = useState<readonly string[]>([]);
-  const { saving, schedule, settle, retry } = useAutosave(reconciliationId, saved, saveDelay);
+  const autosave = useAutosave(reconciliationId, saved, saveDelay);
+  const { saving, schedule, settle, retry } = autosave;
+  const ready = canWrite && reloading.status === 'ready' && !reloading.confirming;
+  const restored = useRestoredChange(reconciliationId, ready, (change) => {
+    keep();
+    setLines(change.lines);
+    autosave.restore(change);
+  });
   const settleNow = useRef(settle);
   settleNow.current = settle;
   useEffect(() => {
@@ -408,6 +455,12 @@ export function DistributionSection({
               <p className="text-sm text-muted-foreground">{intro}</p>
             ) : (
               <Alert variant="info">Usted ve el reparto en modo de solo lectura.</Alert>
+            )}
+
+            {restored && saving.state === 'failed' && (
+              <Alert variant="warning" role="status">
+                Antes de salir quedó un cambio del reparto sin guardar. Sigue aquí: use «Intentar de nuevo», abajo en Totales.
+              </Alert>
             )}
 
             {lines.length === 0 && (
