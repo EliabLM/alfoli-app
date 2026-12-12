@@ -61,3 +61,16 @@ test('a long search with no match keeps Miembros at 360 px (#294)', async ({ pag
   expect(add.x).toBeGreaterThanOrEqual(GUTTER);
   expect(add.x + add.width).toBeLessThanOrEqual(NARROW.width - GUTTER);
 });
+
+test('deactivating a member with a long name fits a 360 px phone (#294)', async ({ page }, testInfo) => {
+  const name = 'W'.repeat(80);
+  await enterOwnChurch(page, testInfo, 'AngostaBaja');
+  await addMember(page, name);
+
+  await page.getByRole('button', { name: `Editar ${name}` }).filter({ visible: true }).click();
+  await page.getByRole('button', { name: 'Desactivar miembro' }).click();
+  const confirm = page.getByRole('alertdialog', { name: 'Desactivar miembro' });
+  await expect(confirm).toBeVisible();
+  await page.screenshot({ path: testInfo.outputPath('miembros-desactivar-360.png') });
+  expect(await confirm.evaluate((element) => element.scrollWidth - element.clientWidth)).toBeLessThanOrEqual(0);
+});
