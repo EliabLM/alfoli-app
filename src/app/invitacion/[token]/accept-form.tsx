@@ -6,7 +6,9 @@ import { Button } from '@/components/ui/button';
 import { FormError } from '@/components/ui/form-error';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
+import { useHydrated } from '@/lib/use-hydrated';
 import { INITIAL_FORM_STATE, type FormState } from '../../(app)/form-state';
+import { orOffline } from '../../(app)/or-offline';
 
 export function AcceptForm({
   email,
@@ -15,7 +17,11 @@ export function AcceptForm({
   email: string;
   action: (state: FormState, form: FormData) => Promise<FormState>;
 }) {
-  const [state, submit, pending] = useActionState(action, INITIAL_FORM_STATE);
+  const hydrated = useHydrated();
+  const [state, submit, pending] = useActionState(
+    hydrated ? orOffline(action, 'No pudimos crear su clave. Revise la conexión e intente de nuevo.') : action,
+    INITIAL_FORM_STATE,
+  );
   const [shown, setShown] = useState(false);
   const [name, setName] = useState('');
   const [password, setPassword] = useState('');

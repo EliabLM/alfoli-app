@@ -2,20 +2,16 @@
 
 import { Loader2 } from 'lucide-react';
 import { useRouter } from 'next/navigation';
-import { useState, useSyncExternalStore, type FormEvent } from 'react';
+import { useState, type FormEvent } from 'react';
 import { authClient } from '@/lib/auth-client';
+import { useHydrated } from '@/lib/use-hydrated';
 import { Button } from '@/components/ui/button';
 import { FormError } from '@/components/ui/form-error';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 
+const UNREACHABLE = 'No pudimos entrar. Revise la conexión e intente de nuevo.';
 const MISMATCH = 'El correo o la clave no coinciden. Revíselos e intente de nuevo.';
-
-const subscribe = () => () => {};
-
-function useHydrated() {
-  return useSyncExternalStore(subscribe, () => true, () => false);
-}
 
 export function LoginForm() {
   const router = useRouter();
@@ -30,10 +26,15 @@ export function LoginForm() {
     const form = new FormData(event.currentTarget);
     setPending(true);
     setError(null);
-    const { error } = await authClient.signIn.email({
-      email: String(form.get('email')).trim(),
-      password: String(form.get('password')),
-    });
+    const answer = await authClient.signIn
+      .email({ email: String(form.get('email')).trim(), password: String(form.get('password')) })
+      .catch(() => null);
+    if (!answer) {
+      setPending(false);
+      setError(UNREACHABLE);
+      return;
+    }
+    const { error } = answer;
     if (error) {
       setPending(false);
       setError(
