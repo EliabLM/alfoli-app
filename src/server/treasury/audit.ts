@@ -1,9 +1,10 @@
 import { describeAction, describeChanges, describeReversal, openingSnapshot, type ActionLabel, type AuditSnapshot, type Change } from '@/domain/audit';
-import type { AuditFilters } from '@/domain/audit-filters';
-import type { Page, PageRequest } from '@/domain/pagination';
+import { entitiesOf, offeredAuditFilters, type AuditFilters } from '@/domain/audit-filters';
+import { instantRange } from '@/domain/date-filters';
+import { pageFrom, pageSize, type Page, type PageRequest } from '@/domain/pagination';
 import { balancesDate } from '@/domain/reconciliation';
 import { dayLabel } from '@/domain/time';
-import type { MembershipRole } from '@/generated/prisma/client';
+import type { MembershipRole, Prisma } from '@/generated/prisma/client';
 import type { Db } from '../db';
 import type { Tx } from '../tenancy';
 import { inChurchOf } from './context';
@@ -25,14 +26,13 @@ export type AuditPage = Page<AuditRow> & { revision: number; filters: AuditFilte
 
 export type AuditPageRequest = PageRequest & { filters?: AuditFilters };
 
-export const AUDIT_PAGE_SIZE = 30;
 const GONE = 'Ya no existe';
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const REFERENCES = ['fundId', 'toFundId', 'accountId', 'toAccountId', 'memberId', 'ministryId', 'lineItemId'] as const;
 
 type Log = Awaited<ReturnType<typeof loadLogs>>[number];
 
-const loadLogs = (tx: Tx, where: object, take: number) =>
+const loadLogs = (tx: Tx, where: Prisma.AuditLogWhereInput, take: number) =>
   tx.auditLog.findMany({ where, orderBy: { seq: 'desc' }, take });
 
 const snapshot = (value: unknown): AuditSnapshot =>
@@ -111,24 +111,28 @@ async function toRows(tx: Tx, logs: Log[]): Promise<AuditRow[]> {
   });
 }
 
-export function listAuditLog(
-  db: Db,
-  userId: string,
-  { after }: AuditPageRequest = {},
-): Promise<AuditPage> {
-  const limit = AUDIT_PAGE_SIZE;
+const auditWhere = ({ userId, topics, ...range }: AuditFilters): Prisma.AuditLogWhereInput => ({
+  ...(userId && { userId }),
+  ...(topics && { entity: { in: entitiesOf(topics) } }),
+  createdAt: instantRange(range),
+});
+
+async function teamOf(tx: Tx): Promise<AuditPage['people']> {
+  const team = await tx.membership.findMany({ select: { user: { select: { id: true, name: true } } } });
+  return team.map(({ user }) => user).sort((a, b) => a.name.localeCompare(b.name, 'es'));
+}
+
+export function listAuditLog(db: Db, userId: string, { filters: wanted = {}, after, size }: AuditPageRequest = {}): Promise<AuditPage> {
   return inChurchOf(db, userId, async ({ tx }) => {
-    const where = after && /^\d+$/.test(after) ? { seq: { lt: BigInt(after) } } : {};
-    const logs = await loadLogs(tx, where, limit + 1);
-    const page = logs.slice(0, limit);
-    return {
-      rows: await toRows(tx, page),
-      nextCursor: logs.length > limit ? page[page.length - 1].seq.toString() : null,
-      total: 0,
-      revision: 0,
-      filters: {},
-      people: [],
-    };
+    const revision = await tx.auditLog.count();
+    const people = await teamOf(tx);
+    const filters = offeredAuditFilters(wanted, people);
+    const where = auditWhere(filters);
+    const total = await tx.auditLog.count({ where });
+    const older = after && /^\d+$/.test(after) ? { seq: { lt: BigInt(after) } } : {};
+    const logs = await loadLogs(tx, { ...where, ...older }, pageSize(size) + 1);
+    const page = pageFrom(logs, total, (log) => log.seq.toString(), size);
+    return { ...page, rows: await toRows(tx, page.rows), revision, filters, people };
   });
 }
 
