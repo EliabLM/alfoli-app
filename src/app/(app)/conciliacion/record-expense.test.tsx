@@ -77,7 +77,6 @@ function show(load: () => Promise<Reconciliations> = async () => reconciliations
       ministries={[{ id: 'm1', name: 'Administración' }]}
       lineItems={[]}
       members={[]}
-      accounts={accountsNow()}
       today="2026-12-09"
       load={load}
     />,

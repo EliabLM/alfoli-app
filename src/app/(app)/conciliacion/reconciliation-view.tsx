@@ -42,7 +42,6 @@ export function ReconciliationView({
   ministries,
   lineItems,
   members,
-  accounts,
   today,
   load,
 }: {
@@ -52,7 +51,6 @@ export function ReconciliationView({
   ministries: Option[];
   lineItems: Option[];
   members: Member[];
-  accounts: AccountOption[];
   today: string;
   load: () => Promise<Reconciliations>;
 }) {
@@ -78,7 +76,7 @@ export function ReconciliationView({
     />
   );
   const column = counting ? 'xl:max-w-[calc(100%-23.5rem)]' : '';
-  const panelAccounts: AccountOption[] = open?.accounts ?? accounts;
+  const panelAccounts: AccountOption[] = open?.accounts ?? [];
 
   const page = (
     <div>
