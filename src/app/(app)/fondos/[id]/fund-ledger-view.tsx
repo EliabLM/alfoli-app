@@ -17,6 +17,7 @@ import { Toast } from '@/components/ui/toast';
 import { cn } from '@/lib/utils';
 import { INITIAL_FORM_STATE, type FormState } from '../../form-state';
 import { AmountField } from '../../libro/entry-form';
+import { orOffline, UNSURE_IF_SAVED } from '../../or-offline';
 
 type Action = (state: FormState, form: FormData) => Promise<FormState>;
 export type OutflowActions = { record: Action; edit: Action; remove: Action };
@@ -62,7 +63,7 @@ function OutflowForm({
   const sent = useRef<Mode>(mode);
   const [state, submit, pending] = useActionState((previous: FormState, form: FormData) => {
     sent.current = form.get('outflowId') ? { kind: 'edit', outflowId: String(form.get('outflowId')) } : { kind: 'new' };
-    return (form.get('outflowId') ? actions.edit : actions.record)(previous, form);
+    return (form.get('outflowId') ? actions.edit : orOffline(actions.record, UNSURE_IF_SAVED))(previous, form);
   }, INITIAL_FORM_STATE);
   useEffect(() => {
     if (state.done) onSaved(state, sent.current.kind === 'edit');
