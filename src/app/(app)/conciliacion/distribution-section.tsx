@@ -257,11 +257,15 @@ function useReturnedChange(
     if (!overtaken) restore(change);
     setReturned({ state: overtaken ? 'overtaken' : 'restored', at: change.at });
   });
+  const unhandled = () => {
+    const held = store?.get(reconciliationId);
+    return Boolean(held && held.at !== handled.current);
+  };
   const dismiss = () => {
     store?.drop(reconciliationId, returned.at);
     setReturned({ state: 'none', at: 0 });
   };
-  return { returned: returned.state, dismiss };
+  return { returned: returned.state, dismiss, unhandled };
 }
 
 function typeText(item: DistributionLineItem | undefined) {
@@ -393,13 +397,13 @@ export function DistributionSection({
   const autosave = useAutosave(reconciliationId, saved, saveDelay);
   const { saving, schedule, settle, retry } = autosave;
   const ready = canWrite && reloading.status === 'ready' && !reloading.confirming;
-  const { returned, dismiss } = useReturnedChange(reconciliationId, ready, distribution, autosave.changed, (change) => {
+  const { returned, dismiss, unhandled } = useReturnedChange(reconciliationId, ready, distribution, autosave.changed, (change) => {
     keep();
     setLines(change.lines);
     autosave.restore(change);
   });
   const settleNow = useRef(settle);
-  settleNow.current = settle;
+  settleNow.current = () => (unhandled() ? Promise.resolve(false) : settle());
   useEffect(() => {
     if (!beforeClose) return;
     beforeClose.current = () => settleNow.current();
