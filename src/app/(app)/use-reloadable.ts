@@ -4,7 +4,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 
 export type LoadStatus = 'ready' | 'failed' | 'retrying';
 
-export type Reloading = { status: LoadStatus; retry: () => void };
+export type Reloading = { status: LoadStatus; retry: () => void; confirming?: boolean };
 
 export function useReloadable<T>(initial: T, load: () => Promise<T>) {
   const [data, setData] = useState(initial);

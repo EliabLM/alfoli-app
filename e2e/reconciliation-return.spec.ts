@@ -67,3 +67,34 @@ test('back in the opening balances, the fields show the balances and the real mo
   await showPart(page, 'Plata real');
   await expect(cash.getByLabel('Efectivo que tienen los pastores')).toHaveValue('480.000');
 });
+
+test('back in the meeting, the reparto is not editable until the saved one arrives', async ({ page }, testInfo) => {
+  const church = registerChurch('Espera', 'Rosa Espera', `${testInfo.project.name} ${testInfo.retry} ${Date.now()}`);
+  await signInAndAccept(page, church);
+  await goTo(page, 'Conciliar');
+  await page.getByRole('button', { name: 'Abrir conciliación' }).click();
+  const distribution = page.getByRole('region', { name: 'Reparto', exact: true });
+  const payroll = distribution.getByRole('group', { name: /^Nómina/ });
+  await expect(payroll).toBeVisible();
+  await preloadFromTheMenu(page);
+
+  await payroll.getByLabel('Concepto de Nómina').fill('Pastor Samuel Ortiz');
+  await expect(distribution.getByRole('status').filter({ hasText: 'Guardado' })).toHaveText('Guardado · la conciliación sigue abierta');
+  await goTo(page, 'Libro');
+  await expect(page).toHaveURL(/\/libro$/);
+
+  let release = () => {};
+  const held = new Promise<void>((resolve) => (release = resolve));
+  await page.route('**/conciliacion', async (route) => {
+    if (route.request().method() === 'POST') await held;
+    await route.continue();
+  });
+  await goTo(page, 'Conciliar');
+
+  await expect(payroll.getByLabel('Concepto de Nómina')).toHaveValue('');
+  await expect(payroll.getByLabel('Concepto de Nómina')).toBeDisabled();
+  await expect(distribution.getByRole('button', { name: 'Agregar' })).toBeDisabled();
+  release();
+  await expect(payroll.getByLabel('Concepto de Nómina')).toHaveValue('Pastor Samuel Ortiz');
+  await expect(payroll.getByLabel('Concepto de Nómina')).toBeEnabled();
+});
