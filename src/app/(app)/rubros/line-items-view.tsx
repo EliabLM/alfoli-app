@@ -62,7 +62,7 @@ function LineItemForm({
   );
   const [toFundId, setToFundId] = useState(item?.toFundId ?? '');
   const [state, submit, pending] = useActionState(async (previous: FormState, form: FormData) => {
-    const run = item ? action : orOffline(action, 'No se creó el rubro. Revise la conexión e intente de nuevo.');
+    const run = item ? orOffline(action) : orOffline(action, 'No se creó el rubro. Revise la conexión e intente de nuevo.');
     const next = await run(previous, form);
     if (!next.error) onSaved(cleaned(String(form.get('name'))));
     return next;
