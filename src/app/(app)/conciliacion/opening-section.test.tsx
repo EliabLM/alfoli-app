@@ -61,4 +61,24 @@ describe('back in the screen, when the saved opening balances arrive late (issue
     expect(date().value).toBe('2026-11-22');
     expect(screen.getByText('Hay cambios sin guardar')).toBeTruthy();
   });
+
+  it('does not let save until what is on screen is confirmed with the server', () => {
+    const at = (confirming: boolean) => (
+      <OpeningSection
+        reconciliationId="r1"
+        meetingDate="2026-12-06"
+        sheet={empty}
+        canWrite
+        reloading={{ status: 'ready', retry: () => {}, confirming }}
+        onSaved={() => {}}
+        onUnsaved={() => {}}
+      />
+    );
+    const { rerender } = render(at(true));
+    const button = () => screen.getByRole<HTMLButtonElement>('button', { name: 'Guardar saldos iniciales' });
+    expect(button().disabled).toBe(true);
+
+    rerender(at(false));
+    expect(button().disabled).toBe(false);
+  });
 });
