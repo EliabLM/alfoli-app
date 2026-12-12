@@ -1,4 +1,6 @@
 import { expect, test, type Locator, type Page, type TestInfo } from '@playwright/test';
+import { createDb } from '../src/server/db';
+import { createFund } from '../src/server/treasury';
 import { showPart } from './count-page';
 import { entryLine, openAccountTransfer, openRecord, pickAccount, pickFund } from './ledger-page';
 import { goTo } from './navigation';
@@ -7,6 +9,17 @@ import { registerChurch, signInAndAccept } from './own-church';
 async function fresh(page: Page, testInfo: TestInfo, kind: string) {
   const church = registerChurch(kind, `Rosa ${kind}`, `${testInfo.project.name} ${testInfo.retry} ${Date.now()}`);
   await signInAndAccept(page, church);
+  return church;
+}
+
+async function setAsideFund(email: string) {
+  const db = createDb(process.env.DATABASE_URL_APP!);
+  try {
+    const { id } = await db.user.findUniqueOrThrow({ where: { email }, select: { id: true } });
+    return await createFund(db, id, { name: 'Protemplo inventado', openingBalance: '900.000' });
+  } finally {
+    await db.$disconnect();
+  }
 }
 
 async function sendLosingTheResponse(page: Page, form: Locator, button: string) {
@@ -102,4 +115,28 @@ test('repetir un envío sin respuesta en el Libro no registra la plata dos veces
   await transfer.getByRole('button', { name: 'Registrar traslado entre cuentas' }).click();
   await expect(transfer).toHaveCount(0);
   await expect(lines('Traslado inventado')).toHaveCount(1);
+});
+
+test('repetir una salida sin respuesta no la registra dos veces', async ({ page }, testInfo) => {
+  const church = await fresh(page, testInfo, 'RepiteSalida');
+  const fund = await setAsideFund(church.email);
+  await page.goto(`/fondos/${fund.id}`);
+  const form = page.getByRole('form', { name: 'Registrar salida' });
+  const outflows = page.getByRole('listitem', { name: 'Salida inventada' });
+  const outflow = async () => {
+    await form.getByLabel('Concepto').fill('Salida inventada');
+    await form.getByLabel('Monto').pressSequentially('5000');
+  };
+
+  await outflow();
+  await sendLosingTheResponse(page, form, 'Registrar salida');
+  await form.getByRole('button', { name: 'Registrar salida' }).click();
+  await expect(form.getByLabel('Concepto')).toHaveValue('');
+  await expect(page.getByText('Se registró la salida.')).toBeVisible();
+  await expect(outflows).toHaveCount(1);
+
+  await outflow();
+  await form.getByRole('button', { name: 'Registrar salida' }).click();
+  await expect(form.getByLabel('Concepto')).toHaveValue('');
+  await expect(outflows).toHaveCount(2);
 });

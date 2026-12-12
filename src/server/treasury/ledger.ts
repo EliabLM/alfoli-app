@@ -22,18 +22,17 @@ import {
 } from '@/domain/ledger';
 import { ledgerPage, type LedgerPage, type LedgerPageRequest } from '@/domain/ledger-page';
 import { centsFromDecimal, decimalFromCents } from '@/domain/money';
-import { repeatRejection } from '@/domain/submission';
 import { localDate } from '@/domain/time';
 import { cashAccount, type MoneyAccount } from '@/domain/accounts';
 import { accountWarnings, overdrawnAccounts, type Warning } from '@/domain/warnings';
 import type { Db } from '../db';
 import type { Tx } from '../tenancy';
 import { loadAccounts, withBalances, type AccountWithBalance } from './accounts';
-import { asTreasurer, EarlierSubmissionError, inChurchOf, orTaken, orThrow, TreasuryError, type WriteContext } from './context';
+import { asTreasurer, inChurchOf, orTaken, orThrow, TreasuryError, type WriteContext } from './context';
 import { loadEntryCatalogs } from './catalogs';
 import { loadFunds, lockSetAsideFunds } from './funds';
 import { loadMembers } from './members';
-import { claimSubmission, type Submitted } from './submissions';
+import { claimSubmission, savedBefore, type Submitted } from './submissions';
 
 const ENTRY_FIELDS = {
   id: true,
@@ -193,11 +192,9 @@ export async function recordOnce<T extends Entry>(
   const claim = await claimSubmission(context, kind, input);
   if (!claim.repeated) return record(claim.entryId);
   const entries = await loadEntries(context.tx);
-  const saved = entries.find((entry) => entry.id === claim.entryId);
-  const rejection = repeatRejection(claim.sameContent, Boolean(saved));
-  if (rejection) throw new EarlierSubmissionError(rejection, claim.entryId);
+  const saved = savedBefore(claim, entries.find((entry) => entry.id === claim.entryId));
   return replay(
-    saved!,
+    saved,
     entries.filter((entry) => entry !== saved),
   );
 }

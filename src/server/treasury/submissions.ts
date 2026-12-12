@@ -1,6 +1,6 @@
 import { createHash, randomUUID } from 'node:crypto';
-import { submissionContent } from '@/domain/submission';
-import { TreasuryError, type WriteContext } from './context';
+import { repeatRejection, submissionContent } from '@/domain/submission';
+import { EarlierSubmissionError, TreasuryError, type WriteContext } from './context';
 
 export type Submitted = { submissionId?: string };
 
@@ -19,4 +19,10 @@ export async function claimSubmission({ tx, churchId }: WriteContext, kind: stri
   if (count > 0) return fresh;
   const earlier = await tx.submission.findUniqueOrThrow({ where: { churchId_id: key } });
   return { entryId: earlier.entryId, repeated: true, sameContent: earlier.content === content };
+}
+
+export function savedBefore<T>(claim: Claim, saved: T | undefined): T {
+  const rejection = repeatRejection(claim.sameContent, Boolean(saved));
+  if (rejection) throw new EarlierSubmissionError(rejection, claim.entryId);
+  return saved!;
 }

@@ -5,8 +5,10 @@ import { auditLog, church as makeChurch, type Church } from '@/test/church';
 import { createDb } from './db';
 import {
   closeReconciliation,
+  createFund,
   createMember,
   deleteEntry,
+  deleteOutflow,
   listFunds,
   listMinistries,
   openReconciliation,
@@ -16,6 +18,8 @@ import {
   recordExpense,
   recordIncome,
   recordLooseCash,
+  recordOutflow,
+  setFundActive,
 } from './treasury';
 
 const db = createDb(process.env.DATABASE_URL_APP!);
@@ -224,5 +228,106 @@ describe('the submission id', () => {
     for (const sql of ['UPDATE submissions SET content = \'otro\'', 'DELETE FROM submissions']) {
       await expect(asApp({ churchId: a.churchId }, (client) => client.query(sql))).rejects.toThrow(/permission denied/);
     }
+  });
+});
+
+describe('repeating the send of an outflow of a fund (issue 305)', () => {
+  const setAside = async ({ church }: Setup) =>
+    (await createFund(db, church.treasurerId, { name: 'Protemplo inventado', openingBalance: '900.000' })).id;
+
+  const outflow = ({ church }: Setup, fundId: string, submissionId?: string, amount = '5.000') =>
+    recordOutflow(db, church.treasurerId, fundId, { submissionId, date: '2026-12-04', concept: 'Salida inventada', amount });
+
+  const outflows = async (church = a) =>
+    asApp({ churchId: church.churchId }, async (client) =>
+      (await client.query(`SELECT count(*)::int AS n FROM fund_entries WHERE type = 'OUTFLOW'`)).rows[0].n,
+    );
+
+  const logged = async () => (await auditLog(a.churchId)).filter((entry) => entry.action === 'outflow.created');
+
+  let fund: string;
+
+  beforeEach(async () => {
+    fund = await setAside(own);
+  });
+
+  it('gives back what was saved without recording it again', async () => {
+    const submissionId = randomUUID();
+    const first = await outflow(own, fund, submissionId);
+
+    const again = await outflow(own, fund, submissionId);
+
+    expect(again).toEqual(first);
+    expect(await outflows()).toBe(1);
+    expect(await logged()).toHaveLength(1);
+  });
+
+  it('gives back the saved outflow even if the fund was deactivated meanwhile', async () => {
+    const submissionId = randomUUID();
+    const first = await outflow(own, fund, submissionId, '900.000');
+    await setFundActive(db, a.treasurerId, fund, false);
+
+    expect((await outflow(own, fund, submissionId, '900.000')).id).toBe(first.id);
+    expect(await outflows()).toBe(1);
+  });
+
+  it('records nothing with other data and says the earlier one was saved', async () => {
+    const submissionId = randomUUID();
+    const first = await outflow(own, fund, submissionId);
+    const other = (await createFund(db, a.treasurerId, { name: 'Misiones inventadas' })).id;
+    const rejected = { name: 'EarlierSubmissionError', errors: [CHANGED], entryId: first.id };
+
+    await expect(outflow(own, fund, submissionId, '9.000')).rejects.toMatchObject(rejected);
+    await expect(outflow(own, other, submissionId)).rejects.toMatchObject(rejected);
+
+    expect(await outflows()).toBe(1);
+  });
+
+  it('does not record again what was saved and then deleted', async () => {
+    const submissionId = randomUUID();
+    const saved = await outflow(own, fund, submissionId);
+    await deleteOutflow(db, a.treasurerId, saved.id);
+
+    await expect(outflow(own, fund, submissionId)).rejects.toMatchObject({ errors: [DELETED] });
+
+    expect(await outflows()).toBe(0);
+  });
+
+  it('leaves one outflow when the requests arrive at once', async () => {
+    const submissionId = randomUUID();
+
+    const results = await Promise.all([1, 2, 3, 4].map(() => outflow(own, fund, submissionId)));
+
+    expect(new Set(results.map((saved) => saved.id)).size).toBe(1);
+    expect(await outflows()).toBe(1);
+    expect(await logged()).toHaveLength(1);
+  });
+
+  it('records two when they are two sends', async () => {
+    await outflow(own, fund, randomUUID());
+    await outflow(own, fund, randomUUID());
+
+    expect(await outflows()).toBe(2);
+  });
+
+  it('is not spent by a refused send', async () => {
+    const submissionId = randomUUID();
+    await expect(outflow(own, fund, submissionId, '')).rejects.toThrow();
+
+    await outflow(own, fund, submissionId);
+
+    expect(await outflows()).toBe(1);
+  });
+
+  it('of one church does nothing and shows nothing in another', async () => {
+    const other = await setup(b);
+    const submissionId = randomUUID();
+    const first = await outflow(own, fund, submissionId);
+
+    const theirs = await outflow(other, await setAside(other), submissionId, '9.000');
+
+    expect(theirs.id).not.toBe(first.id);
+    expect(await outflows(b)).toBe(1);
+    expect(await outflows(a)).toBe(1);
   });
 });

@@ -1,6 +1,8 @@
-import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import type { FundLedgerRow } from '@/domain/fund-ledger';
+import type { FormState } from '../../form-state';
+import { UNSURE_IF_SAVED } from '../../or-offline';
 import { FundLedgerView } from './fund-ledger-view';
 
 const offline = async () => {
@@ -27,7 +29,7 @@ const ROW: FundLedgerRow = {
   reversal: null,
 };
 
-const renderView = () =>
+const renderView = (record: (state: FormState, form: FormData) => Promise<FormState> = offline) =>
   render(
     <FundLedgerView
       fund={{ id: 'f-1', name: 'Fondo inventado', active: true }}
@@ -36,7 +38,7 @@ const renderView = () =>
       negative={false}
       canWrite
       today="2026-12-12"
-      actions={{ record: offline, edit: offline, remove: offline }}
+      actions={{ record, edit: offline, remove: offline }}
     />,
   );
 
@@ -46,15 +48,38 @@ beforeEach(() => {
 afterEach(cleanup);
 
 describe('registrar una salida sin conexión (issue 302)', () => {
-  it('dice que no se sabe si se guardó y conserva lo escrito', async () => {
+  it('invita a guardarlo otra vez y conserva lo escrito (issue 305)', async () => {
     renderView();
     type('Concepto', 'Concepto escrito');
     type('Monto', '5000');
     press('Registrar salida');
 
-    expect(await alert()).toBe('No sabemos si se guardó. Cuando vuelva la conexión, revise si ya aparece antes de repetirlo.');
+    expect(await alert()).toBe(UNSURE_IF_SAVED);
     expect(value('Concepto')).toBe('Concepto escrito');
     expect(value('Monto')).toBe('5.000');
+  });
+
+  it('repite con el mismo identificador y el siguiente envío lleva otro (issue 305)', async () => {
+    const ids: string[] = [];
+    renderView(async (_state, form) => {
+      ids.push(String(form.get('submissionId') ?? ''));
+      if (ids.length === 1) throw new TypeError('Failed to fetch');
+      return { error: null, done: ids.length };
+    });
+    type('Concepto', 'Concepto escrito');
+    type('Monto', '5000');
+    press('Registrar salida');
+    await screen.findByRole('alert');
+    press('Registrar salida');
+    await waitFor(() => expect(value('Concepto')).toBe(''));
+    type('Concepto', 'Concepto escrito');
+    type('Monto', '5000');
+    press('Registrar salida');
+    await waitFor(() => expect(ids).toHaveLength(3));
+
+    expect(ids[0]).toMatch(/^[0-9a-f-]{36}$/);
+    expect(ids[1]).toBe(ids[0]);
+    expect(ids[2]).not.toBe(ids[0]);
   });
 });
 

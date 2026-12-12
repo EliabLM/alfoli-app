@@ -123,7 +123,7 @@ describe('the ledger of a fund (issue 170)', () => {
     fireEvent.click(form().getByRole('button', { name: 'Registrar salida' }));
 
     await waitFor(() => expect(sent).toHaveLength(1));
-    expect(sent[0]).toEqual({ action: 'record', form: { fundId: 'f-dd', date: '2026-12-11', concept: 'Ayuda a una familia', amount: '50.000' } });
+    expect(sent[0]).toEqual({ action: 'record', form: { fundId: 'f-dd', date: '2026-12-11', concept: 'Ayuda a una familia', amount: '50.000', submissionId: expect.any(String) } });
     expect((await screen.findByRole('status')).textContent).toContain('Se registró la salida.');
   });
 
@@ -146,7 +146,7 @@ describe('the ledger of a fund (issue 170)', () => {
     fireEvent.click(form().getByRole('button', { name: 'Registrar salida' }));
 
     await waitFor(() => expect(sent).toHaveLength(1));
-    expect(sent[0]).toEqual({ action: 'record', form: { fundId: 'f-dd', date: '2026-12-11', concept: 'Baterista: Luis Pérez', amount: '90.000' } });
+    expect(sent[0]).toEqual({ action: 'record', form: { fundId: 'f-dd', date: '2026-12-11', concept: 'Baterista: Luis Pérez', amount: '90.000', submissionId: expect.any(String) } });
   });
 
   it('«Corregir» opens the outflow as it is saved, and «Cancelar» goes back to a new one', async () => {
