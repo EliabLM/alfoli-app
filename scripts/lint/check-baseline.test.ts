@@ -44,4 +44,11 @@ describe('el total de la base frente a main', { timeout: 30_000 }, () => {
     project.write('eslint-suppressions.json', base);
     expect(project.checkBaseline('HEAD')).toMatchObject({ passed: false, output: expect.stringMatching(/de 0 a 3/) });
   });
+
+  it.each([
+    ['no se da', []],
+    ['no existe', ['no-such-ref']],
+  ])('falla y lo dice si el commit para comparar %s', (_, args) => {
+    expect(project.checkBaseline(...args)).toMatchObject({ passed: false, output: expect.stringContaining('No hay un commit') });
+  });
 });
