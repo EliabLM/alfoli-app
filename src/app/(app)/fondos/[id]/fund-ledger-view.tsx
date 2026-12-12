@@ -63,7 +63,7 @@ function OutflowForm({
   const sent = useRef<Mode>(mode);
   const [state, submit, pending] = useActionState((previous: FormState, form: FormData) => {
     sent.current = form.get('outflowId') ? { kind: 'edit', outflowId: String(form.get('outflowId')) } : { kind: 'new' };
-    return (form.get('outflowId') ? actions.edit : orOffline(actions.record, UNSURE_IF_SAVED))(previous, form);
+    return (form.get('outflowId') ? orOffline(actions.edit) : orOffline(actions.record, UNSURE_IF_SAVED))(previous, form);
   }, INITIAL_FORM_STATE);
   useEffect(() => {
     if (state.done) onSaved(state, sent.current.kind === 'edit');
