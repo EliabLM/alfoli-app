@@ -40,4 +40,15 @@ describe('la comprobación de que la regla sigue activa', { timeout: 30_000 }, (
     expect(project.eslint()).toMatchObject({ passed: true });
     expect(project.checkComments()).toMatchObject({ passed: false, output: expect.stringContaining('new.js') });
   });
+
+  it('exige bajar la base al borrar un archivo que está en ella', () => {
+    project.remove('old.js');
+    project.commit();
+
+    expect(project.eslint()).toMatchObject({ passed: true });
+    expect(project.checkComments()).toMatchObject({ passed: false, output: expect.stringContaining('old.js') });
+
+    project.eslint('--prune-suppressions');
+    expect(project.checkComments()).toMatchObject({ passed: true });
+  });
 });
