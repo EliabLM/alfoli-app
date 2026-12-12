@@ -1,6 +1,7 @@
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { CloseReconciliationForm } from './reconciliation-forms';
+import { openOpeningBalancesAction, openReconciliationAction } from './actions';
+import { CloseReconciliationForm, OpenReconciliationForm } from './reconciliation-forms';
 
 const sent = vi.hoisted(() => [] as FormDataEntryValue[][]);
 
@@ -69,5 +70,20 @@ describe('the last change of the distribution at closing (issue 165)', () => {
 
     await screen.findByText('No pudimos guardar el último cambio del reparto. Revise la conexión a internet y cierre otra vez.');
     expect(sent).toHaveLength(before);
+  });
+});
+
+describe('abrir sin conexión (issue 281)', () => {
+  it.each([
+    ['meeting', 'Abrir conciliación', openReconciliationAction],
+    ['opening', 'Cargar saldos iniciales', openOpeningBalancesAction],
+  ] as const)('%s dice que no se abrió y deja el botón', async (kind, label, action) => {
+    vi.mocked(action).mockRejectedValue(new TypeError('Failed to fetch'));
+    render(<OpenReconciliationForm kind={kind} />);
+
+    fireEvent.click(screen.getByRole('button', { name: label }));
+
+    expect((await screen.findByRole('alert')).textContent).toBe('No se abrió. Revise la conexión e intente de nuevo.');
+    expect(screen.getByRole<HTMLButtonElement>('button', { name: label }).disabled).toBe(false);
   });
 });
