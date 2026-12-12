@@ -76,7 +76,7 @@ export function ReconciliationView({
     />
   );
   const column = counting ? 'xl:max-w-[calc(100%-23.5rem)]' : '';
-  const panelAccounts: AccountOption[] = open?.accounts ?? [];
+  const panelAccounts: AccountOption[] = (open?.accounts ?? []).map((account) => ({ ...account, balance: current ? account.balance : null }));
 
   const page = (
     <div>
