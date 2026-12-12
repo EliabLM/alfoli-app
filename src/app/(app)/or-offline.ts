@@ -5,6 +5,8 @@ type Action = (state: FormState, form: FormData) => Promise<FormState>;
 
 export const NOT_SAVED = 'No se guardó. Revise la conexión e intente de nuevo.';
 
+export const UNSURE_IF_SAVED = 'No sabemos si se guardó. Cuando vuelva la conexión, revise si ya aparece antes de repetirlo.';
+
 export const orOffline =
   (action: Action, message = NOT_SAVED): Action =>
   async (state, form) => {
