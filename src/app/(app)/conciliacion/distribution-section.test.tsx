@@ -809,8 +809,9 @@ describe('leaving the screen with a change that could not be saved (issue 298)',
     const section = (
       screenProps: { distribution?: OpenDistribution; reconciliationId?: string; confirming?: boolean; status?: 'ready' | 'failed' } | null,
       screen?: { openId: string | null; confirmed: boolean },
+      owner = 'church-1:user-1',
     ) => (
-      <UnsavedDistributionProvider>
+      <UnsavedDistributionProvider owner={owner}>
         {screen && <LostDistributionNotice {...screen} />}
         {screenProps && (
           <DistributionSection
@@ -830,6 +831,9 @@ describe('leaving the screen with a change that could not be saved (issue 298)',
     return {
       canClose: () => act(() => beforeClose.current!()),
       leave: () => view.rerender(section(null)),
+      switchTo: (owner: string) => view.rerender(section(null, undefined, owner)),
+      enterAs: (owner: string) => view.rerender(section({}, undefined, owner)),
+      close: () => view.unmount(),
       arrive: (openId: string | null, confirmed = true) => view.rerender(section(null, { openId, confirmed })),
       enter: (props: Parameters<typeof section>[0] = {}) => view.rerender(section(props)),
     };
@@ -1034,6 +1038,31 @@ describe('leaving the screen with a change that could not be saved (issue 298)',
 
     expect(screen.queryByText(/Lo que ya llenó está guardado/)).toBeNull();
     expect(screen.getByText(/El último cambio no se guardó/)).toBeTruthy();
+  });
+
+  it('forgets it when the church or the person changes', async () => {
+    const { leave, switchTo, enterAs } = app();
+    await failToSave('Pastor Samuel');
+    leave();
+
+    switchTo('church-2:user-1');
+    await waitFor(() => expect(leaving()).toBe(false));
+    enterAs('church-2:user-1');
+
+    expect(concept().value).toBe('Tesorera Lucía Vargas');
+    expect(retryButton()).toBeNull();
+  });
+
+  it('forgets it when the person signs out, even if the save fails afterwards', async () => {
+    const fail = failLater();
+    const { close } = app();
+    type('Pastor Samuel');
+    await waitFor(() => expect(save).toHaveBeenCalledTimes(1));
+
+    close();
+    await fail();
+
+    expect(leaving()).toBe(false);
   });
 
   it('does not show it in another reconciliation', async () => {

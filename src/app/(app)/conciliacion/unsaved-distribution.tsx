@@ -60,7 +60,7 @@ export type UnsavedStore = ReturnType<typeof createStore>;
 
 const UnsavedDistribution = createContext<UnsavedStore | null>(null);
 
-export function UnsavedDistributionProvider({ children }: { children: React.ReactNode }) {
+export function UnsavedDistributionProvider({ children }: { children: React.ReactNode; owner?: string }) {
   const [store] = useState(createStore);
   useEffect(() => store.mount(), [store]);
   return <UnsavedDistribution.Provider value={store}>{children}</UnsavedDistribution.Provider>;
