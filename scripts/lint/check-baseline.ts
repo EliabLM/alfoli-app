@@ -1,10 +1,15 @@
-import { execFileSync } from 'node:child_process';
+import { execFileSync, spawnSync } from 'node:child_process';
 import { existsSync, readFileSync } from 'node:fs';
 import { BASELINE_FILE, parseBaseline, totalComments } from './baseline';
 
 const RULE_FILE = 'scripts/lint/no-comments.ts';
 
-const [ref] = process.argv.slice(2);
+const [ref = ''] = process.argv.slice(2);
+
+if (spawnSync('git', ['rev-parse', '--verify', '--quiet', `${ref}^{commit}`]).status !== 0) {
+  console.error(`No hay un commit "${ref}" para comparar la base de comentarios.`);
+  process.exit(1);
+}
 
 const git = (...args: string[]) => execFileSync('git', args, { encoding: 'utf8' });
 const existsInRef = (file: string) => git('ls-tree', '--name-only', ref, '--', file) !== '';
