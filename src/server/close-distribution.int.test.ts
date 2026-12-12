@@ -28,6 +28,7 @@ import {
   reverseEntry,
   saveDistribution,
   setFundActive,
+  setLineItemActive,
   updateLineItem,
 } from './treasury';
 
@@ -381,5 +382,23 @@ describe('a transfer line item a closed distribution used', () => {
     await expect(deleteLineItem(db, a.treasurerId, items['Gabinete infantil'])).rejects.toMatchObject({
       errors: ['El rubro «Gabinete infantil» tiene movimientos: no se puede borrar, solo desactivar.'],
     });
+  });
+
+  it('is renamed, pointed to another fund and deactivated as before (issue 270)', async () => {
+    await save([line(items['Gabinete infantil'], [[a.cashId, '150.000']])]);
+    await close();
+    const other = await createFund(db, a.treasurerId, { name: 'Protemplo' });
+
+    const edited = await updateLineItem(db, a.treasurerId, items['Gabinete infantil'], { name: 'Niños', toFundId: other.id });
+    expect(edited).toMatchObject({ name: 'Niños', type: 'TRANSFER', toFundId: other.id });
+    expect(await setLineItemActive(db, a.treasurerId, edited.id, false)).toMatchObject({ active: false });
+  });
+
+  it('changes its type while it has moved no money, even with a line in zero (issue 270)', async () => {
+    await save([line(items['Gabinete infantil'], [[a.cashId, '']])]);
+    await close();
+
+    const edited = await updateLineItem(db, a.treasurerId, items['Gabinete infantil'], { name: 'Gabinete infantil', type: 'PAYMENT' });
+    expect(edited).toMatchObject({ type: 'PAYMENT', toFundId: null });
   });
 });
