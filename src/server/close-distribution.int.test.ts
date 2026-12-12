@@ -11,6 +11,7 @@ import {
   createLineItem,
   createMinistry,
   deleteEntry,
+  deleteFund,
   deleteLineItem,
   editEntry,
   getEntry,
@@ -400,5 +401,24 @@ describe('a transfer line item a closed distribution used', () => {
 
     const edited = await updateLineItem(db, a.treasurerId, items['Gabinete infantil'], { name: 'Gabinete infantil', type: 'PAYMENT' });
     expect(edited).toMatchObject({ type: 'PAYMENT', toFundId: null });
+  });
+});
+
+describe('a fund that received a transfer of the distribution', () => {
+  it('is not deleted once no line item points to it, and nothing recorded changes (issue 273)', async () => {
+    await save([line(items['Gabinete infantil'], [[a.cashId, '150.000']])]);
+    await close();
+    const other = await createFund(db, a.treasurerId, { name: 'Protemplo' });
+    await updateLineItem(db, a.treasurerId, items['Gabinete infantil'], { name: 'Gabinete infantil', toFundId: other.id });
+    const rows = (await getLedger(db, a.treasurerId)).rows;
+    const minutes = await getMinutes(db, a.treasurerId, meeting.id);
+
+    await expect(deleteFund(db, a.treasurerId, childrenId)).rejects.toMatchObject({
+      errors: ['El fondo «Gabinete infantil» tiene movimientos: no se puede borrar, solo desactivar.'],
+    });
+
+    expect((await listFunds(db, a.treasurerId)).map((fund) => fund.id)).toContain(childrenId);
+    expect((await getLedger(db, a.treasurerId)).rows).toEqual(rows);
+    expect(await getMinutes(db, a.treasurerId, meeting.id)).toEqual(minutes);
   });
 });
