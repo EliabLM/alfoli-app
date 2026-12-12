@@ -49,10 +49,8 @@ const expense = (fundId: string, ministryId: string, amount: string, accountId =
 };
 
 let sequence = 0;
-/** A saved entry from a planned one: a test only needs it in the book. */
 const saved = (entry: PlannedEntry): Entry => ({ ...entry, id: `e-${++sequence}`, recordedAt: new Date(2026, 11, 6, 12, 0, sequence) });
 
-/** An offering in the fund General; in a set-aside fund, an old income recorded before issue 173. */
 const income = (fundId: string, amount: string, accountId = 'a-ef'): Entry => {
   const planned = planIncome({ funds, accounts }, { date: '2026-12-06', concept: 'Ingreso de prueba', amount, fundId: general.id, incomeClass: 'OFFERING', accountId });
   if (!planned.ok) throw new Error(planned.errors.join(' '));

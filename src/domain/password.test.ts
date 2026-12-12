@@ -1,7 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { planPasswordChange } from './password';
 
-/** The change of password from Perfil (spec #79, stories 11 and 12), with the texts of the Design. */
 const change = (current: string, next: string, repeated = next) => planPasswordChange({ current, next, repeated });
 
 describe('planPasswordChange', () => {

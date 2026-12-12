@@ -1,16 +1,9 @@
-/**
- * The filters of the book (spec #1, story 31). Pure: they say which rows of
- * the ledger pass. A row keeps the balance of the whole book, so filtering
- * never changes a figure.
- */
-
 import type { MoneyAccount } from './accounts';
 import type { LedgerRow } from './ledger';
 import type { Cents } from './money';
 
 export type EntryStatus = 'PENDING' | 'RECONCILED';
 
-/** A missing filter lets everything through; the ones given must all pass. */
 export type LedgerFilters = {
   ministryId?: string;
   lineItemId?: string;
@@ -19,10 +12,6 @@ export type LedgerFilters = {
   status?: EntryStatus;
 };
 
-/**
- * A transfer between accounts belongs to the two accounts it moves money
- * between. There is no filter by fund: the book is that of the fund General (issue 173).
- */
 export function filterRows(rows: readonly LedgerRow[], filters: LedgerFilters): LedgerRow[] {
   const { ministryId, lineItemId, accountId, memberId, status } = filters;
   return rows.filter(
@@ -35,12 +24,6 @@ export function filterRows(rows: readonly LedgerRow[], filters: LedgerFilters): 
   );
 }
 
-/**
- * What a row moves in one account, with its sign: its income or expense, and a
- * transfer between accounts out of its origin and into its destination. A
- * transfer between funds stays in its account: zero. The book shows it so
- * when it is filtered by that account.
- */
 export function accountNet(row: LedgerRow, accountId: string): Cents {
   if (row.transfer) {
     if (!row.transfer.toAccountId) return 0n;
@@ -56,17 +39,12 @@ export type FilterOptions = {
   ministries: FilterOption[];
   lineItems: FilterOption[];
   members: FilterOption[];
-  /** Every account of the church, in the order of the catalog: a deactivated one says so. */
   accounts: (FilterOption & { active: boolean })[];
 };
 
 const byName = (items: Map<string, string>): FilterOption[] =>
   [...items].map(([id, name]) => ({ id, name })).sort((a, b) => a.name.localeCompare(b.name, 'es'));
 
-/**
- * What there is to filter by: what appears in the book. A deactivated member
- * keeps its entries, and one without entries would show nothing.
- */
 export function filterOptions(rows: readonly LedgerRow[], accounts: readonly MoneyAccount[]): FilterOptions {
   const ministries = new Map<string, string>();
   const lineItems = new Map<string, string>();
@@ -84,13 +62,11 @@ export function filterOptions(rows: readonly LedgerRow[], accounts: readonly Mon
   };
 }
 
-/** The words of the address: the user reads and shares it. */
 export const STATUS_PARAM: Record<EntryStatus, string> = { PENDING: 'pendiente', RECONCILED: 'conciliado' };
 
 const keyOf = <K extends string>(words: Record<K, string>, word: string | null): K | undefined =>
   (Object.keys(words) as K[]).find((key) => words[key] === word);
 
-/** The query string of the book with these filters, without the `?`; empty with none. */
 export function filtersToQuery(filters: LedgerFilters): string {
   const params = new URLSearchParams();
   const add = (name: string, value: string | undefined) => value && params.set(name, value);
@@ -102,7 +78,6 @@ export function filtersToQuery(filters: LedgerFilters): string {
   return params.toString();
 }
 
-/** Reads the filters of the address; a value the screen cannot offer is as if it were not there. */
 export function filtersFromQuery(params: Pick<URLSearchParams, 'get'>, options: FilterOptions): LedgerFilters {
   const known = (items: FilterOption[], name: string) => items.find((item) => item.id === params.get(name))?.id;
   const filters: LedgerFilters = {

@@ -1,19 +1,11 @@
 import { MAX_PASSWORD_LENGTH, MIN_PASSWORD_LENGTH } from './church';
 
-/**
- * The rule of a change of password (spec #79, stories 11 and 12). Pure: no
- * database or framework, so the form and the service ask the same. Whether the
- * current password is right only the server knows.
- */
-
 export type PasswordChange = { current: string; next: string; repeated: string };
-/** One message per field that is wrong. */
 export type PasswordErrors = Partial<Record<keyof PasswordChange, string>>;
 export type PasswordChangeResult = { ok: true } | { ok: false; errors: PasswordErrors };
 
 export const WRONG_CURRENT_PASSWORD = 'La clave actual no es correcta.';
 
-/** A new password may be the same as the current one. */
 export function planPasswordChange({ current, next, repeated }: PasswordChange): PasswordChangeResult {
   const errors: PasswordErrors = {};
   if (!current) errors.current = 'Escriba su clave actual.';

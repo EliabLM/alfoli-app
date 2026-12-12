@@ -79,7 +79,6 @@ describe('planNewFund', () => {
     expect(planNewFund(withMissions, { name: 'Misíones' })).toEqual(taken);
     expect(planNewFund(withMissions, { name: 'MISIÓNES' })).toEqual(taken);
     expect(planFundRename(withMissions, protemplo.id, 'Misiónes')).toEqual(taken);
-    // A fund can be renamed to add or drop its own accent.
     expect(planFundRename(withMissions, 'f-3', 'Misíones')).toMatchObject({ ok: true, after: { name: 'Misíones' } });
   });
 });

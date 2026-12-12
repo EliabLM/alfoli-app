@@ -5,7 +5,6 @@ import type { Entry } from './ledger';
 import { movedToTitheOfTithes, titheOfTithes, titheProposal, titheTotals } from './tithe-of-tithes';
 
 const fund = (id: string, kind: Fund['kind']): Fund => ({ id, name: id, kind, active: true, restricted: false });
-/** Tithes and offerings live together in the fund General: the class of the income tells them apart (issue 162). */
 const funds = [fund('general', 'GENERAL'), fund('protemplo', 'REGULAR'), fund('ddd', 'TITHE_OF_TITHES')];
 const OFFERING = { incomeClass: 'OFFERING' } as const;
 const accounts: MoneyAccount[] = [
@@ -131,7 +130,6 @@ describe('titheTotals: what the treasurer sees while recording (spec 113, storie
       entry({ amount: 50_000_00n }),
       entry({ amount: 150_000_00n, accountId: 'nequi-tesorero' }),
       entry({ amount: 50_000_00n, accountId: 'nequi-pastor' }),
-      // Neither an offering, nor what is already reconciled, nor a transfer between funds.
       entry({ ...OFFERING, amount: 9_000_00n }),
       entry({ amount: 7_000_00n, ...taken }),
       entry({ type: 'FUND_TRANSFER', toFundId: 'ddd', amount: 4_000_00n }),
@@ -165,9 +163,7 @@ describe('titheTotals: what the treasurer sees while recording (spec 113, storie
       entry({ type: 'FUND_TRANSFER', toFundId: 'ddd', amount: 50_000_00n, ...taken }),
       entry({ type: 'ACCOUNT_TRANSFER', toAccountId: 'nequi-tesorero', amount: 10_000_00n, ...taken }),
       entry({ ...OFFERING, amount: 9_000_00n, ...taken }),
-      // Another fund is not the General.
       entry({ fundId: 'protemplo', incomeClass: null, amount: 60_000_00n, ...taken }),
-      // Pending: it does not move the balance the last meeting left.
       entry({ amount: 999_000_00n }),
       entry({ type: 'EXPENSE', amount: 1_000_00n }),
     ];

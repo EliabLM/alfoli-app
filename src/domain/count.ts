@@ -1,16 +1,3 @@
-/**
- * The count (Conteo) inside an open reconciliation (spec #1, stories 44, 45,
- * 46 and 52). Pure: no database or framework. What is counted at the meeting
- * are entries of the book like any other: they stay pending and the closing
- * takes them with the rest (ADR 0002). An envelope (sobre) is a cash tithe,
- * and the loose cash (efectivo suelto) are the cash offerings without an
- * envelope, which can be noted in several parts (spec 128). The transfers can
- * be recorded here too, or beforehand in the book. The counted cash (efectivo
- * contado) is the total of bills: it is not an entry, it is only compared with
- * the incomes recorded in the account Efectivo. Cash is what is in that
- * account; a transfer, what arrived in any other (spec 155).
- */
-
 import { cashAccount, type MoneyAccount } from './accounts';
 import type { Fund, Rejection } from './funds';
 import { bookAmount, generalFund, incomeKind, isCashOffering, planIncome, type Entry, type IncomeKind, type PlannedEntry } from './ledger';
@@ -20,19 +7,14 @@ import { openRejection, pendingEntries, type Reconciliation } from './reconcilia
 
 type Meeting = Pick<Reconciliation, 'id' | 'status' | 'fortnight'>;
 
-/** Nothing typed or zero. */
 const NOTHING = /^[\s$0.]*$/;
 
-/** The concept of a cash offering of the count that was not given one (spec 128, story 12). */
 export const LOOSE_CASH_CONCEPT = 'Ofrenda suelta';
 
-/** Tithes and offerings go to the fund General (issue 162). */
 const general = (funds: readonly Fund[]) => generalFund(funds)?.id ?? '';
 
-/** The cash of the count goes to Efectivo. */
 const cashOf = (accounts: readonly MoneyAccount[]) => cashAccount(accounts)?.id ?? '';
 
-/** The envelope of one member, or an anonymous one: a cash tithe dated the fortnight, as the paper book (story 44; spec 113, story 22). */
 export function planEnvelope(
   funds: readonly Fund[],
   members: readonly Member[],
@@ -61,18 +43,15 @@ const NO_ACCOUNT_ERROR = 'Elija la cuenta a la que llegó.';
 
 const NO_AMOUNT_ERROR = 'Escriba un monto mayor que cero.';
 
-/** What the treasurer typed for a transfer of the count: `kind` says whether it is a tithe or an offering. */
 export type CountTransferInput = {
   kind: string;
   memberId: string;
   anonymous?: boolean;
   concept: string;
   amount: string;
-  /** The digital account it arrived in. */
   accountId: string;
 };
 
-/** What the form of a transfer has left to fill, by field. */
 export function countTransferProblems(input: CountTransferInput): { member?: string; amount?: string; account?: string } {
   return {
     ...(input.kind === 'TITHE' && !input.memberId && !input.anonymous && { member: 'Elija el miembro o marque Anónimo.' }),
@@ -81,12 +60,6 @@ export function countTransferProblems(input: CountTransferInput): { member?: str
   };
 }
 
-/**
- * A transfer seen in the meeting (spec 128, stories 18 to 22): a tithe of a
- * member or anonymous, or an offering, planned as an income of the book, dated
- * the fortnight and marked as recorded in the meeting, in the digital account
- * it arrived in: an active one that is not Efectivo.
- */
 export function planCountTransfer(
   funds: readonly Fund[],
   members: readonly Member[],
@@ -111,7 +84,6 @@ export function planCountTransfer(
       fundId: general(funds),
       incomeClass: input.kind,
       accountId: digital.id,
-      // An offering carries nobody, whatever was left chosen in the form.
       memberId: tithe ? input.memberId : '',
       anonymous: tithe && input.anonymous,
     },
@@ -121,7 +93,6 @@ export function planCountTransfer(
 
 export type LooseCashInput = { amount: string; concept: string };
 
-/** One cash offering of the count, marked as counted in the meeting (spec 128, stories 10 to 13). */
 export function planLooseCash(
   funds: readonly Fund[],
   meeting: Meeting | null,
@@ -130,7 +101,6 @@ export function planLooseCash(
 ): { ok: true; entry: PlannedEntry } | Rejection {
   const rejection = openRejection(meeting);
   if (rejection || !meeting) return rejection!;
-  // The block says what to write.
   if (NOTHING.test(input.amount)) return { ok: false, errors: [NO_AMOUNT_ERROR] };
   const planned = planIncome(
     { funds, accounts },
@@ -146,10 +116,6 @@ export function planLooseCash(
   return planned.ok ? { ok: true, entry: { ...planned.entry, looseCashOfId: meeting.id } } : planned;
 }
 
-/**
- * The cash offerings counted in a meeting, the first one first. One corrected
- * in the book to another fund or account is no longer loose cash.
- */
 export function looseCashEntries(
   funds: readonly Fund[],
   entries: readonly Entry[],
@@ -163,7 +129,6 @@ export function looseCashEntries(
 
 const NOT_IN_THE_COUNT: Rejection = { ok: false, errors: ['Esa ofrenda ya no está en el conteo.'] };
 
-/** The count deletes only its own cash offerings; anything else is deleted from the book. */
 export function planLooseCashDeletion(
   funds: readonly Fund[],
   meeting: Meeting | null,
@@ -176,7 +141,6 @@ export function planLooseCashDeletion(
   return { ok: true, entry: current };
 }
 
-/** Corrects the amount and the concept of a cash offering of the meeting (spec 128, story 15). */
 export function planLooseCashCorrection(
   funds: readonly Fund[],
   meeting: Meeting | null,
@@ -200,30 +164,19 @@ export type CountLine = Pick<Entry, 'id' | 'date' | 'concept' | 'amount'> & {
 
 export type CountBlock = { lines: CountLine[]; total: Cents };
 
-/** A line of the transfers: what it is, and whether it was recorded in the count or in the book. */
 export type TransferLine = CountLine & { kind: IncomeKind; fundName: string; fromCount: boolean; accountName: string };
 
-/** What arrived in one digital account. */
 export type AccountTotal = { accountId: string; name: string; total: Cents };
 
 export type CountSheet = {
-  /** The cash tithes, the last one counted first. */
   envelopes: CountBlock;
-  /** The cash offerings noted in the count, the first one first (spec 128, story 14). */
   looseCash: CountBlock;
-  /**
-   * The incomes that came by transfer, of the book and of the count, the last one
-   * recorded first (story 46; spec 128, story 23), and what arrived in each digital
-   * account: every active one, and a deactivated one only if something arrived in it.
-   */
   transfers: { lines: TransferLine[]; total: Cents; tithes: Cents; offerings: Cents; others: Cents; byAccount: AccountTotal[] };
-  /** The expenses the closing will take: what was paid and the distribution decided at the meeting (story 52). */
   expenses: CountBlock;
 };
 
 const sum = (entries: readonly Entry[]): Cents => entries.reduce((total, entry) => total + entry.amount, 0n);
 
-/** What the meeting counts, added up from the pending entries of the church. */
 export function countSheet(
   funds: readonly Fund[],
   members: readonly Member[],
@@ -285,7 +238,6 @@ export function countSheet(
   };
 }
 
-/** Reads the total of bills counted at the meeting (spec 128, stories 1, 5 and 9). */
 export function planCountedCash(
   meeting: Pick<Reconciliation, 'status' | 'opening'> | null,
   amount: string,
@@ -299,26 +251,16 @@ export function planCountedCash(
 }
 
 export type CountedCash = {
-  /** The bills counted; null while nothing is noted. */
   counted: Cents | null;
-  /** What was recorded in cash: the cash tithes, the offerings of the count and the other incomes of the book. */
   envelopes: Cents;
   offerings: Cents;
   others: { total: Cents; names: string[] };
-  /** What the cash incomes reversed take away: zero or negative. */
   reversals: Cents;
   registered: Cents;
   status: 'UNNOTED' | 'SQUARE' | 'MISSING' | 'EXTRA';
-  /** Counted minus registered: positive is still to be recorded. Null while nothing is noted. */
   difference: Cents | null;
 };
 
-/**
- * Compares the counted cash with the incomes of a reconciliation in the account
- * Efectivo, of any fund, net of their reversals (spec 128, stories 2 and 3):
- * the digital accounts do not count. `taken` are the entries it takes: the
- * pending ones while it is open, its own once closed.
- */
 export function countedCashCheck(
   funds: readonly Fund[],
   taken: readonly Entry[],
@@ -345,13 +287,11 @@ export function countedCashCheck(
     }
   }
   const registered = envelopes + offerings + others.total + reversals;
-  // Zero counted says nothing, as nothing noted (story 9).
   const difference = counted ? counted - registered : null;
   const status = difference === null ? 'UNNOTED' : difference === 0n ? 'SQUARE' : difference > 0n ? 'MISSING' : 'EXTRA';
   return { counted, envelopes, offerings, others, reversals, registered, status, difference };
 }
 
-/** The comparison in words, as the Design writes it. */
 export function countedCashMessage({ status, difference }: Pick<CountedCash, 'status' | 'difference'>): {
   title: string;
   text: string;

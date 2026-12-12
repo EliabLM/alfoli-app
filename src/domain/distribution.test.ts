@@ -21,8 +21,6 @@ import type { Fund } from './funds';
 import type { Entry } from './ledger';
 import type { LineItem } from './line-items';
 
-// An invented fortnight: the figures of the Design of spec 156, never those of a church.
-
 const PESO = 100n;
 const pesos = (amount: number) => BigInt(amount) * PESO;
 
@@ -168,7 +166,6 @@ describe('availableMoney', () => {
       amount: pesos(1_400_000),
       accountId: pastorNequi.id,
     }),
-    // A loose expense recorded before the meeting: the money is already gone.
     entry({
       id: 'e5',
       type: 'EXPENSE',
@@ -190,7 +187,6 @@ describe('availableMoney', () => {
       accountId: treasurerNequi.id,
       ministryId: administration.id,
     }),
-    // The money of a set-aside fund is kept apart: it is not distributed.
     entry({
       id: 'e8',
       type: 'OPENING_BALANCE',
@@ -287,10 +283,8 @@ describe('availableAtClosing: what a closed meeting had to distribute (issue 165
     const atClosing = [
       entry({ id: 'e1', type: 'INCOME', incomeClass: 'OFFERING', amount: pesos(3_000_000), reconciliationId: 'r-1' }),
       entry({ id: 'e2', type: 'INCOME', incomeClass: 'OFFERING', amount: pesos(500_000), accountId: pastorNequi.id, reconciliationId: 'r-1' }),
-      // What its closing created from the distribution, and the old transfer to the Diezmo de diezmos.
       entry({ id: 'e3', type: 'EXPENSE', amount: pesos(1_800_000), lineItemId: payroll.id, distributionLineId: 'l-1', reconciliationId: 'r-1' }),
       entry({ id: 'e4', type: 'FUND_TRANSFER', amount: pesos(300_000), toFundId: titheFund.id, reconciliationId: 'r-1' }),
-      // A loose expense the meeting took is already gone.
       entry({ id: 'e5', type: 'EXPENSE', amount: pesos(100_000), reconciliationId: 'r-1' }),
     ];
 
@@ -587,7 +581,6 @@ describe('distributionTemplate', () => {
       line('p3', tithe.id, [[cash.id, 5_000]]),
     ];
 
-    // One line, first, in the account the last one took the money from.
     expect(distributionTemplate(previous, catalogs, ids(), pesos(150_000))).toEqual([
       line('new-1', tithe.id, [[treasurerNequi.id, 150_000]]),
       line('new-2', rent.id, [[cash.id, 1_200_000]], { concept: 'Arriendo del templo', ministryId: administration.id }),

@@ -7,7 +7,6 @@ import type { Entry } from './ledger';
 import { fortnightName, planOpen, type AccountDifference, type Reconciliation } from './reconciliation';
 
 const fund = (id: string, name: string, kind: Fund['kind']): Fund => ({ id, name, kind, active: true, restricted: false });
-/** Tithes and offerings live together in it: the class of the income tells them apart (issue 162). */
 const general = fund('f-gn', 'General', 'GENERAL');
 const temple = fund('f-te', 'Protemplo', 'REGULAR');
 const funds = [general, temple];
@@ -78,7 +77,6 @@ describe('home: Para la próxima reunión (issue 182)', () => {
       offering(60_000),
       offering(40_000, { accountId: 'a-ne' }),
       entry({ type: 'REVERSAL', incomeClass: 'TITHE', amount: pesos(200_000), reversesId: reversed.id, reversedType: 'INCOME' }),
-      // Neither tithes nor offerings: left out.
       entry({ fundId: temple.id, incomeClass: null, amount: pesos(90_000) }),
       entry({ type: 'EXPENSE', incomeClass: null, amount: pesos(15_000) }),
     ];
@@ -100,7 +98,6 @@ describe('home: Para la próxima reunión (issue 182)', () => {
   });
 
   it('is the same fortnight as the reconciliation opened that day (issue 194)', () => {
-    // 10-dic, with the quincena del 30-nov already closed at the meeting of 6-dic.
     const reconciliations = [openingOne, reconciliation('r-1', '2026-11-30', '2026-12-06')];
     const opened = planOpen(reconciliations, new Date('2026-12-10T15:00:00Z'));
     if (!opened.ok) throw new Error(opened.errors.join(' '));
@@ -176,7 +173,6 @@ describe('home: Para la próxima reunión (issue 182)', () => {
 
     expect(home(input({ reconciliations: [openingOne] })).nextMeeting).toMatchObject({ pending: null, nextStep });
     expect(home(input({ reconciliations: [] })).nextMeeting.nextStep).toBe(nextStep);
-    // Once something is registered, the figures say it.
     expect(home(input({ reconciliations: [openingOne], entries: [tithe(10_000)] })).nextMeeting.nextStep).toBeNull();
   });
 });
@@ -279,7 +275,6 @@ describe('home: Saldos (issue 183)', () => {
   });
 });
 
-/** The summary of the sheet of the meeting, as the minutes add it up. Invented figures. */
 const summary = {
   tithes: pesos(1_440_000),
   offerings: pesos(881_000),
@@ -353,9 +348,7 @@ describe('home: Última reunión (issue 184)', () => {
   });
 });
 
-// Issue 185: Tendencia, the last 6 closed reconciliations as stacked bars.
 describe('home: Tendencia (issue 185)', () => {
-  /** A closed one, with the minutes the trend reads its tithes and offerings from. */
   const meeting = (n: number, fortnight: string, tithes: number, offerings: number) => {
     const closed = reconciliation(`r-t${n}`, fortnight, '2026-12-20', { closedAt: new Date(Date.UTC(2026, 0, n, 22)) });
     const minutes: LastMinutes = {
@@ -397,7 +390,6 @@ describe('home: Tendencia (issue 185)', () => {
   });
 
   it('leaves no gap for a skipped fortnight: the bars are the meetings that were held', () => {
-    // 15-nov, then 30-nov and 15-dic never reconciled, then 31-dic.
     const trend = trendOf([meeting(1, '2026-11-15', 100_000, 0), meeting(2, '2026-12-31', 300_000, 0)]);
 
     expect(trend?.bars.map((bar) => bar.label)).toEqual(['15 nov', '31 dic']);

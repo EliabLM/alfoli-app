@@ -18,7 +18,6 @@ describe('describeAction', () => {
       sentence: 'borró un traslado entre fondos',
       title: 'Traslado entre fondos borrado',
     });
-    // ACCOUNT_TRANSFER today; the older logs, which are never rewritten, say CHANNEL_TRANSFER.
     for (const type of ['ACCOUNT_TRANSFER', 'CHANNEL_TRANSFER']) {
       expect(describeAction({ action: 'entry.created', after: { type } }).sentence).toBe('registró un traslado entre cuentas');
       expect(describeChanges(null, { type }, {})).toEqual([{ field: 'Tipo', before: null, after: 'Traslado entre cuentas' }]);
@@ -322,7 +321,6 @@ describe('the transfer to the Diezmo de diezmos', () => {
   });
 });
 
-// The Design shows a reversal as «Estado: Vigente → Anulado» and its reason on a laptop, and amount and reason on a phone.
 describe('a reversal in the log', () => {
   const before = { type: 'EXPENSE', concept: 'Compra de sillas', amount: '640000.00', voided: false };
   const after = { ...before, voided: true, reversalReason: 'Se registró dos veces.', reversalId: 'e2' };
