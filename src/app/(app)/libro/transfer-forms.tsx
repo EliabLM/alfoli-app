@@ -3,6 +3,7 @@
 import { useActionState, useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { formatPesos, parsePesos } from '@/domain/money';
 import { INITIAL_FORM_STATE } from '../form-state';
+import { orOffline } from '../or-offline';
 import { AccountPicker, OutflowWarning, type AccountOption } from './account-picker';
 import { recordAccountTransferAction } from './actions';
 import { AmountField, type FundOption } from './entry-form';
@@ -10,6 +11,8 @@ import { Button } from '@/components/ui/button';
 import { FormError } from '@/components/ui/form-error';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
+
+const record = orOffline(recordAccountTransferAction);
 
 export function AccountTransferForm({
   funds,
@@ -26,7 +29,7 @@ export function AccountTransferForm({
   onSaved: (message: string, warnings: string[]) => void;
   footer?: ReactNode;
 }) {
-  const [state, action, pending] = useActionState(recordAccountTransferAction, INITIAL_FORM_STATE);
+  const [state, action, pending] = useActionState(record, INITIAL_FORM_STATE);
   const [concept, setConcept] = useState('');
   const [amount, setAmount] = useState('');
   const fundId = funds.find((fund) => fund.kind === 'GENERAL')?.id ?? '';
