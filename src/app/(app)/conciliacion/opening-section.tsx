@@ -184,7 +184,7 @@ function OpeningForm({
         </Alert>
       )}
       <div className="flex flex-wrap items-center gap-3">
-        <Button size="lg" type="submit" disabled={pending} className="w-full sm:w-auto">
+        <Button size="lg" type="submit" disabled={pending || reloading.confirming} className="w-full sm:w-auto">
           {pending ? 'Guardando…' : 'Guardar saldos iniciales'}
         </Button>
         <p role="status" className="text-sm text-muted-foreground">
