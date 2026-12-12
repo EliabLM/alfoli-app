@@ -92,3 +92,38 @@ describe('Intentar de nuevo sin conexión', () => {
     expect(reset).not.toHaveBeenCalled();
   });
 });
+
+describe('«Intentar de nuevo» tocado sin conexión (issue 281)', () => {
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  const NOTICE = 'Sigue sin conexión. Revise el internet e intente de nuevo.';
+  const tap = () => fireEvent.click(screen.getByRole('button', { name: 'Intentar de nuevo' }));
+
+  it.each(SCREENS)('%s lo dice y lo quita al volver la conexión', (_, ScreenError) => {
+    vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false);
+    render(<ScreenError error={new Error('sin conexión')} reset={() => {}} />);
+    expect(screen.queryByText(NOTICE)).toBeNull();
+
+    tap();
+
+    expect(screen.getByRole('status').textContent).toBe(NOTICE);
+
+    act(() => void window.dispatchEvent(new Event('online')));
+
+    expect(screen.queryByText(NOTICE)).toBeNull();
+  });
+
+  it('se quita al reintentar con conexión', () => {
+    const online = vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false);
+    render(<LedgerError error={new Error('sin conexión')} reset={() => {}} />);
+    tap();
+    expect(screen.getByText(NOTICE)).toBeTruthy();
+
+    online.mockReturnValue(true);
+    tap();
+
+    expect(screen.queryByText(NOTICE)).toBeNull();
+  });
+});
