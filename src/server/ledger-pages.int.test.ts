@@ -22,7 +22,7 @@ import {
 
 const db = createDb(process.env.DATABASE_URL_APP!);
 
-type Book = Church & { generalId: string; ids: Required<Omit<LedgerFilters, 'status'>> };
+type Book = Church & { generalId: string; ids: Required<Pick<LedgerFilters, 'ministryId' | 'lineItemId' | 'memberId' | 'accountId'>> };
 
 async function churchWithHistory(name: string): Promise<Book> {
   const church = await makeChurch(db, name);
