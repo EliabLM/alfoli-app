@@ -16,6 +16,7 @@ import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from '
 import { Toast } from '@/components/ui/toast';
 import { cn } from '@/lib/utils';
 import { INITIAL_FORM_STATE, type FormState } from '../form-state';
+import { orOffline } from '../or-offline';
 
 type Action = (state: FormState, form: FormData) => Promise<FormState>;
 export type MemberActions = { create: Action; update: Action; change: Action; load: () => Promise<MemberSummary[]> };
@@ -64,7 +65,10 @@ function MemberSheet({
   onDeactivate: (member: MemberSummary) => void;
 }) {
   const { member } = target;
-  const [state, submit, pending] = useActionState(member ? actions.update : actions.create, INITIAL_FORM_STATE);
+  const [state, submit, pending] = useActionState(
+    member ? actions.update : orOffline(actions.create, 'No se creó el miembro. Revise la conexión e intente de nuevo.'),
+    INITIAL_FORM_STATE,
+  );
   const [change, applyChange, changing] = useActionState(actions.change, INITIAL_FORM_STATE);
   const [name, setName] = useState(member ? member.name : target.name);
   const [type, setType] = useState<MemberType>(member?.type ?? 'PERSON');
