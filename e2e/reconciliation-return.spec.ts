@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
+import { showPart } from './count-page';
 import { goTo } from './navigation';
 import { registerChurch, signInAndAccept } from './own-church';
 
@@ -36,4 +37,33 @@ test('back in the meeting, changing a line of the reparto keeps what was saved i
   await expect(tithe.getByLabel('Monto de Diezmo de diezmos en Efectivo')).toHaveValue('20.000');
   await expect(payroll.getByLabel('Concepto de Nómina')).toHaveValue('Pastor Samuel Ortiz');
   await expect(payroll.getByLabel('Monto de Pastor Samuel Ortiz en Efectivo')).toHaveValue('1.800.000');
+});
+
+test('back in the opening balances, the fields show the balances and the real money that were saved', async ({ page }, testInfo) => {
+  const church = registerChurch('Retorno', 'Rosa Retorno', `${testInfo.project.name} ${testInfo.retry} ${Date.now()}`);
+  await signInAndAccept(page, church);
+  await goTo(page, 'Conciliar');
+  await page.getByRole('button', { name: 'Cargar saldos iniciales' }).click();
+  const balances = page.getByRole('region', { name: 'Saldos iniciales' });
+  const general = balances.getByRole('group', { name: 'General', exact: true });
+  const cash = page.getByRole('region', { name: 'Plata real' }).getByRole('group', { name: 'Efectivo' });
+  await expect(general).toBeVisible();
+  await preloadFromTheMenu(page);
+
+  await general.getByLabel('Efectivo').pressSequentially('500000');
+  await balances.getByRole('button', { name: 'Guardar saldos iniciales' }).click();
+  await expect(balances.getByRole('status')).toHaveText('Guardado');
+  await showPart(page, 'Plata real');
+  await cash.getByLabel('Efectivo que tienen los pastores').pressSequentially('480000');
+  await cash.getByRole('button', { name: 'Guardar' }).click();
+  await expect(cash.getByTestId('difference')).toHaveText('Falta $20.000');
+
+  await goTo(page, 'Libro');
+  await expect(page).toHaveURL(/\/libro$/);
+  await goTo(page, 'Conciliar');
+
+  await showPart(page, 'Saldos iniciales');
+  await expect(general.getByLabel('Efectivo')).toHaveValue('500.000');
+  await showPart(page, 'Plata real');
+  await expect(cash.getByLabel('Efectivo que tienen los pastores')).toHaveValue('480.000');
 });
