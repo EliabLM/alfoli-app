@@ -1,6 +1,7 @@
 'use client';
 
 import { createContext, useContext, useEffect, useState } from 'react';
+import { Alert } from '@/components/ui/alert';
 import type { DraftLine } from './draft-line';
 
 export type UnsavedChange = { at: number; lines: DraftLine[]; error: string; known: readonly string[] };
@@ -30,6 +31,12 @@ function createStore() {
       changes.delete(reconciliationId);
       sync();
     },
+    dropAllBut(reconciliationId: string | null) {
+      const gone = [...changes.keys()].filter((id) => id !== reconciliationId);
+      for (const id of gone) changes.delete(id);
+      sync();
+      return gone.length > 0;
+    },
     mount() {
       mounted = true;
       sync();
@@ -53,6 +60,16 @@ export function UnsavedDistributionProvider({ children }: { children: React.Reac
 
 export const useUnsavedStore = () => useContext(UnsavedDistribution);
 
-export function LostDistributionNotice(_: { openId: string | null; confirmed: boolean }) {
-  return null;
+export function LostDistributionNotice({ openId, confirmed }: { openId: string | null; confirmed: boolean }) {
+  const store = useUnsavedStore();
+  const [lost, setLost] = useState(false);
+  useEffect(() => {
+    if (confirmed && store?.dropAllBut(openId)) setLost(true);
+  }, [store, openId, confirmed]);
+  if (!lost) return null;
+  return (
+    <Alert variant="warning" role="status" className="mt-4">
+      Quedó un cambio del reparto sin confirmar y esa conciliación ya se cerró: revise el acta.
+    </Alert>
+  );
 }
