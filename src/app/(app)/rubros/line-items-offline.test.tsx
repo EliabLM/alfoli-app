@@ -45,3 +45,15 @@ describe('crear un rubro sin conexión (issue 302)', () => {
     expect(value('Nombre')).toBe('Rubro escrito');
   });
 });
+
+describe('editar un rubro sin conexión (issue 302)', () => {
+  it('dice que no se guardó y conserva el nombre', async () => {
+    renderView();
+    fireEvent.click(row().getByRole('button', { name: 'Editar' }));
+    type('Nombre', 'Nombre escrito');
+    press('Guardar');
+
+    expect(await alert()).toBe('No se guardó. Revise la conexión e intente de nuevo.');
+    expect(value('Nombre')).toBe('Nombre escrito');
+  });
+});
