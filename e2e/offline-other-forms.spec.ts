@@ -183,12 +183,20 @@ test('sin conexión, aceptar la invitación avisa y conserva lo escrito', async 
   await expect(page.getByText('Samuel Inventado · Pastor')).toBeVisible();
 });
 
-test('sin conexión, aceptar el aviso de privacidad avisa', async ({ page, context }, testInfo) => {
-  const church = churchFor(testInfo, 'SinAviso');
+test('sin conexión, entrar y aceptar el aviso de privacidad avisan', async ({ page, context }, testInfo) => {
+  const church = churchFor(testInfo, 'SinEntrar');
   await page.goto('/login');
   await page.getByLabel('Correo').fill(church.email);
   await page.getByLabel('Clave').fill(church.password);
-  await page.getByRole('button', { name: 'Entrar' }).click();
+  const enter = page.getByRole('button', { name: 'Entrar' });
+  await expect(enter).toBeEnabled();
+
+  await context.setOffline(true);
+  await enter.click();
+  await expect(page.getByRole('main').getByRole('alert')).toHaveText('No pudimos entrar. Revise la conexión e intente de nuevo.');
+
+  await context.setOffline(false);
+  await enter.click();
   await expect(page).toHaveURL(/\/privacidad$/);
   const agreed = page.getByLabel(/la iglesia es la responsable/i);
   await agreed.check();
