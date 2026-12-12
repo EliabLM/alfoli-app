@@ -16,6 +16,6 @@ export const orOffline =
       return await action(state, form);
     } catch (error) {
       unstable_rethrow(error);
-      return { error: message, done: 0 };
+      return { error: message, done: 0, offline: true };
     }
   };

@@ -81,14 +81,14 @@ function DeactivateQuestion({
   onClose: () => void;
   onRefused: () => void;
 }) {
-  const [state, submit, pending] = useActionState(action, INITIAL_FORM_STATE);
+  const [state, submit, pending] = useActionState(orOffline(action), INITIAL_FORM_STATE);
   useOnDone(state, onDeactivated);
   useEffect(() => {
-    if (state.error) onRefused();
+    if (state.error && !state.offline) onRefused();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [state]);
 
-  if (state.error) return <Refusal onClose={onClose}>{state.error}</Refusal>;
+  if (state.error && !state.offline) return <Refusal onClose={onClose}>{state.error}</Refusal>;
   return (
     <form action={submit} className="mx-2 mb-2 flex flex-col gap-2.5 rounded-lg bg-muted p-3">
       <input type="hidden" name="fundId" value={fund.id} />
@@ -96,6 +96,7 @@ function DeactivateQuestion({
       <p className="text-sm leading-5">
         ¿Desactivar «{fund.name}»? Su rubro de traslado deja de salir en el reparto. Puede reactivarlo cuando quiera.
       </p>
+      <FormError error={state.error} />
       <div className="flex flex-wrap gap-2">
         <Button type="submit" disabled={pending}>
           Desactivar
