@@ -486,6 +486,14 @@ describe('distributionTemplate', () => {
     ]);
   });
 
+  it('starts with Administración a line item whose ministry was deactivated (issue 271)', () => {
+    const inactive = { ...catalogs, ministries: [administration, { ...praise, active: false }, youth] };
+
+    expect(distributionTemplate(null, inactive, ids(), pesos(144_000)).find((copy) => copy.lineItemId === sound.id)?.ministryId).toBe(
+      administration.id,
+    );
+  });
+
   it('copies the last closed one: line items, concepts, amounts, accounts and ministries, with new ids', () => {
     const previous = [
       line('p1', tithe.id, [[cash.id, 144_000]]),
