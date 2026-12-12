@@ -42,7 +42,6 @@ export function ReconciliationView({
   ministries,
   lineItems,
   members,
-  accounts,
   today,
   load,
 }: {
@@ -52,7 +51,6 @@ export function ReconciliationView({
   ministries: Option[];
   lineItems: Option[];
   members: Member[];
-  accounts: AccountOption[];
   today: string;
   load: () => Promise<Reconciliations>;
 }) {
@@ -78,6 +76,7 @@ export function ReconciliationView({
     />
   );
   const column = counting ? 'xl:max-w-[calc(100%-23.5rem)]' : '';
+  const panelAccounts: AccountOption[] = (open?.accounts ?? []).map((account) => ({ ...account, balance: current ? account.balance : null }));
 
   const page = (
     <div>
@@ -302,7 +301,7 @@ export function ReconciliationView({
 
   if (!canWrite) return page;
   return (
-    <RecordEntryProvider funds={funds} accounts={accounts} ministries={ministries} lineItems={lineItems} members={members} today={today} incomeDate={incomeDate} titheTotals={titheTotals} reloading={reloading} onSaved={reload}>
+    <RecordEntryProvider funds={funds} accounts={panelAccounts} ministries={ministries} lineItems={lineItems} members={members} today={today} incomeDate={incomeDate} titheTotals={titheTotals} reloading={reloading} onSaved={reload} holdWithoutFigures>
       {page}
     </RecordEntryProvider>
   );

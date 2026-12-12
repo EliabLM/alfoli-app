@@ -17,7 +17,7 @@ import { cn } from '@/lib/utils';
 import { INITIAL_FORM_STATE } from '../form-state';
 import type { AccountOption } from '../libro/account-picker';
 import { AmountField, MemberPicker } from '../libro/entry-form';
-import { RecordExpenseButton } from '../libro/record-entry';
+import { RecordExpenseButton, useSavedExpense } from '../libro/record-entry';
 import { TitheTotalsCard } from '../libro/tithe-totals';
 import { NotLoaded } from '../load-state';
 import type { Reloading } from '../use-reloadable';
@@ -161,6 +161,7 @@ export function CountSection({
   const { envelopes, looseCash, transfers, expenses } = count;
   const { status } = reloading;
   const current = status === 'ready';
+  const savedExpense = useSavedExpense();
   const tabs = usePartTabs(COUNT_PARTS);
   const { select } = tabs;
   useEffect(() => {
@@ -248,9 +249,9 @@ export function CountSection({
 
         <div className="min-w-0">
           <Block title="Gastos sueltos" hint="Los gastos pendientes registrados aparte del reparto. Ya están descontados de lo que hay para repartir.">
-            <NotLoaded reloading={reloading} what="los gastos" />
+            <NotLoaded reloading={reloading} what="los gastos" detail={savedExpense} />
             {current && <Lines lines={expenses.lines} editLabel={canWrite ? (line) => `Corregir el gasto «${line.concept}»` : undefined} />}
-            {canWrite && <RecordExpenseButton />}
+            {canWrite && current && <RecordExpenseButton />}
             {current && <Total label="Total" amount={expenses.total} testId="expenses-total" />}
           </Block>
         </div>

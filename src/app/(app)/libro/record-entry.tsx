@@ -1,6 +1,6 @@
 'use client';
 
-import { createContext, useCallback, useContext, useState, type ReactNode } from 'react';
+import { createContext, useCallback, useContext, useMemo, useState, type ReactNode } from 'react';
 import { ArrowDown, ArrowLeftRight, ArrowUp, Plus } from 'lucide-react';
 import type { Member } from '@/domain/members';
 import type { TitheTotals } from '@/domain/tithe-of-tithes';
@@ -9,6 +9,7 @@ import { Segmented, segmentedItemClassName } from '@/components/ui/segmented';
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from '@/components/ui/sheet';
 import { SavedToast, Toast } from '@/components/ui/toast';
 import type { FormState } from '../form-state';
+import { NotLoaded } from '../load-state';
 import type { Reloading } from '../use-reloadable';
 import { recordExpenseAction, recordIncomeAction } from './actions';
 import { proposedAccount, type AccountOption } from './account-picker';
@@ -24,12 +25,16 @@ const ACCOUNT_TRANSFER = 'Trasladar entre cuentas';
 
 type Opening = EntryKind | 'ACCOUNT_TRANSFER';
 type Start = (opening: Opening) => void;
-const RecordContext = createContext<Start | null>(null);
+const RecordContext = createContext<{ start: Start; savedExpense?: string } | null>(null);
 
 function useStart(): Start {
-  const start = useContext(RecordContext);
-  if (!start) throw new Error('The record buttons go inside RecordEntryProvider.');
-  return start;
+  const record = useContext(RecordContext);
+  if (!record) throw new Error('The record buttons go inside RecordEntryProvider.');
+  return record.start;
+}
+
+export function useSavedExpense(): string | undefined {
+  return useContext(RecordContext)?.savedExpense;
 }
 
 function transferOf(accounts: readonly AccountOption[], accountId: string | undefined): { from?: string; to?: string } | undefined {
@@ -49,6 +54,7 @@ export function RecordEntryProvider({
   titheTotals,
   reloading,
   onSaved,
+  holdWithoutFigures = false,
   transferWith,
   recordTithe = false,
   children,
@@ -63,6 +69,7 @@ export function RecordEntryProvider({
   titheTotals: TitheTotals;
   reloading: Reloading;
   onSaved: (entryId?: string) => void;
+  holdWithoutFigures?: boolean;
   transferWith?: string;
   recordTithe?: boolean;
   children: ReactNode;
@@ -73,6 +80,7 @@ export function RecordEntryProvider({
   const [type, setType] = useState<EntryKind>('INCOME');
   const [transferring, setTransferring] = useState(Boolean(transfer));
   const [notice, setNotice] = useState<Notice | null>(null);
+  const [savedExpense, setSavedExpense] = useState<string>();
 
   const start = useCallback((opening: Opening) => {
     setTransfer(undefined);
@@ -84,6 +92,7 @@ export function RecordEntryProvider({
   }, []);
   const done = (state: FormState, another: boolean) => {
     if (!another) setOpen(false);
+    if (type === 'EXPENSE') setSavedExpense('El último gasto se guardó.');
     onSaved(state.savedId);
     setNotice({ id: state.done, message: type === 'EXPENSE' ? 'Gasto guardado.' : 'Ingreso guardado.', warnings: state.warnings ?? [] });
   };
@@ -92,6 +101,8 @@ export function RecordEntryProvider({
     onSaved();
     setNotice({ id: Date.now(), message, warnings });
   };
+  const held = holdWithoutFigures && reloading.status !== 'ready';
+  const record = useMemo(() => ({ start, savedExpense }), [start, savedExpense]);
   const close = () => setNotice(null);
   const toast =
     notice &&
@@ -118,7 +129,7 @@ export function RecordEntryProvider({
   );
 
   return (
-    <RecordContext.Provider value={start}>
+    <RecordContext.Provider value={record}>
       {children}
 
       <Sheet open={open} onOpenChange={setOpen}>
@@ -150,48 +161,55 @@ export function RecordEntryProvider({
               {ACCOUNT_TRANSFER}
             </button>
           </Segmented>
-          {transferring ? (
+          {held && (
             <div className="flex-1 overflow-y-auto p-4 md:px-6 md:py-5">
-              <AccountTransferForm funds={funds} accounts={accounts} today={today} initial={transfer} onSaved={transferred} footer={cancel} />
+              <NotLoaded reloading={reloading} what="las cuentas" detail={savedExpense} />
             </div>
-          ) : (
-            <EntryForm
-              type={type}
-              onTypeChange={setType}
-              initial={{
-                date: today,
-                concept: '',
-                amount: '',
-                fundId: startFund,
-                incomeClass: startFund ? 'TITHE' : '',
-                accountId: proposedAccount(accounts),
-                memberId: '',
-                ministryId: '',
-                lineItemId: '',
-                relatedParty: false,
-              }}
-              incomeDate={incomeDate}
-              titheTotals={titheTotals}
-              reloading={reloading}
-              funds={funds}
-              accounts={accounts}
-              ministries={ministries}
-              lineItems={lineItems}
-              members={members}
-              actions={ACTIONS}
-              label={TITLE[type]}
-              layout="sheet"
-              onDone={done}
-              footer={(pending) => (
-                <div className="flex justify-end gap-2.5">
-                  {cancel}
-                  <Button size="lg" type="submit" disabled={pending} className="h-[52px] w-full md:h-11 md:w-auto md:text-[15px]">
-                    {pending ? 'Guardando…' : type === 'INCOME' ? 'Guardar ingreso' : 'Guardar gasto'}
-                  </Button>
-                </div>
-              )}
-            />
           )}
+          <div hidden={held} className={held ? 'hidden' : 'contents'}>
+            {transferring ? (
+              <div className="flex-1 overflow-y-auto p-4 md:px-6 md:py-5">
+                <AccountTransferForm funds={funds} accounts={accounts} today={today} initial={transfer} onSaved={transferred} footer={cancel} />
+              </div>
+            ) : (
+              <EntryForm
+                type={type}
+                onTypeChange={setType}
+                initial={{
+                  date: today,
+                  concept: '',
+                  amount: '',
+                  fundId: startFund,
+                  incomeClass: startFund ? 'TITHE' : '',
+                  accountId: proposedAccount(accounts),
+                  memberId: '',
+                  ministryId: '',
+                  lineItemId: '',
+                  relatedParty: false,
+                }}
+                incomeDate={incomeDate}
+                titheTotals={titheTotals}
+                reloading={reloading}
+                funds={funds}
+                accounts={accounts}
+                ministries={ministries}
+                lineItems={lineItems}
+                members={members}
+                actions={ACTIONS}
+                label={TITLE[type]}
+                layout="sheet"
+                onDone={done}
+                footer={(pending) => (
+                  <div className="flex justify-end gap-2.5">
+                    {cancel}
+                    <Button size="lg" type="submit" disabled={pending} className="h-[52px] w-full md:h-11 md:w-auto md:text-[15px]">
+                      {pending ? 'Guardando…' : type === 'INCOME' ? 'Guardar ingreso' : 'Guardar gasto'}
+                    </Button>
+                  </div>
+                )}
+              />
+            )}
+          </div>
           {open && toast}
         </SheetContent>
       </Sheet>
