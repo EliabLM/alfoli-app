@@ -10,20 +10,14 @@ import type { Minutes, MinutesLine } from '@/server/treasury';
 import { ROLE_LABEL } from '../../navigation';
 import { BLOCK_TITLE, blockCount, blockFoot, reversedWords, rowWords } from './minutes-sheet';
 
-// The sheet the browser prints, as the Design (spec 175, ticket 180): letter, in
-// black and white, the whole minutes in tables, places to sign by hand and the
-// line of personal data. It is only on paper: on screen it is hidden.
-
 export type MinutesPrintSheetProps = {
   churchName: string;
   title: string;
   subtitle: string;
-  /** The day it is printed, as the lists write dates. */
   printedOn: string;
   minutes: Pick<Minutes, 'opening' | 'attendees' | 'sheet'>;
 };
 
-/** The places to sign: one for each of those present, and never less than these. */
 const MIN_SIGNATURES = 3;
 
 const CELL = 'border-b border-border py-[5px] align-top';
@@ -37,7 +31,6 @@ function Heading({ id, children }: { id: string; children: React.ReactNode }) {
   );
 }
 
-/** A part of the sheet that does not break between two pages. */
 function Part({ title, children }: { title: string; children: React.ReactNode }) {
   const id = useId();
   return (
@@ -57,7 +50,6 @@ function Summary({ summary }: { summary: MinutesSheet['summary'] }) {
     ['Total quincena', summary.fortnight],
     ['Saldo anterior', summary.previous],
     ['Total', summary.total],
-    // What was distributed goes out of the total.
     ['Repartido', -summary.distributed],
     ['Queda', summary.left],
   ];
@@ -73,7 +65,6 @@ function Summary({ summary }: { summary: MinutesSheet['summary'] }) {
   );
 }
 
-/** A mark of a row: on paper it goes between parentheses, in italics. */
 function Mark({ children }: { children: string }) {
   return (
     <>
@@ -87,7 +78,6 @@ const Reversed = ({ reversal }: { reversal: LaterReversal }) => <Mark>{reversedW
 
 function OpeningRows({ block }: { block: MinutesBlock<MinutesLine> }) {
   return block.byAccount.map(({ accountId, name, amount, check }) => {
-    // The entries that add up to the account: a reversed one is named if the account has more than one.
     const balances = block.rows.filter((row) => row.accountId === accountId);
     return (
       <tr key={accountId} className="break-inside-avoid">
@@ -117,7 +107,6 @@ function EntryRows({ block }: { block: MinutesBlock<MinutesLine> }) {
     return (
       <tr key={row.id} className="break-inside-avoid">
         <td className={cn(CELL, 'break-words')}>
-          {/* A later part of a line of the distribution is only its account, in its column. */}
           {!part && <b className={cn(block.kind === 'TITHES' && !row.memberName && 'font-medium italic')}>{title}</b>}
           {detail && ` · ${detail}`}
           {row.earlier && <Mark>{`Fecha anterior · ${dayLabel(row.date)}`}</Mark>}
@@ -132,7 +121,6 @@ function EntryRows({ block }: { block: MinutesBlock<MinutesLine> }) {
 
 function Block({ block, left, money }: { block: MinutesBlock<MinutesLine>; left: bigint; money?: DistributionSheet | null }) {
   const id = useId();
-  // A closing with its distribution says what is left in each account (issue 165).
   const distributionMoney = block.kind === 'DISTRIBUTION' && money ? money : null;
   const foot = distributionMoney
     ? `Disponible ${formatPesos(distributionMoney.available)} · Total repartido ${formatPesos(distributionMoney.distributed)} · Queda ${formatPesos(distributionMoney.left)}`

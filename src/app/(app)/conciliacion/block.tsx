@@ -3,7 +3,6 @@
 import { useId, type ReactNode } from 'react';
 import { cn } from '@/lib/utils';
 
-/** One part of the reconciliation, with its title and what it is for. */
 export function Block({
   title,
   hint,
@@ -15,7 +14,6 @@ export function Block({
   hint: string;
   children: ReactNode;
   className?: string;
-  /** The id a link to this part goes to, as a step of the reconciliation. */
   anchor?: string;
 }) {
   const id = useId();

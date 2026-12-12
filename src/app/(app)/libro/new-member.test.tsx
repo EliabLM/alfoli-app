@@ -5,8 +5,6 @@ import type { Member } from '@/domain/members';
 import type { FormState } from '../form-state';
 import { MemberPicker } from './entry-form';
 
-/** Spec 113, stories 9 to 15: a new member without leaving the register. */
-
 const actions = vi.hoisted(() => ({
   createMemberAction: vi.fn<(state: FormState, form: FormData) => Promise<FormState>>(),
   loadMembersAction: vi.fn<() => Promise<Member[]>>(),
@@ -23,7 +21,6 @@ beforeEach(() => {
 });
 afterEach(cleanup);
 
-/** The picker inside a form, as the register uses it. */
 function open() {
   const onPick = vi.fn();
   const onSubmit = vi.fn((event: FormEvent) => event.preventDefault());
@@ -70,7 +67,6 @@ describe('Crear «…» in the member search', () => {
     type('  Ríos   Patiño ');
     expect(create()?.textContent).toBe('Crear «Ríos Patiño»');
 
-    // A match, a deactivated one or an exact name: nothing to create.
     for (const text of ['an', 'montoya', 'ana prueba', '   ']) {
       type(text);
       expect(create()).toBeNull();
@@ -112,10 +108,8 @@ describe('the dialog of a new member', () => {
 
   it('opens again with an Enter pressed the moment the cursor is back in the search (issue 199)', async () => {
     const { search, openDialog, dialog, name } = open();
-    // Kept from before: the dialog hides the search from the roles.
     const input = search();
     openDialog('Ríos Patiño');
-    // Before anything else runs: the soonest a key can arrive.
     let pressed = false;
     input.addEventListener(
       'focus',
@@ -145,12 +139,9 @@ describe('the dialog of a new member', () => {
     expect([form.get('name'), form.get('type')]).toEqual(['Ríos Patiño', 'FAMILY']);
     await waitFor(() => expect(onPick).toHaveBeenCalledWith({ id: '9', name: 'Ríos Patiño', type: 'FAMILY', active: true }));
     expect(screen.getByRole('status').textContent).toBe('Miembro creado y elegido.');
-    // The form around the search is not saved by the dialog.
     expect(onSubmit).not.toHaveBeenCalled();
 
-    // It is found from then on, without loading the page again.
     fireEvent.click(screen.getByRole('button', { name: 'Cambiar miembro' }));
-    // The notice leaves with the member, so it does not cover the one of the saved tithe.
     expect(screen.queryByRole('status')).toBeNull();
     fireEvent.change(screen.getByRole('combobox'), { target: { value: 'rios' } });
     expect(screen.getByRole('option', { name: /Ríos Patiño/ }).textContent).toContain('familia');
@@ -185,7 +176,6 @@ describe('the dialog of a new member', () => {
     expect(within(alert).getByRole('link', { name: 'Miembros' }).getAttribute('href')).toBe('/miembros');
     expect(actions.createMemberAction).not.toHaveBeenCalled();
 
-    // Another name takes the notice away.
     fireEvent.change(name(), { target: { value: 'Montoya Ríos' } });
     expect(within(dialog()).queryByRole('alert')).toBeNull();
   });

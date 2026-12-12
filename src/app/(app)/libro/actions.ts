@@ -15,11 +15,6 @@ import type { FormState } from '../form-state';
 import { runTreasuryAction } from '../run-treasury-action';
 import type { LedgerBook } from './ledger-view';
 
-// The book has a loading state (loading.tsx). A server refresh after a write
-// (revalidatePath or router.refresh) went through its Suspense boundary and
-// left the panel stuck on "Guardando…" or the new entry missing, so the writes
-// do not revalidate: the screen asks for the book again with loadLedgerAction,
-// and the edit screen goes back to the book, which loads fresh.
 const run = (operation: (userId: string) => Promise<unknown>) => runTreasuryAction('/libro', operation, { revalidate: false });
 
 const text = (form: FormData, name: string) => String(form.get(name) ?? '');
@@ -31,7 +26,6 @@ export async function recordIncomeAction(_state: FormState, form: FormData): Pro
       concept: text(form, 'concept'),
       amount: text(form, 'amount'),
       fundId: text(form, 'fundId'),
-      // Diezmo or Ofrenda, chosen where the fund is (issue 162).
       incomeClass: text(form, 'incomeClass'),
       accountId: text(form, 'accountId'),
       memberId: text(form, 'memberId'),
@@ -68,7 +62,6 @@ export async function recordAccountTransferAction(_state: FormState, form: FormD
   );
 }
 
-/** The edit form and the delete button carry the entry in a hidden field; the service looks it up in the church of the user. */
 export async function editEntryAction(_state: FormState, form: FormData): Promise<FormState> {
   return run((userId) =>
     editEntry(getDb(), userId, text(form, 'entryId'), {
@@ -76,7 +69,6 @@ export async function editEntryAction(_state: FormState, form: FormData): Promis
       concept: text(form, 'concept'),
       amount: text(form, 'amount'),
       fundId: text(form, 'fundId'),
-      // Diezmo or Ofrenda, chosen where the fund is (issue 162).
       incomeClass: text(form, 'incomeClass'),
       accountId: text(form, 'accountId'),
       memberId: text(form, 'memberId'),
@@ -96,7 +88,6 @@ export async function reverseEntryAction(_state: FormState, form: FormData): Pro
   return run((userId) => reverseEntry(getDb(), userId, text(form, 'entryId'), { reason: text(form, 'reason') }));
 }
 
-/** The book of the church, for the screen to load it again after a change. */
 export async function loadLedgerAction(): Promise<LedgerBook> {
   const { user } = await requireAppAccess();
   return getLedger(getDb(), user.id);

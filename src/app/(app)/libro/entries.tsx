@@ -9,15 +9,9 @@ import { Badge } from '@/components/ui/badge';
 import { Card } from '@/components/ui/card';
 import { cn } from '@/lib/utils';
 
-/** The account of a row; for a transfer between accounts, where it comes from and where it goes. */
 export const accountText = (row: LedgerRow): string =>
   row.transfer?.toAccountName ? `${row.accountName} → ${row.transfer.toAccountName}` : row.accountName;
 
-/**
- * Where the money is and, for an expense, who spent it; for a transfer, where
- * it goes. The book is that of the fund General (issue 173): only the transfer
- * of the distribution names the funds, the General and the one it goes to.
- */
 export function entryDetail(row: LedgerRow): string {
   if (row.transfer?.toFundName) {
     return [`${row.fundName} → ${row.transfer.toFundName}`, row.accountName].join(' · ');
@@ -28,27 +22,19 @@ export function entryDetail(row: LedgerRow): string {
     .join(' · ');
 }
 
-/** A transfer that neither brings money to the book nor takes it away: one between accounts. */
 const moves = (row: LedgerRow) => row.transfer !== null && row.income === null && row.expense === null;
 
-/**
- * What a transfer between accounts moves in the account the book is filtered
- * by: with its sign, as money that comes in or goes out of it (Design,
- * decision 10). Null otherwise: without that filter it is gray and unsigned.
- */
 function accountMove(row: LedgerRow, accountId: string | undefined): bigint | null {
   if (!accountId || !row.transfer?.toAccountId) return null;
   const net = accountNet(row, accountId);
   return net === 0n ? null : net;
 }
 
-/** Under the concept on a desktop, where fund and account have their own columns. */
 function sub(row: LedgerRow): string {
   if (row.transfer) return entryDetail(row);
   return [row.ministryName, row.lineItemName, row.relatedParty ? 'Persona vinculada' : null].filter(Boolean).join(' · ');
 }
 
-/** What the treasurer can do with the row: correct a pending one, reverse a reconciled one. */
 function rowAction(row: LedgerRow, canWrite: boolean) {
   if (!canWrite) return null;
   if (!row.reconciled) return { href: `/libro/${row.id}/editar`, label: `Editar ${row.concept}`, title: 'Editar', Icon: Pencil };
@@ -56,13 +42,11 @@ function rowAction(row: LedgerRow, canWrite: boolean) {
   return null;
 }
 
-/** An opening balance (or its reversal) is neither income nor expense: the table has no column for its figure. */
 function balanceNote(row: LedgerRow): string | null {
   if (row.transfer || row.income !== null || row.expense !== null) return null;
   return row.net < 0n ? `Resta ${formatPesos(-row.net)} del saldo` : `Suma ${formatPesos(row.net)} al saldo`;
 }
 
-/** A reconciled entry that was reversed stays in the book, marked. */
 const ReversedBadge = ({ row }: { row: LedgerRow }) => (row.reversed ? <Badge variant="negative">Anulado</Badge> : null);
 
 const status = (row: LedgerRow) => (row.reconciled ? 'Conciliado' : 'Pendiente');
@@ -89,18 +73,12 @@ function Icon({ row }: { row: LedgerRow }) {
   );
 }
 
-/**
- * The amount on a phone: + for an income, − for an expense, plain for a
- * transfer; a transfer between accounts with its sign when the book is
- * filtered by one of them.
- */
 export function signedAmount(row: LedgerRow, accountId?: string): string {
   const net = accountMove(row, accountId) ?? row.net;
   if (net > 0n) return `+${formatPesos(net)}`;
   return formatPesos(net < 0n ? net : row.amount);
 }
 
-/** Phone: the book by day, the most recent first; a pending entry opens to be edited, a reconciled one to be reversed. */
 export function EntriesByDay({
   days,
   today,
@@ -112,7 +90,6 @@ export function EntriesByDay({
   today: string;
   canWrite: boolean;
   newId?: string;
-  /** The account the book is filtered by, if any. */
   accountId?: string;
 }) {
   return (
@@ -157,7 +134,6 @@ export function EntriesByDay({
                     key={row.id}
                     className={cn(
                       'border-t border-border first:rounded-t-[inherit] first:border-t-0 last:rounded-b-[inherit]',
-                      // Its background reaches the edges of the card, past the list's padding.
                       row.id === newId && '-mx-3.5 bg-new-row px-3.5',
                     )}
                   >
@@ -183,10 +159,8 @@ export function EntriesByDay({
   );
 }
 
-/** What the list says when the filters leave nothing of the book. */
 export const NO_MATCH = 'Ningún movimiento coincide con los filtros.';
 
-/** Desktop: the book as a table, the most recent first, with each entry's state and the filters on top. */
 export function EntriesTable({
   rows,
   canWrite,
@@ -198,7 +172,6 @@ export function EntriesTable({
   canWrite: boolean;
   newId?: string;
   filters: ReactNode;
-  /** The account the book is filtered by, if any. */
   accountId?: string;
 }) {
   return (

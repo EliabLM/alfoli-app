@@ -17,10 +17,6 @@ import { noteRealMoneyAction } from './actions';
 import { Block } from './block';
 import { TAB_BLOCK } from './part-tabs';
 
-// The real money (Plata real) of the meeting against what the book says, as the
-// Design (spec 155): a card per account on a phone; where there is room, the
-// figures of the account and its form side by side.
-
 export function DifferenceBadge({ difference }: { difference: bigint | null }) {
   const variant = difference === null ? 'unnoted' : difference === 0n ? 'reconciled' : difference < 0n ? 'negative' : 'pending';
   return (
@@ -30,7 +26,6 @@ export function DifferenceBadge({ difference }: { difference: bigint | null }) {
   );
 }
 
-/** An amount as the amount field writes it: 480.000; empty when there is none. */
 export const typed = (real: bigint | null) => (real === null ? '' : formatPesos(real).replace('$', ''));
 
 function RealMoneyForm({ reconciliationId, line, onSaved }: { reconciliationId: string; line: AccountDifference; onSaved: () => void }) {
@@ -44,7 +39,6 @@ function RealMoneyForm({ reconciliationId, line, onSaved }: { reconciliationId: 
     if (!state.done) return;
     setSaved(true);
     onSaved();
-    // `onSaved` is a fresh function each render; only a new `done` counts.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [state.done]);
 
@@ -101,7 +95,6 @@ function AccountMoney({
   reconciliationId: string;
   line: AccountDifference;
   canWrite: boolean;
-  /** False while the saved figures are not the ones on screen. */
   current: boolean;
   onSaved: () => void;
 }) {
@@ -148,7 +141,6 @@ function AccountMoney({
   );
 }
 
-/** Each account against the book. A pastor sees the same figures and notes, without the forms. */
 export function RealMoneySection({
   reconciliationId,
   differences,
@@ -167,7 +159,6 @@ export function RealMoneySection({
     <Block
       title="Plata real"
       hint="Lo que de verdad hay en cada cuenta, contra lo que dice el libro. Una diferencia no impide cerrar."
-      // On a phone the bar of the tabs of the count stays at the top: the step lands below it.
       className={cn(TAB_BLOCK, 'max-md:scroll-mt-36')}
       anchor="plata-real"
     >

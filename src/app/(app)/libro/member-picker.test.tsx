@@ -4,7 +4,6 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { Member } from '@/domain/members';
 import { MemberPicker } from './entry-form';
 
-// The form of the same module calls server actions, which a component test cannot load.
 vi.mock('./actions', () => ({}));
 vi.mock('../miembros/actions', () => ({}));
 
@@ -13,7 +12,6 @@ afterEach(cleanup);
 const member = (id: string, name: string): Member => ({ id, name, type: 'PERSON', active: true });
 const MEMBERS = [member('1', 'Ana Prueba'), member('2', 'Beto Prueba'), member('3', 'Carla Prueba')];
 
-/** The picker as a form uses it: the chosen member and the mark live outside. */
 function Picker({ onPick, onAnonymous = () => {} }: { onPick: (member: Member | null) => void; onAnonymous?: (value: boolean) => void }) {
   const [chosen, setChosen] = useState<Member | null>(null);
   const [anonymous, setAnonymous] = useState(false);
@@ -40,9 +38,7 @@ function open() {
   render(<Picker onPick={onPick} onAnonymous={onAnonymous} />);
   const search = () => screen.getByRole<HTMLInputElement>('combobox', { name: 'Miembro que diezma' });
   const type = (text: string) => fireEvent.change(search(), { target: { value: text } });
-  /** False when the picker keeps the key for itself, so the form does not submit and the text is not cleared. */
   const press = (key: string) => fireEvent.keyDown(search(), { key });
-  /** The option a screen reader announces: the one the search points at. */
   const marked = () => {
     const id = search().getAttribute('aria-activedescendant');
     return id ? document.getElementById(id) : null;

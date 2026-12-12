@@ -8,7 +8,6 @@ afterEach(cleanup);
 
 const pesos = (amount: number) => BigInt(amount) * 100n;
 
-// Invented figures with the totals of the sheet of the 30th of November.
 const summary: Summary = {
   tithes: pesos(15_024_000),
   offerings: pesos(781_000),
@@ -135,7 +134,6 @@ describe('MinutesBlocks', () => {
       line({
         type: 'REVERSAL',
         reversedType: 'EXPENSE',
-        // As the book keeps it: the concept of a reversal already says it is one.
         concept: 'Anulación: Compra de escobas',
         reversal: { reason: 'se registró dos veces' },
         reverses: { fortnight: '2026-11-15', opening: false },
@@ -300,9 +298,7 @@ describe('MinutesBlocks', () => {
       'Nequi del tesoreroPlata real $2.320.000 · Falta $20.000Nota: Falta un recibo$2.340.000',
       'Nequi del pastor$0',
     ]);
-    // The fund General exists now (issue 162): the opening balances say where they went.
     expect(balances.textContent).toContain('Lo que había en cada cuenta al empezar a usar Alfolí. Entra al fondo General.');
-    // Only the tithes have a subtotal by account under their rows.
     expect(within(balances).queryByRole('group', { name: 'Subtotal por cuenta' })).toBeNull();
   });
 
@@ -321,7 +317,6 @@ describe('MinutesBlocks', () => {
       const link = within(reversed).getByRole('link', { name: 'Anulado en la quincena del 31 de diciembre · Ver acta' });
       expect(link.getAttribute('href')).toBe('/conciliacion/r-dic');
       expect(other.textContent).toBe('Familia Ríos Prueba$80.000Efectivo');
-      // The subtotal is the one of the meeting.
       expect(within(region('Diezmos')).getByTestId('block-head').textContent).toContain('$130.000');
     });
 

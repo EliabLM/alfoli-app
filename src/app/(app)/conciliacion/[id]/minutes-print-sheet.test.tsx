@@ -53,7 +53,6 @@ const block = (kind: MinutesBlock['kind'], rows: MinutesLine[], subtotal: number
   byAccount,
 });
 
-// Invented names and figures, with the totals of the sheet of the 30th of November.
 const sheet: MinutesSheet<MinutesLine> = {
   summary: {
     tithes: pesos(15_024_000),
@@ -363,7 +362,6 @@ describe('MinutesPrintSheet', () => {
       ['Efectivo', '$1.250.000'],
       ['Nequi del pastor · Plata real $2.320.000 · Falta $20.000 · Nota: Falta un recibo', '$2.340.000'],
     ]);
-    // On paper as on the screen: the opening balances went to the fund General (issue 162).
     expect(page().textContent).toContain('Lo que había en cada cuenta al empezar a usar Alfolí. Entra al fondo General.');
   });
 

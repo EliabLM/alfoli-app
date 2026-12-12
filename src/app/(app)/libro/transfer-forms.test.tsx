@@ -2,7 +2,6 @@ import { cleanup, fireEvent, render, screen, within } from '@testing-library/rea
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { AccountTransferForm } from './transfer-forms';
 
-/** Each refusal is numbered, so the second one can be waited for; `accept` saves instead. */
 const server = vi.hoisted(() => ({ count: 0, accept: false, warnings: [] as string[], sent: [] as Record<string, FormDataEntryValue>[] }));
 
 vi.mock('./actions', () => {

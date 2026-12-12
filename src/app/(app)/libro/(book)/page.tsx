@@ -10,7 +10,6 @@ import { LedgerView } from '../ledger-view';
 
 export const metadata: Metadata = { title: 'Libro' };
 
-/** The book (Libro) of the Design; the screen is ../ledger-view.tsx. */
 export default async function LedgerPage() {
   const current = await requireAppAccess();
   if (!current.church) redirect('/');
@@ -23,7 +22,6 @@ export default async function LedgerPage() {
     getReconciliations(db, userId),
     listMinistries(db, userId, { activeOnly: true }),
     listLineItems(db, userId, { activeOnly: true }),
-    // Only the treasurer records. All of them: a deactivated member is not offered, but the form says it is deactivated.
     canWrite ? listMembers(db, userId) : Promise.resolve([]),
   ]);
   const options = (items: { id: string; name: string }[]) => items.map(({ id, name }) => ({ id, name }));
@@ -42,7 +40,6 @@ export default async function LedgerPage() {
       initialBook={book}
       funds={activeFunds}
       ministries={options(ministries)}
-      // An expense takes a payment; a transfer is not one.
       lineItems={options(lineItems.filter((item) => item.type === 'PAYMENT'))}
       members={members}
       today={today}

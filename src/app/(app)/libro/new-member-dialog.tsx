@@ -20,12 +20,6 @@ const TYPES = [
   { value: 'FAMILY', label: 'Familia', Icon: Users },
 ] as const;
 
-/**
- * "Nuevo miembro" of the Design (spec 113, stories 9 to 15): a sheet at the
- * bottom of a phone, a centered dialog on a laptop. It creates with the action
- * of Miembros, and never repeats a name: it offers the active member that has
- * it, or says where to activate the deactivated one.
- */
 export function NewMemberDialog({
   typed,
   members,
@@ -34,15 +28,11 @@ export function NewMemberDialog({
   onClose,
   returnFocus,
 }: {
-  /** What was in the search, as the name to start with. */
   typed: string;
   members: Member[];
-  /** A member this dialog learnt of, for the catalog. */
   onCreated: (member: Member) => void;
-  /** The dialog has closed on this member: the one created or the one that had the name. */
   onChosen: (member: Member, created: boolean) => void;
   onClose: () => void;
-  /** Where the cursor goes back to on cancelling. */
   returnFocus: RefObject<HTMLInputElement | null>;
 }) {
   const id = useId();
@@ -61,7 +51,6 @@ export function NewMemberDialog({
 
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    // The dialog is drawn outside the form of the register, but React still hands it this submit.
     event.stopPropagation();
     if (pending) return;
     setError(null);
@@ -76,7 +65,6 @@ export function NewMemberDialog({
           onCreated(member);
           return finish(member, true);
         }
-        // A name that follows the rules and was refused may have been taken on another device.
         const taken = planNewMember([], { name, type }).ok ? findSameName(await loadMembersAction(), name) : null;
         if (!taken) return setError(state.error);
         onCreated(taken);
@@ -91,7 +79,6 @@ export function NewMemberDialog({
     <Dialog
       open={open}
       onOpenChange={(next) => {
-        // While it is being created it cannot be cancelled: it would exist anyway.
         if (!next && !pending) setOpen(false);
       }}
     >
@@ -99,10 +86,7 @@ export function NewMemberDialog({
         closeLabel="Cancelar y volver al buscador"
         onCloseAutoFocus={(event) => {
           event.preventDefault();
-          // Gone before the cursor moves: an Enter that follows at once would
-          // otherwise ask this closed dialog to open, and nothing would happen (issue 199).
           flushSync(onClose);
-          // Here the dialog no longer holds the cursor, so it can go to the amount or to the search.
           if (picked) onChosen(picked.member, picked.created);
           else returnFocus.current?.focus();
         }}

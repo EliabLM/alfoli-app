@@ -16,9 +16,6 @@ import { noteCountedCashAction } from './actions';
 import { orOffline } from './or-offline';
 import { typed } from './real-money-section';
 
-// The counted cash (Efectivo contado), as the Design (spec 128). A difference is
-// amber and never red: it does not keep the reconciliation from closing.
-
 const TONE: Record<CountedCash['status'], string> = {
   UNNOTED: 'bg-muted text-foreground',
   SQUARE: 'bg-accent text-accent-foreground',
@@ -28,7 +25,6 @@ const TONE: Record<CountedCash['status'], string> = {
 
 const note = orOffline(noteCountedCashAction, 'No se guardó. Revise la conexión e intente de nuevo.');
 
-/** On a phone, the line fixed at the top of the count: it takes to the tab of the counted cash. */
 export function CountedCashLine({ countedCash, onClick }: { countedCash: CountedCash; onClick: () => void }) {
   return (
     <button
@@ -52,7 +48,6 @@ function CountedCashForm({
 }: {
   reconciliationId: string;
   counted: bigint | null;
-  /** Only when correcting one already noted. */
   onCancel?: () => void;
   onSaved: () => void;
 }) {
@@ -61,7 +56,6 @@ function CountedCashForm({
 
   useEffect(() => {
     if (state.done) onSaved();
-    // `onSaved` is a fresh function each render; only a new `done` counts.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [state.done]);
 
@@ -100,7 +94,6 @@ function Row({ label, amount, children }: { label: string; amount: bigint; child
   );
 }
 
-/** The bills counted, how they compare and what was recorded in cash. A pastor sees the same, without the form. */
 export function CountedCashBlock({
   reconciliationId,
   countedCash,
@@ -138,7 +131,6 @@ export function CountedCashBlock({
         </div>
       )}
       {form && (
-        // Without the figures it is not offered: it would be corrected blind.
         <div hidden={!current}>
           <CountedCashForm
             key={saves}

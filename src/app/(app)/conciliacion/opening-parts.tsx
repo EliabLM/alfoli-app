@@ -3,7 +3,6 @@
 import type { ReactNode } from 'react';
 import { OPENING_PARTS, PartTabs, usePartTabs } from './part-tabs';
 
-/** The opening reconciliation: the balances and then the real money, one tab each on a phone. */
 export function OpeningParts({ balances, realMoney }: { balances: ReactNode; realMoney: ReactNode }) {
   const tabs = usePartTabs(OPENING_PARTS);
   return (

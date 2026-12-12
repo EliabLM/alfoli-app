@@ -23,11 +23,6 @@ import { recordCountTransferAction } from './actions';
 import { orOffline } from './or-offline';
 import { TitheKeysHelp } from './tithe-keys-help';
 
-// The transfers of the count, as the Design (specs 128 and 155): one form for a
-// tithe or an offering, with the search and the keys of the envelopes and the
-// digital account it arrived in; the list of those of the book and those of the
-// count, and what arrived in each account.
-
 type Kind = 'TITHE' | 'OFFERING';
 
 const KINDS: readonly { value: Kind; label: string }[] = [
@@ -37,7 +32,6 @@ const KINDS: readonly { value: Kind; label: string }[] = [
 
 const record = orOffline(recordCountTransferAction, 'No se guardó. Revise la conexión e intente de nuevo.');
 
-/** One transfer after another: saving leaves the form empty, on the same kind. */
 function TransferForm({
   reconciliationId,
   accounts,
@@ -45,7 +39,6 @@ function TransferForm({
   onSaved,
 }: {
   reconciliationId: string;
-  /** The active digital accounts. */
   accounts: AccountOption[];
   members: Member[];
   onSaved: (savedId: string | undefined, accountName: string) => void;
@@ -57,11 +50,9 @@ function TransferForm({
   const [anonymous, setAnonymous] = useState(false);
   const [concept, setConcept] = useState('');
   const [amount, setAmount] = useState('');
-  // The first one is «Nequi del tesorero», which every transfer proposes.
   const proposed = proposedAccount(accounts);
   const [chosen, setChosen] = useState('');
   const accountId = accounts.some((account) => account.id === chosen) ? chosen : proposed;
-  // What is missing is marked only after Save, never before.
   const [tried, setTried] = useState(false);
   const amountInput = useRef<HTMLInputElement>(null);
   const conceptInput = useRef<HTMLInputElement>(null);
@@ -79,7 +70,6 @@ function TransferForm({
 
   function pickMember(next: Member | null) {
     setMember(next);
-    // At once, inside the touch or the key, so a phone opens its numeric keyboard.
     if (next) amountInput.current?.focus();
   }
 
@@ -90,7 +80,6 @@ function TransferForm({
     amountInput.current?.focus();
   }
 
-  /** Enter in the concept goes on to the amount, as Enter in the search does. */
   function onConceptKey(event: KeyboardEvent<HTMLInputElement>) {
     if (event.key !== 'Enter' || event.nativeEvent.isComposing) return;
     event.preventDefault();
@@ -105,24 +94,20 @@ function TransferForm({
 
   useEffect(() => {
     if (!state.done) return;
-    // Without a member or the mark the search comes back, and takes the cursor.
     setMember(null);
     setAnonymous(false);
     setConcept('');
     setAmount('');
     setChosen('');
     setTried(false);
-    // An offering has no search: the cursor goes back to its first field.
     conceptInput.current?.focus();
     onSaved(state.savedId, accounts.find((account) => account.id === accountId)?.name ?? '');
-    // `onSaved` is a fresh function each render; only a new `done` counts.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [state.done]);
 
   return (
     <form action={action} onSubmit={check} noValidate aria-label="Transferencia" className="space-y-3">
       <input type="hidden" name="reconciliationId" value={reconciliationId} />
-      {/* The radios have a name of their own: this one carries the kind. */}
       <input type="hidden" name="kind" value={kind} />
       <Segmented role="radiogroup" aria-label="Tipo de transferencia">
         {KINDS.map((option) => (
@@ -130,7 +115,6 @@ function TransferForm({
             <input
               type="radio"
               name={`${id}-kind`}
-              // The form reset after each action goes back to the default, which follows the kind.
               defaultChecked={kind === option.value}
               onChange={() => pickKind(option.value)}
               className="sr-only"
@@ -166,7 +150,6 @@ function TransferForm({
         </div>
       )}
       <AmountField value={amount} onChange={setAmount} inputRef={amountInput} error={problems.amount} />
-      {/* Its radios are not controlled: a new one after each save goes back to the proposed account. */}
       <AccountPicker
         key={state.done}
         accounts={accounts}
@@ -190,7 +173,6 @@ function TransferForm({
   );
 }
 
-/** Who it is from; for an offering or another fund, its concept. */
 const transferName = (line: TransferLine) => line.memberName ?? (line.anonymous ? ANONYMOUS_TITHE : line.concept);
 
 const kindName = (line: TransferLine) => ({ TITHE: 'Diezmo', OFFERING: 'Ofrenda', OTHER: line.fundName })[line.kind];
@@ -209,7 +191,6 @@ function TransferList({ lines, canWrite, newId }: { lines: TransferLine[]; canWr
           </span>
           <span className="font-bold whitespace-nowrap tabular-nums">{formatPesos(line.amount)}</span>
           {canWrite && (
-            // Corrected in its own screen, as an envelope, which comes back here.
             <Button asChild variant="ghost" size="icon">
               <Link href={`/libro/${line.id}/editar?volver=conciliacion`} aria-label={`Corregir ${transferName(line)}`}>
                 <Pencil aria-hidden="true" />
@@ -233,7 +214,6 @@ function Subtotal({ label, amount, testId }: { label: string; amount: bigint; te
   );
 }
 
-/** What arrived in each digital account, and all of it (Design, spec 155). */
 function ByAccount({ transfers }: { transfers: CountSheet['transfers'] }) {
   return (
     <dl data-testid="transfers-by-account" className="grid grid-cols-[1fr_auto] gap-x-3 gap-y-1 border-t border-border pt-3 text-sm">
@@ -260,7 +240,6 @@ export function Transfers({
 }: {
   reconciliationId: string;
   transfers: CountSheet['transfers'];
-  /** Every account of the church with its balance; the form offers the active digital ones. */
   accounts: AccountOption[];
   members: Member[];
   canWrite: boolean;
@@ -284,11 +263,9 @@ export function Transfers({
         </Alert>
       )}
       {canWrite && digital.length > 0 && (
-        // Without the list it is not offered: saving again would record it twice.
         <div hidden={!current}>
           <TransferForm
             reconciliationId={reconciliationId}
-            // Without the book, the accounts go without a balance: it would be the one of before.
             accounts={current ? digital : digital.map((account) => ({ ...account, balance: null }))}
             members={members}
             onSaved={(savedId, accountName) => {
@@ -311,7 +288,6 @@ export function Transfers({
           <div className="flex flex-wrap justify-between gap-x-4 gap-y-1 border-t border-border pt-3">
             <Subtotal label="Diezmos" amount={transfers.tithes} testId="transfers-tithes" />
             <Subtotal label="Ofrendas" amount={transfers.offerings} testId="transfers-offerings" />
-            {/* The Design does not draw them: without this line, what went to another fund would be in no total. */}
             {transfers.others > 0n && <Subtotal label="Otros fondos" amount={transfers.others} testId="transfers-others" />}
           </div>
           <ByAccount transfers={transfers} />

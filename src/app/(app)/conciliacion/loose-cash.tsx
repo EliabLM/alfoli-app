@@ -18,9 +18,6 @@ import type { Reloading } from '../use-reloadable';
 import { deleteLooseCashAction, saveLooseCashAction } from './actions';
 import { orOffline } from './or-offline';
 
-// The cash offerings of the count, as the Design (spec 128): one form to add or
-// correct, and the list with its buttons.
-
 const save = orOffline(saveLooseCashAction, 'No se guardó. Revise la conexión e intente de nuevo.');
 const remove = orOffline(deleteLooseCashAction, 'No se borró. Revise la conexión e intente de nuevo.');
 
@@ -31,7 +28,6 @@ function OfferingForm({
   onSaved,
 }: {
   reconciliationId: string;
-  /** The offering being corrected; null for a new one. The form is mounted again for each one. */
   editing: CountLine | null;
   onCancel: () => void;
   onSaved: (savedId: string | undefined) => void;
@@ -51,7 +47,6 @@ function OfferingForm({
     setAmount('');
     setConcept('');
     onSaved(state.savedId);
-    // `onSaved` is a fresh function each render; only a new `done` counts.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [state.done]);
 
@@ -93,7 +88,6 @@ function OfferingForm({
   );
 }
 
-/** Deleting takes it out of the book too: it asks first. */
 function ConfirmDelete({
   reconciliationId,
   line,
@@ -109,7 +103,6 @@ function ConfirmDelete({
 
   useEffect(() => {
     if (state.done) onDeleted();
-    // `onDeleted` is a fresh function each render; only a new `done` counts.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [state.done]);
 
@@ -167,7 +160,6 @@ export function LooseCash({
   return (
     <>
       {canWrite && (
-        // Without the list it is not offered: saving again would record it twice.
         <div hidden={!current}>
           <OfferingForm
             key={editing?.id ?? 'new'}

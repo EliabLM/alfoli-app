@@ -19,7 +19,6 @@ const account = (name: string, book: number, real: number, note: string | null =
   note,
 });
 
-// Invented figures.
 const control: Control = {
   accounts: [
     account('Efectivo', 3_250_000, 3_230_000, 'Se dio vuelto de más'),

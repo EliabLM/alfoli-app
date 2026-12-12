@@ -11,14 +11,6 @@ import { FormError } from '@/components/ui/form-error';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 
-/**
- * «Trasladar entre cuentas» of the Design (spec 155): money of the fund
- * General goes from one account to another, as passing it from the treasurer's
- * Nequi to the pastor's or depositing the cash. The money of a set-aside fund
- * is in no account (issue 173), so there is no fund to choose. The total does
- * not change. It is dated today. Before going to the server it asks for both accounts, and warns
- * when the account of origin would be left below zero, which never blocks.
- */
 export function AccountTransferForm({
   funds,
   accounts,
@@ -30,11 +22,8 @@ export function AccountTransferForm({
   funds: FundOption[];
   accounts: AccountOption[];
   today: string;
-  /** The accounts it starts with, when it is opened from the catalog of accounts. */
   initial?: { from?: string; to?: string };
-  /** What was moved, in the words of the Design, and the warnings of the server. */
   onSaved: (message: string, warnings: string[]) => void;
-  /** Besides the button that saves: the panel adds Cancelar. */
   footer?: ReactNode;
 }) {
   const [state, action, pending] = useActionState(recordAccountTransferAction, INITIAL_FORM_STATE);
@@ -43,9 +32,7 @@ export function AccountTransferForm({
   const fundId = funds.find((fund) => fund.kind === 'GENERAL')?.id ?? '';
   const [fromAccountId, setFrom] = useState(initial?.from ?? '');
   const [toAccountId, setTo] = useState(initial?.to ?? '');
-  // Marked only after a Save without them, never before.
   const [missing, setMissing] = useState<{ from?: string; to?: string }>({});
-  // What was sent, for the message once it is saved.
   const sent = useRef('');
 
   useEffect(() => {
@@ -55,7 +42,6 @@ export function AccountTransferForm({
     setFrom('');
     setTo('');
     onSaved(sent.current, state.warnings ?? []);
-    // `onSaved` is a fresh function each render; only a new `done` counts.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [state.done]);
 
@@ -64,7 +50,6 @@ export function AccountTransferForm({
   function pickFrom(id: string) {
     setFrom(id);
     setMissing((current) => ({ ...current, from: undefined }));
-    // The account of origin cannot be the destination.
     if (id === toAccountId) setTo('');
   }
 

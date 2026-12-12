@@ -9,16 +9,11 @@ import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
 import { FormError } from '@/components/ui/form-error';
 
-// Not in the Alfolí Design (it has no reconciliation screen): built with its
-// base components and tokens, as the edit and delete of an entry: 44 px touch
-// targets, 10 px radius, green primary, a dialog to confirm what cannot be undone.
-
 const OPENINGS = {
   meeting: { run: openReconciliationAction, label: 'Abrir conciliación' },
   opening: { run: openOpeningBalancesAction, label: 'Cargar saldos iniciales' },
 } as const;
 
-/** The button that opens a reconciliation: that of a meeting, or the first one with the opening balances. */
 export function OpenReconciliationForm({ kind = 'meeting', secondary = false }: { kind?: keyof typeof OPENINGS; secondary?: boolean }) {
   const { run, label } = OPENINGS[kind];
   const [state, action, pending] = useActionState(run, INITIAL_FORM_STATE);
@@ -37,10 +32,6 @@ type Person = { userId: string; name: string; role: 'TREASURER' | 'PASTOR' };
 const DISTRIBUTION_UNSAVED = 'No pudimos guardar el último cambio del reparto. Revise la conexión a internet y cierre otra vez.';
 const ROLE_LABEL = { TREASURER: 'Tesorero', PASTOR: 'Pastor' } as const;
 
-/**
- * Who was present and the button to close. Closing asks first: it cannot be
- * undone, and the entries it takes are no longer edited.
- */
 export function CloseReconciliationForm({
   reconciliationId,
   people,
@@ -53,26 +44,20 @@ export function CloseReconciliationForm({
   people: Person[];
   pendingCount: number;
   differences: AccountDifference[];
-  /** Only in the opening one: whether any balance is saved, and whether something typed is not. */
   opening?: { loaded: boolean; unsaved: boolean };
-  /** Saves what the distribution still has waiting; false if it could not. */
   beforeClose?: () => Promise<boolean>;
 }) {
-  // The last change of the distribution is saved first: otherwise the close could leave it out.
   const [state, action, pending] = useActionState(async (previous: FormState, form: FormData): Promise<FormState> => {
     if (beforeClose && !(await beforeClose())) return { ...previous, error: DISTRIBUTION_UNSAVED };
     return closeReconciliationAction(previous, form);
   }, INITIAL_FORM_STATE);
-  // To keep what was marked after a rejected close.
   const [present, setPresent] = useState<string[]>([]);
   const [asking, setAsking] = useState(false);
   useEffect(() => {
     if (state.done) setAsking(false);
   }, [state.done]);
 
-  // What does not square or was not noted is said before closing; it never blocks.
   const unsquared = differences.filter((line) => line.difference !== 0n);
-  // The opening one is the only chance to note how far the book starts from the real money.
   const moneyMissing = Boolean(opening) && differences.some((line) => line.real === null);
 
   const toggle = (userId: string, checked: boolean) =>
@@ -90,7 +75,6 @@ export function CloseReconciliationForm({
               <Checkbox
                 name="attendeeIds"
                 value={person.userId}
-                // Not `checked`: the reset after the action goes back to the default, so the default follows.
                 defaultChecked={present.includes(person.userId)}
                 onChange={(event) => toggle(person.userId, event.target.checked)}
               />

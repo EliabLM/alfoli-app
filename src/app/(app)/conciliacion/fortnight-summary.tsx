@@ -5,9 +5,6 @@ import { previousMoment } from '../libro/tithe-totals';
 import { NotLoaded } from '../load-state';
 import type { Reloading } from '../use-reloadable';
 
-// The summary of the fortnight (Resumen de la quincena), as the Design (spec
-// 128): the five lines of the paper sheet. The figures come from the domain.
-
 function Line({
   label,
   detail,
