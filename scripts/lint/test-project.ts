@@ -53,6 +53,7 @@ export function createTestProject(files: Record<string, string>) {
     read: (path: string) => readFileSync(join(cwd, path), 'utf8'),
     remove: (path: string) => rmSync(join(cwd, path)),
     eslint: (...args: string[]) => run(process.execPath, [ESLINT, '.', ...args]),
+    script: (path: string, ...args: string[]) => run(process.execPath, [TSX, path, ...args]),
     checkComments: () => run(process.execPath, [TSX, CHECK_COMMENTS]),
     checkBaseline: (...args: string[]) => run(process.execPath, [TSX, CHECK_BASELINE, ...args]),
     destroy: () => rmSync(cwd, { recursive: true, force: true }),
