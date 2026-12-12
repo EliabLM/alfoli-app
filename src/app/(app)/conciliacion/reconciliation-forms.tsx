@@ -3,15 +3,18 @@
 import { useActionState, useEffect, useState } from 'react';
 import { differenceLabel, REAL_MONEY_MISSING, type AccountDifference } from '@/domain/reconciliation';
 import { INITIAL_FORM_STATE, type FormState } from '../form-state';
+import { orOffline } from '../or-offline';
 import { closeReconciliationAction, openOpeningBalancesAction, openReconciliationAction } from './actions';
 import { Alert } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
 import { FormError } from '@/components/ui/form-error';
 
+const NOT_OPENED = 'No se abrió. Revise la conexión e intente de nuevo.';
+
 const OPENINGS = {
-  meeting: { run: openReconciliationAction, label: 'Abrir conciliación' },
-  opening: { run: openOpeningBalancesAction, label: 'Cargar saldos iniciales' },
+  meeting: { run: orOffline(openReconciliationAction, NOT_OPENED), label: 'Abrir conciliación' },
+  opening: { run: orOffline(openOpeningBalancesAction, NOT_OPENED), label: 'Cargar saldos iniciales' },
 } as const;
 
 export function OpenReconciliationForm({ kind = 'meeting', secondary = false }: { kind?: keyof typeof OPENINGS; secondary?: boolean }) {
