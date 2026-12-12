@@ -30,3 +30,20 @@ describe('la ofrenda sin conexión (issue 281)', () => {
     expect(amount().value).toBe('7.000');
   });
 });
+
+describe('repetir la ofrenda (issue 301)', () => {
+  it('manda el mismo identificador mientras no haya respuesta', async () => {
+    vi.mocked(saveLooseCashAction).mockReset().mockRejectedValue(new TypeError('Failed to fetch'));
+    show();
+    fireEvent.change(amount(), { target: { value: '7000' } });
+
+    for (const attempt of [1, 2]) {
+      fireEvent.click(screen.getByRole('button', { name: 'Guardar ofrenda' }));
+      await vi.waitFor(() => expect(saveLooseCashAction).toHaveBeenCalledTimes(attempt));
+      await screen.findByRole('button', { name: 'Guardar ofrenda' });
+    }
+
+    const [first, second] = vi.mocked(saveLooseCashAction).mock.calls.map(([, data]) => data.get('submissionId'));
+    expect([first, second]).toEqual([expect.stringMatching(/^[0-9a-f-]{36}$/), first]);
+  });
+});

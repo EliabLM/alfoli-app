@@ -144,3 +144,22 @@ describe('el traslado entre cuentas sin conexión (issue 281)', () => {
     expect(screen.getByLabelText<HTMLInputElement>('Concepto (opcional)').value).toBe('Consignación inventada');
   });
 });
+
+describe('repetir el traslado entre cuentas (issue 301)', () => {
+  it('manda el mismo identificador mientras no haya respuesta', async () => {
+    server.offline = true;
+    render(<AccountTransferForm funds={FUNDS} accounts={ACCOUNTS} today="2026-12-08" initial={{ from: 'a-ef', to: 'a-nt' }} onSaved={vi.fn()} />);
+    fireEvent.change(screen.getByLabelText('Monto'), { target: { value: '5000' } });
+
+    for (const attempt of [1, 2]) {
+      fireEvent.click(screen.getByRole('button', { name: 'Registrar traslado entre cuentas' }));
+      await vi.waitFor(() => expect(server.sent).toHaveLength(attempt));
+      await screen.findByRole('button', { name: 'Registrar traslado entre cuentas' });
+    }
+
+    expect(server.sent.map((data) => data.submissionId)).toEqual([
+      expect.stringMatching(/^[0-9a-f-]{36}$/),
+      server.sent[0].submissionId,
+    ]);
+  });
+});

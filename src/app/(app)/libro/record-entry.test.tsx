@@ -130,3 +130,30 @@ describe('registrar sin conexión (issue 281)', () => {
     expect(form.getByLabelText<HTMLSelectElement>('Ministerio').value).toBe('m1');
   });
 });
+
+describe('repetir un ingreso o un gasto (issue 301)', () => {
+  it.each([
+    ['ingreso', recordIncomeAction],
+    ['gasto', recordExpenseAction],
+  ])('el %s manda el mismo identificador mientras no haya respuesta', async (kind, action) => {
+    vi.mocked(action).mockReset().mockRejectedValue(new TypeError('Failed to fetch'));
+    open(undefined, true);
+    if (kind === 'gasto') fireEvent.click(screen.getByRole('tab', { name: 'Gasto' }));
+    const form = within(screen.getByRole('form', { name: `Registrar ${kind}` }));
+    if (kind === 'ingreso') fireEvent.click(form.getByRole('checkbox', { name: 'Anónimo' }));
+    else {
+      fireEvent.change(form.getByLabelText('Ministerio'), { target: { value: 'm1' } });
+      fireEvent.change(form.getByLabelText('Concepto'), { target: { value: 'Arreglo inventado' } });
+    }
+    fireEvent.change(form.getByLabelText('Monto'), { target: { value: '5000' } });
+
+    for (const attempt of [1, 2]) {
+      fireEvent.click(form.getByRole('button', { name: `Guardar ${kind}` }));
+      await vi.waitFor(() => expect(action).toHaveBeenCalledTimes(attempt));
+      await form.findByRole('button', { name: `Guardar ${kind}` });
+    }
+
+    const [first, second] = vi.mocked(action).mock.calls.map(([, data]) => data.get('submissionId'));
+    expect([first, second]).toEqual([expect.stringMatching(/^[0-9a-f-]{36}$/), first]);
+  });
+});
