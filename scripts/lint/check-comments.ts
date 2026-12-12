@@ -2,6 +2,7 @@ import { execFileSync } from 'node:child_process';
 import { existsSync, readFileSync } from 'node:fs';
 import { relative } from 'node:path';
 import { ESLint } from 'eslint';
+import { BASELINE_FILE, LOWER_COMMAND, parseBaseline } from './baseline';
 import { RULE_ID } from './no-comments';
 
 const trackedCode = execFileSync('git', ['ls-files', '-z'], { encoding: 'utf8' })
@@ -28,7 +29,14 @@ async function bypasses() {
   );
 }
 
-const problems = [...(await uncovered()), ...(await bypasses())];
+const staleEntries = () =>
+  existsSync(BASELINE_FILE)
+    ? Object.keys(parseBaseline(readFileSync(BASELINE_FILE, 'utf8')))
+        .filter((file) => !existsSync(file))
+        .map((file) => `${file} ya no existe y sigue en ${BASELINE_FILE}. Baje la base con ${LOWER_COMMAND}.`)
+    : [];
+
+const problems = [...(await uncovered()), ...(await bypasses()), ...staleEntries()];
 if (problems.length > 0) {
   console.error(problems.join('\n'));
   process.exitCode = 1;
