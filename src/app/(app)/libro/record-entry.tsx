@@ -10,7 +10,7 @@ import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from '
 import { SavedToast, Toast } from '@/components/ui/toast';
 import type { FormState } from '../form-state';
 import { NotLoaded } from '../load-state';
-import { orOffline } from '../or-offline';
+import { orOffline, UNSURE_IF_SAVED } from '../or-offline';
 import type { Reloading } from '../use-reloadable';
 import { recordExpenseAction, recordIncomeAction } from './actions';
 import { proposedAccount, type AccountOption } from './account-picker';
@@ -20,7 +20,10 @@ import { AccountTransferForm } from './transfer-forms';
 type Option = { id: string; name: string };
 type Notice = { id: number; message: string; warnings: string[] };
 
-const ACTIONS = { INCOME: orOffline(recordIncomeAction), EXPENSE: orOffline(recordExpenseAction) };
+const ACTIONS = {
+  INCOME: orOffline(recordIncomeAction, UNSURE_IF_SAVED),
+  EXPENSE: orOffline(recordExpenseAction, UNSURE_IF_SAVED),
+};
 const TITLE: Record<EntryKind, string> = { INCOME: 'Registrar ingreso', EXPENSE: 'Registrar gasto' };
 const ACCOUNT_TRANSFER = 'Trasladar entre cuentas';
 
