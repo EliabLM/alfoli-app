@@ -1,5 +1,6 @@
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { noteRealMoneyAction } from './actions';
 import { RealMoneySection } from './real-money-section';
 
 vi.mock('./actions', () => ({ noteRealMoneyAction: vi.fn() }));
@@ -109,5 +110,23 @@ describe('back in the screen, when the saved real money arrives late (issue 280)
 
     rerender(at(false));
     expect(button().disabled).toBe(false);
+  });
+});
+
+describe('la plata real sin conexión (issue 281)', () => {
+  it('dice que no se guardó y conserva lo escrito', async () => {
+    vi.mocked(noteRealMoneyAction).mockRejectedValue(new TypeError('Failed to fetch'));
+    show(true);
+    const cash = account(/^Efectivo/);
+    const amount = cash.getByRole<HTMLInputElement>('textbox', { name: 'Efectivo que tienen los pastores' });
+    const note = cash.getByRole<HTMLTextAreaElement>('textbox', { name: 'Nota de la diferencia' });
+    fireEvent.change(amount, { target: { value: '480000' } });
+    fireEvent.change(note, { target: { value: 'Faltan dos billetes' } });
+
+    fireEvent.click(cash.getByRole('button', { name: 'Guardar' }));
+
+    expect((await cash.findByRole('alert')).textContent).toBe('No se guardó. Revise la conexión e intente de nuevo.');
+    expect(amount.value).toBe('480000');
+    expect(note.value).toBe('Faltan dos billetes');
   });
 });
