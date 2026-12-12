@@ -59,13 +59,13 @@ const contentOf = (lines: readonly DistributionLine[]) =>
     ]),
   );
 
-function useDraftLines({ lines: fromServer, saved }: OpenDistribution) {
+function useDraftLines({ lines: fromServer }: OpenDistribution) {
   const [lines, setLines] = useState(() => toDraft(fromServer));
   const [touched, setTouched] = useState(false);
   const [seen, setSeen] = useState(fromServer);
   if (fromServer !== seen) {
     setSeen(fromServer);
-    if (!touched && !saved && contentOf(fromServer) !== contentOf(seen)) setLines(toDraft(fromServer));
+    if (!touched && contentOf(fromServer) !== contentOf(seen)) setLines(toDraft(fromServer));
   }
   return { lines, setLines, keep: () => setTouched(true) };
 }
@@ -170,7 +170,9 @@ function useAutosave(reconciliationId: string, saved: boolean, delay: number) {
     return lastOk.current;
   }
 
-  return { saving, schedule, settle, retry: () => void flush() };
+  const shown: Saving = saving.state === 'idle' && saved ? { state: 'saved' } : saving;
+
+  return { saving: shown, schedule, settle, retry: () => void flush() };
 }
 
 function typeText(item: DistributionLineItem | undefined) {
