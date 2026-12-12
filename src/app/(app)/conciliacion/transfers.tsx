@@ -19,8 +19,8 @@ import { AccountPicker, proposedAccount, type AccountOption } from '../libro/acc
 import { AmountField, MemberPicker } from '../libro/entry-form';
 import { NotLoaded } from '../load-state';
 import type { Reloading } from '../use-reloadable';
+import { useSendOnce } from '../use-send-once';
 import { recordCountTransferAction } from './actions';
-import { orOffline, UNSURE_IF_SAVED } from '../or-offline';
 import { TitheKeysHelp } from './tithe-keys-help';
 
 type Kind = 'TITHE' | 'OFFERING';
@@ -29,8 +29,6 @@ const KINDS: readonly { value: Kind; label: string }[] = [
   { value: 'TITHE', label: 'Diezmo' },
   { value: 'OFFERING', label: 'Ofrenda' },
 ];
-
-const record = orOffline(recordCountTransferAction, UNSURE_IF_SAVED);
 
 function TransferForm({
   reconciliationId,
@@ -44,7 +42,7 @@ function TransferForm({
   onSaved: (savedId: string | undefined, accountName: string) => void;
 }) {
   const id = useId();
-  const [state, action, pending] = useActionState(record, INITIAL_FORM_STATE);
+  const [state, action, pending] = useActionState(useSendOnce(recordCountTransferAction), INITIAL_FORM_STATE);
   const [kind, setKind] = useState<Kind>('TITHE');
   const [member, setMember] = useState<Member | null>(null);
   const [anonymous, setAnonymous] = useState(false);
