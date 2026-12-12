@@ -1,11 +1,14 @@
 import type { MoneyAccount } from './accounts';
+import type { DateRange } from './date-filters';
+import type { EntryKind } from './entry-kinds';
 import type { LedgerRow } from './ledger';
 import type { Cents } from './money';
 import { offered, onlySet, queryOf, wordFrom, type QueryParams } from './query-filters';
 
 export type EntryStatus = 'PENDING' | 'RECONCILED';
 
-export type LedgerFilters = {
+export type LedgerFilters = DateRange & {
+  kinds?: EntryKind[];
   ministryId?: string;
   lineItemId?: string;
   accountId?: string;
