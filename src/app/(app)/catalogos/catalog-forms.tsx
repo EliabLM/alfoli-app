@@ -44,7 +44,7 @@ export function NewItemForm({ noun, action }: { noun: CatalogNoun; action: Actio
 }
 
 function RenameForm({ item, action, onDone }: { item: CatalogItem; action: Action; onDone: () => void }) {
-  const [state, submit, pending] = useActionState(action, INITIAL_FORM_STATE);
+  const [state, submit, pending] = useActionState(orOffline(action), INITIAL_FORM_STATE);
   const [name, setName] = useState(item.name);
   useEffect(() => {
     if (state.done) onDone();
