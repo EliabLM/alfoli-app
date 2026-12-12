@@ -22,6 +22,7 @@ const text = (form: FormData, name: string) => String(form.get(name) ?? '');
 export async function recordIncomeAction(_state: FormState, form: FormData): Promise<FormState> {
   return run((userId) =>
     recordIncome(getDb(), userId, {
+      submissionId: text(form, 'submissionId'),
       date: text(form, 'date'),
       concept: text(form, 'concept'),
       amount: text(form, 'amount'),
@@ -37,6 +38,7 @@ export async function recordIncomeAction(_state: FormState, form: FormData): Pro
 export async function recordExpenseAction(_state: FormState, form: FormData): Promise<FormState> {
   return run((userId) =>
     recordExpense(getDb(), userId, {
+      submissionId: text(form, 'submissionId'),
       date: text(form, 'date'),
       concept: text(form, 'concept'),
       amount: text(form, 'amount'),
@@ -52,6 +54,7 @@ export async function recordExpenseAction(_state: FormState, form: FormData): Pr
 export async function recordAccountTransferAction(_state: FormState, form: FormData): Promise<FormState> {
   return run((userId) =>
     recordAccountTransfer(getDb(), userId, {
+      submissionId: text(form, 'submissionId'),
       date: text(form, 'date'),
       concept: text(form, 'concept'),
       amount: text(form, 'amount'),
