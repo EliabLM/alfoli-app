@@ -105,6 +105,8 @@ Antes de trabajar, lee `GLOSSARY.md` y `docs/agents/` (issue tracker, etiquetas 
 | Bitácora | `AuditLog` |
 | Sobre qué (filtro de la Bitácora) | `AuditTopic` |
 | Atajo de fechas | `DateShortcut` |
+| Tipo de movimiento (filtro del Libro) | `EntryKind` |
+| Resumen del rango | `RangeSummary` |
 | Envío | `Submission` |
 | Aviso de privacidad | `PrivacyNotice` |
 
