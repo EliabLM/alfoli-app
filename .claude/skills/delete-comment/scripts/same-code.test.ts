@@ -59,4 +59,11 @@ describe('la comprobación de código idéntico', { timeout: 30_000 }, () => {
 
     expect(await codeChange(FILE, code, code.replace('    {/* dos */}\n', ''))).toContain(FILE);
   });
+
+  it('falla si se borró una directiva escrita dentro de JSX', async () => {
+    const directive = '    {/* eslint-disable-next-line no-console */}\n';
+    const code = `export const A = () => (\n  <p>\n${directive}    <b />\n  </p>\n);\n`;
+
+    expect(await codeChange(FILE, code, code.replace(directive, ''))).toContain(`${FILE}:3 `);
+  });
 });
