@@ -11,18 +11,15 @@ import { Label } from '@/components/ui/label';
 import { INITIAL_FORM_STATE, type FormState } from '../form-state';
 
 type Action = (state: FormState, form: FormData) => Promise<FormState>;
-/** The fund that was just created: its name as typed, cleaned, and its id. */
 export type CreatedFund = { name: string; id?: string };
 
 function CreateFundForm({ action, onCreated, onCancel }: { action: Action; onCreated: (fund: CreatedFund) => void; onCancel: () => void }) {
   const [state, submit, pending] = useActionState(action, INITIAL_FORM_STATE);
-  // Controlled, so a refused fund keeps what was typed (React resets the form after each action).
   const [name, setName] = useState('');
   const [balance, setBalance] = useState('');
   const id = useId();
   useEffect(() => {
     if (state.done) onCreated({ name: name.trim().replace(/\s+/g, ' '), id: state.savedId });
-    // Only a new `done` counts.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [state.done]);
 
@@ -68,11 +65,6 @@ function CreateFundForm({ action, onCreated, onCancel }: { action: Action; onCre
   );
 }
 
-/**
- * «Crear fondo» of the Design (spec 168): a sheet from the bottom on a phone, a
- * window in the middle on a laptop. It asks only for the name and, if the fund
- * already had money, how much. The distribution opens the same one (issue 174).
- */
 export function CreateFundDialog({
   open,
   onOpenChange,

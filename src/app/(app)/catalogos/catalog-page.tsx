@@ -2,7 +2,6 @@ import type { CatalogItem, CatalogNoun } from '@/domain/catalog';
 import { Card } from '@/components/ui/card';
 import { CatalogItemRow, NewItemForm, type CatalogActions } from './catalog-forms';
 
-/** The page of one catalog: the form to add one and the list of all, active or not. */
 export function CatalogPage({
   noun,
   title,

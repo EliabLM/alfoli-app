@@ -4,11 +4,6 @@ import type { LastMeeting } from '@/domain/home';
 import { formatPesos } from '@/domain/money';
 import { cn } from '@/lib/utils';
 
-// Última reunión, the block of the home page with the last meeting as its sheet
-// (Design, «Inicio · spec 181»; issue 184). The whole card opens its minutes.
-// The figures and the words come from the domain (../../../domain/home.ts).
-
-/** A line of the sheet: one row, so the rule above a total runs under both columns. */
 function Line({ label, amount, className, big = false }: { label: string; amount: bigint; className?: string; big?: boolean }) {
   return (
     <div className={cn('col-span-2 grid grid-cols-subgrid items-baseline gap-x-3', className)}>

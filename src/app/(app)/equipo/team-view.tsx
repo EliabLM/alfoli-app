@@ -15,7 +15,6 @@ import { INITIAL_FORM_STATE, type FormState } from '../form-state';
 type Action = (state: FormState, form: FormData) => Promise<FormState>;
 export type TeamActions = { invite: Action; resend: Action };
 
-/** A person of the church or an invitation nobody has accepted yet (`name` is null: they have not given it). */
 export type TeamRow = {
   key: string;
   name: string | null;
@@ -46,7 +45,6 @@ function Avatar({ row }: { row: TeamRow }) {
 
 const displayName = (row: TeamRow) => (row.name ? `${row.name}${row.isMe ? ' (usted)' : ''}` : 'Invitación pendiente');
 
-/** The invitation is ready: there is no mail server in v1, so the treasurer copies the link and sends it. */
 function LinkSheet({ link, email, onClose }: { link: string; email: string | null; onClose: () => void }) {
   const [copied, setCopied] = useState(false);
   const url = `${window.location.origin}${link}`;
@@ -102,7 +100,6 @@ function InviteSheet({ action, onClose, onDone }: { action: Action; onClose: () 
   const [email, setEmail] = useState('');
   useEffect(() => {
     if (state.done && state.link) onDone(state.link, email.trim().toLowerCase());
-    // Only a new `done` counts.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [state.done]);
 
@@ -160,7 +157,6 @@ function InviteSheet({ action, onClose, onDone }: { action: Action; onClose: () 
   );
 }
 
-/** "Enviar otra vez": a new link for an invitation that is waiting or expired. */
 function ResendButton({ invitationId, action, onDone, className }: { invitationId: string; action: Action; onDone: (link: string, email: null) => void; className?: string }) {
   const [state, submit, pending] = useActionState(action, INITIAL_FORM_STATE);
   useEffect(() => {
@@ -207,7 +203,6 @@ export function TeamView({ rows, canWrite, actions }: { rows: TeamRow[]; canWrit
         )}
       </div>
 
-      {/* Phone: a card with a row per person. */}
       <Card asChild className="divide-y divide-secondary px-3.5 md:hidden">
         <ul>
         {rows.map((row) => (
@@ -232,7 +227,6 @@ export function TeamView({ rows, canWrite, actions }: { rows: TeamRow[]; canWrit
         </ul>
       </Card>
 
-      {/* Laptop: a table. */}
       <Card className="hidden overflow-x-auto md:block">
         <table className="w-full min-w-[720px] border-collapse text-sm">
           <thead>

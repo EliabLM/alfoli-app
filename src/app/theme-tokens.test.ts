@@ -2,11 +2,6 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 
-/**
- * The dark theme only changes the values of the approved tokens (Design,
- * «Marco · paleta clara y oscura», spec #78): every light token has its dark
- * pair, so no screen is left with a light colour on a dark page.
- */
 const css = readFileSync(join(process.cwd(), 'src', 'app', 'globals.css'), 'utf8');
 
 function block(selector: string): string {
@@ -80,7 +75,6 @@ describe('dark theme tokens', () => {
   });
 });
 
-/** WCAG 2 contrast of two opaque hex colours. */
 function contrast(a: string, b: string): number {
   const luminance = (hex: string) => {
     const [r, g, bl] = [1, 3, 5].map((at) => {
@@ -93,7 +87,6 @@ function contrast(a: string, b: string): number {
   return (hi + 0.05) / (lo + 0.05);
 }
 
-/** The text and background of each figure of the book, each badge of a difference and the help of a field. */
 const FIGURES: [string, string, string][] = [
   ['income', '--income', '--card'],
   ['income on a new row', '--income', '--new-row'],

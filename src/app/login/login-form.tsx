@@ -13,7 +13,6 @@ const MISMATCH = 'El correo o la clave no coinciden. Revíselos e intente de nue
 
 const subscribe = () => () => {};
 
-/** False in the HTML of the server and while it hydrates; true once the handlers are attached. */
 function useHydrated() {
   return useSyncExternalStore(subscribe, () => true, () => false);
 }
@@ -24,7 +23,6 @@ export function LoginForm() {
   const [pending, setPending] = useState(false);
   const hydrated = useHydrated();
 
-  // Either of the two may be the wrong one: both fields get the red border.
   const invalid = error === MISMATCH || undefined;
 
   async function onSubmit(event: FormEvent<HTMLFormElement>) {
@@ -50,8 +48,6 @@ export function LoginForm() {
   }
 
   return (
-    // Until it hydrates the browser would submit it on its own, by GET and with the clave
-    // in the URL: the button stays off (Enter included) and the method is POST regardless.
     <form method="post" onSubmit={onSubmit} className="mt-8 space-y-4">
       <div className="flex flex-col gap-1.5">
         <Label htmlFor="email">Correo</Label>

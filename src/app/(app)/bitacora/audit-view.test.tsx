@@ -7,7 +7,6 @@ vi.mock('next/navigation', () => ({ useRouter: () => ({ back: vi.fn() }) }));
 
 afterEach(cleanup);
 
-/** Invented data: never a real member or treasurer of the pilot church. */
 const nameChange = toAuditItem(
   {
     id: '1',

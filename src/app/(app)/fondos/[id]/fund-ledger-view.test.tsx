@@ -4,7 +4,6 @@ import type { FundLedgerRow } from '@/domain/fund-ledger';
 import type { FormState } from '../../form-state';
 import { FundLedgerView, type OutflowActions } from './fund-ledger-view';
 
-/** Invented data: never a person or an amount of the pilot church. */
 const base = { reconciled: false, reversed: false, reversible: false, reversal: null };
 const ROWS: FundLedgerRow[] = [
   { ...base, id: 'o-2', source: 'OUTFLOW', type: 'OUTFLOW', date: '2026-12-07', concept: 'Baterista: Luis Pérez', amount: 8_000_000n, in: null, out: 8_000_000n, balance: 6_000_000n },
@@ -28,12 +27,10 @@ const ROWS: FundLedgerRow[] = [
 ];
 
 afterEach(cleanup);
-// «Borrar» asks first; the treasurer says yes.
 beforeEach(() => {
   window.confirm = () => true;
 });
 
-/** The server says yes unless a test gives another answer; `sent` keeps what each form sent. */
 function server(answers: Partial<Record<keyof OutflowActions, FormState>> = {}) {
   const sent: { action: keyof OutflowActions; form: Record<string, FormDataEntryValue> }[] = [];
   let done = 0;

@@ -12,7 +12,6 @@ export const metadata: Metadata = { title: 'Equipo' };
 
 const ROLE_LABEL = { TREASURER: 'Tesorero', PASTOR: 'Pastor' } as const;
 
-/** Equipo of the Design: who is in the church and the pending invitations. The treasurer invites; a pastor reads. */
 export default async function TeamPage() {
   const current = await requireAppAccess();
   if (!current.church) redirect('/');

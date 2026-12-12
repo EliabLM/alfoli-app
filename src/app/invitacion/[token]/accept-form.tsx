@@ -17,7 +17,6 @@ export function AcceptForm({
 }) {
   const [state, submit, pending] = useActionState(action, INITIAL_FORM_STATE);
   const [shown, setShown] = useState(false);
-  // React empties an uncontrolled form after an action: a mistake would wipe what was typed.
   const [name, setName] = useState('');
   const [password, setPassword] = useState('');
 

@@ -13,7 +13,6 @@ vi.mock('next/navigation', () => ({ usePathname: () => '/mas', useRouter: () => 
 vi.mock('@/lib/auth-client', () => ({ authClient: { signOut } }));
 vi.mock('@/server/current', () => ({ requireAppAccess }));
 
-/** Invented data: never a real member or treasurer of the pilot church. */
 const USER = { name: 'Lucía Vargas', email: 'lucia.vargas@correo.com' };
 const CHURCH = 'Iglesia de Prueba';
 
@@ -25,7 +24,6 @@ async function renderMore(role: 'TREASURER' | 'PASTOR') {
 
 const account = () => within(screen.getByRole('region', { name: 'Su cuenta' }));
 
-/** True when `first` comes before `second` on the screen. */
 const precedes = (first: Element, second: Element) =>
   Boolean(first.compareDocumentPosition(second) & Node.DOCUMENT_POSITION_FOLLOWING);
 
@@ -33,7 +31,6 @@ beforeEach(() => {
   localStorage.clear();
   document.documentElement.className = '';
   vi.clearAllMocks();
-  // jsdom has no matchMedia: the device is in light mode.
   vi.stubGlobal(
     'matchMedia',
     vi.fn((query: string) => ({

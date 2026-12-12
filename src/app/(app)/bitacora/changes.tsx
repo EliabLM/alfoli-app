@@ -1,6 +1,5 @@
 import type { Change } from '@/domain/audit';
 
-/** Laptop: DATO · ANTES · DESPUÉS inside the row. A new thing has nothing before: a dash. */
 export function ChangesTable({ changes }: { changes: Change[] }) {
   return (
     <div className="overflow-hidden rounded-[10px] border border-border bg-background">

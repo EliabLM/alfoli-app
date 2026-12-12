@@ -4,7 +4,6 @@ import type { FundsOverview } from '@/domain/fund-ledger';
 import type { FormState } from '../form-state';
 import { FundsView, type FundActions } from './funds-view';
 
-/** Invented data: never a person or an amount of the pilot church. */
 const TITHE = { id: 'f-dd', name: 'Diezmo de diezmos', kind: 'TITHE_OF_TITHES' as const, balance: 41_200_000n, last: 'Entró $144.000 · quincena del 15 de diciembre' };
 const CHILDREN = { id: 'f-gi', name: 'Gabinete infantil', kind: 'REGULAR' as const, balance: 38_600_000n, last: 'Entró $150.000 · quincena del 15 de diciembre' };
 const MISSIONS = { id: 'f-ms', name: 'Misiones', kind: 'REGULAR' as const, balance: 0n, last: 'Sin movimientos todavía' };
@@ -18,7 +17,6 @@ afterEach(cleanup);
 
 type Write = 'create' | 'rename' | 'change';
 
-/** The server says yes unless a test gives another answer; `sent` keeps what each form sent. */
 function server(overview: FundsOverview, answers: Partial<Record<Write, FormState>>) {
   const sent: { action: Write; form: Record<string, FormDataEntryValue> }[] = [];
   const loads = { count: 0 };

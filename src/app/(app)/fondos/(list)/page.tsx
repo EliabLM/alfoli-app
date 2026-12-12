@@ -8,7 +8,6 @@ import { FundsView } from '../funds-view';
 
 export const metadata: Metadata = { title: 'Fondos' };
 
-/** Fondos of the Design: the treasurer creates and changes them; a pastor only reads. */
 export default async function FundsPage() {
   const current = await requireAppAccess();
   if (!current.church) redirect('/');

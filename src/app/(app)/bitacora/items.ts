@@ -2,12 +2,9 @@ import { summarizeChanges, type AuditIcon, type AuditTone, type Change } from '@
 import { clockLabel, localDate, relativeDay } from '@/domain/time';
 import type { AuditRow } from '@/server/treasury';
 
-/** One entry of the log as the screens draw it: plain words and strings, ready to cross to the browser. */
 export type AuditItem = {
   id: string;
-  /** YYYY-MM-DD in the church's time zone; the list groups by it. */
   day: string;
-  /** «Hoy, 13-dic-2026» or «12-dic-2026». */
   dayText: string;
   time: string;
   who: string;
@@ -18,13 +15,10 @@ export type AuditItem = {
   title: string;
   tone: AuditTone;
   icon: AuditIcon;
-  /** What the thing is («Movimiento», «Fondo»), above its name. */
   subject: string;
   what: string;
-  /** The thing still exists in the book, so «Ver en el libro» leads somewhere. */
   inLedger: boolean;
   changes: Change[];
-  /** Only on a reversal: amount and reason, as the phone shows it. */
   reversal: Change[] | null;
   summary: string;
 };

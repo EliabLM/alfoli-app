@@ -5,7 +5,6 @@ import { useRouter } from 'next/navigation';
 import { Button } from '@/components/ui/button';
 import { authClient } from '@/lib/auth-client';
 
-/** Closes the session and goes to the login. */
 export function useSignOut(): () => Promise<void> {
   const router = useRouter();
   return async function signOut() {
@@ -15,7 +14,6 @@ export function useSignOut(): () => Promise<void> {
   };
 }
 
-/** «Cerrar sesión» of Más on a phone. The side menu draws its own. */
 export function SignOutButton() {
   const signOut = useSignOut();
 

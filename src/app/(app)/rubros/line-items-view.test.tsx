@@ -6,7 +6,6 @@ import type { LineItem } from '@/domain/line-items';
 import type { FormState } from '../form-state';
 import { LineItemsView, type LineItemActions } from './line-items-view';
 
-/** Invented data: never a line item of the pilot church. */
 const fund = (id: string, name: string, kind: Fund['kind'] = 'REGULAR', active = true): Fund => ({
   id,
   name,
@@ -44,7 +43,6 @@ const ITEMS = [
 
 afterEach(cleanup);
 
-/** The server says yes unless a test gives another answer; `sent` keeps what each form sent. */
 function server(answers: Partial<Record<keyof LineItemActions, FormState>> = {}) {
   const sent: Record<string, FormDataEntryValue>[] = [];
   let done = 0;

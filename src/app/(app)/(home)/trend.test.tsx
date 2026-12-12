@@ -14,7 +14,6 @@ const bar = (id: string, label: string, fortnight: string, tithes: bigint, offer
   total: tithes + offerings,
 });
 
-/** Invented figures: never those of the pilot church. */
 const TREND: Trend = {
   bars: [
     bar('r-1', '15 nov', 'Quincena del 15 de noviembre', 80_000_000n, 20_000_000n),
@@ -28,7 +27,6 @@ function show(trend: Trend = TREND) {
   return screen.getByRole('region', { name: 'Tendencia' });
 }
 
-/** The bars: the legend is another list. */
 const barsOf = (block: HTMLElement) => within(within(block).getByRole('list', { name: 'Últimas reuniones' })).getAllByRole('listitem');
 
 describe('Tendencia (issue 185)', () => {
@@ -98,7 +96,6 @@ describe('Tendencia (issue 185)', () => {
     expect([first, second, third].map((one) => one.querySelector('[data-total]')?.textContent)).toEqual(['\u2212$13 mil', '\u2212$250 mil', '$1 M']);
     expect(heights(first)).toEqual(['0%', '0%']);
     expect(heights(second)).toEqual(['0%', '0%']);
-    // The accessible name keeps the full figures.
     expect(first.getAttribute('aria-label')).toBe('Quincena del 15 de septiembre: diezmo $0, ofrenda \u2212$13.333, total \u2212$13.333');
   });
 

@@ -26,8 +26,6 @@ export function NavIconOf({ icon, className }: { icon: NavIcon; className?: stri
   return <Icon aria-hidden="true" className={className} />;
 }
 
-/** Phone: fixed bar at the bottom. Hidden from `md` up, where the side menu takes over. */
-/** Más is always the last tab: it holds the profile, `more` and the sign out. */
 export function BottomBar({ tabs, more }: { tabs: NavItem[]; more: NavItem[] }) {
   const pathname = usePathname();
   const items = [
@@ -64,11 +62,6 @@ export function BottomBar({ tabs, more }: { tabs: NavItem[]; more: NavItem[] }) 
   );
 }
 
-/**
- * Desktop: side menu with the same sections, all of them in sight. Hidden, it
- * keeps only the icons; each link keeps its name for screen readers and
- * shows it in a tooltip.
- */
 export function SideMenu({ items }: { items: NavItem[] }) {
   const pathname = usePathname();
   const { open } = useSidebar();

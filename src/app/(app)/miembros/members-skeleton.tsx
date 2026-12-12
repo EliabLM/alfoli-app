@@ -2,7 +2,6 @@ import { Card } from '@/components/ui/card';
 
 const WIDTHS = ['w-3/5', 'w-1/2', 'w-2/3', 'w-[55%]', 'w-[65%]', 'w-1/2', 'w-3/5'];
 
-/** Miembros while the list loads (Design, "Cargando"): the shape of the list, with the search ready to touch. */
 export function MembersSkeleton() {
   return (
     <div aria-busy="true" aria-label="Cargando los miembros" className="flex flex-col gap-4 md:gap-5">

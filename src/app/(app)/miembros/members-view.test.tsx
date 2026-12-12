@@ -4,13 +4,11 @@ import { MembersView } from './members-view';
 
 const actions = { create: vi.fn(), update: vi.fn(), change: vi.fn(), load: vi.fn() };
 
-/** Invented data: never a real member of the pilot church. */
 function renderMember(name: string) {
   const member = { id: 'm-1', name, type: 'PERSON' as const, active: true, titheCount: 0, lastTitheOn: null };
   render(<MembersView churchName="Iglesia de Prueba" members={[member]} canWrite={false} actions={actions} />);
 }
 
-/** The circles of the member: one in the phone list and one in the laptop table. */
 const circles = (name: string) =>
   screen.getAllByText(name).map((label) => label.closest('li, tr')?.querySelector('[aria-hidden="true"]')?.textContent);
 
@@ -29,7 +27,6 @@ describe('Miembros: the type after a refused save (#141)', () => {
   const refusing = { ...actions, create: refuse, update: refuse };
   const member = { id: 'm-1', name: 'Ana Prueba', type: 'PERSON' as const, active: true, titheCount: 0, lastTitheOn: null };
 
-  /** Chooses «Familia», saves and waits for the refusal: the radios as the browser has them. */
   async function saveAsFamily(title: string, save: string) {
     const form = screen.getByRole('dialog', { name: title });
     const radio = (name: string) => within(form).getByRole<HTMLInputElement>('radio', { name });

@@ -6,11 +6,6 @@ import { Card } from '@/components/ui/card';
 
 export const metadata: Metadata = { title: 'Página no encontrada' };
 
-/**
- * Any address that leads nowhere, and every `notFound()` of the app. It is the
- * root one, so it shows with or without a session and reads no data; the book
- * sends a visitor without session to the login.
- */
 export default function NotFound() {
   return (
     <main className="mx-auto flex min-h-dvh w-full max-w-sm flex-col justify-center px-4 py-10">

@@ -6,16 +6,10 @@ import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
 import { RECORD_TITHE_PATH } from '../libro/record-tithe-path';
 
-// Para la próxima reunión, the first block of the home page (Design, «Inicio ·
-// spec 181»; issue 182). The figures and the words come from the domain
-// (../../../domain/home.ts): this only lays them out.
-
 const RECONCILIATION_HREF = '/conciliacion';
 
-// Each button starts at the width of its text: side by side while both fit, one per row when they do not.
 const BUTTON = 'h-11 flex-auto';
 
-/** A line of the sheet: one row, so the line above the total runs under both columns. */
 function Figure({ label, amount, total = false }: { label: string; amount: bigint; total?: boolean }) {
   return (
     <div className={cn('col-span-2 grid grid-cols-subgrid items-baseline gap-x-3', total && 'border-t border-border pt-1.5')}>

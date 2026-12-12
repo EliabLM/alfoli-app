@@ -3,7 +3,6 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { FormState } from '../form-state';
 import { AccountsView, type AccountActions } from './accounts-view';
 
-/** Invented data: never an account or an amount of the pilot church. */
 const account = (id: string, name: string, balance: bigint, active = true) => ({
   id,
   name,
@@ -24,7 +23,6 @@ const EXPLAINED = 'Aquí se registra el efectivo que tienen los pastores. No se 
 
 afterEach(cleanup);
 
-/** The server says yes unless a test gives another answer; `sent` keeps what each form sent. */
 function server(answers: Partial<Record<'create' | 'rename' | 'change', FormState>> = {}, load = async () => CATALOG) {
   const sent: Record<string, FormDataEntryValue>[] = [];
   let done = 0;

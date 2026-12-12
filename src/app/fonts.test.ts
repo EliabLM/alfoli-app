@@ -3,8 +3,6 @@ import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 
-/** The build must not depend on Google answering: the fonts live in the repo (ALF-137). */
-
 const src = fileURLToPath(new URL('..', import.meta.url));
 const fonts = fileURLToPath(new URL('./fonts', import.meta.url));
 

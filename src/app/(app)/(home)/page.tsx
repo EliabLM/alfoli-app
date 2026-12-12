@@ -8,11 +8,6 @@ import { LastMeetingBlock } from './last-meeting';
 import { NextMeetingBlock } from './next-meeting';
 import { TrendBlock } from './trend';
 
-/**
- * The home page (Inicio) of the Design (spec 181): what is next and how the
- * church stands. It lives in the `(home)` group so that its loading and error
- * screens cover it alone and not the sections under (app).
- */
 export default async function HomePage() {
   const { user, church } = await requireAppAccess();
   if (!church) {
@@ -35,7 +30,6 @@ export default async function HomePage() {
           </span>
         </div>
       </header>
-      {/* Two columns on a desktop, read in the same order; one on a phone or a narrow screen (Design, decision 2). */}
       <div className="grid items-start gap-3.5 md:grid-cols-[repeat(auto-fill,minmax(420px,1fr))] md:gap-5">
         <NextMeetingBlock nextMeeting={nextMeeting} canWrite={canWrite} />
         <BalancesBlock balances={balances} />

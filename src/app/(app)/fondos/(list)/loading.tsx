@@ -1,7 +1,6 @@
 import { cn } from '@/lib/utils';
 import { skeletonClassName } from '../../load-state';
 
-/** Fondos while it loads (Design, "Cargando"). In its own route group, so the ledger of a fund does not show it. */
 export default function FundsLoading() {
   return (
     <main aria-busy="true" aria-label="Cargando los fondos" className="mx-auto flex max-w-[960px] flex-col gap-3.5 px-4 pt-4 pb-40 md:px-8 md:pt-7">

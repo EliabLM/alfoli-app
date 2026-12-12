@@ -3,7 +3,6 @@
 import { Card } from '@/components/ui/card';
 import { LoadFailed } from '../load-state';
 
-/** The accounts did not load: no connection or a server failure. */
 export default function AccountsError({ reset }: { error: Error & { digest?: string }; reset: () => void }) {
   return (
     <main className="mx-auto flex max-w-[1240px] flex-col gap-4 px-4 pt-4 pb-24 md:px-8 md:pt-7">

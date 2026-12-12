@@ -1,12 +1,6 @@
 import type { Trend } from '@/domain/home';
 import { formatPesos, shortPesos } from '@/domain/money';
 
-// Tendencia, the last block of the home page (Design, «Inicio · spec 181»;
-// issue 185): the tithes and offerings of the last meetings, stacked, one bar
-// each. The bars are drawn with the figures of the domain (../../../domain/home.ts);
-// no money is added up here, only scaled to a height.
-
-/** The share of the tallest bar, in whole percent: nothing negative is drawn. */
 const percent = (part: bigint, tallest: bigint) =>
   tallest > 0n && part > 0n ? `${(part * 100n + tallest / 2n) / tallest}%` : '0%';
 
@@ -32,7 +26,6 @@ export function TrendBlock({ trend: { bars } }: { trend: Trend }) {
             <span data-total className="max-w-full overflow-hidden text-xs font-semibold text-ellipsis whitespace-nowrap tabular-nums md:text-sm">
               {shortPesos(total)}
             </span>
-            {/* The column the bar grows from: the offerings sit on top of the tithes. */}
             <div aria-hidden="true" className="flex min-h-0 w-full max-w-14 flex-1 flex-col justify-end overflow-hidden rounded-t-md">
               <div data-part="offerings" style={{ height: percent(offerings, tallest) }} className="bg-primary/35" />
               <div data-part="tithes" style={{ height: percent(tithes, tallest) }} className="bg-primary" />

@@ -3,10 +3,8 @@ import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
 import type { Reloading } from './use-reloadable';
 
-/** A placeholder while something loads. */
 export const skeletonClassName = 'animate-pulse rounded-md bg-muted';
 
-/** "No cargó" of the Design: what failed and the button to ask again. It never submits the form it is in. */
 export function LoadFailed({ title, detail, onRetry, className }: { title: string; detail?: string; onRetry: () => void; className?: string }) {
   return (
     <div role="alert" className={cn('flex flex-col items-center gap-2.5 px-4 py-10 text-center', className)}>
@@ -24,18 +22,12 @@ export function LoadFailed({ title, detail, onRetry, className }: { title: strin
   );
 }
 
-/**
- * What takes the place of a block's figures when they could not be loaded
- * again: "No cargó", or the skeleton while retrying. Nothing when they are
- * current; the block shows its figures only then (`status === 'ready'`).
- */
 export function NotLoaded({
   reloading: { status, retry },
   what,
   detail,
 }: {
   reloading: Reloading;
-  /** As the title says it: "los saldos". */
   what: string;
   detail?: string;
 }) {

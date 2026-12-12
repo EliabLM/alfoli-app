@@ -1,7 +1,6 @@
 import Link from 'next/link';
 import { ChevronLeft } from 'lucide-react';
 
-/** The arrow back of a phone screen; a laptop has the side menu instead. */
 export function BackLink({ href, label }: { href: string; label: string }) {
   return (
     <Link

@@ -2,12 +2,6 @@ import { readdirSync } from 'node:fs';
 import { join, relative, sep } from 'node:path';
 import { describe, expect, it } from 'vitest';
 
-/**
- * The privacy notice gate (spec #1, story 6) lives in the layout of the (app)
- * route group, so a new page inherits it instead of having to remember it.
- * Pages that must stay outside the gate are listed here on purpose: the page
- * of an invitation link is opened by someone who has no account yet.
- */
 const OUTSIDE_THE_GATE = ['login/page.tsx', 'privacidad/page.tsx', 'invitacion/[token]/page.tsx'];
 
 function pages(dir: string): string[] {

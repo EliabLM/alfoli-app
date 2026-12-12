@@ -23,27 +23,19 @@ import { useReloadable } from '../use-reloadable';
 type Action = (state: FormState, form: FormData) => Promise<FormState>;
 export type AccountActions = { create: Action; rename: Action; change: Action; load: () => Promise<AccountCatalog> };
 
-// Screen "Cuentas" of the Alfolí Design (spec 155): on a phone, the form and a
-// list of the active accounts and another of the deactivated ones; where there
-// is room, one table with the form beside it.
-
-/** The columns of the table: account, balance, state and what can be done. */
 const COLUMNS = '@xl:grid-cols-[minmax(0,1fr)_7rem_6rem_14.5rem] @xl:gap-x-3';
 
 const cleaned = (name: string) => name.trim().replace(/\s+/g, ' ');
 
-/** Runs `onDone` once each time the action finishes without an error. */
 function useOnDone(state: FormState, onDone: () => void) {
   useEffect(() => {
     if (state.done) onDone();
-    // `onDone` is a fresh function each render; only a new `done` counts.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [state.done]);
 }
 
 function NewAccountForm({ action, onCreated }: { action: Action; onCreated: (name: string) => void }) {
   const [state, submit, pending] = useActionState(action, INITIAL_FORM_STATE);
-  // Controlled, so a refused name stays to be corrected (React resets the form after each action).
   const [name, setName] = useState('');
   useOnDone(state, () => {
     onCreated(cleaned(name));
@@ -109,11 +101,6 @@ function RenameForm({
   );
 }
 
-/**
- * One account. Efectivo is fixed. An account is deactivated without asking,
- * as it can be reactivated; when it still holds money the row says why it
- * cannot, with the way to move it.
- */
 function AccountRow({
   account,
   canWrite,
@@ -134,10 +121,8 @@ function AccountRow({
   const [change, submit, pending] = useActionState(actions.change, INITIAL_FORM_STATE);
   const nameId = useId();
   const cash = account.kind === 'CASH';
-  // What was asked, for the message: the account may have moved to the other list by then.
   const asked = useRef('');
   useOnDone(change, () => onChanged(asked.current));
-  // Refused: the balance on screen may not be the one in the book any more.
   useEffect(() => {
     if (change.error) onRefused();
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -247,11 +232,6 @@ function AccountRow({
   );
 }
 
-/**
- * The catalog of accounts. The list is state of the screen: after a change it
- * asks for it again, as Miembros does (see ./actions.ts). The treasurer
- * creates and changes accounts; a pastor only reads. None is deleted.
- */
 export function AccountsView({ catalog, canWrite, actions }: { catalog: AccountCatalog; canWrite: boolean; actions: AccountActions }) {
   const { data, status, reload, retry } = useReloadable(catalog, actions.load);
   const [notice, setNotice] = useState<{ id: number; message: string } | null>(null);

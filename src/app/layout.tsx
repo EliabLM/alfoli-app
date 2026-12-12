@@ -3,9 +3,6 @@ import localFont from 'next/font/local';
 import { ThemeProvider } from '@/components/theme';
 import './globals.css';
 
-// The fonts live in ./fonts, so the build asks nobody for them. Each family has its two Latin
-// subsets: the basic one is preloaded and the extended one is downloaded only if a character needs
-// it. next/font only takes literals, hence the repeated ranges.
 const inter = localFont({
   src: './fonts/inter/latin.woff2',
   weight: '100 900',
@@ -46,10 +43,8 @@ const sourceSerifExt = localFont({
 const fontVariables = [inter, interExt, sourceSerif, sourceSerifExt].map((font) => font.variable).join(' ');
 
 export const metadata: Metadata = {
-  // A page declares only its name; login and home keep the default.
   title: { default: 'Alfolí App - Contabilidad para su iglesia', template: '%s | Alfolí App' },
   description: 'Contabilidad simple para iglesias',
-  // The name under the icon on an iPhone's home screen; it stays a page of the browser.
   appleWebApp: { title: 'Alfolí', capable: false },
 };
 
@@ -57,7 +52,6 @@ export const viewport: Viewport = { width: 'device-width', initialScale: 1 };
 
 export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
   return (
-    // next-themes sets the theme's class on <html> before React hydrates.
     <html lang="es-CO" className={fontVariables} suppressHydrationWarning>
       <body className="min-h-dvh bg-background text-foreground antialiased">
         <ThemeProvider>{children}</ThemeProvider>

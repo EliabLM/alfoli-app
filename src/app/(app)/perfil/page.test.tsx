@@ -15,7 +15,6 @@ vi.mock('next/navigation', () => ({ useRouter: () => router, unstable_rethrow: (
 vi.mock('@/server/current', () => ({ requireAppAccess }));
 vi.mock('./actions', () => ({ changePasswordAction, changeNameAction }));
 
-/** Invented data: never a real member or treasurer of the pilot church. */
 const USER = { name: 'Lucía Vargas', email: 'lucia.vargas@correo.com' };
 const CHURCH = 'Iglesia de Prueba';
 
@@ -24,7 +23,6 @@ async function renderProfile(role: 'TREASURER' | 'PASTOR') {
   return render(await ProfilePage());
 }
 
-/** What the card says for each datum: its label and the lines under it. */
 function data(): Record<string, string[]> {
   const card = screen.getByRole('region', { name: 'Sus datos' });
   return Object.fromEntries(
@@ -107,13 +105,8 @@ function fill(current: string, next: string, repeated = next) {
   type('Repita la clave nueva', repeated);
 }
 
-/** Presses «Cambiar clave» and waits for the answer. */
 const send = () => act(async () => void fireEvent.click(submit()));
 
-/**
- * An answer that waits for the test. It must be given at the end: React keeps
- * every later transition pending while an earlier one is unfinished.
- */
 function held(action: typeof changeNameAction) {
   let answer!: (value: unknown) => void;
   action.mockReturnValue(new Promise((resolve) => (answer = resolve)));
@@ -123,7 +116,6 @@ function held(action: typeof changeNameAction) {
 const alerts = () => screen.queryAllByRole('alert').map((alert) => alert.textContent);
 
 describe('Cambiar la clave (ALF-96)', () => {
-  // With braces: a hook that returns a function (the mock) would run it as a cleanup.
   beforeEach(() => {
     changePasswordAction.mockResolvedValue({ ok: true });
   });

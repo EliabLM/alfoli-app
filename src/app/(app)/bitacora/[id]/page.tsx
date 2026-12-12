@@ -11,7 +11,6 @@ import { toAuditItem } from '../items';
 
 export const metadata: Metadata = { title: 'Bitácora' };
 
-/** What changed in one entry (Design, phone): before struck out and after in bold, or how a new thing was left. */
 export default async function AuditEntryPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
   const current = await requireAppAccess();
@@ -20,7 +19,6 @@ export default async function AuditEntryPage({ params }: { params: Promise<{ id:
   if (!row) notFound();
   const item = toAuditItem(row, localDate(new Date()));
   const isNew = item.changes.length > 0 && item.changes.every((change) => change.before === null);
-  // Shown without "before": a new thing, or a reversal (Design: amount and reason).
   const plain = item.reversal ?? (isNew ? item.changes : null);
 
   return (

@@ -18,10 +18,6 @@ const FIELDS: { name: keyof PasswordChange; label: string; autoComplete: string;
   { name: 'repeated', label: 'Repita la clave nueva', autoComplete: 'new-password' },
 ];
 
-/**
- * The change of password (Design, "Clave"): a card beside the data on a laptop,
- * the whole screen on a phone, whose title is already in the header.
- */
 export function PasswordForm({
   action,
   onSaved,
@@ -29,7 +25,6 @@ export function PasswordForm({
   action: (input: PasswordChange) => Promise<PasswordAnswer>;
   onSaved: () => void;
 }) {
-  // Controlled fields: a rejection must not wipe what was typed.
   const [values, setValues] = useState(EMPTY);
   const [errors, setErrors] = useState<PasswordErrors>({});
   const [offline, setOffline] = useState(false);
@@ -49,7 +44,6 @@ export function PasswordForm({
         setValues(EMPTY);
         onSaved();
       } catch (error) {
-        // A redirect of the server (the session ended) is not a failure to save.
         unstable_rethrow(error);
         setOffline(true);
       }
@@ -57,7 +51,6 @@ export function PasswordForm({
   };
 
   return (
-    // `method="post"`: before the page hydrates, a submit must never put the clave in the URL.
     <form
       method="post"
       noValidate

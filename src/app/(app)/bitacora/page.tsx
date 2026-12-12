@@ -10,7 +10,6 @@ import { toAuditItem } from './items';
 
 export const metadata: Metadata = { title: 'Bitácora' };
 
-/** Bitácora of the Design: who did what and when, newest first. The treasurer and the pastors read it; nobody edits it. */
 export default async function AuditPage() {
   const current = await requireAppAccess();
   if (!current.church) redirect('/');

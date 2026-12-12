@@ -3,7 +3,6 @@ import { getDb } from '@/server/db';
 import { getCurrentChurch } from '@/server/current';
 import { acceptedPrivacyVersion } from '@/server/privacy';
 
-/** Downloads the authorization template for members to sign (spec #1, story 7). */
 export async function GET() {
   const current = await getCurrentChurch();
   if (!current?.church) return new Response('No autorizado', { status: 401 });

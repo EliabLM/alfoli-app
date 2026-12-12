@@ -5,7 +5,6 @@ import { BalancesBlock } from './balances';
 
 afterEach(cleanup);
 
-/** Invented figures: never those of the pilot church. */
 const BALANCES: Balances = {
   general: {
     total: 330_550_000n,

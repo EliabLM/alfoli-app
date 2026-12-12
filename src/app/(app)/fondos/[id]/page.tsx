@@ -9,12 +9,10 @@ import { FundLedgerView } from './fund-ledger-view';
 
 export const metadata: Metadata = { title: 'Libro del fondo' };
 
-/** The ledger of a set-aside fund and its outflows (issue 170); the screen is ./fund-ledger-view.tsx. */
 export default async function FundLedgerPage({ params }: { params: Promise<{ id: string }> }) {
   const current = await requireAppAccess();
   if (!current.church) redirect('/');
   const { id } = await params;
-  // The General (its ledger is the book), a retired fund or one of another church: none here.
   const book = await getFundLedger(getDb(), current.user.id, id);
   if (!book) notFound();
   return (

@@ -1,12 +1,3 @@
-/**
- * Registers a church and its treasurer (spec #1, story 1). There is no open
- * sign-up: this command is how a church starts.
- *
- *   pnpm church:create --iglesia "Iglesia de Prueba" --nombre "Ana Prueba" --correo ana@ejemplo.test
- *
- * The password is asked without echo, or read from TREASURER_PASSWORD (for
- * automation). It needs DATABASE_URL_APP.
- */
 import { createInterface } from 'node:readline';
 import { Writable } from 'node:stream';
 import { parseArgs } from 'node:util';
@@ -30,7 +21,6 @@ function askHidden(question: string): Promise<string> {
       process.stdout.write('\n');
       resolve(answer);
     });
-    // Input closed (Ctrl+D or EOF) before an answer: do not create anything.
     rl.on('close', () => {
       if (!answered) reject(new Error('No se recibió la clave del tesorero.'));
     });

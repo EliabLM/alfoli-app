@@ -9,7 +9,6 @@ const config = [
   { ignores: ['.next/**', 'node_modules/**', 'src/generated/**', 'next-env.d.ts', 'playwright-report/**', 'test-results/**'] },
   ...compat.extends('next/core-web-vitals', 'next/typescript'),
   {
-    // The domain module is pure: no framework, no database.
     files: ['src/domain/**/*.ts'],
     rules: {
       'no-restricted-imports': [
@@ -19,9 +18,6 @@ const config = [
     },
   },
   {
-    // The browser cuts a pasted text to `maxLength` without a word (#142): the
-    // limit is the service's, which refuses the whole text with its message. A
-    // field that really needs it says why: `eslint-disable-next-line no-restricted-syntax -- …`.
     files: ['src/**/*.tsx'],
     rules: {
       'no-restricted-syntax': [

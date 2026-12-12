@@ -20,17 +20,13 @@ import { INITIAL_FORM_STATE, type FormState } from '../form-state';
 type Action = (state: FormState, form: FormData) => Promise<FormState>;
 export type MemberActions = { create: Action; update: Action; change: Action; load: () => Promise<MemberSummary[]> };
 
-// Screens: "Miembros" of the Alfolí Design: rows with a chevron on a phone,
-// a table on a laptop, and the form as a whole screen or a centered panel.
 const TYPE_LABEL: Record<MemberType, string> = { PERSON: 'Persona', FAMILY: 'Familia' };
 
 const titheCountText = (count: number) => `${count} ${count === 1 ? 'diezmo' : 'diezmos'}`;
 
-/** Runs `onDone` once each time the action finishes without an error. */
 function useOnDone(state: FormState, onDone: () => void) {
   useEffect(() => {
     if (state.done) onDone();
-    // `onDone` is a fresh function each render; only a new `done` counts.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [state.done]);
 }
@@ -52,7 +48,6 @@ function Avatar({ name, active, className }: { name: string; active: boolean; cl
 
 type FormTarget = { member: MemberSummary } | { member: null; name: string };
 
-/** The form to add or edit a member: the whole screen on a phone, a centered panel on a laptop. */
 function MemberSheet({
   target,
   members,
@@ -77,8 +72,6 @@ function MemberSheet({
   useOnDone(state, () => onSaved(member ? 'Cambios guardados.' : 'Miembro agregado.'));
   useOnDone(change, () => onSaved('Miembro activado de nuevo.'));
 
-  // The service refuses a repeated name; when the other member is deactivated,
-  // the form offers to activate it instead of creating another.
   const same = state.error ? findSameName(members, name, member?.id) : null;
   const offered = same && !same.active ? same : undefined;
   const busy = pending || changing;
@@ -155,8 +148,6 @@ function MemberSheet({
                         type="radio"
                         name="type"
                         value={option}
-                        // Not `checked`: React resets the form after its action, even a refused
-                        // one, and the reset goes back to the default. So the default follows.
                         defaultChecked={type === option}
                         onChange={() => setType(option)}
                         className="sr-only"
@@ -210,7 +201,6 @@ function MemberSheet({
   );
 }
 
-/** The form data the change action reads for an activate or deactivate press. */
 function operation(memberId: string, name: 'activate' | 'deactivate'): FormData {
   const data = new FormData();
   data.set('memberId', memberId);
@@ -259,7 +249,6 @@ function ConfirmDeactivate({
   );
 }
 
-/** Phone: a row per member; the treasurer taps it to edit. */
 function MemberRow({ member, onEdit }: { member: MemberSummary; onEdit: (() => void) | null }) {
   const content = (
     <>
@@ -295,7 +284,6 @@ function MemberRow({ member, onEdit }: { member: MemberSummary; onEdit: (() => v
 const th = 'border-b border-border px-4 py-2.5 text-left text-xs font-semibold tracking-[.04em] whitespace-nowrap text-muted-foreground uppercase';
 const td = 'border-b border-border px-4 py-3 text-sm align-middle';
 
-/** Laptop: the table of the Design. */
 function MembersTable({ members, onEdit }: { members: MemberSummary[]; onEdit: ((member: MemberSummary) => void) | null }) {
   return (
     <table className="w-full border-collapse">
@@ -338,7 +326,6 @@ function MembersTable({ members, onEdit }: { members: MemberSummary[]; onEdit: (
   );
 }
 
-/** The Miembros screen: search while typing, Activos and Desactivados tabs, and the form to add or edit. */
 export function MembersView({
   churchName,
   members: initialMembers,
@@ -355,7 +342,6 @@ export function MembersView({
   const [form, setForm] = useState<FormTarget | null>(null);
   const [confirming, setConfirming] = useState<MemberSummary | null>(null);
   const [toast, setToast] = useState<string | null>(null);
-  // The list is the server's, asked for again after each change (see actions.ts).
   const [members, setMembers] = useState(initialMembers);
   useEffect(() => setMembers(initialMembers), [initialMembers]);
   const refresh = () => void actions.load().then(setMembers);
@@ -369,7 +355,6 @@ export function MembersView({
       .map((member) => byId.get(member.id)!);
   }, [members, query, tab]);
   const text = query.trim();
-  /** Opens the form; the last message goes away so it does not cover the buttons of a phone. */
   const openForm = (target: FormTarget) => {
     setToast(null);
     setForm(target);
@@ -393,7 +378,6 @@ export function MembersView({
         </div>
         {canWrite && (
           <div className="flex flex-wrap gap-2.5">
-            {/* Moved from the home page (issue 182): it is signed by whoever is added here. */}
             <Button asChild variant="outline" size="lg">
               <a href="/privacidad/plantilla">
                 <Download aria-hidden="true" />

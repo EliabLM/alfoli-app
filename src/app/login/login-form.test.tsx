@@ -19,7 +19,6 @@ async function enterWith(status: number) {
 
 const invalid = (label: string) => screen.getByLabelText(label).getAttribute('aria-invalid');
 
-/** Design «Login en los dos temas» (spec #78). The fields draw their red border from aria-invalid. */
 describe('LoginForm', () => {
   it('says the correo or the clave do not match and marks both fields', async () => {
     const alert = await enterWith(401);

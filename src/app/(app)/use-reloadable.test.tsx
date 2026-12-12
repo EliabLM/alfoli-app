@@ -2,11 +2,8 @@ import { act, cleanup, renderHook } from '@testing-library/react';
 import { afterEach, describe, expect, it } from 'vitest';
 import { useReloadable } from './use-reloadable';
 
-// What a screen shows when it asks the server for its figures again (issue 126).
-
 afterEach(cleanup);
 
-/** A `load` whose answers the test gives one by one, in any order. */
 function server() {
   const asked: { answer: (value: string) => Promise<void>; fail: () => Promise<void> }[] = [];
   const load = () =>
