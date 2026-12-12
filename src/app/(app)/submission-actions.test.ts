@@ -1,5 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { revalidatePath } from 'next/cache';
 import { recordCountTransferAction, recordEnvelopeAction, saveLooseCashAction } from './conciliacion/actions';
+import { recordOutflowAction } from './fondos/actions';
 import { INITIAL_FORM_STATE } from './form-state';
 import { recordAccountTransferAction, recordExpenseAction, recordIncomeAction } from './libro/actions';
 
@@ -10,9 +12,17 @@ const service = vi.hoisted(() => ({
   recordEnvelope: vi.fn(),
   recordLooseCash: vi.fn(),
   recordCountTransfer: vi.fn(),
+  recordOutflow: vi.fn(),
 }));
 
-vi.mock('@/server/treasury', () => ({ ...service, TreasuryError: class extends Error {}, EarlierSubmissionError: class extends Error {} }));
+const errors = vi.hoisted(() => {
+  class TreasuryError extends Error {
+    errors = [this.message];
+  }
+  return { TreasuryError, EarlierSubmissionError: class extends TreasuryError {} };
+});
+
+vi.mock('@/server/treasury', () => ({ ...service, ...errors }));
 vi.mock('@/server/current', () => ({ requireAppAccess: async () => ({ user: { id: 'u1' } }) }));
 vi.mock('@/server/db', () => ({ getDb: () => ({}) }));
 vi.mock('next/cache', () => ({ revalidatePath: vi.fn() }));
@@ -36,5 +46,28 @@ describe('el identificador del envío llega al servicio (issue 301)', () => {
     await action(INITIAL_FORM_STATE, form);
 
     expect(record.mock.calls[0][2]).toMatchObject({ submissionId: ID });
+  });
+
+  it('salida de un fondo (issue 305)', async () => {
+    const form = new FormData();
+    form.set('submissionId', ID);
+    form.set('fundId', 'f-1');
+
+    await recordOutflowAction(INITIAL_FORM_STATE, form);
+
+    expect(service.recordOutflow.mock.calls[0][3]).toMatchObject({ submissionId: ID });
+  });
+});
+
+describe('una salida que ya había quedado guardada (issue 305)', () => {
+  it('avisa y vuelve a pedir el libro del fondo', async () => {
+    service.recordOutflow.mockRejectedValueOnce(new errors.EarlierSubmissionError('El envío anterior sí quedó guardado'));
+    const form = new FormData();
+    form.set('fundId', 'f-1');
+
+    const state = await recordOutflowAction(INITIAL_FORM_STATE, form);
+
+    expect(state).toMatchObject({ error: 'El envío anterior sí quedó guardado', earlier: true });
+    expect(revalidatePath).toHaveBeenCalledWith('/fondos/f-1');
   });
 });
