@@ -57,7 +57,7 @@ describe('the account of each entry in the book (spec 155, issue 158)', () => {
   });
 
   it('has its column on a desktop', () => {
-    render(<EntriesTable rows={[row({}), moved]} canWrite={false} filters={null} />);
+    render(<EntriesTable rows={[row({}), moved]} canWrite={false} />);
 
     const [header, expense, transfer] = screen.getAllByRole('row');
     expect(within(header).getAllByRole('columnheader').map((cell) => cell.textContent)).toContain('Cuenta');
@@ -74,7 +74,7 @@ describe('the account of each entry in the book (spec 155, issue 158)', () => {
     expect(screen.getByText('−$200.000')).toBeTruthy();
     cleanup();
 
-    render(<EntriesTable rows={[moved]} canWrite={false} filters={null} accountId="a-np" />);
+    render(<EntriesTable rows={[moved]} canWrite={false} accountId="a-np" />);
     const [, transfer] = screen.getAllByRole('row');
     const cells = within(transfer).getAllByRole('cell').map((cell) => cell.textContent);
     expect(cells.slice(4, 6)).toEqual(['$200.000', '']);
@@ -97,7 +97,7 @@ describe('the book of the fund General (issue 173)', () => {
   });
 
   it('has no column of the fund on a desktop', () => {
-    render(<EntriesTable rows={[row({})]} canWrite={false} filters={null} />);
+    render(<EntriesTable rows={[row({})]} canWrite={false} />);
 
     const [header] = screen.getAllByRole('row');
     expect(within(header).getAllByRole('columnheader').map((cell) => cell.textContent)).toEqual([
@@ -114,7 +114,7 @@ describe('the book of the fund General (issue 173)', () => {
   it('shows the transfer of the distribution as money that leaves the General, to its fund', () => {
     expect(entryDetail(toTithes)).toBe('General → Diezmo de diezmos · Efectivo');
 
-    render(<EntriesTable rows={[toTithes]} canWrite={false} filters={null} />);
+    render(<EntriesTable rows={[toTithes]} canWrite={false} />);
     const [, transfer] = screen.getAllByRole('row');
     const cells = within(transfer).getAllByRole('cell').map((cell) => cell.textContent);
     expect(cells.slice(4)).toEqual(['', '$100.000', '$400.000']);

@@ -1,4 +1,3 @@
-import type { ReactNode } from 'react';
 import Link from 'next/link';
 import { ArrowDown, ArrowLeftRight, ArrowUp, Pencil, Undo2, Wallet } from 'lucide-react';
 import { entryTitle, type LedgerDay, type LedgerRow } from '@/domain/ledger';
@@ -98,9 +97,9 @@ export function EntriesByDay({
     <div aria-busy={busy} className={cn('flex flex-col gap-4 md:hidden', busy && 'opacity-60')}>
       {days.map((day) => (
         <section key={day.date} aria-labelledby={`day-${day.date}`} className="flex flex-col gap-1">
-          <h2 id={`day-${day.date}`} className="font-sans text-xs font-semibold tracking-[.05em] text-muted-foreground uppercase">
+          <h3 id={`day-${day.date}`} className="font-sans text-xs font-semibold tracking-[.05em] text-muted-foreground uppercase">
             {day.date === today ? `Hoy · ${dayLabel(day.date)}` : dayLabel(day.date)}
-          </h2>
+          </h3>
           <Card asChild>
             <ul className="px-3.5">
               {day.rows.map((row) => {
@@ -161,100 +160,82 @@ export function EntriesByDay({
   );
 }
 
-export const NO_MATCH = 'Ningún movimiento coincide con los filtros.';
-
 export function EntriesTable({
   rows,
   canWrite,
   newId,
-  filters,
-  footer,
   accountId,
   busy = false,
 }: {
   rows: LedgerRow[];
   canWrite: boolean;
   newId?: string;
-  filters: ReactNode;
-  footer?: ReactNode;
   accountId?: string;
   busy?: boolean;
 }) {
   return (
-    <Card asChild>
-      <section aria-labelledby="ledger-title" className="hidden flex-col md:flex">
-        <div className="flex flex-wrap items-center gap-2 border-b border-border px-4 py-3">
-          <h2 id="ledger-title" className="mr-3 text-lg font-semibold">
-            Movimientos
-          </h2>
-          {filters}
-        </div>
-        <div aria-busy={busy} className={cn('overflow-x-auto', busy && 'opacity-60')}>
-          <table className="w-full min-w-[860px] border-collapse text-sm">
-            <thead className="text-left text-xs font-semibold tracking-[.04em] whitespace-nowrap text-muted-foreground uppercase">
-              <tr className="border-b border-border">
-                <th scope="col" className="px-3 py-2.5">Fecha</th>
-                <th scope="col" className="px-3 py-2.5">Concepto</th>
-                <th scope="col" className="px-3 py-2.5">Cuenta</th>
-                <th scope="col" className="px-3 py-2.5">Estado</th>
-                <th scope="col" className="px-3 py-2.5 text-right">Ingreso</th>
-                <th scope="col" className="px-3 py-2.5 text-right">Gasto</th>
-                <th scope="col" className="px-3 py-2.5 text-right">Saldo</th>
+    <div aria-busy={busy} className={cn('hidden overflow-x-auto md:block', busy && 'opacity-60')}>
+      <table className="w-full min-w-[860px] border-collapse text-sm">
+        <thead className="text-left text-xs font-semibold tracking-[.04em] whitespace-nowrap text-muted-foreground uppercase">
+          <tr className="border-b border-border">
+            <th scope="col" className="px-3 py-2.5">Fecha</th>
+            <th scope="col" className="px-3 py-2.5">Concepto</th>
+            <th scope="col" className="px-3 py-2.5">Cuenta</th>
+            <th scope="col" className="px-3 py-2.5">Estado</th>
+            <th scope="col" className="px-3 py-2.5 text-right">Ingreso</th>
+            <th scope="col" className="px-3 py-2.5 text-right">Gasto</th>
+            <th scope="col" className="px-3 py-2.5 text-right">Saldo</th>
+          </tr>
+        </thead>
+        <tbody>
+          {rows.map((row) => {
+            const action = rowAction(row, canWrite);
+            const move = accountMove(row, accountId);
+            const income = move !== null ? (move > 0n ? move : null) : row.income;
+            const expense = move !== null ? (move < 0n ? -move : null) : row.expense;
+            return (
+              <tr key={row.id} className={cn('border-b border-border last:border-b-0', row.id === newId && 'bg-new-row')}>
+                <td className="px-3 py-3 whitespace-nowrap text-muted-foreground tabular-nums">{dayLabel(row.date)}</td>
+                <td className="px-3 py-3">
+                  <span className="flex flex-col gap-0.5">
+                    <span className="font-semibold break-words">{entryTitle(row)}</span>
+                    {sub(row) && <span className="text-xs text-muted-foreground">{sub(row)}</span>}
+                    {row.reversal && <span className="text-xs break-words text-muted-foreground">Motivo: {row.reversal.reason}</span>}
+                    {moves(row) && move === null && (
+                      <span className="text-xs text-muted-foreground tabular-nums">Traslado de {formatPesos(row.amount)}</span>
+                    )}
+                    {balanceNote(row) && <span className="text-xs text-muted-foreground tabular-nums">{balanceNote(row)}</span>}
+                  </span>
+                </td>
+                <td className="px-3 py-3">{accountText(row)}</td>
+                <td className="px-3 py-3">
+                  <span className="flex items-center gap-1">
+                    <Badge variant={row.reconciled ? 'reconciled' : 'pending'}>{status(row)}</Badge>
+                    <ReversedBadge row={row} />
+                    {action && (
+                      <Link
+                        href={action.href}
+                        aria-label={action.label}
+                        title={action.title}
+                        className="inline-flex size-9 items-center justify-center rounded-lg text-primary outline-none hover:bg-accent focus-visible:ring-[3px] focus-visible:ring-ring/40"
+                      >
+                        <action.Icon aria-hidden="true" className="size-4" />
+                      </Link>
+                    )}
+                  </span>
+                </td>
+                <td className="px-3 py-3 text-right font-bold whitespace-nowrap text-income tabular-nums">
+                  {income === null ? '' : formatPesos(income)}
+                </td>
+                <td className="px-3 py-3 text-right font-bold whitespace-nowrap tabular-nums">
+                  {expense === null ? '' : formatPesos(expense)}
+                </td>
+                <td className="px-3 py-3 text-right whitespace-nowrap tabular-nums">{formatPesos(row.balance)}</td>
               </tr>
-            </thead>
-            <tbody>
-              {rows.map((row) => {
-                const action = rowAction(row, canWrite);
-                const move = accountMove(row, accountId);
-                const income = move !== null ? (move > 0n ? move : null) : row.income;
-                const expense = move !== null ? (move < 0n ? -move : null) : row.expense;
-                return (
-                  <tr key={row.id} className={cn('border-b border-border last:border-b-0', row.id === newId && 'bg-new-row')}>
-                    <td className="px-3 py-3 whitespace-nowrap text-muted-foreground tabular-nums">{dayLabel(row.date)}</td>
-                    <td className="px-3 py-3">
-                      <span className="flex flex-col gap-0.5">
-                        <span className="font-semibold break-words">{entryTitle(row)}</span>
-                        {sub(row) && <span className="text-xs text-muted-foreground">{sub(row)}</span>}
-                        {row.reversal && <span className="text-xs break-words text-muted-foreground">Motivo: {row.reversal.reason}</span>}
-                        {moves(row) && move === null && (
-                          <span className="text-xs text-muted-foreground tabular-nums">Traslado de {formatPesos(row.amount)}</span>
-                        )}
-                        {balanceNote(row) && <span className="text-xs text-muted-foreground tabular-nums">{balanceNote(row)}</span>}
-                      </span>
-                    </td>
-                    <td className="px-3 py-3">{accountText(row)}</td>
-                    <td className="px-3 py-3">
-                      <span className="flex items-center gap-1">
-                        <Badge variant={row.reconciled ? 'reconciled' : 'pending'}>{status(row)}</Badge>
-                        <ReversedBadge row={row} />
-                        {action && (
-                          <Link
-                            href={action.href}
-                            aria-label={action.label}
-                            title={action.title}
-                            className="inline-flex size-9 items-center justify-center rounded-lg text-primary outline-none hover:bg-accent focus-visible:ring-[3px] focus-visible:ring-ring/40"
-                          >
-                            <action.Icon aria-hidden="true" className="size-4" />
-                          </Link>
-                        )}
-                      </span>
-                    </td>
-                    <td className="px-3 py-3 text-right font-bold whitespace-nowrap text-income tabular-nums">
-                      {income === null ? '' : formatPesos(income)}
-                    </td>
-                    <td className="px-3 py-3 text-right font-bold whitespace-nowrap tabular-nums">
-                      {expense === null ? '' : formatPesos(expense)}
-                    </td>
-                    <td className="px-3 py-3 text-right whitespace-nowrap tabular-nums">{formatPesos(row.balance)}</td>
-                  </tr>
-                );
-              })}
-            </tbody>
-          </table>
-        </div>
-        {rows.length === 0 && <p className="px-4 py-8 text-center text-[15px] text-muted-foreground">{NO_MATCH}</p>}
-        {footer}
-      </section>
-    </Card>
+            );
+          })}
+        </tbody>
+      </table>
+    </div>
   );
 }

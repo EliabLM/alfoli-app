@@ -10,14 +10,15 @@ import { formatPesos } from '@/domain/money';
 import { dayLabel } from '@/domain/time';
 import { Alert } from '@/components/ui/alert';
 import { Card } from '@/components/ui/card';
+import { FilterBar, ListSection, NoResults } from '../filter-bar';
 import { NotLoaded } from '../load-state';
 import { LoadMore } from '../load-more';
 import { usePages, type PagesRequest } from '../use-pages';
 import type { AccountOption } from './account-picker';
 import { Balances, OverdrawnAccounts } from './balances';
-import { EntriesByDay, EntriesTable, NO_MATCH } from './entries';
+import { EntriesByDay, EntriesTable } from './entries';
 import type { FundOption } from './entry-form';
-import { FilterPills, FilterSheet, FilterSummary, MOVEMENTS } from './filters';
+import { ledgerFilterFields, MOVEMENTS } from './filters';
 import type { LedgerBook } from './load-book';
 import { RecordButtons, RecordEntryProvider, RecordFirstButton } from './record-entry';
 import { RECORD_TITHE_PATH } from './record-tithe-path';
@@ -86,10 +87,7 @@ export function LedgerView({
     return account ? [{ name: account.name, amount: formatPesos(balance.get(id) ?? 0n) }] : [];
   });
 
-  const loadMore = (className: string) =>
-    !waiting && (
-      <LoadMore shown={rows.length} total={total} noun={MOVEMENTS} filtered={filtering} status={moreStatus} onMore={more} className={className} />
-    );
+  const clear = () => setFilters({});
 
   const page = (
     <main className="mx-auto flex max-w-[1240px] flex-col gap-4 px-4 pt-4 pb-24 md:gap-5 md:px-8 md:pt-7 md:pb-12">
@@ -99,7 +97,6 @@ export function LedgerView({
           <h1 className="text-[28px] leading-[34px] font-semibold md:text-[32px] md:leading-10">Libro</h1>
           <p className="text-sm text-muted-foreground">{lastReconciliation}</p>
         </div>
-        {current && !empty && <FilterSheet options={options} filters={filters} onChange={setFilters} total={total} waiting={waiting} />}
         {canWrite && <RecordButtons bookEmpty={current && empty} />}
       </header>
 
@@ -142,26 +139,46 @@ export function LedgerView({
             accountId={filters.accountId}
             onPickAccount={pickAccount}
           />
-          {filtering && <FilterSummary shown={rows.length} total={total} waiting={waiting} onClear={() => setFilters({})} />}
-          {total === 0 && <Card className="border-dashed px-5 py-8 text-center text-[15px] text-muted-foreground md:hidden">{NO_MATCH}</Card>}
-          <EntriesByDay
-            days={ledgerByDay([...rows].reverse())}
-            today={today}
-            canWrite={canWrite}
-            newId={newId}
-            accountId={book.filters.accountId}
-            busy={waiting}
-          />
-          <EntriesTable
-            rows={rows}
-            canWrite={canWrite}
-            newId={newId}
-            accountId={book.filters.accountId}
-            busy={waiting}
-            filters={<FilterPills options={options} filters={filters} onChange={setFilters} />}
-            footer={loadMore('border-t border-border px-4 py-4')}
-          />
-          {loadMore('md:hidden')}
+          <ListSection titleId="ledger-title">
+            <FilterBar
+              title="Movimientos"
+              titleId="ledger-title"
+              groupLabel="Filtros del libro"
+              sheetTitle="Filtrar el libro"
+              filters={ledgerFilterFields(options, filters, setFilters)}
+              shown={rows.length}
+              total={total}
+              noun={MOVEMENTS}
+              waiting={waiting}
+              onClear={clear}
+            />
+            {total === 0 && !waiting ? (
+              <NoResults title="Ningún movimiento coincide con los filtros." onClear={clear} />
+            ) : (
+              <>
+                <EntriesByDay
+                  days={ledgerByDay([...rows].reverse())}
+                  today={today}
+                  canWrite={canWrite}
+                  newId={newId}
+                  accountId={book.filters.accountId}
+                  busy={waiting}
+                />
+                <EntriesTable rows={rows} canWrite={canWrite} newId={newId} accountId={book.filters.accountId} busy={waiting} />
+              </>
+            )}
+            {!waiting && (
+              <LoadMore
+                shown={rows.length}
+                total={total}
+                noun={MOVEMENTS}
+                filtered={filtering}
+                status={moreStatus}
+                onMore={more}
+                className="md:border-t md:border-border md:px-4 md:py-4"
+              />
+            )}
+          </ListSection>
         </>
       )}
 
