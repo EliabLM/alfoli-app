@@ -1,6 +1,7 @@
 import { dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { FlatCompat } from '@eslint/eslintrc';
+import { noComments, RULE_ID } from './scripts/lint/no-comments.ts';
 
 const compat = new FlatCompat({ baseDirectory: dirname(fileURLToPath(import.meta.url)) });
 
@@ -31,6 +32,11 @@ const config = [
         })),
       ],
     },
+  },
+  {
+    files: ['**/*.{js,jsx,mjs,cjs,ts,tsx,mts,cts}'],
+    plugins: { alfoli: { rules: { 'no-comments': noComments } } },
+    rules: { [RULE_ID]: 'error' },
   },
 ];
 

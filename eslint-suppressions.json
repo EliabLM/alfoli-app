@@ -1,0 +1,1877 @@
+{
+  "e2e/accounts.spec.ts": {
+    "alfoli/no-comments": {
+      "count": 9
+    }
+  },
+  "e2e/anonymous-tithe.spec.ts": {
+    "alfoli/no-comments": {
+      "count": 9
+    }
+  },
+  "e2e/audit-log.spec.ts": {
+    "alfoli/no-comments": {
+      "count": 8
+    }
+  },
+  "e2e/brand.spec.ts": {
+    "alfoli/no-comments": {
+      "count": 3
+    }
+  },
+  "e2e/cash-offerings.spec.ts": {
+    "alfoli/no-comments": {
+      "count": 8
+    }
+  },
+  "e2e/catalogs.spec.ts": {
+    "alfoli/no-comments": {
+      "count": 5
+    }
+  },
+  "e2e/count-page.ts": {
+    "alfoli/no-comments": {
+      "count": 5
+    }
+  },
+  "e2e/count-transfers.spec.ts": {
+    "alfoli/no-comments": {
+      "count": 14
+    }
+  },
+  "e2e/count.spec.ts": {
+    "alfoli/no-comments": {
+      "count": 7
+    }
+  },
+  "e2e/counted-cash.spec.ts": {
+    "alfoli/no-comments": {
+      "count": 11
+    }
+  },
+  "e2e/distribution-journey.spec.ts": {
+    "alfoli/no-comments": {
+      "count": 8
+    }
+  },
+  "e2e/distribution-name-column.spec.ts": {
+    "alfoli/no-comments": {
+      "count": 10
+    }
+  },
+  "e2e/distribution.spec.ts": {
+    "alfoli/no-comments": {
+      "count": 9
+    }
+  },
+  "e2e/expenses.spec.ts": {
+    "alfoli/no-comments": {
+      "count": 6
+    }
+  },
+  "e2e/fixtures.ts": {
+    "alfoli/no-comments": {
+      "count": 1
+    }
+  },
+  "e2e/fortnight-summary.spec.ts": {
+    "alfoli/no-comments": {
+      "count": 12
+    }
+  },
+  "e2e/fund-ledger.spec.ts": {
+    "alfoli/no-comments": {
+      "count": 8
+    }
+  },
+  "e2e/funds-journey.spec.ts": {
+    "alfoli/no-comments": {
+      "count": 13
+    }
+  },
+  "e2e/funds.spec.ts": {
+    "alfoli/no-comments": {
+      "count": 7
+    }
+  },
+  "e2e/global-setup.ts": {
+    "alfoli/no-comments": {
+      "count": 3
+    }
+  },
+  "e2e/home-balances.spec.ts": {
+    "alfoli/no-comments": {
+      "count": 3
+    }
+  },
+  "e2e/home-last-meeting.spec.ts": {
+    "alfoli/no-comments": {
+      "count": 1
+    }
+  },
+  "e2e/home-trend-negative.spec.ts": {
+    "alfoli/no-comments": {
+      "count": 3
+    }
+  },
+  "e2e/home-trend.spec.ts": {
+    "alfoli/no-comments": {
+      "count": 8
+    }
+  },
+  "e2e/home.spec.ts": {
+    "alfoli/no-comments": {
+      "count": 6
+    }
+  },
+  "e2e/income-date.spec.ts": {
+    "alfoli/no-comments": {
+      "count": 4
+    }
+  },
+  "e2e/layout.ts": {
+    "alfoli/no-comments": {
+      "count": 2
+    }
+  },
+  "e2e/ledger-accounts.spec.ts": {
+    "alfoli/no-comments": {
+      "count": 4
+    }
+  },
+  "e2e/ledger-filters.spec.ts": {
+    "alfoli/no-comments": {
+      "count": 12
+    }
+  },
+  "e2e/ledger-loading.spec.ts": {
+    "alfoli/no-comments": {
+      "count": 11
+    }
+  },
+  "e2e/ledger-page.ts": {
+    "alfoli/no-comments": {
+      "count": 13
+    }
+  },
+  "e2e/ledger.spec.ts": {
+    "alfoli/no-comments": {
+      "count": 5
+    }
+  },
+  "e2e/line-items-page.ts": {
+    "alfoli/no-comments": {
+      "count": 1
+    }
+  },
+  "e2e/load-error.spec.ts": {
+    "alfoli/no-comments": {
+      "count": 10
+    }
+  },
+  "e2e/long-texts.spec.ts": {
+    "alfoli/no-comments": {
+      "count": 14
+    }
+  },
+  "e2e/members.spec.ts": {
+    "alfoli/no-comments": {
+      "count": 16
+    }
+  },
+  "e2e/ministries.spec.ts": {
+    "alfoli/no-comments": {
+      "count": 1
+    }
+  },
+  "e2e/minutes.spec.ts": {
+    "alfoli/no-comments": {
+      "count": 25
+    }
+  },
+  "e2e/navigation.spec.ts": {
+    "alfoli/no-comments": {
+      "count": 1
+    }
+  },
+  "e2e/navigation.ts": {
+    "alfoli/no-comments": {
+      "count": 6
+    }
+  },
+  "e2e/new-member.spec.ts": {
+    "alfoli/no-comments": {
+      "count": 10
+    }
+  },
+  "e2e/new-row.spec.ts": {
+    "alfoli/no-comments": {
+      "count": 3
+    }
+  },
+  "e2e/not-found.spec.ts": {
+    "alfoli/no-comments": {
+      "count": 3
+    }
+  },
+  "e2e/offline.ts": {
+    "alfoli/no-comments": {
+      "count": 2
+    }
+  },
+  "e2e/opening-balances.spec.ts": {
+    "alfoli/no-comments": {
+      "count": 7
+    }
+  },
+  "e2e/own-church.ts": {
+    "alfoli/no-comments": {
+      "count": 3
+    }
+  },
+  "e2e/password-forms.spec.ts": {
+    "alfoli/no-comments": {
+      "count": 5
+    }
+  },
+  "e2e/password.spec.ts": {
+    "alfoli/no-comments": {
+      "count": 5
+    }
+  },
+  "e2e/pastors.spec.ts": {
+    "alfoli/no-comments": {
+      "count": 19
+    }
+  },
+  "e2e/pending-entry.spec.ts": {
+    "alfoli/no-comments": {
+      "count": 7
+    }
+  },
+  "e2e/privacy.spec.ts": {
+    "alfoli/no-comments": {
+      "count": 7
+    }
+  },
+  "e2e/profile-name.spec.ts": {
+    "alfoli/no-comments": {
+      "count": 4
+    }
+  },
+  "e2e/profile.spec.ts": {
+    "alfoli/no-comments": {
+      "count": 5
+    }
+  },
+  "e2e/real-money.spec.ts": {
+    "alfoli/no-comments": {
+      "count": 2
+    }
+  },
+  "e2e/reconciliation.spec.ts": {
+    "alfoli/no-comments": {
+      "count": 8
+    }
+  },
+  "e2e/refused-in-view.spec.ts": {
+    "alfoli/no-comments": {
+      "count": 6
+    }
+  },
+  "e2e/refused-lists.spec.ts": {
+    "alfoli/no-comments": {
+      "count": 4
+    }
+  },
+  "e2e/refused-radios.spec.ts": {
+    "alfoli/no-comments": {
+      "count": 7
+    }
+  },
+  "e2e/reversal.spec.ts": {
+    "alfoli/no-comments": {
+      "count": 5
+    }
+  },
+  "e2e/sidebar.spec.ts": {
+    "alfoli/no-comments": {
+      "count": 2
+    }
+  },
+  "e2e/sign-in.spec.ts": {
+    "alfoli/no-comments": {
+      "count": 4
+    }
+  },
+  "e2e/theme.spec.ts": {
+    "alfoli/no-comments": {
+      "count": 5
+    }
+  },
+  "e2e/tithe-keyboard.spec.ts": {
+    "alfoli/no-comments": {
+      "count": 6
+    }
+  },
+  "e2e/tithe-of-tithes.spec.ts": {
+    "alfoli/no-comments": {
+      "count": 4
+    }
+  },
+  "e2e/tithe-totals-error.spec.ts": {
+    "alfoli/no-comments": {
+      "count": 5
+    }
+  },
+  "e2e/tithe-totals.spec.ts": {
+    "alfoli/no-comments": {
+      "count": 12
+    }
+  },
+  "e2e/tithe.spec.ts": {
+    "alfoli/no-comments": {
+      "count": 10
+    }
+  },
+  "e2e/titles.spec.ts": {
+    "alfoli/no-comments": {
+      "count": 1
+    }
+  },
+  "e2e/transfers.spec.ts": {
+    "alfoli/no-comments": {
+      "count": 3
+    }
+  },
+  "e2e/warnings.spec.ts": {
+    "alfoli/no-comments": {
+      "count": 5
+    }
+  },
+  "eslint.config.mjs": {
+    "alfoli/no-comments": {
+      "count": 4
+    }
+  },
+  "next.config.ts": {
+    "alfoli/no-comments": {
+      "count": 1
+    }
+  },
+  "playwright.config.ts": {
+    "alfoli/no-comments": {
+      "count": 4
+    }
+  },
+  "prisma.config.ts": {
+    "alfoli/no-comments": {
+      "count": 2
+    }
+  },
+  "scripts/create-church.ts": {
+    "alfoli/no-comments": {
+      "count": 2
+    }
+  },
+  "scripts/db/provision-roles.mjs": {
+    "alfoli/no-comments": {
+      "count": 9
+    }
+  },
+  "src/app/(app)/(home)/balances.test.tsx": {
+    "alfoli/no-comments": {
+      "count": 1
+    }
+  },
+  "src/app/(app)/(home)/balances.tsx": {
+    "alfoli/no-comments": {
+      "count": 4
+    }
+  },
+  "src/app/(app)/(home)/error.tsx": {
+    "alfoli/no-comments": {
+      "count": 1
+    }
+  },
+  "src/app/(app)/(home)/last-meeting.test.tsx": {
+    "alfoli/no-comments": {
+      "count": 1
+    }
+  },
+  "src/app/(app)/(home)/last-meeting.tsx": {
+    "alfoli/no-comments": {
+      "count": 4
+    }
+  },
+  "src/app/(app)/(home)/loading.tsx": {
+    "alfoli/no-comments": {
+      "count": 1
+    }
+  },
+  "src/app/(app)/(home)/next-meeting.test.tsx": {
+    "alfoli/no-comments": {
+      "count": 1
+    }
+  },
+  "src/app/(app)/(home)/next-meeting.tsx": {
+    "alfoli/no-comments": {
+      "count": 5
+    }
+  },
+  "src/app/(app)/(home)/page.tsx": {
+    "alfoli/no-comments": {
+      "count": 2
+    }
+  },
+  "src/app/(app)/(home)/trend.test.tsx": {
+    "alfoli/no-comments": {
+      "count": 3
+    }
+  },
+  "src/app/(app)/(home)/trend.tsx": {
+    "alfoli/no-comments": {
+      "count": 6
+    }
+  },
+  "src/app/(app)/app-nav.tsx": {
+    "alfoli/no-comments": {
+      "count": 3
+    }
+  },
+  "src/app/(app)/app-sidebar.test.tsx": {
+    "alfoli/no-comments": {
+      "count": 9
+    }
+  },
+  "src/app/(app)/app-sidebar.tsx": {
+    "alfoli/no-comments": {
+      "count": 4
+    }
+  },
+  "src/app/(app)/bitacora/[id]/page.tsx": {
+    "alfoli/no-comments": {
+      "count": 2
+    }
+  },
+  "src/app/(app)/bitacora/actions.ts": {
+    "alfoli/no-comments": {
+      "count": 1
+    }
+  },
+  "src/app/(app)/bitacora/audit-skeleton.tsx": {
+    "alfoli/no-comments": {
+      "count": 1
+    }
+  },
+  "src/app/(app)/bitacora/audit-view.test.tsx": {
+    "alfoli/no-comments": {
+      "count": 1
+    }
+  },
+  "src/app/(app)/bitacora/audit-view.tsx": {
+    "alfoli/no-comments": {
+      "count": 6
+    }
+  },
+  "src/app/(app)/bitacora/back-link.tsx": {
+    "alfoli/no-comments": {
+      "count": 1
+    }
+  },
+  "src/app/(app)/bitacora/changes.tsx": {
+    "alfoli/no-comments": {
+      "count": 1
+    }
+  },
+  "src/app/(app)/bitacora/error.tsx": {
+    "alfoli/no-comments": {
+      "count": 1
+    }
+  },
+  "src/app/(app)/bitacora/items.ts": {
+    "alfoli/no-comments": {
+      "count": 6
+    }
+  },
+  "src/app/(app)/bitacora/loading.tsx": {
+    "alfoli/no-comments": {
+      "count": 1
+    }
+  },
+  "src/app/(app)/bitacora/page.tsx": {
+    "alfoli/no-comments": {
+      "count": 1
+    }
+  },
+  "src/app/(app)/catalogos/catalog-forms.tsx": {
+    "alfoli/no-comments": {
+      "count": 2
+    }
+  },
+  "src/app/(app)/catalogos/catalog-page.tsx": {
+    "alfoli/no-comments": {
+      "count": 1
+    }
+  },
+  "src/app/(app)/conciliacion/[id]/minutes-control.test.tsx": {
+    "alfoli/no-comments": {
+      "count": 1
+    }
+  },
+  "src/app/(app)/conciliacion/[id]/minutes-control.tsx": {
+    "alfoli/no-comments": {
+      "count": 3
+    }
+  },
+  "src/app/(app)/conciliacion/[id]/minutes-nav.tsx": {
+    "alfoli/no-comments": {
+      "count": 2
+    }
+  },
+  "src/app/(app)/conciliacion/[id]/minutes-print-sheet.test.tsx": {
+    "alfoli/no-comments": {
+      "count": 2
+    }
+  },
+  "src/app/(app)/conciliacion/[id]/minutes-print-sheet.tsx": {
+    "alfoli/no-comments": {
+      "count": 11
+    }
+  },
+  "src/app/(app)/conciliacion/[id]/minutes-sheet.test.tsx": {
+    "alfoli/no-comments": {
+      "count": 5
+    }
+  },
+  "src/app/(app)/conciliacion/[id]/minutes-sheet.tsx": {
+    "alfoli/no-comments": {
+      "count": 18
+    }
+  },
+  "src/app/(app)/conciliacion/[id]/page.tsx": {
+    "alfoli/no-comments": {
+      "count": 3
+    }
+  },
+  "src/app/(app)/conciliacion/[id]/print-button.tsx": {
+    "alfoli/no-comments": {
+      "count": 1
+    }
+  },
+  "src/app/(app)/conciliacion/actions.ts": {
+    "alfoli/no-comments": {
+      "count": 11
+    }
+  },
+  "src/app/(app)/conciliacion/block.tsx": {
+    "alfoli/no-comments": {
+      "count": 2
+    }
+  },
+  "src/app/(app)/conciliacion/count-section.tsx": {
+    "alfoli/no-comments": {
+      "count": 16
+    }
+  },
+  "src/app/(app)/conciliacion/counted-cash.tsx": {
+    "alfoli/no-comments": {
+      "count": 7
+    }
+  },
+  "src/app/(app)/conciliacion/difference-badge.test.tsx": {
+    "alfoli/no-comments": {
+      "count": 2
+    }
+  },
+  "src/app/(app)/conciliacion/distribution-section.test.tsx": {
+    "alfoli/no-comments": {
+      "count": 7
+    }
+  },
+  "src/app/(app)/conciliacion/distribution-section.tsx": {
+    "alfoli/no-comments": {
+      "count": 44
+    }
+  },
+  "src/app/(app)/conciliacion/fortnight-summary.test.tsx": {
+    "alfoli/no-comments": {
+      "count": 1
+    }
+  },
+  "src/app/(app)/conciliacion/fortnight-summary.tsx": {
+    "alfoli/no-comments": {
+      "count": 2
+    }
+  },
+  "src/app/(app)/conciliacion/loose-cash.tsx": {
+    "alfoli/no-comments": {
+      "count": 7
+    }
+  },
+  "src/app/(app)/conciliacion/opening-parts.tsx": {
+    "alfoli/no-comments": {
+      "count": 1
+    }
+  },
+  "src/app/(app)/conciliacion/opening-section.tsx": {
+    "alfoli/no-comments": {
+      "count": 10
+    }
+  },
+  "src/app/(app)/conciliacion/or-offline.ts": {
+    "alfoli/no-comments": {
+      "count": 2
+    }
+  },
+  "src/app/(app)/conciliacion/page.tsx": {
+    "alfoli/no-comments": {
+      "count": 4
+    }
+  },
+  "src/app/(app)/conciliacion/part-tabs.tsx": {
+    "alfoli/no-comments": {
+      "count": 10
+    }
+  },
+  "src/app/(app)/conciliacion/real-money-section.test.tsx": {
+    "alfoli/no-comments": {
+      "count": 1
+    }
+  },
+  "src/app/(app)/conciliacion/real-money-section.tsx": {
+    "alfoli/no-comments": {
+      "count": 8
+    }
+  },
+  "src/app/(app)/conciliacion/reconciliation-forms.test.tsx": {
+    "alfoli/no-comments": {
+      "count": 1
+    }
+  },
+  "src/app/(app)/conciliacion/reconciliation-forms.tsx": {
+    "alfoli/no-comments": {
+      "count": 12
+    }
+  },
+  "src/app/(app)/conciliacion/reconciliation-steps.tsx": {
+    "alfoli/no-comments": {
+      "count": 6
+    }
+  },
+  "src/app/(app)/conciliacion/reconciliation-view.tsx": {
+    "alfoli/no-comments": {
+      "count": 15
+    }
+  },
+  "src/app/(app)/conciliacion/tithe-keys-help.tsx": {
+    "alfoli/no-comments": {
+      "count": 2
+    }
+  },
+  "src/app/(app)/conciliacion/transfers.tsx": {
+    "alfoli/no-comments": {
+      "count": 23
+    }
+  },
+  "src/app/(app)/cuentas/accounts-view.test.tsx": {
+    "alfoli/no-comments": {
+      "count": 2
+    }
+  },
+  "src/app/(app)/cuentas/accounts-view.tsx": {
+    "alfoli/no-comments": {
+      "count": 11
+    }
+  },
+  "src/app/(app)/cuentas/actions.ts": {
+    "alfoli/no-comments": {
+      "count": 6
+    }
+  },
+  "src/app/(app)/cuentas/error.tsx": {
+    "alfoli/no-comments": {
+      "count": 1
+    }
+  },
+  "src/app/(app)/cuentas/loading.tsx": {
+    "alfoli/no-comments": {
+      "count": 1
+    }
+  },
+  "src/app/(app)/cuentas/page.tsx": {
+    "alfoli/no-comments": {
+      "count": 1
+    }
+  },
+  "src/app/(app)/equipo/actions.ts": {
+    "alfoli/no-comments": {
+      "count": 2
+    }
+  },
+  "src/app/(app)/equipo/page.tsx": {
+    "alfoli/no-comments": {
+      "count": 1
+    }
+  },
+  "src/app/(app)/equipo/team-view.tsx": {
+    "alfoli/no-comments": {
+      "count": 6
+    }
+  },
+  "src/app/(app)/fondos/(list)/error.tsx": {
+    "alfoli/no-comments": {
+      "count": 1
+    }
+  },
+  "src/app/(app)/fondos/(list)/loading.tsx": {
+    "alfoli/no-comments": {
+      "count": 1
+    }
+  },
+  "src/app/(app)/fondos/(list)/page.tsx": {
+    "alfoli/no-comments": {
+      "count": 1
+    }
+  },
+  "src/app/(app)/fondos/[id]/fund-ledger-view.test.tsx": {
+    "alfoli/no-comments": {
+      "count": 3
+    }
+  },
+  "src/app/(app)/fondos/[id]/fund-ledger-view.tsx": {
+    "alfoli/no-comments": {
+      "count": 15
+    }
+  },
+  "src/app/(app)/fondos/[id]/page.tsx": {
+    "alfoli/no-comments": {
+      "count": 2
+    }
+  },
+  "src/app/(app)/fondos/actions.ts": {
+    "alfoli/no-comments": {
+      "count": 5
+    }
+  },
+  "src/app/(app)/fondos/create-fund-dialog.tsx": {
+    "alfoli/no-comments": {
+      "count": 4
+    }
+  },
+  "src/app/(app)/fondos/funds-view.test.tsx": {
+    "alfoli/no-comments": {
+      "count": 2
+    }
+  },
+  "src/app/(app)/fondos/funds-view.tsx": {
+    "alfoli/no-comments": {
+      "count": 9
+    }
+  },
+  "src/app/(app)/form-state.ts": {
+    "alfoli/no-comments": {
+      "count": 1
+    }
+  },
+  "src/app/(app)/layout.tsx": {
+    "alfoli/no-comments": {
+      "count": 1
+    }
+  },
+  "src/app/(app)/libro/(book)/diezmo/page.tsx": {
+    "alfoli/no-comments": {
+      "count": 1
+    }
+  },
+  "src/app/(app)/libro/(book)/loading.tsx": {
+    "alfoli/no-comments": {
+      "count": 1
+    }
+  },
+  "src/app/(app)/libro/(book)/page.tsx": {
+    "alfoli/no-comments": {
+      "count": 3
+    }
+  },
+  "src/app/(app)/libro/(book)/trasladar/[accountId]/page.tsx": {
+    "alfoli/no-comments": {
+      "count": 1
+    }
+  },
+  "src/app/(app)/libro/[id]/anular/page.tsx": {
+    "alfoli/no-comments": {
+      "count": 3
+    }
+  },
+  "src/app/(app)/libro/[id]/anular/reversal-form.tsx": {
+    "alfoli/no-comments": {
+      "count": 1
+    }
+  },
+  "src/app/(app)/libro/[id]/editar/entry-edit-form.tsx": {
+    "alfoli/no-comments": {
+      "count": 8
+    }
+  },
+  "src/app/(app)/libro/[id]/editar/page.tsx": {
+    "alfoli/no-comments": {
+      "count": 9
+    }
+  },
+  "src/app/(app)/libro/account-picker.tsx": {
+    "alfoli/no-comments": {
+      "count": 9
+    }
+  },
+  "src/app/(app)/libro/actions.ts": {
+    "alfoli/no-comments": {
+      "count": 9
+    }
+  },
+  "src/app/(app)/libro/amount-field.test.tsx": {
+    "alfoli/no-comments": {
+      "count": 1
+    }
+  },
+  "src/app/(app)/libro/balances.tsx": {
+    "alfoli/no-comments": {
+      "count": 5
+    }
+  },
+  "src/app/(app)/libro/entries.test.tsx": {
+    "alfoli/no-comments": {
+      "count": 1
+    }
+  },
+  "src/app/(app)/libro/entries.tsx": {
+    "alfoli/no-comments": {
+      "count": 15
+    }
+  },
+  "src/app/(app)/libro/entry-edit-form.test.tsx": {
+    "alfoli/no-comments": {
+      "count": 1
+    }
+  },
+  "src/app/(app)/libro/entry-form.test.tsx": {
+    "alfoli/no-comments": {
+      "count": 7
+    }
+  },
+  "src/app/(app)/libro/entry-form.tsx": {
+    "alfoli/no-comments": {
+      "count": 45
+    }
+  },
+  "src/app/(app)/libro/error.tsx": {
+    "alfoli/no-comments": {
+      "count": 1
+    }
+  },
+  "src/app/(app)/libro/filters.tsx": {
+    "alfoli/no-comments": {
+      "count": 5
+    }
+  },
+  "src/app/(app)/libro/ledger-skeleton.tsx": {
+    "alfoli/no-comments": {
+      "count": 1
+    }
+  },
+  "src/app/(app)/libro/ledger-view.tsx": {
+    "alfoli/no-comments": {
+      "count": 14
+    }
+  },
+  "src/app/(app)/libro/member-catalog.tsx": {
+    "alfoli/no-comments": {
+      "count": 2
+    }
+  },
+  "src/app/(app)/libro/member-picker.test.tsx": {
+    "alfoli/no-comments": {
+      "count": 4
+    }
+  },
+  "src/app/(app)/libro/new-member-dialog.tsx": {
+    "alfoli/no-comments": {
+      "count": 11
+    }
+  },
+  "src/app/(app)/libro/new-member.test.tsx": {
+    "alfoli/no-comments": {
+      "count": 9
+    }
+  },
+  "src/app/(app)/libro/record-entry.tsx": {
+    "alfoli/no-comments": {
+      "count": 20
+    }
+  },
+  "src/app/(app)/libro/record-tithe-path.ts": {
+    "alfoli/no-comments": {
+      "count": 1
+    }
+  },
+  "src/app/(app)/libro/tithe-totals.tsx": {
+    "alfoli/no-comments": {
+      "count": 5
+    }
+  },
+  "src/app/(app)/libro/transfer-forms.test.tsx": {
+    "alfoli/no-comments": {
+      "count": 1
+    }
+  },
+  "src/app/(app)/libro/transfer-forms.tsx": {
+    "alfoli/no-comments": {
+      "count": 8
+    }
+  },
+  "src/app/(app)/libro/transfer-path.ts": {
+    "alfoli/no-comments": {
+      "count": 2
+    }
+  },
+  "src/app/(app)/load-state.tsx": {
+    "alfoli/no-comments": {
+      "count": 4
+    }
+  },
+  "src/app/(app)/mas/page.test.tsx": {
+    "alfoli/no-comments": {
+      "count": 3
+    }
+  },
+  "src/app/(app)/mas/page.tsx": {
+    "alfoli/no-comments": {
+      "count": 1
+    }
+  },
+  "src/app/(app)/miembros/actions.ts": {
+    "alfoli/no-comments": {
+      "count": 8
+    }
+  },
+  "src/app/(app)/miembros/error.tsx": {
+    "alfoli/no-comments": {
+      "count": 1
+    }
+  },
+  "src/app/(app)/miembros/loading.tsx": {
+    "alfoli/no-comments": {
+      "count": 1
+    }
+  },
+  "src/app/(app)/miembros/members-skeleton.tsx": {
+    "alfoli/no-comments": {
+      "count": 1
+    }
+  },
+  "src/app/(app)/miembros/members-view.test.tsx": {
+    "alfoli/no-comments": {
+      "count": 3
+    }
+  },
+  "src/app/(app)/miembros/members-view.tsx": {
+    "alfoli/no-comments": {
+      "count": 16
+    }
+  },
+  "src/app/(app)/miembros/page.tsx": {
+    "alfoli/no-comments": {
+      "count": 1
+    }
+  },
+  "src/app/(app)/ministerios/actions.ts": {
+    "alfoli/no-comments": {
+      "count": 1
+    }
+  },
+  "src/app/(app)/navigation.ts": {
+    "alfoli/no-comments": {
+      "count": 5
+    }
+  },
+  "src/app/(app)/perfil/actions.ts": {
+    "alfoli/no-comments": {
+      "count": 3
+    }
+  },
+  "src/app/(app)/perfil/error.tsx": {
+    "alfoli/no-comments": {
+      "count": 2
+    }
+  },
+  "src/app/(app)/perfil/loading.tsx": {
+    "alfoli/no-comments": {
+      "count": 1
+    }
+  },
+  "src/app/(app)/perfil/name-form.tsx": {
+    "alfoli/no-comments": {
+      "count": 3
+    }
+  },
+  "src/app/(app)/perfil/page.test.tsx": {
+    "alfoli/no-comments": {
+      "count": 5
+    }
+  },
+  "src/app/(app)/perfil/page.tsx": {
+    "alfoli/no-comments": {
+      "count": 3
+    }
+  },
+  "src/app/(app)/perfil/password-form.tsx": {
+    "alfoli/no-comments": {
+      "count": 4
+    }
+  },
+  "src/app/(app)/perfil/profile-frame.tsx": {
+    "alfoli/no-comments": {
+      "count": 2
+    }
+  },
+  "src/app/(app)/perfil/profile-view.tsx": {
+    "alfoli/no-comments": {
+      "count": 6
+    }
+  },
+  "src/app/(app)/rubros/actions.ts": {
+    "alfoli/no-comments": {
+      "count": 3
+    }
+  },
+  "src/app/(app)/rubros/line-items-view.test.tsx": {
+    "alfoli/no-comments": {
+      "count": 2
+    }
+  },
+  "src/app/(app)/rubros/line-items-view.tsx": {
+    "alfoli/no-comments": {
+      "count": 14
+    }
+  },
+  "src/app/(app)/rubros/page.tsx": {
+    "alfoli/no-comments": {
+      "count": 1
+    }
+  },
+  "src/app/(app)/run-treasury-action.ts": {
+    "alfoli/no-comments": {
+      "count": 6
+    }
+  },
+  "src/app/(app)/sign-out-button.tsx": {
+    "alfoli/no-comments": {
+      "count": 2
+    }
+  },
+  "src/app/(app)/use-reloadable.test.tsx": {
+    "alfoli/no-comments": {
+      "count": 2
+    }
+  },
+  "src/app/(app)/use-reloadable.ts": {
+    "alfoli/no-comments": {
+      "count": 2
+    }
+  },
+  "src/app/api/health/route.ts": {
+    "alfoli/no-comments": {
+      "count": 2
+    }
+  },
+  "src/app/app-structure.test.ts": {
+    "alfoli/no-comments": {
+      "count": 1
+    }
+  },
+  "src/app/brand-icons.test.ts": {
+    "alfoli/no-comments": {
+      "count": 2
+    }
+  },
+  "src/app/fixed-colours.test.ts": {
+    "alfoli/no-comments": {
+      "count": 4
+    }
+  },
+  "src/app/fonts.test.ts": {
+    "alfoli/no-comments": {
+      "count": 1
+    }
+  },
+  "src/app/invitacion/[token]/accept-form.tsx": {
+    "alfoli/no-comments": {
+      "count": 1
+    }
+  },
+  "src/app/invitacion/[token]/actions.ts": {
+    "alfoli/no-comments": {
+      "count": 2
+    }
+  },
+  "src/app/invitacion/[token]/page.tsx": {
+    "alfoli/no-comments": {
+      "count": 1
+    }
+  },
+  "src/app/layout.tsx": {
+    "alfoli/no-comments": {
+      "count": 6
+    }
+  },
+  "src/app/login/login-form.test.tsx": {
+    "alfoli/no-comments": {
+      "count": 1
+    }
+  },
+  "src/app/login/login-form.tsx": {
+    "alfoli/no-comments": {
+      "count": 4
+    }
+  },
+  "src/app/manifest.ts": {
+    "alfoli/no-comments": {
+      "count": 2
+    }
+  },
+  "src/app/not-found.tsx": {
+    "alfoli/no-comments": {
+      "count": 1
+    }
+  },
+  "src/app/privacidad/actions.ts": {
+    "alfoli/no-comments": {
+      "count": 1
+    }
+  },
+  "src/app/privacidad/plantilla/route.ts": {
+    "alfoli/no-comments": {
+      "count": 1
+    }
+  },
+  "src/app/theme-tokens.test.ts": {
+    "alfoli/no-comments": {
+      "count": 3
+    }
+  },
+  "src/app/titles.test.ts": {
+    "alfoli/no-comments": {
+      "count": 2
+    }
+  },
+  "src/app/usted.test.ts": {
+    "alfoli/no-comments": {
+      "count": 6
+    }
+  },
+  "src/components/brand-mark.tsx": {
+    "alfoli/no-comments": {
+      "count": 2
+    }
+  },
+  "src/components/initials.tsx": {
+    "alfoli/no-comments": {
+      "count": 1
+    }
+  },
+  "src/components/theme.test.tsx": {
+    "alfoli/no-comments": {
+      "count": 1
+    }
+  },
+  "src/components/theme.tsx": {
+    "alfoli/no-comments": {
+      "count": 4
+    }
+  },
+  "src/components/ui/button.tsx": {
+    "alfoli/no-comments": {
+      "count": 1
+    }
+  },
+  "src/components/ui/checkbox.tsx": {
+    "alfoli/no-comments": {
+      "count": 1
+    }
+  },
+  "src/components/ui/form-error.tsx": {
+    "alfoli/no-comments": {
+      "count": 1
+    }
+  },
+  "src/components/ui/input.tsx": {
+    "alfoli/no-comments": {
+      "count": 1
+    }
+  },
+  "src/components/ui/segmented.tsx": {
+    "alfoli/no-comments": {
+      "count": 3
+    }
+  },
+  "src/components/ui/select.tsx": {
+    "alfoli/no-comments": {
+      "count": 4
+    }
+  },
+  "src/components/ui/sheet.tsx": {
+    "alfoli/no-comments": {
+      "count": 1
+    }
+  },
+  "src/components/ui/sidebar.tsx": {
+    "alfoli/no-comments": {
+      "count": 5
+    }
+  },
+  "src/components/ui/textarea.tsx": {
+    "alfoli/no-comments": {
+      "count": 1
+    }
+  },
+  "src/components/ui/toast.tsx": {
+    "alfoli/no-comments": {
+      "count": 2
+    }
+  },
+  "src/components/ui/tooltip.tsx": {
+    "alfoli/no-comments": {
+      "count": 1
+    }
+  },
+  "src/domain/accounts.ts": {
+    "alfoli/no-comments": {
+      "count": 13
+    }
+  },
+  "src/domain/audit.test.ts": {
+    "alfoli/no-comments": {
+      "count": 2
+    }
+  },
+  "src/domain/audit.ts": {
+    "alfoli/no-comments": {
+      "count": 29
+    }
+  },
+  "src/domain/catalog.ts": {
+    "alfoli/no-comments": {
+      "count": 10
+    }
+  },
+  "src/domain/church.ts": {
+    "alfoli/no-comments": {
+      "count": 7
+    }
+  },
+  "src/domain/count.test.ts": {
+    "alfoli/no-comments": {
+      "count": 4
+    }
+  },
+  "src/domain/count.ts": {
+    "alfoli/no-comments": {
+      "count": 31
+    }
+  },
+  "src/domain/distribution.test.ts": {
+    "alfoli/no-comments": {
+      "count": 6
+    }
+  },
+  "src/domain/distribution.ts": {
+    "alfoli/no-comments": {
+      "count": 29
+    }
+  },
+  "src/domain/fortnight-summary.test.ts": {
+    "alfoli/no-comments": {
+      "count": 3
+    }
+  },
+  "src/domain/fortnight-summary.ts": {
+    "alfoli/no-comments": {
+      "count": 9
+    }
+  },
+  "src/domain/fund-ledger.test.ts": {
+    "alfoli/no-comments": {
+      "count": 4
+    }
+  },
+  "src/domain/fund-ledger.ts": {
+    "alfoli/no-comments": {
+      "count": 39
+    }
+  },
+  "src/domain/funds.test.ts": {
+    "alfoli/no-comments": {
+      "count": 1
+    }
+  },
+  "src/domain/funds.ts": {
+    "alfoli/no-comments": {
+      "count": 15
+    }
+  },
+  "src/domain/home.test.ts": {
+    "alfoli/no-comments": {
+      "count": 8
+    }
+  },
+  "src/domain/home.ts": {
+    "alfoli/no-comments": {
+      "count": 44
+    }
+  },
+  "src/domain/ledger-filters.test.ts": {
+    "alfoli/no-comments": {
+      "count": 1
+    }
+  },
+  "src/domain/ledger-filters.ts": {
+    "alfoli/no-comments": {
+      "count": 9
+    }
+  },
+  "src/domain/ledger.test.ts": {
+    "alfoli/no-comments": {
+      "count": 4
+    }
+  },
+  "src/domain/ledger.ts": {
+    "alfoli/no-comments": {
+      "count": 97
+    }
+  },
+  "src/domain/line-items.ts": {
+    "alfoli/no-comments": {
+      "count": 14
+    }
+  },
+  "src/domain/members.ts": {
+    "alfoli/no-comments": {
+      "count": 11
+    }
+  },
+  "src/domain/minutes.test.ts": {
+    "alfoli/no-comments": {
+      "count": 18
+    }
+  },
+  "src/domain/minutes.ts": {
+    "alfoli/no-comments": {
+      "count": 53
+    }
+  },
+  "src/domain/money.ts": {
+    "alfoli/no-comments": {
+      "count": 11
+    }
+  },
+  "src/domain/opening-balance.test.ts": {
+    "alfoli/no-comments": {
+      "count": 3
+    }
+  },
+  "src/domain/opening-balance.ts": {
+    "alfoli/no-comments": {
+      "count": 13
+    }
+  },
+  "src/domain/password.test.ts": {
+    "alfoli/no-comments": {
+      "count": 1
+    }
+  },
+  "src/domain/password.ts": {
+    "alfoli/no-comments": {
+      "count": 3
+    }
+  },
+  "src/domain/privacy.ts": {
+    "alfoli/no-comments": {
+      "count": 4
+    }
+  },
+  "src/domain/reconciliation.test.ts": {
+    "alfoli/no-comments": {
+      "count": 13
+    }
+  },
+  "src/domain/reconciliation.ts": {
+    "alfoli/no-comments": {
+      "count": 37
+    }
+  },
+  "src/domain/reversal.test.ts": {
+    "alfoli/no-comments": {
+      "count": 2
+    }
+  },
+  "src/domain/team.ts": {
+    "alfoli/no-comments": {
+      "count": 8
+    }
+  },
+  "src/domain/time.test.ts": {
+    "alfoli/no-comments": {
+      "count": 3
+    }
+  },
+  "src/domain/time.ts": {
+    "alfoli/no-comments": {
+      "count": 6
+    }
+  },
+  "src/domain/tithe-of-tithes.test.ts": {
+    "alfoli/no-comments": {
+      "count": 4
+    }
+  },
+  "src/domain/tithe-of-tithes.ts": {
+    "alfoli/no-comments": {
+      "count": 20
+    }
+  },
+  "src/domain/user-name.ts": {
+    "alfoli/no-comments": {
+      "count": 10
+    }
+  },
+  "src/domain/warnings.test.ts": {
+    "alfoli/no-comments": {
+      "count": 2
+    }
+  },
+  "src/domain/warnings.ts": {
+    "alfoli/no-comments": {
+      "count": 7
+    }
+  },
+  "src/instrumentation.ts": {
+    "alfoli/no-comments": {
+      "count": 1
+    }
+  },
+  "src/lib/auth-client.ts": {
+    "alfoli/no-comments": {
+      "count": 1
+    }
+  },
+  "src/lib/brand.ts": {
+    "alfoli/no-comments": {
+      "count": 3
+    }
+  },
+  "src/lib/sidebar-state.ts": {
+    "alfoli/no-comments": {
+      "count": 3
+    }
+  },
+  "src/server/account-catalog.int.test.ts": {
+    "alfoli/no-comments": {
+      "count": 1
+    }
+  },
+  "src/server/account-rules.int.test.ts": {
+    "alfoli/no-comments": {
+      "count": 3
+    }
+  },
+  "src/server/anonymous-tithe.int.test.ts": {
+    "alfoli/no-comments": {
+      "count": 2
+    }
+  },
+  "src/server/attendee-names-migration.int.test.ts": {
+    "alfoli/no-comments": {
+      "count": 4
+    }
+  },
+  "src/server/audit-log.int.test.ts": {
+    "alfoli/no-comments": {
+      "count": 3
+    }
+  },
+  "src/server/audit.ts": {
+    "alfoli/no-comments": {
+      "count": 2
+    }
+  },
+  "src/server/auth.ts": {
+    "alfoli/no-comments": {
+      "count": 4
+    }
+  },
+  "src/server/catalogs.int.test.ts": {
+    "alfoli/no-comments": {
+      "count": 4
+    }
+  },
+  "src/server/churches.int.test.ts": {
+    "alfoli/no-comments": {
+      "count": 1
+    }
+  },
+  "src/server/churches.ts": {
+    "alfoli/no-comments": {
+      "count": 2
+    }
+  },
+  "src/server/close-distribution.int.test.ts": {
+    "alfoli/no-comments": {
+      "count": 12
+    }
+  },
+  "src/server/count.int.test.ts": {
+    "alfoli/no-comments": {
+      "count": 2
+    }
+  },
+  "src/server/counted-cash.int.test.ts": {
+    "alfoli/no-comments": {
+      "count": 1
+    }
+  },
+  "src/server/current.ts": {
+    "alfoli/no-comments": {
+      "count": 3
+    }
+  },
+  "src/server/db.ts": {
+    "alfoli/no-comments": {
+      "count": 2
+    }
+  },
+  "src/server/deactivated-fund-balance.int.test.ts": {
+    "alfoli/no-comments": {
+      "count": 4
+    }
+  },
+  "src/server/distribution.int.test.ts": {
+    "alfoli/no-comments": {
+      "count": 8
+    }
+  },
+  "src/server/drop-channel-migration.int.test.ts": {
+    "alfoli/no-comments": {
+      "count": 18
+    }
+  },
+  "src/server/edit-warnings.int.test.ts": {
+    "alfoli/no-comments": {
+      "count": 1
+    }
+  },
+  "src/server/expenses.int.test.ts": {
+    "alfoli/no-comments": {
+      "count": 1
+    }
+  },
+  "src/server/foreign-account.int.test.ts": {
+    "alfoli/no-comments": {
+      "count": 4
+    }
+  },
+  "src/server/fortnight-summary.int.test.ts": {
+    "alfoli/no-comments": {
+      "count": 2
+    }
+  },
+  "src/server/fund-catalog.int.test.ts": {
+    "alfoli/no-comments": {
+      "count": 5
+    }
+  },
+  "src/server/general-fund-migration.int.test.ts": {
+    "alfoli/no-comments": {
+      "count": 27
+    }
+  },
+  "src/server/general-fund-only-migration.int.test.ts": {
+    "alfoli/no-comments": {
+      "count": 14
+    }
+  },
+  "src/server/general-fund-only.int.test.ts": {
+    "alfoli/no-comments": {
+      "count": 7
+    }
+  },
+  "src/server/health.int.test.ts": {
+    "alfoli/no-comments": {
+      "count": 1
+    }
+  },
+  "src/server/health.ts": {
+    "alfoli/no-comments": {
+      "count": 2
+    }
+  },
+  "src/server/home.int.test.ts": {
+    "alfoli/no-comments": {
+      "count": 6
+    }
+  },
+  "src/server/ledger-accounts.int.test.ts": {
+    "alfoli/no-comments": {
+      "count": 4
+    }
+  },
+  "src/server/ledger-filters.int.test.ts": {
+    "alfoli/no-comments": {
+      "count": 3
+    }
+  },
+  "src/server/ledger.int.test.ts": {
+    "alfoli/no-comments": {
+      "count": 5
+    }
+  },
+  "src/server/line-item-types-migration.int.test.ts": {
+    "alfoli/no-comments": {
+      "count": 13
+    }
+  },
+  "src/server/line-items.int.test.ts": {
+    "alfoli/no-comments": {
+      "count": 3
+    }
+  },
+  "src/server/members.int.test.ts": {
+    "alfoli/no-comments": {
+      "count": 7
+    }
+  },
+  "src/server/minutes.int.test.ts": {
+    "alfoli/no-comments": {
+      "count": 18
+    }
+  },
+  "src/server/money-accounts.int.test.ts": {
+    "alfoli/no-comments": {
+      "count": 5
+    }
+  },
+  "src/server/opening-balances.int.test.ts": {
+    "alfoli/no-comments": {
+      "count": 6
+    }
+  },
+  "src/server/opening-fortnight-migration.int.test.ts": {
+    "alfoli/no-comments": {
+      "count": 4
+    }
+  },
+  "src/server/outflows.int.test.ts": {
+    "alfoli/no-comments": {
+      "count": 2
+    }
+  },
+  "src/server/pastor-read-only.int.test.ts": {
+    "alfoli/no-comments": {
+      "count": 5
+    }
+  },
+  "src/server/pending-entries.int.test.ts": {
+    "alfoli/no-comments": {
+      "count": 2
+    }
+  },
+  "src/server/praise-migration.int.test.ts": {
+    "alfoli/no-comments": {
+      "count": 1
+    }
+  },
+  "src/server/privacy.int.test.ts": {
+    "alfoli/no-comments": {
+      "count": 1
+    }
+  },
+  "src/server/privacy.ts": {
+    "alfoli/no-comments": {
+      "count": 4
+    }
+  },
+  "src/server/profile-name.int.test.ts": {
+    "alfoli/no-comments": {
+      "count": 1
+    }
+  },
+  "src/server/profile.int.test.ts": {
+    "alfoli/no-comments": {
+      "count": 4
+    }
+  },
+  "src/server/profile.ts": {
+    "alfoli/no-comments": {
+      "count": 5
+    }
+  },
+  "src/server/reconciliations.int.test.ts": {
+    "alfoli/no-comments": {
+      "count": 5
+    }
+  },
+  "src/server/team.int.test.ts": {
+    "alfoli/no-comments": {
+      "count": 2
+    }
+  },
+  "src/server/tenancy.int.test.ts": {
+    "alfoli/no-comments": {
+      "count": 1
+    }
+  },
+  "src/server/tenancy.ts": {
+    "alfoli/no-comments": {
+      "count": 3
+    }
+  },
+  "src/server/tithe-of-tithes.int.test.ts": {
+    "alfoli/no-comments": {
+      "count": 7
+    }
+  },
+  "src/server/tithe-totals.int.test.ts": {
+    "alfoli/no-comments": {
+      "count": 3
+    }
+  },
+  "src/server/transfers.int.test.ts": {
+    "alfoli/no-comments": {
+      "count": 5
+    }
+  },
+  "src/server/treasury.int.test.ts": {
+    "alfoli/no-comments": {
+      "count": 2
+    }
+  },
+  "src/server/treasury/account-catalog.ts": {
+    "alfoli/no-comments": {
+      "count": 13
+    }
+  },
+  "src/server/treasury/accounts.ts": {
+    "alfoli/no-comments": {
+      "count": 6
+    }
+  },
+  "src/server/treasury/audit.ts": {
+    "alfoli/no-comments": {
+      "count": 19
+    }
+  },
+  "src/server/treasury/catalogs.ts": {
+    "alfoli/no-comments": {
+      "count": 19
+    }
+  },
+  "src/server/treasury/context.ts": {
+    "alfoli/no-comments": {
+      "count": 8
+    }
+  },
+  "src/server/treasury/count.ts": {
+    "alfoli/no-comments": {
+      "count": 11
+    }
+  },
+  "src/server/treasury/distribution.ts": {
+    "alfoli/no-comments": {
+      "count": 23
+    }
+  },
+  "src/server/treasury/fund-catalog.ts": {
+    "alfoli/no-comments": {
+      "count": 11
+    }
+  },
+  "src/server/treasury/funds.ts": {
+    "alfoli/no-comments": {
+      "count": 11
+    }
+  },
+  "src/server/treasury/home.ts": {
+    "alfoli/no-comments": {
+      "count": 4
+    }
+  },
+  "src/server/treasury/ledger.ts": {
+    "alfoli/no-comments": {
+      "count": 34
+    }
+  },
+  "src/server/treasury/members.ts": {
+    "alfoli/no-comments": {
+      "count": 10
+    }
+  },
+  "src/server/treasury/opening-balances.ts": {
+    "alfoli/no-comments": {
+      "count": 2
+    }
+  },
+  "src/server/treasury/outflows.ts": {
+    "alfoli/no-comments": {
+      "count": 18
+    }
+  },
+  "src/server/treasury/reconciliations.ts": {
+    "alfoli/no-comments": {
+      "count": 55
+    }
+  },
+  "src/server/treasury/team.ts": {
+    "alfoli/no-comments": {
+      "count": 16
+    }
+  },
+  "src/server/trusted-proxies.ts": {
+    "alfoli/no-comments": {
+      "count": 1
+    }
+  },
+  "src/server/warnings.int.test.ts": {
+    "alfoli/no-comments": {
+      "count": 4
+    }
+  },
+  "src/test/church.int.test.ts": {
+    "alfoli/no-comments": {
+      "count": 1
+    }
+  },
+  "src/test/church.ts": {
+    "alfoli/no-comments": {
+      "count": 5
+    }
+  },
+  "src/test/db.ts": {
+    "alfoli/no-comments": {
+      "count": 5
+    }
+  },
+  "src/test/old-entries.ts": {
+    "alfoli/no-comments": {
+      "count": 3
+    }
+  },
+  "src/test/reset.ts": {
+    "alfoli/no-comments": {
+      "count": 2
+    }
+  },
+  "vitest.config.ts": {
+    "alfoli/no-comments": {
+      "count": 6
+    }
+  }
+}
