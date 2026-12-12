@@ -41,3 +41,12 @@ describe('renombrar un ministerio sin conexión (issue 302)', () => {
     expect(value('Nuevo nombre')).toBe('Nombre escrito');
   });
 });
+
+describe('desactivar un ministerio sin conexión (issue 302)', () => {
+  it('dice que no se guardó', async () => {
+    renderRow();
+    press('Desactivar');
+
+    expect(await alert()).toBe('No se guardó. Revise la conexión e intente de nuevo.');
+  });
+});
