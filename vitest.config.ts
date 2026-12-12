@@ -11,7 +11,7 @@ export default defineConfig({
         resolve: { alias },
         test: {
           name: 'unit',
-          include: ['src/**/*.test.ts', 'scripts/**/*.test.ts'],
+          include: ['src/**/*.test.ts', 'scripts/**/*.test.ts', '.claude/skills/**/*.test.ts'],
           exclude: ['src/**/*.int.test.ts'],
           env: { TZ: 'UTC' },
         },
