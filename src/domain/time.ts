@@ -39,3 +39,7 @@ export function dayHeading(date: string, today: string): string {
   const label = dayLabel(date).toLocaleUpperCase('es');
   return date === today ? `HOY · ${label}` : label;
 }
+
+export function startOfDay(date: string): Date {
+  return new Date(`${date}T00:00:00-05:00`);
+}
