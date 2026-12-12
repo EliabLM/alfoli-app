@@ -6,14 +6,14 @@ Casi todo el reparto se repite cada quincena. Por eso sale lleno con las líneas
 
 - Las líneas de Otros gastos, que son solo de esa quincena, y las de un rubro desactivado.
 - El diezmo de diezmos. Va de primero y con la propuesta de la reunión, aunque en el anterior se haya quitado. Del anterior solo toma una cuenta, aunque estuviera dividido ([0018](0018-el-diezmo-de-diezmos-se-propone-en-miles.md)).
-- Una parte en una cuenta desactivada pasa a Efectivo y se suma a lo que haya ahí. Un ministerio desactivado se cambia por el del rubro.
+- Una parte en una cuenta desactivada pasa a Efectivo y se suma a lo que haya ahí. Un ministerio desactivado se cambia por el que el rubro trae por defecto, como se explica abajo.
 
 **El ministerio por defecto de un pago** es el del rubro y, si está desactivado, Administración, que no se desactiva ([0022](0022-las-reglas-miran-el-tipo-no-el-nombre.md)). Vale para la plantilla, con reparto anterior o sin él, y para una línea que se agrega: no se ofrece lo que ya no se puede elegir. El rubro no cambia: al reactivar su ministerio, vuelve a proponerlo. Una línea ya guardada conserva su ministerio aunque después se desactive.
 
 **Mientras la conciliación está abierta:**
 
 - Una línea en cero se guarda. No crea movimientos, pero sigue en la plantilla.
-- A Otros gastos con plata le puede faltar el concepto: la línea avisa y se guarda igual. El guardado es automático y de todo el reparto a la vez, así que rechazarla dejaría sin guardar lo demás. El cierre sí exige el concepto.
+- A Otros gastos con plata le puede faltar el concepto: la línea lo marca y se guarda igual. El guardado es automático y de todo el reparto a la vez, así que rechazarla dejaría sin guardar lo demás. El cierre sí exige el concepto.
 - Una cuenta desactivada sigue en «Lo que queda» mientras tenga saldo o una línea guardada tenga una parte en ella. Así lo que queda por cuenta suma lo mismo que el total.
 - La pantalla crea el id de cada línea, un UUID. El servicio rechaza una línea que sea de otra conciliación.
 

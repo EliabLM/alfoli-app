@@ -23,7 +23,7 @@ La migración que lo hace es destructiva y no se deshace:
 - borra los traslados entre esos dos fondos, que dentro del General no mueven nada;
 - deja los fondos viejos retirados: sin movimientos y desactivados para siempre, porque lo que se registrara en ellos ya no contaría como diezmo ni ofrenda.
 
-Es el único lugar que reescribe movimientos conciliados.
+De las migraciones, es la única que cambia el fondo o el monto de un movimiento conciliado, o que lo borra. La que pasó las cuentas al libro también tocó los conciliados, pero solo para anotarles su cuenta.
 
 ## Considered Options
 

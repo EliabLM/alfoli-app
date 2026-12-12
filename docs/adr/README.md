@@ -152,6 +152,7 @@ El resto de `src/app`
 
 - [0004](0004-salidas-fuera-del-libro.md): Las salidas de los fondos van fuera del libro principal
 - [0005](0005-el-tema-y-el-menu-se-recuerdan-en-el-equipo.md): El tema y el menú lateral se recuerdan en el equipo
+- [0006](0006-controles-nativos-y-comodos-en-el-celular.md): Controles nativos y cómodos en el celular
 - [0007](0007-un-formulario-rechazado-conserva-lo-escrito.md): Un formulario rechazado conserva lo escrito
 - [0008](0008-los-avisos-flotantes-no-interrumpen.md): Los avisos flotantes no interrumpen al tesorero
 - [0009](0009-la-a-de-alfoli-es-un-trazo.md): La A de Alfolí es un trazo, no texto
@@ -210,11 +211,14 @@ El resto de `src/app`
 
 Los archivos de configuración de la raíz, `scripts`, `src/test` y las pruebas
 
+- [0004](0004-salidas-fuera-del-libro.md): Las salidas de los fondos van fuera del libro principal
 - [0027](0027-el-dominio-decide-y-el-servicio-guarda.md): El dominio decide y el servicio guarda
+- [0028](0028-la-fecha-es-la-de-bogota.md): La fecha es la de Bogotá
 - [0033](0033-cada-iglesia-ve-solo-lo-suyo.md): Cada iglesia ve solo lo suyo, aunque falte un filtro
 - [0039](0039-nadie-se-registra-solo.md): Nadie se registra solo
 - [0040](0040-los-intentos-de-entrada-se-cuentan-por-ip.md): Los intentos de entrada se cuentan por la IP del cliente
 - [0041](0041-la-app-se-construye-sin-base-de-datos.md): La app se construye sin base de datos, pero no atiende sin su configuración
 - [0043](0043-las-cuentas-en-el-orden-en-que-se-crearon.md): Efectivo va primero y las demás cuentas, en el orden en que se crearon
+- [0053](0053-los-colores-salen-de-los-tokens.md): Los colores salen de los tokens
 - [0059](0059-un-texto-largo-se-rechaza-no-se-corta.md): Un texto largo se rechaza, no se corta
 - [0060](0060-como-se-prueba-la-app.md): Cómo se prueba la app
