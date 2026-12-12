@@ -70,3 +70,17 @@ describe('usePages: more rows', () => {
     expect(result.current).toMatchObject({ data: fresh, moreStatus: 'idle' });
   });
 });
+
+describe('usePages: after saving', () => {
+  it('asks for as many rows as were on screen, and for the one just saved', async () => {
+    const { asked, result } = setup();
+    act(() => result.current.more());
+    await asked[0].reply(answer({ from: 70 }));
+
+    act(() => result.current.reload('e-new'));
+    expect(asked[1].request).toEqual({ query: '', size: 60, showing: 'e-new' });
+
+    act(() => result.current.reload());
+    expect(asked[2].request).toEqual({ query: '', size: 60 });
+  });
+});
