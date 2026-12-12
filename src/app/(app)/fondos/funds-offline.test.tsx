@@ -46,3 +46,14 @@ describe('renombrar un fondo sin conexión (issue 302)', () => {
     expect(value('Nuevo nombre')).toBe('Nombre escrito');
   });
 });
+
+describe('desactivar un fondo sin conexión (issue 302)', () => {
+  it('avisa en la misma pregunta y deja la lista', async () => {
+    renderView();
+    fireEvent.click(card().getByRole('button', { name: 'Desactivar' }));
+    fireEvent.click(card().getByRole('button', { name: 'Desactivar' }));
+
+    expect(await alert()).toBe('No se guardó. Revise la conexión e intente de nuevo.');
+    expect(card().getByRole('button', { name: 'Desactivar' })).toBeTruthy();
+  });
+});

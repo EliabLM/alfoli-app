@@ -24,7 +24,7 @@ describe('el identificador del envío (issue 301)', () => {
     const lost = new TypeError('Failed to fetch');
     const { ids, submit } = sender(lost, lost);
 
-    expect(await submit()).toEqual({ error: UNSURE_IF_SAVED, done: 0 });
+    expect(await submit()).toEqual({ error: UNSURE_IF_SAVED, done: 0, offline: true });
     await submit();
     await submit();
 
