@@ -36,3 +36,12 @@ describe('invitar a un pastor sin conexión (issue 302)', () => {
     expect(screen.getByRole<HTMLInputElement>('textbox').value).toBe('escrito@ejemplo.test');
   });
 });
+
+describe('enviar otra vez una invitación sin conexión (issue 302)', () => {
+  it('dice que no pudo crear el enlace', async () => {
+    renderView();
+    fireEvent.click(screen.getAllByRole('button', { name: 'Enviar otra vez' })[0]);
+
+    expect(await alert()).toBe('No pudimos crear el enlace nuevo. Revise la conexión e intente de nuevo.');
+  });
+});
