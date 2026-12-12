@@ -26,19 +26,28 @@ export function usePages<T, P extends Paged<T>>(initial: P, load: (request: Page
   );
 
   useEffect(() => {
+    wanted.current = { query: initial.query };
+  }, [initial]);
+
+  useEffect(() => {
     if (query !== wanted.current.query) ask({ query });
-  }, [query, ask]);
+  }, [initial, query, ask]);
 
   const more = () => {
     const { rows, nextCursor: after } = data.page;
     if (!after) return;
+    const before = wanted.current;
+    const unlessLate = (then: () => void) => {
+      if (wanted.current === before) then();
+    };
     setAsking({ under: data, status: 'loading' });
     load({ query, after }).then(
-      (next) => {
-        if (next.revision !== data.revision) ask({ query, size: rows.length + PAGE_SIZE });
-        else setLonger({ first, data: { ...next, page: { ...next.page, rows: [...rows, ...next.page.rows] } } });
-      },
-      () => setAsking({ under: data, status: 'failed' }),
+      (next) =>
+        unlessLate(() => {
+          if (next.revision !== data.revision) ask({ query, size: rows.length + PAGE_SIZE });
+          else setLonger({ first, data: { ...next, page: { ...next.page, rows: [...rows, ...next.page.rows] } } });
+        }),
+      () => unlessLate(() => setAsking({ under: data, status: 'failed' })),
     );
   };
 
