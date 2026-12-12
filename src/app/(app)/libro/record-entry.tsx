@@ -43,8 +43,8 @@ function transferOf(accounts: readonly AccountOption[], accountId: string | unde
   return (account.balance ?? 0n) < 0n ? { to: account.id } : { from: account.id };
 }
 
-function NewEntryForm(props: Omit<ComponentProps<typeof EntryForm>, 'actions'>) {
-  const actions = { INCOME: useSendOnce(recordIncomeAction), EXPENSE: useSendOnce(recordExpenseAction) };
+function NewEntryForm({ onEarlier, ...props }: Omit<ComponentProps<typeof EntryForm>, 'actions'> & { onEarlier: () => void }) {
+  const actions = { INCOME: useSendOnce(recordIncomeAction, onEarlier), EXPENSE: useSendOnce(recordExpenseAction, onEarlier) };
   return <EntryForm {...props} actions={actions} />;
 }
 
@@ -174,10 +174,11 @@ export function RecordEntryProvider({
           <div hidden={held} className={held ? 'hidden' : 'contents'}>
             {transferring ? (
               <div className="flex-1 overflow-y-auto p-4 md:px-6 md:py-5">
-                <AccountTransferForm funds={funds} accounts={accounts} today={today} initial={transfer} onSaved={transferred} footer={cancel} />
+                <AccountTransferForm funds={funds} accounts={accounts} today={today} initial={transfer} onSaved={transferred} onEarlier={() => onSaved()} footer={cancel} />
               </div>
             ) : (
               <NewEntryForm
+                onEarlier={() => onSaved()}
                 type={type}
                 onTypeChange={setType}
                 initial={{

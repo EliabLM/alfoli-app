@@ -26,14 +26,16 @@ function OfferingForm({
   editing,
   onCancel,
   onSaved,
+  onEarlier,
 }: {
   reconciliationId: string;
   editing: CountLine | null;
   onCancel: () => void;
   onSaved: (savedId: string | undefined) => void;
+  onEarlier: () => void;
 }) {
   const id = useId();
-  const [state, action, pending] = useActionState(useSendOnce(saveLooseCashAction), INITIAL_FORM_STATE);
+  const [state, action, pending] = useActionState(useSendOnce(saveLooseCashAction, onEarlier), INITIAL_FORM_STATE);
   const [amount, setAmount] = useState(editing ? groupPesos(formatPesos(editing.amount)) : '');
   const [concept, setConcept] = useState(editing && editing.concept !== LOOSE_CASH_CONCEPT ? editing.concept : '');
   const amountInput = useRef<HTMLInputElement>(null);
@@ -166,6 +168,7 @@ export function LooseCash({
             reconciliationId={reconciliationId}
             editing={editing}
             onCancel={() => setEditing(null)}
+            onEarlier={onSaved}
             onSaved={(savedId) => {
               setNewId(savedId);
               setEditing(null);

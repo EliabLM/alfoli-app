@@ -1,6 +1,6 @@
 import { revalidatePath } from 'next/cache';
 import { requireAppAccess } from '@/server/current';
-import { TreasuryError } from '@/server/treasury';
+import { EarlierSubmissionError, TreasuryError } from '@/server/treasury';
 import type { FormState } from './form-state';
 
 function warningsOf(result: unknown): string[] {
@@ -29,7 +29,10 @@ export async function runTreasuryAction(
   try {
     result = await operation(user.id);
   } catch (error) {
-    if (error instanceof TreasuryError) return { error: error.errors.join(' '), done: 0 };
+    if (error instanceof TreasuryError) {
+      const earlier = error instanceof EarlierSubmissionError && { earlier: true };
+      return { error: error.errors.join(' '), done: 0, ...earlier };
+    }
     throw error;
   }
   if (options?.revalidate !== false) revalidatePath(path);

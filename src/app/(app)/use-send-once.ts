@@ -13,6 +13,7 @@ export function useSendOnce(send: Action, onEarlier?: () => void): Action {
     form.set('submissionId', unanswered.current);
     const answer = await send(state, form);
     unanswered.current = null;
+    if (answer.earlier) onEarlier?.();
     return answer;
   }, UNSURE_IF_SAVED);
 }

@@ -35,14 +35,16 @@ function TransferForm({
   accounts,
   members,
   onSaved,
+  onEarlier,
 }: {
   reconciliationId: string;
   accounts: AccountOption[];
   members: Member[];
   onSaved: (savedId: string | undefined, accountName: string) => void;
+  onEarlier: () => void;
 }) {
   const id = useId();
-  const [state, action, pending] = useActionState(useSendOnce(recordCountTransferAction), INITIAL_FORM_STATE);
+  const [state, action, pending] = useActionState(useSendOnce(recordCountTransferAction, onEarlier), INITIAL_FORM_STATE);
   const [kind, setKind] = useState<Kind>('TITHE');
   const [member, setMember] = useState<Member | null>(null);
   const [anonymous, setAnonymous] = useState(false);
@@ -266,6 +268,7 @@ export function Transfers({
             reconciliationId={reconciliationId}
             accounts={current ? digital : digital.map((account) => ({ ...account, balance: null }))}
             members={members}
+            onEarlier={onSaved}
             onSaved={(savedId, accountName) => {
               setNewId(savedId);
               setSavedIn(accountName);
