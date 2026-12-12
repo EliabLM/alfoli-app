@@ -95,7 +95,3 @@ export function offeredFilters(filters: LedgerFilters, options: FilterOptions): 
     status: filters.status,
   });
 }
-
-export function filtersFromQuery(params: QueryParams, options: FilterOptions): LedgerFilters {
-  return offeredFilters(readFilters(params), options);
-}

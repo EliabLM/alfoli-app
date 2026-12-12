@@ -6,7 +6,6 @@ import {
   accountNet,
   filterOptions,
   filterRows,
-  filtersFromQuery,
   filtersToQuery,
   offeredFilters,
   readFilters,
@@ -157,7 +156,7 @@ describe('the filters in the address', () => {
     memberId: 'm-1',
     status: 'PENDING',
   };
-  const read = (query: string) => filtersFromQuery(new URLSearchParams(query), filterOptions(rows, accounts));
+  const read = (query: string) => offeredFilters(readFilters(new URLSearchParams(query)), filterOptions(rows, accounts));
 
   it('writes them with words in Spanish and reads them back', () => {
     const query = filtersToQuery(all);
