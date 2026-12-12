@@ -20,7 +20,7 @@ import { AmountField, MemberPicker } from '../libro/entry-form';
 import { NotLoaded } from '../load-state';
 import type { Reloading } from '../use-reloadable';
 import { recordCountTransferAction } from './actions';
-import { orOffline } from './or-offline';
+import { orOffline } from '../or-offline';
 import { TitheKeysHelp } from './tithe-keys-help';
 
 type Kind = 'TITHE' | 'OFFERING';

@@ -1,5 +1,5 @@
 import { unstable_rethrow } from 'next/navigation';
-import type { FormState } from '../form-state';
+import type { FormState } from './form-state';
 
 type Action = (state: FormState, form: FormData) => Promise<FormState>;
 

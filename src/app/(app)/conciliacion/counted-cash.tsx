@@ -13,7 +13,7 @@ import { AmountField } from '../libro/entry-form';
 import { NotLoaded } from '../load-state';
 import type { Reloading } from '../use-reloadable';
 import { noteCountedCashAction } from './actions';
-import { orOffline } from './or-offline';
+import { orOffline } from '../or-offline';
 import { typed } from './real-money-section';
 
 const TONE: Record<CountedCash['status'], string> = {

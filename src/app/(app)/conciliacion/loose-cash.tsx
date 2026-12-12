@@ -16,7 +16,7 @@ import { AmountField } from '../libro/entry-form';
 import { NotLoaded } from '../load-state';
 import type { Reloading } from '../use-reloadable';
 import { deleteLooseCashAction, saveLooseCashAction } from './actions';
-import { orOffline } from './or-offline';
+import { orOffline } from '../or-offline';
 
 const save = orOffline(saveLooseCashAction, 'No se guardó. Revise la conexión e intente de nuevo.');
 const remove = orOffline(deleteLooseCashAction, 'No se borró. Revise la conexión e intente de nuevo.');
