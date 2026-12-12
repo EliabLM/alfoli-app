@@ -225,7 +225,7 @@ function ConfirmDeactivate({
   return (
     <Dialog open onOpenChange={(open) => !open && onCancel()}>
       <DialogContent role="alertdialog" aria-label="Desactivar miembro" aria-labelledby={undefined} className="sm:max-w-sm">
-        <DialogTitle className="break-words">¿Desactivar a {member.name}?</DialogTitle>
+        <DialogTitle className="[overflow-wrap:anywhere]">¿Desactivar a {member.name}?</DialogTitle>
         <DialogDescription>
           Ya no aparecerá al registrar un diezmo nuevo. Sus diezmos anteriores siguen en el libro y puede volver a
           activarlo cuando quiera.
@@ -378,7 +378,12 @@ export function MembersView({
         </div>
         {canWrite && (
           <div className="flex flex-wrap gap-2.5">
-            <Button asChild variant="outline" size="lg">
+            <Button
+              asChild
+              variant="outline"
+              size="lg"
+              className="max-[375px]:h-auto max-[375px]:min-h-12 max-[375px]:max-w-full max-[375px]:shrink max-[375px]:py-2 max-[375px]:text-center max-[375px]:whitespace-normal"
+            >
               <a href="/privacidad/plantilla">
                 <Download aria-hidden="true" />
                 Descargar plantilla de autorización
@@ -479,7 +484,7 @@ export function MembersView({
           ) : (
             <Card className="flex flex-col items-center gap-2 px-5 py-8 text-center">
               <Search aria-hidden="true" className="size-8 text-muted-foreground" strokeWidth={1.6} />
-              <b className="text-[17px] break-words">
+              <b className="text-[17px] [overflow-wrap:anywhere]">
                 {text ? `Ningún miembro se llama «${text}»` : tab === 'active' ? 'No hay miembros activos' : 'No hay miembros desactivados'}
               </b>
               {text && (
