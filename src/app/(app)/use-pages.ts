@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { PAGE_SIZE, type Page } from '@/domain/pagination';
 import { useReloadable } from './use-reloadable';
 
@@ -11,16 +11,23 @@ export type PagesRequest = { query: string; after?: string; size?: number; showi
 export type MoreStatus = 'idle' | 'loading' | 'failed';
 
 export function usePages<T, P extends Paged<T>>(initial: P, load: (request: PagesRequest) => Promise<P>, query: string) {
-  const wanted = useRef<PagesRequest>({ query });
+  const wanted = useRef<PagesRequest>({ query: initial.query });
   const { data: first, status, reload, retry } = useReloadable(initial, useCallback(() => load(wanted.current), [load]));
   const [longer, setLonger] = useState<{ first: P; data: P }>();
   const [asking, setAsking] = useState<{ under: P; status: MoreStatus }>();
   const data = longer?.first === first ? longer.data : first;
 
-  const ask = (request: PagesRequest) => {
-    wanted.current = request;
-    reload();
-  };
+  const ask = useCallback(
+    (request: PagesRequest) => {
+      wanted.current = request;
+      reload();
+    },
+    [reload],
+  );
+
+  useEffect(() => {
+    if (query !== wanted.current.query) ask({ query });
+  }, [query, ask]);
 
   const more = () => {
     const { rows, nextCursor: after } = data.page;
@@ -37,7 +44,7 @@ export function usePages<T, P extends Paged<T>>(initial: P, load: (request: Page
 
   return {
     data,
-    filtering: false,
+    filtering: data.query !== query,
     status,
     retry,
     reload: (showing?: string) => ask({ query, size: data.page.rows.length, ...(showing && { showing }) }),
