@@ -19,6 +19,7 @@ import type { Tx } from '../tenancy';
 import { asTreasurer, inChurchOf, orThrow, TreasuryError } from './context';
 import { loadFunds, lockFund } from './funds';
 import { loadEntries } from './ledger';
+import type { Submitted } from './submissions';
 
 export type FundLedgerView = FundLedger & { fund: Fund };
 
@@ -86,7 +87,12 @@ async function warningsFor(tx: Tx, fund: Fund, outflow: PlannedOutflow, withoutI
   return outflowWarnings({ fund, entries: await loadEntries(tx), outflows, openings: await loadOpenings(tx) }, outflow);
 }
 
-export function recordOutflow(db: Db, userId: string, fundId: string, input: OutflowInput): Promise<Outflow & { warnings: Warning[] }> {
+export function recordOutflow(
+  db: Db,
+  userId: string,
+  fundId: string,
+  input: OutflowInput & Submitted,
+): Promise<Outflow & { warnings: Warning[] }> {
   return asTreasurer(db, userId, async ({ tx, churchId, log }) => {
     const fund = await lockedFund(tx, fundId);
     const { outflow } = orThrow(planOutflow(fund, input));
