@@ -8,15 +8,12 @@ import { loadEntries } from './ledger';
 import { loadOpenings, loadOutflows } from './outflows';
 import { loadMinutes, loadReconciliations } from './reconciliations';
 
-/** The home page (Inicio) of the user's church; `canWrite` says whether it offers the treasurer's buttons. */
 export type HomePage = Home & { canWrite: boolean };
 
-/** The home page of the user's church (spec 181). Treasurer and pastors read it. */
 export function getHome(db: Db, userId: string, now: Date = new Date()): Promise<HomePage> {
   return inChurchOf(db, userId, async ({ tx, role }) => {
     const reconciliations = await loadReconciliations(tx);
     const last = lastMeetingOf(reconciliations);
-    // The last meeting and the others of the trend: their minutes, read once each.
     const recentMinutes = [];
     for (const { id } of recentMeetingsOf(reconciliations)) {
       const minutes = await loadMinutes(tx, id);
@@ -32,7 +29,6 @@ export function getHome(db: Db, userId: string, now: Date = new Date()): Promise
         accounts: await loadAccounts(tx),
         outflows: await loadOutflows(tx),
         openings: await loadOpenings(tx),
-        // Its figures are those of its minutes: the same ones the screen of the acta shows.
         lastMinutes: (last && recentMinutes.find(({ id }) => id === last.id)) ?? null,
         recentMinutes,
       }),

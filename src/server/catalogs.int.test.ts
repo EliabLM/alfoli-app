@@ -40,7 +40,6 @@ type Api = {
   remove: typeof deleteMinistry;
 };
 
-/** Ministries and line items follow the same rules; each gets the same tests. */
 const catalogs = [
   {
     noun: 'ministerio',
@@ -65,7 +64,6 @@ const catalogs = [
 describe.each(catalogs)('the $noun catalog', ({ noun, entity, prefix, api }) => {
   const names = async (userId: string, options?: { activeOnly?: boolean }) =>
     (await api.list(db, userId, options)).map((item) => item.name);
-  /** Audit entries of this catalog only. */
   const log = async (churchId: string) => (await auditLog(churchId)).filter((entry) => entry.entity === entity);
   const snapshot = (name: string, active = true) =>
     expect.objectContaining({ name, active });
@@ -148,7 +146,6 @@ describe.each(catalogs)('the $noun catalog', ({ noun, entity, prefix, api }) => 
     ]) {
       await expect(attempt()).rejects.toMatchObject({ errors: [`El ${noun} no existe.`] });
     }
-    // The same name is free in the other church.
     await api.create(db, b.treasurerId, { name: 'Damas' });
     expect(await names(b.treasurerId)).toEqual(expect.arrayContaining(['Caballeros', 'Damas']));
     expect(mine.id).not.toBe(theirs.id);
@@ -177,7 +174,6 @@ describe('the ministry Administración', () => {
 });
 
 describe('the ministry of praise is one more ministry (issue 171)', () => {
-  /** The churches registered before have it, with the kind it was given then. */
   const oldPraise = async (church: Church) => {
     const id = randomUUID();
     await asApp({ churchId: church.churchId }, (client) =>

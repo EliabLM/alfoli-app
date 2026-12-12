@@ -5,12 +5,6 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { createDb, type Db } from './db';
 import { getLedger, getMinutes } from './treasury';
 
-// The two migrations that take the channel (medio) out (issue #161): the first
-// leaves the rules on the accounts; the second, which cannot be undone, drops
-// the columns of the channel and the real money by channel. They run over a
-// database of their own, built with the migrations that came before and filled
-// as the app of then did: channel and account, real money on both sides.
-
 const RULES = '20261214000000_rules_by_account';
 const DROP = '20261214100000_drop_channel';
 
@@ -28,7 +22,6 @@ const appRole = decodeURIComponent(new URL(process.env.DATABASE_URL_APP!).userna
 
 const migration = (name: string) => readFile(`prisma/migrations/${name}/migration.sql`, 'utf8');
 
-/** On a connection of its own: one that fails leaves its transaction open. */
 async function run(database: string, sql: string): Promise<void> {
   const client = new pg.Client({ connectionString: urlOf(process.env.DATABASE_URL!, database) });
   await client.connect();
@@ -44,7 +37,6 @@ let app: pg.Pool;
 let db: Db;
 let connected = false;
 
-/** Runs fn as the app role, inside the church. */
 async function asApp<T>(churchId: string, fn: (client: pg.PoolClient) => Promise<T>): Promise<T> {
   const client = await app.connect();
   try {
@@ -63,11 +55,6 @@ async function asApp<T>(churchId: string, fn: (client: pg.PoolClient) => Promise
 
 type Church = Awaited<ReturnType<typeof churchWithHistory>>;
 
-/**
- * A church with the whole life of the book before the change: opening balances
- * in cash and by transfer, a closed reconciliation with entries of every type
- * and its real money with notes, reversals still pending and a meeting open.
- */
 async function churchWithHistory(name: string) {
   const [churchId, userId, cashId, nequiId, tithesId, offeringsId, titheOfTithesId, ministryId, memberId] = Array.from(
     { length: 9 },
@@ -149,7 +136,6 @@ async function churchWithHistory(name: string) {
     await realMoney(meetingId, '490000', 'Faltan unos billetes', '420000', null);
     await close(meetingId, '2026-11-15T20:00:00Z');
 
-    // Pending: two reversals, of an expense and of a transfer between accounts.
     await entry({ type: 'REVERSAL', date: '2026-11-25', amount: 30000, fund_id: offeringsId, ministry_id: ministryId, reverses_id: expense, reversal_reason: 'Repetido', ...cash });
     await entry({
       type: 'REVERSAL', date: '2026-11-25', amount: 50000, fund_id: tithesId, reverses_id: deposit, reversal_reason: 'Otra fecha', ...cash,
@@ -165,7 +151,6 @@ async function churchWithHistory(name: string) {
   return { churchId, userId, cashId, nequiId, openingId, meetingId, openId };
 }
 
-/** What the book said by channel, added up straight from the old columns. */
 const BY_CHANNEL = `
   WITH moves AS (
     SELECT e.id, e.reconciliation_id, e.fund_id, e.to_fund_id, e.channel::text AS origin, e.to_channel::text AS destination,
@@ -183,10 +168,8 @@ const BY_CHANNEL = `
 
 const ACCOUNT_OF: Record<string, string> = { CASH: 'Efectivo', TRANSFER: 'Nequi del tesorero' };
 
-/** The balance of each account today in the fund General, and each closed minutes account by account, as the old columns say. */
 const bookByChannel = ({ churchId }: Church) =>
   asApp(churchId, async (client) => ({
-    // The book of today is that of the fund General, which the Diezmos and the Ofrendas became (issue 173).
     general: (await client.query(`${BY_CHANNEL}
       SELECT channel, sum(amount)::numeric(14, 2)::text AS balance FROM effects
       WHERE fund_id IN (SELECT id FROM funds WHERE kind <> 'TITHE_OF_TITHES') GROUP BY channel ORDER BY channel`)).rows,
@@ -206,7 +189,6 @@ const bookByChannel = ({ churchId }: Church) =>
       ORDER BY r.meeting_date, c.channel`)).rows,
   }));
 
-/** Everything the migrations must leave alone. */
 const rows = ({ churchId }: Church) =>
   asApp(churchId, async (client) => ({
     entries: (await client.query(`
@@ -242,7 +224,6 @@ beforeAll(async () => {
      ALTER DEFAULT PRIVILEGES IN SCHEMA public GRANT SELECT, INSERT, UPDATE, DELETE ON TABLES TO "${appRole}";
      ALTER DEFAULT PRIVILEGES IN SCHEMA public GRANT USAGE, SELECT ON SEQUENCES TO "${appRole}";`,
   );
-  // The first migration takes the grants away from the table Prisma keeps.
   await run(TEMPLATE, 'CREATE TABLE "_prisma_migrations" (id text)');
   const names = (await readdir('prisma/migrations', { withFileTypes: true }))
     .filter((item) => item.isDirectory() && item.name < RULES)
@@ -254,10 +235,6 @@ beforeAll(async () => {
 let a: Church;
 let b: Church;
 
-/**
- * The scratch database cannot be dropped with connections open, and the owner
- * may not terminate those of the app role: they are closed first.
- */
 async function disconnect() {
   if (!connected) return;
   connected = false;
@@ -285,7 +262,6 @@ afterAll(async () => {
 
 const migrateRules = async () => run(SCRATCH, await migration(RULES));
 const migrateDrop = async () => run(SCRATCH, await migration(DROP));
-/** The ones that came after, which the app of now reads with. */
 const migrateLater = async () => {
   const names = (await readdir('prisma/migrations', { withFileTypes: true }))
     .filter((item) => item.isDirectory() && item.name > DROP)
@@ -323,7 +299,6 @@ describe('taking the channel out', () => {
 
   it('drops every column of the channel and its type, and leaves RLS forced', async () => {
     await migrateRules();
-    // The first one deletes nothing.
     expect(await channelColumns()).toHaveLength(6);
 
     await migrateDrop();
@@ -348,7 +323,6 @@ describe('taking the channel out', () => {
 });
 
 describe('the migration that drops the channel refuses to run, and changes nothing', () => {
-  /** A church where something has no account: the migration must not delete the only copy. */
   async function refused(corrupt: () => Promise<unknown>, reason: RegExp) {
     await migrateRules();
     await corrupt();

@@ -4,15 +4,10 @@ export type Health = { ok: boolean; database: 'up' | 'down' };
 
 const DEFAULT_TIMEOUT_MS = 3_000;
 
-/** One trivial query through the app's own connection. */
 export function pingDatabase(db: Db): Promise<unknown> {
   return db.$queryRaw`SELECT 1`;
 }
 
-/**
- * Health of the app: it answers and the database answers within the timeout.
- * The error never carries details: the endpoint is public.
- */
 export async function checkHealth(ping: () => Promise<unknown>, timeoutMs = DEFAULT_TIMEOUT_MS): Promise<Health> {
   let timer: ReturnType<typeof setTimeout> | undefined;
   const timeout = new Promise<never>((_, reject) => {

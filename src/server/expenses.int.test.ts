@@ -247,7 +247,6 @@ describe('the entries table', () => {
       client.query(
         `INSERT INTO entries (id, church_id, type, date, concept, amount, fund_id, income_class, account_id, recorded_by, ministry_id, line_item_id)
          VALUES ($1, $2, $3::"EntryType", '2026-12-08', 'Directo', 1000, $4, $5, (SELECT id FROM money_accounts WHERE kind = 'CASH'), $6, $7, $8)`,
-        // An income of the fund General is an offering here: what is refused is the rest.
         [randomUUID(), churchId, values.type, values.fundId, values.type === 'INCOME' ? 'OFFERING' : null, values.recordedBy, values.ministryId, values.lineItemId ?? null],
       ),
     );

@@ -11,7 +11,6 @@ export class PrivacyNoticeError extends Error {
   }
 }
 
-/** The notice version this user last accepted in this church, or null. */
 export function acceptedPrivacyVersion(db: Db, churchId: string, userId: string): Promise<string | null> {
   return db.$transaction(async (tx) => {
     await enterChurch(tx, churchId);
@@ -24,11 +23,6 @@ export function acceptedPrivacyVersion(db: Db, churchId: string, userId: string)
   });
 }
 
-/**
- * Records that the treasurer accepted the current notice (spec #1, story 6).
- * Only a treasurer of that church can. The audit log notes it in the same
- * transaction (#30); accepting twice keeps one record and one entry.
- */
 export function acceptPrivacyNotice(db: Db, input: { churchId: string; userId: string }): Promise<void> {
   const { churchId, userId } = input;
   return db.$transaction(async (tx) => {
@@ -38,8 +32,6 @@ export function acceptPrivacyNotice(db: Db, input: { churchId: string; userId: s
       throw new PrivacyNoticeError('Solo el tesorero de la iglesia puede aceptar el aviso de privacidad.');
     }
     const id = randomUUID();
-    // ON CONFLICT DO NOTHING: `count` is 0 when this version was already accepted,
-    // also by a request running at the same time.
     const { count } = await tx.privacyAcceptance.createMany({
       data: [{ id, churchId, userId, noticeVersion: PRIVACY_NOTICE_VERSION }],
       skipDuplicates: true,

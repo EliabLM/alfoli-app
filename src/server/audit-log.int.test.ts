@@ -45,7 +45,6 @@ const expense = (fundId: string, ministryId: string, extra: Record<string, unkno
   ...extra,
 });
 
-/** The log of a church without its onboarding entry, newest first. */
 const rows = async (userId: string) => (await listAuditLog(db, userId)).rows.filter((row) => row.action !== 'church.created');
 
 describe('listAuditLog', () => {
@@ -115,7 +114,6 @@ describe('listAuditLog', () => {
   });
 
   it('pages: a cursor continues where the page ended, without repeating or skipping', async () => {
-    // One entry each: a fund would write two, its own and its line item's.
     for (const name of ['Uno', 'Dos', 'Tres', 'Cuatro', 'Cinco']) await createMinistry(db, a.treasurerId, { name });
 
     const first = await listAuditLog(db, a.treasurerId, { limit: 2 });
@@ -127,7 +125,7 @@ describe('listAuditLog', () => {
     expect(third.nextCursor).toBeNull();
     const all = [...first.rows, ...second.rows, ...third.rows];
     expect(new Set(all.map((row) => row.id)).size).toBe(all.length);
-    expect(all).toHaveLength(6); // the onboarding entry and the five ministries
+    expect(all).toHaveLength(6);
     expect(all.at(-1)).toMatchObject({ action: 'church.created' });
   });
 

@@ -54,7 +54,6 @@ const outflow = (extra: Partial<{ date: string; concept: string; amount: string 
 
 const outflowLog = async (churchId = a.churchId) => (await auditLog(churchId)).filter((entry) => entry.entity === 'Outflow');
 
-/** A meeting of 6-dic with one tithe of $1.000.000: closing it moves $100.000 to the Diezmo de diezmos. */
 async function closeMeeting(church = a) {
   const member = await createMember(db, church.treasurerId, { name: 'Rincón Ortega', type: 'FAMILY' });
   const fundId = (await listFunds(db, church.treasurerId)).find((fund) => fund.kind === 'GENERAL')!.id;
@@ -174,7 +173,6 @@ describe('getFundLedger', () => {
   it('shows the old expenses of a set-aside fund, and their reversals, with their balance', async () => {
     const praise = await createMinistry(db, a.treasurerId, { name: 'Alabanzas' });
     const meeting = await closeMeeting();
-    // Recorded in the Libro before issue 173, which no longer takes an expense of a set-aside fund.
     const old = await oldEntry(a, {
       type: 'EXPENSE',
       date: '2026-12-08',

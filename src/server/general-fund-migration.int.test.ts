@@ -5,14 +5,6 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { createDb, type Db } from './db';
 import { getLedger, getMinutes, getReconciliations, listFunds, recordIncome, setFundActive } from './treasury';
 
-// The migrations that join the funds of tithes and of offerings in one fund
-// General (issue 162): the first two only add (the kind, the class of the
-// income); the third, which cannot be undone, moves the entries of both funds
-// to the General and leaves those funds deactivated and empty. They run over a
-// database of their own, built with the migrations that came before and filled
-// as the app of then did: tithes in the fund of tithes, offerings in that of
-// offerings.
-
 const KIND = '20261215000000_general_fund_kind';
 const CLASS = '20261215100000_income_class';
 const MOVE = '20261215200000_general_fund';
@@ -31,7 +23,6 @@ const appRole = decodeURIComponent(new URL(process.env.DATABASE_URL_APP!).userna
 
 const migration = (name: string) => readFile(`prisma/migrations/${name}/migration.sql`, 'utf8');
 
-/** On a connection of its own: one that fails leaves its transaction open. */
 async function run(database: string, sql: string): Promise<void> {
   const client = new pg.Client({ connectionString: urlOf(process.env.DATABASE_URL!, database) });
   await client.connect();
@@ -47,7 +38,6 @@ let app: pg.Pool;
 let db: Db;
 let connected = false;
 
-/** Runs fn as the app role, inside the church. */
 async function asApp<T>(churchId: string, fn: (client: pg.PoolClient) => Promise<T>): Promise<T> {
   const client = await app.connect();
   try {
@@ -68,13 +58,6 @@ const pesos = (amount: number) => BigInt(amount) * 100n;
 
 type Book = Awaited<ReturnType<typeof bookOf>>;
 
-/**
- * A church with the whole life of the book before the change, in invented
- * figures: opening balances in both funds (two of them in Efectivo), two closed
- * meetings with their transfer to the Diezmo de diezmos, envelopes, anonymous
- * tithes, loose cash, transfers of the count, an expense of the offerings, the
- * reversal of a tithe, and a meeting open with what is still pending.
- */
 async function churchWithHistory(name: string, extra: { generalTaken?: boolean } = {}) {
   const [churchId, userId, cashId, nequiId, tithesId, offeringsId, titheOfTithesId, templeId, ministryId, memberId] = Array.from(
     { length: 10 },
@@ -137,7 +120,6 @@ async function churchWithHistory(name: string, extra: { generalTaken?: boolean }
     const tithe = { type: 'INCOME', fund_id: tithesId };
     const offering = { type: 'INCOME', fund_id: offeringsId };
 
-    // The opening balances: tithes and offerings in Efectivo, offerings in the Nequi.
     await open(openingId, '2026-10-31', '2026-11-03', true);
     await entry('openingTithes', { type: 'OPENING_BALANCE', date: '2026-10-31', amount: 500000, fund_id: tithesId });
     await entry('openingOfferings', { type: 'OPENING_BALANCE', date: '2026-10-31', amount: 200000, fund_id: offeringsId });
@@ -171,7 +153,6 @@ async function churchWithHistory(name: string, extra: { generalTaken?: boolean }
     await realMoney(secondId, 1120000, 200000);
     await close(secondId, '2026-12-01T20:00:00Z', { counted: 300000, titheTransfer: 15000 });
 
-    // Still pending, with the next meeting open.
     await open(openId, '2026-12-15', '2026-12-16');
     await entry('pendingTithe', { ...tithe, date: '2026-12-15', concept: 'Diezmo', amount: 70000, member_id: memberId, ...inNequi });
     await entry('pendingAnonymous', { ...tithe, date: '2026-12-15', concept: 'Diezmo anónimo', amount: 30000, anonymous: true });
@@ -188,7 +169,6 @@ async function churchWithHistory(name: string, extra: { generalTaken?: boolean }
 
 type Church = Awaited<ReturnType<typeof churchWithHistory>>;
 
-/** The effects of every entry on its funds and accounts, with the kind of the fund before the change. */
 const EFFECTS = `
   WITH moves AS (
     SELECT e.id, e.reconciliation_id, e.fund_id, e.to_fund_id, e.account_id, e.to_account_id, e.loose_cash_of_id,
@@ -206,11 +186,6 @@ const EFFECTS = `
 
 const cents = (amount: string | null) => (amount === null ? 0n : BigInt(amount.replace('.', '')));
 
-/**
- * What the app of before showed, added up straight from the funds of tithes and
- * of offerings: the summary of the fortnight, the totals of tithes and, for each
- * closed meeting, the tithes of its minutes, its counted cash and its totals.
- */
 const bookOf = ({ churchId, closedIds }: Church) =>
   asApp(churchId, async (client) => {
     const one = async (sql: string, values: unknown[] = []) =>
@@ -284,7 +259,6 @@ const bookOf = ({ churchId, closedIds }: Church) =>
     };
   });
 
-/** Everything the migration must leave as it is: of every entry, all but its fund and its class. */
 const entryRows = ({ churchId }: Pick<Church, 'churchId'>) =>
   asApp(churchId, async (client) => (await client.query(`
     SELECT id, type::text, date::text, concept, amount::text, account_id, to_account_id, member_id, anonymous, ministry_id,
@@ -318,7 +292,6 @@ beforeAll(async () => {
      ALTER DEFAULT PRIVILEGES IN SCHEMA public GRANT SELECT, INSERT, UPDATE, DELETE ON TABLES TO "${appRole}";
      ALTER DEFAULT PRIVILEGES IN SCHEMA public GRANT USAGE, SELECT ON SEQUENCES TO "${appRole}";`,
   );
-  // The first migration takes the grants away from the table Prisma keeps.
   await run(TEMPLATE, 'CREATE TABLE "_prisma_migrations" (id text)');
   const names = (await readdir('prisma/migrations', { withFileTypes: true }))
     .filter((item) => item.isDirectory() && item.name < KIND)
@@ -330,10 +303,6 @@ beforeAll(async () => {
 let a: Church;
 let b: Church;
 
-/**
- * The scratch database cannot be dropped with connections open, and the owner
- * may not terminate those of the app role: they are closed first.
- */
 async function disconnect() {
   if (!connected) return;
   connected = false;
@@ -363,10 +332,6 @@ const migrateAdding = async () => {
   await run(SCRATCH, await migration(KIND));
   await run(SCRATCH, await migration(CLASS));
 };
-/**
- * The move, and then the migrations that came after it: the app reads with the
- * code of now, which needs their tables (the outflows of a fund, issue 170).
- */
 const migrateMoving = async () => {
   await run(SCRATCH, await migration(MOVE));
   const later = (await readdir('prisma/migrations', { withFileTypes: true }))
@@ -376,7 +341,6 @@ const migrateMoving = async () => {
   for (const name of later) await run(SCRATCH, await migration(name));
 };
 
-/** What the app shows now, read as the app does. */
 async function bookNow({ userId, closedIds }: Church) {
   const { open, titheTotals } = await getReconciliations(db, userId, new Date('2026-12-16T15:00:00Z'));
   const minutes = await Promise.all(closedIds.map(async (id) => (await getMinutes(db, userId, id))!));
@@ -388,7 +352,6 @@ describe('the fund General', () => {
 
   beforeEach(async () => {
     before = await bookOf(a);
-    // The figures of the invented church, as the app of before showed them.
     expect(before.summary).toEqual({
       tithes: pesos(100_000),
       offerings: pesos(-15_000),
@@ -416,7 +379,6 @@ describe('the fund General', () => {
       total: before.summary.total,
     });
     expect(now.titheTotals.fortnight).toEqual(before.titheTotals);
-    // The Saldo anterior is now that of the fund General: the same of the summary.
     expect(now.titheTotals.previous.balance).toBe(before.summary.previous);
     for (const [index, minutes] of now.minutes.entries()) {
       const was = before.minutes[index];
@@ -429,7 +391,6 @@ describe('the fund General', () => {
       }).toEqual(was.countedCash);
       expect(minutes.totals.total).toEqual(was.total);
       expect(minutes.totals.byAccount.map(({ name, balance }) => ({ name, balance }))).toEqual(was.byAccount);
-      // The opening balances of tithes and offerings in Efectivo are now one.
       const merged = index === 0 ? [before.minutes[0].movements.find((row) => row.id === a.ids.openingOfferings)] : [];
       expect(minutes.movements.map((row) => row.id).sort()).toEqual(
         was.movements.filter((row) => !merged.includes(row)).map((row) => row.id),
@@ -468,7 +429,6 @@ describe('the fund General', () => {
     for (const key of ['looseCash', 'offeringTransfer', 'pendingLooseCash', 'reversedOffering']) {
       expect(await classOf(a, a.ids[key])).toBe('OFFERING');
     }
-    // Neither an expense, a transfer, an income of another fund nor an opening balance has a class.
     for (const key of ['expense', 'pendingExpense', 'firstTransfer', 'temple', 'openingTemple', 'openingNequi']) {
       expect(await classOf(a, a.ids[key])).toBeNull();
     }
@@ -484,8 +444,6 @@ describe('the fund General', () => {
         FROM entries e JOIN funds f ON f.id = e.fund_id JOIN money_accounts a ON a.id = e.account_id
         WHERE e.type = 'OPENING_BALANCE' ORDER BY a.created_at, f.name`)).rows,
     );
-    // Efectivo had 500.000 of tithes and 200.000 of offerings: one of 700.000, which is neither. An opening
-    // balance is not a tithe nor an offering, added up or not: the one of Nequi has no class either.
     expect(openings).toEqual([
       { account: 'Efectivo', fund: 'General', amount: '700000.00', class: null, reconciliation_id: a.closedIds[0] },
       { account: 'Efectivo', fund: 'Protemplo', amount: '50000.00', class: null, reconciliation_id: a.closedIds[0] },
@@ -503,7 +461,6 @@ describe('the fund General', () => {
     ]);
 
     for (const fund of retired) {
-      // What were recorded there would not count as a tithe nor as an offering.
       await expect(setFundActive(db, a.userId, fund.id, true)).rejects.toThrow(
         `El fondo ${fund.name} se retiró al juntar los diezmos y las ofrendas en el fondo General: no se puede activar.`,
       );
@@ -565,7 +522,6 @@ describe('a transfer between the funds of tithes and of offerings', () => {
   it('is taken out with its reversal: in the fund General it would move nothing', async () => {
     const between = { type: 'FUND_TRANSFER', concept: 'De ofrendas a diezmos', amount: 10000, account_id: b.cashId, fund_id: b.offeringsId, to_fund_id: b.tithesId };
     const [closedOne, reversal, pendingOne] = [randomUUID(), randomUUID(), randomUUID()];
-    // As if it had been closed with it: the triggers do not let a closed meeting take a new entry.
     await owner.query('ALTER TABLE entries DISABLE TRIGGER USER');
     await owner.query(`SELECT set_config('app.church_id', $1, false)`, [b.churchId]);
     await owner.query(

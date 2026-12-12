@@ -55,7 +55,6 @@ describe('noteCountedCash', () => {
     expect((await open()).countedCash).toMatchObject({ counted: 37_000_000n, status: 'MISSING', difference: 5_000_000n });
     await note('320.000');
     expect((await open()).countedCash).toMatchObject({ counted: 32_000_000n, status: 'SQUARE', difference: 0n });
-    // The pastor reads the same.
     expect((await open(a.pastorId)).countedCash).toEqual((await open()).countedCash);
   });
 

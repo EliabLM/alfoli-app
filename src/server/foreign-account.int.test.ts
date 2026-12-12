@@ -13,14 +13,10 @@ import {
   TreasuryError,
 } from './treasury';
 
-// The id of an account comes from the browser: one of another church is refused
-// wherever the reconciliation takes it (issue 160).
-
 const db = createDb(process.env.DATABASE_URL_APP!);
 
 let a: Church;
 let offeringsId: string;
-/** An account of the other church. */
 let foreignId: string;
 
 beforeEach(async () => {
@@ -39,7 +35,6 @@ const written = async () =>
   (await ownerPool.query('SELECT (SELECT count(*) FROM entries)::int AS entries, (SELECT count(*) FROM reconciliation_real_money)::int AS "realMoney"'))
     .rows[0];
 
-/** Refused with `message`, and neither money nor a line of the log is written. */
 async function refused(operation: () => Promise<unknown>, message: string) {
   const logged = (await auditLog(a.churchId)).length;
   const attempt = operation();

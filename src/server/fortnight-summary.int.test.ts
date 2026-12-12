@@ -12,8 +12,6 @@ import {
   reverseEntry,
 } from './treasury';
 
-// Spec 128, stories 25 to 35: the summary of the fortnight, read with the open reconciliation.
-
 const db = createDb(process.env.DATABASE_URL_APP!);
 
 let a: Church;
@@ -51,7 +49,6 @@ describe('the summary of the open reconciliation', () => {
     await close(first.id);
 
     const second = await meet();
-    // 300.000 less the 30.000 the closing moved to the Diezmo de diezmos.
     expect(await summary()).toEqual({
       tithes: 0n,
       offerings: 0n,

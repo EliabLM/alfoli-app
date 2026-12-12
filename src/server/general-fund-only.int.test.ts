@@ -23,11 +23,6 @@ import {
   reverseEntry,
 } from './treasury';
 
-// The Libro and the reconciliation with the fund General only (issue 173 of
-// spec 168, ADR 0004): the money of the set-aside funds is kept apart and goes
-// out with outflows, in no account. What the book says by account, the real
-// money and the differences count the fund General only.
-
 const db = createDb(process.env.DATABASE_URL_APP!);
 
 let a: Church;
@@ -48,7 +43,6 @@ afterAll(async () => {
   await Promise.all([db.$disconnect(), ownerPool.end(), appPool.end()]);
 });
 
-/** A meeting of 6-dic with one tithe of $1.000.000 in Efectivo: closing it moves $100.000 to the Diezmo de diezmos. */
 async function closeMeeting() {
   const member = await createMember(db, a.treasurerId, { name: 'Rincón Ortega', type: 'FAMILY' });
   await recordIncome(db, a.treasurerId, {
@@ -71,10 +65,8 @@ const cashLine = <T extends { accountId: string } | { id: string }>(lines: T[]) 
 describe('the reconciliation compares the real money with the fund General only', () => {
   it('shows no difference when an outflow of a set-aside fund took money out of the count', async () => {
     await closeMeeting();
-    // After the meeting the treasurer pays the drummer from the Diezmo de diezmos: the pastors hand it over apart.
     await recordOutflow(db, a.treasurerId, titheOfTithes.id, { date: '2026-12-07', concept: 'Baterista', amount: '60.000' });
     const next = await openReconciliation(db, a.treasurerId, new Date('2026-12-20T20:00:00Z'));
-    // In Efectivo there is the money of the General: $1.000.000 less the $100.000 of the distribution.
     await noteRealMoney(db, a.treasurerId, { reconciliationId: next.id, accountId: a.cashId, amount: '900.000', note: '' });
 
     const { open } = await getReconciliations(db, a.treasurerId, new Date('2026-12-20T21:00:00Z'));

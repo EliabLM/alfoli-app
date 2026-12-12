@@ -26,7 +26,6 @@ const db = createDb(process.env.DATABASE_URL_APP!);
 
 let a: Church;
 let b: Church;
-/** The first meeting of A, quincena del 15 de noviembre, and the second, del 30. */
 let first: string;
 let second: string;
 
@@ -73,7 +72,6 @@ beforeEach(async () => {
   });
   await close(a, second);
 
-  // The other church has money and a meeting of its own.
   await offering(b, '2026-11-03', '999.000', 'Ofrenda de la otra iglesia');
   await close(b, await meeting(b, '2026-12-06T20:00:00Z'));
 });
@@ -90,12 +88,10 @@ describe('getMinutes', () => {
     expect(minutes!.attendees.map((person) => person.name)).toEqual(['Pastor Iglesia A', 'Tesorero Iglesia A']);
     expect(minutes!.differences).toMatchObject([
       { name: 'Efectivo', expected: 13_000_000n, real: 12_500_000n, difference: -500_000n, note: 'Falta un recibo' },
-      // What the meeting saw: the money of the fund General before its distribution (issue 173).
       { name: 'Nequi del tesorero', expected: 20_000_000n, real: null },
     ]);
     expect(minutes!.totals.byAccount.map((line) => line)).toMatchObject([
       { name: 'Efectivo', balance: 13_000_000n },
-      // What it left: the 15.000 of the distribution are set apart, out of the accounts of the General.
       { name: 'Nequi del tesorero', balance: 18_500_000n },
     ]);
     expect(minutes!.tithe).toEqual({ tithes: 20_000_000n, transferred: 1_500_000n });
@@ -162,9 +158,7 @@ describe('the minutes by blocks, with the summary of the fortnight on top (spec 
     ]);
     expect(blocks[0].rows[0]).toMatchObject({ memberName: 'Familia Inventada', accountName: 'Nequi del tesorero' });
     expect(blocks[0].byAccount).toEqual([{ accountId: a.nequiId, name: 'Nequi del tesorero', amount: 20_000_000n }]);
-    // The mark of an earlier date stays on its row.
     expect(blocks[1].rows[0].earlier).toBe(true);
-    // The same figures as before: the tithes of the 10 % and the income of the totals.
     expect(summary.tithes).toBe(minutes.tithe.tithes);
     expect(summary.fortnight).toBe(minutes.totals.total.income);
   });
@@ -173,7 +167,6 @@ describe('the minutes by blocks, with the summary of the fortnight on top (spec 
     const minutes = (await getMinutes(db, a.pastorId, second))!;
 
     expect(minutes.sheet.control).toEqual({ accounts: minutes.differences, countedCash: minutes.countedCash });
-    // The book of each account is the balance of the totals before the distribution, which leaves the Nequi (issue 173).
     const distributed = (id: string) => (id === a.nequiId ? (minutes.titheTransfer ?? 0n) : 0n);
     expect(minutes.sheet.control!.accounts.map((line) => [line.accountId, line.expected])).toEqual(
       minutes.totals.byAccount.map((line) => [line.id, line.balance + distributed(line.id)]),
@@ -222,7 +215,6 @@ describe('the minutes by blocks, with the summary of the fortnight on top (spec 
       tithes: 15_000_000n,
       offerings: -10_000_000n,
       fortnight: 5_000_000n,
-      // What the second meeting left.
       previous: 31_500_000n,
       total: 36_500_000n,
       distributed: 1_500_000n,
@@ -241,13 +233,11 @@ describe('the minutes by blocks, with the summary of the fortnight on top (spec 
     ]);
     expect(expenses).toMatchObject({ subtotal: -2_000_000n, rows: [{ concept: 'Compra de bombillos', ministryName: expect.any(String) }] });
     expect(transfers).toMatchObject({ subtotal: 1_000_000n, rows: [{ accountName: 'Efectivo', transfer: { toAccountName: 'Nequi del tesorero' } }] });
-    // The reversal says which meeting took what it undoes.
     expect(reversals).toMatchObject({
       subtotal: -10_000_000n,
       rows: [{ reversal: { reason: 'Se registró dos veces' }, reverses: { fortnight: '2026-11-15', opening: false } }],
     });
 
-    // Every entry it took, once; and they add up what the totals by fund did.
     const rows = blocks.flatMap((block) => block.rows);
     expect(rows).toHaveLength(minutes.entryCount);
     expect(rows.reduce((sum, row) => sum + row.net, 0n)).toBe(minutes.totals.total.income - minutes.totals.total.expense);
@@ -264,7 +254,6 @@ describe('the minutes before and after one (spec #175, ticket #179)', () => {
   it('links each closed one to the ones around it, for the treasurer and the pastor alike', async () => {
     expect(await neighbours(a.treasurerId, first)).toEqual([null, second]);
     expect(await neighbours(a.pastorId, second)).toEqual([first, null]);
-    // With what the screen needs to name them.
     expect((await getMinutes(db, a.treasurerId, second))!.neighbours.previous).toEqual({
       id: first,
       fortnight: '2026-11-15',
@@ -283,7 +272,6 @@ describe('the minutes before and after one (spec #175, ticket #179)', () => {
   });
 
   it('goes by the day of the meeting, not by when it was closed', async () => {
-    // Held before the first one, and closed after the second.
     const older = await meeting(a, '2026-11-08T20:00:00Z');
     await close(a, older);
 
@@ -297,7 +285,6 @@ describe('the minutes before and after one (spec #175, ticket #179)', () => {
     expect(await neighbours(b.treasurerId, own.id)).toEqual([null, null]);
     expect(await neighbours(b.pastorId, own.id)).toEqual([null, null]);
 
-    // A later meeting of the other church is not the next one of this one.
     await close(b, await meeting(b, '2026-12-20T20:00:00Z'));
 
     expect(await neighbours(a.treasurerId, second)).toEqual([first, null]);
@@ -309,7 +296,6 @@ describe('an entry reversed after its meeting (spec #175, ticket #178)', () => {
     (await getMinutes(db, userId, second))!.movements.find((row) => row.memberName === 'Familia Inventada')!;
   const reverseTithe = async () =>
     reverseEntry(db, a.treasurerId, (await titheOf(a.treasurerId)).id, { reason: 'Se registró dos veces' }, new Date('2026-12-12T15:00:00Z'));
-  /** Everything the minutes add up, which a later reversal must leave as it was. */
   const figures = async () => {
     const { sheet, totals, tithe, differences, entryCount } = (await getMinutes(db, a.treasurerId, second))!;
     const blocks = sheet.blocks.map(({ kind, subtotal, byAccount, rows }) => ({
@@ -331,7 +317,6 @@ describe('an entry reversed after its meeting (spec #175, ticket #178)', () => {
       ['Diezmo', { takenBy: null }],
       ['Diezmo de diezmos', null],
     ]);
-    // The row of its block carries the mark too.
     expect(sheet.blocks[0].rows[0].laterReversal).toEqual({ takenBy: null });
     expect(await figures()).toEqual(before);
   });
@@ -346,7 +331,6 @@ describe('an entry reversed after its meeting (spec #175, ticket #178)', () => {
       takenBy: { id: third, fortnight: '2026-12-15', opening: false },
     });
     expect(await figures()).toEqual(before);
-    // The reversal itself is in the minutes that took it, and nobody reversed it.
     const { sheet } = (await getMinutes(db, a.pastorId, third))!;
     expect(sheet.blocks.find((block) => block.kind === 'REVERSALS')!.rows).toMatchObject([
       { reverses: { fortnight: '2026-11-30' }, laterReversal: null },
@@ -355,7 +339,6 @@ describe('an entry reversed after its meeting (spec #175, ticket #178)', () => {
 });
 
 describe('the name of each attendee in the minutes (spec #79, stories 20 and 23)', () => {
-  /** Someone changes their name after the meeting, from Perfil. */
   const rename = (userId: string, name: string) => changeName(db, userId, name);
   const attendeeNames = async (userId: string, reconciliationId: string) =>
     (await getMinutes(db, userId, reconciliationId))!.attendees.map((person) => person.name);
@@ -426,7 +409,6 @@ describe('the skipped fortnight of the church (story 43)', () => {
   it('counts from the meeting that is open', async () => {
     await meeting(a, '2027-01-05T20:00:00Z');
 
-    // Looked at weeks later, the open one is still the quincena del 31 de diciembre.
     expect(await skipped(a.treasurerId, '2027-02-20T20:00:00Z')).toEqual(['2026-12-15']);
   });
 });

@@ -5,11 +5,6 @@ import { createDb } from './db';
 import * as treasury from './treasury';
 import { NotAllowedError } from './treasury';
 
-/**
- * The pastor only reads (spec #1, story 5). Every write of the treasury
- * service must refuse them, and a new export cannot slip in unclassified:
- * the test below fails until it is listed as a read or as a write.
- */
 const db = createDb(process.env.DATABASE_URL_APP!);
 
 afterAll(async () => {
@@ -25,7 +20,6 @@ beforeEach(async () => {
 
 const ID = '00000000-0000-4000-8000-000000000001';
 
-/** Each write called as the pastor; the arguments do not matter, the role is checked first. */
 const WRITES: Record<string, (userId: string) => Promise<unknown>> = {
   createFund: (u) => treasury.createFund(db, u, { name: 'Otro' }),
   renameFund: (u) => treasury.renameFund(db, u, ID, 'Otro'),
@@ -72,7 +66,6 @@ const WRITES: Record<string, (userId: string) => Promise<unknown>> = {
   saveDistribution: (u) => treasury.saveDistribution(db, u, { reconciliationId: ID, lines: [] }),
 };
 
-/** What reads, and what is not a service operation of a user (helpers, errors, the public link). */
 const NOT_WRITES = new Set([
   'asTreasurer',
   'inChurchOf',
@@ -81,7 +74,6 @@ const NOT_WRITES = new Set([
   'orTaken',
   'NotAllowedError',
   'TreasuryError',
-  // Helpers that need the transaction of a context already checked.
   'entrySnapshot',
   'saveEntry',
   'removeEntry',
@@ -123,7 +115,6 @@ const NOT_WRITES = new Set([
   'fundSnapshot',
   'loadClosedLines',
   'distributionToClose',
-  // The invited person has no user yet: they present the token of the link.
   'findInvitation',
   'acceptInvitation',
 ]);

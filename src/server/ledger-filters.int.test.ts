@@ -18,7 +18,6 @@ import {
 
 const db = createDb(process.env.DATABASE_URL_APP!);
 
-/** A church with a reconciled tithe and a pending expense, and the ids to filter them by. */
 async function churchWithBook(name: string) {
   const church = await makeChurch(db, name);
   const { treasurerId } = church;
@@ -74,7 +73,6 @@ describe('filters over the book of a church', () => {
     for (const userId of [a.treasurerId, a.pastorId]) {
       expect(await concepts(userId, { status: 'RECONCILED', memberId: a.ids.memberId })).toEqual(['Diezmo Iglesia A']);
       expect(await concepts(userId, { accountId: a.nequiId })).toEqual(['Diezmo Iglesia A']);
-      // The tithe of tithes is proposed in Efectivo (issue 167).
       expect((await concepts(userId, { accountId: a.cashId })).sort()).toEqual(['Diezmo de diezmos', 'Escobas Iglesia A']);
       expect(await concepts(userId, { ministryId: a.ids.ministryId, lineItemId: a.ids.lineItemId, status: 'PENDING' })).toEqual([
         'Escobas Iglesia A',
@@ -87,7 +85,6 @@ describe('filters over the book of a church', () => {
       for (const [name, id] of Object.entries(a.ids)) {
         expect(await concepts(userId, { [name]: id })).toEqual([]);
       }
-      // The state is the same word in every church: still only its own entries.
       expect(await concepts(userId, { status: 'RECONCILED' })).not.toContain('Diezmo Iglesia A');
     }
   });

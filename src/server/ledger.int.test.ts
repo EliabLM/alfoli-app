@@ -25,7 +25,6 @@ let a: Church;
 let general: { id: string };
 let building: { id: string };
 
-/** The fund General every church starts with is found by kind, as the rules do. */
 async function generalOf(userId: string) {
   return (await listFunds(db, userId)).find((fund) => fund.kind === 'GENERAL')!;
 }
@@ -41,16 +40,13 @@ afterAll(async () => {
   await Promise.all([db.$disconnect(), ownerPool.end(), appPool.end()]);
 });
 
-/** Audit entries of the ledger only (the funds of beforeEach are logged too). */
 const entryLog = async (churchId: string) => (await auditLog(churchId)).filter((entry) => entry.entity === 'Entry');
 
-/** Amounts as the database keeps them, by concept. */
 const storedAmounts = (churchId: string) =>
   asApp({ churchId }, async (client) =>
     (await client.query(`SELECT concept, amount::text AS amount FROM entries ORDER BY concept`)).rows,
   );
 
-/** An offering of the fund General. */
 const offering = (fundId: string, extra: Partial<Parameters<typeof recordIncome>[2]> = {}) => ({
   date: '2026-12-06',
   concept: 'Ofrenda culto dominical',
@@ -69,7 +65,6 @@ describe('recordIncome', () => {
       a.treasurerId,
       offering(general.id, { date: '2026-12-07', concept: 'Transferencia ofrenda', amount: '80.000', accountId: a.nequiId }),
     );
-    // An old income of a set-aside fund is not in the book of the General (issue 173).
     await oldEntry(a, { type: 'INCOME', date: '2026-12-05', concept: 'Protemplo de antes', amount: '40000.00', fundId: building.id, accountId: a.nequiId });
 
     const book = await getLedger(db, a.treasurerId);

@@ -39,10 +39,6 @@ import { loadFunds } from './funds';
 import { loadEntries, saveEntry } from './ledger';
 import { loadMembers } from './members';
 
-// ---------------------------------------------------------------------------
-// Reconciliations (Conciliación): the meeting with the pastors (ADR 0002).
-// ---------------------------------------------------------------------------
-
 const RECONCILIATION_FIELDS = {
   id: true,
   status: true,
@@ -54,7 +50,6 @@ const RECONCILIATION_FIELDS = {
   generalFundOnly: true,
 } as const;
 
-/** The real money of a reconciliation, one row per account noted. */
 const REAL_MONEY_FIELDS = { accountId: true, amount: true, note: true } as const;
 
 type RealMoneyRow = { accountId: string; amount: Prisma.Decimal; note: string | null };
@@ -64,7 +59,6 @@ const toRealMoney = ({ amount, note }: RealMoneyRow): RealMoney => ({ amount: ce
 const notedMoney = (rows: readonly RealMoneyRow[]): NotedMoney =>
   Object.fromEntries(rows.map((row) => [row.accountId, toRealMoney(row)]));
 
-/** An optional amount of the reconciliation, as its column keeps it. */
 const toCents = (amount: Prisma.Decimal | null) => (amount ? centsFromDecimal(amount.toFixed(2)) : null);
 
 type ReconciliationRow = {
@@ -78,7 +72,6 @@ type ReconciliationRow = {
   generalFundOnly: boolean;
 };
 
-/** A DATE column comes back as midnight UTC of that day. */
 const dateOnly = (date: Date) => date.toISOString().slice(0, 10);
 const dateColumn = (date: string) => new Date(`${date}T00:00:00Z`);
 
@@ -87,14 +80,12 @@ function toReconciliation(row: ReconciliationRow): Reconciliation {
   return { id, status, openedAt, closedAt, opening, generalFundOnly, fortnight: dateOnly(fortnight), meetingDate: dateOnly(meetingDate) };
 }
 
-/** Every reconciliation of the user's church, open and closed. */
 export async function loadReconciliations(tx: Tx): Promise<Reconciliation[]> {
   return (await tx.reconciliation.findMany({ select: RECONCILIATION_FIELDS })).map(toReconciliation);
 }
 
 const byName = (a: ChurchPerson, b: ChurchPerson) => a.name.localeCompare(b.name, 'es');
 
-/** Everyone with an account in the church (treasurer and pastors), who can be marked present. */
 async function loadPeople(tx: Tx): Promise<ChurchPerson[]> {
   const memberships = await tx.membership.findMany({ select: { userId: true, role: true, user: { select: { name: true } } } });
   return memberships.map(({ userId, role, user }) => ({ userId, role, name: user.name })).sort(byName);
@@ -102,11 +93,6 @@ async function loadPeople(tx: Tx): Promise<ChurchPerson[]> {
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
-/**
- * The reconciliation of the user's church, locked until the transaction ends:
- * whoever else wants to close it or count into it waits and then sees how it
- * was left. One of another church is not visible: the same answer as none.
- */
 export async function lockReconciliation(tx: Tx, reconciliationId: string): Promise<Reconciliation | null> {
   if (!UUID.test(reconciliationId)) return null;
   await tx.$executeRaw`SELECT 1 FROM reconciliations WHERE id = ${reconciliationId}::uuid FOR UPDATE`;
@@ -117,46 +103,31 @@ export async function lockReconciliation(tx: Tx, reconciliationId: string): Prom
 export type ClosedReconciliation = Reconciliation & {
   attendees: ChurchPerson[];
   entryCount: number;
-  /** Each account against the book as it was at the closing (story 48). */
   differences: AccountDifference[];
-  /** What was moved to the Diezmo de diezmos; null in one closed before the app did it. */
   titheTransfer: bigint | null;
 };
 
 export type Reconciliations = {
-  /** The one being held, if any, with the pending entries it will take when it closes, its count and differences. */
   open:
     | (Reconciliation & {
         pending: Entry[];
         count: CountSheet;
-        /** The accounts with what the book says each holds, for the transfers of the count. */
         accounts: AccountWithBalance[];
         differences: AccountDifference[];
-        /** The counted cash against what was recorded in cash (spec 128, stories 1 to 9). */
         countedCash: CountedCash;
-        /** The five lines of the sheet (spec 128, stories 25 to 34). */
         summary: FortnightSummary;
-        /** The opening balances by fund and account; only in the opening one. */
         openingSheet: OpeningSheet | null;
-        /** What the meeting distributes (issue 164); the opening one has none. */
         distribution: OpenDistribution | null;
       })
     | null;
-  /** The church has held none yet, so it can still load its opening balances (story 19). */
   canLoadOpening: boolean;
-  /** The closed ones, the most recent first (story 57). */
   closed: ClosedReconciliation[];
-  /** Who can be marked present. */
   people: ChurchPerson[];
-  /** The fortnights left without a reconciliation before the open one, or before one held today (story 43). */
   skipped: string[];
-  /** The date a new income proposes (spec 113, stories 21 to 23). */
   incomeDate: string;
-  /** The tithes of the fortnight and the previous balance of their fund (spec 113, stories 34 to 38). */
   titheTotals: TitheTotals;
 };
 
-/** What the list and the minutes read of each reconciliation. */
 const SUMMARY_FIELDS = {
   ...RECONCILIATION_FIELDS,
   realMoney: { select: REAL_MONEY_FIELDS },
@@ -172,7 +143,6 @@ const loadSummaries = (tx: Tx) =>
 
 type SummaryRow = Awaited<ReturnType<typeof loadSummaries>>[number];
 
-/** The minutes show the name each attendee had at the meeting, not the one they have now (spec #79, story 20). */
 function toClosed(
   row: SummaryRow,
   closedRows: SummaryRow[],
@@ -186,7 +156,6 @@ function toClosed(
     ...reconciliation,
     attendees: row.attendees.map(({ userId, name, membership }) => ({ userId, name, role: membership.role })).sort(byName),
     entryCount: row._count.entries,
-    // The fund General only, or every fund in one closed before issue 173: its minutes keep their figures.
     differences: closingDifferences(
       entriesAtClosing(entries, closedRows, row.id),
       accounts,
@@ -197,7 +166,6 @@ function toClosed(
   };
 }
 
-/** The reconciliations of the user's church. Treasurer and pastors read them. */
 export function getReconciliations(db: Db, userId: string, now: Date = new Date()): Promise<Reconciliations> {
   return inChurchOf(db, userId, async ({ tx }) => {
     const people = await loadPeople(tx);
@@ -227,31 +195,21 @@ export function getReconciliations(db: Db, userId: string, now: Date = new Date(
   });
 }
 
-/** A line of the minutes: the row of the book with what the blocks read. */
 export type MinutesLine = LedgerRow &
   MinutesRow & {
-    /** Dated in a fortnight before (story 56). */
     earlier: boolean;
-    /** On a reversal: the reconciliation that took the entry it undoes. */
     reverses: Pick<Reconciliation, 'fortnight' | 'opening'> | null;
-    /** Set when it was reversed after this meeting (spec 175, ticket 178). It changes no figure of these minutes. */
     laterReversal: LaterReversal | null;
   };
 
-/** What it takes to link and name another minutes. */
 export type MinutesLink = Pick<Reconciliation, 'id' | 'fortnight' | 'opening'>;
 
 export type Minutes = ClosedReconciliation & {
-  /** The closed ones of the church held right before and right after (spec 175, story 13). */
   neighbours: { previous: MinutesLink | null; next: MinutesLink | null };
-  /** Read as the sheet of the meeting: the summary of the fortnight and the entries by blocks (spec 175). */
   sheet: MinutesSheet<MinutesLine>;
   totals: MinutesTotals;
-  /** The counted cash and its difference; null when it was not noted (spec 128, story 7). */
   countedCash: CountedCash | null;
-  /** The tithes it took and what was moved to the Diezmo de diezmos. */
   tithe: { tithes: bigint; transferred: bigint | null };
-  /** What it took, by real date; `earlier` marks what is dated in a fortnight before (story 56). */
   movements: MinutesLine[];
 };
 
@@ -263,16 +221,10 @@ function minutesNeighbours(reconciliations: Reconciliation[], id: string): Minut
   return { previous: toLink(previous), next: toLink(next) };
 }
 
-/**
- * The minutes (Acta) of one closed reconciliation of the user's church (story
- * 55). Treasurer and pastors read them. Null for an open one, one that does
- * not exist or one of another church, which is not visible.
- */
 export function getMinutes(db: Db, userId: string, reconciliationId: string): Promise<Minutes | null> {
   return inChurchOf(db, userId, ({ tx }) => loadMinutes(tx, reconciliationId));
 }
 
-/** `getMinutes` inside a transaction already in the church: the home page reads the last one with it. */
 export async function loadMinutes(tx: Tx, reconciliationId: string): Promise<Minutes | null> {
   const closedRows = (await loadSummaries(tx)).filter((row) => row.status === 'CLOSED');
   const row = closedRows.find((candidate) => candidate.id === reconciliationId);
@@ -287,11 +239,9 @@ export async function loadMinutes(tx: Tx, reconciliationId: string): Promise<Min
   const catalogs = await loadEntryCatalogs(tx);
   const book = ledger(funds, taken, { ...catalogs, members: await loadMembers(tx), accounts });
   const byId = new Map(entries.map((entry) => [entry.id, entry]));
-  // What the closing passed to the book from its distribution, by line and part (issue 165).
   const distribution = await loadClosedLines(tx, row.id);
   const lineItemName = new Map(catalogs.lineItems.map((item) => [item.id, item.name]));
   const closedById = new Map(closedRows.map((closed) => [closed.id, toReconciliation(closed)]));
-  // Read from the whole book: the reversal is not among what this one took.
   const reversedLater = laterReversals(entries, [...closedById.values()]);
   const lines = book.rows.map((line): MinutesLine => {
     const entry = byId.get(line.id)!;
@@ -303,13 +253,11 @@ export async function loadMinutes(tx: Tx, reconciliationId: string): Promise<Min
       ...line,
       ...(from && {
         distribution: true,
-        // Only the parts with money passed to the book: a part in zero is not counted.
         distributionLine: {
           id: from.id,
           position,
           part: from.parts.filter((part) => part.amount > 0n).findIndex((part) => part.accountId === entry.accountId),
         },
-        // A transfer has no line item in the book: its line has.
         lineItemName: line.lineItemName ?? lineItemName.get(from.lineItemId) ?? null,
       }),
       reversesDistribution: Boolean(original?.distributionLineId),
@@ -324,7 +272,6 @@ export async function loadMinutes(tx: Tx, reconciliationId: string): Promise<Min
     ...summary,
     neighbours: minutesNeighbours(closedRows.map(toReconciliation), row.id),
     countedCash,
-    // The previous balance is what the closings before this one took.
     sheet: minutesSheet(funds, accounts, lines, atClosing.filter((entry) => entry.reconciliationId !== row.id), {
       opening: summary.opening ?? false,
       differences: summary.differences,
@@ -346,11 +293,6 @@ const ALREADY_OPEN = 'Ya hay una conciliación abierta: hay que cerrarla antes d
 
 type Planned = Pick<Reconciliation, 'meetingDate' | 'fortnight' | 'opening'>;
 
-/**
- * Records the reconciliation `plan` allows. Only one is open per church; the
- * partial unique index keeps it so even if two requests open one at the same
- * moment.
- */
 async function open(
   db: Db,
   userId: string,
@@ -384,24 +326,14 @@ async function open(
   }
 }
 
-/** Opens the reconciliation of today's meeting (story 41), named after its fortnight (story 42). */
 export function openReconciliation(db: Db, userId: string, now: Date = new Date()): Promise<Reconciliation> {
   return open(db, userId, now, (existing) => planOpen(existing, now));
 }
 
-/** Opens the first reconciliation of the church, to load its opening balances (stories 19 to 21). */
 export function openOpeningBalances(db: Db, userId: string, now: Date = new Date()): Promise<Reconciliation> {
   return open(db, userId, now, (existing) => planOpenOpening(existing, now));
 }
 
-/**
- * Closes the open reconciliation (story 54): it takes every pending entry,
- * whatever its date (story 41), and keeps who was present (story 53). It
- * passes its distribution to the book, dated the day of the meeting (issue
- * 165): its first line is the tithe of tithes, the only way money goes to the
- * Diezmo de diezmos (issue 167). From then on its entries are not edited or
- * deleted, only reversed, and it is never reopened.
- */
 export function closeReconciliation(
   db: Db,
   userId: string,
@@ -409,7 +341,6 @@ export function closeReconciliation(
 ): Promise<void> {
   return asTreasurer(db, userId, async (context) => {
     const { tx, churchId, log } = context;
-    // The lock makes a second close of the same one wait and then see it closed.
     const row = await lockReconciliation(tx, input.reconciliationId);
     const people = await loadPeople(tx);
     const entries = await loadEntries(tx);
@@ -423,8 +354,6 @@ export function closeReconciliation(
       planClose(row, entries, people, input.attendeeIds, notedMoney(noted?.realMoney ?? []), accounts, compared),
     );
     const reconciliationId = row!.id;
-    // Each part with money of the distribution goes to the book (issue 165), the template too if it was never touched.
-    // Proposed on the same entries the closing takes.
     const { proposal } = titheProposal(entries);
     const lines = await distributionToClose(context, row!, proposal);
     const { lineItems } = await loadEntryCatalogs(tx);
@@ -436,7 +365,6 @@ export function closeReconciliation(
       data: attendees.map(({ userId: attendee, name }) => ({ churchId, reconciliationId, userId: attendee, name })),
     });
     await tx.entry.updateMany({ where: { id: { in: entryIds }, reconciliationId: null }, data: { reconciliationId } });
-    // Only an open one is closed: if another request closed it first, nothing changes here.
     const closed = await tx.reconciliation.updateMany({
       where: { id: reconciliationId, status: 'OPEN' },
       data: {
@@ -460,18 +388,12 @@ export function closeReconciliation(
         entryIds,
         titheTransfer,
         titheProposal: decimalFromCents(proposal),
-        // The opening one is renamed on closing: the log keeps what it took and why.
         ...(balancesDate && { fortnight, balancesDate }),
       },
     });
   });
 }
 
-/**
- * Notes the real money of one account in the open reconciliation (story 47),
- * with the note that explains its difference (story 49). Saving it again
- * corrects it. The lock keeps it from slipping into one that is closing.
- */
 export function noteRealMoney(
   db: Db,
   userId: string,
@@ -511,10 +433,6 @@ export function noteRealMoney(
   });
 }
 
-/**
- * Notes the total of bills counted at the open reconciliation (spec 128,
- * stories 1 and 5). It is not an entry: no balance changes.
- */
 export function noteCountedCash(db: Db, userId: string, input: { reconciliationId: string; amount: string }): Promise<void> {
   return asTreasurer(db, userId, async ({ tx, log }) => {
     const meeting = await lockReconciliation(tx, input.reconciliationId);

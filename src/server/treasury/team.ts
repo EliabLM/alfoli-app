@@ -13,12 +13,6 @@ import type { Db } from '../db';
 import { enterChurch, type Tx } from '../tenancy';
 import { asTreasurer, inChurchOf, orThrow, orTaken, TreasuryError } from './context';
 
-// ---------------------------------------------------------------------------
-// Team: the people of the church and the invitations of pastors (spec #1,
-// stories 3 to 5). The audit log keeps ids only: a name or an email saved
-// there could never be removed, and a token would be a usable link.
-// ---------------------------------------------------------------------------
-
 export type TeamMember = TeamPerson & { membershipId: string; userId: string; since: Date };
 export type InvitationRow = {
   id: string;
@@ -29,7 +23,6 @@ export type InvitationRow = {
 };
 export type Team = { people: TeamMember[]; invitations: InvitationRow[] };
 
-/** What the treasurer gets to hand over: the token goes in the link, and is not kept. */
 export type IssuedInvitation = { id: string; token: string };
 
 const UNUSABLE = 'Esta invitación ya no sirve: venció o ya se usó.';
@@ -37,7 +30,6 @@ const UNUSABLE = 'Esta invitación ya no sirve: venció o ya se usó.';
 const hashToken = (token: string) => createHash('sha256').update(token).digest('hex');
 const newToken = () => randomBytes(32).toString('base64url');
 
-/** The team of the user's church, treasurer first, and the invitations nobody has accepted yet. Pastors read it too. */
 export function listTeam(db: Db, userId: string): Promise<Team> {
   return inChurchOf(db, userId, async ({ tx }) => {
     const [memberships, invitations] = await Promise.all([
@@ -69,7 +61,6 @@ export function listTeam(db: Db, userId: string): Promise<Team> {
   });
 }
 
-/** Invites a pastor by email (story 3). The treasurer hands them the link built with the token. */
 export function invitePastor(db: Db, userId: string, input: { email: string }): Promise<IssuedInvitation> {
   return asTreasurer(db, userId, async ({ tx, churchId, log }) => {
     const [memberships, pending, account] = await Promise.all([
@@ -105,7 +96,6 @@ export function invitePastor(db: Db, userId: string, input: { email: string }): 
   });
 }
 
-/** A new link and 7 more days for an invitation nobody has accepted; the old link stops working. */
 export function resendInvitation(db: Db, userId: string, invitationId: string): Promise<IssuedInvitation> {
   return asTreasurer(db, userId, async ({ tx, log }) => {
     const token = newToken();
@@ -119,14 +109,8 @@ export function resendInvitation(db: Db, userId: string, invitationId: string): 
   });
 }
 
-// ---------------------------------------------------------------------------
-// The link: the invited person is not a user yet, so these two take the token
-// and no user id. RLS lets the token's hash read its own invitation only.
-// ---------------------------------------------------------------------------
-
 export type InvitationView = { status: InvitationStatus; email: string; churchName: string; invitedBy: string };
 
-/** Opens a transaction that can read the invitation of this token, then moves into its church. */
 async function withInvitation<T>(
   db: Db,
   token: string,
@@ -141,7 +125,6 @@ async function withInvitation<T>(
   });
 }
 
-/** What the page of the link shows, or null if no invitation has this token. */
 export function findInvitation(db: Db, token: string): Promise<InvitationView | null> {
   return withInvitation(db, token, async (tx, invitation) => {
     const [church, inviter] = await Promise.all([
@@ -157,11 +140,6 @@ export function findInvitation(db: Db, token: string): Promise<InvitationView | 
   });
 }
 
-/**
- * The pastor writes their name and their clave and joins the church (story 4):
- * the user, their credential, their membership, the used invitation and the
- * audit entry go in one transaction. The entry sits on the membership.
- */
 export async function acceptInvitation(
   db: Db,
   token: string,

@@ -6,7 +6,6 @@ import { getDb } from './db';
 import { changeName } from './profile';
 import { acceptInvitation, invitePastor, listAuditLog } from './treasury';
 
-/** The change of name from Perfil (spec #79, stories 7 to 9, 16 and 21). */
 const db = getDb();
 
 afterAll(async () => {

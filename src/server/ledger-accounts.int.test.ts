@@ -17,10 +17,6 @@ import {
   reverseEntry,
 } from './treasury';
 
-// The book goes by account (spec 155, issue 158): balances, the filter, the
-// forms and the transfer between accounts work with any number of accounts.
-// Here a church has three: Efectivo, «Nequi del tesorero» and «Nequi del pastor».
-
 const db = createDb(process.env.DATABASE_URL_APP!);
 
 let a: Church;
@@ -58,7 +54,6 @@ const transfer = (fromAccountId: string, toAccountId: string, amount: string, us
 
 const balances = async (userId = a.treasurerId) => (await getLedger(db, userId)).byAccount.map((item) => [item.name, item.balance]);
 
-/** The accounts of an entry as the database keeps them. */
 const stored = (entryId: string) =>
   asApp({ churchId: a.churchId }, async (client) =>
     (await client.query(

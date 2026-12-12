@@ -89,7 +89,6 @@ describe('openReconciliation', () => {
       );
     await insert(a.churchId);
     await expect(insert(a.churchId)).rejects.toThrow();
-    // The other church opens its own.
     await expect(insert(b.churchId)).resolves.toBeDefined();
   });
 
@@ -102,7 +101,6 @@ describe('closeReconciliation', () => {
   it('takes every pending entry whatever its date, keeps who was present and writes the audit log', async () => {
     const forgotten = await income('2026-10-02');
     const reconciliation = await openReconciliation(db, a.treasurerId, new Date('2026-12-06T20:00:00Z'));
-    // Recorded during the meeting, with a date after the fortnight: it goes in too (ADR 0002).
     const late = await income('2026-12-04');
 
     await closeReconciliation(db, a.treasurerId, { reconciliationId: reconciliation.id, attendeeIds: [a.treasurerId, a.pastorId] });
@@ -127,7 +125,6 @@ describe('closeReconciliation', () => {
       [forgotten.id, true],
       [late.id, true],
     ]);
-    // Before it, the lines of the template the closing kept (issue 165).
     expect((await reconciliationLog(a.churchId)).find((one) => one.action === 'reconciliation.closed')).toMatchObject({
       userId: a.treasurerId,
       action: 'reconciliation.closed',
@@ -144,7 +141,6 @@ describe('closeReconciliation', () => {
     await expect(closeReconciliation(db, a.treasurerId, { reconciliationId: reconciliation.id, attendeeIds: [] })).rejects.toThrow(
       'Falta marcar quiénes estuvieron presentes',
     );
-    // A user of another church is not someone of this one.
     await expect(
       closeReconciliation(db, a.treasurerId, { reconciliationId: reconciliation.id, attendeeIds: [b.pastorId] }),
     ).rejects.toThrow('no es de la iglesia');
@@ -220,7 +216,6 @@ describe('a reconciled entry', () => {
 });
 
 describe('what is closed, straight in the database', () => {
-  /** A closed reconciliation and, after it, an open one, as the service leaves them. */
   async function closedAndOpen() {
     const closedOne = await openReconciliation(db, a.treasurerId, new Date('2026-11-22T20:00:00Z'));
     await closeReconciliation(db, a.treasurerId, { reconciliationId: closedOne.id, attendeeIds: [a.treasurerId] });

@@ -70,7 +70,6 @@ describe('acceptPrivacyNotice', () => {
   });
 });
 
-/** The acceptances noted in the log of a church (insertChurch leaves an entry of its own). */
 const noted = async (churchId: string) => (await auditLog(churchId)).filter((entry) => entry.action === 'privacy.accepted');
 
 describe('the audit log', () => {

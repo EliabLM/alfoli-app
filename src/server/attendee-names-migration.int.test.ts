@@ -5,11 +5,9 @@ import { church as makeChurch, type Church } from '@/test/church';
 import { createDb } from './db';
 import { closeReconciliation, openReconciliation } from './treasury';
 
-/** The migration that gives each attendee of a minutes the copy of their name (spec #79, story 20). */
 const migrate = async () =>
   ownerPool.query(await readFile('prisma/migrations/20261208900000_attendee_names/migration.sql', 'utf8'));
 
-/** The table as it was before the migration: the attendees had no name of their own. */
 const withoutNames = () => ownerPool.query('ALTER TABLE reconciliation_attendees DROP COLUMN IF EXISTS name');
 
 const db = createDb(process.env.DATABASE_URL_APP!);
@@ -17,7 +15,6 @@ const db = createDb(process.env.DATABASE_URL_APP!);
 let a: Church;
 let b: Church;
 
-/** A closed reconciliation with the treasurer and the pastor present. */
 async function closedMeeting(church: Church, instant: string): Promise<string> {
   const { id } = await openReconciliation(db, church.treasurerId, new Date(instant));
   await closeReconciliation(db, church.treasurerId, { reconciliationId: id, attendeeIds: [church.treasurerId, church.pastorId] });
@@ -37,7 +34,6 @@ beforeEach(async () => {
 });
 
 afterAll(async () => {
-  // Whatever happened in a test, the table is left as the migrations leave it.
   await migrate().catch(() => undefined);
   await Promise.all([db.$disconnect(), ownerPool.end(), appPool.end()]);
 });

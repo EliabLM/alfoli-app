@@ -59,10 +59,6 @@ const expense = (ministryId: string, amount: string) => ({
 
 const EFECTIVO_BELOW = (amount: string) => `Este gasto deja «Efectivo» en \u2212$${amount}. Revise que la plata salió de esa cuenta.`;
 
-/**
- * The only warning of an expense is that of its account, with the money of the
- * fund General (issue 173): the restricted funds no longer warn in the Libro.
- */
 describe('editEntry hands back the same warnings as recordExpense', () => {
   it('warns when a higher amount leaves the account below zero, counting the entry once', async () => {
     await recordIncome(db, a.treasurerId, income('100.000'));

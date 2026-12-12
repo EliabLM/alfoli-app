@@ -17,14 +17,6 @@ import { entrySnapshot, loadEntries, removeEntry, saveEntry } from './ledger';
 import { loadMembers } from './members';
 import { lockReconciliation } from './reconciliations';
 
-// ---------------------------------------------------------------------------
-// The count (Conteo) of the open reconciliation (spec #1, stories 44 and 45; spec 128).
-// What it records are pending entries of the book; the closing takes them. The
-// distribution (story 52) is recorded as any expense, with recordExpense.
-// All lock the reconciliation, so nothing is counted into one that is closing.
-// ---------------------------------------------------------------------------
-
-/** Records an envelope: a pending cash tithe of one member, or an anonymous one (story 44; spec 113, story 27). */
 export function recordEnvelope(
   db: Db,
   userId: string,
@@ -38,7 +30,6 @@ export function recordEnvelope(
   });
 }
 
-/** Records a transfer seen in the meeting: a tithe or an offering (spec 128, stories 18 to 22). */
 export function recordCountTransfer(db: Db, userId: string, input: CountTransferInput & { reconciliationId: string }): Promise<Entry> {
   return asTreasurer(db, userId, async (context) => {
     const meeting = await lockReconciliation(context.tx, input.reconciliationId);
@@ -48,7 +39,6 @@ export function recordCountTransfer(db: Db, userId: string, input: CountTransfer
   });
 }
 
-/** Records one cash offering of the count (spec 128, stories 10 to 13). */
 export function recordLooseCash(db: Db, userId: string, input: LooseCashInput & { reconciliationId: string }): Promise<Entry> {
   return asTreasurer(db, userId, async (context) => {
     const meeting = await lockReconciliation(context.tx, input.reconciliationId);
@@ -57,7 +47,6 @@ export function recordLooseCash(db: Db, userId: string, input: LooseCashInput & 
   });
 }
 
-/** Corrects a cash offering of the count (spec 128, story 15). */
 export function correctLooseCash(
   db: Db,
   userId: string,
@@ -80,7 +69,6 @@ export function correctLooseCash(
   });
 }
 
-/** Deletes a cash offering of the count, and nothing else (spec 128, story 15). */
 export function deleteLooseCash(db: Db, userId: string, input: { reconciliationId: string; entryId: string }): Promise<void> {
   return asTreasurer(db, userId, async (context) => {
     const meeting = await lockReconciliation(context.tx, input.reconciliationId);
