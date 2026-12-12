@@ -66,7 +66,7 @@ function MemberSheet({
 }) {
   const { member } = target;
   const [state, submit, pending] = useActionState(
-    member ? actions.update : orOffline(actions.create, 'No se creó el miembro. Revise la conexión e intente de nuevo.'),
+    member ? orOffline(actions.update) : orOffline(actions.create, 'No se creó el miembro. Revise la conexión e intente de nuevo.'),
     INITIAL_FORM_STATE,
   );
   const [change, applyChange, changing] = useActionState(actions.change, INITIAL_FORM_STATE);
