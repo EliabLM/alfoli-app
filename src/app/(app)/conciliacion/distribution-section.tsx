@@ -389,7 +389,7 @@ export function DistributionSection({
         <div className="flex flex-col gap-3 xl:grid xl:grid-cols-[minmax(0,1fr)_22rem] xl:items-start xl:gap-x-6 xl:gap-y-0 2xl:grid-cols-[minmax(0,1fr)_19rem]">
           <LeftPanel sheet={sheet} />
 
-          <div className="min-w-0 space-y-3 xl:col-start-1 xl:row-start-1">
+          <fieldset role="presentation" disabled={reloading.confirming} className="min-w-0 space-y-3 xl:col-start-1 xl:row-start-1">
             {canWrite ? (
               <p className="text-sm text-muted-foreground">{intro}</p>
             ) : (
@@ -734,7 +734,7 @@ export function DistributionSection({
                 </p>
               </div>
             )}
-          </div>
+          </fieldset>
         </div>
       )}
       {canWrite && (
