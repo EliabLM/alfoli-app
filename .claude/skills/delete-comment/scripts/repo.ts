@@ -24,3 +24,21 @@ export async function codeFiles(zones: string[]) {
   const ignored = await Promise.all(files.map((file) => eslint.isPathIgnored(file)));
   return files.filter((_, index) => !ignored[index]);
 }
+
+export function mergeBase(ref: string) {
+  try {
+    return execFileSync('git', ['merge-base', ref, 'HEAD'], { encoding: 'utf8', stdio: 'pipe' }).trim();
+  } catch {
+    return fail(`No hay un commit "${ref}" para comparar.`);
+  }
+}
+
+export const readAt = (commit: string, file: string) => git('show', `${commit}:${file}`);
+
+export function changedFiles(commit: string, zones: string[]) {
+  const scope = ['--', ...(zones.length > 0 ? zones : ['.'])];
+  const fields = git('diff', '--name-status', '--no-renames', '-z', commit, ...scope).split('\0').filter(Boolean);
+  const tracked = fields.flatMap((status, index) => (index % 2 === 0 ? [{ status, file: fields[index + 1] }] : []));
+  const untracked = git('ls-files', '-z', '--others', '--exclude-standard', ...scope).split('\0').filter(Boolean);
+  return [...tracked, ...untracked.map((file) => ({ status: 'A', file }))];
+}
