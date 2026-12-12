@@ -225,7 +225,7 @@ function ConfirmDeactivate({
   return (
     <Dialog open onOpenChange={(open) => !open && onCancel()}>
       <DialogContent role="alertdialog" aria-label="Desactivar miembro" aria-labelledby={undefined} className="sm:max-w-sm">
-        <DialogTitle className="break-words">¿Desactivar a {member.name}?</DialogTitle>
+        <DialogTitle className="[overflow-wrap:anywhere]">¿Desactivar a {member.name}?</DialogTitle>
         <DialogDescription>
           Ya no aparecerá al registrar un diezmo nuevo. Sus diezmos anteriores siguen en el libro y puede volver a
           activarlo cuando quiera.
