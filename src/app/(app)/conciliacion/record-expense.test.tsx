@@ -166,3 +166,36 @@ describe('registering an expense blind after a failed reload (issue 272)', () =>
     expect(failed?.textContent).toContain('El último gasto se guardó.');
   });
 });
+
+describe('the panel left open when the reload fails (issue 272)', () => {
+  it('keeps what was typed and does not let register until the figures load', async () => {
+    const { load, fail } = pendingLoad();
+    show(load);
+    const panel = openPanel();
+    type(panel, 'Concepto', 'Servicios');
+    const form = () => within(panel).queryByRole('form', { name: 'Registrar gasto' });
+
+    fail();
+
+    const failed = (await within(panel).findByText('No pudimos cargar las cuentas')).closest('[role="alert"]') as HTMLElement;
+    expect(form()).toBeNull();
+
+    load.mockImplementation(async () => reconciliations());
+    fireEvent.click(within(failed).getByRole('button', { name: 'Intentar de nuevo' }));
+
+    await waitFor(() => expect(form()).not.toBeNull());
+    expect(within(panel).getByLabelText<HTMLInputElement>('Concepto').value).toBe('Servicios');
+  });
+
+  it('does not let move money between accounts either', async () => {
+    const { load, fail } = pendingLoad();
+    show(load);
+    const panel = openPanel();
+
+    fail();
+    await within(panel).findByText('No pudimos cargar las cuentas');
+    fireEvent.click(within(panel).getByRole('tab', { name: 'Trasladar entre cuentas' }));
+
+    expect(within(panel).queryByRole('form')).toBeNull();
+  });
+});
