@@ -24,4 +24,13 @@ describe('el total de la base frente a main', { timeout: 30_000 }, () => {
     project.write('eslint-suppressions.json', baseline({ 'a.js': 2, 'b.js': 2 }));
     expect(project.checkBaseline('HEAD')).toMatchObject({ passed: false, output: expect.stringMatching(/de 3 a 4/) });
   });
+
+  it('pasa en el PR que trae la regla, cuando main todavía no tiene base', () => {
+    const base = project.read('eslint-suppressions.json');
+    project.remove('eslint-suppressions.json');
+    project.commit();
+    project.write('eslint-suppressions.json', base);
+
+    expect(project.checkBaseline('HEAD')).toMatchObject({ passed: true });
+  });
 });
