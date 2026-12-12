@@ -21,7 +21,7 @@ const EMPTY = { lines: [], total: 0n };
 const previous = { balance: 0n, closed: null };
 
 describe('el sobre sin conexión (issue 281)', () => {
-  it('dice que no se guardó y conserva lo escrito', async () => {
+  it('dice que no sabe si se guardó y conserva lo escrito', async () => {
     vi.mocked(recordEnvelopeAction).mockRejectedValue(new TypeError('Failed to fetch'));
     render(
       <CountSection
@@ -44,7 +44,7 @@ describe('el sobre sin conexión (issue 281)', () => {
 
     fireEvent.click(form.getByRole('button', { name: 'Guardar sobre' }));
 
-    expect((await form.findByRole('alert')).textContent).toBe('No se guardó. Revise la conexión e intente de nuevo.');
+    expect((await form.findByRole('alert')).textContent).toBe('No sabemos si se guardó. Cuando vuelva la conexión, revise si ya aparece antes de repetirlo.');
     expect(form.getByLabelText<HTMLInputElement>('Monto').value).toBe('5.000');
     expect(form.getByRole<HTMLInputElement>('checkbox', { name: 'Anónimo' }).checked).toBe(true);
   });
