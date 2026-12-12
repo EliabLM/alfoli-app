@@ -240,7 +240,12 @@ function useReturnedChange(
     done.current = true;
     const change = store?.get(reconciliationId);
     if (!change) return;
-    const overtaken = server.saved && !change.known.includes(comparable(server.lines));
+    const onServer = comparable(server.lines);
+    if (server.saved && onServer === comparableDraft(change.lines)) {
+      store?.drop(reconciliationId, change.at);
+      return;
+    }
+    const overtaken = server.saved && !change.known.includes(onServer);
     if (!overtaken) restore(change);
     setReturned({ state: overtaken ? 'overtaken' : 'restored', at: change.at });
   });
