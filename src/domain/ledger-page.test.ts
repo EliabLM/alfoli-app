@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { MoneyAccount } from './accounts';
 import type { Fund } from './funds';
 import { ledger, type Entry } from './ledger';
-import { accountNet, filterRows, type LedgerFilters } from './ledger-filters';
+import { accountNet, filterOptions, filterRows, type LedgerFilters } from './ledger-filters';
 import { entryPosition, ledgerPage } from './ledger-page';
 
 const fund = (id: string, name: string, extra: Partial<Fund> = {}): Fund => ({ id, name, kind: 'REGULAR', active: true, restricted: false, ...extra });
@@ -84,7 +84,7 @@ const whole = (from: readonly Entry[] = entries) =>
 describe('ledgerPage', () => {
   it('opens with the 30 latest entries, each with the balance it has in the whole book', () => {
     const book = whole();
-    const { page } = ledgerPage(book, entries);
+    const { page } = ledgerPage(book, entries, accounts);
 
     expect(page.rows).toEqual([...book.rows].reverse().slice(0, 30));
     expect(page.total).toBe(200);
@@ -94,7 +94,7 @@ describe('ledgerPage', () => {
   it('keeps the figures and the counts of the whole book', () => {
     const { rows, ...figures } = whole();
 
-    expect(ledgerPage({ rows, ...figures }, entries)).toMatchObject({
+    expect(ledgerPage({ rows, ...figures }, entries, accounts)).toMatchObject({
       ...figures,
       entryCount: 200,
       pendingCount: rows.filter((row) => !row.reconciled).length,
@@ -120,7 +120,7 @@ describe('ledgerPage', () => {
     const pages = [];
     let after: string | undefined;
     do {
-      const next = ledgerPage(book, entries, { filters, after });
+      const next = ledgerPage(book, entries, accounts, { filters, after });
       expect(next).toMatchObject(figures);
       expect(next.page.total).toBe(expected.length);
       pages.push(next.page.rows);
@@ -133,22 +133,37 @@ describe('ledgerPage', () => {
 
   it('shows a transfer between accounts in both accounts, with its sign in each one', () => {
     const transfer = [entry('e-tr', { type: 'ACCOUNT_TRANSFER', toAccountId: 'a-nt', amount: 5_000_00n })];
-    const inAccount = (accountId: string) => ledgerPage(whole(transfer), transfer, { filters: { accountId } }).page.rows;
+    const inAccount = (accountId: string) => ledgerPage(whole(transfer), transfer, accounts, { filters: { accountId } }).page.rows;
 
     expect(inAccount('a-ef').map((row) => accountNet(row, 'a-ef'))).toEqual([-5_000_00n]);
     expect(inAccount('a-nt').map((row) => accountNet(row, 'a-nt'))).toEqual([5_000_00n]);
   });
 
   it('goes on from the cursor when an entry is recorded, corrected or deleted between pages', () => {
-    const first = ledgerPage(whole(), entries).page;
+    const first = ledgerPage(whole(), entries, accounts).page;
     const after = first.nextCursor!;
     const seen = first.rows.map((row) => row.id);
     const rest = [...whole().rows].reverse().slice(30);
-    const next = (changed: Entry[]) => ledgerPage(whole(changed), changed, { after }).page.rows.map((row) => row.id);
+    const next = (changed: Entry[]) => ledgerPage(whole(changed), changed, accounts, { after }).page.rows.map((row) => row.id);
     const restIds = rest.slice(0, 30).map((row) => row.id);
 
     expect(next([...entries, entry('e-new', { date: '2026-12-31' })])).toEqual(restIds);
     expect(next(entries.filter((item) => item.id !== seen.at(-1)))).toEqual(restIds);
     expect(next(entries.map((item) => (item.id === seen[3] ? { ...item, amount: 9_000_00n } : item)))).toEqual(restIds);
+  });
+
+  it('offers what the whole book has, and says which filters it applied', () => {
+    const book = whole();
+    const { filters, options } = ledgerPage(book, entries, accounts, { filters: { memberId: 'm-2', status: 'PENDING' } });
+
+    expect(options).toEqual(filterOptions(book.rows, accounts));
+    expect(filters).toEqual({ memberId: 'm-2', status: 'PENDING' });
+  });
+
+  it('ignores a filter the book does not have', () => {
+    const { page, filters } = ledgerPage(whole(), entries, accounts, { filters: { ministryId: 'mi-borrado', accountId: 'a-otra' } });
+
+    expect(filters).toEqual({});
+    expect(page.total).toBe(200);
   });
 });
