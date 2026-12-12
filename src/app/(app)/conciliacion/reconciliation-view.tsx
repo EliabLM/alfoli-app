@@ -301,7 +301,7 @@ export function ReconciliationView({
 
   if (!canWrite) return page;
   return (
-    <RecordEntryProvider funds={funds} accounts={panelAccounts} ministries={ministries} lineItems={lineItems} members={members} today={today} incomeDate={incomeDate} titheTotals={titheTotals} reloading={reloading} onSaved={reload}>
+    <RecordEntryProvider funds={funds} accounts={panelAccounts} ministries={ministries} lineItems={lineItems} members={members} today={today} incomeDate={incomeDate} titheTotals={titheTotals} reloading={reloading} onSaved={reload} holdWithoutFigures>
       {page}
     </RecordEntryProvider>
   );
