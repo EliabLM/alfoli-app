@@ -2,7 +2,7 @@
 
 Un rubro de pago crea gastos y uno de traslado lleva plata del General a su fondo de destino. Un gasto solo usa rubros de pago. Un rubro fijo se renombra, pero no cambia de tipo.
 
-**Un rubro con movimientos no cambia de tipo,** porque sus movimientos pasarían a decir otra cosa. Hoy solo se cumple en los de pago. Uno de traslado que ya movió plata todavía se deja cambiar a pago, porque el cierre guarda el traslado sin su rubro y la app cree que no tiene movimientos (#270).
+**Un rubro con movimientos no cambia de tipo,** porque sus movimientos pasarían a decir otra cosa. Un traslado no guarda su rubro ([0017](0017-el-reparto-sale-del-anterior.md)), así que sus movimientos se cuentan por la línea del reparto que los creó.
 
 **Un fondo que crea el tesorero nace con su rubro de traslado,** con el mismo nombre. Si ese nombre ya está ocupado, el rubro se llama «Nombre (traslado)», «Nombre (traslado 2)» si ese también lo está, y así. De ese modo, que un rubro ya tenga el nombre no impide crear el fondo. La migración que creó los rubros fijos usó la misma salida.
 
