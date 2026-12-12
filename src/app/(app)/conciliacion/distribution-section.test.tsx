@@ -616,3 +616,28 @@ describe('the line of the tithe of tithes (issue 167)', () => {
     await waitFor(() => expect(lastSaved().lines.map((saved) => saved.lineItemId)[0]).toBe(tithe.id));
   });
 });
+
+describe('back in the screen, when the saved distribution arrives late (issue 280)', () => {
+  const saved = distribution({ saved: true, fromPrevious: false, lines: [{ ...LINES[1], concept: 'Pastor Samuel Ortiz' }] });
+  const section = (data: OpenDistribution) => (
+    <DistributionSection
+      reconciliationId="r1"
+      distribution={data}
+      canWrite
+      reloading={{ status: 'ready', retry: () => {} }}
+      onFundCreated={() => {}}
+      saveDelay={0}
+    />
+  );
+
+  it('shows it, and says it is saved, while the treasurer has not changed anything', () => {
+    const { rerender } = render(section(distribution()));
+
+    rerender(section(saved));
+
+    expect(screen.getByRole<HTMLInputElement>('textbox', { name: 'Concepto de Nómina' }).value).toBe('Pastor Samuel Ortiz');
+    expect(screen.queryByRole('group', { name: /^Arriendo/ })).toBeNull();
+    expect(screen.getByText('Guardado · la conciliación sigue abierta')).toBeTruthy();
+    expect(save).not.toHaveBeenCalled();
+  });
+});
