@@ -57,3 +57,14 @@ describe('desactivar un fondo sin conexión (issue 302)', () => {
     expect(card().getByRole('button', { name: 'Desactivar' })).toBeTruthy();
   });
 });
+
+describe('reactivar un fondo sin conexión (issue 302)', () => {
+  it('dice que no se guardó y deja el fondo', async () => {
+    renderView();
+    fireEvent.click(screen.getByRole('button', { name: 'Desactivados (1)' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Reactivar' }));
+
+    expect(await alert()).toBe('No se guardó. Revise la conexión e intente de nuevo.');
+    expect(screen.getByRole('listitem', { name: 'Retiro inventado' })).toBeTruthy();
+  });
+});
