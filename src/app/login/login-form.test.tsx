@@ -36,3 +36,16 @@ describe('LoginForm', () => {
     expect(invalid('Clave')).toBeNull();
   });
 });
+
+describe('LoginForm sin conexión (issue 308)', () => {
+  it('says it could not sign in and gives the button back', async () => {
+    signIn.mockRejectedValue(new TypeError('Failed to fetch'));
+    render(<LoginForm />);
+    fireEvent.change(screen.getByLabelText('Correo'), { target: { value: 'nadie@ejemplo.test' } });
+    fireEvent.change(screen.getByLabelText('Clave'), { target: { value: 'clave-inventada-1' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Entrar' }));
+
+    expect((await screen.findByRole('alert')).textContent).toBe('No pudimos entrar. Revise la conexión e intente de nuevo.');
+    expect(screen.getByRole<HTMLButtonElement>('button', { name: 'Entrar' }).disabled).toBe(false);
+  });
+});
