@@ -378,7 +378,12 @@ export function MembersView({
         </div>
         {canWrite && (
           <div className="flex flex-wrap gap-2.5">
-            <Button asChild variant="outline" size="lg">
+            <Button
+              asChild
+              variant="outline"
+              size="lg"
+              className="max-[375px]:h-auto max-[375px]:min-h-12 max-[375px]:max-w-full max-[375px]:shrink max-[375px]:py-2 max-[375px]:text-center max-[375px]:whitespace-normal"
+            >
               <a href="/privacidad/plantilla">
                 <Download aria-hidden="true" />
                 Descargar plantilla de autorización
