@@ -1,6 +1,6 @@
 import type { MoneyAccount } from './accounts';
 import type { Entry, Ledger, LedgerRow } from './ledger';
-import { filterRows, type FilterOptions, type LedgerFilters } from './ledger-filters';
+import { filterOptions, filterRows, offeredFilters, type FilterOptions, type LedgerFilters } from './ledger-filters';
 import { pageOf, type Page, type PageRequest } from './pagination';
 
 export function entryPosition({ date, recordedAt, id }: Pick<Entry, 'id' | 'date' | 'recordedAt'>): string {
@@ -17,14 +17,21 @@ export type LedgerPage = Omit<Ledger, 'rows'> & {
   filters: LedgerFilters;
 };
 
-export function ledgerPage({ rows, ...figures }: Ledger, entries: readonly Entry[], _accounts: readonly MoneyAccount[], { filters = {}, ...request }: LedgerPageRequest = {}): LedgerPage {
+export function ledgerPage(
+  { rows, ...figures }: Ledger,
+  entries: readonly Entry[],
+  accounts: readonly MoneyAccount[],
+  { filters: wanted = {}, ...request }: LedgerPageRequest = {},
+): LedgerPage {
   const positions = new Map(entries.map((entry) => [entry.id, entryPosition(entry)]));
+  const options = filterOptions(rows, accounts);
+  const filters = offeredFilters(wanted, options);
   return {
     ...figures,
     page: pageOf(filterRows(rows, filters).reverse(), (row) => positions.get(row.id) ?? '', request),
     entryCount: rows.length,
     pendingCount: rows.filter((row) => !row.reconciled).length,
-    options: { ministries: [], lineItems: [], members: [], accounts: [] },
-    filters: {},
+    options,
+    filters,
   };
 }
