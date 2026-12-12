@@ -102,3 +102,34 @@ describe('usePages: another filter', () => {
     expect(result.current).toMatchObject({ filtering: false, data: answer(expense) });
   });
 });
+
+describe('usePages: answers that come late', () => {
+  it('a next page that arrives after another filter or a save does not bring the old list back', async () => {
+    const { asked, result, filterBy } = setup();
+    act(() => result.current.more());
+    filterBy('tipo=gasto');
+    await asked[0].reply(answer({ from: 70, revision: 2 }));
+    expect(asked).toHaveLength(2);
+
+    await asked[1].reply(answer({ query: 'tipo=gasto', total: 35, revision: 2 }));
+    act(() => result.current.more());
+    act(() => result.current.reload('e-new'));
+    await asked[2].reply(answer({ from: 70, count: 5, total: 35, query: 'tipo=gasto', revision: 3 }));
+    expect(asked).toHaveLength(4);
+    expect(result.current.data.page.rows).toHaveLength(30);
+  });
+
+  it('goes back to what the page brings when the route is loaded again', async () => {
+    const { asked, result, rerender } = setup();
+    act(() => result.current.more());
+    const refreshed = answer({ from: 101, total: 101, revision: 2 });
+    rerender({ initial: refreshed, query: '' });
+    await asked[0].reply(answer({ from: 70 }));
+
+    expect(asked).toHaveLength(1);
+    expect(result.current).toMatchObject({ data: refreshed, moreStatus: 'idle' });
+
+    act(() => result.current.more());
+    expect(asked[1].request.after).toBe('after 72');
+  });
+});
