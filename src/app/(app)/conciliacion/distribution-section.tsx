@@ -109,6 +109,7 @@ function useAutosave(reconciliationId: string, saved: boolean, delay: number) {
   const again = useRef(false);
   const running = useRef<Promise<void>>(Promise.resolve());
   const lastOk = useRef(true);
+  const confirmed = useRef<DraftLine[] | null>(null);
 
   function flush(): Promise<void> {
     clearTimeout(timer.current);
@@ -125,6 +126,7 @@ function useAutosave(reconciliationId: string, saved: boolean, delay: number) {
       try {
         const result = await saveDistributionAction({ reconciliationId, lines: toInput(lines) });
         lastOk.current = !result.error;
+        if (!result.error) confirmed.current = lines;
         const upToDate = latest.current === lines ? 'saved' : 'pending';
         setSaving(result.error ? { state: 'failed', error: result.error } : { state: upToDate });
       } catch {
@@ -150,12 +152,19 @@ function useAutosave(reconciliationId: string, saved: boolean, delay: number) {
     const onHidden = () => {
       if (document.visibilityState === 'hidden') now();
     };
+    const warn = (event: BeforeUnloadEvent) => {
+      if (latest.current === confirmed.current) return;
+      event.preventDefault();
+      event.returnValue = true;
+    };
     document.addEventListener('visibilitychange', onHidden);
     window.addEventListener('pagehide', now);
+    window.addEventListener('beforeunload', warn);
     return () => {
       document.removeEventListener('visibilitychange', onHidden);
       window.removeEventListener('pagehide', now);
       now();
+      void running.current.then(() => window.removeEventListener('beforeunload', warn));
     };
   }, []);
 
