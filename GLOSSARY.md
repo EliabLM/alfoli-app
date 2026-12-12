@@ -155,8 +155,12 @@ La reunión con los pastores que cierra una quincena. Se lleva todos los movimie
 _Avoid_: cierre, arqueo, auditoría
 
 **Quincena**:
-El nombre de una conciliación: el último 15 o fin de mes ya pasado el día de la reunión. La reunión del 6 de diciembre es la «quincena del 30 de noviembre» aunque incluya plata del 4 de diciembre. No es un rango de fechas. Una reunión el mismo día 15 o el último día del mes nombra la quincena anterior, porque ese día aún no ha pasado: la del 15 de diciembre es la «quincena del 30 de noviembre» y la del 31 de diciembre, la «quincena del 15 de diciembre». La conciliación de los saldos iniciales es la excepción: toma la quincena de la fecha de los saldos (la última reunión en papel) y no la del día en que se cargan, y desde ella se cuentan las quincenas saltadas.
+El nombre de una conciliación: el último 15 o fin de mes ya pasado el día de la reunión. La reunión del 6 de diciembre es la «quincena del 30 de noviembre» aunque incluya plata del 4 de diciembre. No es un rango de fechas. Una reunión el mismo día 15 o el último día del mes nombra la quincena anterior, porque ese día aún no ha pasado: la del 15 de diciembre es la «quincena del 30 de noviembre» y la del 31 de diciembre, la «quincena del 15 de diciembre». La conciliación de los saldos iniciales es la excepción: toma la quincena de la fecha de los saldos (la última reunión en papel) y no la del día en que se cargan, y desde ella se cuentan las quincenas saltadas. En los filtros, los atajos «Esta quincena» y «Quincena anterior» sí son rangos de fechas: la mitad del mes en la que cae hoy (del 1 al 15 o del 16 a fin de mes) y la que le precede.
 _Avoid_: corte, periodo
+
+**Sobre qué**:
+El filtro de la Bitácora que agrupa sus registros por aquello que se cambió: Movimientos, Conciliaciones y reparto, Fondos y salidas, Miembros, Catálogos, y Usuarios y equipo. En el código es `AuditTopic`.
+_Avoid_: categoría, módulo
 
 **Quincena saltada**:
 Una quincena que quedó sin conciliación: las que hay entre la última conciliada y la que cerraría una reunión hecha hoy (o la conciliación abierta). La app se lo avisa al tesorero y no bloquea nada.
