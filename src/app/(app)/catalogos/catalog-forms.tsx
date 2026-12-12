@@ -3,6 +3,7 @@
 import { useActionState, useEffect, useState } from 'react';
 import type { CatalogItem, CatalogNoun } from '@/domain/catalog';
 import { INITIAL_FORM_STATE, type FormState } from '../form-state';
+import { orOffline } from '../or-offline';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { Card } from '@/components/ui/card';
@@ -17,7 +18,10 @@ export type CatalogActions = { create: Action; rename: Action; change: Action };
 
 
 export function NewItemForm({ noun, action }: { noun: CatalogNoun; action: Action }) {
-  const [state, submit, pending] = useActionState(action, INITIAL_FORM_STATE);
+  const [state, submit, pending] = useActionState(
+    orOffline(action, `No se creó el ${noun}. Revise la conexión e intente de nuevo.`),
+    INITIAL_FORM_STATE,
+  );
   const [name, setName] = useState('');
   useEffect(() => {
     if (state.done) setName('');
