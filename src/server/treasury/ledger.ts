@@ -246,8 +246,9 @@ export type BookPage = LedgerPage & BookFigures & { revision: number };
 
 export function getLedgerPage(db: Db, userId: string, request: LedgerPageRequest = {}): Promise<BookPage> {
   return inChurchOf(db, userId, async ({ tx }) => {
+    const revision = await tx.auditLog.count();
     const { entries, book, figures } = await loadBook(tx);
-    return { ...ledgerPage(book, entries, figures.accounts, request), ...figures, revision: 0 };
+    return { ...ledgerPage(book, entries, figures.accounts, request), ...figures, revision };
   });
 }
 
