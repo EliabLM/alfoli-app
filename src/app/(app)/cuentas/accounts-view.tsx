@@ -17,6 +17,7 @@ import { cn } from '@/lib/utils';
 import { INITIAL_FORM_STATE, type FormState } from '../form-state';
 import { transferPath } from '../libro/transfer-path';
 import { NotLoaded } from '../load-state';
+import { orOffline } from '../or-offline';
 import { MORE_HREF } from '../navigation';
 import { useReloadable } from '../use-reloadable';
 
@@ -35,7 +36,10 @@ function useOnDone(state: FormState, onDone: () => void) {
 }
 
 function NewAccountForm({ action, onCreated }: { action: Action; onCreated: (name: string) => void }) {
-  const [state, submit, pending] = useActionState(action, INITIAL_FORM_STATE);
+  const [state, submit, pending] = useActionState(
+    orOffline(action, 'No se creó la cuenta. Revise la conexión e intente de nuevo.'),
+    INITIAL_FORM_STATE,
+  );
   const [name, setName] = useState('');
   useOnDone(state, () => {
     onCreated(cleaned(name));
