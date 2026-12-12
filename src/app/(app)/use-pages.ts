@@ -39,7 +39,7 @@ export function usePages<T, P extends Paged<T>>(initial: P, load: (request: Page
     data,
     status,
     retry,
-    reload: (_showing?: string) => ask({ query }),
+    reload: (showing?: string) => ask({ query, size: data.page.rows.length, ...(showing && { showing }) }),
     more,
     moreStatus: asking?.under === data ? asking.status : 'idle',
   };
