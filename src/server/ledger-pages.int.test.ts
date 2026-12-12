@@ -8,12 +8,16 @@ import {
   closeReconciliation,
   createLineItem,
   createMember,
+  deleteEntry,
+  editEntry,
   getLedger,
   getLedgerPage,
   inChurchOf,
   listFunds,
   listMinistries,
   openReconciliation,
+  recordIncome,
+  reverseEntry,
 } from './treasury';
 
 const db = createDb(process.env.DATABASE_URL_APP!);
@@ -110,6 +114,39 @@ describe('the book, page by page', () => {
       const { nextCursor } = (await getLedgerPage(db, a.treasurerId)).page;
       const after = (await getLedgerPage(db, userId, { after: nextCursor! })).page.rows;
       expect(after.some((row) => row.concept.startsWith('Iglesia A'))).toBe(false);
+    }
+  });
+});
+
+describe('the book that changes between one page and the next', () => {
+  const ids = (rows: { id: string }[]) => rows.map((row) => row.id);
+
+  it('goes on where it was, without repeating or skipping, and says that the book changed', async () => {
+    const filters: LedgerFilters = { status: 'PENDING' };
+    const { rows } = await getLedger(db, a.treasurerId);
+    const rest = filterRows(rows, filters).reverse().slice(30);
+    const first = await getLedgerPage(db, a.treasurerId, { filters });
+    const offerings = first.page.rows.filter((row) => row.incomeClass === 'OFFERING');
+    const cursorRow = first.page.rows.at(-1)!;
+    const offering = (date: string) => ({ date, concept: 'Ofrenda nueva', amount: '7.000', fundId: a.generalId, incomeClass: 'OFFERING', accountId: a.cashId });
+    const revisions = [first.revision];
+    expect((await getLedgerPage(db, a.treasurerId)).revision).toBe(first.revision);
+
+    const changes = [
+      () => recordIncome(db, a.treasurerId, offering('2026-12-31')),
+      () => editEntry(db, a.treasurerId, offerings[0].id, { ...offering('2026-12-30'), ministryId: '', lineItemId: '', relatedParty: false }),
+      () => deleteEntry(db, a.treasurerId, offerings[1].id),
+      () => deleteEntry(db, a.treasurerId, cursorRow.id),
+      () => reverseEntry(db, a.treasurerId, rows.find((row) => row.reversible)!.id, { reason: 'Repetido' }, new Date('2026-12-31T15:00:00Z')),
+    ];
+    for (const change of changes) {
+      await change();
+      const second = await getLedgerPage(db, a.treasurerId, { filters, after: first.page.nextCursor! });
+
+      expect(rest.length).toBeGreaterThan(5);
+      expect(ids(second.page.rows)).toEqual(ids(rest));
+      expect(revisions).not.toContain(second.revision);
+      revisions.push(second.revision);
     }
   });
 });
