@@ -5,6 +5,8 @@ import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const ESLINT = fileURLToPath(new URL('../../node_modules/eslint/bin/eslint.js', import.meta.url));
+const TSX = fileURLToPath(new URL('../../node_modules/tsx/dist/cli.mjs', import.meta.url));
+const CHECK_COMMENTS = fileURLToPath(new URL('./check-comments.ts', import.meta.url));
 const RULE = new URL('./no-comments.ts', import.meta.url).href;
 
 const CONFIG = `import { noComments, RULE_ID } from '${RULE}';
@@ -30,10 +32,23 @@ export function createTestProject(files: Record<string, string>) {
   write('eslint.config.mjs', CONFIG);
   for (const [path, content] of Object.entries(files)) write(path, content);
 
+  const git = (...args: string[]) => {
+    const { passed, output } = run('git', ['-c', 'user.name=Test', '-c', 'user.email=test@example.com', '-c', 'core.hooksPath=/dev/null', ...args]);
+    if (!passed) throw new Error(output);
+  };
+  const commit = () => {
+    git('add', '--all');
+    git('commit', '--quiet', '--no-gpg-sign', '--message', 'change');
+  };
+  git('init', '--quiet');
+  commit();
+
   return {
+    commit,
     write,
     remove: (path: string) => rmSync(join(cwd, path)),
     eslint: (...args: string[]) => run(process.execPath, [ESLINT, '.', ...args]),
+    checkComments: () => run(process.execPath, [TSX, CHECK_COMMENTS]),
     destroy: () => rmSync(cwd, { recursive: true, force: true }),
   };
 }
