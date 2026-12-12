@@ -2,7 +2,7 @@
 
 El acta de una conciliación cerrada se arma cada vez que se abre ([0011](0011-los-saldos-se-suman-del-libro.md)). Sus cifras son las del cierre, aunque después cambien las cuentas o las reglas de la app.
 
-**Los nombres sí cambian.** El acta solo guarda el nombre que tenía cada presente al cerrar. Los de miembros, cuentas, fondos, ministerios y rubros se leen del catálogo de hoy: renombrar uno lo cambia también en las actas viejas. Un movimiento que se anula después muestra además la marca «Anulado», sin cambiar ninguna cifra.
+**Los nombres sí cambian.** El acta solo guarda el nombre que tenía cada presente al cerrar. Los de miembros, cuentas, fondos, ministerios y rubros se leen del catálogo de hoy: renombrar uno lo cambia también en las actas viejas. Un movimiento que se anula después muestra además la marca «Anulado», sin cambiar ninguna cifra. Esa anulación la toma otra conciliación, así que se busca en todo el libro y no en lo que tomó el acta.
 
 Para que las cifras no cambien:
 

@@ -36,7 +36,7 @@ Busca la zona que vas a tocar y lee sus ADR antes de cambiar código. Un ADR pue
 
 ## Servidor y base de datos
 
-`src/server` y `prisma`
+`src/server`, `prisma`, `scripts/create-church.ts` y `src/instrumentation.ts`
 
 - [0001](0001-sin-partida-doble-en-v1.md): Sin partida doble en v1
 - [0002](0002-el-corte-es-la-reunion.md): El corte de la conciliación es la reunión, no una fecha
@@ -64,6 +64,18 @@ Busca la zona que vas a tocar y lee sus ADR antes de cambiar código. Un ADR pue
 - [0029](0029-el-aviso-de-privacidad-lleva-version.md): El aviso de privacidad lleva versión
 - [0030](0030-invitaciones-y-claves.md): Invitaciones y claves
 - [0032](0032-el-inicio-muestra-cifras-ya-calculadas.md): El Inicio muestra cifras que ya calcula otra pantalla
+- [0033](0033-cada-iglesia-ve-solo-lo-suyo.md): Cada iglesia ve solo lo suyo, aunque falte un filtro
+- [0034](0034-cada-cambio-se-guarda-con-su-bitacora.md): Cada cambio se guarda en una transacción, con su registro en la bitácora
+- [0035](0035-la-bitacora-guarda-ids-y-no-nombres.md): La bitácora guarda ids, no los nombres de las personas
+- [0036](0036-los-cambios-a-la-vez-se-ordenan-en-la-base.md): Los cambios a la vez se ordenan en la base de datos
+- [0037](0037-la-base-de-datos-respalda-las-reglas.md): La base de datos respalda las reglas del servicio
+- [0038](0038-el-nombre-y-la-clave-solo-desde-perfil.md): El nombre y la clave solo se cambian desde Perfil
+- [0039](0039-nadie-se-registra-solo.md): Nadie se registra solo
+- [0040](0040-los-intentos-de-entrada-se-cuentan-por-ip.md): Los intentos de entrada se cuentan por la IP del cliente
+- [0041](0041-la-app-se-construye-sin-base-de-datos.md): La app se construye sin base de datos, pero no atiende sin su configuración
+- [0042](0042-la-ruta-de-salud-no-da-detalles.md): La ruta de salud no da detalles
+- [0043](0043-las-cuentas-en-el-orden-en-que-se-crearon.md): Efectivo va primero y las demás cuentas, en el orden en que se crearon
+- [0044](0044-las-migraciones-de-datos-se-prueban-con-datos-de-antes.md): Una migración que cambia datos se prueba con los datos de antes
 
 ## Pantallas de Conciliación y Libro
 
@@ -90,7 +102,9 @@ Busca la zona que vas a tocar y lee sus ADR antes de cambiar código. Un ADR pue
 - [0023](0023-cada-rubro-es-un-pago-o-un-traslado.md): Cada rubro es un pago o un traslado
 - [0027](0027-el-dominio-decide-y-el-servicio-guarda.md): El dominio decide y el servicio guarda
 - [0028](0028-la-fecha-es-la-de-bogota.md): La fecha es la de Bogotá
+- [0029](0029-el-aviso-de-privacidad-lleva-version.md): El aviso de privacidad lleva versión
 - [0031](0031-los-filtros-del-libro-van-en-la-direccion.md): Los filtros del Libro van en la dirección
+- [0034](0034-cada-cambio-se-guarda-con-su-bitacora.md): Cada cambio se guarda en una transacción, con su registro en la bitácora
 
 ## Pantalla Fondos
 
@@ -109,6 +123,8 @@ Busca la zona que vas a tocar y lee sus ADR antes de cambiar código. Un ADR pue
 - [0025](0025-un-nombre-no-se-repite-por-mayusculas-o-tildes.md): Un nombre no se repite por mayúsculas o tildes
 - [0027](0027-el-dominio-decide-y-el-servicio-guarda.md): El dominio decide y el servicio guarda
 - [0028](0028-la-fecha-es-la-de-bogota.md): La fecha es la de Bogotá
+- [0029](0029-el-aviso-de-privacidad-lleva-version.md): El aviso de privacidad lleva versión
+- [0034](0034-cada-cambio-se-guarda-con-su-bitacora.md): Cada cambio se guarda en una transacción, con su registro en la bitácora
 
 ## Las demás pantallas y el marco de la app
 
@@ -131,6 +147,10 @@ El resto de `src/app`
 - [0029](0029-el-aviso-de-privacidad-lleva-version.md): El aviso de privacidad lleva versión
 - [0030](0030-invitaciones-y-claves.md): Invitaciones y claves
 - [0032](0032-el-inicio-muestra-cifras-ya-calculadas.md): El Inicio muestra cifras que ya calcula otra pantalla
+- [0034](0034-cada-cambio-se-guarda-con-su-bitacora.md): Cada cambio se guarda en una transacción, con su registro en la bitácora
+- [0035](0035-la-bitacora-guarda-ids-y-no-nombres.md): La bitácora guarda ids, no los nombres de las personas
+- [0038](0038-el-nombre-y-la-clave-solo-desde-perfil.md): El nombre y la clave solo se cambian desde Perfil
+- [0042](0042-la-ruta-de-salud-no-da-detalles.md): La ruta de salud no da detalles
 
 ## Componentes compartidos
 
