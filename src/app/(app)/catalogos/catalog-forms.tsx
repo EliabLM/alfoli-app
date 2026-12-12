@@ -82,7 +82,7 @@ export function CatalogItemRow({
   actions: Pick<CatalogActions, 'rename' | 'change'>;
 }) {
   const [renaming, setRenaming] = useState(false);
-  const [state, submit, pending] = useActionState(actions.change, INITIAL_FORM_STATE);
+  const [state, submit, pending] = useActionState(orOffline(actions.change), INITIAL_FORM_STATE);
 
   return (
     <li className="p-4">
