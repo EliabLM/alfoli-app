@@ -33,4 +33,17 @@ describe('la base de comentarios', { timeout: 30_000 }, () => {
     expect(output).toContain('new.js');
     expect(output).not.toContain('old.js');
   });
+
+  it('exige bajar la base al borrar un comentario, y después no deja volver a ponerlo', () => {
+    expect(project.eslint()).toMatchObject({ passed: true });
+
+    project.write('old.js', '// uno\nexport const a = 1;\n');
+    expect(project.eslint()).toMatchObject({ passed: false });
+
+    expect(project.eslint('--prune-suppressions')).toMatchObject({ passed: true });
+    expect(project.eslint()).toMatchObject({ passed: true });
+
+    project.write('old.js', '// uno\n// dos\nexport const a = 1;\n');
+    expect(project.eslint()).toMatchObject({ passed: false });
+  });
 });
