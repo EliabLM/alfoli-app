@@ -1,0 +1,45 @@
+import { act, cleanup, renderHook } from '@testing-library/react';
+import { afterEach, describe, expect, it } from 'vitest';
+import { usePages, type Paged, type PagesRequest } from './use-pages';
+
+afterEach(cleanup);
+
+type Rows = Paged<number> & { total?: string };
+
+const rowsFrom = (from: number, count: number) => Array.from({ length: count }, (_, index) => from - index);
+
+function answer({ from = 100, count = 30, total = 100, query = '', revision = 1 } = {}): Rows {
+  const last = from - count + 1;
+  return { page: { rows: rowsFrom(from, count), total, nextCursor: last > 100 - total + 1 ? `after ${last}` : null }, query, revision };
+}
+
+function setup(initial = answer(), query = initial.query) {
+  const asked: { request: PagesRequest; reply: (value: Rows) => Promise<void>; fail: () => Promise<void> }[] = [];
+  const load = (request: PagesRequest) =>
+    new Promise<Rows>((resolve, reject) => {
+      asked.push({
+        request,
+        reply: (value) => act(async () => resolve(value)),
+        fail: () => act(async () => reject(new TypeError('Failed to fetch'))),
+      });
+    });
+  const hook = renderHook((props) => usePages<number, Rows>(props.initial, load, props.query), { initialProps: { initial, query } });
+  return { asked, ...hook };
+}
+
+describe('usePages: more rows', () => {
+  it('adds the next page under what was on screen, from where it ended', async () => {
+    const { asked, result } = setup();
+
+    act(() => result.current.more());
+    expect(result.current.moreStatus).toBe('loading');
+    expect(asked.map(({ request }) => request)).toEqual([{ query: '', after: 'after 71' }]);
+    await asked[0].reply(answer({ from: 70 }));
+
+    expect(result.current.data.page).toEqual({ rows: rowsFrom(100, 60), total: 100, nextCursor: 'after 41' });
+    expect(result.current.moreStatus).toBe('idle');
+
+    act(() => result.current.more());
+    expect(asked[1].request.after).toBe('after 41');
+  });
+});
