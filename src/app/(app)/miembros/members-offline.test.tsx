@@ -48,3 +48,15 @@ describe('editar un miembro sin conexión (issue 302)', () => {
     expect(name().value).toBe('Nombre Escrito');
   });
 });
+
+describe('desactivar un miembro sin conexión (issue 302)', () => {
+  it('dice que no se guardó y deja la pregunta', async () => {
+    renderView();
+    edit('Persona Inventada');
+    press('Desactivar miembro');
+    press('Desactivar');
+
+    expect(await alert()).toBe('No se guardó. Revise la conexión e intente de nuevo.');
+    expect(screen.getByRole('alertdialog')).toBeTruthy();
+  });
+});
