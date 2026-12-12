@@ -277,6 +277,21 @@ describe('the template of the next distribution', () => {
     expect(next.id).not.toBe(meeting.id);
   });
 
+  it('saves the copy of the last one when the ministry of a line and of its line item were deactivated (issue 271)', async () => {
+    const praise = await createMinistry(db, a.treasurerId, { name: 'Alabanzas' });
+    const sound = await createLineItem(db, a.treasurerId, { name: 'Sonido', ministryId: praise.id });
+    await save([line(sound.id, [[a.cashId, '20.000']], { concept: 'Cables' })]);
+    await close();
+    await setMinistryActive(db, a.treasurerId, praise.id, false);
+    const next = await openReconciliation(db, a.treasurerId, NEXT_MEETING);
+
+    await save(asTyped((await distribution()).lines), next.id);
+
+    const saved = await distribution();
+    expect(saved.saved).toBe(true);
+    expect(saved.lines.find((copy) => copy.lineItemId === sound.id)?.ministryId).toBe(administrationId);
+  });
+
   it('brings a line divided between accounts with the same parts (issue 166)', async () => {
     const parts: [string, string][] = [
       [a.cashId, '1.800.000'],
