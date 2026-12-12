@@ -713,4 +713,18 @@ describe('the notice of the distribution while there are changes to save (issue 
     await waitFor(() => expect(screen.getByText(SAVED)).toBeTruthy());
     expect(lastSaved().lines[1].concept).toBe('Pastor Samuel Ortiz');
   });
+
+  it('does not say it is saved when the save fails, not even after another change', async () => {
+    save.mockRejectedValueOnce(new Error('offline'));
+    show({ distribution: distribution({ saved: true }), saveDelay: 50 });
+    type('Pastor Samuel');
+    await waitFor(() => expect(screen.getByRole('alert').textContent).toContain('No pudimos guardar el reparto.'));
+    expect(screen.queryByText(SAVED)).toBeNull();
+
+    type('Pastor Samuel Ortiz');
+
+    expect(screen.queryByText(SAVED)).toBeNull();
+    expect(screen.getByRole('button', { name: 'Intentar de nuevo' })).toBeTruthy();
+    await waitFor(() => expect(screen.getByText(SAVED)).toBeTruthy());
+  });
 });
