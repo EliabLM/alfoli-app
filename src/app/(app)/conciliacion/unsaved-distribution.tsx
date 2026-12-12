@@ -52,3 +52,7 @@ export function UnsavedDistributionProvider({ children }: { children: React.Reac
 }
 
 export const useUnsavedStore = () => useContext(UnsavedDistribution);
+
+export function LostDistributionNotice(_: { openId: string | null; confirmed: boolean }) {
+  return null;
+}

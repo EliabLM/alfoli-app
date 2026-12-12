@@ -5,7 +5,7 @@ import type { OpenDistribution } from '@/server/treasury';
 import { createFundAction } from '../fondos/actions';
 import { saveDistributionAction } from './actions';
 import { DistributionSection } from './distribution-section';
-import { UnsavedDistributionProvider } from './unsaved-distribution';
+import { LostDistributionNotice, UnsavedDistributionProvider } from './unsaved-distribution';
 
 vi.mock('./actions', () => ({ saveDistributionAction: vi.fn() }));
 vi.mock('../fondos/actions', () => ({ createFundAction: vi.fn() }));
@@ -805,8 +805,12 @@ describe('leaving the screen with a change that could not be saved (issue 298)',
   const retryButton = () => screen.queryByRole('button', { name: 'Intentar de nuevo' });
 
   function app() {
-    const section = (screenProps: { distribution?: OpenDistribution; reconciliationId?: string; confirming?: boolean; status?: 'ready' | 'failed' } | null) => (
+    const section = (
+      screenProps: { distribution?: OpenDistribution; reconciliationId?: string; confirming?: boolean; status?: 'ready' | 'failed' } | null,
+      screen?: { openId: string | null; confirmed: boolean },
+    ) => (
       <UnsavedDistributionProvider>
+        {screen && <LostDistributionNotice {...screen} />}
         {screenProps && (
           <DistributionSection
             key={screenProps.reconciliationId ?? 'r1'}
@@ -823,6 +827,7 @@ describe('leaving the screen with a change that could not be saved (issue 298)',
     const view = render(section({}));
     return {
       leave: () => view.rerender(section(null)),
+      arrive: (openId: string | null, confirmed = true) => view.rerender(section(null, { openId, confirmed })),
       enter: (props: Parameters<typeof section>[0] = {}) => view.rerender(section(props)),
     };
   }
@@ -937,6 +942,34 @@ describe('leaving the screen with a change that could not be saved (issue 298)',
 
     expect(concept().value).toBe('Pastor Samuel');
     expect(retryButton()).toBeNull();
+  });
+
+  it('drops it and says so once the server confirms that reconciliation is no longer open', async () => {
+    const { leave, arrive, enter } = app();
+    await failToSave('Pastor Samuel');
+    leave();
+
+    arrive(null, false);
+    expect(screen.queryByText(/esa conciliación ya se cerró/)).toBeNull();
+    expect(leaving()).toBe(true);
+    arrive(null);
+
+    expect(screen.getByText(/esa conciliación ya se cerró/)).toBeTruthy();
+    expect(leaving()).toBe(false);
+    enter();
+    expect(concept().value).toBe('Tesorera Lucía Vargas');
+    expect(retryButton()).toBeNull();
+  });
+
+  it('keeps it while its reconciliation is still the open one', async () => {
+    const { leave, arrive } = app();
+    await failToSave('Pastor Samuel');
+    leave();
+
+    arrive('r1');
+
+    expect(screen.queryByText(/esa conciliación ya se cerró/)).toBeNull();
+    expect(leaving()).toBe(true);
   });
 
   it('does not show it in another reconciliation', async () => {
