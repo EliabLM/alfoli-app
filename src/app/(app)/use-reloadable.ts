@@ -36,5 +36,5 @@ export function useReloadable<T>(initial: T, load: () => Promise<T>) {
     reload();
   }, [reload]);
 
-  return { data, status, reload, retry };
+  return { data, status, confirmed: false, reload, retry };
 }
