@@ -17,6 +17,7 @@ import { cn } from '@/lib/utils';
 import { INITIAL_FORM_STATE, type FormState } from '../form-state';
 import { transferPath } from '../libro/transfer-path';
 import { NotLoaded } from '../load-state';
+import { orOffline } from '../or-offline';
 import { MORE_HREF } from '../navigation';
 import { useReloadable } from '../use-reloadable';
 
@@ -35,7 +36,10 @@ function useOnDone(state: FormState, onDone: () => void) {
 }
 
 function NewAccountForm({ action, onCreated }: { action: Action; onCreated: (name: string) => void }) {
-  const [state, submit, pending] = useActionState(action, INITIAL_FORM_STATE);
+  const [state, submit, pending] = useActionState(
+    orOffline(action, 'No se creó la cuenta. Revise la conexión e intente de nuevo.'),
+    INITIAL_FORM_STATE,
+  );
   const [name, setName] = useState('');
   useOnDone(state, () => {
     onCreated(cleaned(name));
@@ -78,7 +82,7 @@ function RenameForm({
   onRenamed: (name: string) => void;
   onCancel: () => void;
 }) {
-  const [state, submit, pending] = useActionState(action, INITIAL_FORM_STATE);
+  const [state, submit, pending] = useActionState(orOffline(action), INITIAL_FORM_STATE);
   const [name, setName] = useState(account.name);
   const id = useId();
   useOnDone(state, () => onRenamed(cleaned(name)));
@@ -118,13 +122,13 @@ function AccountRow({
   onChanged: (message: string) => void;
   onRefused: () => void;
 }) {
-  const [change, submit, pending] = useActionState(actions.change, INITIAL_FORM_STATE);
+  const [change, submit, pending] = useActionState(orOffline(actions.change), INITIAL_FORM_STATE);
   const nameId = useId();
   const cash = account.kind === 'CASH';
   const asked = useRef('');
   useOnDone(change, () => onChanged(asked.current));
   useEffect(() => {
-    if (change.error) onRefused();
+    if (change.error && !change.offline) onRefused();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [change]);
 
@@ -217,7 +221,7 @@ function AccountRow({
       {change.error && !renaming && (
         <Alert variant="warning" role="alert" className="col-span-full">
           <span>{change.error}</span>
-          {account.active && account.balance !== 0n && (
+          {!change.offline && account.active && account.balance !== 0n && (
             <Link
               href={transferPath(account.id)}
               className="mt-1 flex min-h-11 w-fit items-center gap-1.5 font-bold underline"

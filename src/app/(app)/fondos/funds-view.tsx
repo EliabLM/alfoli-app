@@ -17,6 +17,7 @@ import { Toast } from '@/components/ui/toast';
 import { cn } from '@/lib/utils';
 import { INITIAL_FORM_STATE, type FormState } from '../form-state';
 import { NotLoaded } from '../load-state';
+import { orOffline } from '../or-offline';
 import { MORE_HREF } from '../navigation';
 import { useReloadable } from '../use-reloadable';
 import { CreateFundDialog } from './create-fund-dialog';
@@ -32,7 +33,7 @@ function useOnDone(state: FormState, onDone: () => void) {
 }
 
 function RenameForm({ fund, action, onRenamed, onCancel }: { fund: FundCard; action: Action; onRenamed: () => void; onCancel: () => void }) {
-  const [state, submit, pending] = useActionState(action, INITIAL_FORM_STATE);
+  const [state, submit, pending] = useActionState(orOffline(action), INITIAL_FORM_STATE);
   const [name, setName] = useState(fund.name);
   const id = useId();
   useOnDone(state, onRenamed);
@@ -80,14 +81,14 @@ function DeactivateQuestion({
   onClose: () => void;
   onRefused: () => void;
 }) {
-  const [state, submit, pending] = useActionState(action, INITIAL_FORM_STATE);
+  const [state, submit, pending] = useActionState(orOffline(action), INITIAL_FORM_STATE);
   useOnDone(state, onDeactivated);
   useEffect(() => {
-    if (state.error) onRefused();
+    if (state.error && !state.offline) onRefused();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [state]);
 
-  if (state.error) return <Refusal onClose={onClose}>{state.error}</Refusal>;
+  if (state.error && !state.offline) return <Refusal onClose={onClose}>{state.error}</Refusal>;
   return (
     <form action={submit} className="mx-2 mb-2 flex flex-col gap-2.5 rounded-lg bg-muted p-3">
       <input type="hidden" name="fundId" value={fund.id} />
@@ -95,6 +96,7 @@ function DeactivateQuestion({
       <p className="text-sm leading-5">
         ¿Desactivar «{fund.name}»? Su rubro de traslado deja de salir en el reparto. Puede reactivarlo cuando quiera.
       </p>
+      <FormError error={state.error} />
       <div className="flex flex-wrap gap-2">
         <Button type="submit" disabled={pending}>
           Desactivar
@@ -218,7 +220,7 @@ function InactiveItem({
   action: Action;
   onChanged: (message: string) => void;
 }) {
-  const [state, submit, pending] = useActionState(action, INITIAL_FORM_STATE);
+  const [state, submit, pending] = useActionState(orOffline(action), INITIAL_FORM_STATE);
   const nameId = useId();
   useOnDone(state, () => onChanged(`Se reactivó «${fund.name}» y su rubro de traslado; vuelve a salir en el reparto.`));
 
@@ -348,7 +350,7 @@ export function FundsView({ overview, canWrite, actions }: { overview: FundsOver
         <CreateFundDialog
           open={creating}
           onOpenChange={setCreating}
-          action={actions.create}
+          action={orOffline(actions.create, 'No se creó el fondo. Revise la conexión e intente de nuevo.')}
           onCreated={({ name, id }) => {
             newId.current = id;
             changed(`Se creó el fondo «${name}» y su rubro de traslado. Saldrá en el próximo reparto.`);

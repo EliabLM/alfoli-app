@@ -7,7 +7,7 @@ vi.mock('./actions', () => ({ saveLooseCashAction: vi.fn(), deleteLooseCashActio
 
 afterEach(cleanup);
 
-const UNSURE = 'No sabemos si se guardó. Cuando vuelva la conexión, revise si ya aparece antes de repetirlo.';
+const UNSURE = 'No sabemos si se guardó. Cuando vuelva la conexión, guárdelo otra vez sin cerrar este formulario: no quedará repetido. Si lo cerró o recargó la página, revise primero si ya aparece.';
 const line = { id: 'e1', date: '2026-11-30', concept: 'Ofrenda inventada', amount: 500_000n } as unknown as Parameters<typeof LooseCash>[0]['lines'][number];
 
 const show = (onSaved: () => void = () => {}) =>

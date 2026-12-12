@@ -18,6 +18,7 @@ import { Select } from '@/components/ui/select';
 import { Toast } from '@/components/ui/toast';
 import { cn } from '@/lib/utils';
 import { INITIAL_FORM_STATE, type FormState } from '../form-state';
+import { NOT_DELETED, NOT_SAVED, orOffline } from '../or-offline';
 import { MORE_HREF } from '../navigation';
 
 type Action = (state: FormState, form: FormData) => Promise<FormState>;
@@ -61,7 +62,8 @@ function LineItemForm({
   );
   const [toFundId, setToFundId] = useState(item?.toFundId ?? '');
   const [state, submit, pending] = useActionState(async (previous: FormState, form: FormData) => {
-    const next = await action(previous, form);
+    const run = item ? orOffline(action) : orOffline(action, 'No se creó el rubro. Revise la conexión e intente de nuevo.');
+    const next = await run(previous, form);
     if (!next.error) onSaved(cleaned(String(form.get('name'))));
     return next;
   }, INITIAL_FORM_STATE);
@@ -166,7 +168,8 @@ function LineItemRow({
 }) {
   const nameId = useId();
   const [state, submit, pending] = useActionState(async (previous: FormState, form: FormData) => {
-    const next = await action(previous, form);
+    const failed = form.get('operation') === 'delete' ? NOT_DELETED : NOT_SAVED;
+    const next = await orOffline(action, failed)(previous, form);
     const done = { activate: 'Se reactivó', deactivate: 'Se desactivó', delete: 'Se borró' }[String(form.get('operation'))];
     if (!next.error) onChanged(`${done} «${item.name}».`);
     return next;
