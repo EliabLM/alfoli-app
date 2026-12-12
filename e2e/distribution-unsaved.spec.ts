@@ -42,3 +42,31 @@ test('a change that could not be saved is still there after moving to another sc
   await page.reload();
   await expect(concept).toHaveValue('Pastor Samuel Ortiz');
 });
+
+test('a change that could not be saved does not overwrite the reparto saved from another tab', async ({ page, context }, testInfo) => {
+  const { distribution, concept, saved, retry } = await openDistribution(page, testInfo, 'Cruce', 'Rosa Cruce');
+  const reconnect = await cutSaves(page);
+  await concept.fill('Pastor Samuel');
+  await expect(retry).toBeVisible();
+  await goTo(page, 'Libro');
+  await expect(page).toHaveURL(/\/libro$/);
+
+  const other = await context.newPage();
+  await other.goto('/conciliacion');
+  const otherRegion = other.getByRole('region', { name: 'Reparto', exact: true });
+  const otherConcept = otherRegion.getByRole('group', { name: /^Nómina/ }).getByLabel('Concepto de Nómina');
+  await expect(otherConcept).toBeEnabled();
+  await otherConcept.fill('Tesorera Marta Díaz');
+  await expect(otherRegion.getByRole('status').filter({ hasText: 'Guardado' })).toBeVisible();
+  await other.close();
+
+  await reconnect();
+  await goTo(page, 'Conciliar');
+
+  await expect(distribution.getByText(/después se guardó otro reparto/)).toBeVisible();
+  await expect(concept).toHaveValue('Tesorera Marta Díaz');
+  await expect(retry).toBeHidden();
+  await distribution.getByRole('button', { name: 'Entendido' }).click();
+  await expect(distribution.getByText(/después se guardó otro reparto/)).toBeHidden();
+  await expect(saved).toHaveText('Guardado · la conciliación sigue abierta');
+});

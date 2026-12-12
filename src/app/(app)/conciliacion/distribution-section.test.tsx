@@ -868,6 +868,49 @@ describe('leaving the screen with a change that could not be saved (issue 298)',
     expect(concept().value).toBe('Pastor Samuel');
   });
 
+  const savedWith = (value: string) =>
+    distribution({ saved: true, lines: LINES.map((one, at) => (at === 1 ? { ...one, concept: value } : one)) });
+
+  it('does not overwrite a newer distribution saved some other way, and says the change was lost', async () => {
+    const { leave, enter } = app();
+    await failToSave('Pastor Samuel');
+
+    leave();
+    enter({ distribution: savedWith('Tesorera Marta Díaz') });
+
+    expect(concept().value).toBe('Tesorera Marta Díaz');
+    expect(screen.getByText(/después se guardó otro reparto/)).toBeTruthy();
+    expect(retryButton()).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Entendido' }));
+    expect(screen.queryByText(/después se guardó otro reparto/)).toBeNull();
+    await waitFor(() => expect(leaving()).toBe(false));
+    expect(save).toHaveBeenCalledTimes(1);
+  });
+
+  it('shows it again over the saved distribution it was made from', async () => {
+    const { leave, enter } = app();
+    enter({ distribution: savedWith('Tesorera Marta Díaz') });
+    await failToSave('Pastor Samuel');
+
+    leave();
+    enter({ distribution: savedWith('Tesorera Marta Díaz') });
+
+    expect(concept().value).toBe('Pastor Samuel');
+    expect(screen.queryByText(/después se guardó otro reparto/)).toBeNull();
+  });
+
+  it('shows it again when the server has an earlier change of the same screen whose answer was lost', async () => {
+    const { leave, enter } = app();
+    await failToSave('Pastor');
+    await failToSave('Pastor Samuel');
+
+    leave();
+    enter({ distribution: savedWith('Pastor') });
+
+    expect(concept().value).toBe('Pastor Samuel');
+    expect(screen.queryByText(/después se guardó otro reparto/)).toBeNull();
+  });
+
   it('does not show it in another reconciliation', async () => {
     const { leave, enter } = app();
     await failToSave('Pastor Samuel');
