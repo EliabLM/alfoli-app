@@ -13,4 +13,6 @@ En una pantalla ancha:
 
 En el panel de registro, el computador pasa de «Registrar» a «Trasladar entre cuentas» con pestañas; en el celular, cada uno es una pantalla.
 
-Aplica a: `src/app/(app)/conciliacion` y `src/app/(app)/libro`.
+En **Perfil**, el celular abre cada formulario como una pantalla aparte y el computador muestra los dos a la vez. Los dos quedan montados, para que volver no pierda lo que el computador muestra de una vez.
+
+Aplica a: `src/app/(app)/conciliacion`, `src/app/(app)/libro` y `src/app/(app)/perfil`.

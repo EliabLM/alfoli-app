@@ -10,6 +10,6 @@ Por eso el valor por defecto sigue siempre a lo elegido:
 
 ## Sin conexión
 
-Las ofrendas en efectivo, las transferencias y el efectivo contado del conteo dicen en el formulario que no se pudo guardar, con lo escrito todavía ahí. En esos tres, una redirección, como la de una sesión terminada, no se trata como falta de conexión. Guardar un sobre, anotar la plata real, los saldos iniciales, abrir, cerrar y «Crear fondo» desde el reparto todavía no lo hacen ([#281](https://github.com/EliabLM/alfoli-app/issues/281)).
+Las ofrendas en efectivo, las transferencias y el efectivo contado del conteo dicen en el formulario que no se pudo guardar, con lo escrito todavía ahí. En esos tres, una redirección, como la de una sesión terminada, no se trata como falta de conexión. El nombre y la clave de Perfil avisan igual, y tampoco tratan la redirección como un fallo. Guardar un sobre, anotar la plata real, los saldos iniciales, abrir, cerrar y «Crear fondo» desde el reparto todavía no lo hacen ([#281](https://github.com/EliabLM/alfoli-app/issues/281)).
 
 Aplica a: `src/components/ui/select.tsx` y todo formulario de `src/app`.

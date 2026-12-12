@@ -11,4 +11,6 @@ En el logo, la letra va centrada en un cuadro de 1,5 veces el tamaño de la fuen
 
 Si cambia la marca, cambian juntos `src/lib/brand.ts` y los archivos de los íconos: `icon.svg`, `favicon.ico` y `apple-icon.png` en `src/app`, e `icon-512.png` en `public`.
 
+**En el celular,** al guardar la página en la pantalla de inicio se ven la A y el nombre. El ícono es un cuadrado lleno con la A dentro del círculo seguro, así que sirve recortado o entero. En el iPhone el nombre es «Alfolí», y la app sigue abriendo como una página del navegador (`capable: false`).
+
 Aplica a: `src/lib/brand.ts`, `src/components/brand-mark.tsx`, `src/app` (íconos y `manifest.ts`) y `public/icon-512.png`.

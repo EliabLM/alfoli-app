@@ -8,7 +8,8 @@ Cada entrada guarda la acción y los valores de antes y después, con ids y cód
 - **El reparto deja una entrada por cada línea** agregada, cambiada o quitada. Una sola por guardado escondería qué cambió. Cambiar solo el orden de las líneas no deja entrada.
 - **La carga de saldos iniciales** se nombra con la fecha de los saldos, no con la quincena.
 - **Un cambio de clave** no guarda ningún valor, y la bitácora lo dice.
-- **El cambio de nombre de un usuario** muestra el nombre completo de antes y el de después.
+- **El cambio de nombre de un usuario** muestra el nombre completo de antes y el de después. En el celular, ese cambio y el de clave se cuentan con su resumen entero, sin cortarlo.
+- **«Ver en el libro» solo sale** si lo nombrado todavía existe en el libro.
 - **Una cuenta se «reactivó»,** como dice su botón. En los fondos, los rubros, los ministerios y los miembros dice «activó».
 
 Aplica a: `src/domain/audit.ts`, `src/domain/distribution.ts`, `src/server/treasury` y `src/app/(app)/bitacora`.

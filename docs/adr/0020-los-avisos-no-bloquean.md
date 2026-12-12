@@ -20,4 +20,6 @@ El aviso del reparto solo sale si alguna línea saca plata de esa cuenta. Pide c
 - Antes de cerrar, la conciliación dice qué plata real no cuadra o no se anotó.
 - En la conciliación, el aviso de quincenas saltadas lo ve el tesorero, que es quien abre las reuniones.
 
+Lo que un formulario guardó con advertencias llega en `FormState.warnings`: son notas sobre lo guardado y no son un error.
+
 Aplica a: `src/domain/warnings.ts`, `src/domain/fund-ledger.ts`, `src/domain/distribution.ts`, `src/domain/reconciliation.ts`, `src/domain/count.ts`, `src/server/treasury` y las pantallas que muestran avisos.
