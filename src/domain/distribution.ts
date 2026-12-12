@@ -229,7 +229,7 @@ function repeatedTitheRejection(
   return reject(`El reparto solo puede tener una línea de «${tithe.name}»: quite la otra.`);
 }
 
-const cleanConcept = (concept: string) => concept.trim().replace(/\s+/g, ' ');
+export const cleanConcept = (concept: string) => concept.trim().replace(/\s+/g, ' ');
 
 const lowerFirst = (text: string) => text.charAt(0).toLocaleLowerCase('es') + text.slice(1);
 

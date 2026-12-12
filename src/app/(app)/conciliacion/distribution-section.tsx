@@ -11,6 +11,7 @@ import { Select } from '@/components/ui/select';
 import { SavedToast } from '@/components/ui/toast';
 import {
   accountToSplit,
+  cleanConcept,
   conceptMissing,
   defaultMinistryId,
   distributionSheet,
@@ -57,6 +58,10 @@ const contentOf = (lines: readonly DistributionLine[]) =>
       parts.map((part) => [part.accountId, String(part.amount)]),
     ]),
   );
+
+const comparable = (lines: readonly DistributionLine[]) => contentOf(lines.map((line) => ({ ...line, concept: cleanConcept(line.concept) })));
+
+const comparableDraft = (lines: readonly DraftLine[]) => comparable(lines.map(inCents));
 
 function useDraftLines({ lines: fromServer }: OpenDistribution) {
   const [lines, setLines] = useState(() => toDraft(fromServer));
@@ -105,6 +110,7 @@ function useAutosave(reconciliationId: string, saved: boolean, delay: number) {
   });
   const latest = useRef<DraftLine[] | null>(null);
   const changedAt = useRef(0);
+  const known = useRef(new Set<string>());
   const onScreen = useRef(true);
   const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const inFlight = useRef(false);
@@ -124,6 +130,7 @@ function useAutosave(reconciliationId: string, saved: boolean, delay: number) {
     }
     inFlight.current = true;
     const lines = latest.current;
+    known.current.add(comparableDraft(lines));
     running.current = (async () => {
       setSaving({ state: 'saving' });
       try {
@@ -151,7 +158,7 @@ function useAutosave(reconciliationId: string, saved: boolean, delay: number) {
 
   function keepFailed() {
     if (lastOk.current || !latest.current) return;
-    store?.keep(reconciliationId, { at: changedAt.current, lines: latest.current, error: failure.current });
+    store?.keep(reconciliationId, { at: changedAt.current, lines: latest.current, error: failure.current, known: [...known.current] });
   }
   const leave = useRef(keepFailed);
   leave.current = keepFailed;
@@ -179,15 +186,17 @@ function useAutosave(reconciliationId: string, saved: boolean, delay: number) {
       window.removeEventListener('pagehide', now);
       onScreen.current = false;
       now();
-      if (!inFlight.current) leave.current();
-      void running.current.then(() => {
+      const finish = () => {
         if (!onScreen.current) leave.current();
         window.removeEventListener('beforeunload', warn);
-      });
+      };
+      if (inFlight.current) void running.current.then(finish);
+      else finish();
     };
   }, []);
 
-  function schedule(lines: DraftLine[]) {
+  function schedule(lines: DraftLine[], from: readonly DistributionLine[]) {
+    if (!known.current.size) known.current.add(comparable(from));
     latest.current = lines;
     changedAt.current = store?.next() ?? 0;
     setSaving((was) => (was.state === 'failed' ? was : { state: 'pending' }));
@@ -204,6 +213,7 @@ function useAutosave(reconciliationId: string, saved: boolean, delay: number) {
   function restore(change: UnsavedChange) {
     latest.current = change.lines;
     changedAt.current = change.at;
+    known.current = new Set(change.known);
     lastOk.current = false;
     failure.current = change.error;
     setSaving({ state: 'failed', error: change.error });
@@ -214,19 +224,31 @@ function useAutosave(reconciliationId: string, saved: boolean, delay: number) {
   return { saving: shown, schedule, settle, restore, retry: () => void flush() };
 }
 
-function useRestoredChange(reconciliationId: string, ready: boolean, restore: (change: UnsavedChange) => void) {
+type Returned = 'none' | 'restored' | 'overtaken';
+
+function useReturnedChange(
+  reconciliationId: string,
+  ready: boolean,
+  server: Pick<OpenDistribution, 'saved' | 'lines'>,
+  restore: (change: UnsavedChange) => void,
+) {
   const store = useUnsavedStore();
-  const [restored, setRestored] = useState(false);
+  const [returned, setReturned] = useState<{ state: Returned; at: number }>({ state: 'none', at: 0 });
   const done = useRef(false);
   useEffect(() => {
     if (!ready || done.current) return;
     done.current = true;
     const change = store?.get(reconciliationId);
     if (!change) return;
-    restore(change);
-    setRestored(true);
+    const overtaken = server.saved && !change.known.includes(comparable(server.lines));
+    if (!overtaken) restore(change);
+    setReturned({ state: overtaken ? 'overtaken' : 'restored', at: change.at });
   });
-  return restored;
+  const dismiss = () => {
+    store?.drop(reconciliationId, returned.at);
+    setReturned({ state: 'none', at: 0 });
+  };
+  return { returned: returned.state, dismiss };
 }
 
 function typeText(item: DistributionLineItem | undefined) {
@@ -358,7 +380,7 @@ export function DistributionSection({
   const autosave = useAutosave(reconciliationId, saved, saveDelay);
   const { saving, schedule, settle, retry } = autosave;
   const ready = canWrite && reloading.status === 'ready' && !reloading.confirming;
-  const restored = useRestoredChange(reconciliationId, ready, (change) => {
+  const { returned, dismiss } = useReturnedChange(reconciliationId, ready, distribution, (change) => {
     keep();
     setLines(change.lines);
     autosave.restore(change);
@@ -386,7 +408,7 @@ export function DistributionSection({
   function change(next: DraftLine[]) {
     keep();
     setLines(next);
-    schedule(next);
+    schedule(next, distribution.lines);
   }
 
   const update = (lineId: string, fn: (line: DraftLine) => DraftLine) =>
@@ -457,7 +479,18 @@ export function DistributionSection({
               <Alert variant="info">Usted ve el reparto en modo de solo lectura.</Alert>
             )}
 
-            {restored && saving.state === 'failed' && (
+            {returned === 'overtaken' && (
+              <Alert variant="warning" role="status" className="space-y-2">
+                <p>
+                  Un cambio suyo en el reparto no se guardó, y después se guardó otro reparto. Se muestra el guardado: revíselo y repita su
+                  cambio si hace falta.
+                </p>
+                <Button type="button" variant="outline" size="sm" onClick={dismiss}>
+                  Entendido
+                </Button>
+              </Alert>
+            )}
+            {returned === 'restored' && saving.state === 'failed' && (
               <Alert variant="warning" role="status">
                 Antes de salir quedó un cambio del reparto sin guardar. Sigue aquí: use «Intentar de nuevo», abajo en Totales.
               </Alert>

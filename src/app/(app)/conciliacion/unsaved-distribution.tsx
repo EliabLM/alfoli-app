@@ -3,7 +3,7 @@
 import { createContext, useContext, useEffect, useState } from 'react';
 import type { DraftLine } from './draft-line';
 
-export type UnsavedChange = { at: number; lines: DraftLine[]; error: string };
+export type UnsavedChange = { at: number; lines: DraftLine[]; error: string; known: readonly string[] };
 
 function createStore() {
   const changes = new Map<string, UnsavedChange>();
