@@ -3,7 +3,7 @@
 import { useActionState, useEffect, useState } from 'react';
 import type { CatalogItem, CatalogNoun } from '@/domain/catalog';
 import { INITIAL_FORM_STATE, type FormState } from '../form-state';
-import { orOffline } from '../or-offline';
+import { NOT_DELETED, NOT_SAVED, orOffline } from '../or-offline';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { Card } from '@/components/ui/card';
@@ -82,7 +82,11 @@ export function CatalogItemRow({
   actions: Pick<CatalogActions, 'rename' | 'change'>;
 }) {
   const [renaming, setRenaming] = useState(false);
-  const [state, submit, pending] = useActionState(orOffline(actions.change), INITIAL_FORM_STATE);
+  const [state, submit, pending] = useActionState(
+    (previous: FormState, form: FormData) =>
+      orOffline(actions.change, form.get('operation') === 'delete' ? NOT_DELETED : NOT_SAVED)(previous, form),
+    INITIAL_FORM_STATE,
+  );
 
   return (
     <li className="p-4">
