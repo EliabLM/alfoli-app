@@ -1,7 +1,7 @@
 'use client';
 
 import Link from 'next/link';
-import { type RefObject, useEffect, useId, useRef, useState } from 'react';
+import { type RefObject, useEffect, useId, useRef, useState, useSyncExternalStore } from 'react';
 import { Check, Plus, Split, Trash2, Wallet, X } from 'lucide-react';
 import { Alert } from '@/components/ui/alert';
 import { Badge } from '@/components/ui/badge';
@@ -221,8 +221,12 @@ function useAutosave(reconciliationId: string, saved: boolean, delay: number) {
 
   const shown: Saving = saving.state === 'idle' && saved ? { state: 'saved' } : saving;
 
-  return { saving: shown, schedule, settle, restore, retry: () => void flush() };
+  const changed = () => latest.current !== null;
+
+  return { saving: shown, schedule, settle, restore, changed, retry: () => void flush() };
 }
+
+const neverChanges = () => () => {};
 
 type Returned = 'none' | 'restored' | 'overtaken';
 
@@ -230,22 +234,26 @@ function useReturnedChange(
   reconciliationId: string,
   ready: boolean,
   server: Pick<OpenDistribution, 'saved' | 'lines'>,
+  changedHere: () => boolean,
   restore: (change: UnsavedChange) => void,
 ) {
   const store = useUnsavedStore();
   const [returned, setReturned] = useState<{ state: Returned; at: number }>({ state: 'none', at: 0 });
-  const done = useRef(false);
+  const handled = useRef(0);
+  const change = useSyncExternalStore(
+    store?.subscribe ?? neverChanges,
+    () => store?.get(reconciliationId),
+    () => undefined,
+  );
   useEffect(() => {
-    if (!ready || done.current) return;
-    done.current = true;
-    const change = store?.get(reconciliationId);
-    if (!change) return;
+    if (!ready || !change || change.at === handled.current) return;
+    handled.current = change.at;
     const onServer = comparable(server.lines);
     if (server.saved && onServer === comparableDraft(change.lines)) {
       store?.drop(reconciliationId, change.at);
       return;
     }
-    const overtaken = server.saved && !change.known.includes(onServer);
+    const overtaken = changedHere() || (server.saved && !change.known.includes(onServer));
     if (!overtaken) restore(change);
     setReturned({ state: overtaken ? 'overtaken' : 'restored', at: change.at });
   });
@@ -385,7 +393,7 @@ export function DistributionSection({
   const autosave = useAutosave(reconciliationId, saved, saveDelay);
   const { saving, schedule, settle, retry } = autosave;
   const ready = canWrite && reloading.status === 'ready' && !reloading.confirming;
-  const { returned, dismiss } = useReturnedChange(reconciliationId, ready, distribution, (change) => {
+  const { returned, dismiss } = useReturnedChange(reconciliationId, ready, distribution, autosave.changed, (change) => {
     keep();
     setLines(change.lines);
     autosave.restore(change);
@@ -487,8 +495,8 @@ export function DistributionSection({
             {returned === 'overtaken' && (
               <Alert variant="warning" role="status" className="space-y-2">
                 <p>
-                  Un cambio suyo en el reparto no se guardó, y después se guardó otro reparto. Se muestra el guardado: revíselo y repita su
-                  cambio si hace falta.
+                  Un cambio suyo en el reparto no se guardó, y ya hay un reparto más nuevo. Revise lo que se muestra y repita su cambio si
+                  hace falta.
                 </p>
                 <Button type="button" variant="outline" size="sm" onClick={dismiss}>
                   Entendido

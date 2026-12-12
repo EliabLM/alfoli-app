@@ -8,6 +8,7 @@ export type UnsavedChange = { at: number; lines: DraftLine[]; error: string; kno
 
 function createStore() {
   const changes = new Map<string, UnsavedChange>();
+  const listeners = new Set<() => void>();
   let last = 0;
   let mounted = true;
   const warn = (event: BeforeUnloadEvent) => {
@@ -15,11 +16,18 @@ function createStore() {
     event.returnValue = true;
   };
   const sync = () => {
+    for (const listener of listeners) listener();
     if (mounted && changes.size) window.addEventListener('beforeunload', warn);
     else window.removeEventListener('beforeunload', warn);
   };
   return {
     next: () => ++last,
+    subscribe(listener: () => void) {
+      listeners.add(listener);
+      return () => {
+        listeners.delete(listener);
+      };
+    },
     get: (reconciliationId: string) => changes.get(reconciliationId),
     keep(reconciliationId: string, change: UnsavedChange) {
       if ((changes.get(reconciliationId)?.at ?? 0) > change.at) return;
