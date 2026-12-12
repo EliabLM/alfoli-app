@@ -14,7 +14,7 @@ En la conciliación y en el Libro, cuando la petición falla, el formulario lo d
 
 **Al cerrar la conciliación no se afirma que no se cerró.** El servidor puede haberla cerrado y haberse perdido solo la respuesta, y un cierre no se deshace: el aviso dice que no se sabe y pide recargar.
 
-**Los que registran plata tampoco afirman que no se guardó:** el sobre, la ofrenda en efectivo (al anotarla y al corregirla), la transferencia del conteo, el ingreso, el gasto y el traslado entre cuentas. Repetirlos registraría la plata dos veces, así que dicen «No sabemos si se guardó. Cuando vuelva la conexión, revise si ya aparece antes de repetirlo.» Que repetir el envío no registre dos veces es [#301](https://github.com/EliabLM/alfoli-app/issues/301).
+**Los que registran plata tampoco afirman que no se guardó:** el sobre, la ofrenda en efectivo (al anotarla y al corregirla), la transferencia del conteo, el ingreso, el gasto y el traslado entre cuentas. Dicen «No sabemos si se guardó. Cuando vuelva la conexión, revise si ya aparece antes de repetirlo.» Repetir el envío desde el mismo formulario no registra la plata dos veces; si se cierra y se vuelve a abrir, sí ([0061](0061-repetir-un-envio-no-registra-dos-veces.md)).
 
 Los demás dicen «No se guardó» (o no se abrió, creó, borró o anuló) aunque en ese caso puede haber quedado: repetirlos no duplica nada. La plata real, el efectivo contado y los saldos iniciales reemplazan lo que había; corregir un movimiento escribe el mismo de nuevo; y un segundo envío para borrar, anular, abrir o crear un fondo se rechaza.
 

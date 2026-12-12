@@ -206,6 +206,10 @@ _Avoid_: abierto, borrador
 Movimiento inverso, con motivo, que deja sin efecto otro movimiento ya conciliado. El original no se borra ni se edita.
 _Avoid_: borrado, reverso, corrección
 
+**Envío**:
+Cada vez que un formulario manda a registrar plata. Repetir un envío que no tuvo respuesta no la registra dos veces; dos registros iguales hechos a propósito son dos envíos.
+_Avoid_: petición, solicitud, transacción
+
 **Aviso de privacidad**:
 Texto que el tesorero debe aceptar al primer ingreso: la iglesia es la responsable de los datos de sus miembros. Su aceptación queda registrada con fecha y versión del texto. No es un **Aviso** del libro (advertencia de fondos o de diferencias).
 _Avoid_: términos y condiciones, política de datos
