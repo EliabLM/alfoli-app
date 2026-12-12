@@ -1,4 +1,3 @@
-import { randomUUID } from 'node:crypto';
 import {
   fundLedger,
   isSetAside,
@@ -19,7 +18,7 @@ import type { Tx } from '../tenancy';
 import { asTreasurer, inChurchOf, orThrow, TreasuryError } from './context';
 import { loadFunds, lockFund } from './funds';
 import { loadEntries } from './ledger';
-import type { Submitted } from './submissions';
+import { claimSubmission, savedBefore, type Submitted } from './submissions';
 
 export type FundLedgerView = FundLedger & { fund: Fund };
 
@@ -93,13 +92,21 @@ export function recordOutflow(
   fundId: string,
   input: OutflowInput & Submitted,
 ): Promise<Outflow & { warnings: Warning[] }> {
-  return asTreasurer(db, userId, async ({ tx, churchId, log }) => {
+  return asTreasurer(db, userId, async (context) => {
+    const { tx, churchId, log } = context;
+    const sent = { ...input, fundId };
+    const claim = await claimSubmission(context, 'outflow', sent);
+    if (claim.repeated) {
+      const saved = savedBefore(claim, (await loadOutflows(tx)).find((outflow) => outflow.id === claim.entryId));
+      const savedFund = (await loadFunds(tx)).find((candidate) => candidate.id === saved.fundId)!;
+      return { ...saved, warnings: await warningsFor(tx, savedFund, saved, saved.id) };
+    }
     const fund = await lockedFund(tx, fundId);
     const { outflow } = orThrow(planOutflow(fund, input));
     const warnings = await warningsFor(tx, fund!, outflow);
     const row = await tx.fundEntry.create({
       data: {
-        id: randomUUID(),
+        id: claim.entryId,
         churchId,
         fundId: outflow.fundId,
         type: 'OUTFLOW',
