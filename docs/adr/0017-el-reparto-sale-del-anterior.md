@@ -6,7 +6,9 @@ Casi todo el reparto se repite cada quincena. Por eso sale lleno con las líneas
 
 - Las líneas de Otros gastos, que son solo de esa quincena, y las de un rubro desactivado.
 - El diezmo de diezmos. Va de primero y con la propuesta de la reunión, aunque en el anterior se haya quitado. Del anterior solo toma una cuenta, aunque estuviera dividido ([0018](0018-el-diezmo-de-diezmos-se-propone-en-miles.md)).
-- Una parte en una cuenta desactivada pasa a Efectivo y se suma a lo que haya ahí. Un ministerio desactivado se cambia por el del rubro. La idea es no ofrecer lo que ya no se puede elegir, pero hoy no se cumple si el ministerio del rubro también está desactivado: la plantilla lo trae y el reparto no se puede guardar (#271).
+- Una parte en una cuenta desactivada pasa a Efectivo y se suma a lo que haya ahí. Un ministerio desactivado se cambia por el del rubro.
+
+**El ministerio por defecto de un pago** es el del rubro y, si está desactivado, Administración, que no se desactiva ([0022](0022-las-reglas-miran-el-tipo-no-el-nombre.md)). Vale para la plantilla, con reparto anterior o sin él, y para una línea que se agrega: no se ofrece lo que ya no se puede elegir. El rubro no cambia: al reactivar su ministerio, vuelve a proponerlo. Una línea ya guardada conserva su ministerio aunque después se desactive.
 
 **Mientras la conciliación está abierta:**
 
@@ -30,5 +32,6 @@ Si el tesorero nunca guardó el reparto, el cierre arma el mismo que salió llen
 - **Mover a Efectivo la parte guardada en una cuenta que se desactivó:** cambiaría lo guardado sin que el tesorero lo pida.
 - **Rechazar al cerrar todo lo desactivado:** obligaría a rehacer líneas ya guardadas.
 - **Usar siempre el ministerio del rubro:** ignoraría el que eligió el tesorero.
+- **Guardar la línea con el ministerio desactivado del rubro:** el reparto aceptaría un ministerio que no se puede elegir.
 
 Aplica a: `src/domain/distribution.ts`, `src/server/treasury/distribution.ts`, `src/server/treasury/reconciliations.ts` y `src/app/(app)/conciliacion`.

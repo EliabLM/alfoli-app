@@ -24,6 +24,7 @@ import {
   recordIncome,
   saveDistribution,
   setLineItemActive,
+  setMinistryActive,
   setMoneyAccountActive,
 } from './treasury';
 
@@ -103,6 +104,9 @@ const close = (reconciliationId = meeting.id) => closeReconciliation(db, a.treas
 
 const shown = (lines: { lineItemId: string; concept: string; ministryId: string | null; parts: { accountId: string; amount: bigint }[] }[]) =>
   lines.map(({ lineItemId, concept, ministryId, parts }) => ({ lineItemId, concept, ministryId, parts }));
+
+const asTyped = (lines: Awaited<ReturnType<typeof distribution>>['lines']) =>
+  lines.map((copy) => ({ ...copy, parts: copy.parts.map((part) => ({ accountId: part.accountId, amount: String(part.amount / PESO) })) }));
 
 describe('the distribution of the open reconciliation', () => {
   it('shows what the fund General holds in each account, the loose expenses taken off', async () => {
@@ -226,6 +230,18 @@ describe('the distribution of the open reconciliation', () => {
       'El ministerio «Jóvenes» está en un reparto: no se puede borrar, solo desactivar.',
     );
   });
+
+  it('saves the first one when the ministry of a line item was deactivated (issue 271)', async () => {
+    const praise = await createMinistry(db, a.treasurerId, { name: 'Alabanzas' });
+    const sound = await createLineItem(db, a.treasurerId, { name: 'Sonido', ministryId: praise.id });
+    await setMinistryActive(db, a.treasurerId, praise.id, false);
+
+    await save(asTyped((await distribution()).lines));
+
+    const saved = await distribution();
+    expect(saved.saved).toBe(true);
+    expect(saved.lines.find((copy) => copy.lineItemId === sound.id)?.ministryId).toBe(administrationId);
+  });
 });
 
 describe('the template of the next distribution', () => {
@@ -259,6 +275,21 @@ describe('the template of the next distribution', () => {
     const gone = asApp({ churchId: a.churchId }, (client) => client.query(`DELETE FROM distribution_lines`));
     await expect(gone).rejects.toThrow(/closed/);
     expect(next.id).not.toBe(meeting.id);
+  });
+
+  it('saves the copy of the last one when the ministry of a line and of its line item were deactivated (issue 271)', async () => {
+    const praise = await createMinistry(db, a.treasurerId, { name: 'Alabanzas' });
+    const sound = await createLineItem(db, a.treasurerId, { name: 'Sonido', ministryId: praise.id });
+    await save([line(sound.id, [[a.cashId, '20.000']], { concept: 'Cables' })]);
+    await close();
+    await setMinistryActive(db, a.treasurerId, praise.id, false);
+    const next = await openReconciliation(db, a.treasurerId, NEXT_MEETING);
+
+    await save(asTyped((await distribution()).lines), next.id);
+
+    const saved = await distribution();
+    expect(saved.saved).toBe(true);
+    expect(saved.lines.find((copy) => copy.lineItemId === sound.id)?.ministryId).toBe(administrationId);
   });
 
   it('brings a line divided between accounts with the same parts (issue 166)', async () => {

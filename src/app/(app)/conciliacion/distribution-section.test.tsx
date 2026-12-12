@@ -176,6 +176,16 @@ describe('the step Reparto of the reconciliation (issue 164)', () => {
     expect(lastSaved().lines[3]).toMatchObject({ lineItemId: services.id, ministryId: administration.id, parts: [{ accountId: 'a-ef', amount: '' }] });
   });
 
+  it('adds with Administración a line of a line item whose ministry was deactivated (issue 271)', async () => {
+    const sound = item('r-sound', 'Sonido', { ministryId: praise.id });
+    show({ distribution: distribution({ lineItems: [tithe, sound], ministries: [administration, { ...praise, active: false }] }) });
+
+    fireEvent.change(screen.getByRole('combobox', { name: 'Agregar línea' }), { target: { value: sound.id } });
+    fireEvent.click(screen.getByRole('button', { name: 'Agregar' }));
+
+    await waitFor(() => expect(lastSaved().lines.at(-1)).toMatchObject({ lineItemId: sound.id, ministryId: administration.id }));
+  });
+
   it('folds the ministry of a payment, and hides it when only Administración is active', () => {
     show();
 

@@ -152,6 +152,12 @@ function partsInActiveAccounts(parts: readonly DistributionPart[], accounts: rea
   return merged;
 }
 
+export function defaultMinistryId(item: Pick<LineItem, 'type' | 'ministryId'>, ministries: readonly CatalogItem[]): string | null {
+  if (item.type !== 'PAYMENT') return null;
+  if (ministries.some((ministry) => ministry.id === item.ministryId && ministry.active)) return item.ministryId;
+  return ministries.find((ministry) => ministry.kind === 'ADMINISTRATION')?.id ?? item.ministryId;
+}
+
 export function distributionTemplate(
   previous: readonly DistributionLine[] | null,
   catalogs: DistributionCatalogs,
@@ -190,7 +196,7 @@ export function distributionTemplate(
           id: newId(),
           lineItemId: item.id,
           concept: '',
-          ministryId: item.type === 'PAYMENT' ? item.ministryId : null,
+          ministryId: defaultMinistryId(item, ministries),
           parts: cash ? [{ accountId: cash.id, amount: 0n }] : [],
         })),
     ];
@@ -200,7 +206,7 @@ export function distributionTemplate(
     const item = lineItems.find((candidate) => candidate.id === line.lineItemId);
     if (!passes(item)) return [];
     const ministryActive = ministries.some((ministry) => ministry.id === line.ministryId && ministry.active);
-    const ministryId = item.type !== 'PAYMENT' ? null : ministryActive ? line.ministryId : item.ministryId;
+    const ministryId = item.type === 'PAYMENT' && ministryActive ? line.ministryId : defaultMinistryId(item, ministries);
     return [
       {
         id: newId(),

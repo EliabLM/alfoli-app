@@ -12,6 +12,7 @@ import { SavedToast } from '@/components/ui/toast';
 import {
   accountToSplit,
   conceptMissing,
+  defaultMinistryId,
   distributionSheet,
   partAmount,
   type AccountLeft,
@@ -389,7 +390,7 @@ export function DistributionSection({
       id: crypto.randomUUID(),
       lineItemId: item.id,
       concept: '',
-      ministryId: item.type === 'PAYMENT' ? item.ministryId : null,
+      ministryId: defaultMinistryId(item, ministries),
       parts: cash ? [draftPart(cash.id)] : [],
     };
     change(item.kind === 'TITHE_OF_TITHES' ? [line, ...lines] : [...lines, line]);
