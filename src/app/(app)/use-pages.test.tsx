@@ -24,7 +24,8 @@ function setup(initial = answer(), query = initial.query) {
       });
     });
   const hook = renderHook((props) => usePages<number, Rows>(props.initial, load, props.query), { initialProps: { initial, query } });
-  return { asked, ...hook };
+  const filterBy = (next: string) => hook.rerender({ initial, query: next });
+  return { asked, filterBy, ...hook };
 }
 
 describe('usePages: more rows', () => {
@@ -82,5 +83,22 @@ describe('usePages: after saving', () => {
 
     act(() => result.current.reload());
     expect(asked[2].request).toEqual({ query: '', size: 60 });
+  });
+});
+
+describe('usePages: another filter', () => {
+  const expense = { query: 'tipo=gasto', total: 35 };
+
+  it('asks for its first page, and says it is filtering until it comes', async () => {
+    const { asked, result, filterBy } = setup();
+    expect(result.current.filtering).toBe(false);
+    expect(asked).toHaveLength(0);
+
+    filterBy('tipo=gasto');
+    expect(asked.map(({ request }) => request)).toEqual([{ query: 'tipo=gasto' }]);
+    expect(result.current.filtering).toBe(true);
+
+    await asked[0].reply(answer(expense));
+    expect(result.current).toMatchObject({ filtering: false, data: answer(expense) });
   });
 });

@@ -37,6 +37,7 @@ export function usePages<T, P extends Paged<T>>(initial: P, load: (request: Page
 
   return {
     data,
+    filtering: false,
     status,
     retry,
     reload: (showing?: string) => ask({ query, size: data.page.rows.length, ...(showing && { showing }) }),
