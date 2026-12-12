@@ -384,3 +384,11 @@ export function NoResults({ title, onClear }: { title: string; onClear: () => vo
     </div>
   );
 }
+
+export function ListSection({ titleId, children }: { titleId: string; children: ReactNode }) {
+  return (
+    <section aria-labelledby={titleId} className="flex flex-col gap-3 md:gap-0 md:rounded-xl md:border md:border-border md:bg-card md:text-card-foreground">
+      {children}
+    </section>
+  );
+}

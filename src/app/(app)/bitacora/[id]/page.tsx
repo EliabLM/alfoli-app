@@ -1,6 +1,7 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { notFound, redirect } from 'next/navigation';
+import { queryFromPage } from '@/domain/query-filters';
 import { localDate } from '@/domain/time';
 import { Card } from '@/components/ui/card';
 import { requireAppAccess } from '@/server/current';
@@ -11,8 +12,15 @@ import { toAuditItem } from '../items';
 
 export const metadata: Metadata = { title: 'Bitácora' };
 
-export default async function AuditEntryPage({ params }: { params: Promise<{ id: string }> }) {
+export default async function AuditEntryPage({
+  params,
+  searchParams,
+}: {
+  params: Promise<{ id: string }>;
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
+}) {
   const { id } = await params;
+  const query = queryFromPage(await searchParams);
   const current = await requireAppAccess();
   if (!current.church) redirect('/');
   const row = await getAuditEntry(getDb(), current.user.id, id);
@@ -24,7 +32,7 @@ export default async function AuditEntryPage({ params }: { params: Promise<{ id:
   return (
     <main className="mx-auto flex max-w-2xl flex-col gap-4 px-4 pt-2 pb-8 md:px-8 md:pt-7">
       <header className="flex items-center gap-1">
-        <BackLink href="/bitacora" label="Volver a la bitácora" />
+        <BackLink href={query ? `/bitacora?${query}` : '/bitacora'} label="Volver a la bitácora" />
         <h1 className="text-[22px] leading-7 font-semibold md:text-[28px] md:leading-[34px]">{item.title}</h1>
       </header>
 
