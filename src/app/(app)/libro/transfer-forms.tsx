@@ -3,7 +3,7 @@
 import { useActionState, useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { formatPesos, parsePesos } from '@/domain/money';
 import { INITIAL_FORM_STATE } from '../form-state';
-import { orOffline } from '../or-offline';
+import { orOffline, UNSURE_IF_SAVED } from '../or-offline';
 import { AccountPicker, OutflowWarning, type AccountOption } from './account-picker';
 import { recordAccountTransferAction } from './actions';
 import { AmountField, type FundOption } from './entry-form';
@@ -12,7 +12,7 @@ import { FormError } from '@/components/ui/form-error';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 
-const record = orOffline(recordAccountTransferAction);
+const record = orOffline(recordAccountTransferAction, UNSURE_IF_SAVED);
 
 export function AccountTransferForm({
   funds,
