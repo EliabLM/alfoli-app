@@ -680,3 +680,21 @@ describe('back in the screen, when the saved distribution arrives late (issue 28
     await waitFor(() => expect(lastSaved().lines.map((line) => line.concept)).toEqual(['Pastor Samuel Ortiz Ruiz']));
   });
 });
+
+describe('the notice of the distribution while there are changes to save (issue 288)', () => {
+  const SAVED = 'Guardado · la conciliación sigue abierta';
+  const concept = () => screen.getByRole<HTMLInputElement>('textbox', { name: 'Concepto de Nómina' });
+  const type = (value: string) => fireEvent.change(concept(), { target: { value } });
+
+  it('does not say it is saved from the change until the server confirms', async () => {
+    show({ distribution: distribution({ saved: true }), saveDelay: 50 });
+    expect(screen.getByText(SAVED)).toBeTruthy();
+
+    type('Pastor Samuel');
+
+    expect(screen.queryByText(SAVED)).toBeNull();
+    expect(screen.getByText('Hay cambios sin guardar')).toBeTruthy();
+    await waitFor(() => expect(screen.getByText(SAVED)).toBeTruthy());
+    expect(save).toHaveBeenCalledTimes(1);
+  });
+});
