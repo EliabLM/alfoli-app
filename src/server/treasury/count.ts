@@ -16,11 +16,12 @@ import { loadFunds } from './funds';
 import { entrySnapshot, loadEntries, removeEntry, saveEntry } from './ledger';
 import { loadMembers } from './members';
 import { lockReconciliation } from './reconciliations';
+import type { Submitted } from './submissions';
 
 export function recordEnvelope(
   db: Db,
   userId: string,
-  input: { reconciliationId: string; memberId: string; anonymous?: boolean; amount: string },
+  input: Submitted & { reconciliationId: string; memberId: string; anonymous?: boolean; amount: string },
 ): Promise<Entry> {
   return asTreasurer(db, userId, async (context) => {
     const meeting = await lockReconciliation(context.tx, input.reconciliationId);
@@ -30,7 +31,7 @@ export function recordEnvelope(
   });
 }
 
-export function recordCountTransfer(db: Db, userId: string, input: CountTransferInput & { reconciliationId: string }): Promise<Entry> {
+export function recordCountTransfer(db: Db, userId: string, input: CountTransferInput & Submitted & { reconciliationId: string }): Promise<Entry> {
   return asTreasurer(db, userId, async (context) => {
     const meeting = await lockReconciliation(context.tx, input.reconciliationId);
     const members = await loadMembers(context.tx);
@@ -39,7 +40,7 @@ export function recordCountTransfer(db: Db, userId: string, input: CountTransfer
   });
 }
 
-export function recordLooseCash(db: Db, userId: string, input: LooseCashInput & { reconciliationId: string }): Promise<Entry> {
+export function recordLooseCash(db: Db, userId: string, input: LooseCashInput & Submitted & { reconciliationId: string }): Promise<Entry> {
   return asTreasurer(db, userId, async (context) => {
     const meeting = await lockReconciliation(context.tx, input.reconciliationId);
     const { entry } = orThrow(planLooseCash(await loadFunds(context.tx), meeting, input, await loadAccounts(context.tx)));

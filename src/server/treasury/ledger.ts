@@ -31,6 +31,7 @@ import { asTreasurer, inChurchOf, orTaken, orThrow, TreasuryError, type WriteCon
 import { loadEntryCatalogs } from './catalogs';
 import { loadFunds, lockSetAsideFunds } from './funds';
 import { loadMembers } from './members';
+import type { Submitted } from './submissions';
 
 const ENTRY_FIELDS = {
   id: true,
@@ -246,7 +247,7 @@ async function loadMovementCatalogs(tx: Tx) {
   return { funds: await loadFunds(tx), accounts: await loadAccounts(tx) };
 }
 
-export function recordIncome(db: Db, userId: string, input: IncomeInput): Promise<Entry> {
+export function recordIncome(db: Db, userId: string, input: IncomeInput & Submitted): Promise<Entry> {
   return asTreasurer(db, userId, async (context) => {
     const catalogs = await loadMovementCatalogs(context.tx);
     const { entry } = orThrow(planIncome({ ...catalogs, members: await loadMembers(context.tx) }, input));
@@ -254,7 +255,7 @@ export function recordIncome(db: Db, userId: string, input: IncomeInput): Promis
   });
 }
 
-export function recordExpense(db: Db, userId: string, input: ExpenseInput): Promise<Entry & { warnings: Warning[] }> {
+export function recordExpense(db: Db, userId: string, input: ExpenseInput & Submitted): Promise<Entry & { warnings: Warning[] }> {
   return asTreasurer(db, userId, async (context) => {
     const { funds, accounts } = await loadMovementCatalogs(context.tx);
     const catalogs = await loadEntryCatalogs(context.tx);
@@ -264,7 +265,7 @@ export function recordExpense(db: Db, userId: string, input: ExpenseInput): Prom
   });
 }
 
-export function recordAccountTransfer(db: Db, userId: string, input: AccountTransferInput): Promise<Entry & { warnings: Warning[] }> {
+export function recordAccountTransfer(db: Db, userId: string, input: AccountTransferInput & Submitted): Promise<Entry & { warnings: Warning[] }> {
   return asTreasurer(db, userId, async (context) => {
     const catalogs = await loadMovementCatalogs(context.tx);
     const { entry } = orThrow(planAccountTransfer(catalogs, input));
