@@ -17,10 +17,11 @@ import { EntryForm, type AccountOption, type FundOption } from '../../entry-form
 type Option = { id: string; name: string };
 
 const edit = orOffline(editEntryAction);
+const remove = orOffline(deleteEntryAction, 'No se borró. Revise la conexión e intente de nuevo.');
 const EDIT_ACTIONS = { INCOME: edit, EXPENSE: edit };
 
 function DeleteDialog({ entryId, onCancel, onDeleted }: { entryId: string; onCancel: () => void; onDeleted: () => void }) {
-  const [state, action, pending] = useActionState(deleteEntryAction, INITIAL_FORM_STATE);
+  const [state, action, pending] = useActionState(remove, INITIAL_FORM_STATE);
   useEffect(() => {
     if (state.done) onDeleted();
     // eslint-disable-next-line react-hooks/exhaustive-deps
