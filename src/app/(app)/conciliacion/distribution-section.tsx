@@ -101,6 +101,8 @@ const WRAPPING_BADGE = 'max-w-full whitespace-normal text-left [overflow-wrap:an
 
 const OFFLINE = 'No pudimos guardar el reparto. Revise la conexión a internet; lo que cambie se guarda al volver.';
 
+const HELD_UNSAVED = 'El último cambio no se guardó; sigue aquí mientras no cierre la app.';
+
 type Saving = { state: 'idle' | 'pending' | 'saving' | 'saved' } | { state: 'failed'; error: string };
 
 function useAutosave(reconciliationId: string, saved: boolean, delay: number) {
@@ -265,7 +267,7 @@ function useReturnedChange(
     store?.drop(reconciliationId, returned.at);
     setReturned({ state: 'none', at: 0 });
   };
-  return { returned: returned.state, dismiss, unhandled };
+  return { returned: returned.state, held: Boolean(change), dismiss, unhandled };
 }
 
 function typeText(item: DistributionLineItem | undefined) {
@@ -397,7 +399,7 @@ export function DistributionSection({
   const autosave = useAutosave(reconciliationId, saved, saveDelay);
   const { saving, schedule, settle, retry } = autosave;
   const ready = canWrite && reloading.status === 'ready' && !reloading.confirming;
-  const { returned, dismiss, unhandled } = useReturnedChange(reconciliationId, ready, distribution, autosave.changed, (change) => {
+  const { returned, held, dismiss, unhandled } = useReturnedChange(reconciliationId, ready, distribution, autosave.changed, (change) => {
     keep();
     setLines(change.lines);
     autosave.restore(change);
@@ -484,7 +486,7 @@ export function DistributionSection({
       title="Reparto"
       hint="Lo que deciden en la reunión con la plata del fondo General: cada línea es un pago o un traslado a un fondo."
     >
-      <NotLoaded reloading={reloading} what="el reparto" detail="Lo que ya llenó está guardado." />
+      <NotLoaded reloading={reloading} what="el reparto" detail={held || saving.state === 'failed' ? HELD_UNSAVED : 'Lo que ya llenó está guardado.'} />
       {current && (
         <div className="flex flex-col gap-3 xl:grid xl:grid-cols-[minmax(0,1fr)_22rem] xl:items-start xl:gap-x-6 xl:gap-y-0 2xl:grid-cols-[minmax(0,1fr)_19rem]">
           <LeftPanel sheet={sheet} />
