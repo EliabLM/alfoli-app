@@ -4,6 +4,7 @@ import { expectNoSidewaysScroll } from './layout';
 import { entryLine } from './ledger-page';
 import { goTo } from './navigation';
 import { registerChurch, signInAndAccept } from './own-church';
+import { latestClosed } from './closed-list';
 
 test('diezmo de diezmos: the first line of the distribution proposes the 10 %, follows the count and is what gets recorded', async ({ page }, testInfo) => {
   test.slow();
@@ -43,8 +44,8 @@ test('diezmo de diezmos: the first line of the distribution proposes the 10 %, f
   await page.getByRole('alertdialog', { name: 'Cerrar conciliación' }).getByRole('button', { name: 'Cerrar', exact: true }).click();
 
   await expect(distribution).toHaveCount(0);
-  const closed = page.getByRole('region', { name: 'Conciliaciones cerradas' }).getByRole('listitem').first();
-  await expect(closed).toContainText('Traslado al Diezmo de diezmos: $100.000');
+  await latestClosed(page).getByRole('link', { name: /^Ver acta/ }).click();
+  await expect(page.getByRole('region', { name: 'Reparto' })).toContainText('$100.000');
   await expectNoSidewaysScroll(page);
 
   await page.goto('/libro');
