@@ -1,4 +1,6 @@
 import { summarizeChanges, type AuditIcon, type AuditTone, type Change } from '@/domain/audit';
+import type { AuditFilters } from '@/domain/audit-filters';
+import type { Page } from '@/domain/pagination';
 import { clockLabel, localDate, relativeDay } from '@/domain/time';
 import type { AuditRow } from '@/server/treasury';
 
@@ -63,4 +65,10 @@ export function toAuditItem(row: AuditRow, today: string): AuditItem {
   };
 }
 
-export type AuditBatch = { items: AuditItem[]; nextCursor: string | null };
+export type AuditBook = {
+  page: Page<AuditItem>;
+  query: string;
+  revision: number;
+  filters: AuditFilters;
+  people: { id: string; name: string }[];
+};

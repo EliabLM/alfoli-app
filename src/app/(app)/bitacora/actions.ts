@@ -1,14 +1,11 @@
 'use server';
 
-import { localDate } from '@/domain/time';
 import { requireAppAccess } from '@/server/current';
-import { getDb } from '@/server/db';
-import { listAuditLog } from '@/server/treasury';
-import { toAuditItem, type AuditBatch } from './items';
+import type { PagesRequest } from '../use-pages';
+import type { AuditBook } from './items';
+import { loadAudit } from './load-audit';
 
-export async function loadAuditAction(cursor: string): Promise<AuditBatch> {
+export async function loadAuditAction(request: PagesRequest): Promise<AuditBook> {
   const { user } = await requireAppAccess();
-  const page = await listAuditLog(getDb(), user.id, { after: cursor });
-  const today = localDate(new Date());
-  return { items: page.rows.map((row) => toAuditItem(row, today)), nextCursor: page.nextCursor };
+  return loadAudit(user.id, request);
 }

@@ -11,7 +11,8 @@ import { Card } from '@/components/ui/card';
 import { cn } from '@/lib/utils';
 import { BackLink } from './back-link';
 import { ChangesTable } from './changes';
-import type { AuditBatch, AuditItem } from './items';
+import type { PagesRequest } from '../use-pages';
+import type { AuditBook, AuditItem } from './items';
 
 const ICON: Record<AuditIcon, LucideIcon> = { money: DollarSign, edit: Pencil, user: User, mail: Mail, void: X, check: Check };
 const ICON_TONE: Record<AuditIcon, string> = {
@@ -159,72 +160,12 @@ function AuditTable({ items }: { items: AuditItem[] }) {
   );
 }
 
-export type AuditActions = (cursor: string) => Promise<AuditBatch>;
-
-export function AuditView({
-  churchName,
-  today,
-  first,
-  loadMore,
-}: {
+export function AuditView(props: {
   churchName: string;
   today: string;
-  first: AuditBatch;
-  loadMore: AuditActions;
+  initial: AuditBook;
+  load: (request: PagesRequest) => Promise<AuditBook>;
 }) {
-  const [items, setItems] = useState(first.items);
-  const [cursor, setCursor] = useState(first.nextCursor);
-  const [failed, setFailed] = useState(false);
-  const [pending, start] = useTransition();
-
-  const more = () => {
-    if (!cursor) return;
-    setFailed(false);
-    start(async () => {
-      try {
-        const next = await loadMore(cursor);
-        setItems((current) => [...current, ...next.items]);
-        setCursor(next.nextCursor);
-      } catch {
-        setFailed(true);
-      }
-    });
-  };
-
-  return (
-    <>
-      <header className="flex flex-col gap-1">
-        <div className="flex items-center gap-1">
-          <BackLink href="/mas" label="Volver a Más" />
-          <h1 className="text-[28px] leading-[34px] font-semibold md:text-[32px] md:leading-10">Bitácora</h1>
-        </div>
-        <p className="text-sm leading-normal text-muted-foreground">
-          Quién hizo qué y cuándo en {churchName}. Lo más reciente arriba; nada de aquí se puede borrar.
-        </p>
-      </header>
-
-      {items.length === 0 ? (
-        <Card className="px-5 py-8 text-center text-[15px] text-muted-foreground">Todavía no hay nada en la bitácora.</Card>
-      ) : (
-        <>
-          <AuditList items={items} today={today} />
-          <AuditTable items={items} />
-        </>
-      )}
-
-      {failed && (
-        <p role="alert" className="text-center text-sm text-destructive">
-          No pudimos cargar los días anteriores. Intente de nuevo.
-        </p>
-      )}
-      {cursor && (
-        <div className="flex justify-center">
-          <Button type="button" variant="outline" size="lg" disabled={pending} onClick={more} className="w-full md:w-auto">
-            {pending && <Loader2 aria-hidden="true" className="animate-spin" />}
-            Ver días anteriores
-          </Button>
-        </div>
-      )}
-    </>
-  );
+  void props;
+  return null;
 }
