@@ -18,7 +18,7 @@ import { Select } from '@/components/ui/select';
 import { Toast } from '@/components/ui/toast';
 import { cn } from '@/lib/utils';
 import { INITIAL_FORM_STATE, type FormState } from '../form-state';
-import { orOffline } from '../or-offline';
+import { NOT_DELETED, NOT_SAVED, orOffline } from '../or-offline';
 import { MORE_HREF } from '../navigation';
 
 type Action = (state: FormState, form: FormData) => Promise<FormState>;
@@ -168,7 +168,8 @@ function LineItemRow({
 }) {
   const nameId = useId();
   const [state, submit, pending] = useActionState(async (previous: FormState, form: FormData) => {
-    const next = await orOffline(action)(previous, form);
+    const failed = form.get('operation') === 'delete' ? NOT_DELETED : NOT_SAVED;
+    const next = await orOffline(action, failed)(previous, form);
     const done = { activate: 'Se reactivó', deactivate: 'Se desactivó', delete: 'Se borró' }[String(form.get('operation'))];
     if (!next.error) onChanged(`${done} «${item.name}».`);
     return next;
