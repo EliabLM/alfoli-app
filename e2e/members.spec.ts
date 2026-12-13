@@ -223,7 +223,7 @@ test('a name over 80 characters is refused whole, typed or pasted, never cut (#1
 });
 
 test('after a refused save the chosen type stays checked, creating and editing (#141)', async ({ page }, testInfo) => {
-  const tag = testInfo.project.name.replace(/\W+/g, '');
+  const tag = attemptTag(testInfo);
   const name = `Tipo${tag} Prueba`;
   const long = `${name} ${'a'.repeat(80 - name.length)}`;
   await signIn(page);
