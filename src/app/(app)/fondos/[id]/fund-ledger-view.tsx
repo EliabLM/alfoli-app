@@ -178,12 +178,26 @@ function DeleteButton({ row, fundId, action, onDeleted }: { row: FundLedgerRow; 
   );
 }
 
-function Figure({ label, amount }: { label: string; amount: Cents }) {
+function Balance({ amount }: { amount: Cents }) {
   return (
     <>
-      <span className="@min-[40rem]:hidden">{`${label} ${formatPesos(amount)}`}</span>
+      <span className="@min-[40rem]:hidden">{`Saldo ${formatPesos(amount)}`}</span>
       <span className="hidden @min-[40rem]:inline">
-        <span className="sr-only">{`${label} `}</span>
+        <span className="sr-only">Saldo </span>
+        {formatPesos(amount)}
+      </span>
+    </>
+  );
+}
+
+function Amount({ side, amount }: { side: 'Entra' | 'Sale'; amount: Cents }) {
+  return (
+    <>
+      <span className="sr-only">{`${side} ${formatPesos(amount)}`}</span>
+      <span aria-hidden="true" className="@min-[40rem]:hidden">
+        {side === 'Entra' ? `+${formatPesos(amount)}` : formatPesos(-amount)}
+      </span>
+      <span aria-hidden="true" className="hidden @min-[40rem]:inline">
         {formatPesos(amount)}
       </span>
     </>
@@ -235,7 +249,13 @@ function Movement({
       <span className="hidden text-muted-foreground tabular-nums @min-[40rem]:col-start-1 @min-[40rem]:row-start-1 @min-[40rem]:block @min-[40rem]:text-sm">{dayLabel(row.date)}</span>
       <span className="col-start-2 row-start-1 flex min-w-0 flex-col gap-0.5">
         <span className="font-semibold break-words">{row.concept}</span>
-        {note && <span className="text-[13px] text-muted-foreground">{note}</span>}
+        <span className={cn('flex flex-wrap gap-x-1 text-[13px] text-muted-foreground', !note && '@min-[40rem]:hidden')}>
+          <span aria-hidden="true" className="@min-[40rem]:hidden">
+            {row.in !== null ? 'Entra' : 'Sale'}
+          </span>
+          {note && <span aria-hidden="true" className="@min-[40rem]:hidden">·</span>}
+          {note && <span>{note}</span>}
+        </span>
         {row.reversal && <span className="text-[13px] break-words text-muted-foreground">Motivo: {row.reversal.reason}</span>}
         {row.reversed && (
           <span className="self-start">
@@ -244,13 +264,13 @@ function Movement({
         )}
       </span>
       <span className={cn(figure, 'col-start-3 row-start-1 text-income @min-[40rem]:col-start-3', row.in === null && 'hidden @min-[40rem]:block')}>
-        {row.in !== null && <Figure label="Entra" amount={row.in} />}
+        {row.in !== null && <Amount side="Entra" amount={row.in} />}
       </span>
       <span className={cn(figure, 'col-start-3 row-start-1 @min-[40rem]:col-start-4', row.out === null && 'hidden @min-[40rem]:block')}>
-        {row.out !== null && <Figure label="Sale" amount={row.out} />}
+        {row.out !== null && <Amount side="Sale" amount={row.out} />}
       </span>
       <span className={cn('col-start-3 row-start-2 text-right text-[13px] whitespace-nowrap text-muted-foreground tabular-nums @min-[40rem]:col-start-5 @min-[40rem]:row-start-1 @min-[40rem]:text-sm @min-[40rem]:text-foreground', row.balance < 0n && 'text-destructive @min-[40rem]:text-destructive')}>
-        <Figure label="Saldo" amount={row.balance} />
+        <Balance amount={row.balance} />
       </span>
       {(outflow || link) && (
         <span
