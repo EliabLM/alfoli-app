@@ -337,7 +337,7 @@ export function FundLedgerView({ fund, initial, load, canWrite, today, actions }
   };
 
   return (
-    <main className="mx-auto max-w-6xl px-4 py-6 md:py-8">
+    <main className="mx-auto max-w-6xl px-4 pt-6 pb-24 md:pt-8 md:pb-12">
       <Link href="/fondos" className="inline-flex h-11 items-center gap-1 text-sm font-medium text-primary hover:underline sm:h-9">
         <ChevronLeft aria-hidden="true" className="size-4" />
         Fondos
