@@ -100,7 +100,7 @@ test('a search with no match offers to add what was typed', async ({ page }, tes
 });
 
 test('a repeated name is rejected, and a deactivated one is offered to be activated instead', async ({ page }, testInfo) => {
-  const tag = testInfo.project.name.replace(/\W+/g, '');
+  const tag = attemptTag(testInfo);
   const name = `Duplicado${tag} Rios`;
   const other = `Otro${tag} Mora`;
   await signIn(page);
