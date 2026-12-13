@@ -3,18 +3,37 @@
 Dos pestañas, o dos personas, pueden tocar lo mismo al mismo tiempo. Donde un cruce dañaría las cifras, el servicio bloquea una fila hasta que termina la transacción, para que lo que leyó siga siendo cierto cuando guarda:
 
 - **La conciliación** (`lockReconciliation`): la bloquean el cierre, el conteo, la plata real, el efectivo contado, el reparto y los saldos iniciales. Nada de eso entra en una que se está cerrando, y un segundo cierre espera y la encuentra cerrada.
-- **El fondo** (`lockFund`): mientras dura el bloqueo no cambian su saldo ni si está activo. Lo usan desactivarlo o reactivarlo, sus salidas, los saldos iniciales y la corrección, el borrado y la anulación de un movimiento viejo suyo en el Libro.
+- **El fondo** (`lockFund`): mientras dura el bloqueo no cambian su saldo ni si está activo. Lo usan desactivarlo o reactivarlo, sus salidas, los saldos iniciales y la corrección, el borrado y la anulación de un movimiento suyo en el Libro.
 - **La cuenta** (`lockAccount`), al desactivarla o reactivarla: su saldo se suma después de bloquearla.
 - **El usuario,** al cambiar su nombre: de dos cambios a la vez, cada registro dice el nombre que de verdad reemplazó.
 
-Un movimiento que ya se insertó retiene su fondo y su cuenta por la llave foránea, sin bloqueo propio: quien los desactiva espera y lo suma.
+## Quien mueve plata retiene dónde cae
 
-**Lo que falta (#274).** Al revés no hay protección. Si un movimiento nuevo o el cierre leyeron la cuenta o el fondo activos y otro los desactiva antes de que guarden, la plata entra igual. Cambiar el nombre de un fondo tampoco bloquea: si se cruza con su desactivación, lo deja activo.
+Antes de leer los catálogos, la operación bloquea en modo compartido (`FOR SHARE`) lo que puede desactivarse mientras tanto. Si guarda primero, quien desactiva espera, suma el saldo y se rechaza. Si desactiva primero, la operación espera, lee que está desactivada y lo elegido de nuevo se rechaza ([0021](0021-desactivar-no-cambia-lo-registrado.md)).
 
-`lockSetAsideFunds` tiene dos cuidados que no se deben quitar:
+| Operación | Cuentas que retiene | Fondos apartados que retiene |
+| --- | --- | --- |
+| Ingreso, gasto y transferencia del conteo | la elegida | ninguno: van al General |
+| Traslado entre cuentas | las dos | ninguno: es del General |
+| Saldos iniciales | las de sus líneas | los de sus líneas (`lockFund`) |
+| Corregir un movimiento | la que tenía y la elegida | los que tenía y el elegido (`lockFund`) |
+| Borrar o anular un movimiento | las suyas | los suyos (`lockFund`) |
+| Cierre | todas | todos (`shareSetAsideFunds`) |
+| Salida de un fondo apartado | ninguna: no toca cuentas | el suyo (`lockFund`) |
 
-- **Nunca bloquea el fondo General.** No se desactiva, y bloquearlo frenaría todas las demás escrituras.
-- **Bloquea en el orden de los ids,** para que dos cambios sobre los mismos fondos no se queden esperando el uno al otro.
+El sobre y el efectivo suelto, con su corrección y su borrado, solo tocan Efectivo, que no se desactiva. Guardar el reparto no mueve plata: el cierre vuelve a mirar el fondo de cada traslado.
+
+En una cuenta, lo ya registrado en ella se puede corregir, borrar, anular o cerrar aunque esté desactivada, a la vez o una operación después de otra, y eso puede dejarla con saldo. En un fondo apartado no.
+
+Los bloqueos compartidos no se esperan entre sí, así que dos movimientos del General no esperan uno por otro. El rol de la app no necesita un permiso nuevo: `FOR SHARE` pide `UPDATE`, que ya tiene sobre `funds` y `money_accounts`.
+
+**Para no quedarse esperando el uno al otro,** se bloquea en este orden: el envío ([0061](0061-repetir-un-envio-no-registra-dos-veces.md)), la conciliación, los fondos en el orden de sus ids y las cuentas en el de los suyos. Quien desactiva toma un solo bloqueo de estos.
+
+`lockSetAsideFunds` y `shareSetAsideFunds` **nunca bloquean el fondo General.** No se desactiva, y bloquearlo frenaría las demás escrituras.
+
+## Cambiar un catálogo guarda solo lo que cambia
+
+Cambiar el nombre no bloquea. En fondos, cuentas, ministerios, rubros y miembros, cada cambio escribe solo las columnas que cambia, así que no devuelve a activo lo que otro acaba de desactivar. La bitácora toma el estado de la fila ya guardada.
 
 ## Cuando lo decide un índice único
 
