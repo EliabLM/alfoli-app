@@ -23,12 +23,12 @@ const tithe = {
 };
 const NOTICE = 'Corrigiendo un diezmo anónimo pendiente';
 
-const open = (initial: typeof tithe & { anonymous?: boolean }) =>
+const open = (initial: typeof tithe & { anonymous?: boolean }, returnTo = '/libro', type: 'INCOME' | 'ACCOUNT_TRANSFER' = 'INCOME') =>
   render(
     <EntryEditForm
       entryId="e1"
-      returnTo="/libro"
-      type="INCOME"
+      returnTo={returnTo}
+      type={type}
       initial={initial}
       funds={[{ id: 'f1', name: 'General', kind: 'GENERAL' }]}
       accounts={[{ id: 'a-ef', name: 'Efectivo', kind: 'CASH', active: true, balance: 0n }]}
@@ -82,5 +82,17 @@ describe('borrar un movimiento sin conexión (issue 281)', () => {
     fireEvent.click(dialog.getByRole('button', { name: 'Borrar' }));
 
     expect((await dialog.findByRole('alert')).textContent).toBe('No se borró. Revise la conexión e intente de nuevo.');
+  });
+});
+
+describe('volver a la tabla filtrada (issue 319)', () => {
+  it.each([
+    ['/libro?tipo=ofrenda', 'Volver al libro'],
+    ['/fondos/f-pt?sentido=sale', 'Volver al fondo'],
+    ['/conciliacion', 'Volver a la conciliación'],
+  ])('%s se llama «%s»', (returnTo, label) => {
+    open(tithe, returnTo, 'ACCOUNT_TRANSFER');
+
+    expect(screen.getByRole('button', { name: label })).toBeTruthy();
   });
 });
