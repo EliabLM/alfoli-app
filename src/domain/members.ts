@@ -97,17 +97,17 @@ export function searchMembers(
   query: string,
   options?: { activeOnly?: boolean },
 ): Member[] {
-  const words = fold(query).split(/\s+/).filter(Boolean);
+  const words = sameKey(query).split(' ').filter(Boolean);
   const text = words.join(' ');
   const matching = members
     .filter((member) => !options?.activeOnly || member.active)
     .filter((member) => {
-      const folded = fold(member.name);
+      const folded = sameKey(member.name);
       return words.every((word) => folded.includes(word));
     })
     .sort(byName);
   if (!text) return matching;
-  const startsWith = (member: Member) => fold(member.name).startsWith(text);
+  const startsWith = (member: Member) => sameKey(member.name).startsWith(text);
   return [...matching.filter(startsWith), ...matching.filter((member) => !startsWith(member))];
 }
 
