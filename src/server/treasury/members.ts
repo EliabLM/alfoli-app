@@ -7,6 +7,8 @@ import {
   type Member,
   type MemberChangeResult,
 } from '@/domain/members';
+import type { MemberPage, MemberPageRequest } from '@/domain/member-page';
+import type { Page } from '@/domain/pagination';
 import type { Db } from '../db';
 import type { Tx } from '../tenancy';
 import { asTreasurer, inChurchOf, orThrow, orTaken, type WriteContext } from './context';
@@ -55,6 +57,12 @@ export function listMemberSummaries(db: Db, userId: string): Promise<MemberSumma
       };
     });
   });
+}
+
+export type MemberSummaryPage = Omit<MemberPage, 'page'> & { page: Page<MemberSummary>; revision: number };
+
+export function getMemberPage(_db: Db, _userId: string, _request: MemberPageRequest = {}): Promise<MemberSummaryPage> {
+  return Promise.reject(new Error('not implemented'));
 }
 
 export function createMember(db: Db, userId: string, input: { name: string; type: string }): Promise<Member> {
