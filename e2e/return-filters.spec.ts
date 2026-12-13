@@ -9,7 +9,9 @@ import {
   listMinistries,
   listMoneyAccounts,
   openReconciliation,
+  recordAccountTransfer,
   recordIncome,
+  setMoneyAccountActive,
 } from '../src/server/treasury';
 import { entryLine } from './ledger-page';
 import { registerChurch, signInAndAccept } from './own-church';
@@ -69,6 +71,33 @@ async function seedFund(email: string) {
     await reconcile(db, userId);
     await oldExpense('2026-12-05', 'Gasto viejo pendiente');
     return fund.id;
+  });
+}
+
+async function seedDeactivated(email: string) {
+  return withUser(email, async (db, userId) => {
+    const general = (await listFunds(db, userId)).find((fund) => fund.kind === 'GENERAL')!;
+    const accounts = await listMoneyAccounts(db, userId);
+    const account = (name: string) => accounts.find((candidate) => candidate.name === name)!.id;
+    const nequi = account('Nequi del tesorero');
+    await recordIncome(db, userId, {
+      date: '2026-12-04',
+      concept: 'Ofrenda conciliada',
+      amount: '50.000',
+      fundId: general.id,
+      incomeClass: 'OFFERING',
+      accountId: nequi,
+    });
+    await reconcile(db, userId);
+    await recordAccountTransfer(db, userId, {
+      date: '2026-12-05',
+      concept: 'Traslado de prueba',
+      amount: '50.000',
+      fundId: general.id,
+      fromAccountId: nequi,
+      toAccountId: account('Efectivo'),
+    });
+    await setMoneyAccountActive(db, userId, nequi, false);
   });
 }
 
@@ -161,4 +190,29 @@ test('abrir editar directo, sin filtros o con un regreso ajeno, vuelve a la tabl
     await button(page, 'Cancelar').click();
     await expect(page).toHaveURL('/libro');
   }
+});
+
+test('si la cuenta desactivada hace rechazar el cambio, los filtros siguen puestos', async ({ page }, testInfo) => {
+  test.slow();
+  const email = await fresh(page, 'VuelveRechazo', `${testInfo.project.name} ${testInfo.retry} ${Date.now()}`);
+  await seedDeactivated(email);
+  const table = '/libro?desde=2026-12-01&hasta=2026-12-31';
+  const refusal = 'La cuenta «Nequi del tesorero» está desactivada. Reactívela para cambiar este movimiento.';
+  await page.goto(table);
+
+  await entryLine(page, 'Traslado de prueba').getByRole('link', { name: 'Editar Traslado de prueba' }).click();
+  await button(page, 'Borrar movimiento').click();
+  const dialog = page.getByRole('alertdialog', { name: 'Borrar movimiento' });
+  await dialog.getByRole('button', { name: 'Borrar', exact: true }).click();
+  await expect(dialog.getByText(refusal)).toBeVisible();
+  await dialog.getByRole('button', { name: 'Cancelar' }).click();
+  await button(page, 'Volver al libro').click();
+  await expect(page).toHaveURL(table);
+
+  await entryLine(page, 'Ofrenda conciliada').getByRole('link', { name: 'Anular Ofrenda conciliada' }).click();
+  await page.getByLabel('Motivo').fill('Se registró dos veces.');
+  await button(page, 'Anular movimiento').click();
+  await expect(page.getByText(refusal)).toBeVisible();
+  await button(page, 'Cancelar').click();
+  await expect(page).toHaveURL(table);
 });
