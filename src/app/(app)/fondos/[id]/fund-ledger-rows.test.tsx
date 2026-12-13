@@ -72,4 +72,20 @@ describe('the rows of the ledger of a fund (issue 316)', () => {
     expect(headings()).toEqual(['7-dic-2026', '6-dic-2026']);
     expect(dayRows('6-dic-2026')).toEqual(['Salida inventada b', 'Salida inventada a']);
   });
+
+  it('carry the icon of what each movement did', () => {
+    open(
+      fundBook([
+        row('out', '2026-12-05'),
+        row('in', '2026-12-04', { source: 'ENTRY', type: 'FUND_TRANSFER', in: 100_000n, out: null }),
+        row('undo', '2026-12-03', { source: 'ENTRY', type: 'REVERSAL', in: 100_000n, out: null, reversal: { reason: 'Error' } }),
+        row('start', '2026-12-02', { source: 'OPENING', type: 'OPENING_BALANCE', in: 100_000n, out: null }),
+      ]),
+    );
+
+    const icons = { out: 'arrow-down', in: 'arrow-up', undo: 'undo-2', start: 'wallet' };
+    for (const [id, icon] of Object.entries(icons)) {
+      expect(list().getByRole('listitem', { name: `Salida inventada ${id}` }).querySelector(`.lucide-${icon}`), id).not.toBeNull();
+    }
+  });
 });
