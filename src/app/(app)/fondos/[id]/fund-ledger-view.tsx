@@ -8,6 +8,7 @@ import { activeRange } from '@/domain/date-filters';
 import { fundEntryQuery } from '@/domain/entry-return';
 import { fundFiltersToQuery, FUND_SIDES, readFundFilters, type FundLedgerFilters, type FundSide } from '@/domain/fund-ledger-filters';
 import { outflowInput, repeatOutflow, type FundLedgerRow, type OutflowInput } from '@/domain/fund-ledger';
+import { ledgerByDay } from '@/domain/ledger';
 import { formatPesos, type Cents } from '@/domain/money';
 import { withQuery } from '@/domain/query-filters';
 import { dayLabel } from '@/domain/time';
@@ -22,6 +23,7 @@ import { Toast } from '@/components/ui/toast';
 import { cn } from '@/lib/utils';
 import { FilterBar, ListSection, NoResults, type Filter } from '../../filter-bar';
 import { INITIAL_FORM_STATE, type FormState } from '../../form-state';
+import { dayTitle } from '../../libro/entries';
 import { AmountField } from '../../libro/entry-form';
 import { NotLoaded } from '../../load-state';
 import { LoadMore, type Noun } from '../../load-more';
@@ -424,26 +426,35 @@ export function FundLedgerView({ fund, initial, load, canWrite, today, actions }
                       <span className="text-right">Sale</span>
                       <span className="text-right">Saldo</span>
                     </div>
-                    <ul aria-busy={waiting} className={cn(waiting && 'opacity-60')}>
-                      {rows.map((row) => (
-                        <Movement
-                          key={row.id}
-                          row={row}
-                          fundId={fund.id}
-                          canWrite={canWrite}
-                          canRecord={canRecord}
-                          actions={actions}
-                          linkQuery={fundEntryQuery(fund.id, asked)}
-                          onRepeat={() => open({ kind: 'new' }, repeatOutflow(row, today))}
-                          onEdit={() => open({ kind: 'edit', outflowId: row.id }, outflowInput(row))}
-                          onDeleted={() => {
-                            setMessage({ text: 'Se borró la salida.', warning: false });
-                            if (mode.kind === 'edit' && mode.outflowId === row.id) startNew();
-                            reload();
-                          }}
-                        />
+                    <div aria-busy={waiting} className={cn(waiting && 'opacity-60')}>
+                      {ledgerByDay([...rows].reverse()).map((day) => (
+                        <section key={day.date} aria-labelledby={`fund-day-${day.date}`} className="border-b border-border last:border-b-0">
+                          <h3 id={`fund-day-${day.date}`} className="px-4 pt-3 font-sans text-xs font-semibold tracking-[.05em] text-muted-foreground uppercase @min-[40rem]:sr-only">
+                            {dayTitle(day.date, today)}
+                          </h3>
+                          <ul>
+                            {day.rows.map((row) => (
+                              <Movement
+                                key={row.id}
+                                row={row}
+                                fundId={fund.id}
+                                canWrite={canWrite}
+                                canRecord={canRecord}
+                                actions={actions}
+                                linkQuery={fundEntryQuery(fund.id, asked)}
+                                onRepeat={() => open({ kind: 'new' }, repeatOutflow(row, today))}
+                                onEdit={() => open({ kind: 'edit', outflowId: row.id }, outflowInput(row))}
+                                onDeleted={() => {
+                                  setMessage({ text: 'Se borró la salida.', warning: false });
+                                  if (mode.kind === 'edit' && mode.outflowId === row.id) startNew();
+                                  reload();
+                                }}
+                              />
+                            ))}
+                          </ul>
+                        </section>
                       ))}
-                    </ul>
+                    </div>
                   </div>
                 )}
                 {!waiting && (

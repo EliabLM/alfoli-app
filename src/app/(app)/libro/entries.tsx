@@ -47,6 +47,8 @@ function balanceNote(row: LedgerRow): string | null {
   return row.net < 0n ? `Resta ${formatPesos(-row.net)} del saldo` : `Suma ${formatPesos(row.net)} al saldo`;
 }
 
+export const dayTitle = (date: string, today: string): string => (date === today ? `Hoy · ${dayLabel(date)}` : dayLabel(date));
+
 const ReversedBadge = ({ row }: { row: LedgerRow }) => (row.reversed ? <Badge variant="negative">Anulado</Badge> : null);
 
 const status = (row: LedgerRow) => (row.reconciled ? 'Conciliado' : 'Pendiente');
@@ -101,7 +103,7 @@ export function EntriesByDay({
       {days.map((day) => (
         <section key={day.date} aria-labelledby={`day-${day.date}`} className="flex flex-col gap-1">
           <h3 id={`day-${day.date}`} className="font-sans text-xs font-semibold tracking-[.05em] text-muted-foreground uppercase">
-            {day.date === today ? `Hoy · ${dayLabel(day.date)}` : dayLabel(day.date)}
+            {dayTitle(day.date, today)}
           </h3>
           <Card asChild>
             <ul className="px-3.5">
