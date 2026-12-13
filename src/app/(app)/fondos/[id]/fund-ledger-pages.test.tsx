@@ -77,6 +77,7 @@ function open(initial: FundBook = many(), { canWrite = true, record = undefined 
 const list = () => within(screen.getByRole('region', { name: 'Movimientos' }));
 const shown = () => list().queryAllByRole('listitem').map((item) => item.getAttribute('aria-label'));
 const press = (name: string) => fireEvent.click(screen.getByRole('button', { name }));
+const submit = () => fireEvent.click(within(screen.getByRole('form', { name: 'Registrar salida' })).getByRole('button', { name: 'Registrar salida' }));
 const type = (label: string, text: string) => fireEvent.change(screen.getByLabelText(label), { target: { value: text } });
 const fill = () => {
   type('Concepto', 'Salida escrita');
@@ -169,7 +170,7 @@ describe('guardar con la lista cargada (issue 262)', () => {
   it('al registrar pide tantas filas como había, baja hasta la guardada y muestra el saldo nuevo', async () => {
     const view = await loadedTwoPages();
     fill();
-    press('Registrar salida');
+    submit();
     await waitFor(() => expect(view.asked).toHaveLength(3));
 
     expect(view.asked[2].request).toEqual({ query: '', size: 60, showing: 'o-new' });
@@ -191,7 +192,7 @@ describe('guardar con la lista cargada (issue 262)', () => {
   it('si el envío anterior sí había quedado, avisa y vuelve a pedir', async () => {
     const view = open(many(), { record: async () => ({ error: 'El envío anterior sí quedó guardado', done: 0, earlier: true }) });
     fill();
-    press('Registrar salida');
+    submit();
 
     await screen.findByText('El envío anterior sí quedó guardado');
     expect(view.asked).toHaveLength(2);
@@ -207,11 +208,11 @@ describe('guardar con la lista cargada (issue 262)', () => {
       },
     });
     fill();
-    press('Registrar salida');
+    submit();
     await screen.findByRole('alert');
     view.filterBy('sentido=entra');
     await view.asked.at(-1)!.reply(fundBook([], { movementCount: 71, query: 'sentido=entra', filters: { sides: ['IN'] } }));
-    press('Registrar salida');
+    submit();
     await waitFor(() => expect(ids).toHaveLength(2));
 
     expect(ids[1]).toBe(ids[0]);

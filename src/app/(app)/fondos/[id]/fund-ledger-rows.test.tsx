@@ -121,3 +121,57 @@ describe('the rows of the ledger of a fund (issue 316)', () => {
     expect(movement('in').getByText('Entra $3.000')).toBeTruthy();
   });
 });
+
+describe('«Registrar salida» next to the balance of a fund (issue 316)', () => {
+  const balance = () => within(screen.getByText('Saldo del fondo').parentElement!.parentElement!);
+  const shortcut = () => balance().queryByRole('button', { name: 'Registrar salida' });
+  const form = () => screen.getByRole('form', { name: /salida/i });
+  const field = (label: string) => within(form()).getByLabelText(label) as HTMLInputElement;
+  const rows = () => fundBook([row('c', '2026-12-06')]);
+
+  it('takes the treasurer to the form that records an outflow', () => {
+    open(rows());
+
+    fireEvent.click(shortcut()!);
+
+    expect(document.activeElement).toBe(field('Concepto'));
+  });
+
+  it('leaves the correction of another outflow, to record a new one', () => {
+    open(rows());
+    fireEvent.click(screen.getByRole('button', { name: 'Corregir' }));
+
+    fireEvent.click(shortcut()!);
+
+    expect(within(form()).getByRole('heading', { name: 'Registrar salida' })).toBeTruthy();
+    expect(field('Concepto').value).toBe('');
+  });
+
+  it('keeps what was already written for a new outflow', () => {
+    open(rows());
+    fireEvent.change(field('Concepto'), { target: { value: 'Ayuda a medias' } });
+
+    fireEvent.click(shortcut()!);
+
+    expect(field('Concepto').value).toBe('Ayuda a medias');
+  });
+
+  it('has the form after the rows, so the rows come right under the balance on a phone', () => {
+    open(rows());
+
+    const movements = screen.getByRole('region', { name: 'Movimientos' });
+    expect(movements.compareDocumentPosition(form()) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
+  it('is not there for the pastor', () => {
+    open(rows(), { canWrite: false });
+
+    expect(shortcut()).toBeNull();
+  });
+
+  it('is not there for a deactivated fund', () => {
+    open(rows(), { active: false });
+
+    expect(shortcut()).toBeNull();
+  });
+});
