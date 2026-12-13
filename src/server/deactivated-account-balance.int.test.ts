@@ -50,9 +50,7 @@ const nequi = async () => (await listMoneyAccounts(db, a.treasurerId)).find((acc
 const deactivate = () => setMoneyAccountActive(db, a.treasurerId, a.nequiId, false);
 const reactivate = () => setMoneyAccountActive(db, a.treasurerId, a.nequiId, true);
 
-const refused = async () => ({
-  errors: [`La cuenta «${(await nequi()).name}» está desactivada. Reactívela para cambiar este movimiento.`],
-});
+const refused = { errors: ['La cuenta «Nequi del tesorero» está desactivada. Reactívela para cambiar este movimiento.'] };
 
 const incomeInput = (accountId: string) => ({
   date: '2026-12-04',
@@ -111,9 +109,9 @@ describe('correcting a pending entry of a deactivated account', () => {
   it('is refused when it changes the amount or moves it to another account, and nothing changes', async () => {
     const before = await state();
 
-    await expect(editEntry(db, a.treasurerId, expenseId, expenseInput({ amount: '30.000' }))).rejects.toMatchObject(await refused());
+    await expect(editEntry(db, a.treasurerId, expenseId, expenseInput({ amount: '30.000' }))).rejects.toMatchObject(refused);
     await expect(editEntry(db, a.treasurerId, expenseId, expenseInput({ accountId: a.cashId }))).rejects.toMatchObject(
-      await refused(),
+      refused,
     );
 
     expect(await state()).toEqual(before);
@@ -146,7 +144,7 @@ describe('deleting a pending entry of a deactivated account', () => {
     await deactivate();
     const before = await state();
 
-    await expect(deleteEntry(db, a.treasurerId, id)).rejects.toMatchObject(await refused());
+    await expect(deleteEntry(db, a.treasurerId, id)).rejects.toMatchObject(refused);
 
     expect(await state()).toEqual(before);
   });
@@ -161,7 +159,7 @@ describe('deleting a pending entry of a deactivated account', () => {
     await deactivate();
     const before = await state();
 
-    await expect(deleteEntry(db, a.treasurerId, id)).rejects.toMatchObject(await refused());
+    await expect(deleteEntry(db, a.treasurerId, id)).rejects.toMatchObject(refused);
 
     expect(await state()).toEqual(before);
   });
@@ -192,8 +190,8 @@ describe('reversing a reconciled entry of a deactivated account', () => {
   it('is refused, and nothing changes', async () => {
     const before = await state();
 
-    await expect(reverseEntry(db, a.treasurerId, incomeId, WHY, NOW)).rejects.toMatchObject(await refused());
-    await expect(reverseEntry(db, a.treasurerId, transferId, WHY, NOW)).rejects.toMatchObject(await refused());
+    await expect(reverseEntry(db, a.treasurerId, incomeId, WHY, NOW)).rejects.toMatchObject(refused);
+    await expect(reverseEntry(db, a.treasurerId, transferId, WHY, NOW)).rejects.toMatchObject(refused);
 
     expect(await state()).toEqual(before);
   });
@@ -227,8 +225,8 @@ describe('the opening balance of a deactivated account', () => {
   it('is not changed nor removed, and nothing is saved', async () => {
     const before = await state();
 
-    await expect(save('30.000')).rejects.toMatchObject(await refused());
-    await expect(save('')).rejects.toMatchObject(await refused());
+    await expect(save('30.000')).rejects.toMatchObject(refused);
+    await expect(save('')).rejects.toMatchObject(refused);
 
     expect(await state()).toEqual(before);
   });
@@ -271,7 +269,7 @@ describe('closing a distribution with a line in a deactivated account', () => {
   it('is refused, leaves the reconciliation open and saves nothing', async () => {
     const before = await state();
 
-    await expect(close()).rejects.toMatchObject(await refused());
+    await expect(close()).rejects.toMatchObject(refused);
 
     expect(await state()).toEqual(before);
     expect((await getReconciliations(db, a.treasurerId, NOW)).open).toMatchObject({ id: reconciliationId });
