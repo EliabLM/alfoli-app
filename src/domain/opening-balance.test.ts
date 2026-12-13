@@ -166,8 +166,14 @@ describe('planOpeningBalances', () => {
       ok: false,
       errors: ['La cuenta «Cuenta vieja» está desactivada: reactívela o elija otra.'],
     });
-    const loadedBefore = openingIn(general.id, closedAccount.id, 1_000n);
-    expect(plan([line(general.id, closedAccount.id, '20')], [loadedBefore])).toMatchObject({ ok: true });
+  });
+
+  it('keeps the money of the one it has in a deactivated account, though its date can change (issue 318)', () => {
+    const loaded = openingIn(general.id, closedAccount.id, 1_000n);
+    const refusal = { ok: false, errors: ['La cuenta «Cuenta vieja» está desactivada. Reactívela para cambiar este movimiento.'] };
+    expect(plan([line(general.id, closedAccount.id, '20')], [loaded])).toEqual(refusal);
+    expect(plan([line(general.id, closedAccount.id, '')], [loaded])).toEqual(refusal);
+    expect(plan([line(general.id, closedAccount.id, '10')], [loaded], '2026-12-20')).toMatchObject({ ok: true });
   });
 
   it('is only for the opening reconciliation while it is open', () => {

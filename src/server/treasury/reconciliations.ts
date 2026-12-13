@@ -378,7 +378,7 @@ export function closeReconciliation(
     const { proposal } = titheProposal(entries);
     const lines = await distributionToClose(context, row!, proposal);
     const { lineItems } = await loadEntryCatalogs(tx);
-    const distributed = orThrow(distributionEntries(lines, { funds, lineItems }, row!)).entries;
+    const distributed = orThrow(distributionEntries(lines, { funds, lineItems, accounts }, row!)).entries;
     const titheTransfer = decimalFromCents(movedToTitheOfTithes(funds, distributed));
     for (const planned of distributed) entryIds.push((await saveEntry(context, userId, planned)).id);
 

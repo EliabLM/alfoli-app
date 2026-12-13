@@ -9,7 +9,7 @@ Dos pestañas, o dos personas, pueden tocar lo mismo al mismo tiempo. Donde un c
 
 ## Quien mueve plata retiene dónde cae
 
-Antes de leer los catálogos, la operación bloquea en modo compartido (`FOR SHARE`) lo que puede desactivarse mientras tanto. Si guarda primero, quien desactiva espera, suma el saldo y se rechaza. Si desactiva primero, la operación espera, lee que está desactivada y lo elegido de nuevo se rechaza ([0021](0021-desactivar-no-cambia-lo-registrado.md)).
+Antes de leer los catálogos, la operación bloquea en modo compartido (`FOR SHARE`) lo que puede desactivarse mientras tanto. Si guarda primero, quien desactiva espera, suma el saldo y se rechaza. Si desactiva primero, la operación espera, lee que está desactivada y rechaza lo que se elige de nuevo o movería su saldo ([0021](0021-desactivar-no-cambia-lo-registrado.md)).
 
 | Operación | Cuentas que retiene | Fondos apartados que retiene |
 | --- | --- | --- |
@@ -23,7 +23,7 @@ Antes de leer los catálogos, la operación bloquea en modo compartido (`FOR SHA
 
 El sobre y el efectivo suelto, con su corrección y su borrado, solo tocan Efectivo, que no se desactiva. Guardar el reparto no mueve plata: el cierre vuelve a mirar el fondo de cada traslado.
 
-En una cuenta, lo ya registrado en ella se puede corregir, borrar, anular o cerrar aunque esté desactivada, a la vez o una operación después de otra, y eso puede dejarla con saldo. En un fondo apartado no.
+El saldo de una cuenta o de un fondo apartado desactivados no cambia, ni a la vez ni una operación después de otra: corregir, borrar o anular un movimiento, guardar un saldo inicial y cerrar un reparto se rechazan si lo moverían.
 
 Los bloqueos compartidos no se esperan entre sí, así que dos movimientos del General no esperan uno por otro. El rol de la app no necesita un permiso nuevo: `FOR SHARE` pide `UPDATE`, que ya tiene sobre `funds` y `money_accounts`.
 

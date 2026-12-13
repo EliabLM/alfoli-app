@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import { deactivatedFundRejection, type BookChange } from '@/domain/fund-ledger';
+import { deactivatedRejection, type BookChange } from '@/domain/fund-ledger';
 import { titheTotals, type TitheTotals } from '@/domain/tithe-of-tithes';
 import {
   generalFund,
@@ -352,8 +352,8 @@ async function holdForChange(tx: Tx, ...changed: (Pick<Entry, 'fundId' | 'toFund
   );
 }
 
-async function keepDeactivatedFunds(tx: Tx, change: BookChange): Promise<void> {
-  const refused = deactivatedFundRejection(await loadFunds(tx), change);
+async function keepDeactivated(tx: Tx, change: BookChange): Promise<void> {
+  const refused = deactivatedRejection(await loadMovementCatalogs(tx), change);
   if (refused) throw new TreasuryError(refused.errors);
 }
 
@@ -364,7 +364,7 @@ export function editEntry(db: Db, userId: string, entryId: string, input: Expens
     const { funds, accounts } = await loadMovementCatalogs(tx);
     const catalogs = await loadEntryCatalogs(tx);
     const { entry } = orThrow(planEdit({ funds, accounts, members: await loadMembers(tx), ...catalogs }, current, input));
-    await keepDeactivatedFunds(tx, { before: current, after: entry });
+    await keepDeactivated(tx, { before: current, after: entry });
     const others = (await loadEntries(tx)).filter((other) => other.id !== entryId);
     const warnings = accountWarnings({ funds, accounts, entries: others }, entry);
     const row = await tx.entry.update({
@@ -402,7 +402,7 @@ export function deleteEntry(db: Db, userId: string, entryId: string): Promise<vo
     const current = await findEntry(context.tx, entryId);
     orThrow(planDelete(current));
     await holdForChange(context.tx, current);
-    await keepDeactivatedFunds(context.tx, { before: current });
+    await keepDeactivated(context.tx, { before: current });
     await removeEntry(context, current);
   });
 }
@@ -423,7 +423,7 @@ export function reverseEntry(
     const original = await findEntry(context.tx, entryId);
     await holdForChange(context.tx, original);
     const planned = orThrow(planReversal(await loadEntries(context.tx), original, { reason: input.reason, date: localDate(now) }));
-    await keepDeactivatedFunds(context.tx, { after: planned.entry });
+    await keepDeactivated(context.tx, { after: planned.entry });
     const reversal = await orTaken('El movimiento ya está anulado.', () => insertEntry(context, userId, planned.entry));
     const { type, concept, amount, memberId } = original;
     const before = { type, concept, amount: decimalFromCents(amount), ...(memberId && { memberId }), voided: false };

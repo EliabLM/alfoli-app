@@ -1,5 +1,6 @@
 import { cashAccount, type MoneyAccount } from './accounts';
 import type { CatalogItem } from './catalog';
+import { deactivatedRejection } from './fund-ledger';
 import type { Fund, Rejection } from './funds';
 import { accountBalances, generalFund, MAX_CONCEPT_LENGTH, type Entry, type PlannedEntry } from './ledger';
 import { byCatalogOrder, type LineItem } from './line-items';
@@ -350,7 +351,7 @@ export const CONCEPT_BEFORE_CLOSING = (name: string) => `Escriba el concepto de 
 
 export function distributionEntries(
   lines: readonly DistributionLine[],
-  catalogs: { funds: readonly Fund[]; lineItems: readonly LineItem[] },
+  catalogs: { funds: readonly Fund[]; lineItems: readonly LineItem[]; accounts: readonly MoneyAccount[] },
   meeting: Pick<Reconciliation, 'meetingDate'>,
 ): { ok: true; entries: PlannedEntry[] } | Rejection {
   const general = generalFund(catalogs.funds);
@@ -405,6 +406,10 @@ export function distributionEntries(
         });
       }
     }
+  }
+  for (const after of entries) {
+    const refused = deactivatedRejection(catalogs, { after });
+    if (refused) return refused;
   }
   return { ok: true, entries };
 }

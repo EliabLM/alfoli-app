@@ -1,5 +1,16 @@
+import type { MoneyAccount } from './accounts';
 import type { Fund, Rejection } from './funds';
-import { fundBalances, isCalendarDate, MAX_CONCEPT_LENGTH, type Entry, type EntryType, type PlannedEntry } from './ledger';
+import {
+  accountBalances,
+  fundBalances,
+  generalFund,
+  isCalendarDate,
+  MAX_CONCEPT_LENGTH,
+  type Entry,
+  type EntryCatalogs,
+  type EntryType,
+  type PlannedEntry,
+} from './ledger';
 import { formatPesos, groupPesos, parsePesos, type Cents } from './money';
 import { fortnightName } from './reconciliation';
 import { dayLabel } from './time';
@@ -97,12 +108,20 @@ export function planOutflowDeletion(fund: Fund | undefined): { ok: true } | Reje
 
 export type BookChange = { before?: PlannedEntry; after?: PlannedEntry };
 
-export function deactivatedFundRejection(funds: readonly Fund[], { before, after }: BookChange): Rejection | null {
-  const was = fundBalances(before ? [before] : []);
-  const would = fundBalances(after ? [after] : []);
-  const errors = funds
-    .filter((fund) => !fund.active && (was.get(fund.id) ?? 0n) !== (would.get(fund.id) ?? 0n))
-    .map((fund) => `El fondo «${fund.name}» está desactivado. Reactívelo para cambiar este movimiento.`);
+export function deactivatedRejection({ funds, accounts }: EntryCatalogs, { before, after }: BookChange): Rejection | null {
+  const was = before ? [before] : [];
+  const would = after ? [after] : [];
+  const moved = (items: readonly (Fund | MoneyAccount)[], balances: (entries: PlannedEntry[]) => Map<string, Cents>) => {
+    const [held, left] = [balances(was), balances(would)];
+    return items.filter((item) => !item.active && (held.get(item.id) ?? 0n) !== (left.get(item.id) ?? 0n));
+  };
+  const general = generalFund(funds)?.id;
+  const errors = [
+    ...moved(funds, fundBalances).map((fund) => `El fondo «${fund.name}» está desactivado. Reactívelo para cambiar este movimiento.`),
+    ...moved(accounts, (entries) => accountBalances(entries, general)).map(
+      (account) => `La cuenta «${account.name}» está desactivada. Reactívela para cambiar este movimiento.`,
+    ),
+  ];
   return errors.length > 0 ? { ok: false, errors } : null;
 }
 

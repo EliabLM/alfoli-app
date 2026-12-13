@@ -23,7 +23,7 @@ Si el tesorero nunca guardó el reparto, el cierre arma el mismo que salió llen
 
 - Un pago es un gasto del fondo General con el rubro, el ministerio y el concepto de su línea, o el nombre del rubro si no tiene concepto.
 - Un traslado va del General al fondo de su rubro. No guarda el rubro: se sabe por su línea.
-- Si después de guardar la línea se desactivó el rubro, el ministerio o la cuenta, pasa igual. Si se desactivó el fondo de destino, el cierre lo rechaza, porque ese fondo no recibe plata.
+- Si después de guardar la línea se desactivó el rubro o el ministerio, pasa igual. Si se desactivó el fondo de destino, el cierre lo rechaza, porque ese fondo no recibe plata. Si se desactivó la cuenta de una parte con plata, también lo rechaza, porque le cambiaría el saldo ([0021](0021-desactivar-no-cambia-lo-registrado.md)): la conciliación sigue abierta para cambiar la cuenta de la línea o reactivarla.
 
 ## Considered Options
 

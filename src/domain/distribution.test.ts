@@ -931,7 +931,7 @@ describe('distributionLineSnapshot', () => {
 
 describe('distributionEntries: what the closing records (issue 165)', () => {
   const meeting = { meetingDate: '2026-12-16' };
-  const plan = (lines: DistributionLine[], fundsNow: Fund[] = funds) => distributionEntries(lines, { funds: fundsNow, lineItems }, meeting);
+  const plan = (lines: DistributionLine[], fundsNow: Fund[] = funds) => distributionEntries(lines, { funds: fundsNow, lineItems, accounts }, meeting);
 
   it('records each part of a payment as an expense of the fund General, with the ministry and the concept of its line', () => {
     const planned = plan([
@@ -1034,9 +1034,18 @@ describe('distributionEntries: what the closing records (issue 165)', () => {
     expect(plan([line('l-children', cabinet.id, [[cash.id, 0]])], closedChildren)).toEqual({ ok: true, entries: [] });
   });
 
-  it('keeps a line whose line item, ministry or account was deactivated after it was saved', () => {
-    const planned = plan([line('l-old', oldItem.id, [[closedEmpty.id, 10_000]], { ministryId: youth.id })]);
+  it('keeps a line whose line item or ministry was deactivated after it was saved', () => {
+    const planned = plan([line('l-old', oldItem.id, [[cash.id, 10_000]], { ministryId: youth.id })]);
 
-    expect(planned).toMatchObject({ ok: true, entries: [{ lineItemId: oldItem.id, ministryId: youth.id, accountId: closedEmpty.id }] });
+    expect(planned).toMatchObject({ ok: true, entries: [{ lineItemId: oldItem.id, ministryId: youth.id, accountId: cash.id }] });
+  });
+
+  it('refuses money out of an account deactivated since, a payment or a transfer, unless the part is in zero (issue 318)', () => {
+    const refusal = { ok: false, errors: ['La cuenta «Cuenta cerrada» está desactivada. Reactívela para cambiar este movimiento.'] };
+    const payment = (amount: number) => line('l-rent', rent.id, [[cash.id, 20_000], [closedEmpty.id, amount]], { ministryId: administration.id });
+
+    expect(plan([payment(10_000)])).toEqual(refusal);
+    expect(plan([line('l-children', cabinet.id, [[closedEmpty.id, 10_000]])])).toEqual(refusal);
+    expect(plan([payment(0)])).toMatchObject({ ok: true, entries: [{ accountId: cash.id }] });
   });
 });

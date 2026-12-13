@@ -145,6 +145,35 @@ const choosingTheAccount: [string, Operation][] = [
 
 const changingItsBalance: [string, Operation][] = [
   [
+    'a correction of the amount',
+    {
+      at: 'entry.update',
+      prepare: async () => {
+        await income(db, a.nequiId);
+        const { id } = await expense(db, a.nequiId);
+        return (on) => editEntry(on, a.treasurerId, id, { ...expenseInput(a.nequiId), amount: '30.000' });
+      },
+    },
+  ],
+  [
+    'a correction of an opening balance',
+    {
+      at: 'entry.update',
+      prepare: async () => {
+        const reconciliationId = (await openOpeningBalances(db, a.treasurerId, MONDAY)).id;
+        const save = (on: Db, amount: string) =>
+          saveOpeningBalances(on, a.treasurerId, {
+            reconciliationId,
+            date: '2026-12-01',
+            balances: [{ fundId: generalId, accountId: a.nequiId, amount }],
+          });
+        await save(db, '40.000');
+        await transfer(db, a.nequiId, a.cashId);
+        return (on) => save(on, '30.000');
+      },
+    },
+  ],
+  [
     'a deletion',
     {
       at: 'entry.delete',
@@ -215,6 +244,17 @@ describe('money on its way to an account that is being deactivated', () => {
 
     expect(result.first).toMatchObject({ ok: true });
     expect(result.second).toMatchObject({ ok: false });
+    expect(await nequi()).toMatchObject({ active: false, balance: 0n });
+  });
+
+  it.each(changingItsBalance)('is refused and nothing saved when the deactivation beats %s', async (_name, { prepare }) => {
+    const run = await prepare();
+
+    const result = await meanwhile(db, 'auditLog.create', deactivate, () => run(db));
+
+    expect(result.first).toMatchObject({ ok: true });
+    expect(result.second).toMatchObject({ ok: false, errors: [expect.stringContaining('está desactivada. Reactívela')] });
+    expect(result.secondWaited).toBe(true);
     expect(await nequi()).toMatchObject({ active: false, balance: 0n });
   });
 
