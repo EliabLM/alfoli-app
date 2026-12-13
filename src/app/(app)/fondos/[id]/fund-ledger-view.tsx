@@ -19,15 +19,16 @@ import { INITIAL_FORM_STATE, type FormState } from '../../form-state';
 import { AmountField } from '../../libro/entry-form';
 import { NOT_DELETED, orOffline } from '../../or-offline';
 import { useSendOnce } from '../../use-send-once';
+import type { PagesRequest } from '../../use-pages';
+import type { FundBook } from './load-fund-book';
 
 type Action = (state: FormState, form: FormData) => Promise<FormState>;
 export type OutflowActions = { record: Action; edit: Action; remove: Action };
 
 export type FundLedgerViewProps = {
   fund: { id: string; name: string; active: boolean };
-  rows: FundLedgerRow[];
-  balance: Cents;
-  negative: boolean;
+  initial: FundBook;
+  load: (request: PagesRequest) => Promise<FundBook>;
   canWrite: boolean;
   today: string;
   actions: OutflowActions;
@@ -260,7 +261,9 @@ function Movement({
   );
 }
 
-export function FundLedgerView({ fund, rows, balance, negative, canWrite, today, actions }: FundLedgerViewProps) {
+export function FundLedgerView({ fund, initial, canWrite, today, actions }: FundLedgerViewProps) {
+  const { balance, negative } = initial;
+  const { rows } = initial.page;
   const [mode, setMode] = useState<Mode>({ kind: 'new' });
   const [values, setValues] = useState<OutflowInput>(EMPTY(today));
   const [message, setMessage] = useState<Message | null>(null);

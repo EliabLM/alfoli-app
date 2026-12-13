@@ -18,9 +18,8 @@ export default async function FundLedgerPage({ params }: { params: Promise<{ id:
   return (
     <FundLedgerView
       fund={{ id: book.fund.id, name: book.fund.name, active: book.fund.active }}
-      rows={book.rows}
-      balance={book.balance}
-      negative={book.negative}
+      initial={{ ...book, page: { rows: book.rows, total: book.rows.length, nextCursor: null }, movementCount: book.rows.length, filters: {}, query: '', revision: 0 }}
+      load={() => Promise.reject(new Error('Not implemented'))}
       canWrite={current.church.role === 'TREASURER'}
       today={localDate(new Date())}
       actions={{ record: recordOutflowAction, edit: editOutflowAction, remove: deleteOutflowAction }}
