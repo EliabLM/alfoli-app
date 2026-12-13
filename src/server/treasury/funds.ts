@@ -9,7 +9,7 @@ import {
 } from '@/domain/funds';
 import type { Db } from '../db';
 import type { Tx } from '../tenancy';
-import { asTreasurer, inChurchOf, orTaken, orThrow, type WriteContext } from './context';
+import { asTreasurer, changedFields, inChurchOf, orTaken, orThrow, type WriteContext } from './context';
 
 export const FUND_FIELDS = { id: true, name: true, kind: true, active: true, restricted: true } as const;
 
@@ -51,11 +51,17 @@ export async function saveFundChange(
   action: (before: Fund, after: Fund) => string,
 ): Promise<Fund> {
   const { before, after } = orThrow(result);
-  const [was, is] = [fundSnapshot(before), fundSnapshot(after)];
-  if (JSON.stringify(was) === JSON.stringify(is)) return before;
-  const { id, ...data } = after;
+  const { data, previous } = changedFields(before, after);
+  if (Object.keys(data).length === 0) return before;
+  const { id } = before;
   const fund = await orTaken(FUND_NAME_TAKEN, () => tx.fund.update({ where: { id }, data, select: FUND_FIELDS }));
-  await log({ action: action(before, after), entity: 'Fund', entityId: id, before: was, after: is });
+  await log({
+    action: action(before, after),
+    entity: 'Fund',
+    entityId: id,
+    before: fundSnapshot({ ...fund, ...previous }),
+    after: fundSnapshot(fund),
+  });
   return fund;
 }
 

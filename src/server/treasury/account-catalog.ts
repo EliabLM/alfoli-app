@@ -5,7 +5,7 @@ import type { Cents } from '@/domain/money';
 import type { Db } from '../db';
 import type { Tx } from '../tenancy';
 import { loadAccounts, withBalances, type AccountWithBalance } from './accounts';
-import { asTreasurer, inChurchOf, orTaken, orThrow, type WriteContext } from './context';
+import { asTreasurer, changedFields, inChurchOf, orTaken, orThrow, type WriteContext } from './context';
 import { loadFunds } from './funds';
 import { loadEntries } from './ledger';
 
@@ -46,10 +46,19 @@ async function saveChange(
   result: AccountChangeResult,
 ): Promise<MoneyAccount> {
   const { before, after } = orThrow(result);
-  if (before.name === after.name && before.active === after.active) return before;
-  await orRepeated(after.name, () => tx.moneyAccount.update({ where: { id: after.id }, data: snapshot(after) }));
-  await log({ action: `moneyAccount.${action}`, entity: ENTITY, entityId: after.id, before: snapshot(before), after: snapshot(after) });
-  return after;
+  const { data, previous } = changedFields(before, after);
+  if (Object.keys(data).length === 0) return before;
+  const account = await orRepeated(after.name, () =>
+    tx.moneyAccount.update({ where: { id: before.id }, data, select: { id: true, name: true, kind: true, active: true } }),
+  );
+  await log({
+    action: `moneyAccount.${action}`,
+    entity: ENTITY,
+    entityId: account.id,
+    before: snapshot({ ...account, ...previous }),
+    after: snapshot(account),
+  });
+  return account;
 }
 
 export function renameMoneyAccount(db: Db, userId: string, accountId: string, name: string): Promise<MoneyAccount> {

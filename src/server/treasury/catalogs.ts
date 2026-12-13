@@ -20,7 +20,7 @@ import {
 } from '@/domain/line-items';
 import type { Db } from '../db';
 import type { Tx } from '../tenancy';
-import { asTreasurer, inChurchOf, orNameTaken, orThrow, type WriteContext } from './context';
+import { asTreasurer, changedFields, inChurchOf, orNameTaken, orThrow, type WriteContext } from './context';
 import { countDistributionLines } from './distribution';
 import { loadFunds } from './funds';
 
@@ -29,7 +29,7 @@ type Catalog<T extends CatalogItem> = {
   entity: string;
   prefix: string;
   load: (tx: Tx) => Promise<T[]>;
-  update: (tx: Tx, item: T) => Promise<T>;
+  update: (tx: Tx, id: string, data: Partial<T>) => Promise<T>;
   remove: (tx: Tx, id: string) => Promise<void>;
   countEntries: (tx: Tx, id: string) => Promise<number>;
   countDistributionLines: (tx: Tx, id: string) => Promise<number>;
@@ -51,7 +51,7 @@ const ministries: Catalog<CatalogItem> = {
   entity: 'Ministry',
   prefix: 'ministry',
   load: async (tx) => (await tx.ministry.findMany({ select: MINISTRY_FIELDS })).map(toMinistry).sort(byName),
-  update: async (tx, { id, name, active }) =>
+  update: async (tx, id, { name, active }) =>
     toMinistry(await tx.ministry.update({ where: { id }, data: { name, active }, select: MINISTRY_FIELDS })),
   remove: async (tx, id) => {
     await tx.ministry.delete({ where: { id } });
@@ -74,7 +74,7 @@ const lineItems: Catalog<LineItem> = {
   entity: 'LineItem',
   prefix: 'lineItem',
   load: async (tx) => (await tx.lineItem.findMany({ select: LINE_ITEM_FIELDS })).map(toLineItem).sort(byCatalogOrder),
-  update: async (tx, { id, name, active, type, ministryId, toFundId }) =>
+  update: async (tx, id, { name, active, type, ministryId, toFundId }) =>
     toLineItem(
       await tx.lineItem.update({ where: { id }, data: { name, active, type, ministryId, toFundId }, select: LINE_ITEM_FIELDS }),
     ),
@@ -100,15 +100,15 @@ async function saveChange<T extends CatalogItem>(
   verb: (before: T, after: T) => string,
 ): Promise<T> {
   const { before, after } = orThrow(result);
-  const [was, is] = [catalog.snapshot(before), catalog.snapshot(after)];
-  if (JSON.stringify(was) === JSON.stringify(is)) return before;
-  const item = await orNameTaken(catalog.noun, after.name, () => catalog.update(tx, after));
+  const { data, previous } = changedFields(before, after);
+  if (Object.keys(data).length === 0) return before;
+  const item = await orNameTaken(catalog.noun, after.name, () => catalog.update(tx, before.id, data));
   await log({
     action: `${catalog.prefix}.${verb(before, after)}`,
     entity: catalog.entity,
     entityId: item.id,
-    before: was,
-    after: is,
+    before: catalog.snapshot({ ...item, ...previous }),
+    after: catalog.snapshot(item),
   });
   return item;
 }
