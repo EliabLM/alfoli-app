@@ -138,7 +138,7 @@ describe('the dialog of a new member', () => {
     const [, form] = actions.createMemberAction.mock.calls[0];
     expect([form.get('name'), form.get('type')]).toEqual(['Ríos Patiño', 'FAMILY']);
     await waitFor(() => expect(onPick).toHaveBeenCalledWith({ id: '9', name: 'Ríos Patiño', type: 'FAMILY', active: true }));
-    expect(screen.getByRole('status').textContent).toBe('Miembro creado y elegido.');
+    expect((await screen.findByRole('status')).textContent).toBe('Miembro creado y elegido.');
     expect(onSubmit).not.toHaveBeenCalled();
 
     fireEvent.click(screen.getByRole('button', { name: 'Cambiar miembro' }));
