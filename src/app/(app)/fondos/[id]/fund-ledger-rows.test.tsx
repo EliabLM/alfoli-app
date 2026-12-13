@@ -88,4 +88,24 @@ describe('the rows of the ledger of a fund (issue 316)', () => {
       expect(list().getByRole('listitem', { name: `Salida inventada ${id}` }).querySelector(`.lucide-${icon}`), id).not.toBeNull();
     }
   });
+
+  it('give their actions a column of their own for the treasurer', () => {
+    open(fundBook([row('c', '2026-12-06')]));
+
+    const header = list().getByText('Acciones');
+    expect(header.parentElement!.textContent).toBe('FechaConceptoEntraSaleSaldoAcciones');
+    const actions = within(list().getByRole('group', { name: 'Acciones de Salida inventada c' }));
+    expect(actions.getAllByRole('button').map((button) => button.textContent)).toEqual(['Repetir', 'Corregir', 'Borrar']);
+  });
+
+  it('show the pastor the same rows with no column of actions', () => {
+    open(fundBook([row('c', '2026-12-06'), row('old', '2026-12-05', { source: 'ENTRY', type: 'EXPENSE', reconciled: true, reversible: true })]), {
+      canWrite: false,
+    });
+
+    expect(list().getAllByRole('listitem')).toHaveLength(2);
+    expect(list().queryByText('Acciones')).toBeNull();
+    expect(list().queryByRole('group', { name: /^Acciones de/ })).toBeNull();
+    expect(list().queryByRole('link')).toBeNull();
+  });
 });
