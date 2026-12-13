@@ -2,7 +2,7 @@ import { expect, test, type Page } from '@playwright/test';
 import { TEST_CHURCH } from './fixtures';
 import { expectNoSidewaysScroll } from './layout';
 import { goTo } from './navigation';
-import { registerChurch, signInAndAccept } from './own-church';
+import { attemptTag, registerChurch, signInAndAccept } from './own-church';
 import { createDb } from '../src/server/db';
 import { createMember, setMemberActive } from '../src/server/treasury';
 
@@ -31,7 +31,7 @@ const rowOf = (page: Page, name: string) =>
   page.getByRole('listitem').or(page.getByRole('row')).filter({ hasText: name });
 
 test('the treasurer creates, searches while typing, edits and deactivates a member', async ({ page }, testInfo) => {
-  const tag = testInfo.project.name.replace(/\W+/g, '');
+  const tag = attemptTag(testInfo);
   const family = `Zarate${tag} Lozano`;
   const person = `Quintero${tag} Ana`;
   await signIn(page);
