@@ -1,6 +1,6 @@
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { saveLooseCashAction } from './actions';
+import { deleteLooseCashAction, saveLooseCashAction } from './actions';
 import { LooseCash } from './loose-cash';
 
 vi.mock('./actions', () => ({ saveLooseCashAction: vi.fn(), deleteLooseCashAction: vi.fn() }));
@@ -58,5 +58,36 @@ describe('la ofrenda que ya había quedado (issue 301)', () => {
 
     await screen.findByRole('alert');
     expect(onSaved).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('una sola reacción por guardado aceptado (issue 269)', () => {
+  it('la ofrenda avisa una vez por ofrenda, también con los mismos datos', async () => {
+    let done = 0;
+    vi.mocked(saveLooseCashAction).mockReset().mockImplementation(async () => ({ error: null, done: ++done }));
+    const onSaved = vi.fn();
+    show(onSaved);
+
+    for (const attempt of [1, 2]) {
+      fireEvent.change(amount(), { target: { value: '7000' } });
+      fireEvent.click(screen.getByRole('button', { name: 'Guardar ofrenda' }));
+      await vi.waitFor(() => expect(amount().value).toBe(''));
+      await screen.findByRole('button', { name: 'Guardar ofrenda' });
+      expect(onSaved).toHaveBeenCalledTimes(attempt);
+    }
+  });
+
+  it('borrar una ofrenda avisa una vez por borrado', async () => {
+    let done = 0;
+    vi.mocked(deleteLooseCashAction).mockReset().mockImplementation(async () => ({ error: null, done: ++done }));
+    const onSaved = vi.fn();
+    show(onSaved);
+
+    for (const attempt of [1, 2]) {
+      fireEvent.click(screen.getByRole('button', { name: 'Borrar Ofrenda inventada' }));
+      fireEvent.click(screen.getByRole('button', { name: 'Borrar' }));
+      await vi.waitFor(() => expect(screen.queryByRole('alertdialog')).toBeNull());
+      expect(onSaved).toHaveBeenCalledTimes(attempt);
+    }
   });
 });

@@ -130,3 +130,30 @@ describe('la plata real sin conexión (issue 281)', () => {
     expect(note.value).toBe('Faltan dos billetes');
   });
 });
+
+describe('una sola reacción por guardado aceptado (issue 269)', () => {
+  it('la plata real avisa una vez por guardado', async () => {
+    let done = 0;
+    vi.mocked(noteRealMoneyAction).mockReset().mockImplementation(async () => ({ error: null, done: ++done }));
+    const onSaved = vi.fn();
+    const view = () => (
+      <RealMoneySection
+        reconciliationId="r1"
+        differences={differences}
+        canWrite
+        reloading={{ status: 'ready', retry: () => {} }}
+        onSaved={() => onSaved()}
+      />
+    );
+    const { rerender } = render(view());
+    const save = () => account(/^Efectivo/).getByRole('button', { name: 'Guardar' });
+
+    for (const attempt of [1, 2]) {
+      fireEvent.click(save());
+      await vi.waitFor(() => expect(onSaved).toHaveBeenCalledTimes(attempt));
+      await vi.waitFor(() => expect(save()).toHaveProperty('disabled', false));
+      rerender(view());
+      expect(onSaved).toHaveBeenCalledTimes(attempt);
+    }
+  });
+});

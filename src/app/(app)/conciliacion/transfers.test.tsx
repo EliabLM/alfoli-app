@@ -4,13 +4,14 @@ import { Transfers } from './transfers';
 
 const REFUSAL = 'El concepto debe tener como máximo 200 caracteres.';
 
-const network = vi.hoisted(() => ({ down: false, ids: [] as unknown[], earlier: false }));
+const network = vi.hoisted(() => ({ down: false, ids: [] as unknown[], earlier: false, accept: false }));
 
 vi.mock('./actions', () => ({
   recordCountTransferAction: async (_state: unknown, form: FormData) => {
     network.ids.push(form.get('submissionId'));
     if (network.down) throw new TypeError('Failed to fetch');
     if (network.earlier) return { error: 'El envío anterior sí quedó guardado.', done: 0, earlier: true };
+    if (network.accept) return { error: null, done: network.ids.length };
     return { error: 'El concepto debe tener como máximo 200 caracteres.', done: 0 };
   },
 }));
@@ -22,6 +23,7 @@ afterEach(() => {
   network.down = false;
   network.ids = [];
   network.earlier = false;
+  network.accept = false;
 });
 
 const account = (id: string, name: string, balance: bigint) => ({ id, name, kind: 'REGULAR' as const, active: true, balance });
@@ -161,5 +163,22 @@ describe('la transferencia que ya había quedado (issue 301)', () => {
 
     await screen.findByRole('alert');
     expect(onSaved).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('una sola reacción por guardado aceptado (issue 269)', () => {
+  it('la transferencia del conteo avisa una vez por guardado, también con los mismos datos', async () => {
+    network.accept = true;
+    const onSaved = vi.fn();
+    show({ onSaved });
+
+    for (const attempt of [1, 2]) {
+      fireEvent.click(screen.getByRole('radio', { name: 'Ofrenda' }));
+      fireEvent.change(screen.getByLabelText('Monto'), { target: { value: '1000' } });
+      fireEvent.click(screen.getByRole('button', { name: 'Guardar transferencia' }));
+      await vi.waitFor(() => expect(screen.getByLabelText<HTMLInputElement>('Monto').value).toBe(''));
+      await screen.findByRole('button', { name: 'Guardar transferencia' });
+      expect(onSaved).toHaveBeenCalledTimes(attempt);
+    }
   });
 });

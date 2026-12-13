@@ -470,3 +470,20 @@ describe('the account of an entry (spec 155, issue 158)', () => {
     expect([...list.options].map((option) => option.textContent)).toContain('Cuenta 6 · Saldo $0');
   });
 });
+
+describe('una sola reacción por guardado aceptado (issue 269)', () => {
+  it('el movimiento avisa una vez por guardado, también con los mismos datos', async () => {
+    let done = 0;
+    const onDone = vi.fn();
+    render(<Panel onDone={() => onDone()} save={async () => ({ error: null, done: ++done })} />);
+    fireEvent.click(screen.getByRole('radio', { name: 'Diezmo' }));
+
+    for (const attempt of [1, 2]) {
+      fireEvent.click(screen.getByRole('checkbox', { name: 'Anónimo' }));
+      fireEvent.change(screen.getByLabelText('Monto'), { target: { value: '1000' } });
+      fireEvent.click(screen.getByRole('button', { name: 'Guardar' }));
+      await waitFor(() => expect(screen.getByLabelText<HTMLInputElement>('Monto').value).toBe(''));
+      expect(onDone).toHaveBeenCalledTimes(attempt);
+    }
+  });
+});

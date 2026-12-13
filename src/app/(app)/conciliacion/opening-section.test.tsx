@@ -99,3 +99,31 @@ describe('los saldos iniciales sin conexión (issue 281)', () => {
     expect(screen.getByText('Hay cambios sin guardar')).toBeTruthy();
   });
 });
+
+describe('una sola reacción por guardado aceptado (issue 269)', () => {
+  it('los saldos iniciales avisan una vez por guardado', async () => {
+    let done = 0;
+    vi.mocked(saveOpeningBalancesAction).mockReset().mockImplementation(async () => ({ error: null, done: ++done }));
+    const onSaved = vi.fn();
+    const view = () => (
+      <OpeningSection
+        reconciliationId="r1"
+        meetingDate="2026-12-06"
+        sheet={empty}
+        canWrite
+        reloading={{ status: 'ready', retry: () => {} }}
+        onSaved={() => onSaved()}
+        onUnsaved={() => {}}
+      />
+    );
+    const { rerender } = render(view());
+
+    for (const attempt of [1, 2]) {
+      fireEvent.click(screen.getByRole('button', { name: 'Guardar saldos iniciales' }));
+      await vi.waitFor(() => expect(onSaved).toHaveBeenCalledTimes(attempt));
+      await screen.findByRole('button', { name: 'Guardar saldos iniciales' });
+      rerender(view());
+      expect(onSaved).toHaveBeenCalledTimes(attempt);
+    }
+  });
+});
