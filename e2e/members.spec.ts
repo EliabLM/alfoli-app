@@ -186,7 +186,7 @@ test('the list shows how many tithes each member has: a table on a laptop, rows 
 });
 
 test('a name over 80 characters is refused whole, typed or pasted, never cut (#138)', async ({ page, context }, testInfo) => {
-  const tag = testInfo.project.name.replace(/\W+/g, '');
+  const tag = attemptTag(testInfo);
   const name = `Largo${tag} Pardo`;
   const long = `${name} ${'a'.repeat(80 - name.length)}`;
   const refusal = 'El nombre puede tener hasta 80 caracteres.';
