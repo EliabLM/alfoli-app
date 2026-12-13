@@ -1,5 +1,6 @@
 import type { Metadata } from 'next';
 import { redirect } from 'next/navigation';
+import { queryFromPage } from '@/domain/query-filters';
 import { requireAppAccess } from '@/server/current';
 import { changeMemberAction, createMemberAction, loadMembersAction, loadMembersPageAction, updateMemberAction } from './actions';
 import { loadMembers } from './load-members';
@@ -7,10 +8,10 @@ import { MembersView } from './members-view';
 
 export const metadata: Metadata = { title: 'Miembros' };
 
-export default async function MiembrosPage() {
+export default async function MiembrosPage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   const current = await requireAppAccess();
   if (!current.church) redirect('/');
-  const book = await loadMembers(current.user.id, { query: '' });
+  const book = await loadMembers(current.user.id, { query: queryFromPage(await searchParams) });
 
   return (
     <main className="mx-auto flex max-w-[1240px] flex-col gap-4 px-4 pt-4 pb-40 md:gap-5 md:px-8 md:pt-7 md:pb-12">

@@ -19,7 +19,7 @@ beforeEach(() => {
   });
 });
 
-const actions = { create: vi.fn(), update: vi.fn(), change: vi.fn(), load: vi.fn(), page: vi.fn() };
+const actions = { create: vi.fn(), update: vi.fn(), change: vi.fn(), load: async () => [], page: vi.fn() };
 
 function renderMember(name: string) {
   const member = summary(name, { id: 'm-1' });
