@@ -58,6 +58,12 @@ export function asTreasurer<T>(db: Db, userId: string, fn: (context: WriteContex
   });
 }
 
+export function changedFields<T extends object>(before: T, after: T): { data: Partial<T>; previous: Partial<T> } {
+  const keys = (Object.keys(after) as (keyof T)[]).filter((key) => before[key] !== after[key]);
+  const pick = (item: T) => Object.fromEntries(keys.map((key) => [key, item[key]])) as Partial<T>;
+  return { data: pick(after), previous: pick(before) };
+}
+
 export function orThrow<T extends { ok: true }>(result: T | Rejection): T {
   if (!result.ok) throw new TreasuryError(result.errors);
   return result;

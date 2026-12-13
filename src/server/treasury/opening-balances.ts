@@ -1,7 +1,7 @@
 import { planOpeningBalances, type OpeningBalanceInput } from '@/domain/opening-balance';
 import { decimalFromCents } from '@/domain/money';
 import type { Db } from '../db';
-import { loadAccounts } from './accounts';
+import { loadAccounts, shareAccounts } from './accounts';
 import { asTreasurer, orTaken, orThrow } from './context';
 import { loadFunds, lockSetAsideFunds } from './funds';
 import { entrySnapshot, loadEntries, saveEntry } from './ledger';
@@ -16,6 +16,7 @@ export function saveOpeningBalances(
     const { tx, log } = context;
     const meeting = await lockReconciliation(tx, input.reconciliationId);
     await lockSetAsideFunds(tx, input.balances.map((line) => line.fundId));
+    await shareAccounts(tx, input.balances.map((line) => line.accountId));
     const funds = await loadFunds(tx);
     const plan = orThrow(planOpeningBalances(funds, meeting, await loadEntries(tx), input, await loadAccounts(tx)));
 

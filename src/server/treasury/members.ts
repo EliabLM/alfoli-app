@@ -11,7 +11,7 @@ import { memberPage, type MemberPage, type MemberPageRequest } from '@/domain/me
 import type { Page } from '@/domain/pagination';
 import type { Db } from '../db';
 import type { Tx } from '../tenancy';
-import { asTreasurer, inChurchOf, orThrow, orTaken, type WriteContext } from './context';
+import { asTreasurer, changedFields, inChurchOf, orThrow, orTaken, type WriteContext } from './context';
 
 const NAME_TAKEN = 'Ya hay un miembro con ese nombre.';
 
@@ -85,20 +85,15 @@ async function saveChange(
   action: (after: Member) => string,
 ): Promise<Member> {
   const { before, after } = orThrow(result);
-  if (JSON.stringify(before) === JSON.stringify(after)) return before;
-  const member = await orTaken(NAME_TAKEN, () =>
-    tx.member.update({
-      where: { id: after.id },
-      data: { name: after.name, type: after.type, active: after.active },
-      select: MEMBER_FIELDS,
-    }),
-  );
+  const { data, previous } = changedFields(before, after);
+  if (Object.keys(data).length === 0) return before;
+  const member = await orTaken(NAME_TAKEN, () => tx.member.update({ where: { id: before.id }, data, select: MEMBER_FIELDS }));
   await log({
     action: action(after),
     entity: 'Member',
     entityId: member.id,
-    before: memberSnapshot(before),
-    after: memberSnapshot(after),
+    before: memberSnapshot({ ...member, ...previous }),
+    after: memberSnapshot(member),
   });
   return member;
 }

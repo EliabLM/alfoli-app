@@ -27,7 +27,7 @@ import { cashAccount, type MoneyAccount } from '@/domain/accounts';
 import { accountWarnings, overdrawnAccounts, type Warning } from '@/domain/warnings';
 import type { Db } from '../db';
 import type { Tx } from '../tenancy';
-import { loadAccounts, withBalances, type AccountWithBalance } from './accounts';
+import { loadAccounts, shareAccounts, withBalances, type AccountWithBalance } from './accounts';
 import { asTreasurer, inChurchOf, orTaken, orThrow, TreasuryError, type WriteContext } from './context';
 import { loadEntryCatalogs } from './catalogs';
 import { loadFunds, lockSetAsideFunds } from './funds';
@@ -289,6 +289,7 @@ export function recordIncome(db: Db, userId: string, input: IncomeInput & Submit
       'income',
       input,
       async (entryId) => {
+        await shareAccounts(context.tx, [input.accountId]);
         const catalogs = await loadMovementCatalogs(context.tx);
         const { entry } = orThrow(planIncome({ ...catalogs, members: await loadMembers(context.tx) }, input));
         return saveEntry(context, userId, entry, entryId);
@@ -309,6 +310,7 @@ export function recordExpense(db: Db, userId: string, input: ExpenseInput & Subm
       'expense',
       input,
       async (entryId) => {
+        await shareAccounts(context.tx, [input.accountId]);
         const { funds, accounts } = await loadMovementCatalogs(context.tx);
         const catalogs = await loadEntryCatalogs(context.tx);
         const { entry } = orThrow(planExpense({ funds, accounts, ...catalogs }, input));
@@ -331,6 +333,7 @@ export function recordAccountTransfer(
       'accountTransfer',
       input,
       async (entryId) => {
+        await shareAccounts(context.tx, [input.fromAccountId, input.toAccountId]);
         const catalogs = await loadMovementCatalogs(context.tx);
         const { entry } = orThrow(planAccountTransfer(catalogs, input));
         const warnings = accountWarnings({ ...catalogs, entries: await loadEntries(context.tx) }, entry);
@@ -341,9 +344,15 @@ export function recordAccountTransfer(
   );
 }
 
+async function holdForChange(tx: Tx, ...changed: (Pick<Entry, 'fundId' | 'toFundId' | 'accountId' | 'toAccountId'> | ExpenseInput)[]) {
+  await lockSetAsideFunds(tx, changed.flatMap((one) => [one.fundId, 'toFundId' in one ? one.toFundId : null]));
+  await shareAccounts(
+    tx,
+    changed.flatMap((one) => [one.accountId, 'toAccountId' in one ? one.toAccountId : null]),
+  );
+}
+
 async function keepDeactivatedFunds(tx: Tx, change: BookChange): Promise<void> {
-  const { before, after } = change;
-  await lockSetAsideFunds(tx, [before?.fundId, before?.toFundId, after?.fundId, after?.toFundId]);
   const refused = deactivatedFundRejection(await loadFunds(tx), change);
   if (refused) throw new TreasuryError(refused.errors);
 }
@@ -351,6 +360,7 @@ async function keepDeactivatedFunds(tx: Tx, change: BookChange): Promise<void> {
 export function editEntry(db: Db, userId: string, entryId: string, input: ExpenseInput): Promise<Entry & { warnings: Warning[] }> {
   return asTreasurer(db, userId, async ({ tx, log }) => {
     const current = await findEntry(tx, entryId);
+    await holdForChange(tx, current, input);
     const { funds, accounts } = await loadMovementCatalogs(tx);
     const catalogs = await loadEntryCatalogs(tx);
     const { entry } = orThrow(planEdit({ funds, accounts, members: await loadMembers(tx), ...catalogs }, current, input));
@@ -391,6 +401,7 @@ export function deleteEntry(db: Db, userId: string, entryId: string): Promise<vo
   return asTreasurer(db, userId, async (context) => {
     const current = await findEntry(context.tx, entryId);
     orThrow(planDelete(current));
+    await holdForChange(context.tx, current);
     await keepDeactivatedFunds(context.tx, { before: current });
     await removeEntry(context, current);
   });
@@ -410,6 +421,7 @@ export function reverseEntry(
 ): Promise<Entry> {
   return asTreasurer(db, userId, async (context) => {
     const original = await findEntry(context.tx, entryId);
+    await holdForChange(context.tx, original);
     const planned = orThrow(planReversal(await loadEntries(context.tx), original, { reason: input.reason, date: localDate(now) }));
     await keepDeactivatedFunds(context.tx, { after: planned.entry });
     const reversal = await orTaken('El movimiento ya está anulado.', () => insertEntry(context, userId, planned.entry));

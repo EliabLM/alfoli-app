@@ -34,11 +34,11 @@ import type { Fund, Rejection } from '@/domain/funds';
 import { localDate } from '@/domain/time';
 import type { Db } from '../db';
 import type { Tx } from '../tenancy';
-import { loadAccounts, withBalances, type AccountWithBalance } from './accounts';
+import { loadAccounts, shareAccounts, withBalances, type AccountWithBalance } from './accounts';
 import { asTreasurer, inChurchOf, orThrow, TreasuryError } from './context';
 import { loadEntryCatalogs } from './catalogs';
 import { distributionToClose, loadClosedLines, loadDistribution, type OpenDistribution } from './distribution';
-import { loadFunds } from './funds';
+import { loadFunds, shareSetAsideFunds } from './funds';
 import { loadEntries, saveEntry } from './ledger';
 import { loadMembers } from './members';
 
@@ -361,6 +361,8 @@ export function closeReconciliation(
   return asTreasurer(db, userId, async (context) => {
     const { tx, churchId, log } = context;
     const row = await lockReconciliation(tx, input.reconciliationId);
+    await shareSetAsideFunds(tx);
+    await shareAccounts(tx, (await loadAccounts(tx)).map((account) => account.id));
     const people = await loadPeople(tx);
     const entries = await loadEntries(tx);
     const noted = row

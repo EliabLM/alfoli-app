@@ -9,7 +9,7 @@ import {
 } from '@/domain/funds';
 import type { Db } from '../db';
 import type { Tx } from '../tenancy';
-import { asTreasurer, inChurchOf, orTaken, orThrow, type WriteContext } from './context';
+import { asTreasurer, changedFields, inChurchOf, orTaken, orThrow, type WriteContext } from './context';
 
 export const FUND_FIELDS = { id: true, name: true, kind: true, active: true, restricted: true } as const;
 
@@ -26,10 +26,18 @@ export async function lockFund(tx: Tx, fundId: string): Promise<void> {
   await tx.$queryRaw`SELECT id FROM funds WHERE id::text = ${fundId} FOR UPDATE`;
 }
 
+const setAsideIds = async (tx: Tx): Promise<string[]> => (await loadFunds(tx)).filter(isSetAside).map((fund) => fund.id);
+
 export async function lockSetAsideFunds(tx: Tx, fundIds: readonly (string | null | undefined)[]): Promise<void> {
-  const setAside = new Set((await loadFunds(tx)).filter(isSetAside).map((fund) => fund.id));
+  const setAside = new Set(await setAsideIds(tx));
   for (const id of [...new Set(fundIds)].sort()) {
     if (id && setAside.has(id)) await lockFund(tx, id);
+  }
+}
+
+export async function shareSetAsideFunds(tx: Tx): Promise<void> {
+  for (const id of (await setAsideIds(tx)).sort()) {
+    await tx.$queryRaw`SELECT id FROM funds WHERE id::text = ${id} FOR SHARE`;
   }
 }
 
@@ -43,11 +51,17 @@ export async function saveFundChange(
   action: (before: Fund, after: Fund) => string,
 ): Promise<Fund> {
   const { before, after } = orThrow(result);
-  const [was, is] = [fundSnapshot(before), fundSnapshot(after)];
-  if (JSON.stringify(was) === JSON.stringify(is)) return before;
-  const { id, ...data } = after;
+  const { data, previous } = changedFields(before, after);
+  if (Object.keys(data).length === 0) return before;
+  const { id } = before;
   const fund = await orTaken(FUND_NAME_TAKEN, () => tx.fund.update({ where: { id }, data, select: FUND_FIELDS }));
-  await log({ action: action(before, after), entity: 'Fund', entityId: id, before: was, after: is });
+  await log({
+    action: action(before, after),
+    entity: 'Fund',
+    entityId: id,
+    before: fundSnapshot({ ...fund, ...previous }),
+    after: fundSnapshot(fund),
+  });
   return fund;
 }
 
