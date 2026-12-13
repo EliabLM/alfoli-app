@@ -45,10 +45,10 @@ export type FundLedgerViewProps = {
 };
 
 const MOVEMENTS: Noun = ['movimiento', 'movimientos'];
-const COLUMNS = '@min-[40rem]:grid-cols-[5.25rem_minmax(0,1fr)_5.25rem_5.25rem_5.75rem] @min-[40rem]:gap-x-2 @min-[40rem]:px-3';
+const COLUMNS = '@min-[40rem]:grid-cols-[6rem_minmax(0,1fr)_5.5rem_5.5rem_5.75rem] @min-[40rem]:gap-x-2 @min-[40rem]:px-3';
 const WITH_ACTIONS =
-  '@min-[40rem]:grid-cols-[5.25rem_minmax(0,1fr)_5.25rem_5.25rem_5.75rem_8.5rem] @min-[46rem]:grid-cols-[5.25rem_minmax(0,1fr)_5.25rem_5.25rem_5.75rem_12rem]';
-const ACTION = 'px-2 text-[13px]';
+  '@min-[40rem]:grid-cols-[6rem_minmax(0,1fr)_5.5rem_5.5rem_5.75rem_7.25rem] @min-[46rem]:grid-cols-[6rem_minmax(0,1fr)_5.75rem_5.75rem_6rem_12rem]';
+const ACTION = 'px-1.5 text-[13px] sm:h-8';
 
 type Mode = { kind: 'new' } | { kind: 'edit'; outflowId: string };
 type Message = { text: string; warning: boolean };
@@ -245,8 +245,8 @@ function Movement({
       aria-label={row.concept}
       className={cn('grid grid-cols-[auto_minmax(0,1fr)_auto] items-start gap-x-3 gap-y-1 border-b border-border px-4 py-3 last:border-b-0', COLUMNS, canWrite && WITH_ACTIONS, '@min-[40rem]:items-center')}
     >
-      <EntryIcon row={{ reversal: row.reversal, type: row.type === 'OUTFLOW' ? 'EXPENSE' : row.type, income: row.in, expense: row.out }} className="row-span-2 @min-[40rem]:hidden" />
-      <span className="hidden text-muted-foreground tabular-nums @min-[40rem]:col-start-1 @min-[40rem]:row-start-1 @min-[40rem]:block @min-[40rem]:text-sm">{dayLabel(row.date)}</span>
+      <EntryIcon row={{ reversal: row.reversal, type: row.type === 'OUTFLOW' ? 'EXPENSE' : row.type, income: row.in, expense: row.out }} className="@min-[40rem]:hidden" />
+      <span className="hidden whitespace-nowrap text-muted-foreground tabular-nums @min-[40rem]:col-start-1 @min-[40rem]:row-start-1 @min-[40rem]:block @min-[40rem]:text-sm">{dayLabel(row.date)}</span>
       <span className="col-start-2 row-start-1 flex min-w-0 flex-col gap-0.5">
         <span className="font-semibold break-words">{row.concept}</span>
         <span className={cn('flex flex-wrap gap-x-1 text-[13px] text-muted-foreground', !note && '@min-[40rem]:hidden')}>
@@ -263,20 +263,22 @@ function Movement({
           </span>
         )}
       </span>
-      <span className={cn(figure, 'col-start-3 row-start-1 text-income @min-[40rem]:col-start-3', row.in === null && 'hidden @min-[40rem]:block')}>
+      <span className="col-start-3 row-start-1 flex flex-col items-end gap-0.5 @min-[40rem]:contents">
+      <span className={cn(figure, 'text-income @min-[40rem]:col-start-3 @min-[40rem]:row-start-1', row.in === null && 'hidden @min-[40rem]:block')}>
         {row.in !== null && <Amount side="Entra" amount={row.in} />}
       </span>
-      <span className={cn(figure, 'col-start-3 row-start-1 @min-[40rem]:col-start-4', row.out === null && 'hidden @min-[40rem]:block')}>
+      <span className={cn(figure, '@min-[40rem]:col-start-4 @min-[40rem]:row-start-1', row.out === null && 'hidden @min-[40rem]:block')}>
         {row.out !== null && <Amount side="Sale" amount={row.out} />}
       </span>
-      <span className={cn('col-start-3 row-start-2 text-right text-[13px] whitespace-nowrap text-muted-foreground tabular-nums @min-[40rem]:col-start-5 @min-[40rem]:row-start-1 @min-[40rem]:text-sm @min-[40rem]:text-foreground', row.balance < 0n && 'text-destructive @min-[40rem]:text-destructive')}>
+      <span className={cn('text-right text-[13px] whitespace-nowrap text-muted-foreground tabular-nums @min-[40rem]:col-start-5 @min-[40rem]:row-start-1 @min-[40rem]:text-sm @min-[40rem]:text-foreground', row.balance < 0n && 'text-destructive @min-[40rem]:text-destructive')}>
         <Balance amount={row.balance} />
+      </span>
       </span>
       {(outflow || link) && (
         <span
           role="group"
           aria-label={`Acciones de ${row.concept}`}
-          className="col-start-2 col-end-4 row-start-3 -ml-2 flex flex-wrap items-center gap-x-1 @min-[40rem]:col-start-6 @min-[40rem]:col-end-7 @min-[40rem]:row-start-1 @min-[40rem]:gap-x-0"
+          className="col-start-2 col-end-4 row-start-2 -ml-1.5 flex flex-wrap items-center gap-x-1 @min-[40rem]:col-start-6 @min-[40rem]:col-end-7 @min-[40rem]:row-start-1 @min-[40rem]:gap-x-0"
         >
           {outflow && (
             <>
@@ -441,46 +443,48 @@ export function FundLedgerView({ fund, initial, load, canWrite, today, actions }
                 {total === 0 && !waiting ? (
                   <NoResults title="Ningún movimiento del fondo coincide con los filtros." onClear={clear} />
                 ) : (
-                  <div className="@container overflow-hidden rounded-xl border border-border bg-card md:rounded-none md:border-0">
-                    <div
-                      aria-hidden="true"
-                      className={cn('hidden border-b border-border px-4 py-2.5 text-xs font-semibold tracking-[.04em] text-muted-foreground uppercase @min-[40rem]:grid', COLUMNS, canWrite && WITH_ACTIONS)}
-                    >
-                      <span>Fecha</span>
-                      <span>Concepto</span>
-                      <span className="text-right">Entra</span>
-                      <span className="text-right">Sale</span>
-                      <span className="text-right">Saldo</span>
-                      {canWrite && <span>Acciones</span>}
-                    </div>
-                    <div aria-busy={waiting} className={cn(waiting && 'opacity-60')}>
-                      {ledgerByDay([...rows].reverse()).map((day) => (
-                        <section key={day.date} aria-labelledby={`fund-day-${day.date}`} className="border-b border-border last:border-b-0">
-                          <h3 id={`fund-day-${day.date}`} className="px-4 pt-3 font-sans text-xs font-semibold tracking-[.05em] text-muted-foreground uppercase @min-[40rem]:sr-only">
-                            {dayTitle(day.date, today)}
-                          </h3>
-                          <ul>
-                            {day.rows.map((row) => (
-                              <Movement
-                                key={row.id}
-                                row={row}
-                                fundId={fund.id}
-                                canWrite={canWrite}
-                                canRecord={canRecord}
-                                actions={actions}
-                                linkQuery={fundEntryQuery(fund.id, asked)}
-                                onRepeat={() => open({ kind: 'new' }, repeatOutflow(row, today))}
-                                onEdit={() => open({ kind: 'edit', outflowId: row.id }, outflowInput(row))}
-                                onDeleted={() => {
-                                  setMessage({ text: 'Se borró la salida.', warning: false });
-                                  if (mode.kind === 'edit' && mode.outflowId === row.id) startNew();
-                                  reload();
-                                }}
-                              />
-                            ))}
-                          </ul>
-                        </section>
-                      ))}
+                  <div className="@container">
+                    <div className="@min-[40rem]:overflow-hidden @min-[40rem]:rounded-xl @min-[40rem]:border @min-[40rem]:border-border @min-[40rem]:bg-card md:@min-[40rem]:rounded-none md:@min-[40rem]:border-0">
+                      <div
+                        aria-hidden="true"
+                        className={cn('hidden border-b border-border px-4 py-2.5 text-xs font-semibold tracking-[.04em] text-muted-foreground uppercase @min-[40rem]:grid', COLUMNS, canWrite && WITH_ACTIONS)}
+                      >
+                        <span>Fecha</span>
+                        <span>Concepto</span>
+                        <span className="text-right">Entra</span>
+                        <span className="text-right">Sale</span>
+                        <span className="text-right">Saldo</span>
+                        {canWrite && <span>Acciones</span>}
+                      </div>
+                      <div aria-busy={waiting} className={cn('flex flex-col gap-4 md:p-3 @min-[40rem]:gap-0 @min-[40rem]:p-0', waiting && 'opacity-60')}>
+                        {ledgerByDay([...rows].reverse()).map((day) => (
+                          <section key={day.date} aria-labelledby={`fund-day-${day.date}`} className="flex flex-col gap-1 @min-[40rem]:gap-0 @min-[40rem]:border-b @min-[40rem]:border-border @min-[40rem]:last:border-b-0">
+                            <h3 id={`fund-day-${day.date}`} className="font-sans text-xs font-semibold tracking-[.05em] text-muted-foreground uppercase @min-[40rem]:sr-only">
+                              {dayTitle(day.date, today)}
+                            </h3>
+                            <ul className="rounded-xl border border-border bg-card @min-[40rem]:rounded-none @min-[40rem]:border-0">
+                              {day.rows.map((row) => (
+                                <Movement
+                                  key={row.id}
+                                  row={row}
+                                  fundId={fund.id}
+                                  canWrite={canWrite}
+                                  canRecord={canRecord}
+                                  actions={actions}
+                                  linkQuery={fundEntryQuery(fund.id, asked)}
+                                  onRepeat={() => open({ kind: 'new' }, repeatOutflow(row, today))}
+                                  onEdit={() => open({ kind: 'edit', outflowId: row.id }, outflowInput(row))}
+                                  onDeleted={() => {
+                                    setMessage({ text: 'Se borró la salida.', warning: false });
+                                    if (mode.kind === 'edit' && mode.outflowId === row.id) startNew();
+                                    reload();
+                                  }}
+                                />
+                              ))}
+                            </ul>
+                          </section>
+                        ))}
+                      </div>
                     </div>
                   </div>
                 )}
