@@ -168,7 +168,7 @@ test('the screen says which rule a name breaks, at creation and at a rename (#11
 });
 
 test('the list shows how many tithes each member has: a table on a laptop, rows on a phone', async ({ page }, testInfo) => {
-  const tag = testInfo.project.name.replace(/\W+/g, '');
+  const tag = attemptTag(testInfo);
   const name = `Resumen${tag} Vega`;
   await signIn(page);
   await page.goto('/miembros');
