@@ -108,4 +108,16 @@ describe('the rows of the ledger of a fund (issue 316)', () => {
     expect(list().queryByRole('group', { name: /^Acciones de/ })).toBeNull();
     expect(list().queryByRole('link')).toBeNull();
   });
+
+  it('write the amount with its sign next to the concept, and whether it came in or went out under it', () => {
+    open(fundBook([row('out', '2026-12-06'), row('in', '2026-12-05', { source: 'ENTRY', type: 'FUND_TRANSFER', in: 300_000n, out: null })]));
+
+    const movement = (id: string) => within(list().getByRole('listitem', { name: `Salida inventada ${id}` }));
+    expect(movement('out').getByText('−$1.000')).toBeTruthy();
+    expect(movement('out').getByText('Sale', { exact: true })).toBeTruthy();
+    expect(movement('out').getByText('Sale $1.000')).toBeTruthy();
+    expect(movement('in').getByText('+$3.000')).toBeTruthy();
+    expect(movement('in').getByText('Entra', { exact: true })).toBeTruthy();
+    expect(movement('in').getByText('Entra $3.000')).toBeTruthy();
+  });
 });
