@@ -12,7 +12,7 @@ export function MembersSkeleton() {
       <div className="flex h-12 items-center rounded-lg border border-input bg-card px-3 text-base text-muted-foreground md:h-11 md:max-w-sm">
         Buscar por nombre o apellido
       </div>
-      <Card className="divide-y divide-secondary">
+      <Card className="divide-y divide-border">
         {WIDTHS.map((width, index) => (
           <div key={index} className="flex min-h-16 items-center gap-3 p-2.5">
             <div className="size-10 flex-none animate-pulse rounded-full bg-muted" />

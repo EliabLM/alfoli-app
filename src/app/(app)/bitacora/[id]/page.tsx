@@ -59,7 +59,7 @@ export default async function AuditEntryPage({
       {item.changes.length === 0 ? (
         <p className="text-sm text-muted-foreground">Esta entrada no guardó datos que mostrar.</p>
       ) : plain ? (
-        <Card asChild className="divide-y divide-secondary px-3.5 py-1">
+        <Card asChild className="divide-y divide-border px-3.5 py-1">
           <ul>
             {plain.map((change) => (
               <li key={change.field} className="flex justify-between gap-3 py-2.5 text-sm">
@@ -71,7 +71,7 @@ export default async function AuditEntryPage({
         </Card>
       ) : (
         <>
-          <Card asChild className="divide-y divide-secondary overflow-hidden">
+          <Card asChild className="divide-y divide-border overflow-hidden">
             <ul>
               {item.changes.map((change) => (
                 <li key={change.field} className="flex flex-col gap-2 px-3.5 py-3">

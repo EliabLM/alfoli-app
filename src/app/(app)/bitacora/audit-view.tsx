@@ -52,7 +52,7 @@ function AuditList({ items, today, query, busy }: { items: AuditItem[]; today: s
       {byDay(items).map((day) => (
         <section key={day.day} aria-label={day.dayText} className="flex flex-col gap-2">
           <h3 className="font-sans text-xs font-semibold tracking-[0.04em] text-muted-foreground">{dayHeading(day.day, today)}</h3>
-          <Card asChild className="divide-y divide-secondary px-1">
+          <Card asChild className="divide-y divide-border px-1">
             <ul>
               {day.items.map((item) => (
                 <li key={item.id}>

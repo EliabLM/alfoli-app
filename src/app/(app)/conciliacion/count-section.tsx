@@ -48,7 +48,7 @@ const lineName = (line: CountLine) => line.memberName ?? (line.anonymous ? ANONY
 function Lines({ lines, editLabel }: { lines: CountLine[]; editLabel?: (line: CountLine) => string }) {
   if (lines.length === 0) return null;
   return (
-    <ul className="divide-y divide-secondary">
+    <ul className="divide-y divide-border">
       {lines.map((line) => (
         <li key={line.id} className="flex min-h-11 items-center gap-3 py-1.5">
           <span className="min-w-0 flex-1">

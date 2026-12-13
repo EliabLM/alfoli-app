@@ -25,7 +25,7 @@ const howClass = ({ how }: ClosedItem) => cn('break-words', how.warns ? 'text-wa
 
 function ClosedCards({ items, busy }: { items: ClosedItem[]; busy: boolean }) {
   return (
-    <Card asChild className={cn('divide-y divide-secondary px-1 md:hidden', busy && 'opacity-60')}>
+    <Card asChild className={cn('divide-y divide-border px-1 md:hidden', busy && 'opacity-60')}>
       <ul aria-busy={busy}>
         {items.map((item) => (
           <li key={item.id}>
@@ -70,7 +70,7 @@ function ClosedTable({ items, busy }: { items: ClosedItem[]; busy: boolean }) {
             ))}
           </tr>
         </thead>
-        <tbody className="divide-y divide-secondary">
+        <tbody className="divide-y divide-border">
           {items.map((item) => (
             <tr key={item.id} className="align-top">
               <td className="px-3 py-3">

@@ -522,7 +522,7 @@ export function MembersView({
               rows.length > 0 && (
                 <div aria-busy={waiting} className={cn(waiting && 'opacity-60')}>
                   <Card asChild className="md:hidden">
-                    <ul className="divide-y divide-secondary">
+                    <ul className="divide-y divide-border">
                       {rows.map((member) => (
                         <MemberRow key={member.id} member={member} onEdit={edit && (() => edit(member))} />
                       ))}
