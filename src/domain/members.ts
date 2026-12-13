@@ -90,25 +90,29 @@ export function memberInitialsOf(name: string): string {
   return initialsOf(name.replace(/^Familia\s+/i, ''));
 }
 
-const byName = (a: Member, b: Member) => a.name.localeCompare(b.name, 'es');
+type Named = Pick<Member, 'id' | 'name'>;
+
+const searchWords = (query: string) => sameKey(query).split(' ').filter(Boolean);
+
+export function compareBySearch(query: string): (a: Named, b: Named) => number {
+  const text = searchWords(query).join(' ');
+  const rank = ({ name }: Named) => (sameKey(name).startsWith(text) ? 0 : 1);
+  return (a, b) => rank(a) - rank(b) || a.name.localeCompare(b.name, 'es') || a.id.localeCompare(b.id);
+}
 
 export function searchMembers(
   members: readonly Member[],
   query: string,
   options?: { activeOnly?: boolean },
 ): Member[] {
-  const words = sameKey(query).split(' ').filter(Boolean);
-  const text = words.join(' ');
-  const matching = members
+  const words = searchWords(query);
+  return members
     .filter((member) => !options?.activeOnly || member.active)
     .filter((member) => {
-      const folded = sameKey(member.name);
-      return words.every((word) => folded.includes(word));
+      const key = sameKey(member.name);
+      return words.every((word) => key.includes(word));
     })
-    .sort(byName);
-  if (!text) return matching;
-  const startsWith = (member: Member) => sameKey(member.name).startsWith(text);
-  return [...matching.filter(startsWith), ...matching.filter((member) => !startsWith(member))];
+    .sort(compareBySearch(query));
 }
 
 export function searchTitheMembers(members: readonly Member[], query: string): { found: Member[]; deactivated: Member[] } {
