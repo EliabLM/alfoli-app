@@ -231,6 +231,7 @@ describe('una sola reacción por guardado aceptado (issue 269)', () => {
       click(card('Gabinete infantil'), 'Renombrar');
       click(card('Gabinete infantil'), 'Guardar');
       await reloaded(loads, attempt);
+      await waitFor(() => expect(within(card('Gabinete infantil')).queryByLabelText('Nuevo nombre')).toBeNull());
     }
   });
 
@@ -241,6 +242,7 @@ describe('una sola reacción por guardado aceptado (issue 269)', () => {
       click(card('Misiones'), 'Desactivar');
       click(card('Misiones'), 'Desactivar');
       await reloaded(loads, attempt);
+      await waitFor(() => expect(card('Misiones').textContent).not.toContain('¿Desactivar'));
     }
   });
 
