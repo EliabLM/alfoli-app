@@ -1,6 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
 import { TEST_CHURCH } from './fixtures';
 import { entryLine, openRecord, pickFund, save } from './ledger-page';
+import { attemptTag } from './own-church';
 
 async function signIn(page: Page) {
   await page.goto('/login');
@@ -23,7 +24,7 @@ async function addMember(page: Page, name: string) {
 test('diezmo con miembro: the treasurer records a tithe under the member who gave it and an offering with nobody', async ({
   page,
 }, testInfo) => {
-  const tag = testInfo.project.name.replace(/\W+/g, '');
+  const tag = attemptTag(testInfo);
   const member = `Rincon${tag} Ortega`;
   await signIn(page);
   await addMember(page, member);
