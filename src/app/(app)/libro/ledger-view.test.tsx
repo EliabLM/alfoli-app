@@ -65,7 +65,7 @@ const book = (over: Partial<LedgerBook> = {}): LedgerBook => ({
 
 const none = book({ page: { rows: [], total: 0, nextCursor: null }, query: 'estado=conciliado', filters: { status: 'RECONCILED' } });
 
-function open(initial: LedgerBook = book()) {
+function open(initial: LedgerBook = book(), canWrite = false) {
   const asked: { request: PagesRequest; reply: (value: LedgerBook) => Promise<void> }[] = [];
   const load = (request: PagesRequest) =>
     new Promise<LedgerBook>((resolve) => {
@@ -75,7 +75,7 @@ function open(initial: LedgerBook = book()) {
     <LedgerView
       churchName="Iglesia de Prueba"
       lastReconciliation="Todavía no hay conciliaciones."
-      canWrite={false}
+      canWrite={canWrite}
       initialBook={initial}
       funds={[]}
       ministries={[]}
@@ -245,5 +245,29 @@ describe('LedgerView: dates, kind and the summary of the range (#259)', () => {
 
     expect(table().getByText('1 movimiento. No hay más.')).toBeTruthy();
     expect(screen.getByRole('region', { name: 'Saldos por cuenta' })).toBeTruthy();
+  });
+});
+
+describe('LedgerView: editing and reversing from the filtered book (issue 319)', () => {
+  const rows = [row(2), { ...row(1), reconciled: true, reversible: true }];
+  const filtered = book({ page: { rows, total: 2, nextCursor: null }, query: 'desde=2026-12-01&tipo=ofrenda' });
+  const links = () =>
+    table()
+      .getAllByRole('link')
+      .map((link) => link.getAttribute('href'));
+
+  it('takes the filters along in the address of each link', () => {
+    address.query = 'desde=2026-12-01&tipo=ofrenda&miembro=m-borrado';
+    open(filtered, true);
+
+    expect(new Set(links())).toEqual(
+      new Set(['/libro/e-2/editar?desde=2026-12-01&tipo=ofrenda', '/libro/e-1/anular?desde=2026-12-01&tipo=ofrenda']),
+    );
+  });
+
+  it('adds nothing to the address when there are no filters', () => {
+    open(book({ page: { rows, total: 2, nextCursor: null } }), true);
+
+    expect(new Set(links())).toEqual(new Set(['/libro/e-2/editar', '/libro/e-1/anular']));
   });
 });
