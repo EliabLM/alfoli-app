@@ -2,7 +2,7 @@ import { expect, test, type Page } from '@playwright/test';
 import { TEST_CHURCH } from './fixtures';
 import { expectNoSidewaysScroll } from './layout';
 import { goTo } from './navigation';
-import { registerChurch, signInAndAccept } from './own-church';
+import { attemptTag, registerChurch, signInAndAccept } from './own-church';
 import { createDb } from '../src/server/db';
 import { createMember, setMemberActive } from '../src/server/treasury';
 
@@ -31,7 +31,7 @@ const rowOf = (page: Page, name: string) =>
   page.getByRole('listitem').or(page.getByRole('row')).filter({ hasText: name });
 
 test('the treasurer creates, searches while typing, edits and deactivates a member', async ({ page }, testInfo) => {
-  const tag = testInfo.project.name.replace(/\W+/g, '');
+  const tag = attemptTag(testInfo);
   const family = `Zarate${tag} Lozano`;
   const person = `Quintero${tag} Ana`;
   await signIn(page);
@@ -86,7 +86,7 @@ test('the treasurer creates, searches while typing, edits and deactivates a memb
 });
 
 test('a search with no match offers to add what was typed', async ({ page }, testInfo) => {
-  const name = `Nuevo${testInfo.project.name.replace(/\W+/g, '')} Cardenas`;
+  const name = `Nuevo${attemptTag(testInfo)} Cardenas`;
   await signIn(page);
   await page.goto('/miembros');
 
@@ -100,7 +100,7 @@ test('a search with no match offers to add what was typed', async ({ page }, tes
 });
 
 test('a repeated name is rejected, and a deactivated one is offered to be activated instead', async ({ page }, testInfo) => {
-  const tag = testInfo.project.name.replace(/\W+/g, '');
+  const tag = attemptTag(testInfo);
   const name = `Duplicado${tag} Rios`;
   const other = `Otro${tag} Mora`;
   await signIn(page);
@@ -145,7 +145,7 @@ test('a repeated name is rejected, and a deactivated one is offered to be activa
 });
 
 test('the screen says which rule a name breaks, at creation and at a rename (#114)', async ({ page }, testInfo) => {
-  const tag = testInfo.project.name.replace(/\W+/g, '');
+  const tag = attemptTag(testInfo);
   const name = `Reglas${tag} Pardo`;
   await signIn(page);
   await page.goto('/miembros');
@@ -168,7 +168,7 @@ test('the screen says which rule a name breaks, at creation and at a rename (#11
 });
 
 test('the list shows how many tithes each member has: a table on a laptop, rows on a phone', async ({ page }, testInfo) => {
-  const tag = testInfo.project.name.replace(/\W+/g, '');
+  const tag = attemptTag(testInfo);
   const name = `Resumen${tag} Vega`;
   await signIn(page);
   await page.goto('/miembros');
@@ -186,7 +186,7 @@ test('the list shows how many tithes each member has: a table on a laptop, rows 
 });
 
 test('a name over 80 characters is refused whole, typed or pasted, never cut (#138)', async ({ page, context }, testInfo) => {
-  const tag = testInfo.project.name.replace(/\W+/g, '');
+  const tag = attemptTag(testInfo);
   const name = `Largo${tag} Pardo`;
   const long = `${name} ${'a'.repeat(80 - name.length)}`;
   const refusal = 'El nombre puede tener hasta 80 caracteres.';
@@ -223,7 +223,7 @@ test('a name over 80 characters is refused whole, typed or pasted, never cut (#1
 });
 
 test('after a refused save the chosen type stays checked, creating and editing (#141)', async ({ page }, testInfo) => {
-  const tag = testInfo.project.name.replace(/\W+/g, '');
+  const tag = attemptTag(testInfo);
   const name = `Tipo${tag} Prueba`;
   const long = `${name} ${'a'.repeat(80 - name.length)}`;
   await signIn(page);

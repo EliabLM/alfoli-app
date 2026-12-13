@@ -1,10 +1,14 @@
 import { execFileSync } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
-import { expect, type Page } from '@playwright/test';
+import { expect, type Page, type TestInfo } from '@playwright/test';
 import { createDb } from '../src/server/db';
 import { inChurchOf } from '../src/server/treasury';
 import { TEST_CHURCH } from './fixtures';
 import { goTo, signOut } from './navigation';
+
+export function attemptTag(testInfo: Pick<TestInfo, 'project' | 'retry'>) {
+  return `${testInfo.project.name}${String.fromCharCode(97 + testInfo.retry)}`;
+}
 
 export function registerChurch(kind: string, treasurer: string, tag: string) {
   const { password } = TEST_CHURCH.treasurer;

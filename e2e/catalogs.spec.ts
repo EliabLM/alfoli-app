@@ -2,6 +2,7 @@ import { expect, test, type Page } from '@playwright/test';
 import { TEST_CHURCH } from './fixtures';
 import { createPayment } from './line-items-page';
 import { goTo } from './navigation';
+import { attemptTag } from './own-church';
 
 async function signIn(page: Page) {
   await page.goto('/login');
@@ -12,7 +13,7 @@ async function signIn(page: Page) {
 }
 
 test('the treasurer creates, renames, deactivates and deletes a ministry', async ({ page }, testInfo) => {
-  const name = `Prueba ministerio ${testInfo.project.name}`;
+  const name = `Prueba ministerio ${attemptTag(testInfo)}`;
   await signIn(page);
 
   await goTo(page, 'Ministerios');
