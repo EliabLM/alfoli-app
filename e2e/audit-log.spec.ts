@@ -7,7 +7,7 @@ import { TEST_CHURCH } from './fixtures';
 import { isPhone } from './ledger-page';
 import { expectNoSidewaysScroll } from './layout';
 import { goTo } from './navigation';
-import { registerChurch, signInAndAccept } from './own-church';
+import { attemptTag, registerChurch, signInAndAccept } from './own-church';
 
 async function signIn(page: Page) {
   await page.goto('/login');
@@ -20,7 +20,7 @@ async function signIn(page: Page) {
 const line = (page: Page, text: string) => page.getByRole('main').getByRole('listitem').or(page.getByRole('row')).filter({ hasText: text });
 
 test('the treasurer sees who did what, newest first, and what changed in each entry', async ({ page }, testInfo) => {
-  const tag = testInfo.project.name.replace(/\W+/g, '');
+  const tag = attemptTag(testInfo);
   const name = `Bitacora${tag} Mora`;
   await signIn(page);
 
