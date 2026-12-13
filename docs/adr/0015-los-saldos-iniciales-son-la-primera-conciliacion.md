@@ -6,7 +6,7 @@ Lo que cada fondo tenía en cada cuenta después de la última reunión en papel
 - **Su quincena es la de la fecha de los saldos,** no la del día en que se cargaron, para que las quincenas saltadas se cuenten desde ahí. Toma esa quincena al cerrar; mientras está abierta tiene la de la reunión, y si no se cargó ningún saldo se queda con ella.
 - **Se lleva todo lo pendiente,** igual que las demás ([0002](0002-el-corte-es-la-reunion.md)).
 
-El formulario guarda un movimiento por cada fondo y cuenta con plata, y pone la misma fecha en todas las líneas que envía. Guardarlo otra vez corrige lo que había: una línea en cero borra su saldo (salvo en un fondo desactivado, [0021](0021-desactivar-no-cambia-lo-registrado.md)) y una línea que no llegó se queda como estaba.
+El formulario guarda un movimiento por cada fondo y cuenta con plata, y pone la misma fecha en todas las líneas que envía. Guardarlo otra vez corrige lo que había: una línea en cero borra su saldo (salvo en un fondo o una cuenta desactivados, [0021](0021-desactivar-no-cambia-lo-registrado.md)) y una línea que no llegó se queda como estaba.
 
 El acta de apertura se fecha con los saldos, no con el día en que se cargaron.
 
