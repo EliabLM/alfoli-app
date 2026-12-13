@@ -498,7 +498,7 @@ export function fundBalances(entries: readonly PlannedEntry[]): Map<string, Cent
   return balances;
 }
 
-export function accountBalances(entries: readonly Entry[], fundId?: string): Map<string, Cents> {
+export function accountBalances(entries: readonly PlannedEntry[], fundId?: string): Map<string, Cents> {
   const balances = new Map<string, Cents>();
   for (const entry of entries) {
     for (const effect of effects(entry)) {
