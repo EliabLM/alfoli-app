@@ -350,7 +350,7 @@ export const CONCEPT_BEFORE_CLOSING = (name: string) => `Escriba el concepto de 
 
 export function distributionEntries(
   lines: readonly DistributionLine[],
-  catalogs: { funds: readonly Fund[]; lineItems: readonly LineItem[] },
+  catalogs: { funds: readonly Fund[]; lineItems: readonly LineItem[]; accounts: readonly MoneyAccount[] },
   meeting: Pick<Reconciliation, 'meetingDate'>,
 ): { ok: true; entries: PlannedEntry[] } | Rejection {
   const general = generalFund(catalogs.funds);
