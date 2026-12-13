@@ -118,6 +118,8 @@ const NOT_WRITES = new Set([
   'saveFundChange',
   'lockFund',
   'lockSetAsideFunds',
+  'shareSetAsideFunds',
+  'changedFields',
   'fundSnapshot',
   'loadClosedLines',
   'distributionToClose',
