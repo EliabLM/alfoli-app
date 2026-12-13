@@ -16,7 +16,7 @@ Playwright corre contra el build de producción (`pnpm build` antes). Su prepara
 
 **Toda la corrida comparte una base,** que se vacía solo al empezar, y las pruebas corren una a una en los dos proyectos (`laptop` y `celular`):
 
-- Lo que una prueba crea en la iglesia compartida debe llevar en su nombre o concepto el proyecto y el intento (`testInfo.retry`), porque el reintento del CI encuentra lo que dejó el primero.
+- Lo que una prueba crea en la iglesia compartida debe llevar en su nombre o concepto el proyecto y el intento (`testInfo.retry`), porque el reintento del CI encuentra lo que dejó el primero. Lo mismo vale para el correo de una iglesia propia. `attemptTag` (`e2e/own-church.ts`) une el proyecto y el intento solo con letras, porque el nombre de una persona no admite números ([0024](0024-una-sola-regla-para-el-nombre-de-las-personas.md)).
 - Una prueba que cierra una conciliación, o que cambia saldos o catálogos que otras cuentan, registra su propia iglesia con el comando de alta (`registerChurch`). El cierre se lleva todos los pendientes de la iglesia.
 - La aceptación del aviso de privacidad no se puede deshacer, así que la prueba de ese aviso registra sus iglesias. La iglesia compartida ya lo tiene aceptado, para que las demás entren a la app.
 - Una prueba no cuenta con lo que dejaron otras: en el CI, repartido en partes, puede correr sobre una base sin movimientos.
