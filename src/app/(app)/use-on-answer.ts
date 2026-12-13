@@ -11,3 +11,8 @@ export function useOnAccepted(state: FormState, onAccepted: () => void): void {
     onAccepted();
   });
 }
+
+export function useOnRefused(state: FormState, onRefused: () => void): void {
+  void state;
+  void onRefused;
+}
