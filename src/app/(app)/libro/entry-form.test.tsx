@@ -238,9 +238,11 @@ describe('the anonymous tithe in the form (spec 113, stories 27 and 28)', () => 
     fireEvent.click(screen.getByRole('button', { name: 'Guardar' }));
 
     await waitFor(() => expect(onDone).toHaveBeenCalledTimes(1));
-    await waitFor(() => expect(box().checked).toBe(false));
-    expect(concept()).toBe('Diezmo');
-    expect(document.activeElement).toBe(screen.getByRole('combobox', { name: 'Miembro que diezma' }));
+    await waitFor(() => {
+      expect(box().checked).toBe(false);
+      expect(concept()).toBe('Diezmo');
+      expect(document.activeElement).toBe(screen.getByRole('combobox', { name: 'Miembro que diezma' }));
+    });
   });
 });
 

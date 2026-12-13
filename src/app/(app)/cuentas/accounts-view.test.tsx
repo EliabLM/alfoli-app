@@ -196,6 +196,7 @@ describe('una sola reacción por guardado aceptado (issue 269)', () => {
       press('Nequi del pastor', 'Renombrar');
       fireEvent.click(screen.getByRole('button', { name: 'Guardar' }));
       await reloaded(actions, attempt);
+      await vi.waitFor(() => expect(screen.queryByLabelText('Nuevo nombre')).toBeNull());
     }
   });
 

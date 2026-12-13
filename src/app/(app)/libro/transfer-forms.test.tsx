@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { AccountTransferForm } from './transfer-forms';
 
@@ -126,8 +126,10 @@ describe('the transfer between accounts (spec 155, issue 158)', () => {
         'Este traslado deja «Nequi del tesorero» en −$1.000.',
       ]),
     );
-    expect(screen.getByLabelText<HTMLInputElement>('Monto').value).toBe('');
-    expect(screen.getAllByRole<HTMLInputElement>('radio').some((input) => input.checked)).toBe(false);
+    await waitFor(() => {
+      expect(screen.getByLabelText<HTMLInputElement>('Monto').value).toBe('');
+      expect(screen.getAllByRole<HTMLInputElement>('radio').some((input) => input.checked)).toBe(false);
+    });
   });
 });
 
