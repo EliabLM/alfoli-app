@@ -1,6 +1,6 @@
 'use client';
 
-import { useActionState, useEffect, useId, useState } from 'react';
+import { useActionState, useId, useState } from 'react';
 import { groupPesos } from '@/domain/money';
 import { Alert } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
@@ -9,6 +9,7 @@ import { FormError } from '@/components/ui/form-error';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { INITIAL_FORM_STATE, type FormState } from '../form-state';
+import { useOnAccepted } from '../use-on-answer';
 
 type Action = (state: FormState, form: FormData) => Promise<FormState>;
 export type CreatedFund = { name: string; id?: string };
@@ -18,10 +19,7 @@ function CreateFundForm({ action, onCreated, onCancel }: { action: Action; onCre
   const [name, setName] = useState('');
   const [balance, setBalance] = useState('');
   const id = useId();
-  useEffect(() => {
-    if (state.done) onCreated({ name: name.trim().replace(/\s+/g, ' '), id: state.savedId });
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [state.done]);
+  useOnAccepted(state, () => onCreated({ name: name.trim().replace(/\s+/g, ' '), id: state.savedId }));
 
   return (
     <form action={submit} noValidate className="flex flex-col gap-3.5">

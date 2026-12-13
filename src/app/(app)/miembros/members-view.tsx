@@ -8,6 +8,7 @@ import type { MemberCounts } from '@/domain/member-page';
 import { findSameName, memberInitialsOf, type MemberType } from '@/domain/members';
 import { dayLabel } from '@/domain/time';
 import type { MemberSummary } from '@/server/treasury';
+import { useOnAccepted } from '../use-on-answer';
 import { usePages, type PagesRequest } from '../use-pages';
 import type { MemberBook } from './items';
 import { Alert } from '@/components/ui/alert';
@@ -37,13 +38,6 @@ export type MemberActions = {
 const TYPE_LABEL: Record<MemberType, string> = { PERSON: 'Persona', FAMILY: 'Familia' };
 
 const titheCountText = (count: number) => `${count} ${count === 1 ? 'diezmo' : 'diezmos'}`;
-
-function useOnDone(state: FormState, onDone: () => void) {
-  useEffect(() => {
-    if (state.done) onDone();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [state.done]);
-}
 
 function Avatar({ name, active, className }: { name: string; active: boolean; className?: string }) {
   return (
@@ -84,8 +78,8 @@ function MemberSheet({
   const [name, setName] = useState(member ? member.name : target.name);
   const [type, setType] = useState<MemberType>(member?.type ?? 'PERSON');
   const title = member ? 'Editar miembro' : 'Agregar miembro';
-  useOnDone(state, () => onSaved(member ? 'Cambios guardados.' : 'Miembro agregado.', state.savedId));
-  useOnDone(change, () => onSaved('Miembro activado de nuevo.', change.savedId));
+  useOnAccepted(state, () => onSaved(member ? 'Cambios guardados.' : 'Miembro agregado.', state.savedId));
+  useOnAccepted(change, () => onSaved('Miembro activado de nuevo.', change.savedId));
   const [everyone, setEveryone] = useState<MemberSummary[]>([]);
   const { load } = actions;
   useEffect(() => {
@@ -241,7 +235,7 @@ function ConfirmDeactivate({
   onDone: (savedId?: string) => void;
 }) {
   const [state, submit, pending] = useActionState(orOffline(action), INITIAL_FORM_STATE);
-  useOnDone(state, () => onDone(state.savedId));
+  useOnAccepted(state, () => onDone(state.savedId));
 
   return (
     <Dialog open onOpenChange={(open) => !open && onCancel()}>

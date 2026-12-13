@@ -1,6 +1,6 @@
 'use client';
 
-import { useActionState, useEffect, useId, useState } from 'react';
+import { useActionState, useId, useState } from 'react';
 import { formatPesos } from '@/domain/money';
 import { differenceLabel, realMoneySummary, type AccountDifference } from '@/domain/reconciliation';
 import { Alert } from '@/components/ui/alert';
@@ -12,6 +12,7 @@ import { cn } from '@/lib/utils';
 import { INITIAL_FORM_STATE } from '../form-state';
 import { NotLoaded } from '../load-state';
 import { orOffline } from '../or-offline';
+import { useOnAccepted } from '../use-on-answer';
 import type { Reloading } from '../use-reloadable';
 import { AmountField } from '../libro/entry-form';
 import { noteRealMoneyAction } from './actions';
@@ -50,12 +51,10 @@ function RealMoneyForm({
   const note = typedNote ?? line.note ?? '';
   const [saved, setSaved] = useState(false);
 
-  useEffect(() => {
-    if (!state.done) return;
+  useOnAccepted(state, () => {
     setSaved(true);
     onSaved();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [state.done]);
+  });
 
   const change = (set: (value: string) => void) => (value: string) => {
     setSaved(false);

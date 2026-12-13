@@ -25,6 +25,7 @@ import { Select } from '@/components/ui/select';
 import { SavedToast } from '@/components/ui/toast';
 import { cn } from '@/lib/utils';
 import { INITIAL_FORM_STATE, type FormState } from '../form-state';
+import { useOnAccepted } from '../use-on-answer';
 import type { Reloading } from '../use-reloadable';
 import { useMemberCatalog } from './member-catalog';
 import { NewMemberDialog } from './new-member-dialog';
@@ -477,10 +478,7 @@ export function EntryForm({
     onTypeChange(next);
   }
 
-  const reported = useRef(0);
-  useEffect(() => {
-    if (!state.done || state.done <= reported.current) return;
-    reported.current = state.done;
+  useOnAccepted(state, () => {
     const another = layout === 'sheet' && kind === 'TITHE' && fund !== null;
     if (another) {
       setMember(null);
@@ -490,8 +488,7 @@ export function EntryForm({
       setTried(false);
     }
     onDone(state, another);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [state.done]);
+  });
 
   function check(event: FormEvent<HTMLFormElement>) {
     if (Object.keys(formProblems(type, values, allFunds)).length === 0) return;

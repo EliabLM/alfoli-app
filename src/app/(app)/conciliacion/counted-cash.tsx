@@ -1,6 +1,6 @@
 'use client';
 
-import { useActionState, useEffect, useState } from 'react';
+import { useActionState, useState } from 'react';
 import { AlertTriangle, Check, Pencil } from 'lucide-react';
 import { countedCashMessage, type CountedCash } from '@/domain/count';
 import { formatPesos } from '@/domain/money';
@@ -11,6 +11,7 @@ import { cn } from '@/lib/utils';
 import { INITIAL_FORM_STATE } from '../form-state';
 import { AmountField } from '../libro/entry-form';
 import { NotLoaded } from '../load-state';
+import { useOnAccepted } from '../use-on-answer';
 import type { Reloading } from '../use-reloadable';
 import { noteCountedCashAction } from './actions';
 import { orOffline } from '../or-offline';
@@ -54,10 +55,7 @@ function CountedCashForm({
   const [state, action, pending] = useActionState(note, INITIAL_FORM_STATE);
   const [amount, setAmount] = useState(typed(counted));
 
-  useEffect(() => {
-    if (state.done) onSaved();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [state.done]);
+  useOnAccepted(state, onSaved);
 
   return (
     <form action={action} noValidate aria-label="Efectivo contado" className="space-y-3">

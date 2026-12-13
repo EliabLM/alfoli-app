@@ -20,6 +20,7 @@ import { AmountField, MemberPicker } from '../libro/entry-form';
 import { RecordExpenseButton, useSavedExpense } from '../libro/record-entry';
 import { TitheTotalsCard } from '../libro/tithe-totals';
 import { NotLoaded } from '../load-state';
+import { useOnAccepted } from '../use-on-answer';
 import type { Reloading } from '../use-reloadable';
 import { useSendOnce } from '../use-send-once';
 import { recordEnvelopeAction } from './actions';
@@ -99,15 +100,13 @@ function EnvelopeForm({
     amountInput.current?.focus();
   }
 
-  useEffect(() => {
-    if (!state.done) return;
+  useOnAccepted(state, () => {
     setMember(null);
     setAnonymous(false);
     setAmount('');
     setSaved(true);
     onSaved();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [state.done]);
+  });
 
   return (
     <div>

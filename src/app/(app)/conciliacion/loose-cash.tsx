@@ -14,6 +14,7 @@ import { cn } from '@/lib/utils';
 import { INITIAL_FORM_STATE } from '../form-state';
 import { AmountField } from '../libro/entry-form';
 import { NotLoaded } from '../load-state';
+import { useOnAccepted } from '../use-on-answer';
 import type { Reloading } from '../use-reloadable';
 import { useSendOnce } from '../use-send-once';
 import { deleteLooseCashAction, saveLooseCashAction } from './actions';
@@ -44,13 +45,11 @@ function OfferingForm({
     if (editing) amountInput.current?.focus();
   }, [editing]);
 
-  useEffect(() => {
-    if (!state.done) return;
+  useOnAccepted(state, () => {
     setAmount('');
     setConcept('');
     onSaved(state.savedId);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [state.done]);
+  });
 
   return (
     <form action={action} noValidate aria-label="Ofrenda en efectivo" className="space-y-3">
@@ -103,10 +102,7 @@ function ConfirmDelete({
 }) {
   const [state, action, pending] = useActionState(remove, INITIAL_FORM_STATE);
 
-  useEffect(() => {
-    if (state.done) onDeleted();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [state.done]);
+  useOnAccepted(state, onDeleted);
 
   return (
     <Dialog open onOpenChange={(open) => !open && onCancel()}>

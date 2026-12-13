@@ -28,6 +28,7 @@ import { AmountField } from '../../libro/entry-form';
 import { NotLoaded } from '../../load-state';
 import { LoadMore, type Noun } from '../../load-more';
 import { NOT_DELETED, orOffline } from '../../or-offline';
+import { useOnAccepted } from '../../use-on-answer';
 import { useSendOnce } from '../../use-send-once';
 import { usePages, type PagesRequest } from '../../use-pages';
 import type { FundBook } from './load-fund-book';
@@ -84,10 +85,7 @@ function OutflowForm({
     sent.current = form.get('outflowId') ? { kind: 'edit', outflowId: String(form.get('outflowId')) } : { kind: 'new' };
     return (form.get('outflowId') ? orOffline(actions.edit) : record)(previous, form);
   }, INITIAL_FORM_STATE);
-  useEffect(() => {
-    if (state.done) onSaved(state, sent.current.kind === 'edit');
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [state.done]);
+  useOnAccepted(state, () => onSaved(state, sent.current.kind === 'edit'));
   const id = useId();
   const editing = mode.kind === 'edit';
   const title = editing ? 'Corregir salida' : 'Registrar salida';
@@ -149,10 +147,7 @@ function OutflowForm({
 
 function DeleteButton({ row, fundId, action, onDeleted }: { row: FundLedgerRow; fundId: string; action: Action; onDeleted: () => void }) {
   const [state, submit, pending] = useActionState(orOffline(action, NOT_DELETED), INITIAL_FORM_STATE);
-  useEffect(() => {
-    if (state.done) onDeleted();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [state.done]);
+  useOnAccepted(state, onDeleted);
   return (
     <form action={submit} className="contents">
       <input type="hidden" name="outflowId" value={row.id} />

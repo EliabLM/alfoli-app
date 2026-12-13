@@ -1,6 +1,6 @@
 'use client';
 
-import { useActionState, useEffect, useId, useRef, useState } from 'react';
+import { useActionState, useId, useRef, useState } from 'react';
 import Link from 'next/link';
 import { ArrowLeftRight, ChevronLeft, Lock } from 'lucide-react';
 import { formatPesos } from '@/domain/money';
@@ -19,6 +19,7 @@ import { transferPath } from '../libro/transfer-path';
 import { NotLoaded } from '../load-state';
 import { orOffline } from '../or-offline';
 import { MORE_HREF } from '../navigation';
+import { useOnAccepted, useOnRefused } from '../use-on-answer';
 import { useReloadable } from '../use-reloadable';
 
 type Action = (state: FormState, form: FormData) => Promise<FormState>;
@@ -28,20 +29,13 @@ const COLUMNS = '@xl:grid-cols-[minmax(0,1fr)_7rem_6rem_14.5rem] @xl:gap-x-3';
 
 const cleaned = (name: string) => name.trim().replace(/\s+/g, ' ');
 
-function useOnDone(state: FormState, onDone: () => void) {
-  useEffect(() => {
-    if (state.done) onDone();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [state.done]);
-}
-
 function NewAccountForm({ action, onCreated }: { action: Action; onCreated: (name: string) => void }) {
   const [state, submit, pending] = useActionState(
     orOffline(action, 'No se creó la cuenta. Revise la conexión e intente de nuevo.'),
     INITIAL_FORM_STATE,
   );
   const [name, setName] = useState('');
-  useOnDone(state, () => {
+  useOnAccepted(state, () => {
     onCreated(cleaned(name));
     setName('');
   });
@@ -85,7 +79,7 @@ function RenameForm({
   const [state, submit, pending] = useActionState(orOffline(action), INITIAL_FORM_STATE);
   const [name, setName] = useState(account.name);
   const id = useId();
-  useOnDone(state, () => onRenamed(cleaned(name)));
+  useOnAccepted(state, () => onRenamed(cleaned(name)));
 
   return (
     <form action={submit} noValidate className="col-span-full flex max-w-sm flex-col gap-2">
@@ -126,11 +120,8 @@ function AccountRow({
   const nameId = useId();
   const cash = account.kind === 'CASH';
   const asked = useRef('');
-  useOnDone(change, () => onChanged(asked.current));
-  useEffect(() => {
-    if (change.error && !change.offline) onRefused();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [change]);
+  useOnAccepted(change, () => onChanged(asked.current));
+  useOnRefused(change, onRefused);
 
   return (
     <li
