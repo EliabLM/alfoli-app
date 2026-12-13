@@ -25,12 +25,17 @@ export type OptionsFilter = Named & {
   allCount?: number;
   selected: string[];
   multiple?: boolean;
+  direct?: boolean;
   sheet: 'chips' | 'select';
   all?: string;
   onChange: (selected: string[]) => void;
 };
 
 export type Filter = DatesFilter | OptionsFilter | SearchFilter;
+
+const pillClass =
+  'inline-flex h-9 max-w-64 cursor-pointer items-center gap-1.5 rounded-full border border-input bg-card px-3 text-[13px] font-medium whitespace-nowrap outline-none focus-visible:ring-[3px] focus-visible:ring-ring/40';
+const PILL_ON = 'border-primary bg-accent font-semibold text-accent-foreground';
 
 const BACKWARDS = 'La fecha Desde va después de Hasta. Cámbiela para filtrar.';
 
@@ -207,10 +212,7 @@ function Pill({ filter }: { filter: Filter }) {
         aria-expanded={open}
         aria-label={on ? `${filter.label}: ${text}` : filter.label}
         onClick={() => setOpen(!open)}
-        className={cn(
-          'inline-flex h-9 max-w-64 cursor-pointer items-center gap-1.5 rounded-full border border-input bg-card px-3 text-[13px] font-medium whitespace-nowrap outline-none focus-visible:ring-[3px] focus-visible:ring-ring/40',
-          on && 'border-primary bg-accent font-semibold text-accent-foreground',
-        )}
+        className={cn(pillClass, on && PILL_ON)}
       >
         {filter.type === 'dates' && <CalendarDays aria-hidden="true" className="size-3.5 flex-none" />}
         <span className="truncate">{text}</span>
@@ -231,6 +233,23 @@ function Pill({ filter }: { filter: Filter }) {
       )}
     </div>
   );
+}
+
+function DirectOptions({ filter }: { filter: OptionsFilter }) {
+  return filter.options.map((option) => {
+    const on = filter.selected.includes(option.value);
+    return (
+      <button
+        key={option.value}
+        type="button"
+        aria-pressed={on}
+        onClick={() => filter.onChange(choose(filter, option.value))}
+        className={cn(pillClass, on && PILL_ON)}
+      >
+        {option.label}
+      </button>
+    );
+  });
 }
 
 function ChoiceList({ filter }: { filter: OptionsFilter }) {
@@ -260,7 +279,7 @@ function SheetField({ filter }: { filter: Filter }) {
         <b id={id} className="text-[15px]">
           {filter.label}
         </b>
-        {filter.type === 'options' && filter.multiple && <span className="text-[13px] text-muted-foreground">Puede escoger varios</span>}
+        {filter.type === 'options' && filter.multiple && !filter.direct && <span className="text-[13px] text-muted-foreground">Puede escoger varios</span>}
       </div>
       {filter.type === 'dates' ? (
         <DateFields filter={filter} />
@@ -371,9 +390,13 @@ export function FilterBar({ title, titleId, inline, groupLabel, sheetTitle, filt
         ) : (
           <>
             <div role="group" aria-label={groupLabel} className="hidden flex-wrap gap-2 md:flex">
-              {filters.map((filter) => (
-                <Pill key={filter.key} filter={filter} />
-              ))}
+              {filters.map((filter) =>
+                filter.type === 'options' && filter.direct ? (
+                  <DirectOptions key={filter.key} filter={filter} />
+                ) : (
+                  <Pill key={filter.key} filter={filter} />
+                ),
+              )}
             </div>
             <Button
               type="button"
@@ -454,7 +477,7 @@ export function NoResults({ title, onClear, children }: { title: string; onClear
         <SearchX aria-hidden="true" className="size-6" />
       </span>
       <b className="text-base">{title}</b>
-      <span className="text-sm text-muted-foreground">Los datos siguen ahí: pruebe con otras fechas o quite los filtros.</span>
+      <span className="text-sm text-muted-foreground">Los datos siguen ahí: pruebe con otros filtros o quítelos.</span>
       <Button type="button" onClick={onClear}>
         Quitar filtros
       </Button>

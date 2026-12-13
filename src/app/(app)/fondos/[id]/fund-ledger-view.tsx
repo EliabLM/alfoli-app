@@ -2,7 +2,10 @@
 
 import { useActionState, useEffect, useId, useRef, useState } from 'react';
 import Link from 'next/link';
+import { usePathname, useSearchParams } from 'next/navigation';
 import { ChevronLeft, Pencil, Repeat, Trash2, Undo2 } from 'lucide-react';
+import { activeRange } from '@/domain/date-filters';
+import { fundFiltersToQuery, FUND_SIDES, readFundFilters, type FundLedgerFilters, type FundSide } from '@/domain/fund-ledger-filters';
 import { outflowInput, repeatOutflow, type FundLedgerRow, type OutflowInput } from '@/domain/fund-ledger';
 import { formatPesos, type Cents } from '@/domain/money';
 import { dayLabel } from '@/domain/time';
@@ -15,24 +18,29 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Toast } from '@/components/ui/toast';
 import { cn } from '@/lib/utils';
+import { FilterBar, ListSection, NoResults, type Filter } from '../../filter-bar';
 import { INITIAL_FORM_STATE, type FormState } from '../../form-state';
 import { AmountField } from '../../libro/entry-form';
+import { NotLoaded } from '../../load-state';
+import { LoadMore, type Noun } from '../../load-more';
 import { NOT_DELETED, orOffline } from '../../or-offline';
 import { useSendOnce } from '../../use-send-once';
+import { usePages, type PagesRequest } from '../../use-pages';
+import type { FundBook } from './load-fund-book';
 
 type Action = (state: FormState, form: FormData) => Promise<FormState>;
 export type OutflowActions = { record: Action; edit: Action; remove: Action };
 
 export type FundLedgerViewProps = {
   fund: { id: string; name: string; active: boolean };
-  rows: FundLedgerRow[];
-  balance: Cents;
-  negative: boolean;
+  initial: FundBook;
+  load: (request: PagesRequest) => Promise<FundBook>;
   canWrite: boolean;
   today: string;
   actions: OutflowActions;
 };
 
+const MOVEMENTS: Noun = ['movimiento', 'movimientos'];
 const COLUMNS = '@min-[40rem]:grid-cols-[6rem_minmax(0,1fr)_6.5rem_6.5rem_7rem] @min-[40rem]:gap-x-3';
 
 type Mode = { kind: 'new' } | { kind: 'edit'; outflowId: string };
@@ -48,6 +56,7 @@ function OutflowForm({
   onValues,
   onCancel,
   onSaved,
+  onEarlier,
   actions,
   formRef,
 }: {
@@ -58,11 +67,12 @@ function OutflowForm({
   onValues: (values: OutflowInput) => void;
   onCancel: () => void;
   onSaved: (state: FormState, edited: boolean) => void;
+  onEarlier: () => void;
   actions: OutflowActions;
   formRef: React.RefObject<HTMLFormElement | null>;
 }) {
   const sent = useRef<Mode>(mode);
-  const record = useSendOnce(actions.record);
+  const record = useSendOnce(actions.record, onEarlier);
   const [state, submit, pending] = useActionState((previous: FormState, form: FormData) => {
     sent.current = form.get('outflowId') ? { kind: 'edit', outflowId: String(form.get('outflowId')) } : { kind: 'new' };
     return (form.get('outflowId') ? orOffline(actions.edit) : record)(previous, form);
@@ -260,13 +270,50 @@ function Movement({
   );
 }
 
-export function FundLedgerView({ fund, rows, balance, negative, canWrite, today, actions }: FundLedgerViewProps) {
+export function FundLedgerView({ fund, initial, load, canWrite, today, actions }: FundLedgerViewProps) {
+  const params = useSearchParams();
+  const pathname = usePathname();
+  const asked = readFundFilters(params);
+  const { data: book, filtering: waiting, status, reload, retry, more, moreStatus } = usePages(initial, load, fundFiltersToQuery(asked));
+  const refresh = useRef(reload);
+  useEffect(() => refresh.current(), []);
   const [mode, setMode] = useState<Mode>({ kind: 'new' });
   const [values, setValues] = useState<OutflowInput>(EMPTY(today));
   const [message, setMessage] = useState<Message | null>(null);
   const formRef = useRef<HTMLFormElement>(null);
   const canRecord = canWrite && fund.active;
+  const current = status === 'ready';
+  const { balance, negative, movementCount } = book;
+  const { rows, total } = book.page;
+  const range = activeRange(book.filters);
+  const filtered = Boolean(range.from || range.to || book.filters.sides?.length);
 
+  const setFilters = (next: FundLedgerFilters) => {
+    const query = fundFiltersToQuery(next);
+    window.history.replaceState(null, '', query ? `${pathname}?${query}` : pathname);
+  };
+  const clear = () => setFilters({});
+  const filters: Filter[] = [
+    {
+      key: 'dates',
+      label: 'Fechas',
+      type: 'dates',
+      range: { from: asked.from, to: asked.to },
+      today,
+      onChange: (next) => setFilters({ sides: asked.sides, ...next }),
+    },
+    {
+      key: 'sides',
+      label: 'Entra o sale',
+      type: 'options',
+      options: FUND_SIDES.map((side) => ({ value: side.id, label: side.label })),
+      selected: asked.sides ?? [],
+      multiple: true,
+      direct: true,
+      sheet: 'chips',
+      onChange: (sides) => setFilters({ ...asked, sides: sides as FundSide[] }),
+    },
+  ];
   const startNew = () => {
     setMode({ kind: 'new' });
     setValues(EMPTY(today));
@@ -286,10 +333,11 @@ export function FundLedgerView({ fund, rows, balance, negative, canWrite, today,
         : { text: edited ? 'Se corrigió la salida.' : 'Se registró la salida.', warning: false },
     );
     startNew();
+    reload(state.savedId);
   };
 
   return (
-    <main className="mx-auto max-w-6xl px-4 py-6 md:py-8">
+    <main className="mx-auto max-w-6xl px-4 pt-6 pb-24 md:pt-8 md:pb-12">
       <Link href="/fondos" className="inline-flex h-11 items-center gap-1 text-sm font-medium text-primary hover:underline sm:h-9">
         <ChevronLeft aria-hidden="true" className="size-4" />
         Fondos
@@ -297,11 +345,13 @@ export function FundLedgerView({ fund, rows, balance, negative, canWrite, today,
       <h1 className="text-[28px] leading-[34px] font-semibold break-words md:text-[32px] md:leading-10">{fund.name}</h1>
       <p className="mt-1 text-muted-foreground">Libro del fondo: lo que entra por el reparto y lo que sale con cada salida.</p>
 
-      <Card className="mt-5 flex flex-wrap items-baseline justify-between gap-2 p-4">
-        <span className="text-sm font-medium text-muted-foreground">Saldo del fondo</span>
-        <span className={cn('font-serif text-[28px] font-semibold tabular-nums', negative && 'text-destructive')}>{formatPesos(balance)}</span>
-      </Card>
-      {negative && (
+      {current && (
+        <Card className="mt-5 flex flex-wrap items-baseline justify-between gap-2 p-4">
+          <span className="text-sm font-medium text-muted-foreground">Saldo del fondo</span>
+          <span className={cn('font-serif text-[28px] font-semibold tabular-nums', negative && 'text-destructive')}>{formatPesos(balance)}</span>
+        </Card>
+      )}
+      {current && negative && (
         <Alert variant="destructive" className="mt-3">
           El fondo quedó en negativo. Revise las salidas.
         </Alert>
@@ -322,51 +372,90 @@ export function FundLedgerView({ fund, rows, balance, negative, canWrite, today,
             onValues={setValues}
             onCancel={startNew}
             onSaved={saved}
+            onEarlier={() => reload()}
             actions={actions}
             formRef={formRef}
           />
         )}
-        <Card asChild className="min-w-0 flex-1 overflow-hidden">
-          <section aria-labelledby="fund-movements" className="@container">
-            <h2 id="fund-movements" className="border-b border-border px-4 py-3 text-lg font-semibold">
-              Movimientos
-            </h2>
-            {rows.length > 0 && (
-              <div
-                aria-hidden="true"
-                className={cn('hidden border-b border-border px-4 py-2.5 text-xs font-semibold tracking-[.04em] text-muted-foreground uppercase @min-[40rem]:grid', COLUMNS)}
-              >
-                <span>Fecha</span>
-                <span>Concepto</span>
-                <span className="text-right">Entra</span>
-                <span className="text-right">Sale</span>
-                <span className="text-right">Saldo</span>
-              </div>
-            )}
-            {rows.length === 0 ? (
-              <p className="px-4 py-8 text-center text-[15px] text-muted-foreground">Este fondo todavía no tiene movimientos.</p>
+        <div className="min-w-0 flex-1">
+          <ListSection titleId="fund-movements">
+            {!current || (movementCount === 0 && !waiting) ? (
+              <>
+                <h2 id="fund-movements" className="text-lg font-semibold md:border-b md:border-border md:px-4 md:py-3">
+                  Movimientos
+                </h2>
+                {current ? (
+                  <p className="px-4 py-8 text-center text-[15px] text-muted-foreground">Este fondo todavía no tiene movimientos.</p>
+                ) : (
+                  <div className="md:p-4">
+                    <NotLoaded reloading={{ status, retry }} what="los movimientos" detail="Lo que ya registró está guardado." />
+                  </div>
+                )}
+              </>
             ) : (
-              <ul>
-                {rows.map((row) => (
-                  <Movement
-                    key={row.id}
-                    row={row}
-                    fundId={fund.id}
-                    canWrite={canWrite}
-                    canRecord={canRecord}
-                    actions={actions}
-                    onRepeat={() => open({ kind: 'new' }, repeatOutflow(row, today))}
-                    onEdit={() => open({ kind: 'edit', outflowId: row.id }, outflowInput(row))}
-                    onDeleted={() => {
-                      setMessage({ text: 'Se borró la salida.', warning: false });
-                      if (mode.kind === 'edit' && mode.outflowId === row.id) startNew();
-                    }}
+              <>
+                <FilterBar
+                  title="Movimientos"
+                  titleId="fund-movements"
+                  groupLabel="Filtros del libro del fondo"
+                  sheetTitle="Filtrar el libro del fondo"
+                  filters={filters}
+                  shown={rows.length}
+                  total={total}
+                  noun={MOVEMENTS}
+                  waiting={waiting}
+                  onClear={clear}
+                />
+                {total === 0 && !waiting ? (
+                  <NoResults title="Ningún movimiento del fondo coincide con los filtros." onClear={clear} />
+                ) : (
+                  <div className="@container overflow-hidden rounded-xl border border-border bg-card md:rounded-none md:border-0">
+                    <div
+                      aria-hidden="true"
+                      className={cn('hidden border-b border-border px-4 py-2.5 text-xs font-semibold tracking-[.04em] text-muted-foreground uppercase @min-[40rem]:grid', COLUMNS)}
+                    >
+                      <span>Fecha</span>
+                      <span>Concepto</span>
+                      <span className="text-right">Entra</span>
+                      <span className="text-right">Sale</span>
+                      <span className="text-right">Saldo</span>
+                    </div>
+                    <ul aria-busy={waiting} className={cn(waiting && 'opacity-60')}>
+                      {rows.map((row) => (
+                        <Movement
+                          key={row.id}
+                          row={row}
+                          fundId={fund.id}
+                          canWrite={canWrite}
+                          canRecord={canRecord}
+                          actions={actions}
+                          onRepeat={() => open({ kind: 'new' }, repeatOutflow(row, today))}
+                          onEdit={() => open({ kind: 'edit', outflowId: row.id }, outflowInput(row))}
+                          onDeleted={() => {
+                            setMessage({ text: 'Se borró la salida.', warning: false });
+                            if (mode.kind === 'edit' && mode.outflowId === row.id) startNew();
+                            reload();
+                          }}
+                        />
+                      ))}
+                    </ul>
+                  </div>
+                )}
+                {!waiting && (
+                  <LoadMore
+                    shown={rows.length}
+                    total={total}
+                    noun={MOVEMENTS}
+                    filtered={filtered}
+                    status={moreStatus}
+                    onMore={more}
+                    className="md:border-t md:border-border md:px-4 md:py-4"
                   />
-                ))}
-              </ul>
+                )}
+              </>
             )}
-          </section>
-        </Card>
+          </ListSection>
+        </div>
       </div>
 
       {message && (

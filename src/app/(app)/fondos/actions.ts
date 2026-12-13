@@ -1,6 +1,5 @@
 'use server';
 
-import { revalidatePath } from 'next/cache';
 import { requireAppAccess } from '@/server/current';
 import { getDb } from '@/server/db';
 import type { FundsOverview } from '@/domain/fund-ledger';
@@ -16,6 +15,8 @@ import {
 } from '@/server/treasury';
 import type { FormState } from '../form-state';
 import { runTreasuryAction } from '../run-treasury-action';
+import type { PagesRequest } from '../use-pages';
+import { loadFundBook, type FundBook } from './[id]/load-fund-book';
 
 export type { FormState };
 
@@ -56,21 +57,23 @@ const outflowInput = (form: FormData) => ({
   amount: String(form.get('amount') ?? ''),
 });
 
-const inFund = (form: FormData, operation: (userId: string) => Promise<unknown>) =>
-  runTreasuryAction(`/fondos/${String(form.get('fundId') ?? '')}`, operation);
+export async function loadFundLedgerAction(fundId: string, request: PagesRequest): Promise<FundBook> {
+  const { user } = await requireAppAccess();
+  const book = await loadFundBook(user.id, fundId, request);
+  if (!book) throw new Error('Fund ledger not found');
+  return book;
+}
 
 export async function recordOutflowAction(_state: FormState, form: FormData): Promise<FormState> {
   const fundId = String(form.get('fundId') ?? '');
   const submissionId = String(form.get('submissionId') ?? '');
-  const state = await inFund(form, (userId) => recordOutflow(getDb(), userId, fundId, { ...outflowInput(form), submissionId }));
-  if (state.earlier) revalidatePath(`/fondos/${fundId}`);
-  return state;
+  return run((userId) => recordOutflow(getDb(), userId, fundId, { ...outflowInput(form), submissionId }));
 }
 
 export async function editOutflowAction(_state: FormState, form: FormData): Promise<FormState> {
-  return inFund(form, (userId) => editOutflow(getDb(), userId, String(form.get('outflowId') ?? ''), outflowInput(form)));
+  return run((userId) => editOutflow(getDb(), userId, String(form.get('outflowId') ?? ''), outflowInput(form)));
 }
 
 export async function deleteOutflowAction(_state: FormState, form: FormData): Promise<FormState> {
-  return inFund(form, (userId) => deleteOutflow(getDb(), userId, String(form.get('outflowId') ?? '')));
+  return run((userId) => deleteOutflow(getDb(), userId, String(form.get('outflowId') ?? '')));
 }

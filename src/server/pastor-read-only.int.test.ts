@@ -106,6 +106,7 @@ const NOT_WRITES = new Set([
   'listAuditLog',
   'getAuditEntry',
   'getFundLedger',
+  'getFundLedgerPage',
   'getFundsOverview',
   'loadOutflows',
   'loadDistribution',

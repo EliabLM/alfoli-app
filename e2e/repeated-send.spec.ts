@@ -1,7 +1,8 @@
-import { expect, test, type Locator, type Page, type TestInfo } from '@playwright/test';
+import { expect, test, type Page, type TestInfo } from '@playwright/test';
 import { createDb } from '../src/server/db';
 import { createFund } from '../src/server/treasury';
 import { showPart } from './count-page';
+import { sendLosingTheResponse } from './lost-response';
 import { entryLine, openAccountTransfer, openRecord, pickAccount, pickFund } from './ledger-page';
 import { goTo } from './navigation';
 import { registerChurch, signInAndAccept } from './own-church';
@@ -20,19 +21,6 @@ async function setAsideFund(email: string) {
   } finally {
     await db.$disconnect();
   }
-}
-
-async function sendLosingTheResponse(page: Page, form: Locator, button: string) {
-  let lost = false;
-  await page.route('**/*', async (route) => {
-    if (lost || !route.request().headers()['next-action']) return route.fallback();
-    lost = true;
-    await route.fetch();
-    await route.abort('internetdisconnected');
-  });
-  await form.getByRole('button', { name: button }).click();
-  await expect(form.getByRole('alert')).toContainText('No sabemos si se guardó');
-  await page.unrouteAll();
 }
 
 test('repetir un envío sin respuesta en el conteo no registra la plata dos veces', async ({ page }, testInfo) => {

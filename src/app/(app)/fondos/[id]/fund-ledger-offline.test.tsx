@@ -1,9 +1,16 @@
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { FundLedgerRow } from '@/domain/fund-ledger';
 import type { FormState } from '../../form-state';
 import { UNSURE_IF_SAVED } from '../../or-offline';
+import { fundBook } from './fund-book.fixtures';
 import { FundLedgerView } from './fund-ledger-view';
+
+vi.mock('next/navigation', async (original) => ({
+  ...(await original<typeof import('next/navigation')>()),
+  usePathname: () => '/fondos/f-1',
+  useSearchParams: () => new URLSearchParams(),
+}));
 
 const offline = async () => {
   throw new TypeError('Failed to fetch');
@@ -33,9 +40,8 @@ const renderView = (record: (state: FormState, form: FormData) => Promise<FormSt
   render(
     <FundLedgerView
       fund={{ id: 'f-1', name: 'Fondo inventado', active: true }}
-      rows={[ROW]}
-      balance={900_000n}
-      negative={false}
+      initial={fundBook([ROW], { balance: 900_000n })}
+      load={async () => fundBook([ROW], { balance: 900_000n })}
       canWrite
       today="2026-12-12"
       actions={{ record, edit: offline, remove: offline }}

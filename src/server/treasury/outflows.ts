@@ -10,6 +10,7 @@ import {
   type OutflowInput,
   type PlannedOutflow,
 } from '@/domain/fund-ledger';
+import { fundLedgerPage, type FundLedgerPage, type FundLedgerPageRequest } from '@/domain/fund-ledger-page';
 import type { Fund } from '@/domain/funds';
 import { centsFromDecimal, decimalFromCents } from '@/domain/money';
 import type { Warning } from '@/domain/warnings';
@@ -65,19 +66,36 @@ export async function loadReconciliationNames(tx: Tx) {
   return rows.map(({ id, fortnight, opening }) => ({ id, fortnight: dateOnly(fortnight), opening }));
 }
 
+async function loadFundBook(tx: Tx, fundId: string) {
+  if (!UUID.test(fundId)) return null;
+  const fund = (await loadFunds(tx)).find((candidate) => candidate.id === fundId);
+  if (!fund || !isSetAside(fund)) return null;
+  const entries = await loadEntries(tx);
+  const outflows = await loadOutflows(tx);
+  const openings = await loadOpenings(tx);
+  const book = fundLedger(fund, entries, outflows, await loadReconciliationNames(tx), openings);
+  return { fund, book, sources: [...entries, ...outflows, ...openings] };
+}
+
 export function getFundLedger(db: Db, userId: string, fundId: string): Promise<FundLedgerView | null> {
   return inChurchOf(db, userId, async ({ tx }) => {
-    if (!UUID.test(fundId)) return null;
-    const fund = (await loadFunds(tx)).find((candidate) => candidate.id === fundId);
-    if (!fund || !isSetAside(fund)) return null;
-    const book = fundLedger(
-      fund,
-      await loadEntries(tx),
-      await loadOutflows(tx),
-      await loadReconciliationNames(tx),
-      await loadOpenings(tx),
-    );
-    return { ...book, fund };
+    const loaded = await loadFundBook(tx, fundId);
+    return loaded && { ...loaded.book, fund: loaded.fund };
+  });
+}
+
+export type FundBookPage = FundLedgerPage & { fund: Fund; revision: number };
+
+export function getFundLedgerPage(
+  db: Db,
+  userId: string,
+  fundId: string,
+  request: FundLedgerPageRequest = {},
+): Promise<FundBookPage | null> {
+  return inChurchOf(db, userId, async ({ tx }) => {
+    const revision = await tx.auditLog.count();
+    const loaded = await loadFundBook(tx, fundId);
+    return loaded && { ...fundLedgerPage(loaded.book, loaded.sources, request), fund: loaded.fund, revision };
   });
 }
 

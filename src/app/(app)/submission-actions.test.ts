@@ -60,7 +60,7 @@ describe('el identificador del envío llega al servicio (issue 301)', () => {
 });
 
 describe('una salida que ya había quedado guardada (issue 305)', () => {
-  it('avisa y vuelve a pedir el libro del fondo', async () => {
+  it('avisa para que la pantalla vuelva a pedir, sin recargar la ruta (issue 262)', async () => {
     service.recordOutflow.mockRejectedValueOnce(new errors.EarlierSubmissionError('El envío anterior sí quedó guardado'));
     const form = new FormData();
     form.set('fundId', 'f-1');
@@ -68,6 +68,6 @@ describe('una salida que ya había quedado guardada (issue 305)', () => {
     const state = await recordOutflowAction(INITIAL_FORM_STATE, form);
 
     expect(state).toMatchObject({ error: 'El envío anterior sí quedó guardado', earlier: true });
-    expect(revalidatePath).toHaveBeenCalledWith('/fondos/f-1');
+    expect(revalidatePath).not.toHaveBeenCalled();
   });
 });

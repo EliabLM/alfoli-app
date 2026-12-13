@@ -1,8 +1,15 @@
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { FundLedgerRow } from '@/domain/fund-ledger';
 import type { FormState } from '../../form-state';
+import { fundBook } from './fund-book.fixtures';
 import { FundLedgerView, type OutflowActions } from './fund-ledger-view';
+
+vi.mock('next/navigation', async (original) => ({
+  ...(await original<typeof import('next/navigation')>()),
+  usePathname: () => '/fondos/f-dd',
+  useSearchParams: () => new URLSearchParams(),
+}));
 
 const base = { reconciled: false, reversed: false, reversible: false, reversal: null };
 const ROWS: FundLedgerRow[] = [
@@ -55,9 +62,8 @@ function renderView({ canWrite = true, active = true, rows = ROWS, balance = 6_0
   render(
     <FundLedgerView
       fund={fund}
-      rows={rows}
-      balance={balance}
-      negative={negative}
+      initial={fundBook(rows, { balance, negative })}
+      load={async () => fundBook(rows, { balance, negative })}
       canWrite={canWrite}
       today="2026-12-11"
       actions={fake.actions}
@@ -100,7 +106,7 @@ describe('the ledger of a fund (issue 170)', () => {
     renderView({ canWrite: false });
 
     expect(screen.queryByRole('form')).toBeNull();
-    expect(screen.queryAllByRole('button')).toEqual([]);
+    for (const name of ['Repetir', 'Corregir', 'Borrar']) expect(screen.queryByRole('button', { name })).toBeNull();
     expect(screen.queryByRole('link', { name: /Anular|Editar/ })).toBeNull();
   });
 
@@ -108,7 +114,7 @@ describe('the ledger of a fund (issue 170)', () => {
     renderView({ active: false, balance: 0n });
 
     expect(screen.queryByRole('form')).toBeNull();
-    expect(screen.queryAllByRole('button')).toEqual([]);
+    for (const name of ['Repetir', 'Corregir', 'Borrar']) expect(screen.queryByRole('button', { name })).toBeNull();
     expect(screen.getByText('Este fondo está desactivado: reactívelo en Fondos para registrar o corregir salidas.')).toBeTruthy();
     expect(movement('Baterista: Luis Pérez').getByText('Sale $80.000')).toBeTruthy();
   });

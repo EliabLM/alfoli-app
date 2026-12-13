@@ -1,6 +1,6 @@
 # Las listas largas se filtran en el servidor y van por páginas
 
-Con cinco mil movimientos, abrir el Libro mandaba 18 MB al navegador. Ahora el servidor filtra toda la historia y entrega 30 filas, y «Cargar más» trae las 30 siguientes. Lo usan el Libro, la Bitácora, las conciliaciones cerradas y Miembros; las demás tablas del spec [#255](https://github.com/EliabLM/alfoli-app/issues/255) parten de las mismas piezas.
+Con cinco mil movimientos, abrir el Libro mandaba 18 MB al navegador. Ahora el servidor filtra toda la historia y entrega 30 filas, y «Cargar más» trae las 30 siguientes. Lo usan las cinco tablas del spec [#255](https://github.com/EliabLM/alfoli-app/issues/255): el Libro, el Libro del fondo, las conciliaciones cerradas, Miembros y la Bitácora.
 
 - **En el Libro se calcula todo y después se filtra y se parte.** El servicio lee todos los movimientos, el dominio suma el saldo de cada uno sobre el libro entero y solo entonces se filtra y se toma la página ([0011](0011-los-saldos-se-suman-del-libro.md)). Los saldos por cuenta, el sobregiro y los totales de diezmos salen de ese mismo cálculo, así que ni un filtro ni una página los cambia. No se suma en SQL: serían dos reglas de saldo que mantener iguales.
 - **El cursor es una posición, no una fila ni un número de página.** En el Libro es la fecha, el instante en que se registró y el id, el orden con el que se suma el saldo. Si algo se registra, se corrige o se borra, incluso la fila de donde salió el cursor, la página siguiente empieza en el mismo lugar.
@@ -40,6 +40,13 @@ En la dirección van `buscar`, tal como se escribió, y `estado`. La dirección 
 
 La lista completa se sigue leyendo donde se escoge o se compara un nombre: el Libro, el conteo, la ventana de miembro nuevo y la ficha, cuando un guardado se rechaza, para ofrecer activar al repetido aunque no esté en pantalla.
 
+## El Libro del fondo
+
+- **Como el Libro, se calcula entero y después se filtra y se parte.** `fundLedger` suma el saldo de cada fila sobre toda la historia del fondo y `fundLedgerPage` filtra y toma la página. El saldo del fondo y el aviso de negativo salen del mismo cálculo. El cursor y la revisión son los del Libro.
+- **Entra / Sale dice de qué lado es el movimiento, no en qué columna sale** (`fundSide`). Entra: el saldo inicial, los traslados que le llegaron y los ingresos viejos. Sale: las salidas y los gastos y traslados viejos que salieron del fondo. Una anulación cae del lado de lo que anula, aunque su plata vaya al contrario: la de un gasto viejo sale en «Sale» con su monto en la columna Entra, y la de un traslado del reparto, en «Entra» con su monto en la columna Sale. Así cada movimiento aparece junto a su anulación. En la dirección va como `sentido`, con las palabras `entra` y `sale`; con las dos, o con ninguna, salen todos.
+- **Las salidas no revalidan la ruta,** como lo demás que guarda una pantalla con estado ([0045](0045-la-pantalla-vuelve-a-pedir-los-datos.md)): al refrescarla llegaría solo la primera página. Después de registrar, corregir o borrar, o al saber que un envío anterior sí quedó ([0061](0061-repetir-un-envio-no-registra-dos-veces.md)), la pantalla pide tantas filas como tenía. La salida guardada se baja a buscar si los filtros la dejan ver.
+- **Al abrirse vuelve a pedir,** porque un movimiento viejo se corrige o se anula en otra pantalla.
+
 ## Las fechas
 
 - En la dirección van `desde` y `hasta` como días (`AAAA-MM-DD`). Un atajo escribe las dos, así que el enlace dice lo mismo otro día; el atajo se ve marcado cuando las fechas coinciden con él.
@@ -62,8 +69,8 @@ Mientras hay resumen, reemplaza la tarjeta de los saldos por cuenta; la cuenta s
 
 ## La barra
 
-`FilterBar` recibe los filtros como datos (fechas, búsqueda, u opciones de una o varias) y pinta las píldoras del PC, la hoja del celular y los filtros puestos. Con `inline` no hay píldoras ni hoja: la búsqueda y las opciones, de a una, quedan a la vista, como en Miembros. Cada tabla pasa los suyos; `ListSection` la deja pegada arriba en el celular y `NoResults` es el «sin resultados».
+`FilterBar` recibe los filtros como datos (fechas, búsqueda, u opciones de una o varias) y pinta las píldoras del PC, la hoja del celular y los filtros puestos. Unas opciones con `direct` van a la vista en la barra, sin menú. Con `inline` no hay píldoras ni hoja: la búsqueda y las opciones, de a una, quedan a la vista, como en Miembros. Cada tabla pasa los suyos; `ListSection` la deja pegada arriba en el celular y `NoResults` es el «sin resultados».
 
 Las piezas comunes son `pageOf` y `pageFrom` (`src/domain/pagination.ts`), `src/domain/query-filters.ts`, `src/domain/date-filters.ts`, `usePages`, `LoadMore` y `FilterBar`.
 
-Aplica a: `src/domain/pagination.ts`, `src/domain/query-filters.ts`, `src/domain/date-filters.ts`, `src/domain/audit-filters.ts`, `src/domain/entry-kinds.ts`, `src/domain/range-summary.ts`, `src/domain/ledger-filters.ts`, `src/domain/ledger-page.ts`, `src/domain/reconciliation-page.ts`, `src/domain/members.ts`, `src/domain/member-filters.ts`, `src/domain/member-page.ts`, `src/server/treasury/ledger.ts`, `src/server/treasury/audit.ts`, `src/server/treasury/reconciliations.ts`, `src/server/treasury/members.ts`, `src/app/(app)/use-pages.ts`, `src/app/(app)/load-more.tsx`, `src/app/(app)/filter-bar.tsx`, `src/app/(app)/libro`, `src/app/(app)/bitacora`, `src/app/(app)/conciliacion` y `src/app/(app)/miembros`.
+Aplica a: `src/domain/pagination.ts`, `src/domain/query-filters.ts`, `src/domain/date-filters.ts`, `src/domain/audit-filters.ts`, `src/domain/entry-kinds.ts`, `src/domain/range-summary.ts`, `src/domain/ledger-filters.ts`, `src/domain/ledger-page.ts`, `src/domain/fund-ledger-filters.ts`, `src/domain/fund-ledger-page.ts`, `src/domain/reconciliation-page.ts`, `src/domain/members.ts`, `src/domain/member-filters.ts`, `src/domain/member-page.ts`, `src/server/treasury/ledger.ts`, `src/server/treasury/audit.ts`, `src/server/treasury/reconciliations.ts`, `src/server/treasury/outflows.ts`, `src/server/treasury/members.ts`, `src/app/(app)/use-pages.ts`, `src/app/(app)/load-more.tsx`, `src/app/(app)/filter-bar.tsx`, `src/app/(app)/libro`, `src/app/(app)/bitacora`, `src/app/(app)/conciliacion`, `src/app/(app)/miembros` y `src/app/(app)/fondos/[id]`.
