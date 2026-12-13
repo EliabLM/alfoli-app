@@ -445,7 +445,7 @@ describe('«Crear fondo» from the distribution (issue 174)', () => {
     create('Ayuda social');
     await waitFor(() => expect(reload).toHaveBeenCalledTimes(1));
     expect(createFund.mock.calls[0][1].get('name')).toBe('Ayuda social');
-    expect(screen.queryByRole('dialog')).toBeNull();
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
 
     rerender(section(reload, distribution({ lineItems: [tithe, payroll, rent, services, cabinet, aid, others], lines: [] })));
 
