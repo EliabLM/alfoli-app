@@ -237,6 +237,12 @@ describe('searchMembers', () => {
     expect(names(searchMembers(members, 'gomez'))).toEqual(['Gómez Díaz']);
   });
 
+  it('folds the typed text as the unique name rule does, so a curly apostrophe finds a straight one', () => {
+    const quoted = member({ id: 'q', name: "Lucía D'Alessandro" });
+
+    expect(names(searchMembers([...members, quoted], 'd’alessandro'))).toEqual(["Lucía D'Alessandro"]);
+  });
+
   it('finds nothing when nothing matches', () => {
     expect(searchMembers(members, 'zzz')).toEqual([]);
   });
