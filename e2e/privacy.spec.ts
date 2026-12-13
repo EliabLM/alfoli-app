@@ -3,6 +3,7 @@ import { readFile } from 'node:fs/promises';
 import { expect, test, type Page } from '@playwright/test';
 import { TEST_CHURCH } from './fixtures';
 import { goTo, signOut } from './navigation';
+import { attemptTag } from './own-church';
 
 function registerChurch(project: string) {
   const { password } = TEST_CHURCH.treasurer;
@@ -30,7 +31,7 @@ async function expectNoSidewaysScroll(page: Page) {
 }
 
 test('the treasurer accepts the privacy notice before using the app and downloads the template', async ({ page }, testInfo) => {
-  const church = registerChurch(testInfo.project.name);
+  const church = registerChurch(attemptTag(testInfo));
   await signIn(page, church);
 
   await expect(page).toHaveURL(/\/privacidad$/);
