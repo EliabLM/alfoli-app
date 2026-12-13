@@ -7,7 +7,7 @@ import { TEST_CHURCH } from './fixtures';
 import { goTo, signOut } from './navigation';
 
 export function attemptTag(testInfo: Pick<TestInfo, 'project' | 'retry'>) {
-  return testInfo.project.name;
+  return `${testInfo.project.name}${String.fromCharCode(97 + testInfo.retry)}`;
 }
 
 export function registerChurch(kind: string, treasurer: string, tag: string) {
