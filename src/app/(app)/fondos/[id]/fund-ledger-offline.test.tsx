@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { FundLedgerRow } from '@/domain/fund-ledger';
 import type { FormState } from '../../form-state';
@@ -19,6 +19,7 @@ const alert = async () => (await screen.findByRole('alert')).textContent;
 const value = (label: string) => screen.getByLabelText<HTMLInputElement>(label).value;
 const type = (label: string, text: string) => fireEvent.change(screen.getByLabelText(label), { target: { value: text } });
 const press = (name: string | RegExp) => fireEvent.click(screen.getByRole('button', { name }));
+const submit = () => fireEvent.click(within(screen.getByRole('form', { name: 'Registrar salida' })).getByRole('button', { name: 'Registrar salida' }));
 
 const ROW: FundLedgerRow = {
   id: 'o-1',
@@ -58,7 +59,7 @@ describe('registrar una salida sin conexión (issue 302)', () => {
     renderView();
     type('Concepto', 'Concepto escrito');
     type('Monto', '5000');
-    press('Registrar salida');
+    submit();
 
     expect(await alert()).toBe(UNSURE_IF_SAVED);
     expect(value('Concepto')).toBe('Concepto escrito');
@@ -74,13 +75,13 @@ describe('registrar una salida sin conexión (issue 302)', () => {
     });
     type('Concepto', 'Concepto escrito');
     type('Monto', '5000');
-    press('Registrar salida');
+    submit();
     await screen.findByRole('alert');
-    press('Registrar salida');
+    submit();
     await waitFor(() => expect(value('Concepto')).toBe(''));
     type('Concepto', 'Concepto escrito');
     type('Monto', '5000');
-    press('Registrar salida');
+    submit();
     await waitFor(() => expect(ids).toHaveLength(3));
 
     expect(ids[0]).toMatch(/^[0-9a-f-]{36}$/);

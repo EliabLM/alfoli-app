@@ -3,11 +3,12 @@
 import { useActionState, useEffect, useId, useRef, useState } from 'react';
 import Link from 'next/link';
 import { usePathname, useSearchParams } from 'next/navigation';
-import { ChevronLeft, Pencil, Repeat, Trash2, Undo2 } from 'lucide-react';
+import { ChevronLeft } from 'lucide-react';
 import { activeRange } from '@/domain/date-filters';
 import { fundEntryQuery } from '@/domain/entry-return';
 import { fundFiltersToQuery, FUND_SIDES, readFundFilters, type FundLedgerFilters, type FundSide } from '@/domain/fund-ledger-filters';
 import { outflowInput, repeatOutflow, type FundLedgerRow, type OutflowInput } from '@/domain/fund-ledger';
+import { ledgerByDay } from '@/domain/ledger';
 import { formatPesos, type Cents } from '@/domain/money';
 import { withQuery } from '@/domain/query-filters';
 import { dayLabel } from '@/domain/time';
@@ -22,6 +23,7 @@ import { Toast } from '@/components/ui/toast';
 import { cn } from '@/lib/utils';
 import { FilterBar, ListSection, NoResults, type Filter } from '../../filter-bar';
 import { INITIAL_FORM_STATE, type FormState } from '../../form-state';
+import { dayTitle, EntryIcon } from '../../libro/entries';
 import { AmountField } from '../../libro/entry-form';
 import { NotLoaded } from '../../load-state';
 import { LoadMore, type Noun } from '../../load-more';
@@ -43,7 +45,10 @@ export type FundLedgerViewProps = {
 };
 
 const MOVEMENTS: Noun = ['movimiento', 'movimientos'];
-const COLUMNS = '@min-[40rem]:grid-cols-[6rem_minmax(0,1fr)_6.5rem_6.5rem_7rem] @min-[40rem]:gap-x-3';
+const COLUMNS = '@min-[40rem]:grid-cols-[6rem_minmax(0,1fr)_5.5rem_5.5rem_5.75rem] @min-[40rem]:gap-x-2 @min-[40rem]:px-3';
+const WITH_ACTIONS =
+  '@min-[40rem]:grid-cols-[6rem_minmax(0,1fr)_5.5rem_5.5rem_5.75rem_7.25rem] @min-[46rem]:grid-cols-[6rem_minmax(0,1fr)_5.75rem_5.75rem_6rem_12rem]';
+const ACTION = 'px-1.5 text-[13px] sm:h-8';
 
 type Mode = { kind: 'new' } | { kind: 'edit'; outflowId: string };
 type Message = { text: string; warning: boolean };
@@ -95,7 +100,7 @@ function OutflowForm({
         action={submit}
         aria-label={title}
         noValidate
-        className="flex scroll-mt-4 flex-col gap-3 p-4 lg:sticky lg:top-6 lg:w-[320px] lg:flex-none lg:p-5"
+        className="flex scroll-mt-4 flex-col gap-3 p-4 lg:sticky lg:top-6 lg:w-[300px] lg:flex-none lg:p-5"
       >
         <h2 className="text-xl font-semibold">{title}</h2>
         {editing && <input type="hidden" name="outflowId" value={mode.outflowId} />}
@@ -157,12 +162,11 @@ function DeleteButton({ row, fundId, action, onDeleted }: { row: FundLedgerRow; 
         variant="ghost"
         size="sm"
         disabled={pending}
-        className="text-destructive hover:bg-destructive-soft"
+        className={ACTION}
         onClick={(event) => {
           if (!window.confirm(`¿Borrar la salida «${row.concept}»? Queda en la bitácora.`)) event.preventDefault();
         }}
       >
-        <Trash2 aria-hidden="true" className="size-4" />
         Borrar
       </Button>
       {state.error && (
@@ -174,12 +178,26 @@ function DeleteButton({ row, fundId, action, onDeleted }: { row: FundLedgerRow; 
   );
 }
 
-function Figure({ label, amount }: { label: string; amount: Cents }) {
+function Balance({ amount }: { amount: Cents }) {
   return (
     <>
-      <span className="@min-[40rem]:hidden">{`${label} ${formatPesos(amount)}`}</span>
+      <span className="@min-[40rem]:hidden">{`Saldo ${formatPesos(amount)}`}</span>
       <span className="hidden @min-[40rem]:inline">
-        <span className="sr-only">{`${label} `}</span>
+        <span className="sr-only">Saldo </span>
+        {formatPesos(amount)}
+      </span>
+    </>
+  );
+}
+
+function Amount({ side, amount }: { side: 'Entra' | 'Sale'; amount: Cents }) {
+  return (
+    <>
+      <span className="sr-only">{`${side} ${formatPesos(amount)}`}</span>
+      <span aria-hidden="true" className="@min-[40rem]:hidden">
+        {side === 'Entra' ? `+${formatPesos(amount)}` : formatPesos(-amount)}
+      </span>
+      <span aria-hidden="true" className="hidden @min-[40rem]:inline">
         {formatPesos(amount)}
       </span>
     </>
@@ -216,20 +234,28 @@ function Movement({
   const link = !canWrite || row.source !== 'ENTRY'
     ? null
     : !row.reconciled
-      ? { href: withQuery(`/libro/${row.id}/editar`, linkQuery), label: 'Editar', Icon: Pencil }
+      ? { href: withQuery(`/libro/${row.id}/editar`, linkQuery), label: 'Editar' }
       : row.reversible
-        ? { href: withQuery(`/libro/${row.id}/anular`, linkQuery), label: 'Anular', Icon: Undo2 }
+        ? { href: withQuery(`/libro/${row.id}/anular`, linkQuery), label: 'Anular' }
         : null;
+  const outflow = canRecord && row.source === 'OUTFLOW';
   const figure = 'text-right text-[15px] font-bold tabular-nums whitespace-nowrap @min-[40rem]:font-semibold';
   return (
     <li
       aria-label={row.concept}
-      className={cn('grid grid-cols-[minmax(0,1fr)_auto] items-start gap-x-3 gap-y-1 border-b border-border px-4 py-3 last:border-b-0', COLUMNS, '@min-[40rem]:items-center')}
+      className={cn('grid grid-cols-[auto_minmax(0,1fr)_auto] items-start gap-x-3 gap-y-1 border-b border-border px-4 py-3 last:border-b-0', COLUMNS, canWrite && WITH_ACTIONS, '@min-[40rem]:items-center')}
     >
-      <span className="col-start-1 row-start-2 text-[13px] text-muted-foreground tabular-nums @min-[40rem]:row-start-1 @min-[40rem]:text-sm">{dayLabel(row.date)}</span>
-      <span className="col-start-1 row-start-1 flex min-w-0 flex-col gap-0.5 @min-[40rem]:col-start-2">
+      <EntryIcon row={{ reversal: row.reversal, type: row.type === 'OUTFLOW' ? 'EXPENSE' : row.type, income: row.in, expense: row.out }} className="@min-[40rem]:hidden" />
+      <span className="hidden whitespace-nowrap text-muted-foreground tabular-nums @min-[40rem]:col-start-1 @min-[40rem]:row-start-1 @min-[40rem]:block @min-[40rem]:text-sm">{dayLabel(row.date)}</span>
+      <span className="col-start-2 row-start-1 flex min-w-0 flex-col gap-0.5">
         <span className="font-semibold break-words">{row.concept}</span>
-        {note && <span className="text-[13px] text-muted-foreground">{note}</span>}
+        <span className={cn('flex flex-wrap gap-x-1 text-[13px] text-muted-foreground', !note && '@min-[40rem]:hidden')}>
+          <span aria-hidden="true" className="@min-[40rem]:hidden">
+            {row.in !== null ? 'Entra' : 'Sale'}
+          </span>
+          {note && <span aria-hidden="true" className="@min-[40rem]:hidden">·</span>}
+          {note && <span>{note}</span>}
+        </span>
         {row.reversal && <span className="text-[13px] break-words text-muted-foreground">Motivo: {row.reversal.reason}</span>}
         {row.reversed && (
           <span className="self-start">
@@ -237,39 +263,44 @@ function Movement({
           </span>
         )}
       </span>
-      <span className={cn(figure, 'col-start-2 row-start-1 text-income @min-[40rem]:col-start-3', row.in === null && 'hidden @min-[40rem]:block')}>
-        {row.in !== null && <Figure label="Entra" amount={row.in} />}
+      <span className="col-start-3 row-start-1 flex flex-col items-end gap-0.5 @min-[40rem]:contents">
+      <span className={cn(figure, 'text-income @min-[40rem]:col-start-3 @min-[40rem]:row-start-1', row.in === null && 'hidden @min-[40rem]:block')}>
+        {row.in !== null && <Amount side="Entra" amount={row.in} />}
       </span>
-      <span className={cn(figure, 'col-start-2 row-start-1 @min-[40rem]:col-start-4', row.out === null && 'hidden @min-[40rem]:block')}>
-        {row.out !== null && <Figure label="Sale" amount={row.out} />}
+      <span className={cn(figure, '@min-[40rem]:col-start-4 @min-[40rem]:row-start-1', row.out === null && 'hidden @min-[40rem]:block')}>
+        {row.out !== null && <Amount side="Sale" amount={row.out} />}
       </span>
-      <span className={cn('col-start-2 row-start-2 text-right text-[13px] whitespace-nowrap text-muted-foreground tabular-nums @min-[40rem]:col-start-5 @min-[40rem]:row-start-1 @min-[40rem]:text-sm @min-[40rem]:text-foreground', row.balance < 0n && 'text-destructive @min-[40rem]:text-destructive')}>
-        <Figure label="Saldo" amount={row.balance} />
+      <span className={cn('text-right text-[13px] whitespace-nowrap text-muted-foreground tabular-nums @min-[40rem]:col-start-5 @min-[40rem]:row-start-1 @min-[40rem]:text-sm @min-[40rem]:text-foreground', row.balance < 0n && 'text-destructive @min-[40rem]:text-destructive')}>
+        <Balance amount={row.balance} />
       </span>
-      <span className="col-span-2 row-start-3 flex flex-wrap justify-end gap-1 empty:hidden @min-[40rem]:col-span-4 @min-[40rem]:col-start-2 @min-[40rem]:row-start-2 @min-[40rem]:-ml-3 @min-[40rem]:justify-start">
-        {canRecord && row.source === 'OUTFLOW' && (
-          <>
-            <Button type="button" variant="ghost" size="sm" onClick={onRepeat}>
-              <Repeat aria-hidden="true" className="size-4" />
-              Repetir
-            </Button>
-            <Button type="button" variant="ghost" size="sm" onClick={onEdit}>
-              <Pencil aria-hidden="true" className="size-4" />
-              Corregir
-            </Button>
-            <DeleteButton row={row} fundId={fundId} action={actions.remove} onDeleted={onDeleted} />
-          </>
-        )}
-        {link && (
-          <Link
-            href={link.href}
-            className="inline-flex h-11 items-center gap-1.5 rounded-lg px-3 text-sm font-medium text-primary outline-none hover:bg-accent focus-visible:ring-[3px] focus-visible:ring-ring/40 sm:h-9"
-          >
-            <link.Icon aria-hidden="true" className="size-4" />
-            {link.label}
-          </Link>
-        )}
       </span>
+      {(outflow || link) && (
+        <span
+          role="group"
+          aria-label={`Acciones de ${row.concept}`}
+          className="col-start-2 col-end-4 row-start-2 -ml-1.5 flex flex-wrap items-center gap-x-1 @min-[40rem]:col-start-6 @min-[40rem]:col-end-7 @min-[40rem]:row-start-1 @min-[40rem]:gap-x-0"
+        >
+          {outflow && (
+            <>
+              <Button type="button" variant="ghost" size="sm" className={ACTION} onClick={onRepeat}>
+                Repetir
+              </Button>
+              <Button type="button" variant="ghost" size="sm" className={ACTION} onClick={onEdit}>
+                Corregir
+              </Button>
+              <DeleteButton row={row} fundId={fundId} action={actions.remove} onDeleted={onDeleted} />
+            </>
+          )}
+          {link && (
+            <Link
+              href={link.href}
+              className={cn('inline-flex h-11 items-center rounded-lg font-semibold text-primary outline-none hover:bg-accent focus-visible:ring-[3px] focus-visible:ring-ring/40 sm:h-9', ACTION)}
+            >
+              {link.label}
+            </Link>
+          )}
+        </span>
+      )}
     </li>
   );
 }
@@ -329,6 +360,12 @@ export function FundLedgerView({ fund, initial, load, canWrite, today, actions }
     formRef.current?.scrollIntoView?.({ behavior: 'smooth', block: 'start' });
     formRef.current?.querySelector<HTMLInputElement>('input[name="amount"]')?.focus({ preventScroll: true });
   };
+  const record = () => {
+    if (mode.kind === 'edit') startNew();
+    setMessage(null);
+    formRef.current?.scrollIntoView?.({ behavior: 'smooth', block: 'start' });
+    formRef.current?.querySelector<HTMLInputElement>('input[name="concept"]')?.focus({ preventScroll: true });
+  };
   const saved = (state: FormState, edited: boolean) => {
     const warnings = state.warnings ?? [];
     setMessage(
@@ -350,9 +387,16 @@ export function FundLedgerView({ fund, initial, load, canWrite, today, actions }
       <p className="mt-1 text-muted-foreground">Libro del fondo: lo que entra por el reparto y lo que sale con cada salida.</p>
 
       {current && (
-        <Card className="mt-5 flex flex-wrap items-baseline justify-between gap-2 p-4">
-          <span className="text-sm font-medium text-muted-foreground">Saldo del fondo</span>
-          <span className={cn('font-serif text-[28px] font-semibold tabular-nums', negative && 'text-destructive')}>{formatPesos(balance)}</span>
+        <Card className="mt-5 flex flex-wrap items-center gap-3 p-4">
+          <div className="flex flex-1 flex-col lg:flex-row lg:items-baseline lg:justify-between">
+            <span className="text-sm font-medium text-muted-foreground">Saldo del fondo</span>
+            <span className={cn('font-serif text-[28px] font-semibold tabular-nums', negative && 'text-destructive')}>{formatPesos(balance)}</span>
+          </div>
+          {canRecord && (
+            <Button type="button" className="lg:hidden" onClick={record}>
+              Registrar salida
+            </Button>
+          )}
         </Card>
       )}
       {current && negative && (
@@ -366,21 +410,7 @@ export function FundLedgerView({ fund, initial, load, canWrite, today, actions }
         </Alert>
       )}
 
-      <div className="mt-6 flex flex-col gap-6 lg:flex-row-reverse lg:items-start">
-        {canRecord && (
-          <OutflowForm
-            fundId={fund.id}
-            today={today}
-            mode={mode}
-            values={values}
-            onValues={setValues}
-            onCancel={startNew}
-            onSaved={saved}
-            onEarlier={() => reload()}
-            actions={actions}
-            formRef={formRef}
-          />
-        )}
+      <div className="mt-6 flex flex-col gap-6 lg:flex-row lg:items-start">
         <div className="min-w-0 flex-1">
           <ListSection titleId="fund-movements">
             {!current || (movementCount === 0 && !waiting) ? (
@@ -413,37 +443,49 @@ export function FundLedgerView({ fund, initial, load, canWrite, today, actions }
                 {total === 0 && !waiting ? (
                   <NoResults title="Ningún movimiento del fondo coincide con los filtros." onClear={clear} />
                 ) : (
-                  <div className="@container overflow-hidden rounded-xl border border-border bg-card md:rounded-none md:border-0">
-                    <div
-                      aria-hidden="true"
-                      className={cn('hidden border-b border-border px-4 py-2.5 text-xs font-semibold tracking-[.04em] text-muted-foreground uppercase @min-[40rem]:grid', COLUMNS)}
-                    >
-                      <span>Fecha</span>
-                      <span>Concepto</span>
-                      <span className="text-right">Entra</span>
-                      <span className="text-right">Sale</span>
-                      <span className="text-right">Saldo</span>
+                  <div className="@container">
+                    <div className="@min-[40rem]:overflow-hidden @min-[40rem]:rounded-xl @min-[40rem]:border @min-[40rem]:border-border @min-[40rem]:bg-card md:@min-[40rem]:rounded-none md:@min-[40rem]:border-0">
+                      <div
+                        aria-hidden="true"
+                        className={cn('hidden border-b border-border px-4 py-2.5 text-xs font-semibold tracking-[.04em] text-muted-foreground uppercase @min-[40rem]:grid', COLUMNS, canWrite && WITH_ACTIONS)}
+                      >
+                        <span>Fecha</span>
+                        <span>Concepto</span>
+                        <span className="text-right">Entra</span>
+                        <span className="text-right">Sale</span>
+                        <span className="text-right">Saldo</span>
+                        {canWrite && <span>Acciones</span>}
+                      </div>
+                      <div aria-busy={waiting} className={cn('flex flex-col gap-4 md:p-3 @min-[40rem]:gap-0 @min-[40rem]:p-0', waiting && 'opacity-60')}>
+                        {ledgerByDay([...rows].reverse()).map((day) => (
+                          <section key={day.date} aria-labelledby={`fund-day-${day.date}`} className="flex flex-col gap-1 @min-[40rem]:gap-0 @min-[40rem]:border-b @min-[40rem]:border-border @min-[40rem]:last:border-b-0">
+                            <h3 id={`fund-day-${day.date}`} className="font-sans text-xs font-semibold tracking-[.05em] text-muted-foreground uppercase @min-[40rem]:sr-only">
+                              {dayTitle(day.date, today)}
+                            </h3>
+                            <ul className="rounded-xl border border-border bg-card @min-[40rem]:rounded-none @min-[40rem]:border-0">
+                              {day.rows.map((row) => (
+                                <Movement
+                                  key={row.id}
+                                  row={row}
+                                  fundId={fund.id}
+                                  canWrite={canWrite}
+                                  canRecord={canRecord}
+                                  actions={actions}
+                                  linkQuery={fundEntryQuery(fund.id, asked)}
+                                  onRepeat={() => open({ kind: 'new' }, repeatOutflow(row, today))}
+                                  onEdit={() => open({ kind: 'edit', outflowId: row.id }, outflowInput(row))}
+                                  onDeleted={() => {
+                                    setMessage({ text: 'Se borró la salida.', warning: false });
+                                    if (mode.kind === 'edit' && mode.outflowId === row.id) startNew();
+                                    reload();
+                                  }}
+                                />
+                              ))}
+                            </ul>
+                          </section>
+                        ))}
+                      </div>
                     </div>
-                    <ul aria-busy={waiting} className={cn(waiting && 'opacity-60')}>
-                      {rows.map((row) => (
-                        <Movement
-                          key={row.id}
-                          row={row}
-                          fundId={fund.id}
-                          canWrite={canWrite}
-                          canRecord={canRecord}
-                          actions={actions}
-                          linkQuery={fundEntryQuery(fund.id, asked)}
-                          onRepeat={() => open({ kind: 'new' }, repeatOutflow(row, today))}
-                          onEdit={() => open({ kind: 'edit', outflowId: row.id }, outflowInput(row))}
-                          onDeleted={() => {
-                            setMessage({ text: 'Se borró la salida.', warning: false });
-                            if (mode.kind === 'edit' && mode.outflowId === row.id) startNew();
-                            reload();
-                          }}
-                        />
-                      ))}
-                    </ul>
                   </div>
                 )}
                 {!waiting && (
@@ -461,6 +503,20 @@ export function FundLedgerView({ fund, initial, load, canWrite, today, actions }
             )}
           </ListSection>
         </div>
+        {canRecord && (
+          <OutflowForm
+            fundId={fund.id}
+            today={today}
+            mode={mode}
+            values={values}
+            onValues={setValues}
+            onCancel={startNew}
+            onSaved={saved}
+            onEarlier={() => reload()}
+            actions={actions}
+            formRef={formRef}
+          />
+        )}
       </div>
 
       {message && (

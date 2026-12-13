@@ -642,10 +642,10 @@ export function formProblems(
   return problems;
 }
 
-export type LedgerDay = { date: string; rows: LedgerRow[] };
+export type LedgerDay<Row = LedgerRow> = { date: string; rows: Row[] };
 
-export function ledgerByDay(rows: readonly LedgerRow[]): LedgerDay[] {
-  const days: LedgerDay[] = [];
+export function ledgerByDay<Row extends { date: string }>(rows: readonly Row[]): LedgerDay<Row>[] {
+  const days: LedgerDay<Row>[] = [];
   for (const row of [...rows].reverse()) {
     const last = days.at(-1);
     if (last && last.date === row.date) last.rows.push(row);
