@@ -53,7 +53,7 @@ async function chooseSide(page: Page, side: 'Entra' | 'Sale') {
   const sheet = await openSheet(page);
   const place = sheet ?? page.getByRole('group', { name: 'Filtros del libro del fondo' });
   await place.getByRole('button', { name: side, exact: true }).click();
-  if (sheet) await sheet.getByRole('button', { name: /^Ver / }).click();
+  if (sheet) await sheet.getByRole('button', { name: /^(Ver |Sin resultados)/ }).click();
 }
 
 async function chooseDates(page: Page, from: string, to: string) {
@@ -62,7 +62,7 @@ async function chooseDates(page: Page, from: string, to: string) {
   const place = sheet ?? page.getByRole('dialog', { name: 'Fechas' });
   await place.getByLabel('Desde').fill(from);
   await place.getByLabel('Hasta').fill(to);
-  if (sheet) await sheet.getByRole('button', { name: /^Ver / }).click();
+  if (sheet) await sheet.getByRole('button', { name: /^(Ver |Sin resultados)/ }).click();
   else await page.keyboard.press('Escape');
 }
 
