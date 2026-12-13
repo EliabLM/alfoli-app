@@ -1,6 +1,6 @@
 # Las listas largas se filtran en el servidor y van por páginas
 
-Con cinco mil movimientos, abrir el Libro mandaba 18 MB al navegador. Ahora el servidor filtra toda la historia y entrega 30 filas, y «Cargar más» trae las 30 siguientes. Lo usan el Libro, el Libro del fondo, la Bitácora, las conciliaciones cerradas y Miembros; las demás tablas del spec [#255](https://github.com/EliabLM/alfoli-app/issues/255) parten de las mismas piezas.
+Con cinco mil movimientos, abrir el Libro mandaba 18 MB al navegador. Ahora el servidor filtra toda la historia y entrega 30 filas, y «Cargar más» trae las 30 siguientes. Lo usan las cinco tablas del spec [#255](https://github.com/EliabLM/alfoli-app/issues/255): el Libro, el Libro del fondo, las conciliaciones cerradas, Miembros y la Bitácora.
 
 - **En el Libro se calcula todo y después se filtra y se parte.** El servicio lee todos los movimientos, el dominio suma el saldo de cada uno sobre el libro entero y solo entonces se filtra y se toma la página ([0011](0011-los-saldos-se-suman-del-libro.md)). Los saldos por cuenta, el sobregiro y los totales de diezmos salen de ese mismo cálculo, así que ni un filtro ni una página los cambia. No se suma en SQL: serían dos reglas de saldo que mantener iguales.
 - **El cursor es una posición, no una fila ni un número de página.** En el Libro es la fecha, el instante en que se registró y el id, el orden con el que se suma el saldo. Si algo se registra, se corrige o se borra, incluso la fila de donde salió el cursor, la página siguiente empieza en el mismo lugar.
