@@ -1,4 +1,4 @@
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Locator, type Page } from '@playwright/test';
 import { expectNoSidewaysScroll } from './layout';
 import { goTo } from './navigation';
 import { registerChurch, signInAndAccept } from './own-church';
@@ -13,10 +13,18 @@ async function recordOutflow(page: Page, concept: string, amount: string) {
   await form(page).getByRole('button', { name: 'Registrar salida' }).click();
 }
 
-test('the treasurer records two outflows of a fund, repeats one and corrects the other', async ({ page }, testInfo) => {
+async function answerDeletion(page: Page, row: Locator, concept: string, answer: 'accept' | 'dismiss') {
+  const asked = page.waitForEvent('dialog');
+  const clicked = row.getByRole('button', { name: 'Borrar' }).click();
+  const dialog = await asked;
+  expect(dialog.message()).toBe(`¿Borrar la salida «${concept}»? Queda en la bitácora.`);
+  await dialog[answer]();
+  await clicked;
+}
+
+test('the treasurer records outflows of a fund, repeats one, corrects another and deletes one only after confirming', async ({ page }, testInfo) => {
   const church = registerChurch('Salidas', 'Rosa Salidas', `${testInfo.project.name} ${testInfo.retry} ${Date.now()}`);
   await signInAndAccept(page, church);
-  page.on('dialog', (dialog) => dialog.accept());
 
   await goTo(page, 'Fondos');
   await page.getByRole('link', { name: 'Diezmo de diezmos: saldo $0. Abrir su libro', exact: true }).click();
@@ -47,6 +55,16 @@ test('the treasurer records two outflows of a fund, repeats one and corrects the
   await expect(balance(page)).toContainText('−$290.000');
   await expect(page.getByRole('listitem').filter({ has: page.getByRole('button', { name: 'Repetir' }) })).toHaveCount(3);
   await expectNoSidewaysScroll(page);
+
+  await answerDeletion(page, movement(page, 'Líder de alabanza: Ana Gómez'), 'Líder de alabanza: Ana Gómez', 'dismiss');
+  const repeated = movement(page, 'Baterista: Luis Pérez').filter({ hasText: 'Sale $90.000' });
+  await answerDeletion(page, repeated, 'Baterista: Luis Pérez', 'accept');
+  await expect(page.getByRole('status')).toContainText('Se borró la salida.');
+  await expect(repeated).toHaveCount(0);
+  await page.reload();
+  await expect(balance(page)).toContainText('−$200.000');
+  await expect(movement(page, 'Líder de alabanza: Ana Gómez')).toContainText('Sale $120.000');
+  await expect(movement(page, 'Baterista: Luis Pérez')).toContainText('Sale $80.000');
 
   await goTo(page, 'Libro');
   await expect(page.getByRole('heading', { level: 1, name: 'Libro' })).toBeVisible();
