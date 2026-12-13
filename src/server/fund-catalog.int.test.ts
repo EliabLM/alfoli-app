@@ -1,6 +1,6 @@
 import { afterAll, beforeEach, describe, expect, it } from 'vitest';
 import { appPool, asApp, ownerPool, resetDatabase } from '@/test/db';
-import { church as makeChurch, type Church } from '@/test/church';
+import { auditLog, church as makeChurch, type Church } from '@/test/church';
 import { createDb } from './db';
 import {
   createFund,
@@ -36,16 +36,6 @@ afterAll(async () => {
 
 const lineItemsTo = async (fundId: string, userId = a.treasurerId) =>
   (await listLineItems(db, userId)).filter((item) => item.toFundId === fundId);
-
-const auditLog = (churchId: string) =>
-  asApp({ churchId }, async (client) =>
-    (
-      await client.query(
-        `SELECT user_id AS "userId", action, entity, entity_id AS "entityId", before, after
-         FROM audit_logs WHERE action <> 'church.created' ORDER BY seq`,
-      )
-    ).rows,
-  );
 
 const outflow = (amount: string) => ({ date: '2026-12-07', concept: 'Pintura del salón', amount });
 

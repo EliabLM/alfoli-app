@@ -1,8 +1,7 @@
 import { execFileSync } from 'node:child_process';
-import { randomUUID } from 'node:crypto';
 import { expect, type Page, type TestInfo } from '@playwright/test';
 import { createDb } from '../src/server/db';
-import { inChurchOf } from '../src/server/treasury';
+import { createMoneyAccount } from '../src/server/treasury';
 import { TEST_CHURCH } from './fixtures';
 import { goTo, signOut } from './navigation';
 
@@ -41,9 +40,7 @@ export async function addPastorNequi(email: string) {
   const db = createDb(process.env.DATABASE_URL_APP!);
   try {
     const { id: userId } = await db.user.findUniqueOrThrow({ where: { email }, select: { id: true } });
-    await inChurchOf(db, userId, ({ tx, churchId }) =>
-      tx.moneyAccount.create({ data: { id: randomUUID(), churchId, name: 'Nequi del pastor' } }),
-    );
+    await createMoneyAccount(db, userId, { name: 'Nequi del pastor' });
   } finally {
     await db.$disconnect();
   }
