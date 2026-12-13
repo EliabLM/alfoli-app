@@ -16,9 +16,12 @@ type Named = { key: string; label: string };
 
 export type DatesFilter = Named & { type: 'dates'; range: DateRange; today: string; onChange: (range: DateRange) => void };
 
+export type SearchFilter = Named & { type: 'search'; value: string; onChange: (value: string) => void };
+
 export type OptionsFilter = Named & {
   type: 'options';
-  options: { value: string; label: string }[];
+  options: { value: string; label: string; count?: number }[];
+  allCount?: number;
   selected: string[];
   multiple?: boolean;
   sheet: 'chips' | 'select';
@@ -26,7 +29,7 @@ export type OptionsFilter = Named & {
   onChange: (selected: string[]) => void;
 };
 
-export type Filter = DatesFilter | OptionsFilter;
+export type Filter = DatesFilter | OptionsFilter | SearchFilter;
 
 const BACKWARDS = 'La fecha Desde va después de Hasta. Cámbiela para filtrar.';
 
@@ -45,6 +48,7 @@ function appliedOf(filters: Filter[]) {
     if (filter.type === 'dates') {
       return hasDates(filter) ? [{ id: filter.key, label: rangeLabel(filter.range, filter.today), remove: () => filter.onChange({}) }] : [];
     }
+    if (filter.type === 'search') return [];
     return filter.selected.map((value) => ({
       id: `${filter.key}-${value}`,
       label: labelOf(filter, value),
@@ -57,6 +61,7 @@ function pillText(filter: Filter): { text: string; on: boolean } {
   if (filter.type === 'dates') {
     return hasDates(filter) ? { text: rangeLabel(filter.range, filter.today), on: true } : { text: filter.label, on: false };
   }
+  if (filter.type === 'search') return { text: filter.label, on: false };
   const [first, ...rest] = filter.selected;
   if (first === undefined) return { text: filter.label, on: false };
   return { text: rest.length === 0 ? labelOf(filter, first) : `${filter.label} · ${filter.selected.length}`, on: true };
@@ -216,7 +221,8 @@ function Pill({ filter }: { filter: Filter }) {
             filter.type === 'dates' ? 'w-[360px] p-4' : 'max-h-[340px] min-w-[230px] overflow-y-auto p-2 whitespace-nowrap',
           )}
         >
-          {filter.type === 'dates' ? <DateFields filter={filter} /> : <OptionList filter={filter} onPicked={close} />}
+          {filter.type === 'dates' && <DateFields filter={filter} />}
+          {filter.type === 'options' && <OptionList filter={filter} onPicked={close} />}
         </div>
       )}
     </div>
@@ -242,6 +248,7 @@ function ChoiceList({ filter }: { filter: OptionsFilter }) {
 
 function SheetField({ filter }: { filter: Filter }) {
   const id = useId();
+  if (filter.type === 'search') return null;
   if (filter.type === 'options' && filter.sheet === 'select') return <ChoiceList filter={filter} />;
   return (
     <div role="group" aria-labelledby={id} className="flex flex-col gap-2.5">
@@ -266,11 +273,11 @@ function SheetField({ filter }: { filter: Filter }) {
   );
 }
 
-type BarProps = {
+type BarPlace = { inline?: false; groupLabel: string; sheetTitle: string } | { inline: true; groupLabel?: never; sheetTitle?: never };
+
+type BarProps = BarPlace & {
   title: string;
   titleId: string;
-  groupLabel: string;
-  sheetTitle: string;
   filters: Filter[];
   shown: number;
   total: number;
@@ -371,7 +378,7 @@ export function FilterBar({ title, titleId, groupLabel, sheetTitle, filters, sho
   );
 }
 
-export function NoResults({ title, onClear }: { title: string; onClear: () => void }) {
+export function NoResults({ title, onClear }: { title: string; onClear: () => void; children?: ReactNode }) {
   return (
     <div className="flex flex-col items-center gap-3 rounded-xl border border-border bg-card px-6 py-10 text-center md:rounded-none md:border-0">
       <span className="flex size-12 items-center justify-center rounded-full bg-muted text-muted-foreground">

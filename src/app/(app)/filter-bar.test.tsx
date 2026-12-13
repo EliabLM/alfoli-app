@@ -234,3 +234,114 @@ describe('NoResults', () => {
     expect(onClear).toHaveBeenCalledOnce();
   });
 });
+
+function Inline({ total = 3, seen }: { total?: number; seen: (state: unknown) => void }) {
+  const [search, setSearch] = useState('');
+  const [status, setStatus] = useState<string[]>([]);
+  seen({ search, status });
+  const filters: Filter[] = [
+    { key: 'search', label: 'Buscar por nombre o apellido', type: 'search', value: search, onChange: setSearch },
+    {
+      key: 'status',
+      label: 'Estado',
+      type: 'options',
+      all: 'Todos',
+      allCount: 3,
+      options: [
+        { value: 'ACTIVE', label: 'Activos', count: 2 },
+        { value: 'INACTIVE', label: 'Desactivados', count: 1 },
+      ],
+      selected: status,
+      sheet: 'chips',
+      onChange: setStatus,
+    },
+  ];
+  return (
+    <FilterBar
+      inline
+      title="Lista"
+      titleId="list-title"
+      filters={filters}
+      shown={total}
+      total={total}
+      noun={['miembro', 'miembros']}
+      waiting={false}
+      onClear={() => {
+        setSearch('');
+        setStatus([]);
+      }}
+    />
+  );
+}
+
+describe('FilterBar: the filters in sight, without a sheet', () => {
+  const inline = () => {
+    const seen = vi.fn();
+    render(<Inline seen={seen} />);
+    return () => seen.mock.lastCall![0];
+  };
+  const box = () => screen.getByRole<HTMLInputElement>('searchbox', { name: 'Buscar por nombre o apellido' });
+  const states = () => within(screen.getByRole('group', { name: 'Estado' }));
+  const pressed = () =>
+    states()
+      .getAllByRole('button')
+      .map((button) => [button.textContent, button.getAttribute('aria-pressed')]);
+
+  it('shows the search and the states with their count, and no button to open a sheet', () => {
+    inline();
+
+    expect(box().value).toBe('');
+    expect(pressed()).toEqual([
+      ['Todos · 3', 'true'],
+      ['Activos · 2', 'false'],
+      ['Desactivados · 1', 'false'],
+    ]);
+    expect(screen.queryByRole('button', { name: /^Filtrar/ })).toBeNull();
+    expect(screen.queryByRole('group', { name: 'Filtros puestos' })).toBeNull();
+  });
+
+  it('picks one state at a time, and Todos takes it away', () => {
+    const state = inline();
+
+    press(states(), 'Desactivados · 1');
+    press(states(), 'Desactivados · 1');
+    expect(state()).toMatchObject({ status: ['INACTIVE'] });
+
+    press(states(), 'Todos · 3');
+    expect(state()).toMatchObject({ status: [] });
+  });
+
+  it('shows what is set, the typed name between quotes, and takes each one away', () => {
+    const state = inline();
+    fireEvent.change(box(), { target: { value: ' munoz ' } });
+    press(states(), 'Activos · 2');
+
+    expect(applied().getByText('3 de 3 miembros')).toBeTruthy();
+    press(applied(), 'Quitar el filtro «munoz»');
+    press(applied(), 'Quitar el filtro Activos');
+
+    expect(state()).toEqual({ search: '', status: [] });
+  });
+
+  it('erases the search from the box itself', () => {
+    const state = inline();
+    fireEvent.change(box(), { target: { value: 'ana' } });
+
+    fireEvent.click(screen.getByRole('button', { name: 'Borrar búsqueda' }));
+
+    expect(state()).toMatchObject({ search: '' });
+  });
+});
+
+describe('NoResults with another way out', () => {
+  it('offers it next to removing the filters', () => {
+    render(
+      <NoResults title="Nada." onClear={() => {}}>
+        <button type="button">Agregar</button>
+      </NoResults>,
+    );
+
+    expect(screen.getByRole('button', { name: 'Quitar filtros' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Agregar' })).toBeTruthy();
+  });
+});
