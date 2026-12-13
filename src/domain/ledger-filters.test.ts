@@ -182,3 +182,59 @@ describe('the filters in the address', () => {
     expect(offeredFilters(all, filterOptions(rows, accounts))).toEqual(all);
   });
 });
+
+describe('by date and by kind', () => {
+  const dated = ledger(
+    funds,
+    [
+      entry('november tithe', { date: '2026-11-15', incomeClass: 'TITHE', memberId: 'm-1' }),
+      entry('december tithe', { date: '2026-12-01', incomeClass: 'TITHE', anonymous: true }),
+      entry('december offering', { date: '2026-12-15', incomeClass: 'OFFERING', accountId: 'a-nt' }),
+      entry('december expense', { date: '2026-12-16', type: 'EXPENSE', ministryId: 'mi-adm' }),
+      entry('opening', { date: '2026-12-01', type: 'OPENING_BALANCE' }),
+    ],
+    { accounts },
+  ).rows;
+  const shown = (filters: LedgerFilters) => filterRows(dated, filters).map((row) => row.concept);
+
+  it('by date: both days count, and either side may be left open', () => {
+    expect(shown({ from: '2026-12-01', to: '2026-12-15' })).toEqual(['december tithe', 'opening', 'december offering']);
+    expect(shown({ from: '2026-12-15' })).toEqual(['december offering', 'december expense']);
+    expect(shown({ to: '2026-11-30' })).toEqual(['november tithe']);
+  });
+
+  it('by a range with the dates swapped: it does not filter', () => {
+    expect(shown({ from: '2026-12-15', to: '2026-12-01' })).toHaveLength(5);
+  });
+
+  it('by kind: several at once, and what has no kind stays out', () => {
+    expect(shown({ kinds: ['TITHE', 'OFFERING'] })).toEqual(['november tithe', 'december offering']);
+    expect(shown({ kinds: ['ANONYMOUS_TITHE'] })).toEqual(['december tithe']);
+    expect(shown({ kinds: [] })).toHaveLength(5);
+  });
+
+  it('combines the dates and the kind with the other filters', () => {
+    const december: LedgerFilters = { from: '2026-12-01', to: '2026-12-31', kinds: ['TITHE', 'ANONYMOUS_TITHE', 'OFFERING', 'EXPENSE'] };
+
+    expect(shown({ ...december, accountId: 'a-ef' })).toEqual(['december tithe', 'december expense']);
+    expect(shown({ ...december, ministryId: 'mi-adm' })).toEqual(['december expense']);
+    expect(shown({ ...december, memberId: 'm-1' })).toEqual([]);
+    expect(shown({ ...december, status: 'RECONCILED' })).toEqual([]);
+  });
+
+  it('writes them in the address with the other filters, the kinds in their order, and reads them back', () => {
+    const filters: LedgerFilters = { from: '2026-12-01', to: '2026-12-15', kinds: ['EXPENSE', 'TITHE'], status: 'PENDING' };
+    const query = filtersToQuery(filters);
+    const read = readFilters(new URLSearchParams(query));
+
+    expect(query).toBe('desde=2026-12-01&hasta=2026-12-15&tipo=diezmo%2Cgasto&estado=pendiente');
+    expect(read).toEqual({ ...filters, kinds: ['TITHE', 'EXPENSE'] });
+    expect(offeredFilters(read, filterOptions(dated, accounts))).toEqual(read);
+    expect(filtersToQuery({ kinds: [] })).toBe('');
+  });
+
+  it('ignores a date or a kind that does not exist', () => {
+    expect(readFilters(new URLSearchParams('desde=2026-02-30&hasta=ayer&tipo=saldo,x'))).toEqual({});
+    expect(readFilters(new URLSearchParams('tipo=x,ofrenda'))).toEqual({ kinds: ['OFFERING'] });
+  });
+});

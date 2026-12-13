@@ -71,3 +71,31 @@ export function rangeLabel(range: DateRange, today: string): string {
   if (from.slice(0, 7) === to.slice(0, 7)) return `${Number(from.slice(8))}–${written(to)}`;
   return `${written(from, from.slice(0, 4) !== to.slice(0, 4))} – ${written(to)}`;
 }
+
+const LONG_MONTHS = [
+  'enero',
+  'febrero',
+  'marzo',
+  'abril',
+  'mayo',
+  'junio',
+  'julio',
+  'agosto',
+  'septiembre',
+  'octubre',
+  'noviembre',
+  'diciembre',
+];
+
+const inFull = (date: string, withYear = true) => {
+  const [year, month, day] = date.split('-').map(Number);
+  return `${day} de ${LONG_MONTHS[month - 1]}${withYear ? ` de ${year}` : ''}`;
+};
+
+export function rangeTitle({ from, to }: DateRange): string {
+  if (!from) return to ? `Hasta el ${inFull(to)}` : '';
+  if (!to) return `Desde el ${inFull(from)}`;
+  if (from === to) return inFull(from);
+  if (from.slice(0, 7) === to.slice(0, 7)) return `${Number(from.slice(8))} al ${inFull(to)}`;
+  return `${inFull(from, from.slice(0, 4) !== to.slice(0, 4))} al ${inFull(to)}`;
+}

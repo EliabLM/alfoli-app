@@ -22,6 +22,14 @@ _Avoid_: donante, feligrés, usuario
 El libro del **Fondo General**: lo de la reunión, con Fecha | Concepto | Ingreso | Gasto | Saldo. Muestra sus ingresos (diezmos y ofrendas), sus gastos y los traslados del reparto, que salen de él hacia un fondo apartado, y su saldo por cuenta. Cada gasto lleva ministerio y cuenta, y siempre sale del General. No tiene filtro de fondo ni registra traslados entre fondos. Los movimientos viejos de un fondo apartado, de antes de que el Libro fuera solo del General, se ven y se anulan en el **Libro del fondo**. La fecha de un movimiento es la que anota el tesorero; para los ingresos de la reunión, normalmente la de la quincena, que es la que la app propone.
 _Avoid_: diario, libro mayor
 
+**Tipo de movimiento**:
+El filtro del Libro que reparte sus líneas en siete clases: Diezmo, Diezmo anónimo, Ofrenda, Gasto, Traslado entre cuentas, Traslado a un fondo (el traslado entre fondos del reparto) y Anulación. Admite varios a la vez. El **Saldo inicial** no es de ningún tipo. En el código es `EntryKind`.
+_Avoid_: categoría, clase (la clase es la del ingreso: diezmo u ofrenda)
+
+**Resumen del rango**:
+Lo que el Libro muestra arriba mientras hay un filtro de fechas, en el lugar de los saldos por cuenta: saldo antes del rango, ingresos, gastos y saldo al final, los de la cuenta si además se filtra por cuenta. Con un filtro de tipo, ministerio, rubro, miembro o estado quedan solo ingresos y gastos de lo filtrado, porque el saldo de una parte del libro no es plata que exista. Ingresos y gastos son los de las columnas del Libro. No es el **Resumen de la quincena**.
+_Avoid_: resumen del periodo, extracto, balance
+
 **Saldo inicial**:
 La plata que tenía cada fondo en cada cuenta cuando el libro empezó, según la última reunión en papel. Es un movimiento de su propio tipo: suma al saldo y no es un ingreso. Se carga, por fondo y cuenta, en la primera conciliación de la iglesia, que se compara con la plata real y, al cerrarse, deja fijo el punto de partida; después un saldo inicial solo se anula. Un fondo que se crea después puede traer también el suyo, lo que ya tenía en papel: es la primera entrada de su **Libro del fondo**, sin cuenta y fuera de la conciliación.
 _Avoid_: saldo de apertura, ingreso inicial, migración

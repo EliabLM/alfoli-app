@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { activeRange, dateRangeQuery, dateShortcuts, instantRange, isBackwards, rangeLabel, readDateRange } from './date-filters';
+import { activeRange, dateRangeQuery, dateShortcuts, instantRange, isBackwards, rangeLabel, rangeTitle, readDateRange } from './date-filters';
 
 const read = (query: string) => readDateRange(new URLSearchParams(query));
 const shortcut = (today: string, label: string) => {
@@ -84,5 +84,18 @@ describe('rangeLabel', () => {
   it('says the name of the shortcut when the dates are the ones of it', () => {
     expect(rangeLabel({ from: '2026-12-01', to: '2026-12-15' }, '2026-12-12')).toBe('Esta quincena');
     expect(rangeLabel({ from: '2026-11-16', to: '2026-11-30' }, '2026-12-12')).toBe('Quincena anterior');
+  });
+});
+
+describe('rangeTitle: the range written in full, over its summary', () => {
+  it.each([
+    [{ from: '2026-11-01', to: '2026-11-30' }, '1 al 30 de noviembre de 2026'],
+    [{ from: '2026-11-16', to: '2026-12-15' }, '16 de noviembre al 15 de diciembre de 2026'],
+    [{ from: '2025-12-16', to: '2026-01-15' }, '16 de diciembre de 2025 al 15 de enero de 2026'],
+    [{ from: '2026-12-06', to: '2026-12-06' }, '6 de diciembre de 2026'],
+    [{ from: '2026-05-01' }, 'Desde el 1 de mayo de 2026'],
+    [{ to: '2026-09-30' }, 'Hasta el 30 de septiembre de 2026'],
+  ])('%j is «%s»', (range, title) => {
+    expect(rangeTitle(range)).toBe(title);
   });
 });

@@ -51,6 +51,7 @@ const book = (over: Partial<LedgerBook> = {}): LedgerBook => ({
   pendingCount: 50,
   options: { ministries: [], lineItems: [], members: [], accounts: [{ id: 'a-ef', name: 'Efectivo', active: true }] },
   filters: {},
+  summary: null,
   query: '',
   revision: 1,
   byAccount: [{ accountId: 'a-ef', name: 'Efectivo', active: true, balance: 50_000_00n }],
@@ -160,5 +161,89 @@ describe('LedgerView: the common filter bar (#257)', () => {
     expect(table().getByText('Los datos siguen ahí: pruebe con otras fechas o quite los filtros.')).toBeTruthy();
     expect(table().queryByRole('table')).toBeNull();
     expect(table().getAllByRole('button', { name: 'Quitar filtros' }).length).toBeGreaterThan(0);
+  });
+});
+
+describe('LedgerView: dates, kind and the summary of the range (#259)', () => {
+  const summary = { income: 2_000_00n, expense: 500_00n, balances: { before: 100_00n, after: 1_600_00n } };
+  const filters = () => within(table().getByRole('group', { name: 'Filtros del libro' }));
+  const withReplace = (run: (replace: ReturnType<typeof vi.spyOn>) => void) => {
+    const replace = vi.spyOn(window.history, 'replaceState');
+    run(replace);
+    replace.mockRestore();
+  };
+
+  it('offers Fechas and Tipo before the filters it had', () => {
+    open();
+
+    expect(filters().getAllByRole('button').map((pill) => pill.textContent)).toEqual([
+      'Fechas',
+      'Tipo',
+      'Cuenta',
+      'Ministerio',
+      'Rubro',
+      'Miembro',
+      'Estado',
+    ]);
+  });
+
+  it('picks several kinds, and writes them and the shortcut of dates in the address', () => {
+    withReplace((replace) => {
+      address.query = 'tipo=diezmo';
+      open(book({ filters: { kinds: ['TITHE'] }, query: 'tipo=diezmo' }));
+
+      fireEvent.click(filters().getByRole('button', { name: 'Tipo: Diezmo' }));
+      const kinds = within(screen.getByRole('dialog', { name: 'Tipo' }));
+      expect(kinds.getAllByRole('button')).toHaveLength(7);
+      fireEvent.click(kinds.getByRole('button', { name: 'Ofrenda' }));
+      expect(replace).toHaveBeenLastCalledWith(null, '', '/libro?tipo=diezmo%2Cofrenda');
+
+      fireEvent.click(filters().getByRole('button', { name: 'Fechas' }));
+      fireEvent.click(within(screen.getByRole('dialog', { name: 'Fechas' })).getByRole('button', { name: 'Quincena anterior' }));
+      expect(replace).toHaveBeenLastCalledWith(null, '', '/libro?desde=2026-11-16&hasta=2026-11-30&tipo=diezmo');
+    });
+  });
+
+  it('puts the summary of the range where the balances were, and brings them back without dates', async () => {
+    const dated = book({ filters: { from: '2026-12-01', to: '2026-12-15' }, summary, query: 'desde=2026-12-01&hasta=2026-12-15' });
+    address.query = dated.query;
+    const { asked, filterBy } = open(dated);
+
+    expect(screen.getByRole('region', { name: 'Resumen del rango' }).textContent).toContain('$1.600');
+    expect(screen.queryByRole('region', { name: 'Saldos por cuenta' })).toBeNull();
+
+    filterBy('');
+    await asked.at(-1)!.reply(book());
+    expect(screen.queryByRole('region', { name: 'Resumen del rango' })).toBeNull();
+    expect(screen.getByRole('region', { name: 'Saldos por cuenta' })).toBeTruthy();
+  });
+
+  it('names in the summary the account the book is filtered by', () => {
+    const accounts = [{ id: 'a-ef', name: 'Efectivo', active: true }];
+    address.query = 'desde=2026-12-01&cuenta=a-ef';
+    open(
+      book({
+        options: { ministries: [], lineItems: [], members: [], accounts },
+        filters: { from: '2026-12-01', accountId: 'a-ef' },
+        summary,
+        query: address.query,
+      }),
+    );
+
+    expect(screen.getByRole('region', { name: 'Resumen del rango' }).textContent).toContain('Es el resumen de Efectivo');
+  });
+
+  it('does not say the list is filtered when the dates are swapped', () => {
+    address.query = 'desde=2026-12-15&hasta=2026-12-01';
+    open(
+      book({
+        page: { rows: [row(1)], total: 1, nextCursor: null },
+        filters: { from: '2026-12-15', to: '2026-12-01' },
+        query: address.query,
+      }),
+    );
+
+    expect(table().getByText('1 movimiento. No hay más.')).toBeTruthy();
+    expect(screen.getByRole('region', { name: 'Saldos por cuenta' })).toBeTruthy();
   });
 });
