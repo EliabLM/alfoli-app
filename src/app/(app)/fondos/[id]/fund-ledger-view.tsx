@@ -358,6 +358,12 @@ export function FundLedgerView({ fund, initial, load, canWrite, today, actions }
     formRef.current?.scrollIntoView?.({ behavior: 'smooth', block: 'start' });
     formRef.current?.querySelector<HTMLInputElement>('input[name="amount"]')?.focus({ preventScroll: true });
   };
+  const record = () => {
+    if (mode.kind === 'edit') startNew();
+    setMessage(null);
+    formRef.current?.scrollIntoView?.({ behavior: 'smooth', block: 'start' });
+    formRef.current?.querySelector<HTMLInputElement>('input[name="concept"]')?.focus({ preventScroll: true });
+  };
   const saved = (state: FormState, edited: boolean) => {
     const warnings = state.warnings ?? [];
     setMessage(
@@ -379,9 +385,16 @@ export function FundLedgerView({ fund, initial, load, canWrite, today, actions }
       <p className="mt-1 text-muted-foreground">Libro del fondo: lo que entra por el reparto y lo que sale con cada salida.</p>
 
       {current && (
-        <Card className="mt-5 flex flex-wrap items-baseline justify-between gap-2 p-4">
-          <span className="text-sm font-medium text-muted-foreground">Saldo del fondo</span>
-          <span className={cn('font-serif text-[28px] font-semibold tabular-nums', negative && 'text-destructive')}>{formatPesos(balance)}</span>
+        <Card className="mt-5 flex flex-wrap items-center gap-3 p-4">
+          <div className="flex flex-1 flex-col lg:flex-row lg:items-baseline lg:justify-between">
+            <span className="text-sm font-medium text-muted-foreground">Saldo del fondo</span>
+            <span className={cn('font-serif text-[28px] font-semibold tabular-nums', negative && 'text-destructive')}>{formatPesos(balance)}</span>
+          </div>
+          {canRecord && (
+            <Button type="button" className="lg:hidden" onClick={record}>
+              Registrar salida
+            </Button>
+          )}
         </Card>
       )}
       {current && negative && (
@@ -395,21 +408,7 @@ export function FundLedgerView({ fund, initial, load, canWrite, today, actions }
         </Alert>
       )}
 
-      <div className="mt-6 flex flex-col gap-6 lg:flex-row-reverse lg:items-start">
-        {canRecord && (
-          <OutflowForm
-            fundId={fund.id}
-            today={today}
-            mode={mode}
-            values={values}
-            onValues={setValues}
-            onCancel={startNew}
-            onSaved={saved}
-            onEarlier={() => reload()}
-            actions={actions}
-            formRef={formRef}
-          />
-        )}
+      <div className="mt-6 flex flex-col gap-6 lg:flex-row lg:items-start">
         <div className="min-w-0 flex-1">
           <ListSection titleId="fund-movements">
             {!current || (movementCount === 0 && !waiting) ? (
@@ -500,6 +499,20 @@ export function FundLedgerView({ fund, initial, load, canWrite, today, actions }
             )}
           </ListSection>
         </div>
+        {canRecord && (
+          <OutflowForm
+            fundId={fund.id}
+            today={today}
+            mode={mode}
+            values={values}
+            onValues={setValues}
+            onCancel={startNew}
+            onSaved={saved}
+            onEarlier={() => reload()}
+            actions={actions}
+            formRef={formRef}
+          />
+        )}
       </div>
 
       {message && (
