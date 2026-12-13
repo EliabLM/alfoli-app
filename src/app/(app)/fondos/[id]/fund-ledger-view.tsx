@@ -5,9 +5,11 @@ import Link from 'next/link';
 import { usePathname, useSearchParams } from 'next/navigation';
 import { ChevronLeft, Pencil, Repeat, Trash2, Undo2 } from 'lucide-react';
 import { activeRange } from '@/domain/date-filters';
+import { fundEntryQuery } from '@/domain/entry-return';
 import { fundFiltersToQuery, FUND_SIDES, readFundFilters, type FundLedgerFilters, type FundSide } from '@/domain/fund-ledger-filters';
 import { outflowInput, repeatOutflow, type FundLedgerRow, type OutflowInput } from '@/domain/fund-ledger';
 import { formatPesos, type Cents } from '@/domain/money';
+import { withQuery } from '@/domain/query-filters';
 import { dayLabel } from '@/domain/time';
 import { Alert } from '@/components/ui/alert';
 import { Badge } from '@/components/ui/badge';
@@ -195,6 +197,7 @@ function Movement({
   canWrite,
   canRecord,
   actions,
+  linkQuery,
   onRepeat,
   onEdit,
   onDeleted,
@@ -204,6 +207,7 @@ function Movement({
   canWrite: boolean;
   canRecord: boolean;
   actions: OutflowActions;
+  linkQuery: string;
   onRepeat: () => void;
   onEdit: () => void;
   onDeleted: () => void;
@@ -212,9 +216,9 @@ function Movement({
   const link = !canWrite || row.source !== 'ENTRY'
     ? null
     : !row.reconciled
-      ? { href: `/libro/${row.id}/editar`, label: 'Editar', Icon: Pencil }
+      ? { href: withQuery(`/libro/${row.id}/editar`, linkQuery), label: 'Editar', Icon: Pencil }
       : row.reversible
-        ? { href: `/libro/${row.id}/anular`, label: 'Anular', Icon: Undo2 }
+        ? { href: withQuery(`/libro/${row.id}/anular`, linkQuery), label: 'Anular', Icon: Undo2 }
         : null;
   const figure = 'text-right text-[15px] font-bold tabular-nums whitespace-nowrap @min-[40rem]:font-semibold';
   return (
@@ -429,6 +433,7 @@ export function FundLedgerView({ fund, initial, load, canWrite, today, actions }
                           canWrite={canWrite}
                           canRecord={canRecord}
                           actions={actions}
+                          linkQuery={fundEntryQuery(fund.id, asked)}
                           onRepeat={() => open({ kind: 'new' }, repeatOutflow(row, today))}
                           onEdit={() => open({ kind: 'edit', outflowId: row.id }, outflowInput(row))}
                           onDeleted={() => {
