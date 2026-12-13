@@ -158,7 +158,7 @@ describe('LedgerView: the common filter bar (#257)', () => {
     address.query = 'estado=conciliado';
     open(none);
 
-    expect(table().getByText('Los datos siguen ahí: pruebe con otras fechas o quite los filtros.')).toBeTruthy();
+    expect(table().getByText('Los datos siguen ahí: pruebe con otros filtros o quítelos.')).toBeTruthy();
     expect(table().queryByRole('table')).toBeNull();
     expect(table().getAllByRole('button', { name: 'Quitar filtros' }).length).toBeGreaterThan(0);
   });

@@ -229,7 +229,7 @@ describe('NoResults', () => {
     render(<NoResults title="Ningún registro coincide con los filtros." onClear={onClear} />);
 
     expect(screen.getByText('Ningún registro coincide con los filtros.')).toBeTruthy();
-    expect(screen.getByText('Los datos siguen ahí: pruebe con otras fechas o quite los filtros.')).toBeTruthy();
+    expect(screen.getByText('Los datos siguen ahí: pruebe con otros filtros o quítelos.')).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: 'Quitar filtros' }));
     expect(onClear).toHaveBeenCalledOnce();
   });
