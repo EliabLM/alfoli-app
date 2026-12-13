@@ -345,3 +345,64 @@ describe('NoResults with another way out', () => {
     expect(screen.getByRole('button', { name: 'Agregar' })).toBeTruthy();
   });
 });
+
+describe('FilterBar: options shown directly in the bar (issue 262)', () => {
+  function Direct({ seen }: { seen: (sides: string[]) => void }) {
+    const [sides, setSides] = useState<string[]>([]);
+    seen(sides);
+    return (
+      <FilterBar
+        title="Movimientos"
+        titleId="fund-title"
+        groupLabel="Filtros del libro del fondo"
+        sheetTitle="Filtrar el libro del fondo"
+        filters={[
+          {
+            key: 'sides',
+            label: 'Entra o sale',
+            type: 'options',
+            options: [
+              { value: 'IN', label: 'Entra' },
+              { value: 'OUT', label: 'Sale' },
+            ],
+            selected: sides,
+            multiple: true,
+            direct: true,
+            sheet: 'chips',
+            onChange: setSides,
+          },
+        ]}
+        shown={3}
+        total={3}
+        noun={['movimiento', 'movimientos']}
+        waiting={false}
+        onClear={() => setSides([])}
+      />
+    );
+  }
+  const group = () => within(screen.getByRole('group', { name: 'Filtros del libro del fondo' }));
+
+  it('has one button per option, without a menu, and takes several', () => {
+    const seen = vi.fn();
+    render(<Direct seen={seen} />);
+
+    press(group(), 'Sale');
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(group().getByRole('button', { name: 'Sale' }).getAttribute('aria-pressed')).toBe('true');
+    press(group(), 'Entra');
+
+    expect(seen.mock.lastCall![0]).toEqual(['IN', 'OUT']);
+    press(group(), 'Sale');
+    expect(seen.mock.lastCall![0]).toEqual(['IN']);
+  });
+
+  it('in the sheet shows them as chips, with no extra hint', () => {
+    render(<Direct seen={() => {}} />);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Filtrar' }));
+    const sheet = within(screen.getByRole('dialog', { name: 'Filtrar el libro del fondo' }));
+
+    expect(sheet.getByRole('button', { name: 'Entra' })).toBeTruthy();
+    expect(sheet.queryByText('Puede escoger varios')).toBeNull();
+  });
+});

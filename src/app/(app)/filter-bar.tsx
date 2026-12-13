@@ -25,6 +25,7 @@ export type OptionsFilter = Named & {
   allCount?: number;
   selected: string[];
   multiple?: boolean;
+  direct?: boolean;
   sheet: 'chips' | 'select';
   all?: string;
   onChange: (selected: string[]) => void;
