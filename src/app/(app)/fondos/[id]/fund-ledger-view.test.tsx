@@ -5,10 +5,12 @@ import type { FormState } from '../../form-state';
 import { fundBook } from './fund-book.fixtures';
 import { FundLedgerView, type OutflowActions } from './fund-ledger-view';
 
+const address = vi.hoisted(() => ({ query: '' }));
+
 vi.mock('next/navigation', async (original) => ({
   ...(await original<typeof import('next/navigation')>()),
   usePathname: () => '/fondos/f-dd',
-  useSearchParams: () => new URLSearchParams(),
+  useSearchParams: () => new URLSearchParams(address.query),
 }));
 
 const base = { reconciled: false, reversed: false, reversible: false, reversal: null };
@@ -35,6 +37,7 @@ const ROWS: FundLedgerRow[] = [
 
 afterEach(cleanup);
 beforeEach(() => {
+  address.query = '';
   window.confirm = () => true;
 });
 
@@ -186,8 +189,20 @@ describe('the ledger of a fund (issue 170)', () => {
   it('sends an old entry of the book to be reversed or corrected there, as before', () => {
     renderView();
 
-    expect(movement('Pago viejo del libro').getByRole('link', { name: 'Anular' }).getAttribute('href')).toBe('/libro/e-old/anular');
-    expect(movement('Gasto pendiente').getByRole('link', { name: 'Editar' }).getAttribute('href')).toBe('/libro/e-pend/editar');
+    expect(movement('Pago viejo del libro').getByRole('link', { name: 'Anular' }).getAttribute('href')).toBe('/libro/e-old/anular?fondo=f-dd');
+    expect(movement('Gasto pendiente').getByRole('link', { name: 'Editar' }).getAttribute('href')).toBe('/libro/e-pend/editar?fondo=f-dd');
     expect(movement('Pago viejo del libro').queryByRole('button')).toBeNull();
+  });
+
+  it('takes the fund and its filters along, to come back to them (issue 319)', () => {
+    address.query = 'desde=2026-11-01&hasta=2026-12-31&sentido=sale&otro=x';
+    renderView();
+
+    expect(movement('Pago viejo del libro').getByRole('link', { name: 'Anular' }).getAttribute('href')).toBe(
+      '/libro/e-old/anular?fondo=f-dd&desde=2026-11-01&hasta=2026-12-31&sentido=sale',
+    );
+    expect(movement('Gasto pendiente').getByRole('link', { name: 'Editar' }).getAttribute('href')).toBe(
+      '/libro/e-pend/editar?fondo=f-dd&desde=2026-11-01&hasta=2026-12-31&sentido=sale',
+    );
   });
 });
