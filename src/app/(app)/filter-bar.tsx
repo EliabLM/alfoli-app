@@ -1,12 +1,13 @@
 'use client';
 
 import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
-import { CalendarDays, Check, ChevronDown, ListFilter, SearchX, X } from 'lucide-react';
+import { CalendarDays, Check, ChevronDown, ListFilter, Search, SearchX, X } from 'lucide-react';
 import { dateShortcuts, isBackwards, rangeLabel, type DateRange } from '@/domain/date-filters';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
+import { Segmented, segmentedItemClassName } from '@/components/ui/segmented';
 import { Select } from '@/components/ui/select';
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from '@/components/ui/sheet';
 import { cn } from '@/lib/utils';
@@ -48,7 +49,10 @@ function appliedOf(filters: Filter[]) {
     if (filter.type === 'dates') {
       return hasDates(filter) ? [{ id: filter.key, label: rangeLabel(filter.range, filter.today), remove: () => filter.onChange({}) }] : [];
     }
-    if (filter.type === 'search') return [];
+    if (filter.type === 'search') {
+      const text = filter.value.trim();
+      return text ? [{ id: filter.key, label: `«${text}»`, remove: () => filter.onChange('') }] : [];
+    }
     return filter.selected.map((value) => ({
       id: `${filter.key}-${value}`,
       label: labelOf(filter, value),
@@ -273,6 +277,60 @@ function SheetField({ filter }: { filter: Filter }) {
   );
 }
 
+function SearchBox({ filter }: { filter: SearchFilter }) {
+  const box = useRef<HTMLInputElement>(null);
+  return (
+    <div className="flex h-12 basis-full items-center gap-2 rounded-lg border border-input bg-card px-3 focus-within:border-primary focus-within:ring-[3px] focus-within:ring-ring/25 md:h-11 md:w-80 md:basis-auto">
+      <Search aria-hidden="true" className="size-[18px] flex-none text-muted-foreground" />
+      <input
+        ref={box}
+        type="search"
+        value={filter.value}
+        onChange={(event) => filter.onChange(event.target.value)}
+        placeholder={filter.label}
+        aria-label={filter.label}
+        autoComplete="off"
+        className="h-full min-w-0 flex-1 bg-transparent text-base outline-none placeholder:text-muted-foreground [&::-webkit-search-cancel-button]:hidden"
+      />
+      {filter.value && (
+        <button
+          type="button"
+          aria-label="Borrar búsqueda"
+          onClick={() => {
+            filter.onChange('');
+            box.current?.focus();
+          }}
+          className="-mr-2 flex size-11 flex-none cursor-pointer items-center justify-center rounded-md text-muted-foreground outline-none hover:bg-secondary focus-visible:ring-[3px] focus-visible:ring-ring/40"
+        >
+          <X aria-hidden="true" className="size-4" />
+        </button>
+      )}
+    </div>
+  );
+}
+
+function Segments({ filter }: { filter: OptionsFilter }) {
+  const segments = [{ value: undefined, label: filter.all, count: filter.allCount }, ...filter.options];
+  return (
+    <Segmented role="group" aria-label={filter.label} className="basis-full grid-cols-3 md:w-[430px] md:basis-auto">
+      {segments.map(({ value, label, count }) => {
+        const on = value === filter.selected[0];
+        return (
+          <button
+            key={value ?? ''}
+            type="button"
+            aria-pressed={on}
+            onClick={() => filter.onChange(value ? [value] : [])}
+            className={cn(segmentedItemClassName(on), 'min-w-0 px-1 text-sm')}
+          >
+            {count === undefined ? label : `${label} · ${count}`}
+          </button>
+        );
+      })}
+    </Segmented>
+  );
+}
+
 type BarPlace = { inline?: false; groupLabel: string; sheetTitle: string } | { inline: true; groupLabel?: never; sheetTitle?: never };
 
 type BarProps = BarPlace & {
@@ -286,7 +344,7 @@ type BarProps = BarPlace & {
   onClear: () => void;
 };
 
-export function FilterBar({ title, titleId, groupLabel, sheetTitle, filters, shown, total, noun, waiting, onClear }: BarProps) {
+export function FilterBar({ title, titleId, inline, groupLabel, sheetTitle, filters, shown, total, noun, waiting, onClear }: BarProps) {
   const [sheet, setSheet] = useState(false);
   const applied = appliedOf(filters);
   const count = applied.length;
@@ -302,29 +360,38 @@ export function FilterBar({ title, titleId, groupLabel, sheetTitle, filters, sho
   return (
     <div className="sticky top-0 z-20 -mx-4 flex flex-col gap-1 bg-background px-4 py-1.5 md:static md:mx-0 md:border-b md:border-border md:bg-transparent md:py-3">
       <div className="flex flex-wrap items-center gap-2">
-        <h2 id={titleId} className="mr-auto font-sans text-lg font-semibold md:mr-2">
+        <h2 id={titleId} className={cn('mr-auto font-sans text-lg font-semibold md:mr-2', inline && 'sr-only md:not-sr-only')}>
           {title}
         </h2>
-        <div role="group" aria-label={groupLabel} className="hidden flex-wrap gap-2 md:flex">
-          {filters.map((filter) => (
-            <Pill key={filter.key} filter={filter} />
-          ))}
-        </div>
-        <Button
-          type="button"
-          variant="outline"
-          className={cn('px-3.5 md:hidden', count > 0 && 'border-primary bg-accent text-accent-foreground')}
-          aria-label={count ? `Filtrar, ${count} ${count === 1 ? 'filtro puesto' : 'filtros puestos'}` : 'Filtrar'}
-          onClick={() => setSheet(true)}
-        >
-          <ListFilter aria-hidden="true" />
-          Filtrar
-          {count > 0 && (
-            <Badge variant="reconciled" aria-hidden="true" className="bg-primary px-1.5 py-0.5 text-primary-foreground tabular-nums">
-              {count}
-            </Badge>
-          )}
-        </Button>
+        {inline ? (
+          filters.map((filter) => {
+            if (filter.type === 'search') return <SearchBox key={filter.key} filter={filter} />;
+            return filter.type === 'options' && <Segments key={filter.key} filter={filter} />;
+          })
+        ) : (
+          <>
+            <div role="group" aria-label={groupLabel} className="hidden flex-wrap gap-2 md:flex">
+              {filters.map((filter) => (
+                <Pill key={filter.key} filter={filter} />
+              ))}
+            </div>
+            <Button
+              type="button"
+              variant="outline"
+              className={cn('px-3.5 md:hidden', count > 0 && 'border-primary bg-accent text-accent-foreground')}
+              aria-label={count ? `Filtrar, ${count} ${count === 1 ? 'filtro puesto' : 'filtros puestos'}` : 'Filtrar'}
+              onClick={() => setSheet(true)}
+            >
+              <ListFilter aria-hidden="true" />
+              Filtrar
+              {count > 0 && (
+                <Badge variant="reconciled" aria-hidden="true" className="bg-primary px-1.5 py-0.5 text-primary-foreground tabular-nums">
+                  {count}
+                </Badge>
+              )}
+            </Button>
+          </>
+        )}
       </div>
       {count > 0 && (
         <div role="group" aria-label="Filtros puestos" className="flex flex-wrap items-center gap-x-2">
@@ -352,33 +419,35 @@ export function FilterBar({ title, titleId, groupLabel, sheetTitle, filters, sho
           </Button>
         </div>
       )}
-      <Sheet open={sheet} onOpenChange={setSheet}>
-        <SheetContent className="top-auto max-h-[92dvh] rounded-t-2xl">
-          <div aria-hidden="true" className="mx-auto mt-2 h-1 w-9 flex-none rounded-full bg-border md:hidden" />
-          <SheetHeader closeLabel="Cerrar los filtros" className="flex-row-reverse justify-between pl-5">
-            <SheetTitle>{sheetTitle}</SheetTitle>
-          </SheetHeader>
-          <SheetDescription>Elija qué quiere ver.</SheetDescription>
-          <div className="flex min-h-0 flex-1 flex-col gap-5 overflow-y-auto px-4 py-4 md:px-6">
-            {filters.map((filter) => (
-              <SheetField key={filter.key} filter={filter} />
-            ))}
-          </div>
-          <div className="flex gap-2 border-t border-border p-4">
-            <Button type="button" variant="outline" size="lg" disabled={count === 0 && !backwards} onClick={onClear}>
-              Quitar filtros
-            </Button>
-            <Button type="button" size="lg" className="flex-1 px-2" disabled={backwards} onClick={() => setSheet(false)}>
-              {see}
-            </Button>
-          </div>
-        </SheetContent>
-      </Sheet>
+      {!inline && (
+        <Sheet open={sheet} onOpenChange={setSheet}>
+          <SheetContent className="top-auto max-h-[92dvh] rounded-t-2xl">
+            <div aria-hidden="true" className="mx-auto mt-2 h-1 w-9 flex-none rounded-full bg-border md:hidden" />
+            <SheetHeader closeLabel="Cerrar los filtros" className="flex-row-reverse justify-between pl-5">
+              <SheetTitle>{sheetTitle}</SheetTitle>
+            </SheetHeader>
+            <SheetDescription>Elija qué quiere ver.</SheetDescription>
+            <div className="flex min-h-0 flex-1 flex-col gap-5 overflow-y-auto px-4 py-4 md:px-6">
+              {filters.map((filter) => (
+                <SheetField key={filter.key} filter={filter} />
+              ))}
+            </div>
+            <div className="flex gap-2 border-t border-border p-4">
+              <Button type="button" variant="outline" size="lg" disabled={count === 0 && !backwards} onClick={onClear}>
+                Quitar filtros
+              </Button>
+              <Button type="button" size="lg" className="flex-1 px-2" disabled={backwards} onClick={() => setSheet(false)}>
+                {see}
+              </Button>
+            </div>
+          </SheetContent>
+        </Sheet>
+      )}
     </div>
   );
 }
 
-export function NoResults({ title, onClear }: { title: string; onClear: () => void; children?: ReactNode }) {
+export function NoResults({ title, onClear, children }: { title: string; onClear: () => void; children?: ReactNode }) {
   return (
     <div className="flex flex-col items-center gap-3 rounded-xl border border-border bg-card px-6 py-10 text-center md:rounded-none md:border-0">
       <span className="flex size-12 items-center justify-center rounded-full bg-muted text-muted-foreground">
@@ -389,6 +458,7 @@ export function NoResults({ title, onClear }: { title: string; onClear: () => vo
       <Button type="button" onClick={onClear}>
         Quitar filtros
       </Button>
+      {children}
     </div>
   );
 }
