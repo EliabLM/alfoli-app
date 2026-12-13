@@ -1,6 +1,8 @@
 import type { Metadata } from 'next';
 import { redirect } from 'next/navigation';
+import { entryReturnPath } from '@/domain/entry-return';
 import { entryInput } from '@/domain/ledger';
+import { queryFromPage } from '@/domain/query-filters';
 import { requireAppAccess } from '@/server/current';
 import { getDb } from '@/server/db';
 import { getEntry, listFunds, listLineItems, listMembers, listMinistries, listMoneyAccounts } from '@/server/treasury';
@@ -13,26 +15,24 @@ export default async function EditEntryPage({
   searchParams,
 }: {
   params: Promise<{ id: string }>;
-  searchParams: Promise<{ volver?: string }>;
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
   const { id } = await params;
-  const fromCount = (await searchParams).volver === 'conciliacion';
+  const address = new URLSearchParams(queryFromPage(await searchParams));
   const current = await requireAppAccess();
   if (!current.church || current.church.role !== 'TREASURER') redirect('/libro');
   const db = getDb();
   const userId = current.user.id;
-  const entry = await getEntry(db, userId, id);
-  if (!entry || entry.reconciliationId) redirect('/libro');
+  const [entry, funds] = await Promise.all([getEntry(db, userId, id), listFunds(db, userId)]);
+  const returnTo = entryReturnPath(address, funds, entry?.fundId);
+  if (!entry || entry.reconciliationId) redirect(returnTo);
 
-  const [funds, ministries, lineItems, members, accounts] = await Promise.all([
-    listFunds(db, userId),
+  const [ministries, lineItems, members, accounts] = await Promise.all([
     listMinistries(db, userId),
     listLineItems(db, userId),
     listMembers(db, userId),
     listMoneyAccounts(db, userId, { withoutEntryId: entry.id }),
   ]);
-  const own = funds.find((fund) => fund.id === entry.fundId);
-  const returnTo = fromCount ? '/conciliacion' : own && own.kind !== 'GENERAL' ? `/fondos/${own.id}` : '/libro';
   const options = (items: { id: string; name: string; active: boolean }[], own: string | null) =>
     items.filter((item) => item.active || item.id === own).map(({ id: itemId, name }) => ({ id: itemId, name }));
 

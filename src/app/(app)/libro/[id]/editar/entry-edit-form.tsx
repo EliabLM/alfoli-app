@@ -85,7 +85,7 @@ export function EntryEditForm({
   const [asking, setAsking] = useState(false);
   const [warnings, setWarnings] = useState<string[] | null>(null);
   const back = () => router.push(returnTo);
-  const backLabel = returnTo === '/libro' ? 'Volver al libro' : returnTo === '/conciliacion' ? 'Volver a la conciliación' : 'Volver al fondo';
+  const backLabel = returnTo.startsWith('/fondos/') ? 'Volver al fondo' : returnTo === '/conciliacion' ? 'Volver a la conciliación' : 'Volver al libro';
 
   if (type !== 'INCOME' && type !== 'EXPENSE') {
     const [heading, advice] = {

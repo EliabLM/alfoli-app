@@ -19,3 +19,7 @@ export function wordFrom<K extends string>(params: QueryParams, name: string, wo
 export function offered(items: readonly { id: string }[], id: string | null | undefined): string | undefined {
   return items.find((item) => item.id === id)?.id;
 }
+
+export function withQuery(path: string, query: string | undefined): string {
+  return query ? `${path}?${query}` : path;
+}

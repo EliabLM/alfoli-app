@@ -93,6 +93,7 @@ export function LedgerView({
   });
 
   const clear = () => setFilters({});
+  const query = filtersToQuery(filters);
 
   const page = (
     <main className="mx-auto flex max-w-[1240px] flex-col gap-4 px-4 pt-4 pb-24 md:gap-5 md:px-8 md:pt-7 md:pb-12">
@@ -171,9 +172,10 @@ export function LedgerView({
                   canWrite={canWrite}
                   newId={newId}
                   accountId={book.filters.accountId}
+                  query={query}
                   busy={waiting}
                 />
-                <EntriesTable rows={rows} canWrite={canWrite} newId={newId} accountId={book.filters.accountId} busy={waiting} />
+                <EntriesTable rows={rows} canWrite={canWrite} newId={newId} accountId={book.filters.accountId} query={query} busy={waiting} />
               </>
             )}
             {!waiting && (

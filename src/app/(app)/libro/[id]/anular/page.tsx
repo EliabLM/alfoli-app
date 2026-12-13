@@ -1,6 +1,8 @@
 import type { Metadata } from 'next';
 import { redirect } from 'next/navigation';
+import { entryReturnPath } from '@/domain/entry-return';
 import { formatPesos } from '@/domain/money';
+import { queryFromPage } from '@/domain/query-filters';
 import { dayLabel } from '@/domain/time';
 import { Card } from '@/components/ui/card';
 import { requireAppAccess } from '@/server/current';
@@ -10,14 +12,20 @@ import { ReversalForm } from './reversal-form';
 
 export const metadata: Metadata = { title: 'Anular movimiento' };
 
-export default async function ReverseEntryPage({ params }: { params: Promise<{ id: string }> }) {
+export default async function ReverseEntryPage({
+  params,
+  searchParams,
+}: {
+  params: Promise<{ id: string }>;
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
+}) {
   const { id } = await params;
+  const address = new URLSearchParams(queryFromPage(await searchParams));
   const current = await requireAppAccess();
   if (!current.church || current.church.role !== 'TREASURER') redirect('/libro');
   const [row, funds] = await Promise.all([getEntryRow(getDb(), current.user.id, id), listFunds(getDb(), current.user.id)]);
-  if (!row?.reversible) redirect('/libro');
-  const fund = funds.find((candidate) => candidate.id === row.fundId);
-  const returnTo = fund && fund.kind !== 'GENERAL' ? `/fondos/${fund.id}` : '/libro';
+  const returnTo = entryReturnPath(address, funds, row?.fundId);
+  if (!row?.reversible) redirect(returnTo);
 
   const data = [
     ['Concepto', row.memberName ? `${row.concept} · ${row.memberName}` : row.concept],
