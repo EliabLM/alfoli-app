@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { Fund } from './funds';
 import { ledger, planDelete, planEdit, entryInput, type Entry } from './ledger';
 import {
+  closingSummary,
   accountDifferences,
   closingDifferences,
   differenceLabel,
@@ -522,5 +523,34 @@ describe('the minutes before and after one (spec 175, ticket #179)', () => {
 
     expect(ids([november, late, open], 'dec-late')).toEqual(['nov', null]);
     expect(ids([november, late, open], 'open')).toEqual([null, null]);
+  });
+});
+
+describe('closingSummary: how a closed reconciliation squared, in one line (#260)', () => {
+  const line = (name: string, difference: bigint | null) => ({ name, difference });
+
+  it.each([
+    [1, 'Cuadró en la cuenta'],
+    [2, 'Cuadró en las dos cuentas'],
+    [3, 'Cuadró en las tres cuentas'],
+    [11, 'Cuadró en las 11 cuentas'],
+  ])('when every one of %i squares', (count, text) => {
+    const square = Array.from({ length: count }, (_, index) => line(`Cuenta ${index}`, 0n));
+
+    expect(closingSummary(square)).toEqual({ text, warns: false });
+  });
+
+  it('names what does not square and warns', () => {
+    const differences = [line('Efectivo', -2_000_000n), line('Nequi', 0n), line('Banco', 500_000n)];
+
+    expect(closingSummary(differences)).toEqual({ text: 'Efectivo: Falta $20.000 · Banco: Sobra $5.000', warns: true });
+  });
+
+  it('says which account was left without real money', () => {
+    expect(closingSummary([line('Efectivo', 0n), line('Nequi', null)])).toEqual({ text: 'Nequi: Sin anotar', warns: false });
+  });
+
+  it('says when no real money was noted', () => {
+    expect(closingSummary([line('Efectivo', null), line('Nequi', null)])).toEqual({ text: 'No se anotó la plata real', warns: false });
   });
 });

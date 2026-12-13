@@ -7,7 +7,6 @@ import {
   closeReconciliation,
   correctLooseCash,
   deleteLooseCash,
-  getReconciliations,
   noteCountedCash,
   noteRealMoney,
   openOpeningBalances,
@@ -17,10 +16,13 @@ import {
   recordLooseCash,
   saveDistribution,
   saveOpeningBalances,
-  type Reconciliations,
 } from '@/server/treasury';
 import type { FormState } from '../form-state';
 import { runTreasuryAction } from '../run-treasury-action';
+import type { PagesRequest } from '../use-pages';
+import type { ClosedBook } from './closed-items';
+import { loadClosed } from './load-closed';
+import { loadMeeting, type Meeting } from './load-meeting';
 
 export async function openReconciliationAction(): Promise<FormState> {
   return runTreasuryAction('/conciliacion', (userId) => openReconciliation(getDb(), userId));
@@ -130,7 +132,12 @@ export async function saveDistributionAction(input: { reconciliationId: string; 
   return inPlace((userId) => saveDistribution(getDb(), userId, { reconciliationId: String(input?.reconciliationId ?? ''), lines }));
 }
 
-export async function loadReconciliationAction(): Promise<Reconciliations> {
+export async function loadReconciliationAction(): Promise<Meeting> {
   const { user } = await requireAppAccess();
-  return getReconciliations(getDb(), user.id);
+  return loadMeeting(user.id);
+}
+
+export async function loadClosedAction(request: PagesRequest): Promise<ClosedBook> {
+  const { user } = await requireAppAccess();
+  return loadClosed(user.id, request);
 }

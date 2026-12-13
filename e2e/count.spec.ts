@@ -3,7 +3,8 @@ import { addMember, countEnvelope, countOffering, showPart } from './count-page'
 import { expectNoSidewaysScroll } from './layout';
 import { goTo } from './navigation';
 import { registerChurch, signInAndAccept } from './own-church';
-import { openRecord, pickAccount, pickFund, save } from './ledger-page';
+import { isPhone, openRecord, pickAccount, pickFund, save } from './ledger-page';
+import { latestClosed } from './closed-list';
 
 test('conteo: envelopes, cash offerings, transfers and distribution go into the open reconciliation', async ({ page }, testInfo) => {
   test.slow();
@@ -64,8 +65,9 @@ test('conteo: envelopes, cash offerings, transfers and distribution go into the 
   await page.getByRole('alertdialog', { name: 'Cerrar conciliación' }).getByRole('button', { name: 'Cerrar', exact: true }).click();
 
   await expect(envelopes).toHaveCount(0);
-  const closed = page.getByRole('region', { name: 'Conciliaciones cerradas' });
-  await expect(closed.getByRole('listitem').first()).toContainText('6 movimientos');
+  const closed = latestClosed(page);
+  if (isPhone(page)) await expect(closed).toContainText('6 movimientos');
+  else await expect(closed.getByRole('cell').nth(2)).toHaveText('6');
 });
 
 test('back in the meeting, the count shows what was counted even if the menu preloaded the screen', async ({ page }, testInfo) => {

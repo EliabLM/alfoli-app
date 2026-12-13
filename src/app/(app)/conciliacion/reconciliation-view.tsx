@@ -1,27 +1,23 @@
 'use client';
 
-import Link from 'next/link';
-import { useEffect, useRef, useState } from 'react';
-import { ChevronRight } from 'lucide-react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Alert } from '@/components/ui/alert';
-import { Badge } from '@/components/ui/badge';
-import { Button } from '@/components/ui/button';
 import { bookAmount } from '@/domain/ledger';
 import type { Member } from '@/domain/members';
 import { formatPesos } from '@/domain/money';
 import { reconciliationName, skippedFortnightWarning } from '@/domain/reconciliation';
 import { cn } from '@/lib/utils';
-import type { Reconciliations } from '@/server/treasury';
 import type { AccountOption, FundOption } from '../libro/entry-form';
 import { RecordEntryProvider } from '../libro/record-entry';
 import { NotLoaded } from '../load-state';
 import { useReloadable } from '../use-reloadable';
 import { CountSection } from './count-section';
 import { DistributionSection } from './distribution-section';
+import type { Meeting } from './load-meeting';
 import { LostDistributionNotice } from './unsaved-distribution';
 import { OpeningParts } from './opening-parts';
 import { OpeningSection } from './opening-section';
-import { DifferenceBadge, RealMoneySection } from './real-money-section';
+import { RealMoneySection } from './real-money-section';
 import { CloseReconciliationForm, OpenReconciliationForm } from './reconciliation-forms';
 import { ReconciliationSteps } from './reconciliation-steps';
 
@@ -45,15 +41,17 @@ export function ReconciliationView({
   members,
   today,
   load,
+  children,
 }: {
-  initial: Reconciliations;
+  initial: Meeting;
   canWrite: boolean;
   funds: FundOption[];
   ministries: Option[];
   lineItems: Option[];
   members: Member[];
   today: string;
-  load: () => Promise<Reconciliations>;
+  load: () => Promise<Meeting>;
+  children?: ReactNode;
 }) {
   const { data, status, confirmed, reload, retry } = useReloadable(initial, load);
   useEffect(reload, [reload]);
@@ -61,7 +59,7 @@ export function ReconciliationView({
   const saveDistribution = useRef<(() => Promise<boolean>) | null>(null);
   const current = status === 'ready';
   const reloading = { status, retry, confirming: !confirmed };
-  const { open, closed, people, skipped, canLoadOpening, incomeDate, titheTotals } = data;
+  const { open, people, skipped, canLoadOpening, incomeDate, titheTotals } = data;
   const listed = open?.openingSheet ? open.pending.filter((entry) => entry.type !== 'OPENING_BALANCE') : (open?.pending ?? []);
   const warning = canWrite ? skippedFortnightWarning(skipped) : null;
 
@@ -237,67 +235,7 @@ export function ReconciliationView({
           </section>
         )}
 
-        <section aria-labelledby="closed-title" className={cn('mt-8', column)}>
-          <h2 id="closed-title" className="text-lg font-semibold">
-            Conciliaciones cerradas
-          </h2>
-          {closed.length === 0 ? (
-            <p className="mt-2 text-muted-foreground">Todavía no hay conciliaciones cerradas.</p>
-          ) : (
-            <ul className="mt-2 divide-y divide-secondary rounded-xl border border-border bg-card">
-              {closed.map((reconciliation) => (
-                <li key={reconciliation.id} className="space-y-1 p-4">
-                  <div className="flex flex-wrap items-baseline justify-between gap-x-3">
-                    <h3 className="font-semibold">{capitalize(reconciliationName(reconciliation))}</h3>
-                    <Badge variant="reconciled">Cerrada</Badge>
-                  </div>
-                  <p className="text-sm text-muted-foreground">
-                    {reconciliation.opening && 'Primera conciliación · '}Reunión del {showDate(reconciliation.meetingDate)} ·{' '}
-                    {reconciliation.entryCount === 1 ? '1 movimiento' : `${reconciliation.entryCount} movimientos`}
-                  </p>
-                  <p className="text-sm break-words">
-                    <span className="font-medium">Presentes:</span> {reconciliation.attendees.map((person) => person.name).join(', ')}
-                  </p>
-                  {reconciliation.titheTransfer !== null && !(reconciliation.opening && reconciliation.titheTransfer === 0n) && (
-                    <p className="text-sm tabular-nums">
-                      <span className="font-medium">Traslado al Diezmo de diezmos:</span> {formatPesos(reconciliation.titheTransfer)}
-                    </p>
-                  )}
-                  <dl className="space-y-1 pt-1 text-sm">
-                    {reconciliation.differences.map((line) => (
-                      <div key={line.accountId}>
-                        <div className="flex items-center justify-between gap-3">
-                          <dt className="min-w-0 break-words">
-                            {line.name}
-                            {line.real !== null && (
-                              <span className="ml-2 text-muted-foreground tabular-nums">{formatPesos(line.real)}</span>
-                            )}
-                          </dt>
-                          <dd>
-                            <DifferenceBadge difference={line.difference} />
-                          </dd>
-                        </div>
-                        {line.note && <dd className="break-words text-muted-foreground">{line.note}</dd>}
-                      </div>
-                    ))}
-                  </dl>
-                  <div className="pt-2">
-                    <Button asChild variant="outline" className="w-full sm:w-auto">
-                      <Link href={`/conciliacion/${reconciliation.id}`}>
-                        Ver acta
-                        <span className="sr-only">
-                          {' '}
-                          {reconciliation.opening ? 'de los' : 'de la'} {reconciliationName(reconciliation)}
-                        </span>
-                        <ChevronRight aria-hidden="true" />
-                      </Link>
-                    </Button>
-                  </div>
-                </li>
-              ))}
-            </ul>
-          )}
-        </section>
+        <div className={cn('mt-8', column)}>{children}</div>
       </main>
     </div>
   );

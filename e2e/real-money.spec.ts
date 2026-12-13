@@ -4,6 +4,7 @@ import { expectNoSidewaysScroll } from './layout';
 import { openRecord, pickAccount, pickFund, save } from './ledger-page';
 import { goTo } from './navigation';
 import { addPastorNequi, registerChurch, signInAndAccept } from './own-church';
+import { latestClosed } from './closed-list';
 
 async function recordOffering(page: Page, amount: string, account: 'Efectivo' | 'Nequi del tesorero' | 'Nequi del pastor') {
   const form = await openRecord(page, 'Ingreso');
@@ -70,16 +71,15 @@ test('plata real: the difference of each account shows, and it closes with a dif
   await dialog.getByRole('button', { name: 'Cerrar', exact: true }).click();
 
   await expect(money).toHaveCount(0);
-  const minutes = page.getByRole('region', { name: 'Conciliaciones cerradas' }).getByRole('listitem').first();
-  await expect(minutes).toContainText('Falta $20.000');
-  await expect(minutes).toContainText('Falta un recibo del aseo');
-  await expect(minutes).toContainText('Sobra $5.000');
-  await expect(minutes).toContainText('Nequi del pastor');
+  const minutes = latestClosed(page);
+  await expect(minutes).toContainText('Efectivo: Falta $20.000');
+  await expect(minutes).toContainText('Nequi del tesorero: Sobra $5.000');
   await expectNoSidewaysScroll(page);
   await page.screenshot({ path: testInfo.outputPath('cerrada.png'), fullPage: true });
 
   await minutes.getByRole('link', { name: /ver acta/i }).click();
   const real = page.getByRole('region', { name: 'Control' });
+  await expect(real).toContainText('Falta un recibo del aseo');
   await expect(real.getByRole('group', { name: 'Nequi del pastor' })).toContainText('Cuadra');
   await expect(real.getByRole('group', { name: 'Nequi del tesorero' })).toContainText('Sobra $5.000');
   await expectNoSidewaysScroll(page);

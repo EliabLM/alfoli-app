@@ -43,6 +43,11 @@ export function instantRange(range: DateRange): { gte?: Date; lt?: Date } {
 
 const firstDayOfFortnight = (lastDay: string) => `${lastDay.slice(0, 8)}${lastDay.endsWith('-15') ? '01' : '16'}`;
 
+export function touchesFortnight(range: DateRange, fortnight: string): boolean {
+  const { from, to } = activeRange(range);
+  return (!from || fortnight >= from) && (!to || firstDayOfFortnight(fortnight) <= to);
+}
+
 export function dateShortcuts(today: string): DateShortcut[] {
   const previous = fortnightOf(today);
   const current = followingFortnight(previous);

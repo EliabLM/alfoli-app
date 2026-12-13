@@ -1,5 +1,8 @@
 import { randomUUID } from 'node:crypto';
 import type { MoneyAccount } from '@/domain/accounts';
+import type { DateRange } from '@/domain/date-filters';
+import type { Page } from '@/domain/pagination';
+import { closedPage, type ClosedPageRequest } from '@/domain/reconciliation-page';
 import { countedCashCheck, countSheet, planCountedCash, type CountedCash, type CountSheet } from '@/domain/count';
 import {
   accountDifferences,
@@ -106,6 +109,22 @@ export type ClosedReconciliation = Reconciliation & {
   differences: AccountDifference[];
   titheTransfer: bigint | null;
 };
+
+export type ClosedList = Page<ClosedReconciliation> & { revision: number; filters: DateRange };
+
+export function listClosedReconciliations(db: Db, userId: string, request: ClosedPageRequest = {}): Promise<ClosedList> {
+  return inChurchOf(db, userId, async ({ tx }) => {
+    const revision = await tx.auditLog.count();
+    const closedRows = (await loadSummaries(tx)).filter((row) => row.status === 'CLOSED');
+    const byId = new Map(closedRows.map((row) => [row.id, row]));
+    const page = closedPage(closedRows.map(toReconciliation), request);
+    const entries = await loadEntries(tx);
+    const accounts = await loadAccounts(tx);
+    const funds = await loadFunds(tx);
+    const rows = page.rows.map(({ id }) => toClosed(byId.get(id)!, closedRows, entries, accounts, funds));
+    return { ...page, rows, revision, filters: request.filters ?? {} };
+  });
+}
 
 export type Reconciliations = {
   open:

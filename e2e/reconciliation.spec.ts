@@ -3,7 +3,8 @@ import { fortnightName, fortnightOf } from '../src/domain/reconciliation';
 import { localDate } from '../src/domain/time';
 import { goTo } from './navigation';
 import { registerChurch, signInAndAccept } from './own-church';
-import { entryLine, pickFund, save } from './ledger-page';
+import { entryLine, isPhone, pickFund, save } from './ledger-page';
+import { latestClosed } from './closed-list';
 
 test('cerrar una conciliación: the treasurer opens it, marks who was present and closes it; its entries are no longer edited', async ({
   page,
@@ -48,11 +49,9 @@ test('cerrar una conciliación: the treasurer opens it, marks who was present an
   await dialog.getByRole('button', { name: 'Cerrar', exact: true }).click();
 
   await expect(page.getByRole('region', { name: /conciliación abierta/i })).toHaveCount(0);
-  const closed = page.getByRole('region', { name: 'Conciliaciones cerradas' });
-  const minutes = closed.getByRole('listitem').first();
+  const minutes = latestClosed(page);
   await expect(minutes).toContainText(new RegExp(fortnight, 'i'));
-  await expect(minutes).toContainText(church.treasurer);
-  await expect(minutes).toContainText('1 movimiento');
+  await expect(minutes).toContainText(isPhone(page) ? '1 movimiento' : 'Cerrada');
   await expect(page.getByRole('button', { name: 'Abrir conciliación' })).toBeVisible();
 
   const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);

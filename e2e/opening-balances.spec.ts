@@ -3,6 +3,7 @@ import { showPart } from './count-page';
 import { expectNoSidewaysScroll } from './layout';
 import { goTo } from './navigation';
 import { registerChurch, signInAndAccept } from './own-church';
+import { latestClosed } from './closed-list';
 
 test('saldos iniciales: se cargan por fondo y cuenta, se anota la diferencia y quedan cerrados', async ({ page }, testInfo) => {
   const church = registerChurch('Arranque', 'Marta Arranque', `${testInfo.project.name} ${testInfo.retry} ${Date.now()}`);
@@ -54,9 +55,9 @@ test('saldos iniciales: se cargan por fondo y cuenta, se anota la diferencia y q
   await expect(dialog).toContainText('Los 2 movimientos pendientes quedan conciliados: ya no se editan ni se borran, solo se anulan.');
   await dialog.getByRole('button', { name: 'Cerrar', exact: true }).click();
 
-  const first = page.getByRole('region', { name: 'Conciliaciones cerradas' }).getByRole('listitem').first();
-  await expect(first.getByRole('heading', { name: 'Saldos iniciales' })).toBeVisible();
-  await expect(first).toContainText('Faltan dos billetes');
+  const first = latestClosed(page);
+  await expect(first).toContainText('Saldos iniciales');
+  await expect(first).toContainText('Efectivo: Falta $20.000');
   await expect(page.getByRole('button', { name: 'Cargar saldos iniciales' })).toHaveCount(0);
   await expect(page.getByRole('button', { name: 'Guardar saldos iniciales' })).toHaveCount(0);
   await expectNoSidewaysScroll(page);
