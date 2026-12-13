@@ -26,10 +26,18 @@ export async function lockFund(tx: Tx, fundId: string): Promise<void> {
   await tx.$queryRaw`SELECT id FROM funds WHERE id::text = ${fundId} FOR UPDATE`;
 }
 
+const setAsideIds = async (tx: Tx): Promise<string[]> => (await loadFunds(tx)).filter(isSetAside).map((fund) => fund.id);
+
 export async function lockSetAsideFunds(tx: Tx, fundIds: readonly (string | null | undefined)[]): Promise<void> {
-  const setAside = new Set((await loadFunds(tx)).filter(isSetAside).map((fund) => fund.id));
+  const setAside = new Set(await setAsideIds(tx));
   for (const id of [...new Set(fundIds)].sort()) {
     if (id && setAside.has(id)) await lockFund(tx, id);
+  }
+}
+
+export async function shareSetAsideFunds(tx: Tx): Promise<void> {
+  for (const id of (await setAsideIds(tx)).sort()) {
+    await tx.$queryRaw`SELECT id FROM funds WHERE id::text = ${id} FOR SHARE`;
   }
 }
 

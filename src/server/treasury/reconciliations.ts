@@ -38,7 +38,7 @@ import { loadAccounts, shareAccounts, withBalances, type AccountWithBalance } fr
 import { asTreasurer, inChurchOf, orThrow, TreasuryError } from './context';
 import { loadEntryCatalogs } from './catalogs';
 import { distributionToClose, loadClosedLines, loadDistribution, type OpenDistribution } from './distribution';
-import { loadFunds } from './funds';
+import { loadFunds, shareSetAsideFunds } from './funds';
 import { loadEntries, saveEntry } from './ledger';
 import { loadMembers } from './members';
 
@@ -361,6 +361,7 @@ export function closeReconciliation(
   return asTreasurer(db, userId, async (context) => {
     const { tx, churchId, log } = context;
     const row = await lockReconciliation(tx, input.reconciliationId);
+    await shareSetAsideFunds(tx);
     await shareAccounts(tx, (await loadAccounts(tx)).map((account) => account.id));
     const people = await loadPeople(tx);
     const entries = await loadEntries(tx);
