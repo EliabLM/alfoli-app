@@ -1,6 +1,6 @@
 # Las listas largas se filtran en el servidor y van por páginas
 
-Con cinco mil movimientos, abrir el Libro mandaba 18 MB al navegador. Ahora el servidor filtra toda la historia y entrega 30 filas, y «Cargar más» trae las 30 siguientes. Lo usan el Libro, la Bitácora y las conciliaciones cerradas; las demás tablas del spec [#255](https://github.com/EliabLM/alfoli-app/issues/255) parten de las mismas piezas.
+Con cinco mil movimientos, abrir el Libro mandaba 18 MB al navegador. Ahora el servidor filtra toda la historia y entrega 30 filas, y «Cargar más» trae las 30 siguientes. Lo usan el Libro, la Bitácora, las conciliaciones cerradas y Miembros; las demás tablas del spec [#255](https://github.com/EliabLM/alfoli-app/issues/255) parten de las mismas piezas.
 
 - **En el Libro se calcula todo y después se filtra y se parte.** El servicio lee todos los movimientos, el dominio suma el saldo de cada uno sobre el libro entero y solo entonces se filtra y se toma la página ([0011](0011-los-saldos-se-suman-del-libro.md)). Los saldos por cuenta, el sobregiro y los totales de diezmos salen de ese mismo cálculo, así que ni un filtro ni una página los cambia. No se suma en SQL: serían dos reglas de saldo que mantener iguales.
 - **El cursor es una posición, no una fila ni un número de página.** En el Libro es la fecha, el instante en que se registró y el id, el orden con el que se suma el saldo. Si algo se registra, se corrige o se borra, incluso la fila de donde salió el cursor, la página siguiente empieza en el mismo lugar.
@@ -30,6 +30,16 @@ La Bitácora solo crece y no calcula cifras sobre lo anterior, así que no hace 
 - **La lista dice poco de cada una,** como el Design: quincena, reunión, movimientos y cómo cerró (`closingSummary`). Los presentes, las notas y el traslado al Diezmo de diezmos están en el acta.
 - **Al abrirse vuelve a pedir,** para que volver atrás desde un acta no muestre una lista vieja ([0045](0045-la-pantalla-vuelve-a-pedir-los-datos.md)).
 
+## Miembros filtra en el servidor, sin SQL
+
+El servicio lee todos los miembros de la iglesia y el dominio busca, filtra por estado y toma la página (`memberPage`). No se busca en SQL: la búsqueda usa la misma clave que la regla de nombre único ([0025](0025-un-nombre-no-se-repite-por-mayusculas-o-tildes.md)), y así una comilla tipográfica encuentra un apóstrofo. Los diezmos se cuentan solo para las filas de la página.
+
+El orden es el de la búsqueda del Libro: con texto, primero los nombres que empiezan por él; después, por nombre. El cursor lleva el nombre y el id de la última fila, y `pageOf` recibe cómo saber qué va después, porque este orden no es el de sus posiciones como texto. La revisión es la misma cuenta de la bitácora que la del Libro.
+
+En la dirección van `buscar`, tal como se escribió, y `estado`. La dirección se escribe cuando el tesorero deja de teclear un cuarto de segundo, y ahí se pide al servidor: las acciones van en fila y cada letra esperaría a la anterior. Los números de Todos, Activos y Desactivados cuentan dentro de la búsqueda.
+
+La lista completa se sigue leyendo donde se escoge o se compara un nombre: el Libro, el conteo, la ventana de miembro nuevo y la ficha, cuando un guardado se rechaza, para ofrecer activar al repetido aunque no esté en pantalla.
+
 ## Las fechas
 
 - En la dirección van `desde` y `hasta` como días (`AAAA-MM-DD`). Un atajo escribe las dos, así que el enlace dice lo mismo otro día; el atajo se ve marcado cuando las fechas coinciden con él.
@@ -52,8 +62,8 @@ Mientras hay resumen, reemplaza la tarjeta de los saldos por cuenta; la cuenta s
 
 ## La barra
 
-`FilterBar` recibe los filtros como datos (fechas, u opciones de una o varias) y pinta las píldoras del PC, la hoja del celular y los filtros puestos. Cada tabla pasa los suyos; `ListSection` la deja pegada arriba en el celular y `NoResults` es el «sin resultados».
+`FilterBar` recibe los filtros como datos (fechas, búsqueda, u opciones de una o varias) y pinta las píldoras del PC, la hoja del celular y los filtros puestos. Con `inline` no hay píldoras ni hoja: la búsqueda y las opciones, de a una, quedan a la vista, como en Miembros. Cada tabla pasa los suyos; `ListSection` la deja pegada arriba en el celular y `NoResults` es el «sin resultados».
 
 Las piezas comunes son `pageOf` y `pageFrom` (`src/domain/pagination.ts`), `src/domain/query-filters.ts`, `src/domain/date-filters.ts`, `usePages`, `LoadMore` y `FilterBar`.
 
-Aplica a: `src/domain/pagination.ts`, `src/domain/query-filters.ts`, `src/domain/date-filters.ts`, `src/domain/audit-filters.ts`, `src/domain/entry-kinds.ts`, `src/domain/range-summary.ts`, `src/domain/ledger-filters.ts`, `src/domain/ledger-page.ts`, `src/domain/reconciliation-page.ts`, `src/server/treasury/ledger.ts`, `src/server/treasury/audit.ts`, `src/server/treasury/reconciliations.ts`, `src/app/(app)/use-pages.ts`, `src/app/(app)/load-more.tsx`, `src/app/(app)/filter-bar.tsx`, `src/app/(app)/libro`, `src/app/(app)/bitacora` y `src/app/(app)/conciliacion`.
+Aplica a: `src/domain/pagination.ts`, `src/domain/query-filters.ts`, `src/domain/date-filters.ts`, `src/domain/audit-filters.ts`, `src/domain/entry-kinds.ts`, `src/domain/range-summary.ts`, `src/domain/ledger-filters.ts`, `src/domain/ledger-page.ts`, `src/domain/reconciliation-page.ts`, `src/domain/members.ts`, `src/domain/member-filters.ts`, `src/domain/member-page.ts`, `src/server/treasury/ledger.ts`, `src/server/treasury/audit.ts`, `src/server/treasury/reconciliations.ts`, `src/server/treasury/members.ts`, `src/app/(app)/use-pages.ts`, `src/app/(app)/load-more.tsx`, `src/app/(app)/filter-bar.tsx`, `src/app/(app)/libro`, `src/app/(app)/bitacora`, `src/app/(app)/conciliacion` y `src/app/(app)/miembros`.
