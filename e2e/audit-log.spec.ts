@@ -80,7 +80,7 @@ test('the treasurer sees who did what, newest first, and what changed in each en
 });
 
 test('the log shows a page at a time and loads the older entries on request', async ({ page }, testInfo) => {
-  const tag = testInfo.project.name.replace(/\W+/g, '');
+  const tag = attemptTag(testInfo);
 
   const db = createDb(process.env.DATABASE_URL_APP!);
   const user = await db.user.findUniqueOrThrow({ where: { email: TEST_CHURCH.treasurer.email }, select: { id: true } });
