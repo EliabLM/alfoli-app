@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import type { Fund } from './funds';
 import { fundBalances, planReversal, type Entry } from './ledger';
 import {
-  deactivatedFundRejection,
+  deactivatedRejection,
   fundLedger,
   fundsOverview,
   isSetAside,
@@ -368,6 +368,7 @@ describe('fundsOverview, the screen Fondos (issue 172)', () => {
 
 describe('a deactivated fund keeps its balance (issue 225)', () => {
   const funds = [general, building, closed];
+  const catalogs = { funds, accounts: [] };
   const refusal = { ok: false, errors: ['El fondo «Fondo viejo» está desactivado. Reactívelo para cambiar este movimiento.'] };
   const old = entry('e-old', { fundId: closed.id, amount: 4_000_000n, ministryId: 'mi-1' });
   const received = entry('e-received', { type: 'FUND_TRANSFER', fundId: general.id, toFundId: closed.id, amount: 4_000_000n, reconciliationId: 'r-1' });
@@ -378,36 +379,79 @@ describe('a deactivated fund keeps its balance (issue 225)', () => {
   };
 
   it('refuses an edit that changes the amount of one of its movements', () => {
-    expect(deactivatedFundRejection(funds, { before: old, after: { ...old, amount: 3_000_000n } })).toEqual(refusal);
+    expect(deactivatedRejection(catalogs, { before: old, after: { ...old, amount: 3_000_000n } })).toEqual(refusal);
   });
 
   it('refuses an edit that moves a movement out of it', () => {
-    expect(deactivatedFundRejection(funds, { before: old, after: { ...old, fundId: general.id } })).toEqual(refusal);
+    expect(deactivatedRejection(catalogs, { before: old, after: { ...old, fundId: general.id } })).toEqual(refusal);
   });
 
   it('refuses the reversal of a movement that came into it or left it', () => {
-    expect(deactivatedFundRejection(funds, { after: reversalOf(received) })).toEqual(refusal);
-    expect(deactivatedFundRejection(funds, { after: reversalOf({ ...old, reconciliationId: 'r-1' }) })).toEqual(refusal);
+    expect(deactivatedRejection(catalogs, { after: reversalOf(received) })).toEqual(refusal);
+    expect(deactivatedRejection(catalogs, { after: reversalOf({ ...old, reconciliationId: 'r-1' }) })).toEqual(refusal);
   });
 
   it('refuses deleting a movement that counts in its balance, a pending reversal too', () => {
-    expect(deactivatedFundRejection(funds, { before: old })).toEqual(refusal);
-    expect(deactivatedFundRejection(funds, { before: reversalOf(received) })).toEqual(refusal);
+    expect(deactivatedRejection(catalogs, { before: old })).toEqual(refusal);
+    expect(deactivatedRejection(catalogs, { before: reversalOf(received) })).toEqual(refusal);
   });
 
   it('allows a change that leaves its balance as it was: concept, date or account', () => {
     const after = { ...old, concept: 'Pintura', date: '2026-11-30', accountId: 'a-nt' };
-    expect(deactivatedFundRejection(funds, { before: old, after })).toBeNull();
+    expect(deactivatedRejection(catalogs, { before: old, after })).toBeNull();
   });
 
   it('allows the reversal of a transfer between accounts: the fund holds the same', () => {
     const moved = entry('e-moved', { type: 'ACCOUNT_TRANSFER', fundId: closed.id, toAccountId: 'a-nt', amount: 1_000_000n, reconciliationId: 'r-1' });
-    expect(deactivatedFundRejection(funds, { after: reversalOf(moved) })).toBeNull();
+    expect(deactivatedRejection(catalogs, { after: reversalOf(moved) })).toBeNull();
   });
 
   it('says nothing of the active funds, so once reactivated everything works as before', () => {
     const reactivated = [general, building, { ...closed, active: true }];
-    expect(deactivatedFundRejection(reactivated, { before: old, after: { ...old, amount: 3_000_000n } })).toBeNull();
-    expect(deactivatedFundRejection(reactivated, { after: reversalOf(received) })).toBeNull();
+    expect(deactivatedRejection({ funds: reactivated, accounts: [] }, { before: old, after: { ...old, amount: 3_000_000n } })).toBeNull();
+    expect(deactivatedRejection({ funds: reactivated, accounts: [] }, { after: reversalOf(received) })).toBeNull();
+  });
+});
+
+describe('a deactivated account keeps its balance (issue 318)', () => {
+  const funds = [general, building];
+  const cash = { id: 'a-ef', name: 'Efectivo', kind: 'CASH' as const, active: true };
+  const gone = { id: 'a-nq', name: 'Nequi viejo', kind: 'REGULAR' as const, active: false };
+  const catalogs = { funds, accounts: [cash, gone] };
+  const refusal = { ok: false, errors: ['La cuenta «Nequi viejo» está desactivada. Reactívela para cambiar este movimiento.'] };
+  const spent = entry('e-spent', { fundId: general.id, accountId: gone.id, amount: 4_000_000n, ministryId: 'mi-1' });
+  const moved = entry('e-moved', { type: 'ACCOUNT_TRANSFER', fundId: general.id, accountId: cash.id, toAccountId: gone.id, amount: 4_000_000n, reconciliationId: 'r-1' });
+  const reversalOf = (original: Entry): Entry => {
+    const planned = planReversal([original], original, { reason: 'Se anotó de más', date: '2026-12-12' });
+    if (!planned.ok) throw new Error(planned.errors.join(' '));
+    return { ...planned.entry, id: `r-${original.id}`, recordedAt: at() };
+  };
+
+  it('refuses a change of amount, moving the money out of it or into it', () => {
+    expect(deactivatedRejection(catalogs, { before: spent, after: { ...spent, amount: 3_000_000n } })).toEqual(refusal);
+    expect(deactivatedRejection(catalogs, { before: spent, after: { ...spent, accountId: cash.id } })).toEqual(refusal);
+    expect(deactivatedRejection(catalogs, { before: { ...spent, accountId: cash.id }, after: spent })).toEqual(refusal);
+  });
+
+  it('refuses deleting, reversing or adding a movement that counts in its balance, either end of a transfer', () => {
+    expect(deactivatedRejection(catalogs, { before: spent })).toEqual(refusal);
+    expect(deactivatedRejection(catalogs, { before: moved })).toEqual(refusal);
+    expect(deactivatedRejection(catalogs, { before: { ...moved, accountId: gone.id, toAccountId: cash.id } })).toEqual(refusal);
+    expect(deactivatedRejection(catalogs, { after: reversalOf(moved) })).toEqual(refusal);
+    expect(deactivatedRejection(catalogs, { after: spent })).toEqual(refusal);
+  });
+
+  it('allows a change that leaves its balance as it was: concept, date, ministry or line item', () => {
+    const after = { ...spent, concept: 'Pintura', date: '2026-11-30', ministryId: 'mi-2', lineItemId: 'r-1' };
+    expect(deactivatedRejection(catalogs, { before: spent, after })).toBeNull();
+  });
+
+  it('counts only the money of the General fund, which is the balance of an account', () => {
+    expect(deactivatedRejection(catalogs, { before: { ...spent, fundId: building.id } })).toBeNull();
+  });
+
+  it('says nothing of it once reactivated', () => {
+    const reactivated = { funds, accounts: [cash, { ...gone, active: true }] };
+    expect(deactivatedRejection(reactivated, { before: spent })).toBeNull();
   });
 });

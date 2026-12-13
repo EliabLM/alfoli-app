@@ -1,5 +1,13 @@
 import type { Fund, Rejection } from './funds';
-import { fundBalances, isCalendarDate, MAX_CONCEPT_LENGTH, type Entry, type EntryType, type PlannedEntry } from './ledger';
+import {
+  fundBalances,
+  isCalendarDate,
+  MAX_CONCEPT_LENGTH,
+  type Entry,
+  type EntryCatalogs,
+  type EntryType,
+  type PlannedEntry,
+} from './ledger';
 import { formatPesos, groupPesos, parsePesos, type Cents } from './money';
 import { fortnightName } from './reconciliation';
 import { dayLabel } from './time';
@@ -97,7 +105,7 @@ export function planOutflowDeletion(fund: Fund | undefined): { ok: true } | Reje
 
 export type BookChange = { before?: PlannedEntry; after?: PlannedEntry };
 
-export function deactivatedFundRejection(funds: readonly Fund[], { before, after }: BookChange): Rejection | null {
+export function deactivatedRejection({ funds }: EntryCatalogs, { before, after }: BookChange): Rejection | null {
   const was = fundBalances(before ? [before] : []);
   const would = fundBalances(after ? [after] : []);
   const errors = funds

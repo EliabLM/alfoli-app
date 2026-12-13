@@ -1,5 +1,5 @@
 import type { MoneyAccount } from './accounts';
-import { deactivatedFundRejection } from './fund-ledger';
+import { deactivatedRejection } from './fund-ledger';
 import type { Fund, Rejection } from './funds';
 import { isCalendarDate, type Entry, type PlannedEntry } from './ledger';
 import { parsePesos, type Cents } from './money';
@@ -95,7 +95,7 @@ export function planOpeningBalances(
   if (errors.length > 0) return { ok: false, errors };
   const changes = [...plan.update.map(({ current: before, next: after }) => ({ before, after })), ...plan.remove.map((before) => ({ before }))];
   for (const change of changes) {
-    const refused = deactivatedFundRejection(funds, change);
+    const refused = deactivatedRejection({ funds, accounts }, change);
     if (refused) return refused;
   }
   return plan;
