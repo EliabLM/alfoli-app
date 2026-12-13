@@ -63,7 +63,7 @@ export async function createChurch(db: Db, input: NewChurchInput): Promise<{ chu
       entityId: churchId,
       after: {
         name: plan.churchName,
-        treasurer: plan.treasurer.email,
+        treasurerId: userId,
         funds: plan.funds.map((fund) => fund.name),
         ministries: plan.ministries.map((ministry) => ministry.name),
         accounts: plan.accounts.map((account) => account.name),
