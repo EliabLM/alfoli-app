@@ -3,7 +3,7 @@
 import { useActionState, useEffect, useId, useRef, useState } from 'react';
 import Link from 'next/link';
 import { usePathname, useSearchParams } from 'next/navigation';
-import { ChevronLeft, Pencil, Repeat, Trash2, Undo2 } from 'lucide-react';
+import { ChevronLeft } from 'lucide-react';
 import { activeRange } from '@/domain/date-filters';
 import { fundEntryQuery } from '@/domain/entry-return';
 import { fundFiltersToQuery, FUND_SIDES, readFundFilters, type FundLedgerFilters, type FundSide } from '@/domain/fund-ledger-filters';
@@ -45,7 +45,10 @@ export type FundLedgerViewProps = {
 };
 
 const MOVEMENTS: Noun = ['movimiento', 'movimientos'];
-const COLUMNS = '@min-[42rem]:grid-cols-[6rem_minmax(0,1fr)_6.5rem_6.5rem_7rem] @min-[42rem]:gap-x-3';
+const COLUMNS = '@min-[40rem]:grid-cols-[5.25rem_minmax(0,1fr)_5.25rem_5.25rem_5.75rem] @min-[40rem]:gap-x-2 @min-[40rem]:px-3';
+const WITH_ACTIONS =
+  '@min-[40rem]:grid-cols-[5.25rem_minmax(0,1fr)_5.25rem_5.25rem_5.75rem_8.5rem] @min-[46rem]:grid-cols-[5.25rem_minmax(0,1fr)_5.25rem_5.25rem_5.75rem_12rem]';
+const ACTION = 'px-2 text-[13px]';
 
 type Mode = { kind: 'new' } | { kind: 'edit'; outflowId: string };
 type Message = { text: string; warning: boolean };
@@ -97,7 +100,7 @@ function OutflowForm({
         action={submit}
         aria-label={title}
         noValidate
-        className="flex scroll-mt-4 flex-col gap-3 p-4 lg:sticky lg:top-6 lg:w-[320px] lg:flex-none lg:p-5"
+        className="flex scroll-mt-4 flex-col gap-3 p-4 lg:sticky lg:top-6 lg:w-[300px] lg:flex-none lg:p-5"
       >
         <h2 className="text-xl font-semibold">{title}</h2>
         {editing && <input type="hidden" name="outflowId" value={mode.outflowId} />}
@@ -159,12 +162,11 @@ function DeleteButton({ row, fundId, action, onDeleted }: { row: FundLedgerRow; 
         variant="ghost"
         size="sm"
         disabled={pending}
-        className="text-destructive hover:bg-destructive-soft"
+        className={ACTION}
         onClick={(event) => {
           if (!window.confirm(`¿Borrar la salida «${row.concept}»? Queda en la bitácora.`)) event.preventDefault();
         }}
       >
-        <Trash2 aria-hidden="true" className="size-4" />
         Borrar
       </Button>
       {state.error && (
@@ -179,8 +181,8 @@ function DeleteButton({ row, fundId, action, onDeleted }: { row: FundLedgerRow; 
 function Figure({ label, amount }: { label: string; amount: Cents }) {
   return (
     <>
-      <span className="@min-[42rem]:hidden">{`${label} ${formatPesos(amount)}`}</span>
-      <span className="hidden @min-[42rem]:inline">
+      <span className="@min-[40rem]:hidden">{`${label} ${formatPesos(amount)}`}</span>
+      <span className="hidden @min-[40rem]:inline">
         <span className="sr-only">{`${label} `}</span>
         {formatPesos(amount)}
       </span>
@@ -218,18 +220,19 @@ function Movement({
   const link = !canWrite || row.source !== 'ENTRY'
     ? null
     : !row.reconciled
-      ? { href: withQuery(`/libro/${row.id}/editar`, linkQuery), label: 'Editar', Icon: Pencil }
+      ? { href: withQuery(`/libro/${row.id}/editar`, linkQuery), label: 'Editar' }
       : row.reversible
-        ? { href: withQuery(`/libro/${row.id}/anular`, linkQuery), label: 'Anular', Icon: Undo2 }
+        ? { href: withQuery(`/libro/${row.id}/anular`, linkQuery), label: 'Anular' }
         : null;
-  const figure = 'text-right text-[15px] font-bold tabular-nums whitespace-nowrap @min-[42rem]:font-semibold';
+  const outflow = canRecord && row.source === 'OUTFLOW';
+  const figure = 'text-right text-[15px] font-bold tabular-nums whitespace-nowrap @min-[40rem]:font-semibold';
   return (
     <li
       aria-label={row.concept}
-      className={cn('grid grid-cols-[auto_minmax(0,1fr)_auto] items-start gap-x-3 gap-y-1 border-b border-border px-4 py-3 last:border-b-0', COLUMNS, '@min-[42rem]:items-center')}
+      className={cn('grid grid-cols-[auto_minmax(0,1fr)_auto] items-start gap-x-3 gap-y-1 border-b border-border px-4 py-3 last:border-b-0', COLUMNS, canWrite && WITH_ACTIONS, '@min-[40rem]:items-center')}
     >
-      <EntryIcon row={{ reversal: row.reversal, type: row.type === 'OUTFLOW' ? 'EXPENSE' : row.type, income: row.in, expense: row.out }} className="row-span-2 @min-[42rem]:hidden" />
-      <span className="hidden text-muted-foreground tabular-nums @min-[42rem]:col-start-1 @min-[42rem]:row-start-1 @min-[42rem]:block @min-[42rem]:text-sm">{dayLabel(row.date)}</span>
+      <EntryIcon row={{ reversal: row.reversal, type: row.type === 'OUTFLOW' ? 'EXPENSE' : row.type, income: row.in, expense: row.out }} className="row-span-2 @min-[40rem]:hidden" />
+      <span className="hidden text-muted-foreground tabular-nums @min-[40rem]:col-start-1 @min-[40rem]:row-start-1 @min-[40rem]:block @min-[40rem]:text-sm">{dayLabel(row.date)}</span>
       <span className="col-start-2 row-start-1 flex min-w-0 flex-col gap-0.5">
         <span className="font-semibold break-words">{row.concept}</span>
         {note && <span className="text-[13px] text-muted-foreground">{note}</span>}
@@ -240,39 +243,42 @@ function Movement({
           </span>
         )}
       </span>
-      <span className={cn(figure, 'col-start-3 row-start-1 text-income @min-[42rem]:col-start-3', row.in === null && 'hidden @min-[42rem]:block')}>
+      <span className={cn(figure, 'col-start-3 row-start-1 text-income @min-[40rem]:col-start-3', row.in === null && 'hidden @min-[40rem]:block')}>
         {row.in !== null && <Figure label="Entra" amount={row.in} />}
       </span>
-      <span className={cn(figure, 'col-start-3 row-start-1 @min-[42rem]:col-start-4', row.out === null && 'hidden @min-[42rem]:block')}>
+      <span className={cn(figure, 'col-start-3 row-start-1 @min-[40rem]:col-start-4', row.out === null && 'hidden @min-[40rem]:block')}>
         {row.out !== null && <Figure label="Sale" amount={row.out} />}
       </span>
-      <span className={cn('col-start-3 row-start-2 text-right text-[13px] whitespace-nowrap text-muted-foreground tabular-nums @min-[42rem]:col-start-5 @min-[42rem]:row-start-1 @min-[42rem]:text-sm @min-[42rem]:text-foreground', row.balance < 0n && 'text-destructive @min-[42rem]:text-destructive')}>
+      <span className={cn('col-start-3 row-start-2 text-right text-[13px] whitespace-nowrap text-muted-foreground tabular-nums @min-[40rem]:col-start-5 @min-[40rem]:row-start-1 @min-[40rem]:text-sm @min-[40rem]:text-foreground', row.balance < 0n && 'text-destructive @min-[40rem]:text-destructive')}>
         <Figure label="Saldo" amount={row.balance} />
       </span>
-      <span className="col-start-2 col-end-4 row-start-3 flex flex-wrap justify-end gap-1 empty:hidden @min-[42rem]:col-span-4 @min-[42rem]:col-start-2 @min-[42rem]:row-start-2 @min-[42rem]:-ml-3 @min-[42rem]:justify-start">
-        {canRecord && row.source === 'OUTFLOW' && (
-          <>
-            <Button type="button" variant="ghost" size="sm" onClick={onRepeat}>
-              <Repeat aria-hidden="true" className="size-4" />
-              Repetir
-            </Button>
-            <Button type="button" variant="ghost" size="sm" onClick={onEdit}>
-              <Pencil aria-hidden="true" className="size-4" />
-              Corregir
-            </Button>
-            <DeleteButton row={row} fundId={fundId} action={actions.remove} onDeleted={onDeleted} />
-          </>
-        )}
-        {link && (
-          <Link
-            href={link.href}
-            className="inline-flex h-11 items-center gap-1.5 rounded-lg px-3 text-sm font-medium text-primary outline-none hover:bg-accent focus-visible:ring-[3px] focus-visible:ring-ring/40 sm:h-9"
-          >
-            <link.Icon aria-hidden="true" className="size-4" />
-            {link.label}
-          </Link>
-        )}
-      </span>
+      {(outflow || link) && (
+        <span
+          role="group"
+          aria-label={`Acciones de ${row.concept}`}
+          className="col-start-2 col-end-4 row-start-3 -ml-2 flex flex-wrap items-center gap-x-1 @min-[40rem]:col-start-6 @min-[40rem]:col-end-7 @min-[40rem]:row-start-1 @min-[40rem]:gap-x-0"
+        >
+          {outflow && (
+            <>
+              <Button type="button" variant="ghost" size="sm" className={ACTION} onClick={onRepeat}>
+                Repetir
+              </Button>
+              <Button type="button" variant="ghost" size="sm" className={ACTION} onClick={onEdit}>
+                Corregir
+              </Button>
+              <DeleteButton row={row} fundId={fundId} action={actions.remove} onDeleted={onDeleted} />
+            </>
+          )}
+          {link && (
+            <Link
+              href={link.href}
+              className={cn('inline-flex h-11 items-center rounded-lg font-semibold text-primary outline-none hover:bg-accent focus-visible:ring-[3px] focus-visible:ring-ring/40 sm:h-9', ACTION)}
+            >
+              {link.label}
+            </Link>
+          )}
+        </span>
+      )}
     </li>
   );
 }
@@ -419,18 +425,19 @@ export function FundLedgerView({ fund, initial, load, canWrite, today, actions }
                   <div className="@container overflow-hidden rounded-xl border border-border bg-card md:rounded-none md:border-0">
                     <div
                       aria-hidden="true"
-                      className={cn('hidden border-b border-border px-4 py-2.5 text-xs font-semibold tracking-[.04em] text-muted-foreground uppercase @min-[42rem]:grid', COLUMNS)}
+                      className={cn('hidden border-b border-border px-4 py-2.5 text-xs font-semibold tracking-[.04em] text-muted-foreground uppercase @min-[40rem]:grid', COLUMNS, canWrite && WITH_ACTIONS)}
                     >
                       <span>Fecha</span>
                       <span>Concepto</span>
                       <span className="text-right">Entra</span>
                       <span className="text-right">Sale</span>
                       <span className="text-right">Saldo</span>
+                      {canWrite && <span>Acciones</span>}
                     </div>
                     <div aria-busy={waiting} className={cn(waiting && 'opacity-60')}>
                       {ledgerByDay([...rows].reverse()).map((day) => (
                         <section key={day.date} aria-labelledby={`fund-day-${day.date}`} className="border-b border-border last:border-b-0">
-                          <h3 id={`fund-day-${day.date}`} className="px-4 pt-3 font-sans text-xs font-semibold tracking-[.05em] text-muted-foreground uppercase @min-[42rem]:sr-only">
+                          <h3 id={`fund-day-${day.date}`} className="px-4 pt-3 font-sans text-xs font-semibold tracking-[.05em] text-muted-foreground uppercase @min-[40rem]:sr-only">
                             {dayTitle(day.date, today)}
                           </h3>
                           <ul>
