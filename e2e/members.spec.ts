@@ -145,7 +145,7 @@ test('a repeated name is rejected, and a deactivated one is offered to be activa
 });
 
 test('the screen says which rule a name breaks, at creation and at a rename (#114)', async ({ page }, testInfo) => {
-  const tag = testInfo.project.name.replace(/\W+/g, '');
+  const tag = attemptTag(testInfo);
   const name = `Reglas${tag} Pardo`;
   await signIn(page);
   await page.goto('/miembros');
