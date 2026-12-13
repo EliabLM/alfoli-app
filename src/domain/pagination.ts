@@ -23,3 +23,7 @@ export function pageOf<T>(
   const left = after ? ordered.filter((row) => isAfter(row, after)) : ordered;
   return pageFrom(left, ordered.length, positionOf, size);
 }
+
+export function sizeDownTo(newestFirst: readonly { id: string }[], showing: string | undefined, size = 0): number {
+  return Math.max(size, showing ? newestFirst.findIndex((row) => row.id === showing) + 1 : 0);
+}

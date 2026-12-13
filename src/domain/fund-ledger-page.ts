@@ -1,7 +1,8 @@
 import type { FundLedger } from './fund-ledger';
-import type { FundLedgerFilters } from './fund-ledger-filters';
+import { filterFundRows, type FundLedgerFilters } from './fund-ledger-filters';
 import type { Entry } from './ledger';
-import type { Page, PageRequest } from './pagination';
+import { entryPosition } from './ledger-page';
+import { pageOf, sizeDownTo, type Page, type PageRequest } from './pagination';
 
 export type FundLedgerPageRequest = PageRequest & { filters?: FundLedgerFilters; showing?: string };
 
@@ -12,9 +13,17 @@ export type FundLedgerPage = Omit<FundLedger, 'rows'> & {
 };
 
 export function fundLedgerPage(
-  { balance, negative }: FundLedger,
-  _sources: readonly Pick<Entry, 'id' | 'date' | 'recordedAt'>[],
-  _request: FundLedgerPageRequest = {},
+  { rows, balance, negative }: FundLedger,
+  sources: readonly Pick<Entry, 'id' | 'date' | 'recordedAt'>[],
+  { filters = {}, after, size, showing }: FundLedgerPageRequest = {},
 ): FundLedgerPage {
-  return { balance, negative, page: { rows: [], total: 0, nextCursor: null }, movementCount: 0, filters: {} };
+  const positions = new Map(sources.map((source) => [source.id, entryPosition(source)]));
+  const shown = filterFundRows(rows, filters);
+  return {
+    balance,
+    negative,
+    page: pageOf(shown, (row) => positions.get(row.id) ?? '', { after, size: sizeDownTo(shown, showing, size) }),
+    movementCount: rows.length,
+    filters,
+  };
 }
