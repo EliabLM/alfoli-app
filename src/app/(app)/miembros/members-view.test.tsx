@@ -1,18 +1,39 @@
-import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
-import { afterEach, describe, expect, it, vi } from 'vitest';
-import { MembersView } from './members-view';
+import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import type { PagesRequest } from '../use-pages';
+import type { MemberBook } from './items';
+import { MembersView, type MemberActions } from './members-view';
+import { bookOf, summary } from './test-book';
 
-const actions = { create: vi.fn(), update: vi.fn(), change: vi.fn(), load: vi.fn() };
+const address = vi.hoisted(() => ({ query: '' }));
+vi.mock('next/navigation', async (actual) => ({
+  ...(await actual()),
+  usePathname: () => '/miembros',
+  useSearchParams: () => new URLSearchParams(address.query),
+}));
+
+beforeEach(() => {
+  address.query = '';
+  vi.spyOn(window.history, 'replaceState').mockImplementation((_state, _title, url) => {
+    address.query = String(url).split('?')[1] ?? '';
+  });
+});
+
+const actions = { create: vi.fn(), update: vi.fn(), change: vi.fn(), load: vi.fn(), page: vi.fn() };
 
 function renderMember(name: string) {
-  const member = { id: 'm-1', name, type: 'PERSON' as const, active: true, titheCount: 0, lastTitheOn: null };
-  render(<MembersView churchName="Iglesia de Prueba" members={[member]} canWrite={false} actions={actions} />);
+  const member = summary(name, { id: 'm-1' });
+  render(<MembersView churchName="Iglesia de Prueba" initial={bookOf([member])} canWrite={false} actions={actions} />);
 }
 
 const circles = (name: string) =>
   screen.getAllByText(name).map((label) => label.closest('li, tr')?.querySelector('[aria-hidden="true"]')?.textContent);
 
-afterEach(cleanup);
+afterEach(() => {
+  cleanup();
+  vi.useRealTimers();
+  vi.restoreAllMocks();
+});
 
 describe('Miembros: the circle of a member (#102)', () => {
   it('shows only letters for a name with signs', () => {
@@ -25,7 +46,7 @@ describe('Miembros: the type after a refused save (#141)', () => {
   const REFUSAL = 'El nombre puede tener hasta 80 caracteres.';
   const refuse = async () => ({ error: REFUSAL, done: 0 });
   const refusing = { ...actions, create: refuse, update: refuse };
-  const member = { id: 'm-1', name: 'Ana Prueba', type: 'PERSON' as const, active: true, titheCount: 0, lastTitheOn: null };
+  const member = summary('Ana Prueba', { id: 'm-1' });
 
   async function saveAsFamily(title: string, save: string) {
     const form = screen.getByRole('dialog', { name: title });
@@ -37,7 +58,7 @@ describe('Miembros: the type after a refused save (#141)', () => {
     return { person: radio('Persona').checked, family: radio('Familia').checked };
   }
 
-  const renderView = () => render(<MembersView churchName="Iglesia de Prueba" members={[member]} canWrite actions={refusing} />);
+  const renderView = () => render(<MembersView churchName="Iglesia de Prueba" initial={bookOf([member])} canWrite actions={refusing} />);
 
   it('keeps the chosen type when creating', async () => {
     renderView();
@@ -56,7 +77,7 @@ describe('Miembros: the authorization template (issue 182)', () => {
   const template = () => screen.queryAllByRole('link', { name: 'Descargar plantilla de autorización' });
 
   it('the treasurer downloads it here, where members are added, even before the first one', () => {
-    render(<MembersView churchName="Iglesia de Prueba" members={[]} canWrite actions={actions} />);
+    render(<MembersView churchName="Iglesia de Prueba" initial={bookOf([])} canWrite actions={actions} />);
 
     expect(template().map((link) => link.getAttribute('href'))).toEqual(['/privacidad/plantilla']);
   });
@@ -65,5 +86,110 @@ describe('Miembros: the authorization template (issue 182)', () => {
     renderMember('Ana Prueba');
 
     expect(template()).toEqual([]);
+  });
+});
+
+const members = (from: number, count: number) => Array.from({ length: count }, (_, index) => summary(`Persona ${'abcdefghijklmnopqrstuvwxyz'[from + index]}`));
+
+function open(initial: MemberBook, over: Partial<MemberActions> = {}) {
+  const asked: { request: PagesRequest; reply: (value: MemberBook) => Promise<void> }[] = [];
+  const page = (request: PagesRequest) =>
+    new Promise<MemberBook>((resolve) => {
+      asked.push({ request, reply: (value) => act(async () => resolve(value)) });
+    });
+  render(<MembersView churchName="Iglesia de Prueba" initial={initial} canWrite actions={{ ...actions, ...over, page }} />);
+  return asked;
+}
+
+const search = () => screen.getByRole<HTMLInputElement>('searchbox', { name: 'Buscar por nombre o apellido' });
+const type = (value: string) => fireEvent.change(search(), { target: { value } });
+const wait = (milliseconds: number) => act(() => vi.advanceTimersByTimeAsync(milliseconds));
+const press = (name: string | RegExp) => fireEvent.click(screen.getAllByRole('button', { name })[0]);
+const listed = () => screen.queryAllByRole('row').slice(1).map((row) => row.querySelector('b')?.textContent);
+
+describe('Miembros: search, state and «Cargar más» (#261)', () => {
+  it('writes the search in the address and asks once the typing stops', async () => {
+    vi.useFakeTimers();
+    const asked = open(bookOf(members(0, 3)));
+
+    type('mu');
+    await wait(100);
+    type('muno');
+    await wait(100);
+    expect(asked).toEqual([]);
+    await wait(400);
+
+    expect(address.query).toBe('buscar=muno');
+    expect(search().value).toBe('muno');
+    expect(asked.map(({ request }) => request)).toEqual([{ query: 'buscar=muno' }]);
+    await asked[0].reply(bookOf([summary('Persona Muñoz')], { query: 'buscar=muno' }));
+    expect(listed()).toEqual(['Persona Muñoz']);
+  });
+
+  it('starts with the search and the state of the address', () => {
+    address.query = 'buscar=ana&estado=desactivados';
+    open(bookOf([summary('Ana Prueba', { active: false })], { query: address.query }));
+
+    expect(search().value).toBe('ana');
+    expect(screen.getByRole('button', { name: /^Desactivados · / }).getAttribute('aria-pressed')).toBe('true');
+    expect(screen.getByText(/no aparece al registrar un diezmo nuevo/)).toBeTruthy();
+  });
+
+  it('asks at once for a state, and «Quitar filtros» brings everyone back', async () => {
+    const asked = open(bookOf(members(0, 3)));
+
+    press(/^Activos · /);
+    expect(address.query).toBe('estado=activos');
+    expect(asked.map(({ request }) => request)).toEqual([{ query: 'estado=activos' }]);
+
+    press('Quitar filtros');
+    expect(address.query).toBe('');
+    expect(search().value).toBe('');
+  });
+
+  it('adds the next 30 below the ones on screen', async () => {
+    const first = bookOf(members(0, 3), { total: 5, nextCursor: 'c-3' });
+    const asked = open(first);
+
+    press('Cargar más');
+    expect(asked.map(({ request }) => request)).toEqual([{ query: '', after: 'c-3' }]);
+    await asked[0].reply(bookOf(members(3, 2), { total: 5 }));
+
+    expect(listed()).toHaveLength(5);
+    expect(screen.getByText('5 miembros. No hay más.')).toBeTruthy();
+  });
+
+  it('after saving asks for as many as there were, down to the member saved', async () => {
+    const update = async () => ({ error: null, done: 1, savedId: 'Persona b' });
+    const asked = open(bookOf(members(0, 3)), { update });
+
+    press('Editar Persona b');
+    await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Guardar cambios' })));
+
+    expect(asked.map(({ request }) => request)).toEqual([{ query: '', size: 3, showing: 'Persona b' }]);
+  });
+
+  it('says that nobody matches and offers to add what was typed', () => {
+    address.query = 'buscar=Nadie';
+    open(bookOf([], { query: address.query, memberCount: 4 }));
+
+    expect(screen.getByText('Ningún miembro coincide con la búsqueda.')).toBeTruthy();
+    press('Agregar «Nadie»');
+    const form = screen.getByRole('dialog', { name: 'Agregar miembro' });
+    expect(within(form).getByRole<HTMLInputElement>('textbox').value).toBe('Nadie');
+  });
+
+  it('offers to activate a deactivated member who is not on screen', async () => {
+    const create = async () => ({ error: 'Ya hay un miembro con ese nombre, desactivado.', done: 0 });
+    const load = vi.fn(async () => [summary('Zoila Prueba', { active: false, titheCount: 2 })]);
+    open(bookOf(members(0, 3), { total: 40, nextCursor: 'c-3' }), { create, load });
+
+    press('Agregar miembro');
+    const form = screen.getByRole('dialog', { name: 'Agregar miembro' });
+    fireEvent.change(within(form).getByRole('textbox'), { target: { value: 'zoila prueba' } });
+    await act(async () => fireEvent.click(within(form).getByRole('button', { name: 'Agregar miembro' })));
+
+    expect(await within(form).findByRole('button', { name: 'Volver a activarlo' })).toBeTruthy();
+    expect(within(form).getByText('Desactivado · 2 diezmos')).toBeTruthy();
   });
 });

@@ -5,6 +5,8 @@ import { ChevronRight, Download, Loader2, Plus, Search, User, Users, X } from 'l
 import { findSameName, memberInitialsOf, searchMembers, type MemberType } from '@/domain/members';
 import { dayLabel } from '@/domain/time';
 import type { MemberSummary } from '@/server/treasury';
+import type { PagesRequest } from '../use-pages';
+import type { MemberBook } from './items';
 import { Alert } from '@/components/ui/alert';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -19,7 +21,13 @@ import { INITIAL_FORM_STATE, type FormState } from '../form-state';
 import { orOffline } from '../or-offline';
 
 type Action = (state: FormState, form: FormData) => Promise<FormState>;
-export type MemberActions = { create: Action; update: Action; change: Action; load: () => Promise<MemberSummary[]> };
+export type MemberActions = {
+  create: Action;
+  update: Action;
+  change: Action;
+  load: () => Promise<MemberSummary[]>;
+  page: (request: PagesRequest) => Promise<MemberBook>;
+};
 
 const TYPE_LABEL: Record<MemberType, string> = { PERSON: 'Persona', FAMILY: 'Familia' };
 
@@ -332,12 +340,12 @@ function MembersTable({ members, onEdit }: { members: MemberSummary[]; onEdit: (
 
 export function MembersView({
   churchName,
-  members: initialMembers,
+  initial,
   canWrite,
   actions,
 }: {
   churchName: string;
-  members: MemberSummary[];
+  initial: MemberBook;
   canWrite: boolean;
   actions: MemberActions;
 }) {
@@ -346,8 +354,7 @@ export function MembersView({
   const [form, setForm] = useState<FormTarget | null>(null);
   const [confirming, setConfirming] = useState<MemberSummary | null>(null);
   const [toast, setToast] = useState<string | null>(null);
-  const [members, setMembers] = useState(initialMembers);
-  useEffect(() => setMembers(initialMembers), [initialMembers]);
+  const [members, setMembers] = useState(initial.page.rows);
   const refresh = () => void actions.load().then(setMembers);
 
   const activeCount = members.filter((member) => member.active).length;
