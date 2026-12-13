@@ -1,5 +1,6 @@
 import { cashAccount, type MoneyAccount } from './accounts';
 import type { CatalogItem } from './catalog';
+import { deactivatedRejection } from './fund-ledger';
 import type { Fund, Rejection } from './funds';
 import { accountBalances, generalFund, MAX_CONCEPT_LENGTH, type Entry, type PlannedEntry } from './ledger';
 import { byCatalogOrder, type LineItem } from './line-items';
@@ -405,6 +406,10 @@ export function distributionEntries(
         });
       }
     }
+  }
+  for (const after of entries) {
+    const refused = deactivatedRejection(catalogs, { after });
+    if (refused) return refused;
   }
   return { ok: true, entries };
 }
