@@ -23,7 +23,7 @@ import { Toast } from '@/components/ui/toast';
 import { cn } from '@/lib/utils';
 import { FilterBar, ListSection, NoResults, type Filter } from '../../filter-bar';
 import { INITIAL_FORM_STATE, type FormState } from '../../form-state';
-import { dayTitle } from '../../libro/entries';
+import { dayTitle, EntryIcon } from '../../libro/entries';
 import { AmountField } from '../../libro/entry-form';
 import { NotLoaded } from '../../load-state';
 import { LoadMore, type Noun } from '../../load-more';
@@ -45,7 +45,7 @@ export type FundLedgerViewProps = {
 };
 
 const MOVEMENTS: Noun = ['movimiento', 'movimientos'];
-const COLUMNS = '@min-[40rem]:grid-cols-[6rem_minmax(0,1fr)_6.5rem_6.5rem_7rem] @min-[40rem]:gap-x-3';
+const COLUMNS = '@min-[42rem]:grid-cols-[6rem_minmax(0,1fr)_6.5rem_6.5rem_7rem] @min-[42rem]:gap-x-3';
 
 type Mode = { kind: 'new' } | { kind: 'edit'; outflowId: string };
 type Message = { text: string; warning: boolean };
@@ -179,8 +179,8 @@ function DeleteButton({ row, fundId, action, onDeleted }: { row: FundLedgerRow; 
 function Figure({ label, amount }: { label: string; amount: Cents }) {
   return (
     <>
-      <span className="@min-[40rem]:hidden">{`${label} ${formatPesos(amount)}`}</span>
-      <span className="hidden @min-[40rem]:inline">
+      <span className="@min-[42rem]:hidden">{`${label} ${formatPesos(amount)}`}</span>
+      <span className="hidden @min-[42rem]:inline">
         <span className="sr-only">{`${label} `}</span>
         {formatPesos(amount)}
       </span>
@@ -222,14 +222,15 @@ function Movement({
       : row.reversible
         ? { href: withQuery(`/libro/${row.id}/anular`, linkQuery), label: 'Anular', Icon: Undo2 }
         : null;
-  const figure = 'text-right text-[15px] font-bold tabular-nums whitespace-nowrap @min-[40rem]:font-semibold';
+  const figure = 'text-right text-[15px] font-bold tabular-nums whitespace-nowrap @min-[42rem]:font-semibold';
   return (
     <li
       aria-label={row.concept}
-      className={cn('grid grid-cols-[minmax(0,1fr)_auto] items-start gap-x-3 gap-y-1 border-b border-border px-4 py-3 last:border-b-0', COLUMNS, '@min-[40rem]:items-center')}
+      className={cn('grid grid-cols-[auto_minmax(0,1fr)_auto] items-start gap-x-3 gap-y-1 border-b border-border px-4 py-3 last:border-b-0', COLUMNS, '@min-[42rem]:items-center')}
     >
-      <span className="col-start-1 row-start-2 text-[13px] text-muted-foreground tabular-nums @min-[40rem]:row-start-1 @min-[40rem]:text-sm">{dayLabel(row.date)}</span>
-      <span className="col-start-1 row-start-1 flex min-w-0 flex-col gap-0.5 @min-[40rem]:col-start-2">
+      <EntryIcon row={{ reversal: row.reversal, type: row.type === 'OUTFLOW' ? 'EXPENSE' : row.type, income: row.in, expense: row.out }} className="row-span-2 @min-[42rem]:hidden" />
+      <span className="hidden text-muted-foreground tabular-nums @min-[42rem]:col-start-1 @min-[42rem]:row-start-1 @min-[42rem]:block @min-[42rem]:text-sm">{dayLabel(row.date)}</span>
+      <span className="col-start-2 row-start-1 flex min-w-0 flex-col gap-0.5">
         <span className="font-semibold break-words">{row.concept}</span>
         {note && <span className="text-[13px] text-muted-foreground">{note}</span>}
         {row.reversal && <span className="text-[13px] break-words text-muted-foreground">Motivo: {row.reversal.reason}</span>}
@@ -239,16 +240,16 @@ function Movement({
           </span>
         )}
       </span>
-      <span className={cn(figure, 'col-start-2 row-start-1 text-income @min-[40rem]:col-start-3', row.in === null && 'hidden @min-[40rem]:block')}>
+      <span className={cn(figure, 'col-start-3 row-start-1 text-income @min-[42rem]:col-start-3', row.in === null && 'hidden @min-[42rem]:block')}>
         {row.in !== null && <Figure label="Entra" amount={row.in} />}
       </span>
-      <span className={cn(figure, 'col-start-2 row-start-1 @min-[40rem]:col-start-4', row.out === null && 'hidden @min-[40rem]:block')}>
+      <span className={cn(figure, 'col-start-3 row-start-1 @min-[42rem]:col-start-4', row.out === null && 'hidden @min-[42rem]:block')}>
         {row.out !== null && <Figure label="Sale" amount={row.out} />}
       </span>
-      <span className={cn('col-start-2 row-start-2 text-right text-[13px] whitespace-nowrap text-muted-foreground tabular-nums @min-[40rem]:col-start-5 @min-[40rem]:row-start-1 @min-[40rem]:text-sm @min-[40rem]:text-foreground', row.balance < 0n && 'text-destructive @min-[40rem]:text-destructive')}>
+      <span className={cn('col-start-3 row-start-2 text-right text-[13px] whitespace-nowrap text-muted-foreground tabular-nums @min-[42rem]:col-start-5 @min-[42rem]:row-start-1 @min-[42rem]:text-sm @min-[42rem]:text-foreground', row.balance < 0n && 'text-destructive @min-[42rem]:text-destructive')}>
         <Figure label="Saldo" amount={row.balance} />
       </span>
-      <span className="col-span-2 row-start-3 flex flex-wrap justify-end gap-1 empty:hidden @min-[40rem]:col-span-4 @min-[40rem]:col-start-2 @min-[40rem]:row-start-2 @min-[40rem]:-ml-3 @min-[40rem]:justify-start">
+      <span className="col-start-2 col-end-4 row-start-3 flex flex-wrap justify-end gap-1 empty:hidden @min-[42rem]:col-span-4 @min-[42rem]:col-start-2 @min-[42rem]:row-start-2 @min-[42rem]:-ml-3 @min-[42rem]:justify-start">
         {canRecord && row.source === 'OUTFLOW' && (
           <>
             <Button type="button" variant="ghost" size="sm" onClick={onRepeat}>
@@ -418,7 +419,7 @@ export function FundLedgerView({ fund, initial, load, canWrite, today, actions }
                   <div className="@container overflow-hidden rounded-xl border border-border bg-card md:rounded-none md:border-0">
                     <div
                       aria-hidden="true"
-                      className={cn('hidden border-b border-border px-4 py-2.5 text-xs font-semibold tracking-[.04em] text-muted-foreground uppercase @min-[40rem]:grid', COLUMNS)}
+                      className={cn('hidden border-b border-border px-4 py-2.5 text-xs font-semibold tracking-[.04em] text-muted-foreground uppercase @min-[42rem]:grid', COLUMNS)}
                     >
                       <span>Fecha</span>
                       <span>Concepto</span>
@@ -429,7 +430,7 @@ export function FundLedgerView({ fund, initial, load, canWrite, today, actions }
                     <div aria-busy={waiting} className={cn(waiting && 'opacity-60')}>
                       {ledgerByDay([...rows].reverse()).map((day) => (
                         <section key={day.date} aria-labelledby={`fund-day-${day.date}`} className="border-b border-border last:border-b-0">
-                          <h3 id={`fund-day-${day.date}`} className="px-4 pt-3 font-sans text-xs font-semibold tracking-[.05em] text-muted-foreground uppercase @min-[40rem]:sr-only">
+                          <h3 id={`fund-day-${day.date}`} className="px-4 pt-3 font-sans text-xs font-semibold tracking-[.05em] text-muted-foreground uppercase @min-[42rem]:sr-only">
                             {dayTitle(day.date, today)}
                           </h3>
                           <ul>

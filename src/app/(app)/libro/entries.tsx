@@ -53,7 +53,7 @@ const ReversedBadge = ({ row }: { row: LedgerRow }) => (row.reversed ? <Badge va
 
 const status = (row: LedgerRow) => (row.reconciled ? 'Conciliado' : 'Pendiente');
 
-function Icon({ row }: { row: LedgerRow }) {
+export function EntryIcon({ row, className }: { row: Pick<LedgerRow, 'reversal' | 'type' | 'income' | 'expense'>; className?: string }) {
   const Arrow = row.reversal
     ? Undo2
     : row.type === 'OPENING_BALANCE'
@@ -68,6 +68,7 @@ function Icon({ row }: { row: LedgerRow }) {
       className={cn(
         'flex size-10 shrink-0 items-center justify-center rounded-[10px]',
         row.income !== null ? 'bg-accent text-income' : 'bg-muted text-foreground',
+        className,
       )}
     >
       <Arrow aria-hidden="true" className="size-5" />
@@ -111,7 +112,7 @@ export function EntriesByDay({
                 const action = rowAction(row, canWrite, query);
                 const content = (
                   <>
-                    <Icon row={row} />
+                    <EntryIcon row={row} />
                     <span className="flex min-w-0 flex-1 flex-col gap-0.5">
                       <span className="truncate text-[15px] font-semibold">{entryTitle(row)}</span>
                       <span className="truncate text-[13px] text-muted-foreground">{entryDetail(row)}</span>
