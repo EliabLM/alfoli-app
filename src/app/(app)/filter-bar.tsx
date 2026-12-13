@@ -477,7 +477,7 @@ export function NoResults({ title, onClear, children }: { title: string; onClear
         <SearchX aria-hidden="true" className="size-6" />
       </span>
       <b className="text-base">{title}</b>
-      <span className="text-sm text-muted-foreground">Los datos siguen ahí: pruebe con otras fechas o quite los filtros.</span>
+      <span className="text-sm text-muted-foreground">Los datos siguen ahí: pruebe con otros filtros o quítelos.</span>
       <Button type="button" onClick={onClear}>
         Quitar filtros
       </Button>
