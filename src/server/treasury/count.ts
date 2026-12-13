@@ -10,7 +10,7 @@ import {
 import type { Entry, PlannedEntry } from '@/domain/ledger';
 import { decimalFromCents } from '@/domain/money';
 import type { Db } from '../db';
-import { loadAccounts } from './accounts';
+import { loadAccounts, shareAccounts } from './accounts';
 import { asTreasurer, orThrow, type WriteContext } from './context';
 import { loadFunds } from './funds';
 import { entrySnapshot, loadEntries, recordOnce, removeEntry, saveEntry } from './ledger';
@@ -55,6 +55,7 @@ export function recordCountTransfer(
 ): Promise<Entry> {
   return countOnce(db, userId, 'countTransfer', input, async ({ tx }) => {
     const meeting = await lockReconciliation(tx, input.reconciliationId);
+    await shareAccounts(tx, [input.accountId]);
     const members = await loadMembers(tx);
     return orThrow(planCountTransfer(await loadFunds(tx), members, meeting, input, await loadAccounts(tx))).entry;
   });
