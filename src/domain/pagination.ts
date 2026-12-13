@@ -14,7 +14,12 @@ export function pageFrom<T>(fetched: readonly T[], total: number, positionOf: (r
   return { rows, total, nextCursor: last && rows.length < fetched.length ? positionOf(last) : null };
 }
 
-export function pageOf<T>(newestFirst: readonly T[], positionOf: (row: T) => string, { after, size }: PageRequest = {}): Page<T> {
+export function pageOf<T>(
+  newestFirst: readonly T[],
+  positionOf: (row: T) => string,
+  { after, size }: PageRequest = {},
+  isAfter?: (row: T, after: string) => boolean,
+): Page<T> {
   const left = after ? newestFirst.filter((row) => positionOf(row) < after) : newestFirst;
   return pageFrom(left, newestFirst.length, positionOf, size);
 }
