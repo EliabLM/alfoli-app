@@ -13,6 +13,10 @@ export function useOnAccepted(state: FormState, onAccepted: () => void): void {
 }
 
 export function useOnRefused(state: FormState, onRefused: () => void): void {
-  void state;
-  void onRefused;
+  const seen = useRef(INITIAL_FORM_STATE);
+  useEffect(() => {
+    if (!state.error || state.offline || state === seen.current) return;
+    seen.current = state;
+    onRefused();
+  });
 }
