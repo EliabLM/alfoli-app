@@ -15,17 +15,17 @@ async function seed(email: string) {
   const db = createDb(process.env.DATABASE_URL_APP!);
   try {
     const { id: userId } = await db.user.findUniqueOrThrow({ where: { email }, select: { id: true } });
-    const fund = await createFund(db, userId, { name: 'Protemplo inventado', openingBalance: '900.000' });
+    const fund = await createFund(db, userId, { name: 'Protemplo inventado' });
     await inChurchOf(db, userId, ({ tx, churchId }) =>
       tx.fundEntry.createMany({
-        data: Array.from({ length: TOTAL }, (_, position) => ({
+        data: Array.from({ length: TOTAL + 1 }, (_, index) => ({
           id: randomUUID(),
           churchId,
           fundId: fund.id,
-          type: 'OUTFLOW' as const,
-          date: day(position + 1),
-          concept: name(position + 1),
-          amount: '1000.00',
+          type: index === 0 ? ('OPENING_BALANCE' as const) : ('OUTFLOW' as const),
+          date: day(index),
+          concept: index === 0 ? 'Saldo inicial' : name(index),
+          amount: index === 0 ? '900000.00' : '1000.00',
           recordedBy: userId,
         })),
       }),
@@ -39,7 +39,7 @@ async function seed(email: string) {
 const list = (page: Page) => page.getByRole('region', { name: 'Movimientos' });
 const rows = (page: Page) => list(page).getByRole('listitem');
 const movement = (page: Page, concept: string) => list(page).getByRole('listitem', { name: concept, exact: true });
-const note = (page: Page, text: string) => page.getByText(text, { exact: true }).filter({ visible: true });
+const note = (page: Page, text: string) => page.getByText(text, { exact: true }).filter({ visible: true }).first();
 const more = (page: Page) => page.getByRole('button', { name: 'Cargar más' });
 const form = (page: Page) => page.getByRole('form', { name: 'Registrar salida' });
 
