@@ -182,7 +182,7 @@ export function LooseCash({
         <p className="text-sm text-muted-foreground">Aún no hay ofrendas en efectivo en esta quincena.</p>
       )}
       {current && lines.length > 0 && (
-        <ul className="divide-y divide-secondary">
+        <ul className="divide-y divide-border">
           {lines.map((line) => (
             <li key={line.id} className={cn('flex min-h-11 items-center gap-2 py-1.5', line.id === newId && '-mx-2 rounded bg-new-row px-2')}>
               <span className="min-w-0 flex-1">

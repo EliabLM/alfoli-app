@@ -172,7 +172,7 @@ export function ReconciliationView({
                             <th scope="col" className="px-2 py-2 text-right sm:px-3">Monto</th>
                           </tr>
                         </thead>
-                        <tbody className="divide-y divide-secondary">
+                        <tbody className="divide-y divide-border">
                           {listed.map((entry) => {
                             const out = bookAmount(entry) < 0n;
                             return (

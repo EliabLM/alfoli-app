@@ -210,7 +210,7 @@ export function TeamView({ rows, canWrite, actions }: { rows: TeamRow[]; canWrit
         )}
       </div>
 
-      <Card asChild className="divide-y divide-secondary px-3.5 md:hidden">
+      <Card asChild className="divide-y divide-border px-3.5 md:hidden">
         <ul>
         {rows.map((row) => (
           <li key={row.key} className="flex flex-col gap-2.5 py-3.5">

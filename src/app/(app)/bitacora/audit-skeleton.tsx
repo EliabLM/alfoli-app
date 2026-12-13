@@ -12,7 +12,7 @@ export function AuditSkeleton() {
       </header>
       <div className="flex flex-col gap-2">
         <div className="h-2.5 w-24 animate-pulse rounded bg-muted" />
-        <Card className="divide-y divide-secondary px-3.5">
+        <Card className="divide-y divide-border px-3.5">
           {WIDTHS.map((width, index) => (
             <div key={index} className="flex items-center gap-3 py-3">
               <div className="size-9 flex-none animate-pulse rounded-[10px] bg-secondary" />

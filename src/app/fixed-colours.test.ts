@@ -47,7 +47,7 @@ describe('tokens of each surface', () => {
     );
 
   it('dividers and card edges use --border, not --secondary, which is lost on a dark card', () => {
-    expect(lines(/\bborder-secondary\b/)).toEqual([]);
+    expect(lines(/\b(?:border|divide)-secondary\b/)).toEqual([]);
   });
 
   it('text on --accent uses --accent-foreground', () => {

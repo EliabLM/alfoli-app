@@ -44,7 +44,7 @@ export default async function ReverseEntryPage({
           conciliación; el original sigue en el libro.
         </p>
       </div>
-      <Card asChild className="divide-y divide-secondary px-3.5 py-1">
+      <Card asChild className="divide-y divide-border px-3.5 py-1">
         <dl>
           {data.map(([label, value]) => (
             <div key={label} className="flex justify-between gap-3 py-2.5 text-sm">
