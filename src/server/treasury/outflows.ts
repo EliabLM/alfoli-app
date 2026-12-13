@@ -10,6 +10,7 @@ import {
   type OutflowInput,
   type PlannedOutflow,
 } from '@/domain/fund-ledger';
+import type { FundLedgerPage, FundLedgerPageRequest } from '@/domain/fund-ledger-page';
 import type { Fund } from '@/domain/funds';
 import { centsFromDecimal, decimalFromCents } from '@/domain/money';
 import type { Warning } from '@/domain/warnings';
@@ -79,6 +80,17 @@ export function getFundLedger(db: Db, userId: string, fundId: string): Promise<F
     );
     return { ...book, fund };
   });
+}
+
+export type FundBookPage = FundLedgerPage & { fund: Fund; revision: number };
+
+export function getFundLedgerPage(
+  _db: Db,
+  _userId: string,
+  _fundId: string,
+  _request: FundLedgerPageRequest = {},
+): Promise<FundBookPage | null> {
+  return Promise.resolve(null);
 }
 
 async function warningsFor(tx: Tx, fund: Fund, outflow: PlannedOutflow, withoutId?: string): Promise<Warning[]> {
