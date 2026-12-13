@@ -257,7 +257,7 @@ const OWN_KINDS: Record<string, Field> = {
 
 const ACCOUNT_STATE: Field = { label: 'Estado', text: (value) => (value ? 'Activa' : 'Desactivada') };
 
-const HIDDEN = new Set(['invitationId', 'treasurer', 'reversalId', 'reversesId', 'lineId']);
+const HIDDEN = new Set(['invitationId', 'treasurer', 'treasurerId', 'reversalId', 'reversesId', 'lineId']);
 
 const isEmpty = (value: unknown) => value === null || value === undefined;
 

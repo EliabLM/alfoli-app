@@ -3,6 +3,7 @@ import { afterAll, beforeEach, describe, expect, it } from 'vitest';
 import { appPool, asApp, ownerPool, resetDatabase } from '@/test/db';
 import { church as makeChurch, type Church } from '@/test/church';
 import { createDb } from './db';
+import { changeName } from './profile';
 import {
   createFund,
   createMember,
@@ -259,5 +260,36 @@ describe('getAuditEntry', () => {
     expect(await getAuditEntry(db, a.pastorId, mine.id)).toMatchObject({ id: mine.id, what: 'Solo de A' });
     expect(await getAuditEntry(db, b.treasurerId, mine.id)).toBeNull();
     expect(await getAuditEntry(db, a.treasurerId, 'no-es-un-id')).toBeNull();
+  });
+});
+
+describe('the onboarding in the log (issue 275)', () => {
+  it('shows the name the treasurer has today, without their email or their id', async () => {
+    await changeName(db, a.treasurerId, 'Lucía Vargas Ríos');
+
+    const onboarding = (await listAuditLog(db, a.treasurerId)).rows.find((row) => row.action === 'church.created')!;
+
+    expect(onboarding.who).toEqual({ name: 'Lucía Vargas Ríos', role: 'TREASURER' });
+    expect(onboarding.changes.map((change) => change.field)).toEqual(['Nombre', 'Fondos', 'Cuentas', 'Rubros', 'Ministerios']);
+    expect(JSON.stringify(onboarding)).not.toContain('@');
+    expect(JSON.stringify(onboarding.changes)).not.toContain(a.treasurerId);
+  });
+
+  it('reads a record of the old shape, with the email, the same as a new one', async () => {
+    const oldId = randomUUID();
+    await asApp({ churchId: a.churchId }, (client) =>
+      client.query(
+        `INSERT INTO audit_logs (id, church_id, user_id, action, entity, entity_id, after)
+         SELECT $1, church_id, user_id, action, entity, entity_id,
+                (after - 'treasurerId') || jsonb_build_object('treasurer', 'antes@ejemplo.test')
+         FROM audit_logs WHERE action = 'church.created'`,
+        [oldId],
+      ),
+    );
+
+    const [older, newer] = (await listAuditLog(db, a.treasurerId)).rows.filter((row) => row.action === 'church.created');
+
+    expect(older.id).toBe(oldId);
+    expect({ ...older, id: newer.id, seq: newer.seq, at: newer.at }).toEqual(newer);
   });
 });

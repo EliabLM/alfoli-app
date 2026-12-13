@@ -7,7 +7,7 @@ La bitácora solo agrega: un nombre o un correo guardado ahí no se podría quit
 
 Lo que escribe el tesorero en un concepto, en el motivo de una anulación o en la nota de la plata real sí se guarda tal cual. Si ahí pone un nombre, queda.
 
-Como el nombre se busca al leer, la bitácora muestra el nombre que cada persona tiene hoy. La excepción es el cambio del propio nombre: ese registro guarda el anterior y el nuevo, porque trata de eso. El registro del alta de la iglesia también guarda el correo del tesorero. Una invitación pendiente se muestra con su correo, que se lee de la invitación.
+Como el nombre se busca al leer, la bitácora muestra el nombre que cada persona tiene hoy. La excepción es el cambio del propio nombre: ese registro guarda el anterior y el nuevo, porque trata de eso. Una invitación pendiente se muestra con su correo, que se lee de la invitación.
 
 ## Qué se guarda en cada registro
 
