@@ -1,25 +1,25 @@
 import type { Metadata } from 'next';
 import { redirect } from 'next/navigation';
+import { queryFromPage } from '@/domain/query-filters';
 import { requireAppAccess } from '@/server/current';
-import { getDb } from '@/server/db';
-import { listMemberSummaries } from '@/server/treasury';
-import { changeMemberAction, createMemberAction, loadMembersAction, updateMemberAction } from './actions';
+import { changeMemberAction, createMemberAction, loadMembersAction, loadMembersPageAction, updateMemberAction } from './actions';
+import { loadMembers } from './load-members';
 import { MembersView } from './members-view';
 
 export const metadata: Metadata = { title: 'Miembros' };
 
-export default async function MiembrosPage() {
+export default async function MiembrosPage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   const current = await requireAppAccess();
   if (!current.church) redirect('/');
-  const members = await listMemberSummaries(getDb(), current.user.id);
+  const book = await loadMembers(current.user.id, { query: queryFromPage(await searchParams) });
 
   return (
     <main className="mx-auto flex max-w-[1240px] flex-col gap-4 px-4 pt-4 pb-40 md:gap-5 md:px-8 md:pt-7 md:pb-12">
       <MembersView
         churchName={current.church.name}
-        members={members}
+        initial={book}
         canWrite={current.church.role === 'TREASURER'}
-        actions={{ create: createMemberAction, update: updateMemberAction, change: changeMemberAction, load: loadMembersAction }}
+        actions={{ create: createMemberAction, update: updateMemberAction, change: changeMemberAction, load: loadMembersAction, page: loadMembersPageAction }}
       />
     </main>
   );

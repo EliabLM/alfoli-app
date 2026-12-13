@@ -7,6 +7,8 @@ import {
   type Member,
   type MemberChangeResult,
 } from '@/domain/members';
+import { memberPage, type MemberPage, type MemberPageRequest } from '@/domain/member-page';
+import type { Page } from '@/domain/pagination';
 import type { Db } from '../db';
 import type { Tx } from '../tenancy';
 import { asTreasurer, inChurchOf, orThrow, orTaken, type WriteContext } from './context';
@@ -34,26 +36,35 @@ export function listMembers(
 
 export type MemberSummary = Member & { titheCount: number; lastTitheOn: string | null };
 
+async function withTithes(tx: Tx, members: Member[]): Promise<MemberSummary[]> {
+  const tithes = await tx.entry.groupBy({
+    by: ['memberId'],
+    where: { type: 'INCOME', memberId: { in: members.map((member) => member.id) } },
+    _count: { _all: true },
+    _max: { date: true },
+  });
+  const byMember = new Map(tithes.map((row) => [row.memberId, row]));
+  return members.map((member) => {
+    const row = byMember.get(member.id);
+    return {
+      ...member,
+      titheCount: row?._count._all ?? 0,
+      lastTitheOn: row?._max.date?.toISOString().slice(0, 10) ?? null,
+    };
+  });
+}
+
 export function listMemberSummaries(db: Db, userId: string): Promise<MemberSummary[]> {
+  return inChurchOf(db, userId, async ({ tx }) => withTithes(tx, await loadMembers(tx)));
+}
+
+export type MemberSummaryPage = Omit<MemberPage, 'page'> & { page: Page<MemberSummary>; revision: number };
+
+export function getMemberPage(db: Db, userId: string, request: MemberPageRequest = {}): Promise<MemberSummaryPage> {
   return inChurchOf(db, userId, async ({ tx }) => {
-    const [members, tithes] = await Promise.all([
-      loadMembers(tx),
-      tx.entry.groupBy({
-        by: ['memberId'],
-        where: { type: 'INCOME', memberId: { not: null } },
-        _count: { _all: true },
-        _max: { date: true },
-      }),
-    ]);
-    const byMember = new Map(tithes.map((row) => [row.memberId, row]));
-    return members.map((member) => {
-      const row = byMember.get(member.id);
-      return {
-        ...member,
-        titheCount: row?._count._all ?? 0,
-        lastTitheOn: row?._max.date?.toISOString().slice(0, 10) ?? null,
-      };
-    });
+    const revision = await tx.auditLog.count();
+    const { page, ...figures } = memberPage(await loadMembers(tx), request);
+    return { ...figures, revision, page: { ...page, rows: await withTithes(tx, page.rows) } };
   });
 }
 

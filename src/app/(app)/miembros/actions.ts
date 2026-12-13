@@ -12,6 +12,9 @@ import {
 } from '@/server/treasury';
 import type { FormState } from '../form-state';
 import { runTreasuryAction } from '../run-treasury-action';
+import type { PagesRequest } from '../use-pages';
+import type { MemberBook } from './items';
+import { loadMembers } from './load-members';
 
 const run = (operation: (userId: string) => Promise<unknown>) =>
   runTreasuryAction('/miembros', operation, { revalidate: false });
@@ -48,4 +51,9 @@ export async function changeMemberAction(_state: FormState, form: FormData): Pro
 export async function loadMembersAction(): Promise<MemberSummary[]> {
   const { user } = await requireAppAccess();
   return listMemberSummaries(getDb(), user.id);
+}
+
+export async function loadMembersPageAction(request: PagesRequest): Promise<MemberBook> {
+  const { user } = await requireAppAccess();
+  return loadMembers(user.id, request);
 }

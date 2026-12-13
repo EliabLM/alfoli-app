@@ -1,6 +1,13 @@
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { MembersView } from './members-view';
+import { bookOf, summary } from './test-book';
+
+vi.mock('next/navigation', async (actual) => ({
+  ...(await actual()),
+  usePathname: () => '/miembros',
+  useSearchParams: () => new URLSearchParams(),
+}));
 
 const offline = async () => {
   throw new TypeError('Failed to fetch');
@@ -8,15 +15,13 @@ const offline = async () => {
 const alert = async () => (await screen.findByRole('alert')).textContent;
 const press = (name: string | RegExp) => fireEvent.click(screen.getByRole('button', { name }));
 
-const member = (name: string, active: boolean) => ({ id: name, name, type: 'PERSON' as const, active, titheCount: 0, lastTitheOn: null });
-
 const renderView = () =>
   render(
     <MembersView
       churchName="Iglesia de Prueba"
-      members={[member('Persona Inventada', true), member('Familia Inventada', false)]}
+      initial={bookOf([summary('Persona Inventada'), summary('Familia Inventada', { active: false })])}
       canWrite
-      actions={{ create: offline, update: offline, change: offline, load: async () => [] }}
+      actions={{ create: offline, update: offline, change: offline, load: offline, page: offline }}
     />,
   );
 
@@ -64,7 +69,6 @@ describe('desactivar un miembro sin conexión (issue 302)', () => {
 describe('activar un miembro sin conexión (issue 302)', () => {
   it('dice que no se guardó y deja el formulario', async () => {
     renderView();
-    fireEvent.click(screen.getByRole('tab', { name: /Desactivados/ }));
     edit('Familia Inventada');
     press('Volver a activar');
 

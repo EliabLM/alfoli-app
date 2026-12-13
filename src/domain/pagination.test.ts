@@ -66,3 +66,16 @@ describe('pageFrom: a page the database already cut', () => {
     expect(pageSize(Number.NaN)).toBe(PAGE_SIZE);
   });
 });
+
+describe('pageOf with another order', () => {
+  const oldestFirst = [...list].reverse();
+  const isAfter = (item: number, cursor: string) => item > Number(cursor);
+
+  it('goes on after the cursor by the order it is given', () => {
+    const first = pageOf(oldestFirst, position, {}, isAfter);
+    const second = pageOf(oldestFirst, position, { after: first.nextCursor! }, isAfter);
+
+    expect(first.rows).toEqual(oldestFirst.slice(0, 30));
+    expect(second).toEqual({ rows: oldestFirst.slice(30, 60), total: 75, nextCursor: '0060' });
+  });
+});

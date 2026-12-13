@@ -1,6 +1,10 @@
 import { expect, test, type Page } from '@playwright/test';
 import { TEST_CHURCH } from './fixtures';
+import { expectNoSidewaysScroll } from './layout';
 import { goTo } from './navigation';
+import { registerChurch, signInAndAccept } from './own-church';
+import { createDb } from '../src/server/db';
+import { createMember, setMemberActive } from '../src/server/treasury';
 
 async function signIn(page: Page) {
   await page.goto('/login');
@@ -20,6 +24,9 @@ async function addMember(page: Page, name: string, type: 'Persona' | 'Familia') 
   await expect(rowOf(page, name)).toBeVisible();
 }
 
+const stateOf = (page: Page, label: 'Todos' | 'Activos' | 'Desactivados') =>
+  page.getByRole('group', { name: 'Estado' }).getByRole('button', { name: new RegExp(`^${label} · `) });
+
 const rowOf = (page: Page, name: string) =>
   page.getByRole('listitem').or(page.getByRole('row')).filter({ hasText: name });
 
@@ -36,7 +43,7 @@ test('the treasurer creates, searches while typing, edits and deactivates a memb
   await addMember(page, person, 'Persona');
   await expect(rowOf(page, family)).toContainText('Familia');
 
-  const search = page.getByLabel('Buscar miembro');
+  const search = page.getByRole('searchbox', { name: 'Buscar por nombre o apellido' });
   await search.pressSequentially('zarat');
   await expect(rowOf(page, family)).toBeVisible();
   await expect(rowOf(page, person)).toHaveCount(0);
@@ -44,7 +51,7 @@ test('the treasurer creates, searches while typing, edits and deactivates a memb
   await expect(rowOf(page, person)).toBeVisible();
   await expect(rowOf(page, family)).toHaveCount(0);
   await search.fill('no existe ninguno asi');
-  await expect(page.getByText('Ningún miembro se llama «no existe ninguno asi»')).toBeVisible();
+  await expect(page.getByText('Ningún miembro coincide con la búsqueda.')).toBeVisible();
   await search.fill('');
 
   await rowOf(page, person).getByRole('button', { name: 'Editar' }).click();
@@ -61,8 +68,9 @@ test('the treasurer creates, searches while typing, edits and deactivates a memb
   await expect(confirm).toContainText('Sus diezmos anteriores siguen en el libro');
   await confirm.getByRole('button', { name: 'Desactivar' }).click();
   await expect(page.getByRole('status')).toHaveText(/Miembro desactivado/);
+  await stateOf(page, 'Activos').click();
   await expect(rowOf(page, `${person} Mora`)).toHaveCount(0);
-  await page.getByRole('tab', { name: /Desactivados/ }).click();
+  await stateOf(page, 'Desactivados').click();
   await expect(rowOf(page, `${person} Mora`)).toBeVisible();
   await expect(page.getByText('no aparece al registrar un diezmo nuevo')).toBeVisible();
 
@@ -70,7 +78,7 @@ test('the treasurer creates, searches while typing, edits and deactivates a memb
   await rowOf(page, `${person} Mora`).getByRole('button', { name: 'Editar' }).click();
   await page.getByRole('button', { name: 'Volver a activar' }).click();
   await expect(page.getByRole('status')).toHaveText(/Miembro activado de nuevo/);
-  await page.getByRole('tab', { name: /Activos/ }).click();
+  await stateOf(page, 'Activos').click();
   await expect(rowOf(page, `${person} Mora`)).toBeVisible();
 
   const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
@@ -82,7 +90,7 @@ test('a search with no match offers to add what was typed', async ({ page }, tes
   await signIn(page);
   await page.goto('/miembros');
 
-  await page.getByLabel('Buscar miembro').fill(name);
+  await page.getByRole('searchbox', { name: 'Buscar por nombre o apellido' }).fill(name);
   await page.getByRole('button', { name: `Agregar «${name}»` }).click();
   const dialog = page.getByRole('dialog', { name: 'Agregar miembro' });
   await expect(dialog.getByLabel('Nombre como va en el libro')).toHaveValue(name);
@@ -119,7 +127,7 @@ test('a repeated name is rejected, and a deactivated one is offered to be activa
   await rowOf(page, name).getByRole('button', { name: 'Editar' }).click();
   await page.getByRole('button', { name: 'Desactivar miembro' }).click();
   await page.getByRole('alertdialog').getByRole('button', { name: 'Desactivar' }).click();
-  await expect(rowOf(page, name)).toHaveCount(0);
+  await expect(page.getByRole('status')).toHaveText(/Miembro desactivado/);
 
   await page.getByRole('button', { name: 'Agregar miembro' }).first().click();
   dialog = page.getByRole('dialog', { name: 'Agregar miembro' });
@@ -132,7 +140,7 @@ test('a repeated name is rejected, and a deactivated one is offered to be activa
   await expect(page.getByRole('status')).toHaveText(/Miembro activado de nuevo/);
   await expect(dialog).toHaveCount(0);
   await expect(rowOf(page, name)).toHaveCount(1);
-  await page.getByRole('tab', { name: /Desactivados/ }).click();
+  await stateOf(page, 'Desactivados').click();
   await expect(rowOf(page, name)).toHaveCount(0);
 });
 
@@ -171,7 +179,7 @@ test('the list shows how many tithes each member has: a table on a laptop, rows 
       await expect(page.getByRole('columnheader', { name: heading })).toBeVisible();
     }
     await expect(rowOf(page, name)).toContainText('Activo');
-    await expect(page.getByText(/^\d+ miembros?$/)).toBeVisible();
+    await expect(page.getByText(/^(\d+ miembros?\. No hay más\.|\d+ de \d+ miembros)$/)).toBeVisible();
   } else {
     await expect(rowOf(page, name)).toContainText('Familia · 0 diezmos');
   }
@@ -238,4 +246,61 @@ test('after a refused save the chosen type stays checked, creating and editing (
     await page.screenshot({ path: testInfo.outputPath(`tipo-${title.split(' ')[0].toLowerCase()}.png`) });
     await dialog.getByRole('button', { name: 'Cerrar sin guardar' }).click();
   }
+});
+
+async function seedMembers(email: string, members: { name: string; active: boolean }[]) {
+  const db = createDb(process.env.DATABASE_URL_APP!);
+  try {
+    const { id: userId } = await db.user.findUniqueOrThrow({ where: { email }, select: { id: true } });
+    for (const { name, active } of members) {
+      const { id } = await createMember(db, userId, { name, type: 'FAMILY' });
+      if (!active) await setMemberActive(db, userId, id, false);
+    }
+  } finally {
+    await db.$disconnect();
+  }
+}
+
+test('search and state are kept on reload, the list grows by 30 and the filters come off (#261)', async ({ page }, testInfo) => {
+  test.slow();
+  const church = registerChurch('Lista', 'Rosa Lista', `${testInfo.project.name} ${testInfo.retry} ${Date.now()}`);
+  const letters = 'abcdefghijklmnopqrstuvwxyz';
+  const many = Array.from({ length: 34 }, (_, index) => ({
+    name: `Muñoz ${letters[Math.floor(index / 26)]}${letters[index % 26]}`,
+    active: true,
+  }));
+  await seedMembers(church.email, [...many, { name: 'Zoila Peña', active: false }]);
+  await signInAndAccept(page, church);
+  await page.goto('/miembros');
+
+  const rows = page.locator('li:visible, tbody tr:visible').filter({ hasText: /Muñoz|Zoila/ });
+  const search = page.getByRole('searchbox', { name: 'Buscar por nombre o apellido' });
+  await expect(rows).toHaveCount(30);
+  await expect(stateOf(page, 'Todos')).toHaveText('Todos · 35');
+  await expect(stateOf(page, 'Todos')).toHaveAttribute('aria-pressed', 'true');
+
+  await search.pressSequentially('munoz');
+  await expect(page).toHaveURL(/\?buscar=munoz$/);
+  await expect(page.getByRole('group', { name: 'Filtros puestos' })).toContainText('30 de 34 miembros');
+  await stateOf(page, 'Activos').click();
+  await expect(page).toHaveURL(/\?buscar=munoz&estado=activos$/);
+
+  await page.reload();
+  await expect(search).toHaveValue('munoz');
+  await expect(stateOf(page, 'Activos')).toHaveAttribute('aria-pressed', 'true');
+  await expect(rows).toHaveCount(30);
+  await page.getByRole('button', { name: 'Cargar más' }).click();
+  await expect(rows).toHaveCount(34);
+  await expect(page.getByText('34 miembros con estos filtros.')).toBeVisible();
+  await expect(rows.filter({ hasText: many[33].name })).toHaveCount(1);
+
+  await page.getByRole('button', { name: 'Quitar filtros' }).click();
+  await expect(page).toHaveURL(/\/miembros$/);
+  await expect(search).toHaveValue('');
+  await expect(rows).toHaveCount(30);
+  await stateOf(page, 'Desactivados').click();
+  await expect(rows).toHaveCount(1);
+  await expect(rows).toContainText('Zoila Peña');
+  await expectNoSidewaysScroll(page);
+  await page.screenshot({ path: testInfo.outputPath('miembros-filtros.png'), fullPage: true });
 });

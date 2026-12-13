@@ -1,25 +1,38 @@
 'use client';
 
-import { useActionState, useEffect, useMemo, useState } from 'react';
-import { ChevronRight, Download, Loader2, Plus, Search, User, Users, X } from 'lucide-react';
-import { findSameName, memberInitialsOf, searchMembers, type MemberType } from '@/domain/members';
+import { usePathname, useSearchParams } from 'next/navigation';
+import { useActionState, useCallback, useEffect, useState } from 'react';
+import { ChevronRight, Download, Loader2, Plus, User, Users } from 'lucide-react';
+import { memberFiltersToQuery, readMemberFilters, type MemberFilters, type MemberStatus } from '@/domain/member-filters';
+import type { MemberCounts } from '@/domain/member-page';
+import { findSameName, memberInitialsOf, type MemberType } from '@/domain/members';
 import { dayLabel } from '@/domain/time';
 import type { MemberSummary } from '@/server/treasury';
+import { usePages, type PagesRequest } from '../use-pages';
+import type { MemberBook } from './items';
 import { Alert } from '@/components/ui/alert';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
-import { Segmented, segmentedItemClassName } from '@/components/ui/segmented';
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from '@/components/ui/sheet';
 import { Toast } from '@/components/ui/toast';
 import { cn } from '@/lib/utils';
+import { FilterBar, ListSection, NoResults, type Filter } from '../filter-bar';
 import { INITIAL_FORM_STATE, type FormState } from '../form-state';
+import { NotLoaded } from '../load-state';
+import { LoadMore, type Noun } from '../load-more';
 import { orOffline } from '../or-offline';
 
 type Action = (state: FormState, form: FormData) => Promise<FormState>;
-export type MemberActions = { create: Action; update: Action; change: Action; load: () => Promise<MemberSummary[]> };
+export type MemberActions = {
+  create: Action;
+  update: Action;
+  change: Action;
+  load: () => Promise<MemberSummary[]>;
+  page: (request: PagesRequest) => Promise<MemberBook>;
+};
 
 const TYPE_LABEL: Record<MemberType, string> = { PERSON: 'Persona', FAMILY: 'Familia' };
 
@@ -51,17 +64,15 @@ type FormTarget = { member: MemberSummary } | { member: null; name: string };
 
 function MemberSheet({
   target,
-  members,
   actions,
   onClose,
   onSaved,
   onDeactivate,
 }: {
   target: FormTarget;
-  members: MemberSummary[];
   actions: MemberActions;
   onClose: () => void;
-  onSaved: (message: string) => void;
+  onSaved: (message: string, savedId?: string) => void;
   onDeactivate: (member: MemberSummary) => void;
 }) {
   const { member } = target;
@@ -73,10 +84,16 @@ function MemberSheet({
   const [name, setName] = useState(member ? member.name : target.name);
   const [type, setType] = useState<MemberType>(member?.type ?? 'PERSON');
   const title = member ? 'Editar miembro' : 'Agregar miembro';
-  useOnDone(state, () => onSaved(member ? 'Cambios guardados.' : 'Miembro agregado.'));
-  useOnDone(change, () => onSaved('Miembro activado de nuevo.'));
+  useOnDone(state, () => onSaved(member ? 'Cambios guardados.' : 'Miembro agregado.', state.savedId));
+  useOnDone(change, () => onSaved('Miembro activado de nuevo.', change.savedId));
+  const [everyone, setEveryone] = useState<MemberSummary[]>([]);
+  const { load } = actions;
+  useEffect(() => {
+    if (!state.error || state.offline) return;
+    load().then(setEveryone, () => setEveryone([]));
+  }, [state, load]);
 
-  const same = state.error ? findSameName(members, name, member?.id) : null;
+  const same = state.error ? findSameName(everyone, name, member?.id) : null;
   const offered = same && !same.active ? same : undefined;
   const busy = pending || changing;
 
@@ -221,10 +238,10 @@ function ConfirmDeactivate({
   member: MemberSummary;
   action: Action;
   onCancel: () => void;
-  onDone: () => void;
+  onDone: (savedId?: string) => void;
 }) {
   const [state, submit, pending] = useActionState(orOffline(action), INITIAL_FORM_STATE);
-  useOnDone(state, onDone);
+  useOnDone(state, () => onDone(state.savedId));
 
   return (
     <Dialog open onOpenChange={(open) => !open && onCancel()}>
@@ -290,7 +307,7 @@ const td = 'border-b border-border px-4 py-3 text-sm align-middle';
 
 function MembersTable({ members, onEdit }: { members: MemberSummary[]; onEdit: ((member: MemberSummary) => void) | null }) {
   return (
-    <table className="w-full border-collapse">
+    <table className="w-full border-collapse [&_tbody_tr:last-child_td]:border-b-0">
       <thead>
         <tr>
           <th className={th}>Nombre</th>
@@ -330,35 +347,87 @@ function MembersTable({ members, onEdit }: { members: MemberSummary[]; onEdit: (
   );
 }
 
+const MEMBERS: Noun = ['miembro', 'miembros'];
+const NOBODY = 'Ningún miembro coincide con la búsqueda.';
+const TYPING_PAUSE = 250;
+
+function useMemberFilters() {
+  const pathname = usePathname();
+  const asked = readMemberFilters(useSearchParams());
+  const address = asked.search ?? '';
+  const [search, setSearch] = useState({ address, sent: address, text: address });
+  if (search.address !== address) {
+    setSearch({ address, sent: address, text: address === search.sent ? search.text : address });
+  }
+
+  const change = useCallback(
+    ({ search: text = '', status }: MemberFilters) => {
+      setSearch((current) => ({ ...current, sent: text, text }));
+      const query = memberFiltersToQuery({ search: text, status });
+      window.history.replaceState(null, '', query ? `${pathname}?${query}` : pathname);
+    },
+    [pathname],
+  );
+
+  const typing = search.text !== search.sent;
+  useEffect(() => {
+    if (!typing) return;
+    const timer = setTimeout(() => change({ search: search.text, status: asked.status }), TYPING_PAUSE);
+    return () => clearTimeout(timer);
+  }, [typing, search.text, asked.status, change]);
+
+  return {
+    text: search.text,
+    status: asked.status,
+    query: memberFiltersToQuery(asked),
+    typing,
+    type: (text: string) => setSearch((current) => ({ ...current, text })),
+    pick: (status?: MemberStatus) => change({ search: search.text, status }),
+    clear: () => change({}),
+  };
+}
+
+function filterFields(filters: ReturnType<typeof useMemberFilters>, counts: MemberCounts): Filter[] {
+  return [
+    { key: 'search', label: 'Buscar por nombre o apellido', type: 'search', value: filters.text, onChange: filters.type },
+    {
+      key: 'status',
+      label: 'Estado',
+      type: 'options',
+      all: 'Todos',
+      allCount: counts.all,
+      options: [
+        { value: 'ACTIVE', label: 'Activos', count: counts.active },
+        { value: 'INACTIVE', label: 'Desactivados', count: counts.inactive },
+      ],
+      selected: filters.status ? [filters.status] : [],
+      sheet: 'chips',
+      onChange: ([status]) => filters.pick(status as MemberStatus | undefined),
+    },
+  ];
+}
+
 export function MembersView({
   churchName,
-  members: initialMembers,
+  initial,
   canWrite,
   actions,
 }: {
   churchName: string;
-  members: MemberSummary[];
+  initial: MemberBook;
   canWrite: boolean;
   actions: MemberActions;
 }) {
-  const [query, setQuery] = useState('');
-  const [tab, setTab] = useState<'active' | 'inactive'>('active');
   const [form, setForm] = useState<FormTarget | null>(null);
   const [confirming, setConfirming] = useState<MemberSummary | null>(null);
   const [toast, setToast] = useState<string | null>(null);
-  const [members, setMembers] = useState(initialMembers);
-  useEffect(() => setMembers(initialMembers), [initialMembers]);
-  const refresh = () => void actions.load().then(setMembers);
-
-  const activeCount = members.filter((member) => member.active).length;
-  const inactiveCount = members.length - activeCount;
-  const found = useMemo(() => {
-    const byId = new Map(members.map((member) => [member.id, member]));
-    return searchMembers(members, query)
-      .filter((member) => member.active === (tab === 'active'))
-      .map((member) => byId.get(member.id)!);
-  }, [members, query, tab]);
-  const text = query.trim();
+  const filters = useMemberFilters();
+  const { data: book, filtering, status, retry, reload, more, moreStatus } = usePages<MemberSummary, MemberBook>(initial, actions.page, filters.query);
+  const waiting = filtering || filters.typing;
+  const { rows, total } = book.page;
+  const filtered = Object.values(readMemberFilters(new URLSearchParams(book.query))).some((value) => value.trim());
+  const hasMembers = book.memberCount > 0;
+  const text = filters.text.trim();
   const openForm = (target: FormTarget) => {
     setToast(null);
     setForm(target);
@@ -393,7 +462,7 @@ export function MembersView({
                 Descargar plantilla de autorización
               </a>
             </Button>
-            {members.length > 0 && (
+            {hasMembers && (
               <Button type="button" size="lg" onClick={addNew} className="hidden md:inline-flex">
                 <Plus aria-hidden="true" />
                 Agregar miembro
@@ -405,7 +474,11 @@ export function MembersView({
 
       {!canWrite && <Alert variant="info">Usted consulta los miembros. Los agrega y edita el tesorero.</Alert>}
 
-      {members.length === 0 ? (
+      {status !== 'ready' ? (
+        <Card className="px-4">
+          <NotLoaded reloading={{ status, retry }} what="los miembros" />
+        </Card>
+      ) : !hasMembers ? (
         <Card className="mx-auto flex w-full max-w-md flex-col items-center gap-3 border-dashed px-5 py-8 text-center">
           <div className="flex size-14 items-center justify-center rounded-2xl bg-accent text-accent-foreground">
             <Users aria-hidden="true" className="size-7" />
@@ -425,85 +498,55 @@ export function MembersView({
         </Card>
       ) : (
         <>
-          <div className="flex flex-col gap-3 md:flex-row md:items-center">
-            <label className="flex h-12 items-center gap-2 rounded-lg border border-input bg-card px-3 focus-within:border-primary focus-within:ring-[3px] focus-within:ring-ring/25 md:h-11 md:max-w-sm md:flex-1">
-              <Search aria-hidden="true" className="size-[18px] flex-none text-muted-foreground" />
-              <input
-                type="search"
-                value={query}
-                onChange={(event) => setQuery(event.target.value)}
-                placeholder="Buscar por nombre o apellido"
-                aria-label="Buscar miembro"
-                autoComplete="off"
-                className="h-full min-w-0 flex-1 bg-transparent text-base outline-none placeholder:text-muted-foreground [&::-webkit-search-cancel-button]:hidden"
+          <ListSection titleId="members-title">
+            <FilterBar
+              inline
+              title="Lista"
+              titleId="members-title"
+              filters={filterFields(filters, book.counts)}
+              shown={rows.length}
+              total={total}
+              noun={MEMBERS}
+              waiting={waiting}
+              onClear={filters.clear}
+            />
+            {total === 0 && !waiting ? (
+              <NoResults title={NOBODY} onClear={filters.clear}>
+                {text && canWrite && (
+                  <Button type="button" variant="outline" onClick={() => openForm({ member: null, name: text })} className="max-w-full">
+                    <span className="truncate">Agregar «{text}»</span>
+                  </Button>
+                )}
+              </NoResults>
+            ) : (
+              rows.length > 0 && (
+                <div aria-busy={waiting} className={cn(waiting && 'opacity-60')}>
+                  <Card asChild className="md:hidden">
+                    <ul className="divide-y divide-secondary">
+                      {rows.map((member) => (
+                        <MemberRow key={member.id} member={member} onEdit={edit && (() => edit(member))} />
+                      ))}
+                    </ul>
+                  </Card>
+                  <div className="hidden overflow-x-auto md:block">
+                    <MembersTable members={rows} onEdit={edit} />
+                  </div>
+                </div>
+              )
+            )}
+            {!waiting && (
+              <LoadMore
+                shown={rows.length}
+                total={total}
+                noun={MEMBERS}
+                filtered={filtered}
+                status={moreStatus}
+                onMore={more}
+                className="md:border-t md:border-border md:px-4 md:py-4"
               />
-              {query && (
-                <button
-                  type="button"
-                  aria-label="Borrar búsqueda"
-                  onClick={() => setQuery('')}
-                  className="flex size-8 flex-none items-center justify-center rounded-md text-muted-foreground hover:bg-secondary"
-                >
-                  <X aria-hidden="true" className="size-4" />
-                </button>
-              )}
-            </label>
-            <Segmented role="tablist" aria-label="Estado" className="md:w-auto md:min-w-72">
-              {(
-                [
-                  ['active', `Activos · ${activeCount}`],
-                  ['inactive', `Desactivados · ${inactiveCount}`],
-                ] as const
-              ).map(([value, label]) => (
-                <button
-                  key={value}
-                  type="button"
-                  role="tab"
-                  aria-selected={tab === value}
-                  onClick={() => setTab(value)}
-                  className={segmentedItemClassName(tab === value)}
-                >
-                  {label}
-                </button>
-              ))}
-            </Segmented>
-            <span className="hidden text-sm text-muted-foreground md:inline md:ml-auto">
-              {found.length} {found.length === 1 ? 'miembro' : 'miembros'}
-            </span>
-          </div>
-
-          {found.length > 0 ? (
-            <>
-              <Card asChild className="md:hidden">
-                <ul className="divide-y divide-secondary">
-                  {found.map((member) => (
-                    <MemberRow key={member.id} member={member} onEdit={edit && (() => edit(member))} />
-                  ))}
-                </ul>
-              </Card>
-              <Card className="hidden overflow-x-auto md:block">
-                <MembersTable members={found} onEdit={edit} />
-              </Card>
-            </>
-          ) : (
-            <Card className="flex flex-col items-center gap-2 px-5 py-8 text-center">
-              <Search aria-hidden="true" className="size-8 text-muted-foreground" strokeWidth={1.6} />
-              <b className="text-[17px] [overflow-wrap:anywhere]">
-                {text ? `Ningún miembro se llama «${text}»` : tab === 'active' ? 'No hay miembros activos' : 'No hay miembros desactivados'}
-              </b>
-              {text && (
-                <p className="text-sm text-muted-foreground">
-                  Revise cómo lo escribió, mire en la otra pestaña o agréguelo como miembro nuevo.
-                </p>
-              )}
-              {text && canWrite && (
-                <Button type="button" size="lg" onClick={() => openForm({ member: null, name: text })} className="mt-2 max-w-full">
-                  <span className="truncate">Agregar «{text}»</span>
-                </Button>
-              )}
-            </Card>
-          )}
-          {tab === 'inactive' && (
+            )}
+          </ListSection>
+          {filters.status === 'INACTIVE' && (
             <p className="text-sm text-muted-foreground">
               Un miembro desactivado no aparece al registrar un diezmo nuevo. Sus diezmos anteriores siguen en el libro.
             </p>
@@ -511,7 +554,7 @@ export function MembersView({
         </>
       )}
 
-      {canWrite && members.length > 0 && (
+      {canWrite && hasMembers && (
         <div className="fixed inset-x-4 bottom-[calc(5.5rem+env(safe-area-inset-bottom))] z-30 md:hidden">
           <Button type="button" size="lg" onClick={addNew} className="h-14 w-full shadow-[var(--shadow)]">
             <Plus aria-hidden="true" />
@@ -524,13 +567,12 @@ export function MembersView({
         <MemberSheet
           key={form.member?.id ?? 'new'}
           target={form}
-          members={members}
           actions={actions}
           onClose={() => setForm(null)}
-          onSaved={(message) => {
+          onSaved={(message, savedId) => {
             closeAll();
             setToast(message);
-            refresh();
+            reload(savedId);
           }}
           onDeactivate={setConfirming}
         />
@@ -540,10 +582,10 @@ export function MembersView({
           member={confirming}
           action={actions.change}
           onCancel={() => setConfirming(null)}
-          onDone={() => {
+          onDone={(savedId) => {
             closeAll();
             setToast('Miembro desactivado. Su historial se conserva.');
-            refresh();
+            reload(savedId);
           }}
         />
       )}
