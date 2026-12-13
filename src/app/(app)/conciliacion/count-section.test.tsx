@@ -1,6 +1,6 @@
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { recordEnvelopeAction } from './actions';
+import { noteCountedCashAction, recordEnvelopeAction } from './actions';
 import { CountSection } from './count-section';
 
 vi.mock('./actions', () => ({
@@ -83,5 +83,40 @@ describe('el sobre que ya había quedado (issue 301)', () => {
 
     await form.findByRole('alert');
     expect(onSaved).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('una sola reacción por guardado aceptado (issue 269)', () => {
+  it('el sobre avisa una vez por sobre, también con los mismos datos', async () => {
+    let done = 0;
+    vi.mocked(recordEnvelopeAction).mockReset().mockImplementation(async () => ({ error: null, done: ++done }));
+    const onSaved = vi.fn();
+    show(onSaved);
+    const form = within(screen.getByRole('form', { name: 'Sobre de diezmo' }));
+
+    for (const attempt of [1, 2]) {
+      fireEvent.click(form.getByRole('checkbox', { name: 'Anónimo' }));
+      fireEvent.change(form.getByLabelText('Monto'), { target: { value: '5000' } });
+      fireEvent.click(form.getByRole('button', { name: 'Guardar sobre' }));
+      await vi.waitFor(() => expect(form.getByLabelText<HTMLInputElement>('Monto').value).toBe(''));
+      await form.findByRole('button', { name: 'Guardar sobre' });
+      expect(onSaved).toHaveBeenCalledTimes(attempt);
+    }
+  });
+
+  it('el efectivo contado avisa una vez por guardado', async () => {
+    let done = 0;
+    vi.mocked(noteCountedCashAction).mockReset().mockImplementation(async () => ({ error: null, done: ++done }));
+    const onSaved = vi.fn();
+    show(onSaved);
+
+    for (const attempt of [1, 2]) {
+      const form = within(screen.getByRole('form', { name: 'Efectivo contado' }));
+      fireEvent.change(form.getByLabelText('Billetes contados'), { target: { value: '5000' } });
+      fireEvent.click(form.getByRole('button', { name: 'Guardar efectivo contado' }));
+      await vi.waitFor(() => expect(onSaved).toHaveBeenCalledTimes(attempt));
+      await screen.findByRole('button', { name: 'Guardar efectivo contado' });
+      expect(onSaved).toHaveBeenCalledTimes(attempt);
+    }
   });
 });

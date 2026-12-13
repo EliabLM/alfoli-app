@@ -1,7 +1,7 @@
 'use client';
 
 import Link from 'next/link';
-import { useActionState, useEffect, useId, useRef, useState, type FormEvent, type KeyboardEvent } from 'react';
+import { useActionState, useId, useRef, useState, type FormEvent, type KeyboardEvent } from 'react';
 import { Pencil } from 'lucide-react';
 import { countTransferProblems, type CountSheet, type TransferLine } from '@/domain/count';
 import { ANONYMOUS_TITHE } from '@/domain/ledger';
@@ -18,6 +18,7 @@ import { INITIAL_FORM_STATE } from '../form-state';
 import { AccountPicker, proposedAccount, type AccountOption } from '../libro/account-picker';
 import { AmountField, MemberPicker } from '../libro/entry-form';
 import { NotLoaded } from '../load-state';
+import { useOnAccepted } from '../use-on-answer';
 import type { Reloading } from '../use-reloadable';
 import { useSendOnce } from '../use-send-once';
 import { recordCountTransferAction } from './actions';
@@ -92,8 +93,7 @@ function TransferForm({
     setTried(true);
   }
 
-  useEffect(() => {
-    if (!state.done) return;
+  useOnAccepted(state, () => {
     setMember(null);
     setAnonymous(false);
     setConcept('');
@@ -102,8 +102,7 @@ function TransferForm({
     setTried(false);
     conceptInput.current?.focus();
     onSaved(state.savedId, accounts.find((account) => account.id === accountId)?.name ?? '');
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [state.done]);
+  });
 
   return (
     <form action={action} onSubmit={check} noValidate aria-label="Transferencia" className="space-y-3">

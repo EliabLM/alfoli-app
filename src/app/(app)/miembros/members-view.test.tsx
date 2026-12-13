@@ -193,3 +193,44 @@ describe('Miembros: search, state and «Cargar más» (#261)', () => {
     expect(within(form).getByText('Desactivado · 2 diezmos')).toBeTruthy();
   });
 });
+
+describe('una sola reacción por guardado aceptado (issue 269)', () => {
+  const rows = () => [summary('Persona a'), summary('Persona b', { active: false })];
+  function openBook() {
+    let done = 0;
+    const accept = async () => ({ error: null, done: ++done });
+    const page = vi.fn(async () => bookOf(rows()));
+    render(<MembersView churchName="Iglesia de Prueba" initial={bookOf(rows())} canWrite actions={{ ...actions, create: accept, update: accept, change: accept, page }} />);
+    return page;
+  }
+  const reloaded = async (page: ReturnType<typeof openBook>, times: number) => {
+    await vi.waitFor(() => expect(page).toHaveBeenCalledTimes(times));
+    await vi.waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    await screen.findAllByRole('button', { name: 'Editar Persona a' });
+    expect(page).toHaveBeenCalledTimes(times);
+  };
+
+  it.each([
+    ['guardar un miembro', 'Persona a', ['Guardar cambios']],
+    ['activarlo de nuevo', 'Persona b', ['Volver a activar']],
+  ])('%s pide la lista una vez por guardado', async (_, name, buttons) => {
+    const page = openBook();
+
+    for (const attempt of [1, 2]) {
+      press(`Editar ${name}`);
+      for (const button of buttons) press(button);
+      await reloaded(page, attempt);
+    }
+  });
+
+  it('desactivarlo pide la lista una vez por cambio aceptado', async () => {
+    const page = openBook();
+
+    for (const attempt of [1, 2]) {
+      press('Editar Persona a');
+      press('Desactivar miembro');
+      fireEvent.click(within(screen.getByRole('alertdialog')).getByRole('button', { name: 'Desactivar' }));
+      await reloaded(page, attempt);
+    }
+  });
+});

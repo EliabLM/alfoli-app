@@ -170,3 +170,52 @@ describe('Cuentas: changing one', () => {
     expect(screen.queryByRole('listitem')).toBeNull();
   });
 });
+
+describe('una sola reacción por guardado aceptado (issue 269)', () => {
+  const reloaded = async (actions: AccountActions, times: number) => {
+    await vi.waitFor(() => expect(actions.load).toHaveBeenCalledTimes(times));
+    await screen.findByLabelText('Nombre de la cuenta nueva');
+    expect(actions.load).toHaveBeenCalledTimes(times);
+  };
+
+  it('crear una cuenta pide la lista una vez por cuenta creada', async () => {
+    const { actions } = renderView();
+
+    for (const attempt of [1, 2]) {
+      fireEvent.change(screen.getByLabelText('Nombre de la cuenta nueva'), { target: { value: 'Nequi inventado' } });
+      fireEvent.click(screen.getByRole('button', { name: 'Crear cuenta' }));
+      await reloaded(actions, attempt);
+      await vi.waitFor(() => expect(screen.getByLabelText<HTMLInputElement>('Nombre de la cuenta nueva').value).toBe(''));
+    }
+  });
+
+  it('renombrar pide la lista una vez por cambio de nombre', async () => {
+    const { actions } = renderView();
+
+    for (const attempt of [1, 2]) {
+      press('Nequi del pastor', 'Renombrar');
+      fireEvent.click(screen.getByRole('button', { name: 'Guardar' }));
+      await reloaded(actions, attempt);
+    }
+  });
+
+  it('desactivar pide la lista una vez por cambio aceptado', async () => {
+    const { actions } = renderView();
+
+    for (const attempt of [1, 2]) {
+      press('Nequi del pastor', 'Desactivar');
+      await reloaded(actions, attempt);
+    }
+  });
+
+  it('un cambio rechazado pide la lista una vez por rechazo', async () => {
+    const fake = server();
+    const actions: AccountActions = { ...fake.actions, change: async () => ({ error: 'No se puede desactivar.', done: 0 }) };
+    renderView({ ...fake, actions });
+
+    for (const attempt of [1, 2]) {
+      press('Nequi del pastor', 'Desactivar');
+      await reloaded(actions, attempt);
+    }
+  });
+});

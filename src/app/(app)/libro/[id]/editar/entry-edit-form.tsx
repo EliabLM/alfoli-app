@@ -2,7 +2,7 @@
 
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { useActionState, useEffect, useState } from 'react';
+import { useActionState, useState } from 'react';
 import { type EntryType, type ExpenseInput } from '@/domain/ledger';
 import { formatPesos, parsePesos } from '@/domain/money';
 import type { Member } from '@/domain/members';
@@ -11,6 +11,7 @@ import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { INITIAL_FORM_STATE } from '../../../form-state';
 import { orOffline } from '../../../or-offline';
+import { useOnAccepted } from '../../../use-on-answer';
 import { deleteEntryAction, editEntryAction } from '../../actions';
 import { EntryForm, type AccountOption, type FundOption } from '../../entry-form';
 
@@ -22,10 +23,7 @@ const EDIT_ACTIONS = { INCOME: edit, EXPENSE: edit };
 
 function DeleteDialog({ entryId, onCancel, onDeleted }: { entryId: string; onCancel: () => void; onDeleted: () => void }) {
   const [state, action, pending] = useActionState(remove, INITIAL_FORM_STATE);
-  useEffect(() => {
-    if (state.done) onDeleted();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [state.done]);
+  useOnAccepted(state, onDeleted);
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-overlay p-4">

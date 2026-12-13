@@ -258,8 +258,7 @@ function useReturnedChange(
     const overtaken = changedHere() || (server.saved && !change.known.includes(onServer));
     if (!overtaken) restore(change);
     setReturned({ state: overtaken ? 'overtaken' : 'restored', at: change.at });
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [ready, change]);
+  }, [ready, change, server.lines, server.saved, changedHere, restore, store, reconciliationId]);
   const unhandled = () => {
     const held = store?.get(reconciliationId);
     return Boolean(held && held.at !== handled.current);
@@ -362,12 +361,13 @@ function Bar({ used, of }: { used: bigint; of: bigint }) {
 function useNewFund(lineItems: readonly DistributionLineItem[], onLineItem: (item: DistributionLineItem, fundName: string) => void) {
   const [waiting, setWaiting] = useState<CreatedFund | null>(null);
   const item = waiting && lineItems.find((candidate) => candidate.active && candidate.toFundId === waiting.id);
+  const added = useRef<CreatedFund | null>(null);
   useEffect(() => {
-    if (!waiting || !item) return;
+    if (!waiting || !item || added.current === waiting) return;
+    added.current = waiting;
     setWaiting(null);
     onLineItem(item, waiting.name);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [waiting, item]);
+  }, [waiting, item, onLineItem]);
   return setWaiting;
 }
 

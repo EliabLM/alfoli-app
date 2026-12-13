@@ -1,6 +1,6 @@
 'use client';
 
-import { useActionState, useEffect, useState } from 'react';
+import { useActionState, useState } from 'react';
 import { Check, Copy, Loader2, Mail, Plus } from 'lucide-react';
 import { Alert } from '@/components/ui/alert';
 import { Badge } from '@/components/ui/badge';
@@ -12,6 +12,7 @@ import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from '
 import { cn } from '@/lib/utils';
 import { INITIAL_FORM_STATE, type FormState } from '../form-state';
 import { orOffline } from '../or-offline';
+import { useOnAccepted } from '../use-on-answer';
 
 type Action = (state: FormState, form: FormData) => Promise<FormState>;
 export type TeamActions = { invite: Action; resend: Action };
@@ -102,10 +103,9 @@ function InviteSheet({ action, onClose, onDone }: { action: Action; onClose: () 
     INITIAL_FORM_STATE,
   );
   const [email, setEmail] = useState('');
-  useEffect(() => {
-    if (state.done && state.link) onDone(state.link, email.trim().toLowerCase());
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [state.done]);
+  useOnAccepted(state, () => {
+    if (state.link) onDone(state.link, email.trim().toLowerCase());
+  });
 
   return (
     <Sheet open onOpenChange={(open) => !open && onClose()}>
@@ -166,10 +166,9 @@ function ResendButton({ invitationId, action, onDone, className }: { invitationI
     orOffline(action, 'No pudimos crear el enlace nuevo. Revise la conexión e intente de nuevo.'),
     INITIAL_FORM_STATE,
   );
-  useEffect(() => {
-    if (state.done && state.link) onDone(state.link, null);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [state.done]);
+  useOnAccepted(state, () => {
+    if (state.link) onDone(state.link, null);
+  });
   return (
     <form action={submit} className={cn('flex flex-col gap-2', className)}>
       <input type="hidden" name="invitationId" value={invitationId} />

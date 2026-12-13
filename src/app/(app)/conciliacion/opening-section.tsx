@@ -10,6 +10,7 @@ import { Label } from '@/components/ui/label';
 import { INITIAL_FORM_STATE } from '../form-state';
 import { NotLoaded } from '../load-state';
 import { orOffline } from '../or-offline';
+import { useOnAccepted } from '../use-on-answer';
 import type { Reloading } from '../use-reloadable';
 import { saveOpeningBalancesAction } from './actions';
 import { Block } from './block';
@@ -135,12 +136,10 @@ function OpeningForm({
   const unsaved =
     Object.keys(stored).some((field) => (values[field] ?? '') !== stored[field]) || (sheet.date !== null && date !== sheet.date);
 
-  useEffect(() => {
-    if (!state.done) return;
+  useOnAccepted(state, () => {
     setSaved(true);
     onSaved();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [state.done]);
+  });
   useEffect(() => onUnsaved(unsaved), [unsaved, onUnsaved]);
   const dirty = unsaved && !(saved && reloading.status !== 'ready');
 

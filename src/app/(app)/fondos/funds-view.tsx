@@ -1,6 +1,6 @@
 'use client';
 
-import { useActionState, useEffect, useId, useRef, useState } from 'react';
+import { useActionState, useId, useRef, useState } from 'react';
 import Link from 'next/link';
 import { ChevronLeft, ChevronRight, Pencil, Plus, TriangleAlert, X } from 'lucide-react';
 import type { FundCard, FundsOverview, InactiveFund } from '@/domain/fund-ledger';
@@ -19,24 +19,18 @@ import { INITIAL_FORM_STATE, type FormState } from '../form-state';
 import { NotLoaded } from '../load-state';
 import { orOffline } from '../or-offline';
 import { MORE_HREF } from '../navigation';
+import { useOnAccepted, useOnRefused } from '../use-on-answer';
 import { useReloadable } from '../use-reloadable';
 import { CreateFundDialog } from './create-fund-dialog';
 
 type Action = (state: FormState, form: FormData) => Promise<FormState>;
 export type FundActions = { create: Action; rename: Action; change: Action; load: () => Promise<FundsOverview> };
 
-function useOnDone(state: FormState, onDone: () => void) {
-  useEffect(() => {
-    if (state.done) onDone();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [state.done]);
-}
-
 function RenameForm({ fund, action, onRenamed, onCancel }: { fund: FundCard; action: Action; onRenamed: () => void; onCancel: () => void }) {
   const [state, submit, pending] = useActionState(orOffline(action), INITIAL_FORM_STATE);
   const [name, setName] = useState(fund.name);
   const id = useId();
-  useOnDone(state, onRenamed);
+  useOnAccepted(state, onRenamed);
 
   return (
     <form action={submit} noValidate className="flex flex-col gap-2 border-t border-border px-4 pt-3 pb-4">
@@ -82,11 +76,8 @@ function DeactivateQuestion({
   onRefused: () => void;
 }) {
   const [state, submit, pending] = useActionState(orOffline(action), INITIAL_FORM_STATE);
-  useOnDone(state, onDeactivated);
-  useEffect(() => {
-    if (state.error && !state.offline) onRefused();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [state]);
+  useOnAccepted(state, onDeactivated);
+  useOnRefused(state, onRefused);
 
   if (state.error && !state.offline) return <Refusal onClose={onClose}>{state.error}</Refusal>;
   return (
@@ -222,7 +213,7 @@ function InactiveItem({
 }) {
   const [state, submit, pending] = useActionState(orOffline(action), INITIAL_FORM_STATE);
   const nameId = useId();
-  useOnDone(state, () => onChanged(`Se reactivó «${fund.name}» y su rubro de traslado; vuelve a salir en el reparto.`));
+  useOnAccepted(state, () => onChanged(`Se reactivó «${fund.name}» y su rubro de traslado; vuelve a salir en el reparto.`));
 
   return (
     <li aria-labelledby={nameId} className="flex flex-wrap items-center gap-3 rounded-xl border border-dashed border-input px-3.5 py-3">

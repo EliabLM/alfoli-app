@@ -203,3 +203,65 @@ describe('the deactivated funds', () => {
     expect(sent).toEqual([{ action: 'change', form: { fundId: 'f-rj', operation: 'activate' } }]);
   });
 });
+
+describe('una sola reacción por guardado aceptado (issue 269)', () => {
+  const reloaded = async (loads: { count: number }, times: number) => {
+    await waitFor(() => expect(loads.count).toBe(times));
+    await waitFor(() => expect(card('Misiones')).toBeTruthy());
+    expect(loads.count).toBe(times);
+  };
+
+  it('crear un fondo pide la lista una vez por fondo creado', async () => {
+    const { loads } = renderView();
+
+    for (const attempt of [1, 2]) {
+      click(document.body, 'Crear fondo');
+      const dialog = screen.getByRole('dialog', { name: 'Crear fondo' });
+      fireEvent.change(within(dialog).getByLabelText('Nombre'), { target: { value: 'Ayuda social' } });
+      click(dialog, 'Crear fondo');
+      await reloaded(loads, attempt);
+      expect(screen.queryByRole('dialog')).toBeNull();
+    }
+  });
+
+  it('renombrar pide la lista una vez por cambio de nombre', async () => {
+    const { loads } = renderView();
+
+    for (const attempt of [1, 2]) {
+      click(card('Gabinete infantil'), 'Renombrar');
+      click(card('Gabinete infantil'), 'Guardar');
+      await reloaded(loads, attempt);
+    }
+  });
+
+  it('desactivar pide la lista una vez por cambio aceptado', async () => {
+    const { loads } = renderView();
+
+    for (const attempt of [1, 2]) {
+      click(card('Misiones'), 'Desactivar');
+      click(card('Misiones'), 'Desactivar');
+      await reloaded(loads, attempt);
+    }
+  });
+
+  it('un rechazo al desactivar pide la lista una vez por rechazo', async () => {
+    const { loads } = renderView({ answers: { change: { error: 'No se puede desactivar.', done: 0 } } });
+
+    for (const attempt of [1, 2]) {
+      click(card('Misiones'), 'Desactivar');
+      click(card('Misiones'), 'Desactivar');
+      await reloaded(loads, attempt);
+      click(card('Misiones'), 'Cerrar aviso');
+    }
+  });
+
+  it('reactivar pide la lista una vez por reactivación', async () => {
+    const { loads } = renderView();
+    fireEvent.click(screen.getByRole('button', { name: 'Desactivados (1)' }));
+
+    for (const attempt of [1, 2]) {
+      click(card('Retiro de jóvenes'), 'Reactivar');
+      await reloaded(loads, attempt);
+    }
+  });
+});

@@ -123,6 +123,7 @@ Busca la zona que vas a tocar y lee sus ADR antes de cambiar código. Un ADR pue
 - [0060](0060-como-se-prueba-la-app.md): Cómo se prueba la app
 - [0061](0061-repetir-un-envio-no-registra-dos-veces.md): Repetir un envío no registra la plata dos veces
 - [0062](0062-las-listas-largas-van-por-paginas.md): Las listas largas se filtran en el servidor y van por páginas
+- [0064](0064-reaccionar-a-una-respuesta-del-servidor.md): Reaccionar a una respuesta del servidor, sin apagar la regla
 
 ## Pantalla Fondos
 
@@ -152,6 +153,7 @@ Busca la zona que vas a tocar y lee sus ADR antes de cambiar código. Un ADR pue
 - [0060](0060-como-se-prueba-la-app.md): Cómo se prueba la app
 - [0061](0061-repetir-un-envio-no-registra-dos-veces.md): Repetir un envío no registra la plata dos veces
 - [0063](0063-el-libro-del-fondo-es-una-sola-lista.md): El Libro del fondo es una sola lista que cambia de forma
+- [0064](0064-reaccionar-a-una-respuesta-del-servidor.md): Reaccionar a una respuesta del servidor, sin apagar la regla
 
 ## Las demás pantallas y el marco de la app
 
@@ -199,6 +201,7 @@ El resto de `src/app`
 - [0059](0059-un-texto-largo-se-rechaza-no-se-corta.md): Un texto largo se rechaza, no se corta
 - [0060](0060-como-se-prueba-la-app.md): Cómo se prueba la app
 - [0062](0062-las-listas-largas-van-por-paginas.md): Las listas largas se filtran en el servidor y van por páginas
+- [0064](0064-reaccionar-a-una-respuesta-del-servidor.md): Reaccionar a una respuesta del servidor, sin apagar la regla
 
 ## Componentes compartidos
 
@@ -230,3 +233,4 @@ Los archivos de configuración de la raíz, `scripts`, `src/test` y las pruebas
 - [0053](0053-los-colores-salen-de-los-tokens.md): Los colores salen de los tokens
 - [0059](0059-un-texto-largo-se-rechaza-no-se-corta.md): Un texto largo se rechaza, no se corta
 - [0060](0060-como-se-prueba-la-app.md): Cómo se prueba la app
+- [0064](0064-reaccionar-a-una-respuesta-del-servidor.md): Reaccionar a una respuesta del servidor, sin apagar la regla

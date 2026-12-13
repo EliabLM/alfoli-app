@@ -1,8 +1,9 @@
 'use client';
 
-import { useActionState, useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
+import { useActionState, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { formatPesos, parsePesos } from '@/domain/money';
 import { INITIAL_FORM_STATE } from '../form-state';
+import { useOnAccepted } from '../use-on-answer';
 import { useSendOnce } from '../use-send-once';
 import { AccountPicker, OutflowWarning, type AccountOption } from './account-picker';
 import { recordAccountTransferAction } from './actions';
@@ -38,15 +39,13 @@ export function AccountTransferForm({
   const [missing, setMissing] = useState<{ from?: string; to?: string }>({});
   const sent = useRef('');
 
-  useEffect(() => {
-    if (!state.done) return;
+  useOnAccepted(state, () => {
     setConcept('');
     setAmount('');
     setFrom('');
     setTo('');
     onSaved(sent.current, state.warnings ?? []);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [state.done]);
+  });
 
   const name = (id: string) => accounts.find((account) => account.id === id)?.name ?? '';
 

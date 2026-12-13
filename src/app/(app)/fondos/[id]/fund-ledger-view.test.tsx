@@ -206,3 +206,48 @@ describe('the ledger of a fund (issue 170)', () => {
     );
   });
 });
+
+describe('una sola reacción por guardado aceptado (issue 269)', () => {
+  function open() {
+    const fake = server();
+    const load = vi.fn(async () => fundBook(ROWS, { balance: 6_000_000n }));
+    render(
+      <FundLedgerView
+        fund={{ id: 'f-dd', name: 'Diezmo de diezmos', active: true }}
+        initial={fundBook(ROWS, { balance: 6_000_000n })}
+        load={load}
+        canWrite
+        today="2026-12-11"
+        actions={fake.actions}
+      />,
+    );
+    expect(load).toHaveBeenCalledTimes(1);
+    return { load };
+  }
+  const reloaded = async (load: ReturnType<typeof open>['load'], times: number) => {
+    await waitFor(() => expect(load).toHaveBeenCalledTimes(1 + times));
+    await screen.findByRole('listitem', { name: 'Baterista: Luis Pérez' });
+    expect(load).toHaveBeenCalledTimes(1 + times);
+  };
+
+  it('registrar una salida pide el libro una vez por salida', async () => {
+    const { load } = open();
+
+    for (const attempt of [1, 2]) {
+      fireEvent.change(field('Concepto'), { target: { value: 'Ayuda inventada' } });
+      fireEvent.change(field('Monto'), { target: { value: '50000' } });
+      fireEvent.click(form().getByRole('button', { name: 'Registrar salida' }));
+      await reloaded(load, attempt);
+      await waitFor(() => expect(field('Concepto').value).toBe(''));
+    }
+  });
+
+  it('borrar una salida pide el libro una vez por borrado', async () => {
+    const { load } = open();
+
+    for (const attempt of [1, 2]) {
+      fireEvent.click(movement('Baterista: Luis Pérez').getByRole('button', { name: 'Borrar' }));
+      await reloaded(load, attempt);
+    }
+  });
+});

@@ -9,7 +9,7 @@ vi.mock('./actions', () => {
     server.sent.push(Object.fromEntries(form));
     if (server.offline) throw new TypeError('Failed to fetch');
     if (server.earlier) return { error: 'El envío anterior sí quedó guardado.', done: 0, earlier: true };
-    return server.accept ? { error: null, done: 1, warnings: server.warnings } : { error: `Rechazo ${++server.count}`, done: 0 };
+    return server.accept ? { error: null, done: server.sent.length, warnings: server.warnings } : { error: `Rechazo ${++server.count}`, done: 0 };
   };
   return { recordAccountTransferAction: record };
 });
@@ -178,5 +178,27 @@ describe('el traslado que ya había quedado (issue 301)', () => {
 
     await screen.findByRole('alert');
     expect(onEarlier).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('una sola reacción por guardado aceptado (issue 269)', () => {
+  it('el traslado entre cuentas avisa una vez por guardado', async () => {
+    server.accept = true;
+    const onSaved = vi.fn();
+    render(<AccountTransferForm funds={FUNDS} accounts={ACCOUNTS} today="2026-12-08" onSaved={() => onSaved()} />);
+    const side = (name: string) => within(screen.getByRole('radiogroup', { name }));
+
+    for (const [attempt, from, to] of [
+      [1, /^Nequi del tesorero/, /^Nequi del pastor/],
+      [2, /^Efectivo/, /^Nequi del tesorero/],
+    ] as const) {
+      fireEvent.click(side('Cuenta de origen').getByRole('radio', { name: from }));
+      fireEvent.click(side('Cuenta de destino').getByRole('radio', { name: to }));
+      fireEvent.change(screen.getByLabelText('Monto'), { target: { value: '1000' } });
+      fireEvent.click(screen.getByRole('button', { name: 'Registrar traslado entre cuentas' }));
+      await vi.waitFor(() => expect(screen.getByLabelText<HTMLInputElement>('Monto').value).toBe(''));
+      await screen.findByRole('button', { name: 'Registrar traslado entre cuentas' });
+      expect(onSaved).toHaveBeenCalledTimes(attempt);
+    }
   });
 });

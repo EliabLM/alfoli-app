@@ -3,7 +3,9 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { EntryEditForm } from './[id]/editar/entry-edit-form';
 import { deleteEntryAction, editEntryAction } from './actions';
 
-vi.mock('next/navigation', async (original) => ({ ...(await original<object>()), useRouter: () => ({ push: vi.fn() }) }));
+const push = vi.hoisted(() => vi.fn());
+
+vi.mock('next/navigation', async (original) => ({ ...(await original<object>()), useRouter: () => ({ push }) }));
 vi.mock('./actions', () => ({ editEntryAction: vi.fn(), deleteEntryAction: vi.fn() }));
 vi.mock('../miembros/actions', () => ({}));
 
@@ -94,5 +96,23 @@ describe('volver a la tabla filtrada (issue 319)', () => {
     open(tithe, returnTo, 'ACCOUNT_TRANSFER');
 
     expect(screen.getByRole('button', { name: label })).toBeTruthy();
+  });
+});
+
+describe('una sola reacción por guardado aceptado (issue 269)', () => {
+  it('borrar un movimiento vuelve a la tabla una vez por borrado', async () => {
+    let done = 0;
+    vi.mocked(deleteEntryAction).mockReset().mockImplementation(async () => ({ error: null, done: ++done }));
+    push.mockReset();
+    open({ ...tithe, anonymous: true });
+    fireEvent.click(screen.getByRole('button', { name: 'Borrar movimiento' }));
+    const dialog = within(screen.getByRole('alertdialog', { name: 'Borrar movimiento' }));
+
+    for (const attempt of [1, 2]) {
+      fireEvent.click(dialog.getByRole('button', { name: 'Borrar' }));
+      await vi.waitFor(() => expect(push).toHaveBeenCalledTimes(attempt));
+      await vi.waitFor(() => expect(dialog.getByRole('button', { name: 'Borrar' })).toHaveProperty('disabled', false));
+      expect(push).toHaveBeenCalledTimes(attempt);
+    }
   });
 });
