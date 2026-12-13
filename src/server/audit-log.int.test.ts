@@ -274,4 +274,22 @@ describe('the onboarding in the log (issue 275)', () => {
     expect(JSON.stringify(onboarding)).not.toContain('@');
     expect(JSON.stringify(onboarding.changes)).not.toContain(a.treasurerId);
   });
+
+  it('reads a record of the old shape, with the email, the same as a new one', async () => {
+    const oldId = randomUUID();
+    await asApp({ churchId: a.churchId }, (client) =>
+      client.query(
+        `INSERT INTO audit_logs (id, church_id, user_id, action, entity, entity_id, after)
+         SELECT $1, church_id, user_id, action, entity, entity_id,
+                (after - 'treasurerId') || jsonb_build_object('treasurer', 'antes@ejemplo.test')
+         FROM audit_logs WHERE action = 'church.created'`,
+        [oldId],
+      ),
+    );
+
+    const [older, newer] = (await listAuditLog(db, a.treasurerId)).rows.filter((row) => row.action === 'church.created');
+
+    expect(older.id).toBe(oldId);
+    expect({ ...older, id: newer.id, seq: newer.seq, at: newer.at }).toEqual(newer);
+  });
 });
