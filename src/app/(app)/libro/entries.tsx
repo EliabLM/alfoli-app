@@ -3,6 +3,7 @@ import { ArrowDown, ArrowLeftRight, ArrowUp, Pencil, Undo2, Wallet } from 'lucid
 import { entryTitle, type LedgerDay, type LedgerRow } from '@/domain/ledger';
 import { accountNet } from '@/domain/ledger-filters';
 import { formatPesos } from '@/domain/money';
+import { withQuery } from '@/domain/query-filters';
 import { dayLabel } from '@/domain/time';
 import { Badge } from '@/components/ui/badge';
 import { Card } from '@/components/ui/card';
@@ -34,10 +35,10 @@ function sub(row: LedgerRow): string {
   return [row.ministryName, row.lineItemName, row.relatedParty ? 'Persona vinculada' : null].filter(Boolean).join(' · ');
 }
 
-function rowAction(row: LedgerRow, canWrite: boolean) {
+function rowAction(row: LedgerRow, canWrite: boolean, query: string | undefined) {
   if (!canWrite) return null;
-  if (!row.reconciled) return { href: `/libro/${row.id}/editar`, label: `Editar ${row.concept}`, title: 'Editar', Icon: Pencil };
-  if (row.reversible) return { href: `/libro/${row.id}/anular`, label: `Anular ${row.concept}`, title: 'Anular', Icon: Undo2 };
+  if (!row.reconciled) return { href: withQuery(`/libro/${row.id}/editar`, query), label: `Editar ${row.concept}`, title: 'Editar', Icon: Pencil };
+  if (row.reversible) return { href: withQuery(`/libro/${row.id}/anular`, query), label: `Anular ${row.concept}`, title: 'Anular', Icon: Undo2 };
   return null;
 }
 
@@ -84,6 +85,7 @@ export function EntriesByDay({
   canWrite,
   newId,
   accountId,
+  query,
   busy = false,
 }: {
   days: LedgerDay[];
@@ -91,6 +93,7 @@ export function EntriesByDay({
   canWrite: boolean;
   newId?: string;
   accountId?: string;
+  query?: string;
   busy?: boolean;
 }) {
   return (
@@ -103,7 +106,7 @@ export function EntriesByDay({
           <Card asChild>
             <ul className="px-3.5">
               {day.rows.map((row) => {
-                const action = rowAction(row, canWrite);
+                const action = rowAction(row, canWrite, query);
                 const content = (
                   <>
                     <Icon row={row} />
@@ -165,12 +168,14 @@ export function EntriesTable({
   canWrite,
   newId,
   accountId,
+  query,
   busy = false,
 }: {
   rows: LedgerRow[];
   canWrite: boolean;
   newId?: string;
   accountId?: string;
+  query?: string;
   busy?: boolean;
 }) {
   return (
@@ -189,7 +194,7 @@ export function EntriesTable({
         </thead>
         <tbody>
           {rows.map((row) => {
-            const action = rowAction(row, canWrite);
+            const action = rowAction(row, canWrite, query);
             const move = accountMove(row, accountId);
             const income = move !== null ? (move > 0n ? move : null) : row.income;
             const expense = move !== null ? (move < 0n ? -move : null) : row.expense;
