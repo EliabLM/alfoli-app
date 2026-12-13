@@ -312,7 +312,7 @@ function SearchBox({ filter }: { filter: SearchFilter }) {
 function Segments({ filter }: { filter: OptionsFilter }) {
   const segments = [{ value: undefined, label: filter.all, count: filter.allCount }, ...filter.options];
   return (
-    <Segmented role="group" aria-label={filter.label} className="basis-full grid-cols-3 md:w-[430px] md:basis-auto">
+    <Segmented role="group" aria-label={filter.label} className="flex basis-full md:w-[430px] md:basis-auto">
       {segments.map(({ value, label, count }) => {
         const on = value === filter.selected[0];
         return (
@@ -321,7 +321,7 @@ function Segments({ filter }: { filter: OptionsFilter }) {
             type="button"
             aria-pressed={on}
             onClick={() => filter.onChange(value ? [value] : [])}
-            className={cn(segmentedItemClassName(on), 'min-w-0 px-1 text-sm')}
+            className={cn(segmentedItemClassName(on), 'flex-auto px-1 text-sm whitespace-nowrap')}
           >
             {count === undefined ? label : `${label} · ${count}`}
           </button>
