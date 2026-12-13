@@ -63,3 +63,23 @@ test('cerrar una conciliación: the treasurer opens it, marks who was present an
   await expect(reconciled).toContainText('Conciliado');
   await expect(reconciled.getByRole('link', { name: 'Editar' })).toHaveCount(0);
 });
+
+test('en el celular, la confirmación de cerrar tapa el menú inferior', async ({ page }, testInfo) => {
+  test.skip(!isPhone(page), 'el menú inferior es del celular');
+  const church = registerChurch('Velo', 'Rosa Velo', `${testInfo.project.name} ${testInfo.retry} ${Date.now()}`);
+  await signInAndAccept(page, church);
+  await goTo(page, 'Conciliar');
+  await page.getByRole('button', { name: 'Abrir conciliación' }).click();
+  await page.getByRole('region', { name: /conciliación abierta/i }).getByRole('button', { name: 'Cerrar conciliación' }).click();
+  const dialog = page.getByRole('alertdialog', { name: 'Cerrar conciliación' });
+  await expect(dialog).toBeVisible();
+
+  const menu = page.getByRole('navigation', { name: 'Principal' }).filter({ visible: true });
+  const box = (await menu.boundingBox())!;
+  const covered = await dialog.evaluate(
+    (element, point) => element.parentElement!.contains(document.elementFromPoint(point.x, point.y)),
+    { x: box.x + box.width / 2, y: box.y + box.height / 2 },
+  );
+
+  expect(covered).toBe(true);
+});
