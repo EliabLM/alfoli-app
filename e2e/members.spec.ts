@@ -86,7 +86,7 @@ test('the treasurer creates, searches while typing, edits and deactivates a memb
 });
 
 test('a search with no match offers to add what was typed', async ({ page }, testInfo) => {
-  const name = `Nuevo${testInfo.project.name.replace(/\W+/g, '')} Cardenas`;
+  const name = `Nuevo${attemptTag(testInfo)} Cardenas`;
   await signIn(page);
   await page.goto('/miembros');
 
