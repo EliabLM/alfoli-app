@@ -4,7 +4,7 @@ import type { MinutesControl as Control } from '@/domain/minutes';
 import { formatPesos } from '@/domain/money';
 import { Badge } from '@/components/ui/badge';
 import { Card } from '@/components/ui/card';
-import { DifferenceBadge } from '../real-money-section';
+import { DifferenceBadge } from '../difference-badge';
 
 function Figure({ label, children, strong = false }: { label: string; children: React.ReactNode; strong?: boolean }) {
   return (

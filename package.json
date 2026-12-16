@@ -9,7 +9,7 @@
   },
   "scripts": {
     "dev": "next dev",
-    "build": "next build",
+    "build": "next build && tsx scripts/build/check-client-references.ts",
     "start": "next start",
     "lint": "eslint . && tsc --noEmit && tsx scripts/lint/check-comments.ts",
     "lint:baseline": "tsx scripts/lint/check-baseline.ts",
