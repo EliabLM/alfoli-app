@@ -1,5 +1,6 @@
 import type { Metadata } from 'next';
 import { redirect } from 'next/navigation';
+import { SessionRenewal } from '@/app/(app)/session-renewal';
 import { Alert } from '@/components/ui/alert';
 import { mustAcceptPrivacyNotice, PRIVACY_NOTICE } from '@/domain/privacy';
 import { getCurrentChurch } from '@/server/current';
@@ -19,6 +20,7 @@ export default async function PrivacyPage() {
 
   return (
     <main className="mx-auto w-full max-w-2xl px-4 py-8">
+      <SessionRenewal />
       <h1 className="text-[28px] leading-[34px] font-semibold">{PRIVACY_NOTICE.title}</h1>
       {PRIVACY_NOTICE.provisional && (
         <Alert variant="warning" className="mt-3">
