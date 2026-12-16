@@ -1,5 +1,6 @@
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { ledgerSummary } from '@/domain/ledger-summary';
 import { formatPesos } from '@/domain/money';
 import type { Reconciliations } from '@/server/treasury';
 import { ReconciliationView } from './reconciliation-view';
@@ -58,6 +59,7 @@ const reconciliations = (): Reconciliations => ({
     differences: [],
     countedCash: { counted: null, envelopes: 0n, offerings: 0n, others: { total: 0n, names: [] }, reversals: 0n, registered: 0n, status: 'UNNOTED', difference: null },
     summary: { tithes: 0n, offerings: 0n, fortnight: 0n, previous: { balance: 0n, closed: null }, total: 0n },
+    ledgerSummary: ledgerSummary([], [], [], []),
     openingSheet: null,
     distribution: null,
   },

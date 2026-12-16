@@ -29,6 +29,7 @@ import { movedToTitheOfTithes, takenTithes, titheProposal, titheTotals, type Tit
 import { Prisma } from '@/generated/prisma/client';
 import { availableAtClosing, distributionEntries } from '@/domain/distribution';
 import { ledger, type Entry, type LedgerRow } from '@/domain/ledger';
+import { ledgerSummary, type LedgerSummary } from '@/domain/ledger-summary';
 import { centsFromDecimal, decimalFromCents } from '@/domain/money';
 import type { Fund, Rejection } from '@/domain/funds';
 import { localDate } from '@/domain/time';
@@ -137,6 +138,7 @@ export type Reconciliations = {
         differences: AccountDifference[];
         countedCash: CountedCash;
         summary: FortnightSummary;
+        ledgerSummary: LedgerSummary;
         openingSheet: OpeningSheet | null;
         distribution: OpenDistribution | null;
       })
@@ -306,8 +308,14 @@ export async function loadMinutes(tx: Tx, reconciliationId: string): Promise<Min
 }
 
 async function withCount(tx: Tx, reconciliation: Reconciliation, entries: Entry[], accounts: MoneyAccount[]) {
-  const count = countSheet(await loadFunds(tx), await loadMembers(tx), entries, reconciliation.id, accounts);
-  return { ...reconciliation, pending: pendingEntries(entries), count };
+  const funds = await loadFunds(tx);
+  const members = await loadMembers(tx);
+  return {
+    ...reconciliation,
+    pending: pendingEntries(entries),
+    count: countSheet(funds, members, entries, reconciliation.id, accounts),
+    ledgerSummary: ledgerSummary([], [], [], []),
+  };
 }
 
 const ALREADY_OPEN = 'Ya hay una conciliación abierta: hay que cerrarla antes de abrir otra.';
