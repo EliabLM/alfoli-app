@@ -63,7 +63,7 @@ function ClosedTable({ items, busy }: { items: ClosedItem[]; busy: boolean }) {
       <table className="w-full border-collapse text-sm">
         <thead>
           <tr className="border-b border-border text-left text-xs font-semibold text-muted-foreground">
-            {['Quincena', 'Reunión', 'Movimientos', 'Cómo cerró', 'Estado'].map((heading) => (
+            {['Título', 'Reunión', 'Movimientos', 'Cómo cerró', 'Estado'].map((heading) => (
               <th key={heading} scope="col" className={cn('px-3 py-2.5 font-semibold', heading === 'Movimientos' && 'text-right')}>
                 {heading}
               </th>
