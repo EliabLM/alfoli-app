@@ -117,7 +117,9 @@ export function openRejection(reconciliation: Pick<Reconciliation, 'status'> | n
 }
 
 export function planDeletion(reconciliation: Pick<Reconciliation, 'status' | 'opening'> | null): { ok: true } | Rejection {
-  void reconciliation;
+  if (!reconciliation) return reject('La conciliación no existe.');
+  if (reconciliation.status !== 'OPEN') return reject('La conciliación ya está cerrada: no se borra.');
+  if (reconciliation.opening) return reject('La conciliación de los saldos iniciales no se borra.');
   return { ok: true };
 }
 
