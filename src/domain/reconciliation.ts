@@ -116,6 +116,11 @@ export function openRejection(reconciliation: Pick<Reconciliation, 'status'> | n
   return null;
 }
 
+export function planDeletion(reconciliation: Pick<Reconciliation, 'status' | 'opening'> | null): { ok: true } | Rejection {
+  void reconciliation;
+  return { ok: true };
+}
+
 export function planOpen(
   reconciliations: readonly Pick<Reconciliation, 'status'>[],
   now: Date,

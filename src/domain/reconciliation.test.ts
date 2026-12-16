@@ -20,6 +20,7 @@ import {
   skippedFortnightWarning,
   type ChurchPerson,
   type Reconciliation,
+  planDeletion,
 } from './reconciliation';
 
 const offerings: Fund = { id: 'f-of', name: 'General', kind: 'GENERAL', active: true, restricted: false };
@@ -578,5 +579,23 @@ describe('closingSummary: how a closed reconciliation squared, in one line (#260
 
   it('says when no real money was noted', () => {
     expect(closingSummary([line('Efectivo', null), line('Nequi', null)])).toEqual({ text: 'No se anotó la plata real', warns: false });
+  });
+});
+
+describe('deleting a reconciliation (issue 333)', () => {
+  it('is allowed while it is open', () => {
+    expect(planDeletion({ status: 'OPEN', opening: false })).toEqual({ ok: true });
+  });
+
+  it('is refused once it is closed', () => {
+    expect(planDeletion({ status: 'CLOSED', opening: false })).toEqual({ ok: false, errors: ['La conciliación ya está cerrada: no se borra.'] });
+  });
+
+  it('is refused for the one of the opening balances', () => {
+    expect(planDeletion({ status: 'OPEN', opening: true })).toEqual({ ok: false, errors: ['La conciliación de los saldos iniciales no se borra.'] });
+  });
+
+  it('is refused when it does not exist', () => {
+    expect(planDeletion(null)).toEqual({ ok: false, errors: ['La conciliación no existe.'] });
   });
 });
