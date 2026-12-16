@@ -61,10 +61,6 @@ export function proposedTitle(fortnight: string): string {
   return `Quincena del ${dayLabel(fortnight)}`;
 }
 
-export function reconciliationName({ opening, fortnight }: Pick<Reconciliation, 'opening' | 'fortnight'>): string {
-  return opening ? 'saldos iniciales' : fortnightName(fortnight);
-}
-
 export function neighbourReconciliations(
   reconciliations: readonly Reconciliation[],
   id: string,
