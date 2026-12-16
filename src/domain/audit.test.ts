@@ -246,6 +246,12 @@ describe('describeChanges', () => {
     ]);
   });
 
+  it('says that a member became a company (issue 336)', () => {
+    expect(describeChanges({ type: 'FAMILY', active: true }, { type: 'COMPANY', active: true }, names, 'Member')).toEqual([
+      { field: 'Tipo', before: 'Familia', after: 'Empresa' },
+    ]);
+  });
+
   it('tells the title an opened reconciliation was saved with (issue 331)', () => {
     expect(describeChanges(null, { title: 'Quincena del 15-dic-2026', fortnight: '2026-12-15' }, names)).toEqual([
       { field: 'Título', before: null, after: 'Quincena del 15-dic-2026' },
