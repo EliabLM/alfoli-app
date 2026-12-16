@@ -426,6 +426,12 @@ export function closeReconciliation(
   });
 }
 
+export function deleteReconciliation(db: Db, userId: string, input: { reconciliationId: string }): Promise<void> {
+  return asTreasurer(db, userId, async () => {
+    void input;
+  });
+}
+
 export function noteRealMoney(
   db: Db,
   userId: string,
