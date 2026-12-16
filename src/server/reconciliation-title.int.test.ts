@@ -5,6 +5,7 @@ import { meanwhile } from '@/test/concurrent';
 import { createDb } from './db';
 import {
   closeReconciliation,
+  deleteReconciliation,
   getFundLedger,
   getFundsOverview,
   getHome,
@@ -283,5 +284,20 @@ describe('the name of the opening balances (issue 332)', () => {
     });
 
     expect((await getReconciliations(db, a.pastorId)).open?.title).toBe('Saldos iniciales');
+  });
+});
+
+describe('the audit log of a reconciliation that was renamed and then deleted (issue 332)', () => {
+  it('calls it by the last title it had, also in the records from before', async () => {
+    const { id } = await openReconciliation(db, a.treasurerId, new Date('2026-12-16T20:00:00Z'), { title: 'Primer nombre' });
+    await renameReconciliation(db, a.treasurerId, { reconciliationId: id, title: 'Último nombre inventado' });
+    await deleteReconciliation(db, a.treasurerId, { reconciliationId: id });
+
+    const told = (await listAuditLog(db, a.pastorId)).rows.filter((row) => row.entity === 'Reconciliation');
+    expect(told.map((row) => [row.action, row.what])).toEqual([
+      ['reconciliation.deleted', 'Último nombre inventado'],
+      ['reconciliation.titleChanged', 'Último nombre inventado'],
+      ['reconciliation.opened', 'Último nombre inventado'],
+    ]);
   });
 });

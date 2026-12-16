@@ -40,6 +40,11 @@ test('el tesorero abre con un título propio, lo cambia y queda fijo al cerrar (
   await expect(dialog).toHaveCount(0);
   await expect(open.getByRole('heading', { name: 'Junta inventada de diciembre', exact: true })).toBeVisible();
 
+  await open.getByRole('button', { name: 'Borrar conciliación' }).click();
+  const removal = page.getByRole('alertdialog', { name: 'Borrar conciliación' });
+  await expect(removal.getByText('Junta inventada de diciembre', { exact: true })).toBeVisible();
+  await removal.getByRole('button', { name: 'Cancelar' }).click();
+
   await goTo(page, 'Inicio');
   await expect(page.getByText('Junta inventada de diciembre').first()).toBeVisible();
 
