@@ -1,4 +1,5 @@
 import { NoAnswerError, REQUEST_LIMIT } from './answer-limit';
+import { pageComing } from './page-arrival';
 
 type Fetch = typeof fetch;
 
@@ -10,7 +11,10 @@ export function limitActions(ask: Fetch): Fetch {
     const cut = new AbortController();
     const timer = setTimeout(() => cut.abort(new NoAnswerError()), REQUEST_LIMIT);
     const answer = await ask(input, { ...init, signal: cut.signal });
-    if (bringsPage(answer)) clearTimeout(timer);
+    if (bringsPage(answer)) {
+      clearTimeout(timer);
+      pageComing();
+    }
     return answer;
   };
 }
