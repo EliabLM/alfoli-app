@@ -97,6 +97,26 @@ describe('Miembros: a company (issue 336)', () => {
   });
 });
 
+describe('Miembros: the help names the company (issue 336)', () => {
+  const view = (initial: MemberBook) => render(<MembersView churchName="Iglesia de Prueba" initial={initial} canWrite actions={actions} />);
+
+  it('in the description of the screen', () => {
+    view(bookOf([summary('Ana Prueba')]));
+    expect(screen.getByText('Personas, familias y empresas a las que se les anotan diezmos, tal como van en el libro.')).toBeTruthy();
+  });
+
+  it('with an example while there are no members', () => {
+    view(bookOf([]));
+    expect(screen.getByText(/«Ana Gómez» si es persona, «García Pérez» si es familia, «Ferretería El Tornillo» si es empresa\./)).toBeTruthy();
+  });
+
+  it('with an example under the name of the member', () => {
+    view(bookOf([summary('Ana Prueba')]));
+    fireEvent.click(screen.getAllByRole('button', { name: 'Agregar miembro' })[0]);
+    expect(screen.getByText('Si es familia, solo los apellidos. Si es empresa, su nombre, como «Ferretería El Tornillo».')).toBeTruthy();
+  });
+});
+
 describe('Miembros: the authorization template (issue 182)', () => {
   const template = () => screen.queryAllByRole('link', { name: 'Descargar plantilla de autorización' });
 
