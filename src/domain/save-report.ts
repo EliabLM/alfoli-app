@@ -13,6 +13,7 @@ export const FORM_NAMES = [
   'real-money',
   'opening-balances',
   'reconciliation-open',
+  'reconciliation-title',
   'reconciliation-close',
   'reconciliation-delete',
   'fund-create',

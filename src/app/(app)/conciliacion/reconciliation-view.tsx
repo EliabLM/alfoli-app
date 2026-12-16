@@ -23,6 +23,7 @@ import { RealMoneySection } from './real-money-section';
 import { OpenReconciliation } from './open-reconciliation';
 import { CloseReconciliationForm, OpenOpeningBalancesForm } from './reconciliation-forms';
 import { ReconciliationSteps } from './reconciliation-steps';
+import { ReconciliationTitle } from './reconciliation-title';
 
 type Option = { id: string; name: string };
 
@@ -108,7 +109,13 @@ export function ReconciliationView({
               <p id="open-title" className="text-sm font-medium text-primary">
                 Conciliación abierta
               </p>
-              <h2 className="text-lg font-semibold">{open.title}</h2>
+              <ReconciliationTitle
+                key={`title-${open.id}`}
+                reconciliationId={open.id}
+                title={open.title}
+                editable={canWrite && !open.opening}
+                onSaved={reload}
+              />
               <p className="text-sm text-muted-foreground">
                 {open.opening && 'Primera conciliación · '}Reunión del {showDate(open.meetingDate)}
               </p>

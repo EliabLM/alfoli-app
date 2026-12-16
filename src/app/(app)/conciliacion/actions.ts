@@ -15,6 +15,7 @@ import {
   recordCountTransfer,
   recordEnvelope,
   recordLooseCash,
+  renameReconciliation,
   saveDistribution,
   saveOpeningBalances,
 } from '@/server/treasury';
@@ -147,6 +148,8 @@ export async function loadClosedAction(request: PagesRequest): Promise<ClosedBoo
   return loadClosed(user.id, request);
 }
 
-export async function renameReconciliationAction(_state: FormState, _form: FormData): Promise<FormState> {
-  return { error: null, done: 0 };
+export async function renameReconciliationAction(_state: FormState, form: FormData): Promise<FormState> {
+  return inPlace((userId) =>
+    renameReconciliation(getDb(), userId, { reconciliationId: text(form, 'reconciliationId'), title: text(form, 'title') }),
+  );
 }
