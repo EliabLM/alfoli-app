@@ -1,6 +1,6 @@
 import { afterAll, beforeEach, describe, expect, it } from 'vitest';
 import { appPool, asApp, ownerPool, resetDatabase } from '@/test/db';
-import { church as makeChurch, type Church } from '@/test/church';
+import { auditLog, church as makeChurch, type Church } from '@/test/church';
 import { createDb } from './db';
 import {
   closeReconciliation,
@@ -125,5 +125,52 @@ describe('the saved title of a reconciliation (issue 331)', () => {
     expect(before.movements[0].laterReversal).toMatchObject({ takenBy: { id: second, title: 'Otra reunión' } });
     expect(after.movements[0].reverses).toEqual({ title: 'Reunión inventada' });
     expect(await getMinutes(db, b.pastorId, first)).toBeNull();
+  });
+});
+
+describe('opening with a title written by the treasurer (issue 332)', () => {
+  const now = new Date('2026-12-16T20:00:00Z');
+  const openWith = (title: string, userId = a.treasurerId) => openReconciliation(db, userId, now, { title });
+
+  it.each([
+    ['Reunión de fin de año', 'Reunión de fin de año'],
+    ['  Junta inventada  ', 'Junta inventada'],
+    ['   ', 'Quincena del 15-dic-2026'],
+    ['x'.repeat(80), 'x'.repeat(80)],
+  ])('«%s» is saved as «%s», with its audit record', async (typed, saved) => {
+    const opened = await openWith(typed);
+
+    expect((await getReconciliations(db, a.pastorId)).open).toMatchObject({ id: opened.id, title: saved, fortnight: '2026-12-15' });
+    expect(await auditLog(a.churchId)).toEqual([
+      expect.objectContaining({ action: 'reconciliation.opened', entityId: opened.id, after: expect.objectContaining({ title: saved }) }),
+    ]);
+  });
+
+  it('a title over 80 characters opens nothing', async () => {
+    await expect(openWith('x'.repeat(81))).rejects.toMatchObject({ errors: ['El título debe tener como máximo 80 caracteres.'] });
+
+    expect((await getReconciliations(db, a.treasurerId)).open).toBeNull();
+    expect(await auditLog(a.churchId)).toEqual([]);
+  });
+
+  it('a pastor cannot open one, with a title or without', async () => {
+    await expect(openWith('Del pastor', a.pastorId)).rejects.toMatchObject({ errors: [expect.any(String)] });
+
+    expect((await getReconciliations(db, a.treasurerId)).open).toBeNull();
+  });
+
+  it('stays in its church', async () => {
+    await openWith('Solo de la A');
+
+    expect((await getReconciliations(db, b.pastorId)).open).toBeNull();
+    expect(await auditLog(b.churchId)).toEqual([]);
+  });
+
+  it('the skipped fortnights are still counted from the fortnight', async () => {
+    const first = await openReconciliation(db, a.treasurerId, new Date('2026-11-18T20:00:00Z'), { title: 'Nombre sin fecha' });
+    await close(a, first.id);
+    await openWith('Quincena del 31-dic-2030');
+
+    expect((await getReconciliations(db, a.treasurerId, now)).skipped).toEqual(['2026-11-30']);
   });
 });

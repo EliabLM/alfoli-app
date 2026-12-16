@@ -357,7 +357,12 @@ async function open(
   }
 }
 
-export function openReconciliation(db: Db, userId: string, now: Date = new Date()): Promise<Reconciliation> {
+export function openReconciliation(
+  db: Db,
+  userId: string,
+  now: Date = new Date(),
+  input: { title?: string } = {},
+): Promise<Reconciliation> {
   return open(db, userId, now, (existing) => planOpen(existing, now));
 }
 
