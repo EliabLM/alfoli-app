@@ -164,13 +164,15 @@ export function CountedCashBlock({
         <dl data-testid="cash-breakdown" className="grid grid-cols-[minmax(0,1fr)_auto] gap-x-3 gap-y-1.5 border-t border-border pt-3 text-sm">
           <Row label="Sobres" amount={countedCash.envelopes} />
           <Row label="Ofrendas en efectivo" amount={countedCash.offerings} />
-          <Row label="Otros ingresos en efectivo del libro" amount={others.total}>
-            {others.names.map((name, index) => (
-              <span key={index} className="block text-xs">
-                {name}
-              </span>
-            ))}
-          </Row>
+          {others.total !== 0n && (
+            <Row label="Otros ingresos en efectivo" amount={others.total}>
+              {others.names.map((name, index) => (
+                <span key={index} className="block text-xs">
+                  {name}
+                </span>
+              ))}
+            </Row>
+          )}
           {reversals !== 0n && <Row label="Anulaciones en efectivo" amount={reversals} />}
           <dt className="font-semibold">Registrado en efectivo</dt>
           <dd className="text-right font-bold tabular-nums">{formatPesos(countedCash.registered)}</dd>
