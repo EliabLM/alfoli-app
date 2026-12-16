@@ -1,7 +1,8 @@
 import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { Component, startTransition, type ReactNode } from 'react';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { FormState } from './form-state';
+import { PAGE_LIMIT, pageComing, pageShown } from './page-arrival';
 import { useFormAction } from './use-form-action';
 
 type Action = (state: FormState, form: FormData) => Promise<FormState>;
@@ -9,8 +10,8 @@ type Action = (state: FormState, form: FormData) => Promise<FormState>;
 const SAVED: FormState = { error: null, done: 7, savedId: 'e-1' };
 const REFUSED: FormState = { error: 'Revise el monto.', done: 0 };
 
-function Form({ action }: { action: Action }) {
-  const [state, submit, pending] = useFormAction(action);
+function Form({ action, untilPage }: { action: Action; untilPage?: boolean }) {
+  const [state, submit, pending] = useFormAction(action, { untilPage });
   return (
     <form action={submit}>
       <input name="amount" defaultValue="1000" />
@@ -88,5 +89,47 @@ describe('la respuesta de un formulario (issue 338)', () => {
     await act(async () => answers[0].reject(new Error('NEXT_REDIRECT')));
 
     expect(await screen.findByText('NEXT_REDIRECT')).toBeTruthy();
+  });
+});
+
+describe('un formulario cuyo cambio se ve en la página que vuelve (issue 338)', () => {
+  beforeEach(() => {
+    vi.useFakeTimers();
+  });
+  afterEach(() => {
+    pageShown();
+    vi.useRealTimers();
+  });
+
+  async function answered(untilPage: boolean) {
+    const { action, answers } = answering();
+    render(<Form action={action} untilPage={untilPage} />);
+    press();
+    await act(() => vi.advanceTimersByTimeAsync(0));
+    pageComing();
+    await act(async () => answers[0].resolve(SAVED));
+  }
+
+  it('sigue esperando hasta que la página se muestre', async () => {
+    await answered(true);
+    expect([button(), shown()]).toEqual(['Guardando…', 'Sin enviar']);
+
+    await act(async () => pageShown());
+
+    expect([button(), shown()]).toEqual(['Guardar', 'Guardado e-1']);
+  });
+
+  it('si la página no se muestra, el botón vuelve al cumplirse el límite', async () => {
+    await answered(true);
+
+    await act(() => vi.advanceTimersByTimeAsync(PAGE_LIMIT));
+
+    expect([button(), shown()]).toEqual(['Guardar', 'Guardado e-1']);
+  });
+
+  it('los demás no la esperan', async () => {
+    await answered(false);
+
+    expect([button(), shown()]).toEqual(['Guardar', 'Guardado e-1']);
   });
 });
