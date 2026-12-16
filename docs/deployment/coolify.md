@@ -1,6 +1,6 @@
 # Despliegue en Coolify
 
-La imagen la construye GitHub Actions (`.github/workflows/build-push.yml`) y queda en `ghcr.io/eliablm/alfoli-app` con las etiquetas `latest` y el SHA del commit. En el VPS no se construye nada. Al arrancar, el contenedor aplica las migraciones con el rol dueño (`DATABASE_URL`) y luego inicia el servidor con el rol de la app (`DATABASE_URL_APP`).
+La imagen la construye GitHub Actions (`.github/workflows/build-push.yml`) y queda en `ghcr.io/eliablm/alfoli-app` con las etiquetas `latest` y el SHA del commit. La base de Node sale de Amazon ECR Public (`public.ecr.aws/docker/library/node`) y BuildKit del espejo de Google (`mirror.gcr.io`): la construcción no descarga nada de Docker Hub. En el VPS no se construye nada. Al arrancar, el contenedor aplica las migraciones con el rol dueño (`DATABASE_URL`) y luego inicia el servidor con el rol de la app (`DATABASE_URL_APP`).
 
 Estos pasos los hace Eliab u `ops`; el desarrollo no toca Coolify ni los secretos.
 
