@@ -130,6 +130,10 @@ _Avoid_: descuadre, saldo en rojo, diferencia
 
 ## Control
 
+**Lo que trae el libro**:
+El resumen de los movimientos pendientes en una conciliación abierta, que son los que se lleva al cerrarla. Una fila por grupo, con cuántos son y cuánto suman: diezmos en efectivo, en transferencia y en total; ofrendas en efectivo, en transferencia y en total; gastos; y **Otros**, con los traslados entre cuentas, las anulaciones y lo que no cabe en las demás, solo si hay alguno. En transferencia es todo ingreso que no entró a la cuenta Efectivo. Cada pendiente está en una sola fila. No se guarda: se calcula con el libro.
+_Avoid_: resumen de la quincena, pendientes del libro
+
 **Conteo**:
 El acto de contar la plata dentro de una conciliación: los sobres (cada diezmo), el efectivo suelto y las transferencias, por separado, y el efectivo contado. Cada transferencia lleva la cuenta a la que llegó. Las transferencias son las que ya estaban en el libro y las que se registran en la reunión (diezmo o diezmo anónimo, u ofrenda), que quedan en el libro con la fecha de la quincena. Junta varios cultos y no se segmenta por culto.
 _Avoid_: arqueo, cierre de caja, culto

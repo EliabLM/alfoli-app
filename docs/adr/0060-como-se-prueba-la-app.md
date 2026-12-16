@@ -38,6 +38,7 @@ Playwright corre contra el build de producción (`pnpm build` antes). Su prepara
 - El encabezado de la invitación lleva también el nombre de la iglesia: para esperar el de la iglesia se busca exacto.
 - Para ver un esqueleto de carga se retiene la respuesta a la navegación y se dejan pasar las precargas: así se ve con cualquier velocidad de la máquina.
 - Para probar sin conexión, la acción que guarda llega al servidor y lo que pide la pantalla después no.
+- En las pruebas, una pestaña que queda detrás sigue contando como visible: para probar que se vuelve a ella, se lanza `visibilitychange`.
 - Para ver una página antes de que React la hidrate, como en un celular lento, se apaga JavaScript ([0058](0058-la-clave-nunca-va-en-la-direccion.md)).
 - El límite de un texto se prueba pegando uno de un carácter de más, sin espacios que el servidor pueda juntar: pegar es lo que `maxlength` corta sin avisar ([0059](0059-un-texto-largo-se-rechaza-no-se-corta.md)).
 
