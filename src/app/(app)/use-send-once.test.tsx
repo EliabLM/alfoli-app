@@ -1,5 +1,6 @@
 import { renderHook } from '@testing-library/react';
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { ANSWER_LIMIT } from './answer-limit';
 import { INITIAL_FORM_STATE, type FormState } from './form-state';
 import { UNSURE_IF_SAVED } from './or-offline';
 import { useSendOnce } from './use-send-once';
@@ -57,5 +58,70 @@ describe('cuando el envío anterior sí había quedado (issue 301)', () => {
     await result.current(INITIAL_FORM_STATE, new FormData());
 
     expect(onEarlier).toHaveBeenCalledTimes(times);
+  });
+});
+
+describe('un envío que venció sin respuesta (issue 338)', () => {
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  function slow() {
+    vi.useFakeTimers();
+    const ids: string[] = [];
+    const answers: ((state: FormState) => void)[] = [];
+    const onEarlier = vi.fn();
+    const { result } = renderHook(() =>
+      useSendOnce((_state, form) => {
+        ids.push(String(form.get('submissionId')));
+        return new Promise((resolve) => answers.push(resolve));
+      }, onEarlier),
+    );
+    return { ids, answers, onEarlier, submit: () => result.current(INITIAL_FORM_STATE, new FormData()) };
+  }
+
+  it('avisa, y el reintento lleva el mismo identificador', async () => {
+    const { ids, submit } = slow();
+    const first = submit();
+    await vi.advanceTimersByTimeAsync(ANSWER_LIMIT);
+
+    expect(await first).toEqual({ error: UNSURE_IF_SAVED, done: 0, offline: true, expired: true });
+    void submit();
+
+    expect(ids).toHaveLength(2);
+    expect(ids[1]).toBe(ids[0]);
+  });
+
+  it.each([
+    ['se guardó', SAVED, 1],
+    ['se rechazó', REFUSED, 0],
+  ])('si la respuesta llega tarde y %s, el reintento conserva el identificador', async (_, answer, reloads) => {
+    const { ids, answers, onEarlier, submit } = slow();
+    void submit();
+    await vi.advanceTimersByTimeAsync(ANSWER_LIMIT);
+
+    answers[0](answer);
+    await vi.advanceTimersByTimeAsync(0);
+    void submit();
+
+    expect(ids[1]).toBe(ids[0]);
+    expect(onEarlier).toHaveBeenCalledTimes(reloads);
+  });
+
+  it('la respuesta tardía no suelta el identificador del reintento en curso', async () => {
+    const { ids, answers, submit } = slow();
+    void submit();
+    await vi.advanceTimersByTimeAsync(ANSWER_LIMIT);
+    void submit();
+
+    answers[0](SAVED);
+    await vi.advanceTimersByTimeAsync(ANSWER_LIMIT);
+    void submit();
+    expect(new Set(ids).size).toBe(1);
+
+    answers[2](SAVED);
+    await vi.advanceTimersByTimeAsync(0);
+    void submit();
+    expect(ids[3]).not.toBe(ids[0]);
   });
 });
