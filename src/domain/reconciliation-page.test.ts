@@ -1,11 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import type { Reconciliation } from './reconciliation';
 import { closedPage } from './reconciliation-page';
-import { followingFortnight } from './reconciliation';
+import { followingFortnight, proposedTitle } from './reconciliation';
 
 const closed = (id: string, fortnight: string, closedAt = `${fortnight}T20:00:00Z`): Reconciliation => ({
   id,
   status: 'CLOSED',
+  title: proposedTitle(fortnight),
   fortnight,
   meetingDate: closedAt.slice(0, 10),
   openedAt: new Date(closedAt),

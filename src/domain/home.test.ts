@@ -4,7 +4,7 @@ import type { Outflow } from './fund-ledger';
 import type { Fund } from './funds';
 import { home, lastMeetingOf, recentMeetingsOf, type HomeInput, type LastMinutes } from './home';
 import type { Entry } from './ledger';
-import { fortnightName, planOpen, type AccountDifference, type Reconciliation } from './reconciliation';
+import { fortnightName, OPENING_TITLE, planOpen, proposedTitle, type AccountDifference, type Reconciliation } from './reconciliation';
 
 const fund = (id: string, name: string, kind: Fund['kind']): Fund => ({ id, name, kind, active: true, restricted: false });
 const general = fund('f-gn', 'General', 'GENERAL');
@@ -43,6 +43,7 @@ const offering = (amount: number, extra: Partial<Entry> = {}) => entry({ amount:
 const reconciliation = (id: string, fortnight: string, meetingDate: string, extra: Partial<Reconciliation> = {}): Reconciliation => ({
   id,
   status: 'CLOSED',
+  title: extra.opening ? OPENING_TITLE : proposedTitle(fortnight),
   fortnight,
   meetingDate,
   openedAt: new Date(`${meetingDate}T20:00:00Z`),

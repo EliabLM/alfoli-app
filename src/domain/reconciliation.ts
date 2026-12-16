@@ -9,6 +9,7 @@ export type ReconciliationStatus = 'OPEN' | 'CLOSED';
 export type Reconciliation = {
   id: string;
   status: ReconciliationStatus;
+  title: string;
   fortnight: string;
   meetingDate: string;
   openedAt: Date;
@@ -122,7 +123,7 @@ export function openRejection(reconciliation: Pick<Reconciliation, 'status'> | n
 export function planOpen(
   reconciliations: readonly Pick<Reconciliation, 'status'>[],
   now: Date,
-): { ok: true; reconciliation: Pick<Reconciliation, 'meetingDate' | 'fortnight'> & { title: string } } | Rejection {
+): { ok: true; reconciliation: Pick<Reconciliation, 'meetingDate' | 'fortnight' | 'title'> } | Rejection {
   if (reconciliations.some((reconciliation) => reconciliation.status === 'OPEN')) {
     return reject('Ya hay una conciliación abierta: hay que cerrarla antes de abrir otra.');
   }

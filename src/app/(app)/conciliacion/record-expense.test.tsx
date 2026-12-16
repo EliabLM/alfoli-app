@@ -46,6 +46,7 @@ const reconciliations = (): Reconciliations => ({
   open: {
     id: 'r1',
     status: 'OPEN',
+    title: 'Quincena del 30-nov-2026',
     opening: false,
     fortnight: '2026-11-30',
     meetingDate: '2026-12-06',

@@ -54,18 +54,23 @@ const reconciliationLog = async (churchId: string) =>
   (await auditLog(churchId)).filter((entry) => entry.entity === 'Reconciliation');
 
 describe('openReconciliation', () => {
-  it('opens one on the day of the meeting, named after its fortnight, and writes the audit log', async () => {
+  it('opens one on the day of the meeting, with the proposed title, and writes the audit log', async () => {
     const opened = await openReconciliation(db, a.treasurerId, new Date('2026-12-06T20:00:00Z'));
 
-    expect(opened).toMatchObject({ status: 'OPEN', meetingDate: '2026-12-06', fortnight: '2026-11-30' });
+    expect(opened).toMatchObject({
+      status: 'OPEN',
+      title: 'Quincena del 30-nov-2026',
+      meetingDate: '2026-12-06',
+      fortnight: '2026-11-30',
+    });
     const { open } = await getReconciliations(db, a.treasurerId);
-    expect(open).toMatchObject({ id: opened.id, fortnight: '2026-11-30' });
+    expect(open).toMatchObject({ id: opened.id, title: 'Quincena del 30-nov-2026', fortnight: '2026-11-30' });
     expect(await reconciliationLog(a.churchId)).toEqual([
       expect.objectContaining({
         userId: a.treasurerId,
         action: 'reconciliation.opened',
         entityId: opened.id,
-        after: { fortnight: '2026-11-30', meetingDate: '2026-12-06' },
+        after: { title: 'Quincena del 30-nov-2026', fortnight: '2026-11-30', meetingDate: '2026-12-06' },
       }),
     ]);
   });

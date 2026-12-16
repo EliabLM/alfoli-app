@@ -56,6 +56,7 @@ describe('toClosedItem: one closed reconciliation as the list shows it', () => {
   const reconciliation = {
     id: 'r-1',
     status: 'CLOSED' as const,
+    title: 'Quincena del 30-nov-2026',
     fortnight: '2026-11-30',
     meetingDate: '2026-12-06',
     openedAt: new Date('2026-12-06T15:00:00Z'),

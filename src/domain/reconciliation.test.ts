@@ -48,6 +48,7 @@ const entry = (date: string, extra: Partial<Entry> = {}): Entry => ({
 const open: Reconciliation = {
   id: 'c-2',
   status: 'OPEN',
+  title: 'Quincena del 30-nov-2026',
   fortnight: '2026-11-30',
   meetingDate: '2026-12-06',
   openedAt: new Date('2026-12-06T20:00:00Z'),
@@ -57,6 +58,7 @@ const closed: Reconciliation = {
   ...open,
   id: 'c-1',
   status: 'CLOSED',
+  title: 'Quincena del 15-nov-2026',
   fortnight: '2026-11-15',
   meetingDate: '2026-11-22',
   openedAt: new Date('2026-11-22T20:00:00Z'),
@@ -503,6 +505,7 @@ describe('the minutes before and after one (spec 175, ticket #179)', () => {
   const held = (id: string, meetingDate: string, extra: Partial<Reconciliation> = {}): Reconciliation => ({
     id,
     status: 'CLOSED',
+    title: proposedTitle(fortnightOf(meetingDate)),
     fortnight: fortnightOf(meetingDate),
     meetingDate,
     openedAt: new Date(`${meetingDate}T20:00:00Z`),

@@ -12,7 +12,7 @@ const reject = (error: string): Rejection => ({ ok: false, errors: [error] });
 export function planOpenOpening(
   reconciliations: readonly Pick<Reconciliation, 'status'>[],
   now: Date,
-): { ok: true; reconciliation: Pick<Reconciliation, 'meetingDate' | 'fortnight'> & { title: string; opening: true } } | Rejection {
+): { ok: true; reconciliation: Pick<Reconciliation, 'meetingDate' | 'fortnight' | 'title'> & { opening: true } } | Rejection {
   if (reconciliations.length > 0) return reject('Los saldos iniciales son la primera conciliación: ya no se pueden cargar.');
   const planned = planOpen(reconciliations, now);
   return planned.ok ? { ok: true, reconciliation: { ...planned.reconciliation, title: OPENING_TITLE, opening: true } } : planned;

@@ -80,7 +80,7 @@ const dateColumn = (date: string) => new Date(`${date}T00:00:00Z`);
 
 function toReconciliation(row: ReconciliationRow): Reconciliation {
   const { id, status, openedAt, closedAt, fortnight, meetingDate, opening, generalFundOnly } = row;
-  return { id, status, openedAt, closedAt, opening, generalFundOnly, fortnight: dateOnly(fortnight), meetingDate: dateOnly(meetingDate) };
+  return { id, status, title: '', openedAt, closedAt, opening, generalFundOnly, fortnight: dateOnly(fortnight), meetingDate: dateOnly(meetingDate) };
 }
 
 export async function loadReconciliations(tx: Tx): Promise<Reconciliation[]> {
