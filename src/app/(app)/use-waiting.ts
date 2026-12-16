@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useRef, useState } from 'react';
+import { startTransition, useCallback, useRef, useState } from 'react';
 
 type Work = () => Promise<void>;
 
@@ -18,7 +18,7 @@ export function useWaiting(): [boolean, (work: Work) => void] {
       try {
         await work();
       } catch (error) {
-        setThrown({ error });
+        startTransition(() => setThrown({ error }));
       } finally {
         busy.current = false;
         setWaiting(false);
