@@ -1,4 +1,4 @@
-import { act, cleanup, render, screen, within } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { MoneyAccount } from '@/domain/accounts';
 import { countedCashCheck, countSheet } from '@/domain/count';
@@ -112,5 +112,50 @@ describe('«Lo que trae el libro» in the open reconciliation (issue 334)', () =
       expect(summary.compareDocumentPosition(count) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
       cleanup();
     }
+  });
+});
+
+const comeBack = (state: DocumentVisibilityState = 'visible') =>
+  act(async () => {
+    vi.spyOn(document, 'visibilityState', 'get').mockReturnValue(state);
+    document.dispatchEvent(new Event('visibilitychange'));
+  });
+
+describe('coming back to the tab of the reconciliation (issue 334)', () => {
+  it('shows what changed in the book, and keeps what was being typed and the open row', async () => {
+    const book = await show();
+    fireEvent.click(row());
+    const counted = within(screen.getByRole('region', { name: 'Efectivo contado' })).getByLabelText<HTMLInputElement>('Billetes contados');
+    fireEvent.change(counted, { target: { value: '75000' } });
+    book.entries = [offering('e-1', 6_000_000n), offering('e-2', 1_500_000n)];
+
+    await comeBack();
+
+    expect(row().textContent).toBe('Ofrendas en efectivo2 movimientos$75.000');
+    expect(row().getAttribute('aria-expanded')).toBe('true');
+    expect(within(block().getByRole('list', { name: 'Ofrendas en efectivo' })).getAllByRole('listitem')).toHaveLength(2);
+    expect(counted.isConnected).toBe(true);
+    expect(counted.value).toBe('75.000');
+  });
+
+  it('does not ask again when the tab is left', async () => {
+    const book = await show();
+    const asked = book.asked;
+
+    await comeBack('hidden');
+    expect(book.asked).toBe(asked);
+
+    await comeBack('visible');
+    expect(book.asked).toBe(asked + 1);
+  });
+
+  it('stops asking when the screen closes', async () => {
+    const book = await show();
+    const asked = book.asked;
+    cleanup();
+
+    await comeBack();
+
+    expect(book.asked).toBe(asked);
   });
 });
