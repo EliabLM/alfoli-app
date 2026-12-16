@@ -104,7 +104,7 @@ test('el pastor ve el título sin el botón para cambiarlo (issue 332)', async (
   await withTreasurer(church.email, (db, userId) => openReconciliation(db, userId, new Date(), { title: 'Junta que se lee' }));
 
   await enterAsNewPastor(page, church);
-  await goTo(page, 'Conciliar');
+  await page.goto('/conciliacion');
   await expect(openRegion(page).getByRole('heading', { name: 'Junta que se lee', exact: true })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Cambiar título' })).toHaveCount(0);
 });
