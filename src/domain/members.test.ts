@@ -46,11 +46,34 @@ describe('planNewMember', () => {
     });
   });
 
-  it('rejects a type that is neither person nor family', () => {
-    expect(planNewMember(members, { name: 'Ana', type: 'GROUP' })).toEqual({
+  it.each(['GROUP', '', 'company', 'toString'])('rejects «%s», which is not a type of member', (type) => {
+    expect(planNewMember(members, { name: 'Ana', type })).toEqual({
       ok: false,
-      errors: ['El tipo del miembro debe ser persona o familia.'],
+      errors: ['El tipo del miembro debe ser persona, familia o empresa.'],
     });
+  });
+
+  it('creates a company', () => {
+    expect(planNewMember(members, { name: 'Ferretería El Tornillo', type: 'COMPANY' })).toEqual({
+      ok: true,
+      member: { name: 'Ferretería El Tornillo', type: 'COMPANY', active: true },
+    });
+  });
+
+  it('changes a member into a company', () => {
+    expect(planMemberUpdate(members, 'r', { name: 'Ruth Galván', type: 'COMPANY' })).toMatchObject({
+      ok: true,
+      after: { id: 'r', type: 'COMPANY' },
+    });
+  });
+
+  it.each([
+    ['ferreteria el tornillo', 'Ya hay un miembro con ese nombre.'],
+    ['Ferretería El Tornillo S.A.S.', 'El nombre solo puede llevar letras, espacios, guion y apóstrofo.'],
+    ['Ferretería El Tornillo 2000', 'El nombre no puede llevar números.'],
+  ])('holds a company to the same rules of the name: «%s»', (name, message) => {
+    const existing = [...members, member({ id: 'f', name: 'Ferretería El Tornillo' })];
+    expect(planNewMember(existing, { name, type: 'COMPANY' })).toEqual({ ok: false, errors: [message] });
   });
 
   it('rejects the name of an active member, ignoring capitals, accents and extra spaces', () => {
