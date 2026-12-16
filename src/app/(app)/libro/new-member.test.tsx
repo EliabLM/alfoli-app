@@ -147,6 +147,23 @@ describe('the dialog of a new member', () => {
     expect(screen.getByRole('option', { name: /Ríos Patiño/ }).textContent).toContain('familia');
   });
 
+  it('creates a company, leaves it chosen and names its type in the search', async () => {
+    const { onPick, openDialog, dialog, save } = open();
+    openDialog('Ferretería El Tornillo');
+    fireEvent.click(within(dialog()).getByRole('radio', { name: 'Empresa' }));
+
+    save();
+
+    await closed();
+    const [, form] = actions.createMemberAction.mock.calls[0];
+    expect([form.get('name'), form.get('type')]).toEqual(['Ferretería El Tornillo', 'COMPANY']);
+    await waitFor(() => expect(onPick).toHaveBeenCalledWith({ id: '9', name: 'Ferretería El Tornillo', type: 'COMPANY', active: true }));
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Cambiar miembro' }));
+    fireEvent.change(screen.getByRole('combobox'), { target: { value: 'tornillo' } });
+    expect(screen.getByRole('option', { name: /Ferretería El Tornillo/ }).textContent).toBe('Ferretería El Tornillo· empresa');
+  });
+
   it('does not create the name of an active member, and offers to choose it', async () => {
     const { onPick, openDialog, dialog, name, save } = open();
     openDialog('Ríos Patiño');
