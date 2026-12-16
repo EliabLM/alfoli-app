@@ -49,6 +49,7 @@ const WRITES: Record<string, (userId: string) => Promise<unknown>> = {
   openReconciliation: (u) => treasury.openReconciliation(db, u),
   openOpeningBalances: (u) => treasury.openOpeningBalances(db, u),
   saveOpeningBalances: (u) => treasury.saveOpeningBalances(db, u, { reconciliationId: ID, date: '2027-01-03', balances: [] }),
+  renameReconciliation: (u) => treasury.renameReconciliation(db, u, { reconciliationId: ID, title: 'Otro' }),
   closeReconciliation: (u) => treasury.closeReconciliation(db, u, { reconciliationId: ID, attendeeIds: [] }),
   deleteReconciliation: (u) => treasury.deleteReconciliation(db, u, { reconciliationId: ID }),
   recordEnvelope: (u) => treasury.recordEnvelope(db, u, { reconciliationId: ID, memberId: ID, amount: '1.000' }),
