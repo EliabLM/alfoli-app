@@ -98,3 +98,23 @@ test('quien no usa la app en 7 días tiene que volver a entrar (issue 341)', asy
   await page.goto('/libro');
   await expect(page).toHaveURL(/\/login$/);
 });
+
+test('la sesión también se renueva en el aviso de privacidad, antes de aceptarlo (issue 341)', async ({ page, context }, testInfo) => {
+  test.slow();
+  const church = registerChurch('AvisoYRenueva', 'Rosa Renovada', attemptTag(testInfo));
+  await page.goto('/login');
+  await page.getByLabel('Correo').fill(church.email);
+  await page.getByLabel('Clave').fill(church.password);
+  await page.getByRole('button', { name: 'Entrar' }).click();
+  await expect(page).toHaveURL(/\/privacidad$/);
+  await page.waitForLoadState('networkidle');
+  await page.goto('about:blank');
+  await setSession(church.email, { createdAt: fromNow(-6.5), updatedAt: fromNow(-6.5), expiresAt: fromNow(0.5) });
+  await context.addCookies([{ ...(await sessionCookie(context))!, expires: Math.floor(fromNow(0.5).getTime() / 1000) }]);
+
+  await page.goto('/privacidad');
+  await expect(page.getByRole('button', { name: 'Aceptar y continuar' })).toBeVisible();
+
+  await expect.poll(() => daysLeftInBrowser(context)).toBeGreaterThan(6.9);
+  expect(await daysLeftInDatabase(church.email)).toBeGreaterThan(6.9);
+});
