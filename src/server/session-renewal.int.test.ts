@@ -132,3 +132,40 @@ describe('the cookie follows the database', () => {
     expect(Math.abs(maxAgeOf(cookies[0]!) - days * 24 * 60 * 60)).toBeLessThan(30);
   });
 });
+
+async function afterTheRead(change: () => Promise<unknown>) {
+  const { internalAdapter } = await auth.$context;
+  const read = internalAdapter.findSession;
+  vi.spyOn(internalAdapter, 'findSession').mockImplementationOnce(async (token) => {
+    const found = await read(token);
+    await change();
+    return found;
+  });
+}
+
+describe('a renewal that is already running', () => {
+  it('does not revive a session that was signed out after it was read', async () => {
+    await setSession(4);
+    await afterTheRead(() => auth.api.signOut({ headers: new Headers({ cookie }) }));
+
+    const answer = await renew();
+
+    expect(answer.status).toBe(401);
+    expect(answer.headers.getSetCookie()).toEqual([]);
+    expect(await getDb().session.count()).toBe(0);
+  });
+
+  it('does not revive a session that expired after it was read', async () => {
+    await setSession(4);
+    let expired: unknown;
+    await afterTheRead(async () => {
+      expired = await setSession(-0.001);
+    });
+
+    const answer = await renew();
+
+    expect(answer.status).toBe(401);
+    expect(answer.headers.getSetCookie()).toEqual([]);
+    expect(await getDb().session.findMany()).toEqual([expired]);
+  });
+});
