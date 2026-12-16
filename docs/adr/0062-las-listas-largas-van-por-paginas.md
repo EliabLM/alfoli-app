@@ -38,7 +38,7 @@ El orden es el de la búsqueda del Libro: con texto, primero los nombres que emp
 
 En la dirección van `buscar`, tal como se escribió, y `estado`. La dirección se escribe cuando el tesorero deja de teclear un cuarto de segundo, y ahí se pide al servidor: las acciones van en fila y cada letra esperaría a la anterior. Los números de Todos, Activos y Desactivados cuentan dentro de la búsqueda.
 
-La lista completa se sigue leyendo donde se escoge o se compara un nombre: el Libro, el conteo, la ventana de miembro nuevo y la ficha, cuando un guardado se rechaza, para ofrecer activar al repetido aunque no esté en pantalla.
+La lista completa se sigue leyendo donde se escoge o se compara un nombre: el Libro, la ventana de miembro nuevo y la ficha, cuando un guardado se rechaza, para ofrecer activar al repetido aunque no esté en pantalla.
 
 ## El Libro del fondo
 

@@ -2,7 +2,7 @@
 
 Dos pestañas, o dos personas, pueden tocar lo mismo al mismo tiempo. Donde un cruce dañaría las cifras, el servicio bloquea una fila hasta que termina la transacción, para que lo que leyó siga siendo cierto cuando guarda:
 
-- **La conciliación** (`lockReconciliation`): la bloquean el cierre, el conteo, la plata real, el efectivo contado, el reparto y los saldos iniciales. Nada de eso entra en una que se está cerrando, y un segundo cierre espera y la encuentra cerrada.
+- **La conciliación** (`lockReconciliation`): la bloquean el cierre, la plata real, el efectivo contado, el reparto y los saldos iniciales. Nada de eso entra en una que se está cerrando, y un segundo cierre espera y la encuentra cerrada.
 - **El fondo** (`lockFund`): mientras dura el bloqueo no cambian su saldo ni si está activo. Lo usan desactivarlo o reactivarlo, sus salidas, los saldos iniciales y la corrección, el borrado y la anulación de un movimiento suyo en el Libro.
 - **La cuenta** (`lockAccount`), al desactivarla o reactivarla: su saldo se suma después de bloquearla.
 - **El usuario,** al cambiar su nombre: de dos cambios a la vez, cada registro dice el nombre que de verdad reemplazó.
@@ -13,7 +13,7 @@ Antes de leer los catálogos, la operación bloquea en modo compartido (`FOR SHA
 
 | Operación | Cuentas que retiene | Fondos apartados que retiene |
 | --- | --- | --- |
-| Ingreso, gasto y transferencia del conteo | la elegida | ninguno: van al General |
+| Ingreso y gasto | la elegida | ninguno: van al General |
 | Traslado entre cuentas | las dos | ninguno: es del General |
 | Saldos iniciales | las de sus líneas | los de sus líneas (`lockFund`) |
 | Corregir un movimiento | la que tenía y la elegida | los que tenía y el elegido (`lockFund`) |
@@ -21,7 +21,7 @@ Antes de leer los catálogos, la operación bloquea en modo compartido (`FOR SHA
 | Cierre | todas | todos (`shareSetAsideFunds`) |
 | Salida de un fondo apartado | ninguna: no toca cuentas | el suyo (`lockFund`) |
 
-El sobre y el efectivo suelto, con su corrección y su borrado, solo tocan Efectivo, que no se desactiva. Guardar el reparto no mueve plata: el cierre vuelve a mirar el fondo de cada traslado.
+Guardar el reparto no mueve plata: el cierre vuelve a mirar el fondo de cada traslado.
 
 El saldo de una cuenta o de un fondo apartado desactivados no cambia, ni a la vez ni una operación después de otra: corregir, borrar o anular un movimiento, guardar un saldo inicial y cerrar un reparto se rechazan si lo moverían.
 

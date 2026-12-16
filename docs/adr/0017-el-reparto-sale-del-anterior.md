@@ -38,7 +38,7 @@ Si el tesorero nunca guardó el reparto, el cierre arma el mismo que salió llen
 
 - El reparto se guarda solo un momento después del último cambio, de a uno y siempre con las últimas líneas. Si hay un cambio en espera al salir, ocultar o cerrar la pestaña, se guarda de inmediato, porque el navegador puede no esperar.
 - Cerrar la conciliación guarda primero ese cambio, para que el cierre no le gane. Si no se puede guardar, no se cierra.
-- Mientras el tesorero no toque nada y no haya nada guardado, las líneas siguen la plantilla del servidor, así que la propuesta del diezmo de diezmos se mueve con el conteo. Se compara el contenido sin los ids, porque la plantilla trae ids nuevos en cada carga. Crear un fondo cuenta como tocarlo.
+- Mientras el tesorero no toque nada y no haya nada guardado, las líneas siguen la plantilla del servidor, así que la propuesta del diezmo de diezmos se mueve con lo que se registra en el Libro. Se compara el contenido sin los ids, porque la plantilla trae ids nuevos en cada carga. Crear un fondo cuenta como tocarlo.
 - Cada parte tiene una clave que solo vive en la pantalla, para que cambiar su cuenta conserve los mismos campos.
 - El campo de un monto en cero sale vacío, para escribir sin borrar.
 - «Agregar línea» pone la línea en cero y en Efectivo (o en la primera cuenta activa), al final y sin tocar las demás. La del diezmo de diezmos va de primera.

@@ -4,7 +4,7 @@ El dominio decide y explica con un mensaje. La base de datos sostiene además la
 
 - **Lo conciliado está congelado:** un movimiento conciliado no se cambia ni se borra, y de una conciliación cerrada no cambian el estado, los presentes, la plata real ni el reparto.
 - **Una anulación** ([0012](0012-un-movimiento-conciliado-solo-se-anula.md)) es el inverso exacto de un movimiento conciliado que no es otra anulación. Por eso el servicio puede tratar el tipo de lo anulado como uno anulable, sin comprobarlo.
-- **La forma de cada movimiento:** un gasto lleva ministerio y un ingreso no, un ingreso no lleva destino, el efectivo suelto está en Efectivo y una transferencia del conteo, en una cuenta digital.
+- **La forma de cada movimiento:** un gasto lleva ministerio y un ingreso no, un ingreso no lleva destino, la marca antigua de efectivo suelto pide la cuenta Efectivo y la de transferencia del conteo, una digital ([0069](0069-la-conciliacion-no-registra-movimientos.md)).
 - **La clase del ingreso:** un ingreso del fondo General es diezmo u ofrenda, y los demás no llevan clase. Una prueba que busca otro rechazo le pone clase al ingreso o usa un fondo apartado; si no, fallaría antes por la clase.
 - **Los rubros:** un traslado lleva su fondo y un pago no, no hay dos del mismo rubro fijo y los fijos no se desactivan.
 - **Toda conciliación tiene título** ([0065](0065-el-titulo-de-la-conciliacion-se-guarda.md)): si llega sin él, la base pone la propuesta.

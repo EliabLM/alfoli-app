@@ -3,7 +3,7 @@
 Las server actions no escriben en la base: llaman al servicio de tesorería o, en los casos de la lista de abajo, a otro módulo de `src/server`. Cada operación que escribe saca la iglesia de la membresía del usuario, comprueba el rol, carga el estado, le pregunta al dominio ([0027](0027-el-dominio-decide-y-el-servicio-guarda.md)) y guarda el resultado junto con su registro en la bitácora, todo en una transacción. Si algo falla, no queda ni el cambio ni su registro.
 
 - **Solo escribe el tesorero** (`asTreasurer`). El rol se comprueba antes de mirar los datos. La prueba `pastor-read-only.int.test.ts` falla mientras una función nueva del servicio no esté clasificada como lectura o como escritura, y comprueba que cada una de las escrituras rechaza al pastor.
-- **Un cambio que no cambia nada** no guarda ni deja registro en los catálogos, el nombre del usuario, los saldos iniciales, el efectivo suelto, la plata real, el efectivo contado y el reparto. Guardar sin cambios un movimiento en el Libro o una salida sí queda en la bitácora.
+- **Un cambio que no cambia nada** no guarda ni deja registro en los catálogos, el nombre del usuario, los saldos iniciales, la plata real, el efectivo contado y el reparto. Guardar sin cambios un movimiento en el Libro o una salida sí queda en la bitácora.
 - **Las funciones que reciben la transacción** (`loadEntries`, `saveEntry`, `lockReconciliation` y las demás) son para usarlas dentro de una operación que ya comprobó el rol.
 
 Otras escrituras no pasan por `asTreasurer`, y también dejan su registro en la bitácora:
