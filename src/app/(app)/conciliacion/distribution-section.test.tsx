@@ -732,10 +732,12 @@ describe('the notice of the distribution while there are changes to save (issue 
   });
 
   it('does not say it is saved when the save fails, not even after another change', async () => {
+    vi.useFakeTimers();
     save.mockRejectedValueOnce(new Error('offline'));
     show({ distribution: distribution({ saved: true }), saveDelay: 50 });
     type('Pastor Samuel');
-    await waitFor(() => expect(screen.getByRole('alert').textContent).toContain('No pudimos guardar el reparto.'));
+    await pass(50);
+    expect(screen.getByRole('alert').textContent).toContain('No pudimos guardar el reparto.');
     expect(screen.queryByText(SAVED)).toBeNull();
 
     type('Pastor Samuel Ortiz');
@@ -743,7 +745,8 @@ describe('the notice of the distribution while there are changes to save (issue 
 
     expect(screen.queryByText(SAVED)).toBeNull();
     expect(screen.getByRole('button', { name: 'Intentar de nuevo' })).toBeTruthy();
-    await waitFor(() => expect(screen.getByText(SAVED)).toBeTruthy());
+    await pass(50);
+    expect(screen.getByText(SAVED)).toBeTruthy();
   });
 });
 
