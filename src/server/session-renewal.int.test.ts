@@ -111,3 +111,24 @@ describe('renewing the session', () => {
     expect(await getDb().session.count()).toBe(0);
   });
 });
+
+const maxAgeOf = (setCookie: string) => Number(/max-age=(\d+)/i.exec(setCookie)?.[1]);
+
+describe('the cookie follows the database', () => {
+  it.each([
+    ['the answer of the renewal was lost', 7],
+    ['a page renewed the row before this fix', 6.5],
+    ['it is not due yet', 6.2],
+  ])('sends the time the row has left when %s', async (_case, days) => {
+    const before = await setSession(days);
+
+    const answer = await renew();
+
+    expect(answer.status).toBe(200);
+    expect(await getDb().session.findFirstOrThrow()).toEqual(before);
+    const cookies = answer.headers.getSetCookie();
+    expect(cookies).toHaveLength(1);
+    expect(cookies[0]!.split(';')[0]).toBe(cookie);
+    expect(Math.abs(maxAgeOf(cookies[0]!) - days * 24 * 60 * 60)).toBeLessThan(30);
+  });
+});
