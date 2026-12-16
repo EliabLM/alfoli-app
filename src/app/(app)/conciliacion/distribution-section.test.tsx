@@ -697,6 +697,7 @@ describe('the notice of the distribution while there are changes to save (issue 
   const type = (value: string) => fireEvent.change(concept(), { target: { value } });
 
   it('does not say it is saved from the change until the server confirms', async () => {
+    vi.useFakeTimers();
     show({ distribution: distribution({ saved: true }), saveDelay: 50 });
     expect(screen.getByText(SAVED)).toBeTruthy();
 
@@ -705,7 +706,8 @@ describe('the notice of the distribution while there are changes to save (issue 
 
     expect(screen.queryByText(SAVED)).toBeNull();
     expect(screen.getByText('Hay cambios sin guardar')).toBeTruthy();
-    await waitFor(() => expect(screen.getByText(SAVED)).toBeTruthy());
+    await pass(50);
+    expect(screen.getByText(SAVED)).toBeTruthy();
     expect(save).toHaveBeenCalledTimes(1);
   });
 
