@@ -22,7 +22,7 @@ const remove = orOffline(deleteEntryAction, 'No se borró. Revise la conexión e
 const EDIT_ACTIONS = { INCOME: edit, EXPENSE: edit };
 
 function DeleteDialog({ entryId, onCancel, onDeleted }: { entryId: string; onCancel: () => void; onDeleted: () => void }) {
-  const [state, action, pending] = useFormAction(remove);
+  const [state, action, pending] = useFormAction(remove, { form: 'entry-delete' });
   useOnAccepted(state, onDeleted);
 
   return (

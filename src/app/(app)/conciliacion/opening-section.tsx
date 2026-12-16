@@ -125,7 +125,7 @@ function OpeningForm({
   onUnsaved: (unsaved: boolean) => void;
 }) {
   const id = useId();
-  const [state, action, pending] = useFormAction(save);
+  const [state, action, pending] = useFormAction(save, { form: 'opening-balances' });
   const stored = savedValues(sheet);
   const [typedValues, setTypedValues] = useState<Record<string, string>>({});
   const [typedDate, setDate] = useState<string | null>(null);

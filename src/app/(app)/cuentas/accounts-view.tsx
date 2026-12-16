@@ -31,7 +31,7 @@ const COLUMNS = '@xl:grid-cols-[minmax(0,1fr)_7rem_6rem_14.5rem] @xl:gap-x-3';
 const cleaned = (name: string) => name.trim().replace(/\s+/g, ' ');
 
 function NewAccountForm({ action, onCreated }: { action: Action; onCreated: (name: string) => void }) {
-  const [state, submit, pending] = useFormAction(orOffline(action, 'No se creó la cuenta. Revise la conexión e intente de nuevo.'));
+  const [state, submit, pending] = useFormAction(orOffline(action, 'No se creó la cuenta. Revise la conexión e intente de nuevo.'), { form: 'account-create' });
   const [name, setName] = useState('');
   useOnAccepted(state, () => {
     onCreated(cleaned(name));
@@ -74,7 +74,7 @@ function RenameForm({
   onRenamed: (name: string) => void;
   onCancel: () => void;
 }) {
-  const [state, submit, pending] = useFormAction(orOffline(action));
+  const [state, submit, pending] = useFormAction(orOffline(action), { form: 'account-rename' });
   const [name, setName] = useState(account.name);
   const id = useId();
   useOnAccepted(state, () => onRenamed(cleaned(name)));
@@ -114,7 +114,7 @@ function AccountRow({
   onChanged: (message: string) => void;
   onRefused: () => void;
 }) {
-  const [change, submit, pending] = useFormAction(orOffline(actions.change));
+  const [change, submit, pending] = useFormAction(orOffline(actions.change), { form: 'account-change' });
   const nameId = useId();
   const cash = account.kind === 'CASH';
   const asked = useRef('');

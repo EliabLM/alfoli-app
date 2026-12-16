@@ -15,7 +15,7 @@ const reverse = orOffline(reverseEntryAction, 'No se anuló. Revise la conexión
 
 export function ReversalForm({ entryId, returnTo }: { entryId: string; returnTo: string }) {
   const router = useRouter();
-  const [state, action, pending] = useFormAction(reverse);
+  const [state, action, pending] = useFormAction(reverse, { form: 'entry-reversal' });
   const [reason, setReason] = useState('');
   const back = () => router.push(returnTo);
   useEffect(() => {

@@ -81,7 +81,7 @@ function EnvelopeForm({
   hidden: boolean;
   onSaved: () => void;
 }) {
-  const [state, action, pending] = useFormAction(useSendOnce(recordEnvelopeAction, onSaved));
+  const [state, action, pending] = useFormAction(useSendOnce(recordEnvelopeAction, onSaved), { form: 'envelope' });
   const [member, setMember] = useState<Member | null>(null);
   const [anonymous, setAnonymous] = useState(false);
   const [amount, setAmount] = useState('');

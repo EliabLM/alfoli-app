@@ -21,7 +21,7 @@ export type CatalogActions = { create: Action; rename: Action; change: Action };
 export function NewItemForm({ noun, action }: { noun: CatalogNoun; action: Action }) {
   const [state, submit, pending] = useFormAction(
     orOffline(action, `No se creó el ${noun}. Revise la conexión e intente de nuevo.`),
-    { untilPage: true },
+    { form: 'catalog-create', untilPage: true },
   );
   const [name, setName] = useState('');
   useEffect(() => {
@@ -45,7 +45,7 @@ export function NewItemForm({ noun, action }: { noun: CatalogNoun; action: Actio
 }
 
 function RenameForm({ item, action, onDone }: { item: CatalogItem; action: Action; onDone: () => void }) {
-  const [state, submit, pending] = useFormAction(orOffline(action), { untilPage: true });
+  const [state, submit, pending] = useFormAction(orOffline(action), { form: 'catalog-rename', untilPage: true });
   const [name, setName] = useState(item.name);
   useEffect(() => {
     if (state.done) onDone();
@@ -86,7 +86,7 @@ export function CatalogItemRow({
   const [state, submit, pending] = useFormAction(
     (previous: FormState, form: FormData) =>
       orOffline(actions.change, form.get('operation') === 'delete' ? NOT_DELETED : NOT_SAVED)(previous, form),
-    { untilPage: true },
+    { form: 'catalog-change', untilPage: true },
   );
 
   return (

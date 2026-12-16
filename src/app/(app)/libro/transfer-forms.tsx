@@ -30,7 +30,7 @@ export function AccountTransferForm({
   onEarlier?: () => void;
   footer?: ReactNode;
 }) {
-  const [state, action, pending] = useFormAction(useSendOnce(recordAccountTransferAction, onEarlier));
+  const [state, action, pending] = useFormAction(useSendOnce(recordAccountTransferAction, onEarlier), { form: 'account-transfer' });
   const [concept, setConcept] = useState('');
   const [amount, setAmount] = useState('');
   const fundId = funds.find((fund) => fund.kind === 'GENERAL')?.id ?? '';

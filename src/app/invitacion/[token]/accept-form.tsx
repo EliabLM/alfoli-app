@@ -22,6 +22,7 @@ export function AcceptForm({
   const [early, submitEarly] = useActionState(action, INITIAL_FORM_STATE);
   const [answered, submit, pending] = useFormAction(
     orOffline(action, 'No pudimos crear su clave. Revise la conexión e intente de nuevo.'),
+    { form: 'invitation-accept' },
   );
   const state = answered === INITIAL_FORM_STATE ? early : answered;
   const [shown, setShown] = useState(false);

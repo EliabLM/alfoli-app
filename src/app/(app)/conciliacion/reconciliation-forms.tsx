@@ -20,7 +20,7 @@ const OPENINGS = {
 
 export function OpenReconciliationForm({ kind = 'meeting', secondary = false }: { kind?: keyof typeof OPENINGS; secondary?: boolean }) {
   const { run, label } = OPENINGS[kind];
-  const [state, action, pending] = useFormAction(run, { untilPage: true });
+  const [state, action, pending] = useFormAction(run, { form: 'reconciliation-open', untilPage: true });
   return (
     <form action={action} className="space-y-3">
       <FormError error={state.error} />
@@ -56,7 +56,7 @@ export function CloseReconciliationForm({
   const [state, action, pending] = useFormAction(async (previous: FormState, form: FormData): Promise<FormState> => {
     if (beforeClose && !(await beforeClose())) return { ...previous, error: DISTRIBUTION_UNSAVED };
     return close(previous, form);
-  }, { untilPage: true });
+  }, { form: 'reconciliation-close', untilPage: true });
   const [present, setPresent] = useState<string[]>([]);
   const [asking, setAsking] = useState(false);
   useEffect(() => {

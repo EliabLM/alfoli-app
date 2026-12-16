@@ -16,7 +16,7 @@ type Action = (state: FormState, form: FormData) => Promise<FormState>;
 export type CreatedFund = { name: string; id?: string };
 
 function CreateFundForm({ action, onCreated, onCancel }: { action: Action; onCreated: (fund: CreatedFund) => void; onCancel: () => void }) {
-  const [state, submit, pending] = useFormAction(action);
+  const [state, submit, pending] = useFormAction(action, { form: 'fund-create' });
   const [name, setName] = useState('');
   const [balance, setBalance] = useState('');
   const id = useId();

@@ -44,7 +44,7 @@ function RealMoneyForm({
   onSaved: () => void;
 }) {
   const id = useId();
-  const [state, action, pending] = useFormAction(saveRealMoney);
+  const [state, action, pending] = useFormAction(saveRealMoney, { form: 'real-money' });
   const [typedAmount, setAmount] = useState<string | null>(null);
   const [typedNote, setNote] = useState<string | null>(null);
   const amount = typedAmount ?? typed(line.real);

@@ -99,7 +99,10 @@ const NEXT_STEPS = [
 ];
 
 function InviteSheet({ action, onClose, onDone }: { action: Action; onClose: () => void; onDone: (link: string, email: string) => void }) {
-  const [state, submit, pending] = useFormAction(orOffline(action, 'No se creó la invitación. Revise la conexión e intente de nuevo.'));
+  const [state, submit, pending] = useFormAction(
+    orOffline(action, 'No se creó la invitación. Revise la conexión e intente de nuevo.'),
+    { form: 'invitation-create' },
+  );
   const [email, setEmail] = useState('');
   useOnAccepted(state, () => {
     if (state.link) onDone(state.link, email.trim().toLowerCase());
@@ -160,7 +163,10 @@ function InviteSheet({ action, onClose, onDone }: { action: Action; onClose: () 
 }
 
 function ResendButton({ invitationId, action, onDone, className }: { invitationId: string; action: Action; onDone: (link: string, email: null) => void; className?: string }) {
-  const [state, submit, pending] = useFormAction(orOffline(action, 'No pudimos crear el enlace nuevo. Revise la conexión e intente de nuevo.'));
+  const [state, submit, pending] = useFormAction(
+    orOffline(action, 'No pudimos crear el enlace nuevo. Revise la conexión e intente de nuevo.'),
+    { form: 'invitation-resend' },
+  );
   useOnAccepted(state, () => {
     if (state.link) onDone(state.link, null);
   });

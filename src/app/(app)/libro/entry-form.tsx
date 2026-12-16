@@ -392,8 +392,8 @@ export function EntryForm({
   onDone: (state: FormState, another: boolean) => void;
 }) {
   const id = useId();
-  const [incomeState, incomeAction, incomePending] = useFormAction(actions.INCOME);
-  const [expenseState, expenseAction, expensePending] = useFormAction(actions.EXPENSE);
+  const [incomeState, incomeAction, incomePending] = useFormAction(actions.INCOME, { form: layout === 'page' ? 'entry-edit' : 'income' });
+  const [expenseState, expenseAction, expensePending] = useFormAction(actions.EXPENSE, { form: layout === 'page' ? 'entry-edit' : 'expense' });
   const [state, action, pending] =
     type === 'INCOME' ? [incomeState, incomeAction, incomePending] : [expenseState, expenseAction, expensePending];
   const refusal = useRef<HTMLDivElement>(null);

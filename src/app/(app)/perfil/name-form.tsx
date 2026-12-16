@@ -8,8 +8,9 @@ import { Alert } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import { inTime, NoAnswerError } from '../answer-limit';
+import { NoAnswerError } from '../answer-limit';
 import { NO_ANSWER, NOT_SAVED } from '../or-offline';
+import { reported } from '../save-reports';
 import { useWaiting } from '../use-waiting';
 import type { NameAnswer } from './actions';
 
@@ -36,7 +37,7 @@ export function NameForm({
     setUnsaved(undefined);
     run(async () => {
       try {
-        const answer = await inTime(() => action(value));
+        const answer = await reported('profile-name', () => action(value));
         if (!answer.ok) return setError(answer.errors[0]);
         setSaved(answer.name);
         setValue(answer.name);

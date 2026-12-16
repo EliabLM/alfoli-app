@@ -67,7 +67,7 @@ function LineItemForm({
     const next = await run(previous, form);
     if (!next.error) onSaved(cleaned(String(form.get('name'))));
     return next;
-  }, { untilPage: true });
+  }, { form: 'line-item-save', untilPage: true });
 
   const title = item ? 'Editar rubro' : 'Rubro nuevo';
   const fixed = item?.protected ?? false;
@@ -174,7 +174,7 @@ function LineItemRow({
     const done = { activate: 'Se reactivó', deactivate: 'Se desactivó', delete: 'Se borró' }[String(form.get('operation'))];
     if (!next.error) onChanged(`${done} «${item.name}».`);
     return next;
-  }, { untilPage: true });
+  }, { form: 'line-item-change', untilPage: true });
 
   return (
     <li

@@ -71,8 +71,11 @@ function MemberSheet({
   onDeactivate: (member: MemberSummary) => void;
 }) {
   const { member } = target;
-  const [state, submit, pending] = useFormAction(member ? orOffline(actions.update) : orOffline(actions.create, 'No se creó el miembro. Revise la conexión e intente de nuevo.'));
-  const [change, applyChange, changing] = useFormAction(orOffline(actions.change));
+  const [state, submit, pending] = useFormAction(
+    member ? orOffline(actions.update) : orOffline(actions.create, 'No se creó el miembro. Revise la conexión e intente de nuevo.'),
+    { form: 'member-save' },
+  );
+  const [change, applyChange, changing] = useFormAction(orOffline(actions.change), { form: 'member-change' });
   const [name, setName] = useState(member ? member.name : target.name);
   const [type, setType] = useState<MemberType>(member?.type ?? 'PERSON');
   const title = member ? 'Editar miembro' : 'Agregar miembro';
@@ -232,7 +235,7 @@ function ConfirmDeactivate({
   onCancel: () => void;
   onDone: (savedId?: string) => void;
 }) {
-  const [state, submit, pending] = useFormAction(orOffline(action));
+  const [state, submit, pending] = useFormAction(orOffline(action), { form: 'member-change' });
   useOnAccepted(state, () => onDone(state.savedId));
 
   return (

@@ -45,7 +45,7 @@ function TransferForm({
   onEarlier: () => void;
 }) {
   const id = useId();
-  const [state, action, pending] = useFormAction(useSendOnce(recordCountTransferAction, onEarlier));
+  const [state, action, pending] = useFormAction(useSendOnce(recordCountTransferAction, onEarlier), { form: 'count-transfer' });
   const [kind, setKind] = useState<Kind>('TITHE');
   const [member, setMember] = useState<Member | null>(null);
   const [anonymous, setAnonymous] = useState(false);

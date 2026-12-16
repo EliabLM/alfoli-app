@@ -16,7 +16,7 @@ const accept = orOffline(async () => {
 
 export function AcceptForm() {
   const [checked, setChecked] = useState(false);
-  const [state, action] = useFormAction(accept);
+  const [state, action] = useFormAction(accept, { form: 'privacy-accept' });
 
   return (
     <form action={action} className="mt-8 space-y-4">

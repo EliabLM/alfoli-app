@@ -85,7 +85,7 @@ function OutflowForm({
   const [state, submit, pending] = useFormAction((previous: FormState, form: FormData) => {
     sent.current = form.get('outflowId') ? { kind: 'edit', outflowId: String(form.get('outflowId')) } : { kind: 'new' };
     return (form.get('outflowId') ? orOffline(actions.edit) : record)(previous, form);
-  });
+  }, { form: 'outflow' });
   useOnAccepted(state, () => onSaved(state, sent.current.kind === 'edit'));
   const id = useId();
   const editing = mode.kind === 'edit';
@@ -147,7 +147,7 @@ function OutflowForm({
 }
 
 function DeleteButton({ row, fundId, action, onDeleted }: { row: FundLedgerRow; fundId: string; action: Action; onDeleted: () => void }) {
-  const [state, submit, pending] = useFormAction(orOffline(action, NOT_DELETED));
+  const [state, submit, pending] = useFormAction(orOffline(action, NOT_DELETED), { form: 'outflow-delete' });
   useOnAccepted(state, onDeleted);
   return (
     <form action={submit} className="contents">

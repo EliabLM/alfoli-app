@@ -52,7 +52,7 @@ function CountedCashForm({
   onCancel?: () => void;
   onSaved: () => void;
 }) {
-  const [state, action, pending] = useFormAction(note);
+  const [state, action, pending] = useFormAction(note, { form: 'counted-cash' });
   const [amount, setAmount] = useState(typed(counted));
 
   useOnAccepted(state, onSaved);

@@ -28,7 +28,7 @@ type Action = (state: FormState, form: FormData) => Promise<FormState>;
 export type FundActions = { create: Action; rename: Action; change: Action; load: () => Promise<FundsOverview> };
 
 function RenameForm({ fund, action, onRenamed, onCancel }: { fund: FundCard; action: Action; onRenamed: () => void; onCancel: () => void }) {
-  const [state, submit, pending] = useFormAction(orOffline(action));
+  const [state, submit, pending] = useFormAction(orOffline(action), { form: 'fund-rename' });
   const [name, setName] = useState(fund.name);
   const id = useId();
   useOnAccepted(state, onRenamed);
@@ -76,7 +76,7 @@ function DeactivateQuestion({
   onClose: () => void;
   onRefused: () => void;
 }) {
-  const [state, submit, pending] = useFormAction(orOffline(action));
+  const [state, submit, pending] = useFormAction(orOffline(action), { form: 'fund-change' });
   useOnAccepted(state, onDeactivated);
   useOnRefused(state, onRefused);
 
@@ -212,7 +212,7 @@ function InactiveItem({
   action: Action;
   onChanged: (message: string) => void;
 }) {
-  const [state, submit, pending] = useFormAction(orOffline(action));
+  const [state, submit, pending] = useFormAction(orOffline(action), { form: 'fund-change' });
   const nameId = useId();
   useOnAccepted(state, () => onChanged(`Se reactivó «${fund.name}» y su rubro de traslado; vuelve a salir en el reparto.`));
 

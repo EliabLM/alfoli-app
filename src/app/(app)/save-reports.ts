@@ -1,5 +1,6 @@
-import { MAX_REPORTS, parseSaveReports, type FormName, type Outcome, type SaveReport } from '@/domain/save-report';
-import { inTime } from './answer-limit';
+import { unstable_rethrow } from 'next/navigation';
+import { MAX_MS, MAX_REPORTS, parseSaveReports, type FormName, type Outcome, type SaveReport } from '@/domain/save-report';
+import { inTime, NoAnswerError } from './answer-limit';
 
 export const REPORTS_KEY = 'alfoli-save-reports';
 
@@ -27,8 +28,8 @@ function keptReports(): SaveReport[] {
   return [];
 }
 
-export function noteSave(form: FormName, startedAt: number, outcome: Outcome): void {
-  const ms = Math.max(0, Date.now() - startedAt);
+export function noteSave(form: FormName, startedAt: number, outcome: Outcome, endedAt = Date.now()): void {
+  const ms = Math.min(MAX_MS, Math.max(0, endedAt - startedAt));
   keep([...keptReports(), { at: new Date(startedAt).toISOString(), form, ms, outcome }]);
 }
 
@@ -53,6 +54,12 @@ export async function sendReports(): Promise<void> {
 }
 
 export async function reported<T>(form: FormName, ask: () => Promise<T>): Promise<T> {
-  void form;
-  return inTime(ask);
+  const startedAt = Date.now();
+  try {
+    return await inTime(ask);
+  } catch (error) {
+    unstable_rethrow(error);
+    noteSave(form, startedAt, error instanceof NoAnswerError ? 'expired' : 'failed');
+    throw error;
+  }
 }

@@ -15,6 +15,7 @@ import { inTime, NoAnswerError } from '../answer-limit';
 import { INITIAL_FORM_STATE } from '../form-state';
 import { createMemberAction, loadMembersAction } from '../miembros/actions';
 import { NO_ANSWER } from '../or-offline';
+import { reported } from '../save-reports';
 import { useWaiting } from '../use-waiting';
 
 const NOT_CREATED = 'No se creó el miembro. Revise la conexión e intente de nuevo.';
@@ -62,7 +63,7 @@ export function NewMemberDialog({
     const data = new FormData(event.currentTarget);
     run(async () => {
       try {
-        const state = await inTime(() => createMemberAction(INITIAL_FORM_STATE, data));
+        const state = await reported('member-new', () => createMemberAction(INITIAL_FORM_STATE, data));
         if (state.savedId) {
           const member: Member = { id: state.savedId, name: normalizeName(name), type, active: true };
           onCreated(member);
