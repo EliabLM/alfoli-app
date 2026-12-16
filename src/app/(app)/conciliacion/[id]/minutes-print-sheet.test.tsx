@@ -125,7 +125,7 @@ const attendee = (n: number, role: 'TREASURER' | 'PASTOR', name: string) => ({ u
 
 const props: MinutesPrintSheetProps = {
   churchName: 'Iglesia Inventada',
-  title: 'Acta · quincena del 30 de noviembre',
+  title: 'Acta · Quincena del 30-nov-2026',
   subtitle: 'Reunión del 6-dic-2026 · 5 movimientos',
   printedOn: '8-dic-2026',
   minutes: {
@@ -146,7 +146,7 @@ describe('MinutesPrintSheet', () => {
     render(<MinutesPrintSheet {...props} />);
 
     expect(within(page()).getByRole('banner').textContent).toBe(
-      'Iglesia InventadaActa · quincena del 30 de noviembreReunión del 6-dic-2026 · 5 movimientos',
+      'Iglesia InventadaActa · Quincena del 30-nov-2026Reunión del 6-dic-2026 · 5 movimientos',
     );
   });
 
@@ -239,13 +239,13 @@ describe('MinutesPrintSheet', () => {
       reversedType: 'EXPENSE',
       concept: 'Anulación: Compra de escobas',
       reversal: { reason: 'se registró dos veces' },
-      reverses: { fortnight: '2026-11-15', opening: false },
+      reverses: { title: 'Quincena del 15-nov-2026' },
       ...money(40_000),
     });
     render(<MinutesPrintSheet {...props} minutes={{ ...props.minutes, sheet: { ...sheet, blocks: [block('REVERSALS', [reversal], 40_000)] } }} />);
 
     expect(rows('Anulaciones')).toEqual([
-      ['Anula «Compra de escobas» (se registró dos veces) · Movimiento de la quincena del 15 de noviembre', 'Efectivo', '$40.000'],
+      ['Anula «Compra de escobas» (se registró dos veces) · Movimiento de «Quincena del 15-nov-2026»', 'Efectivo', '$40.000'],
     ]);
   });
 
@@ -263,13 +263,13 @@ describe('MinutesPrintSheet', () => {
 
   it('says between parentheses what was reversed after the meeting, with no link on paper', () => {
     const rows_ = [
-      line({ concept: 'Ofrenda repetida', laterReversal: { takenBy: { id: 'dec', fortnight: '2026-12-31', opening: false } } }),
+      line({ concept: 'Ofrenda repetida', laterReversal: { takenBy: { id: 'dec', title: 'Quincena del 31-dic-2026' } } }),
       line({ concept: 'Ofrenda dudosa', laterReversal: { takenBy: null } }),
     ];
     render(<MinutesPrintSheet {...props} minutes={{ ...props.minutes, sheet: { ...sheet, blocks: [block('OFFERINGS', rows_, 2_000)] } }} />);
 
     expect(rows('Ofrendas').map(([name]) => name)).toEqual([
-      'Ofrenda repetida (Anulado en la quincena del 31 de diciembre)',
+      'Ofrenda repetida (Anulado en «Quincena del 31-dic-2026»)',
       'Ofrenda dudosa (Anulado · pendiente de conciliar)',
     ]);
     expect(within(page()).queryByRole('link')).toBeNull();

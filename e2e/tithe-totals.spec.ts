@@ -92,7 +92,7 @@ test('totales de diezmos: the fortnight goes up with each envelope and the previ
   await closeMeeting(page, church.treasurer);
   await page.getByRole('button', { name: 'Abrir conciliación' }).click();
   await expect(previous).toHaveText('$231.000');
-  await expect(totals.getByText(/En todas las cuentas, al cerrar la quincena del \d{1,2}-[a-z]{3}$/)).toBeVisible();
+  await expect(totals.getByText(/En todas las cuentas, al cerrar «Quincena del \d{1,2}-[a-z]{3}-\d{4}»$/)).toBeVisible();
   await expect(fortnight).toHaveText('$0');
 
   await goTo(page, 'Equipo');

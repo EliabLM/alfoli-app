@@ -57,7 +57,7 @@ test('the closed reconciliations come 30 at a time and are filtered by their for
   await closed.getByRole('button', { name: 'Cargar más' }).click();
   await expect(closed.getByText('34 conciliaciones con estos filtros.')).toBeVisible();
   await expect(minutes).toHaveCount(34);
-  await expect(minutes.last()).toContainText('Quincena del 15 de febrero');
+  await expect(minutes.last()).toContainText('Quincena del 15-feb-2025');
 
   await chooseDates(page, { to: '2025-03-31' });
   await expect(page).toHaveURL(/\?desde=2025-02-01&hasta=2025-03-31$/);

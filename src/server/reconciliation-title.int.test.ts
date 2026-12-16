@@ -15,6 +15,7 @@ import {
   listFunds,
   openReconciliation,
   recordIncome,
+  reverseEntry,
 } from './treasury';
 
 const db = createDb(process.env.DATABASE_URL_APP!);
@@ -98,5 +99,31 @@ describe('the saved title of a reconciliation (issue 331)', () => {
       ['reconciliation.closed', 'Reunión inventada'],
       ['reconciliation.opened', 'Reunión inventada'],
     ]);
+  });
+
+  it('is what the minutes call the ones around them and the ones a reversal joins', async () => {
+    const general = (await listFunds(db, a.treasurerId)).find((fund) => fund.kind === 'GENERAL')!.id;
+    const offering = await recordIncome(db, a.treasurerId, {
+      date: '2026-11-28',
+      concept: 'Ofrenda',
+      amount: '50.000',
+      fundId: general,
+      incomeClass: 'OFFERING',
+      accountId: a.cashId,
+    });
+    const first = await meeting(a, '2026-12-06T20:00:00Z', 'Reunión inventada');
+    await close(a, first);
+    await reverseEntry(db, a.treasurerId, offering.id, { reason: 'Se registró dos veces' });
+    const second = await meeting(a, '2026-12-20T20:00:00Z', 'Otra reunión');
+    await close(a, second);
+
+    const before = (await getMinutes(db, a.pastorId, first))!;
+    const after = (await getMinutes(db, a.pastorId, second))!;
+
+    expect(before.neighbours).toEqual({ previous: null, next: { id: second, title: 'Otra reunión' } });
+    expect(after.neighbours).toEqual({ previous: { id: first, title: 'Reunión inventada' }, next: null });
+    expect(before.movements[0].laterReversal).toMatchObject({ takenBy: { id: second, title: 'Otra reunión' } });
+    expect(after.movements[0].reverses).toEqual({ title: 'Reunión inventada' });
+    expect(await getMinutes(db, b.pastorId, first)).toBeNull();
   });
 });

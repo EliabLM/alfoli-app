@@ -28,7 +28,7 @@ test('última reunión: not there until the first meeting closes, and it opens i
   await expect(open).toHaveCount(0);
 
   await goTo(page, 'Inicio');
-  await expect(block).toContainText(/Quincena del \d+ de [a-z]+ · Reunión del /);
+  await expect(block).toContainText(/Quincena del \d{1,2}-[a-z]{3}-\d{4} · Reunión del /);
   await expect(block.getByRole('definition')).toHaveCount(7);
   await expect(block).toContainText('Cuadró');
   await expectNoSidewaysScroll(page);

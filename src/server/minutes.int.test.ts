@@ -235,7 +235,7 @@ describe('the minutes by blocks, with the summary of the fortnight on top (spec 
     expect(transfers).toMatchObject({ subtotal: 1_000_000n, rows: [{ accountName: 'Efectivo', transfer: { toAccountName: 'Nequi del tesorero' } }] });
     expect(reversals).toMatchObject({
       subtotal: -10_000_000n,
-      rows: [{ reversal: { reason: 'Se registró dos veces' }, reverses: { fortnight: '2026-11-15', opening: false } }],
+      rows: [{ reversal: { reason: 'Se registró dos veces' }, reverses: { title: 'Quincena del 15-nov-2026' } }],
     });
 
     const rows = blocks.flatMap((block) => block.rows);
@@ -256,8 +256,7 @@ describe('the minutes before and after one (spec #175, ticket #179)', () => {
     expect(await neighbours(a.pastorId, second)).toEqual([first, null]);
     expect((await getMinutes(db, a.treasurerId, second))!.neighbours.previous).toEqual({
       id: first,
-      fortnight: '2026-11-15',
-      opening: false,
+      title: 'Quincena del 15-nov-2026',
     });
   });
 
@@ -328,12 +327,12 @@ describe('an entry reversed after its meeting (spec #175, ticket #178)', () => {
     await close(a, third);
 
     expect((await titheOf(a.pastorId)).laterReversal).toMatchObject({
-      takenBy: { id: third, fortnight: '2026-12-15', opening: false },
+      takenBy: { id: third, title: 'Quincena del 15-dic-2026' },
     });
     expect(await figures()).toEqual(before);
     const { sheet } = (await getMinutes(db, a.pastorId, third))!;
     expect(sheet.blocks.find((block) => block.kind === 'REVERSALS')!.rows).toMatchObject([
-      { reverses: { fortnight: '2026-11-30' }, laterReversal: null },
+      { reverses: { title: 'Quincena del 30-nov-2026' }, laterReversal: null },
     ]);
   });
 });

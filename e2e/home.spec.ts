@@ -45,7 +45,7 @@ test('para la próxima reunión: from the first step to a reconciliation in cour
   await page.getByRole('button', { name: 'Abrir conciliación' }).click();
   await expect(page.getByRole('region', { name: /conciliación abierta/i })).toBeVisible();
   await goTo(page, 'Inicio');
-  await expect(block).toContainText(/Conciliación en curso: quincena del \d+ de [a-z]+/);
+  await expect(block).toContainText(/Conciliación en curso: Quincena del \d{1,2}-[a-z]{3}-\d{4}/);
   await expect(block.getByRole('link')).toHaveText(['Continuar', 'Registrar diezmo']);
   await bothThemes(page, shot, 'inicio-en-curso');
   await block.getByRole('link', { name: 'Continuar' }).click();

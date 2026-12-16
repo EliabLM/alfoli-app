@@ -4,9 +4,9 @@ import { MinutesNav } from './minutes-nav';
 
 afterEach(cleanup);
 
-const november = { id: 'nov', fortnight: '2026-11-30', opening: false };
-const december = { id: 'dec', fortnight: '2026-12-31', opening: false };
-const opening = { id: 'apertura', fortnight: '2026-09-30', opening: true };
+const november = { id: 'nov', title: 'Quincena del 30-nov-2026' };
+const december = { id: 'dec', title: 'Quincena del 31-dic-2026' };
+const opening = { id: 'apertura', title: 'Saldos iniciales' };
 
 const nav = () => screen.getByRole('navigation', { name: 'Otras actas' });
 const link = (name: string) => within(nav()).getByRole('link', { name });
@@ -15,10 +15,10 @@ describe('MinutesNav', () => {
   it('links to the minutes before and after, saying which one each is', () => {
     render(<MinutesNav neighbours={{ previous: november, next: december }} />);
 
-    const previous = link('Acta anterior: quincena del 30 de noviembre');
+    const previous = link('Acta anterior: Quincena del 30-nov-2026');
     expect(previous.getAttribute('href')).toBe('/conciliacion/nov');
     expect(previous.textContent).toBe('Acta anterior');
-    const next = link('Acta siguiente: quincena del 31 de diciembre');
+    const next = link('Acta siguiente: Quincena del 31-dic-2026');
     expect(next.getAttribute('href')).toBe('/conciliacion/dec');
     expect(next.textContent).toBe('Acta siguiente');
   });
@@ -30,7 +30,7 @@ describe('MinutesNav', () => {
     expect(previous.getAttribute('aria-disabled')).toBe('true');
     expect(previous.hasAttribute('href')).toBe(false);
     expect(previous.textContent).toBe('Acta anterior');
-    expect(link('Acta siguiente: quincena del 31 de diciembre').hasAttribute('aria-disabled')).toBe(false);
+    expect(link('Acta siguiente: Quincena del 31-dic-2026').hasAttribute('aria-disabled')).toBe(false);
   });
 
   it('on the last one, «Acta siguiente» is there but off', () => {
@@ -45,6 +45,6 @@ describe('MinutesNav', () => {
   it('calls the opening one by what it holds', () => {
     render(<MinutesNav neighbours={{ previous: opening, next: null }} />);
 
-    expect(link('Acta anterior: saldos iniciales').getAttribute('href')).toBe('/conciliacion/apertura');
+    expect(link('Acta anterior: Saldos iniciales').getAttribute('href')).toBe('/conciliacion/apertura');
   });
 });

@@ -219,11 +219,11 @@ export function getReconciliations(db: Db, userId: string, now: Date = new Date(
 export type MinutesLine = LedgerRow &
   MinutesRow & {
     earlier: boolean;
-    reverses: Pick<Reconciliation, 'fortnight' | 'opening'> | null;
+    reverses: Pick<Reconciliation, 'title'> | null;
     laterReversal: LaterReversal | null;
   };
 
-export type MinutesLink = Pick<Reconciliation, 'id' | 'fortnight' | 'opening'>;
+export type MinutesLink = Pick<Reconciliation, 'id' | 'title'>;
 
 export type Minutes = ClosedReconciliation & {
   neighbours: { previous: MinutesLink | null; next: MinutesLink | null };
@@ -235,7 +235,7 @@ export type Minutes = ClosedReconciliation & {
 };
 
 const toLink = (reconciliation: Reconciliation | null): MinutesLink | null =>
-  reconciliation && { id: reconciliation.id, fortnight: reconciliation.fortnight, opening: reconciliation.opening };
+  reconciliation && { id: reconciliation.id, title: '' };
 
 function minutesNeighbours(reconciliations: Reconciliation[], id: string): Minutes['neighbours'] {
   const { previous, next } = neighbourReconciliations(reconciliations, id);
@@ -284,7 +284,7 @@ export async function loadMinutes(tx: Tx, reconciliationId: string): Promise<Min
       reversesDistribution: Boolean(original?.distributionLineId),
       earlier: isLateEntry(line, summary.fortnight),
       reversedType: entry.reversedType ?? null,
-      reverses: took ? { fortnight: took.fortnight, opening: took.opening } : null,
+      reverses: took ? { title: '' } : null,
       laterReversal: reversedLater.get(line.id) ?? null,
     };
   });

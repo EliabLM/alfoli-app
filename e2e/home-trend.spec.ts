@@ -49,7 +49,7 @@ test('inicio de punta a punta: el tesorero cierra una reunión y los cuatro bloq
     await expect(page.getByRole('region', { name: 'Para la próxima reunión' })).toBeVisible();
     await expect(page.getByRole('region', { name: 'Saldos' })).toBeVisible();
     const last = page.getByRole('link', { name: 'Última reunión' });
-    await expect(last).toContainText(/Quincena del \d+ de [a-z]+ · Reunión del /);
+    await expect(last).toContainText(/Quincena del \d{1,2}-[a-z]{3}-\d{4} · Reunión del /);
     await expect(last.getByRole('definition')).toHaveCount(7);
     await expect(last.getByRole('definition')).toHaveText(['$85.000', '$20.000', '$105.000', '$0', '$105.000', '$8.000', '$97.000']);
     await expect(last).toContainText('Cuadró');
