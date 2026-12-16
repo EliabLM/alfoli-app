@@ -1,8 +1,10 @@
 import { expect, test, type Locator, type Page, type TestInfo } from '@playwright/test';
 import { entryLine, openRecord, pickFund } from './ledger-page';
 import { registerChurch, signInAndAccept } from './own-church';
+import { slowAnswers } from './slow-answers';
 
 const LAST_YEAR = '2025-10-30';
+const UNSURE = 'No sabemos si se guardó.';
 
 async function fresh(page: Page, testInfo: TestInfo, kind: string) {
   const church = registerChurch(kind, `Rosa ${kind}`, `${testInfo.project.name} ${testInfo.retry} ${Date.now()}`);
@@ -51,4 +53,33 @@ test('varios diezmos seguidos, con fecha de otro año y un miembro recién cread
   await page.goto('/libro');
   await expect(lines(page)).toHaveCount(4);
   await expect(entryLine(page, 'Marta Inventada').filter({ visible: true })).toHaveCount(1);
+});
+
+test('un guardado sin respuesta avisa, conserva lo escrito y al repetirlo no duplica (issue 338)', async ({ page }, testInfo) => {
+  test.setTimeout(120_000);
+  await fresh(page, testInfo, 'SinRespuesta');
+  const answers = await slowAnswers(page);
+  try {
+    await answers.open('/libro');
+    const form = await openRecord(page, 'Ingreso');
+    await pickFund(form, 'Diezmo');
+    await form.getByLabel('Fecha', { exact: true }).fill(LAST_YEAR);
+    await tithe(form, '21000');
+
+    answers.holdNext('answer');
+    await saveButton(form).click();
+    await expect(saveButton(form)).toHaveText('Guardando…');
+    await expect(form.getByRole('alert')).toContainText(UNSURE, { timeout: 30_000 });
+    await expect(saveButton(form)).toHaveText('Guardar ingreso');
+    await expect(form.getByLabel('Monto')).toHaveValue('21.000');
+    await expect(form.getByRole('checkbox', { name: 'Anónimo' })).toBeChecked();
+    await expect(form.getByLabel('Fecha', { exact: true })).toHaveValue(LAST_YEAR);
+    await page.screenshot({ path: testInfo.outputPath('sin-respuesta.png') });
+
+    await saveAndGoOn(form);
+    await answers.open('/libro');
+    await expect(lines(page)).toHaveCount(1);
+  } finally {
+    answers.close();
+  }
 });
