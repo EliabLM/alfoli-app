@@ -2,7 +2,7 @@
 
 import { useId, useState } from 'react';
 import { formatPesos } from '@/domain/money';
-import { differenceLabel, realMoneySummary, type AccountDifference } from '@/domain/reconciliation';
+import { realMoneySummary, type AccountDifference } from '@/domain/reconciliation';
 import { Alert } from '@/components/ui/alert';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -17,18 +17,10 @@ import type { Reloading } from '../use-reloadable';
 import { AmountField } from '../libro/entry-form';
 import { noteRealMoneyAction } from './actions';
 import { Block } from './block';
+import { DifferenceBadge } from './difference-badge';
 import { TAB_BLOCK } from './part-tabs';
 
 const saveRealMoney = orOffline(noteRealMoneyAction);
-
-export function DifferenceBadge({ difference }: { difference: bigint | null }) {
-  const variant = difference === null ? 'unnoted' : difference === 0n ? 'reconciled' : difference < 0n ? 'negative' : 'pending';
-  return (
-    <Badge variant={variant} data-testid="difference" className="tabular-nums">
-      {differenceLabel(difference)}
-    </Badge>
-  );
-}
 
 export const typed = (real: bigint | null) => (real === null ? '' : formatPesos(real).replace('$', ''));
 

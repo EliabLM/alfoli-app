@@ -5,7 +5,7 @@ import { Initials } from '@/components/initials';
 import { ThemeSwitcher } from '@/components/theme';
 import { Badge } from '@/components/ui/badge';
 import { requireAppAccess } from '@/server/current';
-import { NavIconOf } from '../app-nav';
+import { NavIconOf } from '../nav-icon';
 import { navigationFor, PROFILE_HREF, ROLE_LABEL } from '../navigation';
 import { SignOutButton } from '../sign-out-button';
 

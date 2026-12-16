@@ -2,29 +2,11 @@
 
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { Banknote, BookOpen, ClipboardCheck, History, FileText, House, Landmark, Menu, Tags, Users, UsersRound, Wallet, type LucideIcon } from 'lucide-react';
+import { Menu } from 'lucide-react';
 import { SidebarTooltip, useSidebar } from '@/components/ui/sidebar';
 import { cn } from '@/lib/utils';
-import { isActive, MORE_HREF, PROFILE_HREF, type NavIcon, type NavItem } from './navigation';
-
-export const ICONS: Record<NavIcon, LucideIcon> = {
-  home: House,
-  ledger: BookOpen,
-  reconcile: ClipboardCheck,
-  minutes: FileText,
-  members: Users,
-  funds: Wallet,
-  accounts: Banknote,
-  ministries: Landmark,
-  'line-items': Tags,
-  team: UsersRound,
-  audit: History,
-};
-
-export function NavIconOf({ icon, className }: { icon: NavIcon; className?: string }) {
-  const Icon = ICONS[icon];
-  return <Icon aria-hidden="true" className={className} />;
-}
+import { NavIconOf } from './nav-icon';
+import { isActive, MORE_HREF, PROFILE_HREF, type NavItem } from './navigation';
 
 export function BottomBar({ tabs, more }: { tabs: NavItem[]; more: NavItem[] }) {
   const pathname = usePathname();

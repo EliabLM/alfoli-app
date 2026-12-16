@@ -1,7 +1,21 @@
-'use client';
-
+import { Banknote, BookOpen, ClipboardCheck, History, FileText, House, Landmark, Tags, Users, UsersRound, Wallet, type LucideIcon } from 'lucide-react';
 import type { NavIcon } from './navigation';
 
-export function NavIconOf(_: { icon: NavIcon; className?: string }) {
-  return null;
+const ICONS: Record<NavIcon, LucideIcon> = {
+  home: House,
+  ledger: BookOpen,
+  reconcile: ClipboardCheck,
+  minutes: FileText,
+  members: Users,
+  funds: Wallet,
+  accounts: Banknote,
+  ministries: Landmark,
+  'line-items': Tags,
+  team: UsersRound,
+  audit: History,
+};
+
+export function NavIconOf({ icon, className }: { icon: NavIcon; className?: string }) {
+  const Icon = ICONS[icon];
+  return <Icon aria-hidden="true" className={className} />;
 }
