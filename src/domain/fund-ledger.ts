@@ -150,7 +150,7 @@ export function fundLedger(
   reconciliations: readonly ReconciliationName[] = [],
   openings: readonly Outflow[] = [],
 ): FundLedger {
-  const titles = new Map(reconciliations.filter((item) => !item.opening).map((item) => [item.id, '']));
+  const titles = new Map(reconciliations.filter((item) => !item.opening).map((item) => [item.id, item.title]));
   const reversed = new Set(entries.map((entry) => entry.reversesId).filter(Boolean));
   const movements: Movement[] = [];
 

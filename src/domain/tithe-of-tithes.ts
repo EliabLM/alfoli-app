@@ -59,7 +59,7 @@ export function previousTithes(
   const fund = generalFund(funds);
   return {
     balance: (fund && fundBalances(entriesBehind(entries, lastClosed)).get(fund.id)) ?? 0n,
-    closed: lastClosed && { title: '', opening: lastClosed.opening ?? false },
+    closed: lastClosed && { title: lastClosed.title, opening: lastClosed.opening ?? false },
   };
 }
 
