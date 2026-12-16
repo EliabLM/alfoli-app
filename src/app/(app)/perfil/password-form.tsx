@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useTransition } from 'react';
+import { useState } from 'react';
 import { unstable_rethrow } from 'next/navigation';
 import { Loader2 } from 'lucide-react';
 import { planPasswordChange, type PasswordChange, type PasswordErrors } from '@/domain/password';
@@ -8,6 +8,9 @@ import { Alert } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
+import { inTime, NoAnswerError } from '../answer-limit';
+import { NO_ANSWER, NOT_SAVED } from '../or-offline';
+import { useWaiting } from '../use-waiting';
 import type { PasswordAnswer } from './actions';
 
 const EMPTY: PasswordChange = { current: '', next: '', repeated: '' };
@@ -27,8 +30,8 @@ export function PasswordForm({
 }) {
   const [values, setValues] = useState(EMPTY);
   const [errors, setErrors] = useState<PasswordErrors>({});
-  const [offline, setOffline] = useState(false);
-  const [pending, start] = useTransition();
+  const [unsaved, setUnsaved] = useState<string>();
+  const [pending, run] = useWaiting();
   const empty = Object.values(values).every((value) => value === '');
 
   const save = (event: React.FormEvent) => {
@@ -36,16 +39,16 @@ export function PasswordForm({
     const plan = planPasswordChange(values);
     setErrors(plan.ok ? {} : plan.errors);
     if (!plan.ok) return;
-    setOffline(false);
-    start(async () => {
+    setUnsaved(undefined);
+    run(async () => {
       try {
-        const answer = await action(values);
+        const answer = await inTime(() => action(values));
         if (!answer.ok) return setErrors(answer.errors);
         setValues(EMPTY);
         onSaved();
       } catch (error) {
         unstable_rethrow(error);
-        setOffline(true);
+        setUnsaved(error instanceof NoAnswerError ? NO_ANSWER : NOT_SAVED);
       }
     });
   };
@@ -59,9 +62,9 @@ export function PasswordForm({
       className="flex flex-col gap-3.5 md:rounded-2xl md:border md:border-border md:bg-card md:p-5"
     >
       <h2 className="hidden text-xl font-semibold md:block">Clave</h2>
-      {offline && (
+      {unsaved && (
         <Alert variant="destructive" role="alert">
-          No se guardó. Revise la conexión e intente de nuevo.
+          {unsaved}
         </Alert>
       )}
       {FIELDS.map(({ name, label, autoComplete, help }) => (

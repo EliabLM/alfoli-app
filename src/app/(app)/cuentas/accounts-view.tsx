@@ -1,6 +1,6 @@
 'use client';
 
-import { useActionState, useId, useRef, useState } from 'react';
+import { useId, useRef, useState } from 'react';
 import Link from 'next/link';
 import { ArrowLeftRight, ChevronLeft, Lock } from 'lucide-react';
 import { formatPesos } from '@/domain/money';
@@ -14,11 +14,12 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Toast } from '@/components/ui/toast';
 import { cn } from '@/lib/utils';
-import { INITIAL_FORM_STATE, type FormState } from '../form-state';
+import type { FormState } from '../form-state';
 import { transferPath } from '../libro/transfer-path';
 import { NotLoaded } from '../load-state';
 import { orOffline } from '../or-offline';
 import { MORE_HREF } from '../navigation';
+import { useFormAction } from '../use-form-action';
 import { useOnAccepted, useOnRefused } from '../use-on-answer';
 import { useReloadable } from '../use-reloadable';
 
@@ -30,10 +31,7 @@ const COLUMNS = '@xl:grid-cols-[minmax(0,1fr)_7rem_6rem_14.5rem] @xl:gap-x-3';
 const cleaned = (name: string) => name.trim().replace(/\s+/g, ' ');
 
 function NewAccountForm({ action, onCreated }: { action: Action; onCreated: (name: string) => void }) {
-  const [state, submit, pending] = useActionState(
-    orOffline(action, 'No se creó la cuenta. Revise la conexión e intente de nuevo.'),
-    INITIAL_FORM_STATE,
-  );
+  const [state, submit, pending] = useFormAction(orOffline(action, 'No se creó la cuenta. Revise la conexión e intente de nuevo.'));
   const [name, setName] = useState('');
   useOnAccepted(state, () => {
     onCreated(cleaned(name));
@@ -76,7 +74,7 @@ function RenameForm({
   onRenamed: (name: string) => void;
   onCancel: () => void;
 }) {
-  const [state, submit, pending] = useActionState(orOffline(action), INITIAL_FORM_STATE);
+  const [state, submit, pending] = useFormAction(orOffline(action));
   const [name, setName] = useState(account.name);
   const id = useId();
   useOnAccepted(state, () => onRenamed(cleaned(name)));
@@ -116,7 +114,7 @@ function AccountRow({
   onChanged: (message: string) => void;
   onRefused: () => void;
 }) {
-  const [change, submit, pending] = useActionState(orOffline(actions.change), INITIAL_FORM_STATE);
+  const [change, submit, pending] = useFormAction(orOffline(actions.change));
   const nameId = useId();
   const cash = account.kind === 'CASH';
   const asked = useRef('');

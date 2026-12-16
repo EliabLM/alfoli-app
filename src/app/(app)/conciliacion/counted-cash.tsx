@@ -1,6 +1,6 @@
 'use client';
 
-import { useActionState, useState } from 'react';
+import { useState } from 'react';
 import { AlertTriangle, Check, Pencil } from 'lucide-react';
 import { countedCashMessage, type CountedCash } from '@/domain/count';
 import { formatPesos } from '@/domain/money';
@@ -8,9 +8,9 @@ import { Alert } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import { SavedToast } from '@/components/ui/toast';
 import { cn } from '@/lib/utils';
-import { INITIAL_FORM_STATE } from '../form-state';
 import { AmountField } from '../libro/entry-form';
 import { NotLoaded } from '../load-state';
+import { useFormAction } from '../use-form-action';
 import { useOnAccepted } from '../use-on-answer';
 import type { Reloading } from '../use-reloadable';
 import { noteCountedCashAction } from './actions';
@@ -52,7 +52,7 @@ function CountedCashForm({
   onCancel?: () => void;
   onSaved: () => void;
 }) {
-  const [state, action, pending] = useActionState(note, INITIAL_FORM_STATE);
+  const [state, action, pending] = useFormAction(note);
   const [amount, setAmount] = useState(typed(counted));
 
   useOnAccepted(state, onSaved);

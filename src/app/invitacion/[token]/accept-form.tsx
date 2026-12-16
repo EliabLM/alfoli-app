@@ -9,6 +9,7 @@ import { Label } from '@/components/ui/label';
 import { useHydrated } from '@/lib/use-hydrated';
 import { INITIAL_FORM_STATE, type FormState } from '../../(app)/form-state';
 import { orOffline } from '../../(app)/or-offline';
+import { useFormAction } from '../../(app)/use-form-action';
 
 export function AcceptForm({
   email,
@@ -18,16 +19,17 @@ export function AcceptForm({
   action: (state: FormState, form: FormData) => Promise<FormState>;
 }) {
   const hydrated = useHydrated();
-  const [state, submit, pending] = useActionState(
-    hydrated ? orOffline(action, 'No pudimos crear su clave. Revise la conexión e intente de nuevo.') : action,
-    INITIAL_FORM_STATE,
+  const [early, submitEarly] = useActionState(action, INITIAL_FORM_STATE);
+  const [answered, submit, pending] = useFormAction(
+    orOffline(action, 'No pudimos crear su clave. Revise la conexión e intente de nuevo.'),
   );
+  const state = answered === INITIAL_FORM_STATE ? early : answered;
   const [shown, setShown] = useState(false);
   const [name, setName] = useState('');
   const [password, setPassword] = useState('');
 
   return (
-    <form action={submit} noValidate className="mt-6 space-y-4">
+    <form action={hydrated ? submit : submitEarly} noValidate className="mt-6 space-y-4">
       <div className="flex flex-col gap-1.5">
         <Label htmlFor="email">Correo</Label>
         <Input id="email" value={email} readOnly className="bg-muted text-muted-foreground" />

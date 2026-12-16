@@ -1,11 +1,12 @@
 'use client';
 
-import { useActionState, useState } from 'react';
+import { useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
 import { FormError } from '@/components/ui/form-error';
 import { INITIAL_FORM_STATE } from '../(app)/form-state';
 import { orOffline } from '../(app)/or-offline';
+import { useFormAction } from '../(app)/use-form-action';
 import { acceptPrivacyNoticeAction } from './actions';
 
 const accept = orOffline(async () => {
@@ -15,7 +16,7 @@ const accept = orOffline(async () => {
 
 export function AcceptForm() {
   const [checked, setChecked] = useState(false);
-  const [state, action] = useActionState(accept, INITIAL_FORM_STATE);
+  const [state, action] = useFormAction(accept);
 
   return (
     <form action={action} className="mt-8 space-y-4">

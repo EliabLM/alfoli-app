@@ -1,7 +1,7 @@
 'use client';
 
 import Link from 'next/link';
-import { useId, useState, useTransition, type FormEvent, type RefObject } from 'react';
+import { useId, useState, type FormEvent, type RefObject } from 'react';
 import { flushSync } from 'react-dom';
 import { Loader2, User, Users } from 'lucide-react';
 import { findSameName, planNewMember, type Member, type MemberType } from '@/domain/members';
@@ -11,8 +11,11 @@ import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/compone
 import { Input } from '@/components/ui/input';
 import { Segmented, segmentedItemClassName } from '@/components/ui/segmented';
 import { cn } from '@/lib/utils';
+import { inTime, NoAnswerError } from '../answer-limit';
 import { INITIAL_FORM_STATE } from '../form-state';
 import { createMemberAction, loadMembersAction } from '../miembros/actions';
+import { NO_ANSWER } from '../or-offline';
+import { useWaiting } from '../use-waiting';
 
 const NOT_CREATED = 'No se creó el miembro. Revise la conexión e intente de nuevo.';
 const TYPES = [
@@ -42,7 +45,7 @@ export function NewMemberDialog({
   const [error, setError] = useState<string | null>(null);
   const [same, setSame] = useState<Member | null>(null);
   const [picked, setPicked] = useState<{ member: Member; created: boolean } | null>(null);
-  const [pending, startTransition] = useTransition();
+  const [pending, run] = useWaiting();
 
   function finish(member: Member, created: boolean) {
     setPicked({ member, created });
@@ -57,20 +60,20 @@ export function NewMemberDialog({
     const repeated = findSameName(members, name);
     if (repeated) return setSame(repeated);
     const data = new FormData(event.currentTarget);
-    startTransition(async () => {
+    run(async () => {
       try {
-        const state = await createMemberAction(INITIAL_FORM_STATE, data);
+        const state = await inTime(() => createMemberAction(INITIAL_FORM_STATE, data));
         if (state.savedId) {
           const member: Member = { id: state.savedId, name: normalizeName(name), type, active: true };
           onCreated(member);
           return finish(member, true);
         }
-        const taken = planNewMember([], { name, type }).ok ? findSameName(await loadMembersAction(), name) : null;
+        const taken = planNewMember([], { name, type }).ok ? findSameName(await inTime(loadMembersAction), name) : null;
         if (!taken) return setError(state.error);
         onCreated(taken);
         setSame(taken);
-      } catch {
-        setError(NOT_CREATED);
+      } catch (failure) {
+        setError(failure instanceof NoAnswerError ? NO_ANSWER : NOT_CREATED);
       }
     });
   }

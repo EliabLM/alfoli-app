@@ -1,6 +1,6 @@
 'use client';
 
-import { useActionState, useId, useState } from 'react';
+import { useId, useState } from 'react';
 import { formatPesos } from '@/domain/money';
 import { differenceLabel, realMoneySummary, type AccountDifference } from '@/domain/reconciliation';
 import { Alert } from '@/components/ui/alert';
@@ -9,9 +9,9 @@ import { Button } from '@/components/ui/button';
 import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
 import { cn } from '@/lib/utils';
-import { INITIAL_FORM_STATE } from '../form-state';
 import { NotLoaded } from '../load-state';
 import { orOffline } from '../or-offline';
+import { useFormAction } from '../use-form-action';
 import { useOnAccepted } from '../use-on-answer';
 import type { Reloading } from '../use-reloadable';
 import { AmountField } from '../libro/entry-form';
@@ -44,7 +44,7 @@ function RealMoneyForm({
   onSaved: () => void;
 }) {
   const id = useId();
-  const [state, action, pending] = useActionState(saveRealMoney, INITIAL_FORM_STATE);
+  const [state, action, pending] = useFormAction(saveRealMoney);
   const [typedAmount, setAmount] = useState<string | null>(null);
   const [typedNote, setNote] = useState<string | null>(null);
   const amount = typedAmount ?? typed(line.real);

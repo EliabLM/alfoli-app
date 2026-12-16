@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useTransition } from 'react';
+import { useState } from 'react';
 import { unstable_rethrow } from 'next/navigation';
 import { Loader2 } from 'lucide-react';
 import { isSameUserName, planUserName } from '@/domain/user-name';
@@ -8,6 +8,9 @@ import { Alert } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
+import { inTime, NoAnswerError } from '../answer-limit';
+import { NO_ANSWER, NOT_SAVED } from '../or-offline';
+import { useWaiting } from '../use-waiting';
 import type { NameAnswer } from './actions';
 
 export function NameForm({
@@ -22,25 +25,25 @@ export function NameForm({
   const [saved, setSaved] = useState(name);
   const [value, setValue] = useState(name);
   const [error, setError] = useState<string>();
-  const [offline, setOffline] = useState(false);
-  const [pending, start] = useTransition();
+  const [unsaved, setUnsaved] = useState<string>();
+  const [pending, run] = useWaiting();
 
   const save = (event: React.FormEvent) => {
     event.preventDefault();
     const plan = planUserName(value);
     setError(plan.ok ? undefined : plan.errors[0]);
     if (!plan.ok) return;
-    setOffline(false);
-    start(async () => {
+    setUnsaved(undefined);
+    run(async () => {
       try {
-        const answer = await action(value);
+        const answer = await inTime(() => action(value));
         if (!answer.ok) return setError(answer.errors[0]);
         setSaved(answer.name);
         setValue(answer.name);
         onSaved();
       } catch (failure) {
         unstable_rethrow(failure);
-        setOffline(true);
+        setUnsaved(failure instanceof NoAnswerError ? NO_ANSWER : NOT_SAVED);
       }
     });
   };
@@ -54,9 +57,9 @@ export function NameForm({
       className="flex flex-col gap-3.5 md:rounded-2xl md:border md:border-border md:bg-card md:p-5"
     >
       <h2 className="hidden text-xl font-semibold md:block">Nombre</h2>
-      {offline && (
+      {unsaved && (
         <Alert variant="destructive" role="alert">
-          No se guardó. Revise la conexión e intente de nuevo.
+          {unsaved}
         </Alert>
       )}
       <div className="flex flex-col gap-1.5">
