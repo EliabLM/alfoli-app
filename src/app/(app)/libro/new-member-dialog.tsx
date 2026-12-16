@@ -19,6 +19,13 @@ import { NO_ANSWER } from '../or-offline';
 import { reported } from '../save-reports';
 import { useWaiting } from '../use-waiting';
 
+const PEOPLE_HELP =
+  'Si es familia, solo los apellidos. Si es empresa, su nombre, como «Ferretería El Tornillo». Solo letras, espacios, guion y apóstrofo.';
+const NAME_HELP: Record<MemberType, string> = {
+  PERSON: PEOPLE_HELP,
+  FAMILY: PEOPLE_HELP,
+  COMPANY: 'El nombre de la empresa, como «Ferretería El Tornillo S.A.S.». Puede llevar letras, números, espacios, punto, «&», guion y apóstrofo.',
+};
 const NOT_CREATED = 'No se creó el miembro. Revise la conexión e intente de nuevo.';
 
 export function NewMemberDialog({
@@ -120,7 +127,7 @@ export function NewMemberDialog({
               </p>
             ) : (
               <p id={`${id}-name-help`} className="text-[13px] text-muted-foreground">
-                Si es familia, solo los apellidos. Si es empresa, su nombre, como «Ferretería El Tornillo». Solo letras, espacios, guion y apóstrofo.
+                {NAME_HELP[type]}
               </p>
             )}
           </div>
