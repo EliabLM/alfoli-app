@@ -45,6 +45,7 @@ import { loadMembers } from './members';
 const RECONCILIATION_FIELDS = {
   id: true,
   status: true,
+  title: true,
   fortnight: true,
   meetingDate: true,
   openedAt: true,
@@ -67,6 +68,7 @@ const toCents = (amount: Prisma.Decimal | null) => (amount ? centsFromDecimal(am
 type ReconciliationRow = {
   id: string;
   status: Reconciliation['status'];
+  title: string;
   fortnight: Date;
   meetingDate: Date;
   openedAt: Date;
@@ -79,8 +81,8 @@ const dateOnly = (date: Date) => date.toISOString().slice(0, 10);
 const dateColumn = (date: string) => new Date(`${date}T00:00:00Z`);
 
 function toReconciliation(row: ReconciliationRow): Reconciliation {
-  const { id, status, openedAt, closedAt, fortnight, meetingDate, opening, generalFundOnly } = row;
-  return { id, status, title: '', openedAt, closedAt, opening, generalFundOnly, fortnight: dateOnly(fortnight), meetingDate: dateOnly(meetingDate) };
+  const { id, status, title, openedAt, closedAt, fortnight, meetingDate, opening, generalFundOnly } = row;
+  return { id, status, title, openedAt, closedAt, opening, generalFundOnly, fortnight: dateOnly(fortnight), meetingDate: dateOnly(meetingDate) };
 }
 
 export async function loadReconciliations(tx: Tx): Promise<Reconciliation[]> {
@@ -310,7 +312,7 @@ async function withCount(tx: Tx, reconciliation: Reconciliation, entries: Entry[
 
 const ALREADY_OPEN = 'Ya hay una conciliación abierta: hay que cerrarla antes de abrir otra.';
 
-type Planned = Pick<Reconciliation, 'meetingDate' | 'fortnight' | 'opening'>;
+type Planned = Pick<Reconciliation, 'title' | 'meetingDate' | 'fortnight' | 'opening'>;
 
 async function open(
   db: Db,
@@ -326,6 +328,7 @@ async function open(
         data: {
           id: randomUUID(),
           churchId,
+          title: reconciliation.title,
           fortnight: dateColumn(reconciliation.fortnight),
           meetingDate: dateColumn(reconciliation.meetingDate),
           opening: reconciliation.opening ?? false,

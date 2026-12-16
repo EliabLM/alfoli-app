@@ -221,6 +221,7 @@ const FIELDS: Record<string, Field> = {
   role: mapped('Rol', ROLE),
   noticeVersion: plain('Versión del aviso'),
   status: mapped('Estado', STATUS),
+  title: plain('Título'),
   fortnight: { label: 'Quincena', text: (value) => dayLabel(String(value).slice(0, 10)) },
   balancesDate: { label: 'Fecha de los saldos', text: (value) => dayLabel(String(value).slice(0, 10)) },
   meetingDate: { label: 'Reunión', text: (value) => dayLabel(String(value).slice(0, 10)) },
