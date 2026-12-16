@@ -35,6 +35,7 @@ Busca la zona que vas a tocar y lee sus ADR antes de cambiar código. Un ADR pue
 - [0032](0032-el-inicio-muestra-cifras-ya-calculadas.md): El Inicio muestra cifras que ya calcula otra pantalla
 - [0062](0062-las-listas-largas-van-por-paginas.md): Las listas largas se filtran en el servidor y van por páginas
 - [0065](0065-el-titulo-de-la-conciliacion-se-guarda.md): El título de la conciliación se guarda
+- [0066](0066-lo-que-trae-el-libro-suma-lo-que-toma-el-cierre.md): Lo que trae el libro suma lo que toma el cierre
 
 ## Servidor y base de datos
 
@@ -82,6 +83,7 @@ Busca la zona que vas a tocar y lee sus ADR antes de cambiar código. Un ADR pue
 - [0061](0061-repetir-un-envio-no-registra-dos-veces.md): Repetir un envío no registra la plata dos veces
 - [0062](0062-las-listas-largas-van-por-paginas.md): Las listas largas se filtran en el servidor y van por páginas
 - [0065](0065-el-titulo-de-la-conciliacion-se-guarda.md): El título de la conciliación se guarda
+- [0066](0066-lo-que-trae-el-libro-suma-lo-que-toma-el-cierre.md): Lo que trae el libro suma lo que toma el cierre
 
 ## Pantallas de Conciliación y Libro
 
@@ -127,6 +129,7 @@ Busca la zona que vas a tocar y lee sus ADR antes de cambiar código. Un ADR pue
 - [0062](0062-las-listas-largas-van-por-paginas.md): Las listas largas se filtran en el servidor y van por páginas
 - [0064](0064-reaccionar-a-una-respuesta-del-servidor.md): Reaccionar a una respuesta del servidor, sin apagar la regla
 - [0065](0065-el-titulo-de-la-conciliacion-se-guarda.md): El título de la conciliación se guarda
+- [0066](0066-lo-que-trae-el-libro-suma-lo-que-toma-el-cierre.md): Lo que trae el libro suma lo que toma el cierre
 
 ## Pantalla Fondos
 

@@ -86,6 +86,7 @@ Antes de trabajar, lee `GLOSSARY.md` y `docs/agents/` (issue tracker, etiquetas 
 | Efectivo contado | `countedCash` |
 | Plata real | `RealMoney` |
 | Resumen de la quincena | `FortnightSummary` |
+| Lo que trae el libro | `LedgerSummary` |
 | Diferencia | `difference` |
 | Quincena | `Fortnight` |
 | Quincena saltada | `skippedFortnights` |
