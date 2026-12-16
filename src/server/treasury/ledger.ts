@@ -52,8 +52,6 @@ const ENTRY_FIELDS = {
   relatedParty: true,
   recordedAt: true,
   reconciliationId: true,
-  looseCashOfId: true,
-  countedTransferOfId: true,
   reversesId: true,
   reversalReason: true,
   distributionLineId: true,
@@ -80,8 +78,6 @@ type EntryRow = {
   relatedParty: boolean;
   recordedAt: Date;
   reconciliationId: string | null;
-  looseCashOfId: string | null;
-  countedTransferOfId: string | null;
   reversesId: string | null;
   reversalReason: string | null;
   distributionLineId: string | null;
@@ -164,8 +160,6 @@ async function insertEntry({ tx, churchId }: WriteContext, userId: string, plann
       ministryId: planned.ministryId,
       lineItemId: planned.lineItemId,
       relatedParty: planned.relatedParty,
-      looseCashOfId: planned.looseCashOfId,
-      countedTransferOfId: planned.countedTransferOfId,
       reversesId: planned.reversesId,
       reversalReason: planned.reversalReason,
       distributionLineId: planned.distributionLineId,
@@ -182,7 +176,7 @@ export async function saveEntry(context: WriteContext, userId: string, planned: 
   return entry;
 }
 
-export async function recordOnce<T extends Entry>(
+async function recordOnce<T extends Entry>(
   context: WriteContext,
   kind: string,
   input: Submitted,
@@ -357,6 +351,13 @@ async function keepDeactivated(tx: Tx, change: BookChange): Promise<void> {
   if (refused) throw new TreasuryError(refused.errors);
 }
 
+function marksToDrop(entry: PlannedEntry, accounts: readonly MoneyAccount[]) {
+  return {
+    ...(isCashOffering(entry, accounts) ? {} : { looseCashOfId: null }),
+    ...(entry.accountId === cashAccount(accounts)?.id ? { countedTransferOfId: null } : {}),
+  };
+}
+
 export function editEntry(db: Db, userId: string, entryId: string, input: ExpenseInput): Promise<Entry & { warnings: Warning[] }> {
   return asTreasurer(db, userId, async ({ tx, log }) => {
     const current = await findEntry(tx, entryId);
@@ -381,8 +382,7 @@ export function editEntry(db: Db, userId: string, entryId: string, input: Expens
         ministryId: entry.ministryId,
         lineItemId: entry.lineItemId,
         relatedParty: entry.relatedParty,
-        looseCashOfId: isCashOffering(entry, accounts) ? current.looseCashOfId : null,
-        countedTransferOfId: entry.accountId !== cashAccount(accounts)?.id ? current.countedTransferOfId : null,
+        ...marksToDrop(entry, accounts),
       },
       select: ENTRY_FIELDS,
     });
@@ -407,7 +407,7 @@ export function deleteEntry(db: Db, userId: string, entryId: string): Promise<vo
   });
 }
 
-export async function removeEntry({ tx, log }: WriteContext, current: Entry): Promise<void> {
+async function removeEntry({ tx, log }: WriteContext, current: Entry): Promise<void> {
   await tx.entry.delete({ where: { id: current.id } });
   await log({ action: 'entry.deleted', entity: 'Entry', entityId: current.id, before: entrySnapshot(current) });
 }

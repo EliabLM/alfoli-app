@@ -4,7 +4,6 @@ import { expectNoSidewaysScroll } from './layout';
 import { entryLine, openRecord, pickFund } from './ledger-page';
 import { goTo } from './navigation';
 import { registerChurch, signInAndAccept } from './own-church';
-import { openWithProposal } from './open-reconciliation';
 
 const dialogOf = (page: Page) => page.getByRole('dialog', { name: 'Nuevo miembro' });
 
@@ -29,19 +28,20 @@ async function bothThemes(page: Page, path: (name: string) => string, name: stri
   await page.emulateMedia({ colorScheme: 'light' });
 }
 
-test('miembro nuevo en los sobres: created and given its tithe without leaving the count', async ({ page }, testInfo) => {
+test('miembro nuevo en Nuevo ingreso: created and given its tithe without closing the panel', async ({ page }, testInfo) => {
   test.slow();
   const church = registerChurch('Modal', 'Rosa Modal', `${testInfo.project.name} ${testInfo.retry} ${Date.now()}`);
   await signInAndAccept(page, church);
   await addMember(page, 'Galvis Mora');
-  await goTo(page, 'Conciliar');
-  await openWithProposal(page);
-  const envelopes = page.getByRole('region', { name: 'Sobres' });
-  const search = envelopes.getByLabel('Miembro que diezma');
+  await page.goto('/libro');
+  const form = await openRecord(page, 'Ingreso');
+  await pickFund(form, 'Diezmo');
+  const search = form.getByLabel('Miembro que diezma');
 
-  const dialog = await createFrom(page, envelopes, 'Ríos Patiño');
+  const dialog = await createFrom(page, form, 'Ríos Patiño');
   await page.keyboard.press('Escape');
   await expect(dialog).toHaveCount(0);
+  await expect(form).toBeVisible();
   await expect(search).toBeFocused();
   await expect(search).toHaveValue('Ríos Patiño');
   await bothThemes(page, (file) => testInfo.outputPath(file), 'crear-opcion');
@@ -59,62 +59,34 @@ test('miembro nuevo en los sobres: created and given its tithe without leaving t
 
   await expect(dialog).toHaveCount(0);
   await expect(page.getByRole('status').filter({ hasText: 'Miembro creado y elegido.' })).toBeVisible();
-  await expect(envelopes.getByLabel('Monto')).toBeFocused();
+  await expect(form.getByLabel('Monto')).toBeFocused();
   await page.keyboard.type('90000');
   await page.keyboard.press('Enter');
-  await expect(envelopes.getByRole('listitem').filter({ hasText: 'Ríos Patiño' })).toContainText('$90.000');
-  await expect(envelopes.getByTestId('envelopes-total')).toHaveText('$90.000');
+  await expect(form.getByRole('status').filter({ hasText: 'Ingreso guardado.' })).toBeVisible();
   await expect(search).toBeFocused();
 
   await page.keyboard.type('patiño');
-  await expect(envelopes.getByRole('option', { name: /Ríos Patiño/ })).toContainText('familia');
-  await expect(envelopes.getByRole('option', { name: /^Crear / })).toHaveCount(0);
+  await expect(form.getByRole('option', { name: /Ríos Patiño/ })).toContainText('familia');
+  await expect(form.getByRole('option', { name: /^Crear / })).toHaveCount(0);
   await search.fill('');
 
-  const repeated = await createFrom(page, envelopes, 'Galvis Moran');
+  const repeated = await createFrom(page, form, 'Galvis Moran');
   await repeated.getByLabel('Nombre como va en el libro').fill('galvis mora');
   await repeated.getByRole('button', { name: 'Crear miembro' }).click();
   await expect(repeated.getByRole('alert')).toContainText('Ya hay un miembro con ese nombre: Galvis Mora');
   await bothThemes(page, (file) => testInfo.outputPath(file), 'modal-repetido');
   await repeated.getByRole('button', { name: 'Elegir a Galvis Mora' }).click();
   await expect(repeated).toHaveCount(0);
-  await expect(envelopes.getByLabel('Monto')).toBeFocused();
+  await expect(form.getByLabel('Monto')).toBeFocused();
+  await form.getByRole('button', { name: 'Cerrar sin guardar' }).click();
+  await expect(form).toHaveCount(0);
+  await expect(entryLine(page, 'Ríos Patiño')).toContainText('$90.000');
 
   await goTo(page, 'Miembros');
   await expect(page.getByRole('listitem').or(page.getByRole('row')).filter({ hasText: 'Ríos Patiño' })).toContainText('Familia');
   await goTo(page, 'Bitácora');
   const added = page.getByRole('main').getByRole('listitem').or(page.getByRole('row')).filter({ hasText: 'agregó un miembro' });
   await expect(added.filter({ hasText: 'Ríos Patiño' })).toHaveCount(1);
-});
-
-test('miembro nuevo en Nuevo ingreso: the panel stays open and the tithe is saved', async ({ page }, testInfo) => {
-  test.slow();
-  const church = registerChurch('ModalLibro', 'Rosa Ingreso', `${testInfo.project.name} ${testInfo.retry} ${Date.now()}`);
-  await signInAndAccept(page, church);
-  await page.goto('/libro');
-  const form = await openRecord(page, 'Ingreso');
-  await pickFund(form, 'Diezmo');
-
-  await createFrom(page, form, 'Marta Inventada');
-  await page.keyboard.press('Escape');
-  await expect(dialogOf(page)).toHaveCount(0);
-  await expect(form).toBeVisible();
-  await expect(form.getByLabel('Miembro que diezma')).toBeFocused();
-
-  await page.keyboard.press('Enter');
-  await expect(dialogOf(page).getByLabel('Nombre como va en el libro')).toHaveValue('Marta Inventada');
-  await bothThemes(page, (file) => testInfo.outputPath(file), 'modal-ingreso');
-  await page.keyboard.press('Enter');
-  await expect(dialogOf(page)).toHaveCount(0);
-  await expect(form.getByLabel('Monto')).toBeFocused();
-  await page.keyboard.type('40000');
-  await page.keyboard.press('Enter');
-  await expect(form.getByRole('status').filter({ hasText: 'Ingreso guardado.' })).toBeVisible();
-  await expect(form.getByLabel('Miembro que diezma')).toBeFocused();
-  await page.keyboard.press('Escape');
-  await page.keyboard.press('Escape');
-  await expect(form).toHaveCount(0);
-  await expect(entryLine(page, 'Marta Inventada')).toContainText('$40.000');
 });
 
 test('miembro nuevo con más de 80 caracteres: refused whole in the dialog, never cut (#138)', async ({ page }, testInfo) => {

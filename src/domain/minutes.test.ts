@@ -481,7 +481,7 @@ describe('minutesSheet: the minutes read as the sheet of the meeting (spec #175,
     });
 
     it('has the counted cash and its difference when it was noted', () => {
-      const countedCash = countedCashCheck(sheetFunds, taken, 'now', pesos(90_000), accounts);
+      const countedCash = countedCashCheck(sheetFunds, taken, pesos(90_000), accounts);
       const { control } = sheetOf(taken, [], [], { differences, countedCash });
 
       expect(control!.countedCash).toEqual(countedCash);

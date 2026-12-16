@@ -48,3 +48,34 @@ export async function openAccountTransfer(page: Page): Promise<Locator> {
   await page.getByRole('button', { name: 'Trasladar entre cuentas' }).click();
   return page.getByRole('dialog', { name: 'Trasladar entre cuentas' });
 }
+
+export type Income = { kind: 'Diezmo' | 'Ofrenda'; amount: string; account?: string; member?: string; concept?: string };
+
+export async function recordIncome(page: Page, { kind, amount, account = 'Efectivo', member, concept }: Income) {
+  const form = await openRecord(page, 'Ingreso');
+  await pickFund(form, kind);
+  if (member) {
+    await form.getByLabel('Miembro que diezma').fill(member.slice(0, 5));
+    await form.getByRole('option', { name: new RegExp(member) }).click();
+  } else if (kind === 'Diezmo') {
+    await form.getByRole('checkbox', { name: 'Anónimo' }).check();
+  }
+  await form.getByLabel('Monto').pressSequentially(amount);
+  await pickAccount(form, account);
+  if (concept) await form.getByLabel('Concepto').fill(concept);
+  if (kind === 'Diezmo') {
+    await form.getByRole('button', { name: 'Guardar ingreso' }).click();
+    await expect(form.getByRole('status')).toHaveText(/Ingreso guardado/);
+    await form.getByRole('button', { name: 'Cerrar sin guardar' }).click();
+    await expect(form).toHaveCount(0);
+  } else {
+    await save(form, 'Ingreso');
+  }
+  const shown = `$${amount.replace(/\B(?=(\d{3})+$)/g, '.')}`;
+  await expect(entryLine(page, concept ?? shown).first()).toBeVisible();
+}
+
+export async function recordInTheBook(page: Page, ...incomes: Income[]) {
+  await page.goto('/libro');
+  for (const income of incomes) await recordIncome(page, income);
+}

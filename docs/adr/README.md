@@ -19,7 +19,7 @@ Busca la zona que vas a tocar y lee sus ADR antes de cambiar código. Un ADR pue
 - [0016](0016-la-plata-real-se-compara-antes-del-reparto.md): La plata real se compara antes del reparto
 - [0017](0017-el-reparto-sale-del-anterior.md): El reparto sale del anterior y pasa al libro al cerrar
 - [0018](0018-el-diezmo-de-diezmos-se-propone-en-miles.md): El diezmo de diezmos se propone en miles y no se acumula
-- [0019](0019-el-conteo-registra-en-el-libro.md): El conteo registra movimientos del libro
+- [0019](0019-el-efectivo-contado-se-compara-con-efectivo.md): El efectivo contado se compara con lo registrado en Efectivo
 - [0020](0020-los-avisos-no-bloquean.md): Los avisos no bloquean
 - [0021](0021-desactivar-no-cambia-lo-registrado.md): Desactivar no cambia lo ya registrado
 - [0022](0022-las-reglas-miran-el-tipo-no-el-nombre.md): Las reglas miran el tipo, no el nombre
@@ -36,6 +36,7 @@ Busca la zona que vas a tocar y lee sus ADR antes de cambiar código. Un ADR pue
 - [0062](0062-las-listas-largas-van-por-paginas.md): Las listas largas se filtran en el servidor y van por páginas
 - [0065](0065-el-titulo-de-la-conciliacion-se-guarda.md): El título de la conciliación se guarda
 - [0066](0066-lo-que-trae-el-libro-suma-lo-que-toma-el-cierre.md): Lo que trae el libro suma lo que toma el cierre
+- [0069](0069-la-conciliacion-no-registra-movimientos.md): La conciliación no registra movimientos
 - [0070](0070-ningun-guardado-espera-sin-limite.md): Ningún guardado espera sin límite
 
 ## Servidor y base de datos
@@ -55,7 +56,7 @@ Busca la zona que vas a tocar y lee sus ADR antes de cambiar código. Un ADR pue
 - [0016](0016-la-plata-real-se-compara-antes-del-reparto.md): La plata real se compara antes del reparto
 - [0017](0017-el-reparto-sale-del-anterior.md): El reparto sale del anterior y pasa al libro al cerrar
 - [0018](0018-el-diezmo-de-diezmos-se-propone-en-miles.md): El diezmo de diezmos se propone en miles y no se acumula
-- [0019](0019-el-conteo-registra-en-el-libro.md): El conteo registra movimientos del libro
+- [0019](0019-el-efectivo-contado-se-compara-con-efectivo.md): El efectivo contado se compara con lo registrado en Efectivo
 - [0020](0020-los-avisos-no-bloquean.md): Los avisos no bloquean
 - [0021](0021-desactivar-no-cambia-lo-registrado.md): Desactivar no cambia lo ya registrado
 - [0022](0022-las-reglas-miran-el-tipo-no-el-nombre.md): Las reglas miran el tipo, no el nombre
@@ -85,6 +86,7 @@ Busca la zona que vas a tocar y lee sus ADR antes de cambiar código. Un ADR pue
 - [0062](0062-las-listas-largas-van-por-paginas.md): Las listas largas se filtran en el servidor y van por páginas
 - [0065](0065-el-titulo-de-la-conciliacion-se-guarda.md): El título de la conciliación se guarda
 - [0066](0066-lo-que-trae-el-libro-suma-lo-que-toma-el-cierre.md): Lo que trae el libro suma lo que toma el cierre
+- [0069](0069-la-conciliacion-no-registra-movimientos.md): La conciliación no registra movimientos
 - [0070](0070-ningun-guardado-espera-sin-limite.md): Ningún guardado espera sin límite
 
 ## Pantallas de Conciliación y Libro
@@ -105,7 +107,7 @@ Busca la zona que vas a tocar y lee sus ADR antes de cambiar código. Un ADR pue
 - [0016](0016-la-plata-real-se-compara-antes-del-reparto.md): La plata real se compara antes del reparto
 - [0017](0017-el-reparto-sale-del-anterior.md): El reparto sale del anterior y pasa al libro al cerrar
 - [0018](0018-el-diezmo-de-diezmos-se-propone-en-miles.md): El diezmo de diezmos se propone en miles y no se acumula
-- [0019](0019-el-conteo-registra-en-el-libro.md): El conteo registra movimientos del libro
+- [0019](0019-el-efectivo-contado-se-compara-con-efectivo.md): El efectivo contado se compara con lo registrado en Efectivo
 - [0020](0020-los-avisos-no-bloquean.md): Los avisos no bloquean
 - [0021](0021-desactivar-no-cambia-lo-registrado.md): Desactivar no cambia lo ya registrado
 - [0022](0022-las-reglas-miran-el-tipo-no-el-nombre.md): Las reglas miran el tipo, no el nombre
@@ -132,6 +134,7 @@ Busca la zona que vas a tocar y lee sus ADR antes de cambiar código. Un ADR pue
 - [0064](0064-reaccionar-a-una-respuesta-del-servidor.md): Reaccionar a una respuesta del servidor, sin apagar la regla
 - [0065](0065-el-titulo-de-la-conciliacion-se-guarda.md): El título de la conciliación se guarda
 - [0066](0066-lo-que-trae-el-libro-suma-lo-que-toma-el-cierre.md): Lo que trae el libro suma lo que toma el cierre
+- [0069](0069-la-conciliacion-no-registra-movimientos.md): La conciliación no registra movimientos
 - [0070](0070-ningun-guardado-espera-sin-limite.md): Ningún guardado espera sin límite
 
 ## Pantalla Fondos

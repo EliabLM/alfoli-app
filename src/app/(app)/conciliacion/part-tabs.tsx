@@ -7,11 +7,8 @@ import { cn } from '@/lib/utils';
 type Parts = readonly (readonly [string, string])[];
 
 export const COUNT_PARTS = [
-  ['envelopes', 'Sobres'],
-  ['offerings', 'Ofrendas'],
-  ['transfers', 'Transferencias'],
-  ['money', 'Plata real'],
   ['counted', 'Efectivo contado'],
+  ['money', 'Plata real'],
   ['summary', 'Resumen'],
 ] as const;
 

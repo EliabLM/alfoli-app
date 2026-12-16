@@ -8,7 +8,6 @@ import {
   listFunds,
   openReconciliation,
   recordIncome,
-  recordLooseCash,
   reverseEntry,
 } from './treasury';
 
@@ -28,16 +27,17 @@ afterAll(async () => {
 });
 
 const fundId = async (kind: string, church = a) => (await listFunds(db, church.treasurerId)).find((fund) => fund.kind === kind)!.id;
-const tithe = async (amount: string, church = a) =>
+const income = async (incomeClass: 'TITHE' | 'OFFERING', amount: string, church = a) =>
   recordIncome(db, church.treasurerId, {
     date: '2026-12-04',
     concept: '',
     amount,
     fundId: await fundId('GENERAL', church),
-    incomeClass: 'TITHE',
+    incomeClass,
     accountId: church.cashId,
-    anonymous: true,
+    anonymous: incomeClass === 'TITHE',
   });
+const tithe = (amount: string, church = a) => income('TITHE', amount, church);
 const meet = (church = a) => openReconciliation(db, church.treasurerId, new Date('2026-12-06T20:00:00Z'));
 const close = (reconciliationId: string) => closeReconciliation(db, a.treasurerId, { reconciliationId, attendeeIds: [a.treasurerId] });
 const summary = async (userId = a.treasurerId) => (await getReconciliations(db, userId)).open!.summary;
@@ -48,7 +48,7 @@ describe('the summary of the open reconciliation', () => {
     const first = await meet();
     await close(first.id);
 
-    const second = await meet();
+    await meet();
     expect(await summary()).toEqual({
       tithes: 0n,
       offerings: 0n,
@@ -58,7 +58,7 @@ describe('the summary of the open reconciliation', () => {
     });
 
     await tithe('500.000');
-    await recordLooseCash(db, a.treasurerId, { reconciliationId: second.id, amount: '40.000', concept: '' });
+    await income('OFFERING', '40.000');
     expect(await summary()).toMatchObject({ tithes: 50_000_000n, offerings: 4_000_000n, fortnight: 54_000_000n, total: 81_000_000n });
 
     await reverseEntry(db, a.treasurerId, reversed.id, { reason: 'Se anotó de más' });

@@ -3,7 +3,7 @@ import type { MoneyAccount } from '@/domain/accounts';
 import type { DateRange } from '@/domain/date-filters';
 import type { Page } from '@/domain/pagination';
 import { closedPage, type ClosedPageRequest } from '@/domain/reconciliation-page';
-import { countedCashCheck, countSheet, planCountedCash, type CountedCash, type CountSheet } from '@/domain/count';
+import { countedCashCheck, planCountedCash, type CountedCash } from '@/domain/count';
 import {
   accountDifferences,
   closingDifferences,
@@ -27,7 +27,7 @@ import {
 import { fortnightSummary, type FortnightSummary } from '@/domain/fortnight-summary';
 import { isLateEntry, laterReversals, minutesSheet, minutesTotals, type LaterReversal, type MinutesRow, type MinutesSheet, type MinutesTotals } from '@/domain/minutes';
 import { openingBalanceSheet, planOpenOpening, type OpeningSheet } from '@/domain/opening-balance';
-import { movedToTitheOfTithes, takenTithes, titheProposal, titheTotals, type TitheTotals } from '@/domain/tithe-of-tithes';
+import { movedToTitheOfTithes, takenTithes, titheProposal } from '@/domain/tithe-of-tithes';
 import { Prisma } from '@/generated/prisma/client';
 import { availableAtClosing, distributionEntries } from '@/domain/distribution';
 import { ledger, type Entry, type LedgerRow } from '@/domain/ledger';
@@ -37,7 +37,7 @@ import type { Fund, Rejection } from '@/domain/funds';
 import { localDate } from '@/domain/time';
 import type { Db } from '../db';
 import type { Tx } from '../tenancy';
-import { loadAccounts, shareAccounts, withBalances, type AccountWithBalance } from './accounts';
+import { loadAccounts, shareAccounts } from './accounts';
 import { asTreasurer, inChurchOf, orThrow, TreasuryError } from './context';
 import { loadEntryCatalogs } from './catalogs';
 import { distributionToClose, loadClosedLines, loadDistribution, type OpenDistribution } from './distribution';
@@ -135,8 +135,6 @@ export type Reconciliations = {
   open:
     | (Reconciliation & {
         pending: Entry[];
-        count: CountSheet;
-        accounts: AccountWithBalance[];
         differences: AccountDifference[];
         countedCash: CountedCash;
         summary: FortnightSummary;
@@ -150,7 +148,6 @@ export type Reconciliations = {
   people: ChurchPerson[];
   skipped: string[];
   incomeDate: string;
-  titheTotals: TitheTotals;
 };
 
 const SUMMARY_FIELDS = {
@@ -203,10 +200,9 @@ export function getReconciliations(db: Db, userId: string, now: Date = new Date(
     const closed = closedRows.map((row) => toClosed(row, closedRows, entries, accounts, funds));
     const open = openRow
       ? {
-          ...(await withCount(tx, toReconciliation(openRow), entries, accounts)),
-          accounts: withBalances(accounts, entries, funds),
+          ...(await withPending(tx, toReconciliation(openRow), entries, accounts)),
           differences: accountDifferences(entries, accounts, notedMoney(openRow.realMoney), comparedFund(toReconciliation(openRow), funds)),
-          countedCash: countedCashCheck(await loadFunds(tx), pendingEntries(entries), openRow.id, toCents(openRow.countedCash), accounts),
+          countedCash: countedCashCheck(await loadFunds(tx), pendingEntries(entries), toCents(openRow.countedCash), accounts),
           summary: fortnightSummary(await loadFunds(tx), entries, closed[0] ?? null),
           openingSheet: openRow.opening ? openingBalanceSheet(await loadFunds(tx), entries, accounts) : null,
           distribution: await loadDistribution(tx, toReconciliation(openRow), openRow.distributionSaved, funds, entries),
@@ -215,8 +211,7 @@ export function getReconciliations(db: Db, userId: string, now: Date = new Date(
     const today = localDate(now);
     const skipped = skippedFortnights(rows.map(toReconciliation), open?.meetingDate ?? today);
     const incomeDate = proposedIncomeDate(today, open?.fortnight ?? null, closed[0]?.fortnight ?? null);
-    const totals = titheTotals(await loadFunds(tx), entries, closed[0] ?? null, accounts);
-    return { open, closed, people, skipped, canLoadOpening: rows.length === 0, incomeDate, titheTotals: totals };
+    return { open, closed, people, skipped, canLoadOpening: rows.length === 0, incomeDate };
   });
 }
 
@@ -292,7 +287,7 @@ export async function loadMinutes(tx: Tx, reconciliationId: string): Promise<Min
       laterReversal: reversedLater.get(line.id) ?? null,
     };
   });
-  const countedCash = row.countedCash ? countedCashCheck(funds, taken, row.id, toCents(row.countedCash), accounts) : null;
+  const countedCash = row.countedCash ? countedCashCheck(funds, taken, toCents(row.countedCash), accounts) : null;
   return {
     ...summary,
     neighbours: minutesNeighbours(closedRows.map(toReconciliation), row.id),
@@ -309,13 +304,12 @@ export async function loadMinutes(tx: Tx, reconciliationId: string): Promise<Min
   };
 }
 
-async function withCount(tx: Tx, reconciliation: Reconciliation, entries: Entry[], accounts: MoneyAccount[]) {
+async function withPending(tx: Tx, reconciliation: Reconciliation, entries: Entry[], accounts: MoneyAccount[]) {
   const funds = await loadFunds(tx);
   const members = await loadMembers(tx);
   return {
     ...reconciliation,
     pending: pendingEntries(entries),
-    count: countSheet(funds, members, entries, reconciliation.id, accounts),
     ledgerSummary: ledgerSummary(funds, members, entries, accounts),
   };
 }

@@ -2,13 +2,10 @@
 
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Alert } from '@/components/ui/alert';
-import { bookAmount } from '@/domain/ledger';
-import type { Member } from '@/domain/members';
+import { bookAmount, type Entry } from '@/domain/ledger';
 import { formatPesos } from '@/domain/money';
 import { skippedFortnightWarning } from '@/domain/reconciliation';
 import { cn } from '@/lib/utils';
-import type { AccountOption, FundOption } from '../libro/entry-form';
-import { RecordEntryProvider } from '../libro/record-entry';
 import { NotLoaded } from '../load-state';
 import { useReloadable } from '../use-reloadable';
 import { CountSection } from './count-section';
@@ -25,8 +22,6 @@ import { CloseReconciliationForm, OpenOpeningBalancesForm } from './reconciliati
 import { ReconciliationSteps } from './reconciliation-steps';
 import { ReconciliationTitle } from './reconciliation-title';
 
-type Option = { id: string; name: string };
-
 const SHORT_MONTHS = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic'];
 
 function showDate(date: string): string {
@@ -34,24 +29,45 @@ function showDate(date: string): string {
   return `${day}-${SHORT_MONTHS[month - 1]}-${year}`;
 }
 
+function PendingTable({ entries }: { entries: Entry[] }) {
+  return (
+    <div className="mt-2 overflow-x-auto rounded-lg border border-border">
+      <table className="w-full text-sm">
+        <thead className="bg-muted text-left text-xs text-muted-foreground">
+          <tr>
+            <th scope="col" className="px-2 py-2 sm:px-3">Fecha</th>
+            <th scope="col" className="px-2 py-2 sm:px-3">Concepto</th>
+            <th scope="col" className="px-2 py-2 text-right sm:px-3">Monto</th>
+          </tr>
+        </thead>
+        <tbody className="divide-y divide-border">
+          {entries.map((entry) => {
+            const out = bookAmount(entry) < 0n;
+            return (
+              <tr key={entry.id} className="align-top">
+                <td className="px-2 py-2 whitespace-nowrap tabular-nums sm:px-3">{showDate(entry.date)}</td>
+                <td className="px-2 py-2 break-words sm:px-3">{entry.concept}</td>
+                <td className={cn('px-2 py-2 text-right whitespace-nowrap tabular-nums sm:px-3', out && 'text-destructive')}>
+                  {out ? '-' : ''}
+                  {formatPesos(entry.amount)}
+                </td>
+              </tr>
+            );
+          })}
+        </tbody>
+      </table>
+    </div>
+  );
+}
+
 export function ReconciliationView({
   initial,
   canWrite,
-  funds,
-  ministries,
-  lineItems,
-  members,
-  today,
   load,
   children,
 }: {
   initial: Meeting;
   canWrite: boolean;
-  funds: FundOption[];
-  ministries: Option[];
-  lineItems: Option[];
-  members: Member[];
-  today: string;
   load: () => Promise<Meeting>;
   children?: ReactNode;
 }) {
@@ -68,8 +84,8 @@ export function ReconciliationView({
   const saveDistribution = useRef<(() => Promise<boolean>) | null>(null);
   const current = status === 'ready';
   const reloading = { status, retry, confirming: !confirmed };
-  const { open, people, skipped, canLoadOpening, incomeDate, titheTotals } = data;
-  const listed = open?.openingSheet ? open.pending.filter((entry) => entry.type !== 'OPENING_BALANCE') : (open?.pending ?? []);
+  const { open, people, skipped, canLoadOpening } = data;
+  const others = open?.openingSheet ? open.pending.filter((entry) => entry.type !== 'OPENING_BALANCE') : [];
   const warning = canWrite ? skippedFortnightWarning(skipped) : null;
 
   const counting = Boolean(open && !open.openingSheet);
@@ -84,9 +100,8 @@ export function ReconciliationView({
     />
   );
   const column = counting ? 'xl:max-w-[calc(100%-23.5rem)]' : '';
-  const panelAccounts: AccountOption[] = (open?.accounts ?? []).map((account) => ({ ...account, balance: current ? account.balance : null }));
 
-  const page = (
+  return (
     <div>
       <main className={cn('mx-auto max-w-3xl px-4 py-8', counting && 'xl:max-w-6xl 2xl:max-w-7xl')}>
         <h1 className="text-2xl font-semibold tracking-tight">Conciliación</h1>
@@ -145,13 +160,9 @@ export function ReconciliationView({
                 <LedgerSummaryBlock key={`summary-${open.id}`} summary={open.ledgerSummary} canWrite={canWrite} reloading={reloading} />
                 <CountSection
                   reconciliationId={open.id}
-                  count={open.count}
-                  titheTotals={titheTotals}
                   countedCash={open.countedCash}
                   summary={open.summary}
-                  accounts={open.accounts}
                   realMoney={realMoney}
-                  members={members}
                   canWrite={canWrite}
                   reloading={reloading}
                   onSaved={reload}
@@ -171,44 +182,18 @@ export function ReconciliationView({
               />
             )}
 
-            <div className={cn('space-y-4', column)}>
-              {(!open.opening || listed.length > 0) && (
-                <div className="border-t border-border pt-4">
+            <div className={cn('space-y-4 border-t border-border pt-4', column)}>
+              {others.length > 0 && (
+                <div>
                   <h3 className="text-base font-semibold">
-                    {!current ? 'Movimientos pendientes' : listed.length === 1 ? '1 movimiento pendiente' : `${listed.length} movimientos pendientes`}
+                    {!current ? 'Movimientos pendientes' : others.length === 1 ? '1 movimiento pendiente' : `${others.length} movimientos pendientes`}
                   </h3>
                   <NotLoaded reloading={reloading} what="los movimientos pendientes" />
-                  {!current ? null : listed.length === 0 ? (
-                    <p className="mt-1 text-sm text-muted-foreground">No hay movimientos pendientes. La conciliación se puede cerrar igual.</p>
-                  ) : (
-                    <div className="mt-2 overflow-x-auto rounded-lg border border-border">
-                      <table className="w-full text-sm">
-                        <thead className="bg-muted text-left text-xs text-muted-foreground">
-                          <tr>
-                            <th scope="col" className="px-2 py-2 sm:px-3">Fecha</th>
-                            <th scope="col" className="px-2 py-2 sm:px-3">Concepto</th>
-                            <th scope="col" className="px-2 py-2 text-right sm:px-3">Monto</th>
-                          </tr>
-                        </thead>
-                        <tbody className="divide-y divide-border">
-                          {listed.map((entry) => {
-                            const out = bookAmount(entry) < 0n;
-                            return (
-                              <tr key={entry.id} className="align-top">
-                                <td className="px-2 py-2 whitespace-nowrap tabular-nums sm:px-3">{showDate(entry.date)}</td>
-                                <td className="px-2 py-2 break-words sm:px-3">{entry.concept}</td>
-                                <td className={`px-2 py-2 text-right whitespace-nowrap tabular-nums sm:px-3 ${out ? 'text-destructive' : ''}`}>
-                                  {out ? '-' : ''}
-                                  {formatPesos(entry.amount)}
-                                </td>
-                              </tr>
-                            );
-                          })}
-                        </tbody>
-                      </table>
-                    </div>
-                  )}
+                  {current && <PendingTable entries={others} />}
                 </div>
+              )}
+              {!open.openingSheet && current && open.pending.length === 0 && (
+                <p className="text-sm text-muted-foreground">No hay movimientos pendientes. La conciliación se puede cerrar igual.</p>
               )}
 
               {canWrite && <NotLoaded reloading={reloading} what="las cifras del cierre" />}
@@ -258,12 +243,5 @@ export function ReconciliationView({
         <div className={cn('mt-8', column)}>{children}</div>
       </main>
     </div>
-  );
-
-  if (!canWrite) return page;
-  return (
-    <RecordEntryProvider funds={funds} accounts={panelAccounts} ministries={ministries} lineItems={lineItems} members={members} today={today} incomeDate={incomeDate} titheTotals={titheTotals} reloading={reloading} onSaved={reload} holdWithoutFigures>
-      {page}
-    </RecordEntryProvider>
   );
 }

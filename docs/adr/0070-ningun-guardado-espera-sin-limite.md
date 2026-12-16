@@ -29,7 +29,7 @@ No se sabe cuál de las dos maneras ocurrió. Para saberlo si se repite, cada fo
 
 - **Solo cuatro datos:** la hora, qué formulario, cuánto tardó y cómo terminó (`failed`, `expired` o `unshown`). Sin nombres, montos, conceptos, correos ni identificadores de personas o de iglesias.
 - **Se guarda en el equipo y se envía después,** con el siguiente guardado que conteste, al abrir la app o al volver la conexión. No detiene el formulario. Se conservan los 20 más recientes.
-- **`/api/save-reports` pide sesión y acepta solo esos campos con valores conocidos,** hasta 4 KB por envío y 6 envíos cada 10 minutos por persona. La cuenta vive en memoria y empieza de cero con cada despliegue.
+- **`/api/save-reports` pide sesión y acepta solo esos campos con valores conocidos,** hasta 4 KB por envío y 6 envíos cada 10 minutos por persona. La cuenta vive en memoria y empieza de cero con cada despliegue. Un registro de un formulario que la app ya no tiene se descarta solo, sin frenar los demás del mismo envío.
 - **Se lee en la salida del contenedor de la app,** una línea por guardado, buscando `save_report`. No va a la base de datos ni a la bitácora, que es de lo que cambia en el libro.
 
 `expired` quiere decir que la respuesta no llegó a tiempo; `failed`, que la petición se cayó o el servidor falló; `unshown`, que la respuesta llegó y la página no.

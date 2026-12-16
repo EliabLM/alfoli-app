@@ -31,14 +31,21 @@ afterEach(() => {
 
 describe('la entrada del registro de guardados (issue 338)', () => {
   it('escribe una línea por cada uno, sin decir de quién es', async () => {
-    const answer = await send([REPORT, { ...REPORT, form: 'envelope', outcome: 'failed' }]);
+    const answer = await send([REPORT, { ...REPORT, form: 'expense', outcome: 'failed' }]);
 
     expect(answer.status).toBe(204);
     expect(log.mock.calls.map(([line]) => JSON.parse(line))).toEqual([
       { event: 'save_report', ...REPORT },
-      { event: 'save_report', ...REPORT, form: 'envelope', outcome: 'failed' },
+      { event: 'save_report', ...REPORT, form: 'expense', outcome: 'failed' },
     ]);
     expect(log.mock.calls.flat().join()).not.toMatch(/persona|Rosa|rosa@/);
+  });
+
+  it('recibe los demás si una pestaña vieja manda uno de un formulario que ya no existe (issue 335)', async () => {
+    const answer = await send([{ ...REPORT, form: 'retired-form' }, REPORT]);
+
+    expect(answer.status).toBe(204);
+    expect(log.mock.calls.map(([line]) => JSON.parse(line))).toEqual([{ event: 'save_report', ...REPORT }]);
   });
 
   it('sin sesión no escribe nada', async () => {

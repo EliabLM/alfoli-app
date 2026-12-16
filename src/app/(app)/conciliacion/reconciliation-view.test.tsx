@@ -1,15 +1,14 @@
 import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { MoneyAccount } from '@/domain/accounts';
-import { countedCashCheck, countSheet } from '@/domain/count';
+import { countedCashCheck } from '@/domain/count';
 import { fortnightSummary } from '@/domain/fortnight-summary';
 import type { Fund } from '@/domain/funds';
 import type { Entry } from '@/domain/ledger';
 import { ledgerSummary } from '@/domain/ledger-summary';
-import { titheTotals } from '@/domain/tithe-of-tithes';
 import { ANSWER_LIMIT } from '../answer-limit';
 import type { FormState } from '../form-state';
-import { recordEnvelopeAction } from './actions';
+import { noteCountedCashAction } from './actions';
 import type { Meeting } from './load-meeting';
 import { ReconciliationView } from './reconciliation-view';
 
@@ -19,26 +18,18 @@ vi.mock('./actions', () => ({
   openOpeningBalancesAction: vi.fn(),
   closeReconciliationAction: vi.fn(),
   deleteReconciliationAction: vi.fn(),
-  recordEnvelopeAction: vi.fn(),
-  recordCountTransferAction: vi.fn(),
-  saveLooseCashAction: vi.fn(),
-  deleteLooseCashAction: vi.fn(),
   noteCountedCashAction: vi.fn(),
   noteRealMoneyAction: vi.fn(),
   saveOpeningBalancesAction: vi.fn(),
   saveDistributionAction: vi.fn(),
 }));
-vi.mock('../libro/actions', () => ({
-  recordExpenseAction: vi.fn(),
-  recordIncomeAction: vi.fn(),
-  recordAccountTransferAction: vi.fn(),
-}));
+vi.mock('../libro/actions', () => ({}));
 vi.mock('../miembros/actions', () => ({}));
 
 afterEach(() => {
   cleanup();
   vi.useRealTimers();
-  vi.mocked(recordEnvelopeAction).mockReset();
+  vi.mocked(noteCountedCashAction).mockReset();
   vi.restoreAllMocks();
 });
 
@@ -75,11 +66,9 @@ const meeting = (entries: Entry[]): Meeting => ({
     openedAt: new Date('2026-12-16T12:00:00Z'),
     closedAt: null,
     pending: entries,
-    count: countSheet(funds, [], entries, 'r-1', accounts),
     ledgerSummary: ledgerSummary(funds, [], entries, accounts),
-    accounts: accounts.map((account) => ({ ...account, balance: 0n })),
     differences: [],
-    countedCash: countedCashCheck(funds, entries, 'r-1', null, accounts),
+    countedCash: countedCashCheck(funds, entries, null, accounts),
     summary: fortnightSummary(funds, entries, null),
     openingSheet: null,
     distribution: null,
@@ -87,8 +76,6 @@ const meeting = (entries: Entry[]): Meeting => ({
   canLoadOpening: false,
   people: [],
   skipped: [],
-  incomeDate: '2026-12-15',
-  titheTotals: titheTotals(funds, entries, null, accounts),
 });
 
 async function show(canWrite = true) {
@@ -99,7 +86,7 @@ async function show(canWrite = true) {
   };
   await act(async () => {
     render(
-      <ReconciliationView initial={meeting(book.entries)} canWrite={canWrite} funds={[]} ministries={[]} lineItems={[]} members={[]} today="2026-12-16" load={load} />,
+      <ReconciliationView initial={meeting(book.entries)} canWrite={canWrite} load={load} />,
     );
   });
   return book;
@@ -127,7 +114,7 @@ describe('«Lo que trae el libro» in the open reconciliation (issue 334)', () =
 
       expect(row().textContent).toBe('Ofrendas en efectivo1 movimiento$60.000');
       const summary = screen.getByRole('region', { name: 'Lo que trae el libro' });
-      const count = screen.getByRole('region', { name: 'Sobres' });
+      const count = screen.getByRole('region', { name: 'Efectivo contado' });
       expect(summary.compareDocumentPosition(count) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
       cleanup();
     }
@@ -179,33 +166,24 @@ describe('coming back to the tab of the reconciliation (issue 334)', () => {
   });
 });
 
-describe('coming back to the tab with an envelope being saved (issue 338)', () => {
+describe('coming back to the tab with the counted cash being saved (issue 338)', () => {
   const SAVED: FormState = { error: null, done: 1 };
-  const form = () => within(screen.getByRole('form', { name: 'Sobre de diezmo' }));
-  const amount = () => form().getByLabelText<HTMLInputElement>('Monto');
-  const button = () => form().getByRole<HTMLButtonElement>('button', { name: /^Guarda(r sobre|ndo…)$/ });
+  const form = () => within(screen.getByRole('form', { name: 'Efectivo contado' }));
+  const amount = () => form().getByLabelText<HTMLInputElement>('Billetes contados');
+  const button = () => form().getByRole<HTMLButtonElement>('button', { name: /^Guarda(r efectivo contado|ndo…)$/ });
 
   function server() {
-    const ids: unknown[] = [];
     const answers: ((state: FormState) => void)[] = [];
-    vi.mocked(recordEnvelopeAction).mockImplementation((_, data) => {
-      ids.push(data.get('submissionId'));
-      return new Promise((resolve) => answers.push(resolve));
-    });
-    return { ids, answer: (state: FormState) => act(async () => answers.at(-1)?.(state)) };
-  }
-
-  async function typeEnvelope() {
-    fireEvent.click(form().getByRole('checkbox', { name: 'Anónimo' }));
-    fireEvent.change(amount(), { target: { value: '75000' } });
+    vi.mocked(noteCountedCashAction).mockImplementation(() => new Promise((resolve) => answers.push(resolve)));
+    return { answer: (state: FormState) => act(async () => answers.at(-1)?.(state)) };
   }
 
   const save = () => act(async () => void fireEvent.click(button()));
 
   it('keeps what was typed while it is saved, and gives the button back with the answer', async () => {
-    const { ids, answer } = server();
+    const { answer } = server();
     const book = await show();
-    await typeEnvelope();
+    fireEvent.change(amount(), { target: { value: '75000' } });
     await save();
     book.entries = [offering('e-1', 6_000_000n), offering('e-2', 1_500_000n)];
 
@@ -217,19 +195,18 @@ describe('coming back to the tab with an envelope being saved (issue 338)', () =
 
     await answer(SAVED);
 
-    expect(button().textContent).toBe('Guardar sobre');
-    expect(amount().value).toBe('');
-    expect(ids).toHaveLength(1);
+    expect(button().textContent).toBe('Guardar efectivo contado');
+    expect(noteCountedCashAction).toHaveBeenCalledTimes(1);
   });
 
-  it('does not lose nor repeat the envelope when it is sent again after no answer', async () => {
+  it('keeps it when there was no answer, and lets save it again', async () => {
     vi.useFakeTimers();
-    const { ids, answer } = server();
+    const { answer } = server();
     await show();
-    await typeEnvelope();
+    fireEvent.change(amount(), { target: { value: '75000' } });
     await save();
     await act(() => vi.advanceTimersByTimeAsync(ANSWER_LIMIT));
-    expect(form().getByRole('alert').textContent).toContain('No sabemos si se guardó.');
+    expect(form().getByRole('alert')).toBeTruthy();
 
     await comeBack();
     expect(amount().value).toBe('75.000');
@@ -239,11 +216,65 @@ describe('coming back to the tab with an envelope being saved (issue 338)', () =
     expect(button().textContent).toBe('Guardando…');
     expect(amount().value).toBe('75.000');
 
-    await answer({ ...SAVED, earlier: true });
+    await answer(SAVED);
 
-    expect(button().textContent).toBe('Guardar sobre');
-    expect(amount().value).toBe('');
-    expect(ids).toHaveLength(2);
-    expect(ids[1]).toBe(ids[0]);
+    expect(button().textContent).toBe('Guardar efectivo contado');
+    expect(noteCountedCashAction).toHaveBeenCalledTimes(2);
+  });
+});
+
+const names = (role: 'region' | 'tab' | 'form') => screen.getAllByRole(role).map((item) => item.getAttribute('aria-label') ?? text(item));
+const text = (item: HTMLElement) => {
+  const label = item.getAttribute('aria-labelledby');
+  return label ? document.getElementById(label)?.textContent : item.textContent;
+};
+
+describe('the reconciliation records no movement (issue 335)', () => {
+  it('goes from the book to the cash counted, the real money and the summary, with nothing to record with', async () => {
+    await show();
+
+    expect(names('region')).toEqual(['Conciliación abierta', 'Lo que trae el libro', 'Efectivo contado', 'Plata real', 'Resumen de la quincena']);
+    expect(names('form')).toEqual(['Efectivo contado']);
+    expect(screen.queryAllByRole('button', { name: /^(Guardar|Registrar)/ }).map((button) => button.textContent)).toEqual(['Guardar efectivo contado']);
+  });
+
+  it('tells the treasurer, and only the treasurer, that what is missing is recorded in the book', async () => {
+    await show();
+    expect(screen.getByRole('region', { name: 'Lo que trae el libro' }).textContent).toContain('Si falta alguno, regístrelo en el Libro');
+    cleanup();
+
+    await show(false);
+    expect(screen.getByRole('region', { name: 'Lo que trae el libro' }).textContent).not.toContain('regístrelo');
+  });
+
+  it('has three parts on a phone, and starts at the cash counted', async () => {
+    await show();
+
+    expect(names('tab')).toEqual(['Efectivo contado', 'Plata real', 'Resumen']);
+    expect(screen.getByRole('tab', { selected: true }).textContent).toBe('Efectivo contado');
+  });
+
+  it('shows on a phone the part of the step chosen', async () => {
+    Element.prototype.scrollIntoView = vi.fn();
+    await show();
+    const choose = (step: string) => act(async () => void window.dispatchEvent(new CustomEvent('reconciliation-step', { detail: step })));
+
+    await choose('plata-real');
+    expect(screen.getByRole('tab', { selected: true }).textContent).toBe('Plata real');
+    await choose('reparto');
+    expect(screen.getByRole('tab', { selected: true }).textContent).toBe('Plata real');
+    await choose('efectivo-contado');
+    expect(screen.getByRole('tab', { selected: true }).textContent).toBe('Efectivo contado');
+  });
+
+  it('does not list again what the book brings before closing, and says when there is nothing', async () => {
+    const book = await show();
+    expect(screen.queryByRole('table')).toBeNull();
+    expect(screen.queryByText(/No hay movimientos pendientes/)).toBeNull();
+    book.entries = [];
+
+    await comeBack();
+
+    expect(screen.getByText(/No hay movimientos pendientes/)).toBeTruthy();
   });
 });

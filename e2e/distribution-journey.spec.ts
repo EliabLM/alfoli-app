@@ -1,7 +1,7 @@
 import { expect, test } from '@playwright/test';
-import { addMember, countEnvelope } from './count-page';
+import { addMember } from './count-page';
 import { expectNoSidewaysScroll } from './layout';
-import { entryLine, openRecord, pickAccount, pickFund, save } from './ledger-page';
+import { entryLine, openRecord, pickAccount, pickFund, recordIncome, recordInTheBook, save } from './ledger-page';
 import { createPayment } from './line-items-page';
 import { goTo } from './navigation';
 import { addPastorNequi, enterAsNewPastor, registerChurch, signInAndAccept } from './own-church';
@@ -33,10 +33,10 @@ test('reparto de punta a punta: rubros, plantilla, sobregiro, cierre, libro, act
     await pickAccount(income, account);
     await save(income, 'Ingreso');
   }
+  await recordIncome(page, { kind: 'Diezmo', amount: '1456789', member: 'Familia Ríos Prueba' });
 
   await goTo(page, 'Conciliar');
   await openWithProposal(page);
-  await countEnvelope(page.getByRole('region', { name: 'Sobres' }), 'Familia Ríos Prueba', '1456789');
   const distribution = page.getByRole('region', { name: 'Reparto', exact: true });
   const group = (name: string | RegExp) => distribution.getByRole('group', { name });
   const tithe = group('Diezmo de diezmos');
@@ -87,7 +87,8 @@ test('reparto de punta a punta: rubros, plantilla, sobregiro, cierre, libro, act
   await expect(group('Arriendo').getByLabel('Monto de Arriendo en Efectivo')).toHaveValue('500.000');
   await expect(group('Construcción').getByLabel('Monto de Construcción en Efectivo')).toHaveValue('200.000');
   await expect(payroll.getByLabel('Monto de Pastor Samuel Ortiz en Nequi del pastor')).toHaveValue('1.000.000');
-  await countEnvelope(page.getByRole('region', { name: 'Sobres' }), 'Familia Ríos Prueba', '309000');
+  await recordInTheBook(page, { kind: 'Diezmo', amount: '309000', member: 'Familia Ríos Prueba' });
+  await goTo(page, 'Conciliar');
   await expect(tithe.getByLabel('Monto de Diezmo de diezmos en Efectivo')).toHaveValue('30.000');
 
   await enterAsNewPastor(page, church);

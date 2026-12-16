@@ -1,10 +1,7 @@
 import { expect, test, type Locator, type Page } from '@playwright/test';
 import { addMember } from './count-page';
-import { expectNoSidewaysScroll } from './layout';
-import { entryLine, isPhone, openRecord, pickFund } from './ledger-page';
-import { goTo } from './navigation';
+import { entryLine, openRecord, pickFund } from './ledger-page';
 import { registerChurch, signInAndAccept } from './own-church';
-import { openWithProposal } from './open-reconciliation';
 
 async function typeTithe(page: Page, form: Locator, typed: string, downs: number, member: string, amount: string) {
   const search = form.getByLabel('Miembro que diezma');
@@ -20,36 +17,6 @@ async function typeTithe(page: Page, form: Locator, typed: string, downs: number
   await page.keyboard.press('Enter');
 }
 
-test('teclado en los sobres: three envelopes in a row without the mouse', async ({ page }, testInfo) => {
-  test.slow();
-  const church = registerChurch('Teclado', 'Rosa Teclado', `${testInfo.project.name} ${testInfo.retry} ${Date.now()}`);
-  await signInAndAccept(page, church);
-  await addMember(page, 'Familia Ríos Prueba');
-  await addMember(page, 'Marta Inventada');
-  await addMember(page, 'Mario Inventado');
-  await goTo(page, 'Conciliar');
-  await openWithProposal(page);
-  const envelopes = page.getByRole('region', { name: 'Sobres' });
-
-  await expect(envelopes.getByText('en el monto guarda y vuelve al buscador')).toBeVisible({ visible: !isPhone(page) });
-
-  await envelopes.getByLabel('Miembro que diezma').focus();
-  for (const [typed, downs, member, amount, total] of [
-    ['rios', 0, 'Familia Ríos Prueba', '120000', '$120.000'],
-    ['mar', 1, 'Marta Inventada', '50000', '$170.000'],
-    ['mario', 0, 'Mario Inventado', '30000', '$200.000'],
-  ] as const) {
-    await typeTithe(page, envelopes, typed, downs, member, amount);
-    await expect(page.getByRole('status').filter({ hasText: 'Sobre guardado.' })).toBeVisible();
-    await expect(envelopes.getByRole('listitem').filter({ hasText: member })).toBeVisible();
-    await expect(envelopes.getByTestId('envelopes-total')).toHaveText(total);
-    await expect(envelopes.getByLabel('Monto')).toHaveValue('');
-  }
-  await expect(envelopes.getByLabel('Miembro que diezma')).toBeFocused();
-  await expectNoSidewaysScroll(page);
-  await page.screenshot({ path: testInfo.outputPath('sobres-teclado.png') });
-});
-
 test('teclado en Nuevo ingreso: the panel stays open for the next tithe, and Escape only closes the list', async ({
   page,
 }, testInfo) => {
@@ -58,6 +25,7 @@ test('teclado en Nuevo ingreso: the panel stays open for the next tithe, and Esc
   await signInAndAccept(page, church);
   await addMember(page, 'Familia Ríos Prueba');
   await addMember(page, 'Marta Inventada');
+  await addMember(page, 'Mario Inventado');
   await page.goto('/libro');
   const form = await openRecord(page, 'Ingreso');
   await pickFund(form, 'Diezmo');
@@ -75,7 +43,7 @@ test('teclado en Nuevo ingreso: the panel stays open for the next tithe, and Esc
   await expect(form.getByLabel('Concepto')).toHaveValue('Diezmo');
   await page.screenshot({ path: testInfo.outputPath('ingreso-guardado.png') });
 
-  await typeTithe(page, form, 'marta', 0, 'Marta Inventada', '40000');
+  await typeTithe(page, form, 'mar', 1, 'Marta Inventada', '40000');
   await expect(search).toBeFocused();
   await expect(form.getByLabel('Monto')).toHaveValue('');
 

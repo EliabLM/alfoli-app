@@ -1,6 +1,6 @@
 # La pantalla vuelve a pedir los datos después de escribir
 
-El Libro y la conciliación guardan lo que muestran como estado de la pantalla. Las server actions que escriben movimientos, el conteo, la plata real, el efectivo contado, los saldos iniciales y el reparto no revalidan la ruta. Después de guardar, la pantalla pide los datos otra vez al servidor. Dos casos no:
+El Libro y la conciliación guardan lo que muestran como estado de la pantalla. Las server actions que escriben movimientos, la plata real, el efectivo contado, los saldos iniciales y el reparto no revalidan la ruta. Después de guardar, la pantalla pide los datos otra vez al servidor. Dos casos no:
 
 - **El reparto:** sus líneas viven en la pantalla, se guardan solas y guardarlas no vuelve a pedir nada.
 - **Corregir, borrar y anular un movimiento:** se hacen en otra pantalla, que al terminar vuelve a la anterior, y esa carga de nuevo.
@@ -16,7 +16,7 @@ Como la pantalla puede haber cambiado cuando llega la respuesta, lo que dice el 
 De ahí salen estos cuidados:
 
 - **La conciliación vuelve a pedir todo cuando aparece.** Al volver de otra pantalla, Next puede pintar lo que dibujó la última vez sin preguntar al servidor, porque la precarga del menú lo guarda cuando la ruta no tiene estado de carga.
-- **También cuando se vuelve a su pestaña.** El tesorero registra en el Libro desde otra pestaña, y al volver los totales ya lo incluyen. Es la misma recarga de después de guardar: no toca lo que se esté escribiendo, y si falla, vale la regla de [0046](0046-sin-las-cifras-nuevas-no-se-muestran-las-de-antes.md).
+- **También cuando se vuelve a su pestaña.** Los movimientos se registran solo en el Libro ([0069](0069-la-conciliacion-no-registra-movimientos.md)), que puede estar en otra pestaña, y al volver los totales ya lo incluyen. Es la misma recarga de después de guardar: no toca lo que se esté escribiendo, y si falla, vale la regla de [0046](0046-sin-las-cifras-nuevas-no-se-muestran-las-de-antes.md).
 - **En la conciliación, los formularios que guardan lo que muestran se ponen al día con lo que llega.** Las líneas del reparto, mientras la persona no las haya cambiado; desde su primer cambio quedan las suyas. En la plata real y los saldos iniciales, campo por campo: el que no se ha tocado muestra lo guardado y el que se tocó conserva lo escrito.
 - **Hasta que el servidor conteste por primera vez, no se guarda sobre lo pintado.** El reparto no se puede editar, porque guarda solo todas sus líneas, y los botones de guardar de la plata real y de los saldos iniciales están desactivados; en esos dos sí se puede escribir. Si la pantalla llega otra vez desde el servidor antes de esa respuesta, también cuenta como contestado.
 - **Cerrar o recargar la pestaña con el reparto sin guardar pide confirmación,** con el aviso del navegador, desde el primer cambio hasta que el servidor confirme el último, también si el guardado falló. Moverse dentro de la app no pregunta: lo que está en espera o en cola se sigue guardando, y el aviso sigue puesto hasta que esos guardados terminen. El navegador del celular puede no mostrar el aviso.
@@ -27,7 +27,7 @@ De ahí salen estos cuidados:
   - Si esa conciliación ya se cerró, se suelta y la pantalla lo dice.
 
   Con el cambio de vuelta en la pantalla, la conciliación no se cierra sin intentar guardarlo primero. Cerrar sesión lo borra sin avisar, igual que cerrar o recargar la pestaña si la persona lo confirma.
-- **El panel de registro envuelve toda la página,** para que siga abierto y montado mientras los datos se cargan otra vez, aunque desaparezca el botón que lo abrió.
+- **El panel de registro envuelve todo el Libro,** para que siga abierto y montado mientras los datos se cargan otra vez, aunque desaparezca el botón que lo abrió.
 - **Los miembros creados mientras se registra se guardan para toda la app,** porque cada pantalla recibe su catálogo del servidor y la búsqueda que creó uno puede cerrarse.
 - **Un fondo creado desde el reparto** espera a que la conciliación vuelva con su rubro, y ahí se agrega su línea.
 - **El estado de carga del Libro vive en el grupo `(book)`,** para que cubra solo el Libro y no las pantallas que cuelgan de él, como la de editar un movimiento.

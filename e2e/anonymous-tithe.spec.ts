@@ -16,7 +16,7 @@ async function bothThemes(page: Page, path: (name: string) => string, name: stri
   await page.emulateMedia({ colorScheme: 'light' });
 }
 
-test('sobre anónimo: counted from the keyboard, given its member and named in the book and the minutes', async ({
+test('diezmo anónimo: recorded from the keyboard, given its member and named in the book and the minutes', async ({
   page,
 }, testInfo) => {
   test.slow();
@@ -24,35 +24,35 @@ test('sobre anónimo: counted from the keyboard, given its member and named in t
   const church = registerChurch('Anonimo', 'Rosa Anonimo', `${testInfo.project.name} ${testInfo.retry} ${Date.now()}`);
   await signInAndAccept(page, church);
   await addMember(page, 'Marta Inventada');
-  await goTo(page, 'Conciliar');
-  await openWithProposal(page);
-  const envelopes = page.getByRole('region', { name: 'Sobres' });
-  const search = envelopes.getByLabel('Miembro que diezma');
+  await page.goto('/libro');
+  const tithes = await openRecord(page, 'Ingreso');
+  await pickFund(tithes, 'Diezmo');
+  const search = tithes.getByLabel('Miembro que diezma');
 
   await search.focus();
-  await expect(envelopes.getByRole('option', { selected: true })).toHaveText('Diezmo anónimo· sin miembro');
+  await expect(tithes.getByRole('option', { selected: true })).toHaveText('Diezmo anónimo· sin miembro');
   await bothThemes(page, shot, 'buscador');
   await page.keyboard.press('Enter');
-  await expect(box(envelopes)).toBeChecked();
-  await expect(envelopes.getByLabel('Monto')).toBeFocused();
+  await expect(box(tithes)).toBeChecked();
+  await expect(tithes.getByLabel('Monto')).toBeFocused();
   await page.keyboard.type('50000');
   await expectNoSidewaysScroll(page);
   await bothThemes(page, shot, 'anonimo-marcado');
   await page.keyboard.press('Enter');
 
-  await expect(page.getByRole('status').filter({ hasText: 'Sobre guardado.' })).toBeVisible();
-  await expect(envelopes.getByTestId('envelopes-total')).toHaveText('$50.000');
-  await expect(box(envelopes)).not.toBeChecked();
+  await expect(tithes.getByRole('status')).toHaveText(/Ingreso guardado/);
+  await expect(box(tithes)).not.toBeChecked();
   await expect(search).toBeFocused();
 
-  await box(envelopes).check();
-  await expect(envelopes.getByLabel('Monto')).toBeFocused();
-  await envelopes.getByLabel('Monto').pressSequentially('30000');
-  await envelopes.getByRole('button', { name: 'Guardar sobre' }).click();
-  await expect(envelopes.getByTestId('envelopes-total')).toHaveText('$80.000');
-  await expect(envelopes.getByRole('listitem').filter({ hasText: 'Diezmo anónimo' })).toHaveCount(2);
+  await box(tithes).check();
+  await expect(tithes.getByLabel('Monto')).toBeFocused();
+  await tithes.getByLabel('Monto').pressSequentially('30000');
+  await tithes.getByRole('button', { name: 'Guardar ingreso' }).click();
+  await expect(tithes.getByLabel('Monto')).toHaveValue('');
+  await tithes.getByRole('button', { name: 'Cerrar sin guardar' }).click();
+  await expect(tithes).toHaveCount(0);
 
-  await envelopes.getByRole('listitem').filter({ hasText: '$30.000' }).getByRole('link', { name: 'Corregir el sobre anónimo' }).click();
+  await entryLine(page, 'Diezmo anónimo').filter({ hasText: '$30.000' }).getByRole('link', { name: /^Editar / }).filter({ visible: true }).click();
   await expect(page.getByText('Corrigiendo un diezmo anónimo pendiente')).toBeVisible();
   await bothThemes(page, shot, 'corregir');
   const edit = page.getByRole('form', { name: 'Editar movimiento' });
@@ -60,8 +60,7 @@ test('sobre anónimo: counted from the keyboard, given its member and named in t
   await edit.getByLabel('Miembro que diezma').fill('marta');
   await edit.getByRole('option', { name: /Marta Inventada/ }).click();
   await edit.getByRole('button', { name: 'Guardar cambios' }).click();
-  await expect(envelopes.getByRole('listitem').filter({ hasText: 'Marta Inventada' })).toContainText('$30.000');
-  await expect(envelopes.getByTestId('envelopes-total')).toHaveText('$80.000');
+  await expect(entryLine(page, 'Marta Inventada')).toContainText('$30.000');
 
   await page.goto('/libro');
   const form = await openRecord(page, 'Ingreso');
@@ -78,6 +77,7 @@ test('sobre anónimo: counted from the keyboard, given its member and named in t
   await bothThemes(page, shot, 'libro', true);
 
   await goTo(page, 'Conciliar');
+  await openWithProposal(page);
   const open = page.getByRole('region', { name: /conciliación abierta/i });
   const titheLine = open.getByRole('group', { name: 'Diezmo de diezmos', exact: true });
   await expect(titheLine).toContainText('Propuesto: 10 % de los diezmos ($100.000), truncado a miles.');

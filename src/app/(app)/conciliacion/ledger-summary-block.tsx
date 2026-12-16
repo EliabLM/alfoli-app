@@ -18,6 +18,10 @@ import { Block } from './block';
 
 const PENDING_IN_THE_BOOK = withQuery('/libro', filtersToQuery({ status: 'PENDING' }));
 
+const HINT = 'Los movimientos pendientes, que son los que se lleva esta conciliación. Toque una fila para verlos uno por uno.';
+
+const MISSING_ONE = 'Si falta alguno, regístrelo en el Libro y aquí aparece al volver.';
+
 const TRANSFERS_ADD_NOTHING = 'Un traslado no cambia el total: la plata solo pasa de un lugar a otro.';
 
 function lineName(line: LedgerRow): string {
@@ -109,7 +113,7 @@ function TotalRow({ label, total }: { label: string; total: SummaryTotal }) {
 export function LedgerSummaryBlock({ summary, canWrite, reloading }: { summary: LedgerSummary; canWrite: boolean; reloading: Reloading }) {
   const row = (label: string, group: SummaryGroup) => <GroupRow label={label} group={group} canWrite={canWrite} />;
   return (
-    <Block title="Lo que trae el libro" hint="Los movimientos pendientes, que son los que se lleva esta conciliación. Toque una fila para verlos uno por uno.">
+    <Block title="Lo que trae el libro" hint={canWrite ? `${HINT} ${MISSING_ONE}` : HINT} anchor="libro">
       <NotLoaded reloading={reloading} what="lo que trae el libro" />
       {reloading.status === 'ready' && (
         <ul className="divide-y divide-border overflow-hidden rounded-lg border border-border">

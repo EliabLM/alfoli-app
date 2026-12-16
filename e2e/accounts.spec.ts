@@ -1,7 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
 import { addMember, showPart } from './count-page';
 import { expectNoSidewaysScroll } from './layout';
-import { accountBalances, openAccountTransfer, openRecord, pickAccount, pickFund, save } from './ledger-page';
+import { accountBalances, openAccountTransfer, openRecord, pickAccount, pickFund, recordIncome, save } from './ledger-page';
 import { goTo } from './navigation';
 import { registerChurch, signInAndAccept } from './own-church';
 import { openWithProposal } from './open-reconciliation';
@@ -45,21 +45,8 @@ test('cuentas: a new Nequi gets a tithe and a transfer, and the real money of th
   await createAccount(page, 'néqui del PASTOR');
   await expect(page.getByText('Ya hay una cuenta «Nequi del pastor». Use otro nombre.')).toBeVisible();
 
-  await goTo(page, 'Conciliar');
-  await openWithProposal(page);
-  await showPart(page, 'Transferencias');
-  const transfers = page.getByRole('region', { name: 'Transferencias' });
-  await transfers.getByLabel('Miembro que diezma').fill('Marta');
-  await transfers.getByLabel('Miembro que diezma').press('Enter');
-  await expect(transfers.getByLabel('Monto')).toBeFocused();
-  await transfers.getByLabel('Monto').pressSequentially('80000');
-  const arrivedAt = transfers.getByRole('radiogroup', { name: 'Cuenta a la que llegó' });
-  await arrivedAt.evaluate((element) => element.scrollIntoView({ block: 'center' }));
-  await pickAccount(arrivedAt, 'Nequi del pastor');
-  await transfers.getByRole('button', { name: 'Guardar transferencia' }).click();
-  await expect(transfers.getByRole('listitem').filter({ hasText: 'Llegó a Nequi del pastor' })).toBeVisible();
-
   await goTo(page, 'Libro');
+  await recordIncome(page, { kind: 'Diezmo', amount: '80000', account: 'Nequi del pastor', member: 'Marta Inventada' });
   const transfer = await openAccountTransfer(page);
   await transfer.getByLabel('Monto').pressSequentially('200000');
   await pickAccount(transfer.getByRole('radiogroup', { name: 'Cuenta de origen' }), 'Nequi del tesorero');
@@ -82,6 +69,7 @@ test('cuentas: a new Nequi gets a tithe and a transfer, and the real money of th
   await expect(moveOut).toHaveCount(0);
 
   await goTo(page, 'Conciliar');
+  await openWithProposal(page);
   await showPart(page, 'Plata real');
   const money = page.getByRole('region', { name: 'Plata real' });
   for (const [name, field, amount] of [

@@ -11,7 +11,6 @@ import {
   listFunds,
   openReconciliation,
   recordAccountTransfer,
-  recordCountTransfer,
   recordIncome,
   renameMoneyAccount,
   setMoneyAccountActive,
@@ -68,16 +67,14 @@ describe('creating an account', () => {
     expect((await catalog()).map(([name]) => name)).toEqual(['Efectivo', 'Nequi del tesorero', 'Zeta', 'Banco', 'Alcancía']);
   });
 
-  it('shows in the book, takes movements and transfers, and gets a line of real money and of the count', async () => {
+  it('shows in the book, takes movements and transfers, and gets a line of real money', async () => {
     const { id } = await create('Nequi del pastor');
     await income(a.nequiId, '300.000');
     await recordAccountTransfer(db, a.treasurerId, {
       date: '2026-12-05', concept: '', amount: '100.000', fundId: offeringsId, fromAccountId: a.nequiId, toAccountId: id,
     });
-    const meeting = await openReconciliation(db, a.treasurerId, new Date('2026-12-06T20:00:00Z'));
-    await recordCountTransfer(db, a.treasurerId, {
-      reconciliationId: meeting.id, kind: 'OFFERING', memberId: '', concept: '', amount: '50.000', accountId: id,
-    });
+    await openReconciliation(db, a.treasurerId, new Date('2026-12-06T20:00:00Z'));
+    await income(id, '50.000');
 
     expect((await getLedger(db, a.treasurerId)).byAccount.find((item) => item.accountId === id)?.balance).toBe(15_000_000n);
     expect((await getReconciliations(db, a.treasurerId)).open?.differences.map((line) => line.name)).toContain('Nequi del pastor');

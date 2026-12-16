@@ -57,18 +57,16 @@ test('sin conexión, los saldos iniciales avisan y conservan lo escrito', async 
   await expect(balances.getByTestId('opening-total')).toHaveText('$500.000');
 });
 
-test('sin conexión, el sobre y la plata real avisan y conservan lo escrito', async ({ page, context }, testInfo) => {
-  await fresh(page, testInfo, 'SinSobre');
+test('sin conexión, el efectivo contado y la plata real avisan y conservan lo escrito', async ({ page, context }, testInfo) => {
+  await fresh(page, testInfo, 'SinContado');
   await openMeeting(page);
-  const envelopes = page.getByRole('region', { name: 'Sobres' });
-  await envelopes.getByRole('checkbox', { name: 'Anónimo' }).check();
-  await envelopes.getByLabel('Monto').pressSequentially('5000');
+  const counted = page.getByRole('region', { name: 'Efectivo contado' });
+  await counted.getByLabel('Billetes contados').pressSequentially('5000');
 
   await context.setOffline(true);
-  await envelopes.getByRole('button', { name: 'Guardar sobre' }).click();
-  await expect(envelopes.getByRole('alert')).toHaveText(UNSURE);
-  await expect(envelopes.getByLabel('Monto')).toHaveValue('5.000');
-  await expect(envelopes.getByRole('checkbox', { name: 'Anónimo' })).toBeChecked();
+  await counted.getByRole('button', { name: 'Guardar efectivo contado' }).click();
+  await expect(counted.getByRole('alert')).toHaveText(NOT_SAVED);
+  await expect(counted.getByLabel('Billetes contados')).toHaveValue('5.000');
 
   await showPart(page, 'Plata real');
   const cash = page.getByRole('region', { name: 'Plata real' }).getByRole('group', { name: 'Efectivo' });

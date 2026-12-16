@@ -5,16 +5,11 @@ import { requireAppAccess } from '@/server/current';
 import { getDb } from '@/server/db';
 import {
   closeReconciliation,
-  correctLooseCash,
-  deleteLooseCash,
   deleteReconciliation,
   noteCountedCash,
   noteRealMoney,
   openOpeningBalances,
   openReconciliation,
-  recordCountTransfer,
-  recordEnvelope,
-  recordLooseCash,
   renameReconciliation,
   saveDistribution,
   saveOpeningBalances,
@@ -51,49 +46,6 @@ const inPlace = (operation: (userId: string) => Promise<unknown>) =>
   runTreasuryAction('/conciliacion', operation, { revalidate: false });
 
 const text = (form: FormData, name: string) => String(form.get(name) ?? '');
-
-export async function recordEnvelopeAction(_state: FormState, form: FormData): Promise<FormState> {
-  return inPlace((userId) =>
-    recordEnvelope(getDb(), userId, {
-      submissionId: text(form, 'submissionId'),
-      reconciliationId: text(form, 'reconciliationId'),
-      memberId: text(form, 'memberId'),
-      anonymous: form.get('anonymous') === 'on',
-      amount: text(form, 'amount'),
-    }),
-  );
-}
-
-export async function recordCountTransferAction(_state: FormState, form: FormData): Promise<FormState> {
-  return inPlace((userId) =>
-    recordCountTransfer(getDb(), userId, {
-      submissionId: text(form, 'submissionId'),
-      reconciliationId: text(form, 'reconciliationId'),
-      kind: text(form, 'kind'),
-      memberId: text(form, 'memberId'),
-      anonymous: form.get('anonymous') === 'on',
-      concept: text(form, 'concept'),
-      amount: text(form, 'amount'),
-      accountId: text(form, 'accountId'),
-    }),
-  );
-}
-
-export async function saveLooseCashAction(_state: FormState, form: FormData): Promise<FormState> {
-  const input = { reconciliationId: text(form, 'reconciliationId'), amount: text(form, 'amount'), concept: text(form, 'concept') };
-  const entryId = text(form, 'entryId');
-  return inPlace((userId) =>
-    entryId
-      ? correctLooseCash(getDb(), userId, { ...input, entryId })
-      : recordLooseCash(getDb(), userId, { ...input, submissionId: text(form, 'submissionId') }),
-  );
-}
-
-export async function deleteLooseCashAction(_state: FormState, form: FormData): Promise<FormState> {
-  return inPlace((userId) =>
-    deleteLooseCash(getDb(), userId, { reconciliationId: text(form, 'reconciliationId'), entryId: text(form, 'entryId') }),
-  );
-}
 
 export async function noteCountedCashAction(_state: FormState, form: FormData): Promise<FormState> {
   return inPlace((userId) =>

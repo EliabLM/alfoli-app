@@ -5,9 +5,16 @@ const REPORT: SaveReport = { at: '2026-12-16T17:40:00.000Z', form: 'income', ms:
 
 describe('el registro de un guardado que no terminó bien (issue 338)', () => {
   it('acepta la hora, el formulario, la duración y cómo terminó', () => {
-    const reports: SaveReport[] = [REPORT, { ...REPORT, form: 'envelope', ms: 0, outcome: 'failed' }, { ...REPORT, outcome: 'unshown' }];
+    const reports: SaveReport[] = [REPORT, { ...REPORT, form: 'expense', ms: 0, outcome: 'failed' }, { ...REPORT, outcome: 'unshown' }];
 
     expect(parseSaveReports(reports)).toEqual(reports);
+  });
+
+  it('deja por fuera solo el de un formulario que ya no existe (issue 335)', () => {
+    const last: SaveReport = { ...REPORT, form: 'expense' };
+
+    expect(parseSaveReports([REPORT, { ...REPORT, form: 'envelope' }, last])).toEqual([REPORT, last]);
+    expect(parseSaveReports([REPORT, { ...REPORT, form: 'envelope', concept: 'Diezmo inventado' }])).toBeNull();
   });
 
   it.each([

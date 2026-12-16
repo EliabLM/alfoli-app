@@ -80,9 +80,9 @@ Antes de trabajar, lee `GLOSSARY.md` y `docs/agents/` (issue tracker, etiquetas 
 | Traslado entre cuentas | `AccountTransfer` (movimiento `ACCOUNT_TRANSFER`) |
 | Conciliación | `Reconciliation` |
 | Título de la conciliación | `title` (de `Reconciliation`) |
-| Conteo | `Count` |
-| Sobre | `Envelope` |
-| Efectivo suelto | `LooseCash` |
+| Conteo | `count` (`COUNT_PARTS` en la pantalla) |
+| Sobre | `envelopes` (de `CountedCash` y `TitheTotals`) |
+| Efectivo suelto | `looseCashOfId` (marca antigua de `Entry`, que ya no se escribe) |
 | Efectivo contado | `countedCash` |
 | Plata real | `RealMoney` |
 | Resumen de la quincena | `FortnightSummary` |

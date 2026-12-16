@@ -1,62 +1,23 @@
-import { expect, test, type Locator, type Page } from '@playwright/test';
-import { addMember, countEnvelope } from './count-page';
+import { expect, test, type Locator } from '@playwright/test';
+import { addMember } from './count-page';
 import { expectNoSidewaysScroll } from './layout';
-import { openRecord, pickFund } from './ledger-page';
-import { goTo } from './navigation';
+import { openRecord, pickFund, recordInTheBook } from './ledger-page';
 import { bothThemes, cutAfterSaving } from './offline';
 import { registerChurch, signInAndAccept } from './own-church';
-import { openWithProposal } from './open-reconciliation';
 
-const totalsOf = (scope: Page | Locator) => scope.getByRole('region', { name: 'Totales de diezmos' });
+const totalsOf = (scope: Locator) => scope.getByRole('region', { name: 'Totales de diezmos' });
 
 test('totales de diezmos sin conexión: says they did not load, and retrying brings them back', async ({ page }, testInfo) => {
   test.slow();
   const church = registerChurch('SinTotales', 'Rosa Sin Red', `${testInfo.project.name} ${testInfo.retry} ${Date.now()}`);
   await signInAndAccept(page, church);
   for (const name of ['Familia Ríos Prueba', 'Marta Inventada']) await addMember(page, name);
-  await goTo(page, 'Conciliar');
-  await openWithProposal(page);
+  await recordInTheBook(page, { kind: 'Diezmo', amount: '200000', member: 'Marta Inventada' });
 
-  const envelopes = page.getByRole('region', { name: 'Sobres' });
-  const totals = totalsOf(page);
-  const fortnight = totals.getByTestId('fortnight-tithes');
-  await countEnvelope(envelopes, 'Familia Ríos Prueba', '120000');
-  await expect(fortnight).toHaveText('$120.000');
-
-  let restore = await cutAfterSaving(page);
-  await envelopes.getByLabel('Miembro que diezma').fill('marta');
-  await envelopes.getByRole('option', { name: /Marta Inventada/ }).click();
-  await envelopes.getByLabel('Monto').pressSequentially('80000');
-  await envelopes.getByRole('button', { name: 'Guardar sobre' }).click();
-
-  await expect(page.getByText('No pudimos cargar los sobres')).toBeVisible();
-  await expect(envelopes.getByText('Revise la conexión a internet e intente de nuevo.')).toBeVisible();
-  await expect(page.getByRole('status').filter({ hasText: 'Sobre guardado.' })).toBeVisible();
-  await expect(totals.getByText('Diezmos de la quincena')).toBeVisible();
-  await expect(fortnight).toHaveCount(0);
-  await expect(totals.getByTestId('previous-tithes-balance')).toHaveCount(0);
-  await expect(envelopes.getByTestId('envelopes-total')).toHaveCount(0);
-  await expect(envelopes.getByRole('button', { name: 'Guardar sobre' })).toBeHidden();
-  await expectNoSidewaysScroll(page);
-  await totals.scrollIntoViewIfNeeded();
-  await bothThemes(page, (file) => testInfo.outputPath(file), 'no-cargo-sobres');
-
-  await envelopes.getByRole('button', { name: 'Intentar de nuevo' }).click();
-  await expect(page.getByText('No pudimos cargar los sobres')).toBeVisible();
-  await expect(fortnight).toHaveCount(0);
-
-  await restore();
-  await envelopes.getByRole('button', { name: 'Intentar de nuevo' }).click();
-  await expect(fortnight).toHaveText('$200.000');
-  await expect(page.getByText('No pudimos cargar los sobres')).toHaveCount(0);
-  await expect(envelopes.getByTestId('envelopes-total')).toHaveText('$200.000');
-  await expect(envelopes.getByRole('button', { name: 'Guardar sobre' })).toBeVisible();
-
-  await page.goto('/libro');
   const form = await openRecord(page, 'Ingreso');
   await pickFund(form, 'Diezmo');
   await expect(totalsOf(form).getByTestId('fortnight-tithes')).toHaveText('$200.000');
-  restore = await cutAfterSaving(page);
+  const restore = await cutAfterSaving(page);
   await form.getByRole('radio', { name: /^Nequi del tesorero/ }).check({ force: true });
   await form.getByLabel('Miembro que diezma').fill('rios');
   await form.getByRole('option', { name: /Familia Ríos Prueba/ }).click();

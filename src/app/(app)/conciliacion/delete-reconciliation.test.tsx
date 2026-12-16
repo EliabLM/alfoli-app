@@ -1,10 +1,9 @@
 import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { fortnightSummary } from '@/domain/fortnight-summary';
-import { countedCashCheck, countSheet } from '@/domain/count';
+import { countedCashCheck } from '@/domain/count';
 import { ledgerSummary } from '@/domain/ledger-summary';
 import { openingBalanceSheet } from '@/domain/opening-balance';
-import { titheTotals } from '@/domain/tithe-of-tithes';
 import type { FormState } from '../form-state';
 import { deleteReconciliationAction } from './actions';
 import { DeleteReconciliation } from './delete-reconciliation';
@@ -18,20 +17,12 @@ vi.mock('./actions', () => ({
   openOpeningBalancesAction: vi.fn(),
   closeReconciliationAction: vi.fn(),
   deleteReconciliationAction: vi.fn(),
-  recordEnvelopeAction: vi.fn(),
-  recordCountTransferAction: vi.fn(),
-  saveLooseCashAction: vi.fn(),
-  deleteLooseCashAction: vi.fn(),
   noteCountedCashAction: vi.fn(),
   noteRealMoneyAction: vi.fn(),
   saveOpeningBalancesAction: vi.fn(),
   saveDistributionAction: vi.fn(),
 }));
-vi.mock('../libro/actions', () => ({
-  recordExpenseAction: vi.fn(),
-  recordIncomeAction: vi.fn(),
-  recordAccountTransferAction: vi.fn(),
-}));
+vi.mock('../libro/actions', () => ({}));
 vi.mock('../miembros/actions', () => ({}));
 
 const remove = vi.mocked(deleteReconciliationAction);
@@ -66,11 +57,9 @@ const meeting = (opening: boolean): Meeting => ({
     openedAt: new Date('2026-12-16T12:00:00Z'),
     closedAt: null,
     pending: [],
-    count: countSheet([], [], [], 'r-1', []),
     ledgerSummary: ledgerSummary([], [], [], []),
-    accounts: [],
     differences: [],
-    countedCash: countedCashCheck([], [], 'r-1', null, []),
+    countedCash: countedCashCheck([], [], null, []),
     summary: fortnightSummary([], [], null),
     openingSheet: opening ? openingBalanceSheet([], [], []) : null,
     distribution: null,
@@ -78,14 +67,12 @@ const meeting = (opening: boolean): Meeting => ({
   canLoadOpening: false,
   people: [],
   skipped: [],
-  incomeDate: '2026-12-15',
-  titheTotals: titheTotals([], [], null, []),
 });
 
 async function show(initial: Meeting, canWrite: boolean) {
   const load = async () => initial;
   await act(async () => {
-    render(<ReconciliationView initial={initial} canWrite={canWrite} funds={[]} ministries={[]} lineItems={[]} members={[]} today="2026-12-16" load={load} />);
+    render(<ReconciliationView initial={initial} canWrite={canWrite} load={load} />);
   });
 }
 

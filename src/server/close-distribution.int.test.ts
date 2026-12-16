@@ -264,8 +264,8 @@ describe('closing a reconciliation with its distribution', () => {
     const minutes = (await getMinutes(db, a.treasurerId, meeting.id))!;
     expect(minutes.sheet.distribution).toMatchObject({ available: pesos(7_237_500), distributed: pesos(4_594_000), left: pesos(2_643_500) });
     await openReconciliation(db, a.treasurerId, NEXT_MEETING);
-    const { titheTotals, open } = await getReconciliations(db, a.treasurerId);
-    expect(titheTotals.previous.balance).toBe(pesos(2_643_500));
+    const { open } = await getReconciliations(db, a.treasurerId);
+    expect((await getLedger(db, a.treasurerId)).titheTotals.previous.balance).toBe(pesos(2_643_500));
     expect(open!.summary.previous.balance).toBe(pesos(2_643_500));
   });
 });

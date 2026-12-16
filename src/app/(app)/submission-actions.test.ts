@@ -1,6 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { revalidatePath } from 'next/cache';
-import { recordCountTransferAction, recordEnvelopeAction, saveLooseCashAction } from './conciliacion/actions';
 import { recordOutflowAction } from './fondos/actions';
 import { INITIAL_FORM_STATE } from './form-state';
 import { recordAccountTransferAction, recordExpenseAction, recordIncomeAction } from './libro/actions';
@@ -9,9 +8,6 @@ const service = vi.hoisted(() => ({
   recordIncome: vi.fn(),
   recordExpense: vi.fn(),
   recordAccountTransfer: vi.fn(),
-  recordEnvelope: vi.fn(),
-  recordLooseCash: vi.fn(),
-  recordCountTransfer: vi.fn(),
   recordOutflow: vi.fn(),
 }));
 
@@ -36,9 +32,6 @@ describe('el identificador del envío llega al servicio (issue 301)', () => {
     ['ingreso', recordIncomeAction, service.recordIncome],
     ['gasto', recordExpenseAction, service.recordExpense],
     ['traslado entre cuentas', recordAccountTransferAction, service.recordAccountTransfer],
-    ['sobre', recordEnvelopeAction, service.recordEnvelope],
-    ['ofrenda en efectivo', saveLooseCashAction, service.recordLooseCash],
-    ['transferencia del conteo', recordCountTransferAction, service.recordCountTransfer],
   ])('%s', async (_, action, record) => {
     const form = new FormData();
     form.set('submissionId', ID);

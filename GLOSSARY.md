@@ -111,7 +111,7 @@ Cada uno de los tres rubros que toda iglesia tiene: **Diezmo de diezmos** (trasl
 _Avoid_: rubro por defecto, rubro del sistema
 
 **Diezmo de diezmos**:
-La primera línea del **Reparto**: el traslado del **Fondo General** al fondo propio que lleva el mismo nombre. Cada reparto tiene como máximo una: mientras esté, «Agregar línea» no la ofrece, y la app no guarda ni cierra un reparto con dos. La app propone el 10 % de los diezmos de la conciliación (anónimos incluidos y descontadas las anulaciones), truncado a miles; el tesorero puede cambiarlo, dejarlo en cero o quitar la línea, y volver a la propuesta con «Usar». Mientras nadie toque el reparto, la propuesta sigue lo que se vaya contando; no se copia de la reunión anterior. No se ve en el conteo ni en el resumen de la quincena. Lo no trasladado no queda pendiente. La conciliación de los saldos iniciales no tiene reparto: si toma diezmos, no traslada su 10 %, que se queda en el **Fondo General** y la reunión siguiente no lo propone. Las actas cerradas antes muestran su traslado como una línea del reparto.
+La primera línea del **Reparto**: el traslado del **Fondo General** al fondo propio que lleva el mismo nombre. Cada reparto tiene como máximo una: mientras esté, «Agregar línea» no la ofrece, y la app no guarda ni cierra un reparto con dos. La app propone el 10 % de los diezmos de la conciliación (anónimos incluidos y descontadas las anulaciones), truncado a miles; el tesorero puede cambiarlo, dejarlo en cero o quitar la línea, y volver a la propuesta con «Usar». Mientras nadie toque el reparto, la propuesta sigue lo que se vaya registrando en el **Libro**; no se copia de la reunión anterior. No se ve en el conteo ni en el resumen de la quincena. Lo no trasladado no queda pendiente. La conciliación de los saldos iniciales no tiene reparto: si toma diezmos, no traslada su 10 %, que se queda en el **Fondo General** y la reunión siguiente no lo propone. Las actas cerradas antes muestran su traslado como una línea del reparto.
 _Avoid_: ofrenda de alabanzas, diezmo del diezmo
 
 **Reparto**:
@@ -135,15 +135,15 @@ El resumen de los movimientos pendientes en una conciliación abierta, que son l
 _Avoid_: resumen de la quincena, pendientes del libro
 
 **Conteo**:
-El acto de contar la plata dentro de una conciliación: los sobres (cada diezmo), el efectivo suelto y las transferencias, por separado, y el efectivo contado. Cada transferencia lleva la cuenta a la que llegó. Las transferencias son las que ya estaban en el libro y las que se registran en la reunión (diezmo o diezmo anónimo, u ofrenda), que quedan en el libro con la fecha de la quincena. Junta varios cultos y no se segmenta por culto.
+El acto de contar la plata dentro de una conciliación: se anota el **Efectivo contado** y la **Plata real** de cada cuenta, y el **Resumen de la quincena** dice cuánto entró. No registra movimientos: los diezmos, las ofrendas y los gastos ya vienen del **Libro**, y lo que falte se registra allá. Junta varios cultos y no se segmenta por culto.
 _Avoid_: arqueo, cierre de caja, culto
 
 **Sobre**:
-El diezmo en efectivo de una persona o familia, que se abre y se anota uno por uno durante el conteo, con su miembro o como diezmo anónimo.
+El diezmo en efectivo de una persona o familia. Se registra en el **Libro**, uno por uno, con su miembro o como diezmo anónimo. Todo diezmo en la cuenta Efectivo cuenta como sobre en el efectivo contado y en los totales de diezmos.
 _Avoid_: ofrenda, comprobante
 
 **Efectivo suelto**:
-La ofrenda en efectivo que llegó sin sobre. En el conteo puede anotarse en varias partes, cada una con su monto y un concepto opcional («Ofrenda suelta» si no lleva); mientras esté pendiente, cada parte se corrige o se borra.
+La ofrenda en efectivo que llegó sin sobre. Se registra en el **Libro** como una ofrenda en la cuenta Efectivo, en uno o varios movimientos. Los conteos de antes la anotaban en la reunión, con el concepto «Ofrenda suelta» si no llevaba otro; esos movimientos se ven y se corrigen como cualquier ofrenda.
 _Avoid_: caja menor, sobrante
 
 **Efectivo contado**:
@@ -151,7 +151,7 @@ El total de billetes que se cuenta en la reunión. Se compara con lo registrado 
 _Avoid_: plata real, arqueo, conteo de billetes
 
 **Resumen de la quincena**:
-Las cinco líneas de la hoja de la reunión, al final del conteo: **Diezmo** (los diezmos de la conciliación, en efectivo y por transferencia, anónimos incluidos), **Ofrenda** (las ofrendas, en todas las cuentas), **Total quincena** (la suma de las dos), **Saldo anterior** (el saldo del **Fondo General**, como quedó al cerrar la última conciliación; antes de la primera, su saldo inicial, o cero) y **Total** (Total quincena más Saldo anterior). Son cifras netas: una anulación de un diezmo o de una ofrenda resta. No se guarda: se calcula con el libro. Su Saldo anterior es el mismo **Saldo anterior** de los totales de diezmos.
+Las cinco líneas de la hoja de la reunión, la última parte del conteo: **Diezmo** (los diezmos de la conciliación, en efectivo y por transferencia, anónimos incluidos), **Ofrenda** (las ofrendas, en todas las cuentas), **Total quincena** (la suma de las dos), **Saldo anterior** (el saldo del **Fondo General**, como quedó al cerrar la última conciliación; antes de la primera, su saldo inicial, o cero) y **Total** (Total quincena más Saldo anterior). Son cifras netas: una anulación de un diezmo o de una ofrenda resta. No se guarda: se calcula con el libro. Su Saldo anterior es el mismo **Saldo anterior** de los totales de diezmos.
 _Avoid_: balance, informe, cierre de la quincena
 
 **Plata real**:
@@ -163,11 +163,11 @@ Plata real menos lo que dice el libro del **Fondo General**, por cuenta. Si es n
 _Avoid_: descuadre, ajuste, faltante (como nombre del campo)
 
 **Conciliación**:
-La reunión con los pastores que cierra una quincena. Se lleva todos los movimientos pendientes hasta ese momento, sin importar su fecha; contiene el conteo, compara el saldo de cada cuenta del libro con su plata real, deja constancia de las diferencias en su acta y pasa su **Reparto** al libro. Para cerrarla hay que marcar al menos un presente. Una vez cerrada, sus movimientos no se editan; solo se anulan. Mientras está abierta se puede borrar, menos la de los saldos iniciales: se va lo anotado en ella, sus movimientos siguen pendientes en el **Libro** y la Bitácora guarda su título.
+La reunión con los pastores que cierra una quincena. Se lleva todos los movimientos pendientes hasta ese momento, sin importar su fecha; no registra ninguno, porque eso se hace en el **Libro**. Contiene el conteo, compara el saldo de cada cuenta del libro con su plata real, deja constancia de las diferencias en su acta y pasa su **Reparto** al libro. Para cerrarla hay que marcar al menos un presente. Una vez cerrada, sus movimientos no se editan; solo se anulan. Mientras está abierta se puede borrar, menos la de los saldos iniciales: se va lo anotado en ella, sus movimientos siguen pendientes en el **Libro** y la Bitácora guarda su título.
 _Avoid_: cierre, arqueo, auditoría
 
 **Quincena**:
-La fecha de corte de una conciliación: el último 15 o fin de mes ya pasado el día de la reunión. Con ella se propone el **Título de la conciliación**. La reunión del 6 de diciembre es la «quincena del 30 de noviembre» aunque incluya plata del 4 de diciembre. No es un rango de fechas. Una reunión el mismo día 15 o el último día del mes toma la quincena anterior, porque ese día aún no ha pasado: la del 15 de diciembre es la «quincena del 30 de noviembre» y la del 31 de diciembre, la «quincena del 15 de diciembre». La conciliación de los saldos iniciales es la excepción: toma la quincena de la fecha de los saldos (la última reunión en papel) y no la del día en que se cargan, y desde ella se cuentan las quincenas saltadas. En los filtros, los atajos «Esta quincena» y «Quincena anterior» sí son rangos de fechas: la mitad del mes en la que cae hoy (del 1 al 15 o del 16 a fin de mes) y la que le precede.
+La fecha de corte de una conciliación: el último 15 o fin de mes ya pasado el día de la reunión. Con ella se propone el **Título de la conciliación**. Es también la fecha que el **Libro** propone para un ingreso mientras la conciliación está abierta. La reunión del 6 de diciembre es la «quincena del 30 de noviembre» aunque incluya plata del 4 de diciembre. No es un rango de fechas. Una reunión el mismo día 15 o el último día del mes toma la quincena anterior, porque ese día aún no ha pasado: la del 15 de diciembre es la «quincena del 30 de noviembre» y la del 31 de diciembre, la «quincena del 15 de diciembre». La conciliación de los saldos iniciales es la excepción: toma la quincena de la fecha de los saldos (la última reunión en papel) y no la del día en que se cargan, y desde ella se cuentan las quincenas saltadas. En los filtros, los atajos «Esta quincena» y «Quincena anterior» sí son rangos de fechas: la mitad del mes en la que cae hoy (del 1 al 15 o del 16 a fin de mes) y la que le precede.
 _Avoid_: corte, periodo
 
 **Título de la conciliación**:

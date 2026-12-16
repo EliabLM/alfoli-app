@@ -14,6 +14,7 @@ import {
   getMinutes,
   getReconciliations,
   listFunds,
+  listMoneyAccounts,
   noteRealMoney,
   openReconciliation,
   recordAccountTransfer,
@@ -59,8 +60,7 @@ async function closeMeeting() {
   return meeting.id;
 }
 
-const cashLine = <T extends { accountId: string } | { id: string }>(lines: T[]) =>
-  lines.find((line) => ('accountId' in line ? line.accountId : line.id) === a.cashId);
+const cashLine = <T extends { accountId: string }>(lines: T[]) => lines.find((line) => line.accountId === a.cashId);
 
 describe('the reconciliation compares the real money with the fund General only', () => {
   it('shows no difference when an outflow of a set-aside fund took money out of the count', async () => {
@@ -72,7 +72,7 @@ describe('the reconciliation compares the real money with the fund General only'
     const { open } = await getReconciliations(db, a.treasurerId, new Date('2026-12-20T21:00:00Z'));
 
     expect(cashLine(open!.differences)).toMatchObject({ expected: 90_000_000n, real: 90_000_000n, difference: 0n });
-    expect(cashLine(open!.accounts)).toMatchObject({ balance: 90_000_000n });
+    expect((await listMoneyAccounts(db, a.treasurerId)).find((account) => account.kind === 'CASH')).toMatchObject({ balance: 90_000_000n });
   });
 
   it('keeps the control of the minutes of a reconciliation closed since then with the General only', async () => {

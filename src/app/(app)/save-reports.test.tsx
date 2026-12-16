@@ -56,7 +56,7 @@ describe('anotar un guardado que no terminó bien (issue 338)', () => {
 describe('enviar lo anotado (issue 338)', () => {
   it('lo envía junto y lo suelta', async () => {
     noteSave('income', NOW.getTime() - 20_000, 'expired');
-    noteSave('envelope', NOW.getTime() - 300, 'failed');
+    noteSave('expense', NOW.getTime() - 300, 'failed');
     const reports = kept();
 
     await sendReports();
@@ -102,6 +102,17 @@ describe('enviar lo anotado (issue 338)', () => {
 
     expect(server).toHaveBeenCalledTimes(1);
     expect(kept().map((report: { form: string }) => report.form)).toEqual(['expense']);
+  });
+
+  it('envía los demás aunque quede uno de un formulario que ya no existe (issue 335)', async () => {
+    const old = { at: '2026-12-16T17:00:00.000Z', form: 'retired-form', ms: 300, outcome: 'failed' };
+    const income = { ...old, form: 'income' };
+    localStorage.setItem(REPORTS_KEY, JSON.stringify([old, income]));
+
+    await sendReports();
+
+    expect(server).toHaveBeenCalledExactlyOnceWith('/api/save-reports', expect.objectContaining({ body: JSON.stringify([income]) }));
+    expect(localStorage.getItem(REPORTS_KEY)).toBeNull();
   });
 
   it('lo que otro dejó mal escrito en el equipo se descarta sin enviarlo', async () => {

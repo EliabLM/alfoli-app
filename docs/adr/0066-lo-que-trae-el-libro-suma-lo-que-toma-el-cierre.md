@@ -11,7 +11,7 @@ Los saldos iniciales tienen su propia pantalla, y ahí no sale el bloque.
 ## Considered Options
 
 - **Dejar en «Otros» solo traslados entre cuentas y anulaciones:** es lo que dice el spec ([#330](https://github.com/EliabLM/alfoli-app/issues/330)), pero un pendiente viejo de otro fondo no saldría en ninguna fila.
-- **Restar cada anulación de su fila:** el total de los diezmos sería el del resumen, pero no coincidiría con los sobres que se cuentan.
+- **Restar cada anulación de su fila:** el total de los diezmos sería el del resumen, pero no coincidiría con los diezmos que se registraron.
 - **Una fila para todo lo que no cabe en las demás (elegida).**
 
 ## En la pantalla

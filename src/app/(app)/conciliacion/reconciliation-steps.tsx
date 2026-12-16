@@ -4,7 +4,8 @@ import { useEffect, useState } from 'react';
 import { cn } from '@/lib/utils';
 
 const STEPS = [
-  ['conteo', 'Conteo'],
+  ['libro', 'Libro'],
+  ['efectivo-contado', 'Efectivo contado'],
   ['plata-real', 'Plata real'],
   ['reparto', 'Reparto'],
   ['cerrar', 'Cerrar'],
@@ -15,7 +16,7 @@ type Step = (typeof STEPS)[number][0];
 export const STEP_EVENT = 'reconciliation-step';
 
 export function ReconciliationSteps() {
-  const [current, setCurrent] = useState<Step>('conteo');
+  const [current, setCurrent] = useState<Step>('libro');
 
   useEffect(() => {
     if (typeof IntersectionObserver === 'undefined') return;

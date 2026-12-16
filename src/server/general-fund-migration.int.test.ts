@@ -342,7 +342,8 @@ const migrateMoving = async () => {
 };
 
 async function bookNow({ userId, closedIds }: Church) {
-  const { open, titheTotals } = await getReconciliations(db, userId, new Date('2026-12-16T15:00:00Z'));
+  const { open } = await getReconciliations(db, userId, new Date('2026-12-16T15:00:00Z'));
+  const { titheTotals } = await getLedger(db, userId);
   const minutes = await Promise.all(closedIds.map(async (id) => (await getMinutes(db, userId, id))!));
   return { summary: open!.summary, titheTotals, minutes };
 }

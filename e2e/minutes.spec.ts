@@ -10,9 +10,9 @@ import {
   openReconciliation,
   reverseEntry,
 } from '../src/server/treasury';
-import { addMember, countEnvelope, countOffering, showPart } from './count-page';
+import { addMember, showPart } from './count-page';
 import { expectContentToFit, expectNoSidewaysScroll } from './layout';
-import { entryLine, openRecord, pickFund, save } from './ledger-page';
+import { entryLine, openRecord, pickFund, recordIncome, save } from './ledger-page';
 import { goTo, signOut } from './navigation';
 import { registerChurch, signInAndAccept } from './own-church';
 import { openWithProposal } from './open-reconciliation';
@@ -254,11 +254,11 @@ test('acta completa: close with a distribution, read the minutes, print them and
   });
   await page.reload();
   await recordExpense(page, 'Compra de bombillos', '30000');
+  await recordIncome(page, { kind: 'Diezmo', amount: '200000', member: 'Familia Ríos Prueba' });
+  await recordIncome(page, { kind: 'Ofrenda', amount: '50000' });
 
   await goTo(page, 'Conciliar');
   await openWithProposal(page);
-  await countEnvelope(page.getByRole('region', { name: 'Sobres' }), 'Familia Ríos Prueba', '200000');
-  await countOffering(page.getByRole('region', { name: 'Ofrendas en efectivo' }), '50000');
   await expect(page.getByLabel('Monto de Diezmo de diezmos en Efectivo')).toHaveValue('20.000');
   await showPart(page, 'Plata real');
   const cash = page.getByRole('region', { name: 'Plata real' }).getByRole('group', { name: 'Efectivo' });

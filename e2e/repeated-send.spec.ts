@@ -1,12 +1,10 @@
 import { expect, test, type Page, type TestInfo } from '@playwright/test';
 import { createDb } from '../src/server/db';
 import { createFund } from '../src/server/treasury';
-import { showPart } from './count-page';
 import { sendLosingTheResponse } from './lost-response';
 import { entryLine, openAccountTransfer, openRecord, pickAccount, pickFund } from './ledger-page';
 import { goTo } from './navigation';
 import { registerChurch, signInAndAccept } from './own-church';
-import { openWithProposal } from './open-reconciliation';
 
 async function fresh(page: Page, testInfo: TestInfo, kind: string) {
   const church = registerChurch(kind, `Rosa ${kind}`, `${testInfo.project.name} ${testInfo.retry} ${Date.now()}`);
@@ -23,46 +21,6 @@ async function setAsideFund(email: string) {
     await db.$disconnect();
   }
 }
-
-test('repetir un envío sin respuesta en el conteo no registra la plata dos veces', async ({ page }, testInfo) => {
-  await fresh(page, testInfo, 'RepiteConteo');
-  await goTo(page, 'Conciliar');
-  await openWithProposal(page);
-  await expect(page.getByRole('region', { name: 'Reparto', exact: true }).getByRole('button', { name: 'Agregar' })).toBeEnabled();
-
-  await showPart(page, 'Sobres');
-  const envelopes = page.getByRole('region', { name: 'Sobres' });
-  const envelope = async () => {
-    await envelopes.getByRole('checkbox', { name: 'Anónimo' }).check();
-    await envelopes.getByLabel('Monto').pressSequentially('5000');
-  };
-  await envelope();
-  await sendLosingTheResponse(page, envelopes, 'Guardar sobre');
-  await envelopes.getByRole('button', { name: 'Guardar sobre' }).click();
-  await expect(envelopes.getByLabel('Monto')).toHaveValue('');
-  await expect(envelopes.getByTestId('envelopes-total')).toHaveText('$5.000');
-
-  await envelope();
-  await envelopes.getByRole('button', { name: 'Guardar sobre' }).click();
-  await expect(envelopes.getByTestId('envelopes-total')).toHaveText('$10.000');
-
-  await showPart(page, 'Ofrendas');
-  const offerings = page.getByRole('region', { name: 'Ofrendas en efectivo' });
-  await offerings.getByLabel('Monto').pressSequentially('3000');
-  await sendLosingTheResponse(page, offerings, 'Guardar ofrenda');
-  await offerings.getByRole('button', { name: 'Guardar ofrenda' }).click();
-  await expect(offerings.getByLabel('Monto')).toHaveValue('');
-  await expect(offerings.getByTestId('loose-cash-total')).toHaveText('$3.000');
-
-  await showPart(page, 'Transferencias');
-  const transfers = page.getByRole('region', { name: 'Transferencias' });
-  await transfers.getByRole('radio', { name: 'Ofrenda' }).check({ force: true });
-  await transfers.getByLabel('Monto').pressSequentially('7000');
-  await sendLosingTheResponse(page, transfers, 'Guardar transferencia');
-  await transfers.getByRole('button', { name: 'Guardar transferencia' }).click();
-  await expect(transfers.getByLabel('Monto')).toHaveValue('');
-  await expect(transfers.getByTestId('transfers-offerings')).toHaveText('$7.000');
-});
 
 test('repetir un envío sin respuesta en el Libro no registra la plata dos veces', async ({ page }, testInfo) => {
   await fresh(page, testInfo, 'RepiteLibro');
