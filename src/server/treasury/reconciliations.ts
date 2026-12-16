@@ -363,7 +363,7 @@ export function openReconciliation(
   now: Date = new Date(),
   input: { title?: string } = {},
 ): Promise<Reconciliation> {
-  return open(db, userId, now, (existing) => planOpen(existing, now));
+  return open(db, userId, now, (existing) => planOpen(existing, now, input.title));
 }
 
 export function openOpeningBalances(db: Db, userId: string, now: Date = new Date()): Promise<Reconciliation> {
