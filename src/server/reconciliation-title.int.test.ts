@@ -1,6 +1,7 @@
 import { afterAll, beforeEach, describe, expect, it } from 'vitest';
 import { appPool, asApp, ownerPool, resetDatabase } from '@/test/db';
 import { auditLog, church as makeChurch, type Church } from '@/test/church';
+import { meanwhile } from '@/test/concurrent';
 import { createDb } from './db';
 import {
   closeReconciliation,
@@ -13,8 +14,10 @@ import {
   listAuditLog,
   listClosedReconciliations,
   listFunds,
+  openOpeningBalances,
   openReconciliation,
   recordIncome,
+  renameReconciliation,
   reverseEntry,
 } from './treasury';
 
@@ -172,5 +175,113 @@ describe('opening with a title written by the treasurer (issue 332)', () => {
     await openWith('Quincena del 31-dic-2030');
 
     expect((await getReconciliations(db, a.treasurerId, now)).skipped).toEqual(['2026-11-30']);
+  });
+});
+
+describe('changing the title of the open reconciliation (issue 332)', () => {
+  const now = new Date('2026-12-16T20:00:00Z');
+  let id: string;
+
+  beforeEach(async () => {
+    id = (await openReconciliation(db, a.treasurerId, now)).id;
+  });
+
+  const rename = (title: string, userId = a.treasurerId, on = db) => renameReconciliation(on, userId, { reconciliationId: id, title });
+  const titleNow = async () => (await getReconciliations(db, a.pastorId)).open?.title;
+  const changes = async () => (await auditLog(a.churchId)).filter((row) => row.action === 'reconciliation.titleChanged');
+
+  it('saves it with its audit record, and the Inicio and the list say it', async () => {
+    await rename('  Reunión inventada ');
+
+    expect(await titleNow()).toBe('Reunión inventada');
+    expect(await changes()).toEqual([
+      {
+        userId: a.treasurerId,
+        action: 'reconciliation.titleChanged',
+        entity: 'Reconciliation',
+        entityId: id,
+        before: { title: 'Quincena del 15-dic-2026' },
+        after: { title: 'Reunión inventada' },
+      },
+    ]);
+    expect((await getHome(db, a.pastorId, now)).nextMeeting).toMatchObject({ title: 'Reunión inventada' });
+    await close(a, id);
+    expect((await listClosedReconciliations(db, a.pastorId)).rows.map((row) => row.title)).toEqual(['Reunión inventada']);
+  });
+
+  it('left blank goes back to the proposal of its fortnight', async () => {
+    await rename('Reunión inventada');
+    await rename('   ');
+
+    expect(await titleNow()).toBe('Quincena del 15-dic-2026');
+    expect(await changes()).toHaveLength(2);
+  });
+
+  it('saved as it was writes nothing', async () => {
+    await rename('Quincena del 15-dic-2026');
+
+    expect(await changes()).toEqual([]);
+  });
+
+  it('over 80 characters changes nothing', async () => {
+    await expect(rename('x'.repeat(81))).rejects.toMatchObject({ errors: ['El título debe tener como máximo 80 caracteres.'] });
+
+    expect(await titleNow()).toBe('Quincena del 15-dic-2026');
+    expect(await changes()).toEqual([]);
+  });
+
+  it('is refused once closed', async () => {
+    await close(a, id);
+
+    await expect(rename('Tarde')).rejects.toMatchObject({ errors: ['La conciliación ya está cerrada: no se reabre.'] });
+
+    expect((await getMinutes(db, a.pastorId, id))!.title).toBe('Quincena del 15-dic-2026');
+    expect(await changes()).toEqual([]);
+  });
+
+  it('is refused to a pastor', async () => {
+    await expect(rename('Del pastor', a.pastorId)).rejects.toMatchObject({ errors: [expect.any(String)] });
+
+    expect(await titleNow()).toBe('Quincena del 15-dic-2026');
+    expect(await changes()).toEqual([]);
+  });
+
+  it('is refused to the treasurer of another church', async () => {
+    await expect(rename('De la otra', b.treasurerId)).rejects.toMatchObject({ errors: ['No hay una conciliación abierta.'] });
+
+    expect(await titleNow()).toBe('Quincena del 15-dic-2026');
+    expect(await changes()).toEqual([]);
+    expect(await auditLog(b.churchId)).toEqual([]);
+  });
+
+  it('is refused when the reconciliation closes while it was being sent', async () => {
+    const result = await meanwhile(db, 'auditLog.create', (on) => closeReconciliation(on, a.treasurerId, { reconciliationId: id, attendeeIds: [a.treasurerId] }), () => rename('Tarde'));
+
+    expect(result).toEqual({
+      first: { ok: true, value: undefined },
+      second: { ok: false, errors: ['La conciliación ya está cerrada: no se reabre.'] },
+      secondWaited: true,
+    });
+    expect((await getMinutes(db, a.pastorId, id))!.title).toBe('Quincena del 15-dic-2026');
+    expect(await changes()).toEqual([]);
+  });
+
+  it('is in the minutes when it is saved just before the close', async () => {
+    const result = await meanwhile(db, 'auditLog.create', (on) => rename('A tiempo', a.treasurerId, on), () => close(a, id));
+
+    expect(result).toMatchObject({ first: { ok: true }, second: { ok: true }, secondWaited: true });
+    expect((await getMinutes(db, a.pastorId, id))!.title).toBe('A tiempo');
+  });
+});
+
+describe('the name of the opening balances (issue 332)', () => {
+  it('does not change', async () => {
+    const { id } = await openOpeningBalances(db, a.treasurerId, new Date('2026-12-16T20:00:00Z'));
+
+    await expect(renameReconciliation(db, a.treasurerId, { reconciliationId: id, title: 'Otro' })).rejects.toMatchObject({
+      errors: ['La conciliación de saldos iniciales no cambia de nombre.'],
+    });
+
+    expect((await getReconciliations(db, a.pastorId)).open?.title).toBe('Saldos iniciales');
   });
 });

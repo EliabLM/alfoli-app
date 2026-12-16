@@ -370,6 +370,14 @@ export function openOpeningBalances(db: Db, userId: string, now: Date = new Date
   return open(db, userId, now, (existing) => planOpenOpening(existing, now));
 }
 
+export function renameReconciliation(
+  db: Db,
+  userId: string,
+  input: { reconciliationId: string; title: string },
+): Promise<void> {
+  return Promise.resolve();
+}
+
 export function closeReconciliation(
   db: Db,
   userId: string,
