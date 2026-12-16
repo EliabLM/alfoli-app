@@ -792,19 +792,21 @@ describe('closing or reloading the tab with changes to save (issue 293)', () => 
   });
 
   it('keeps warning after leaving the screen until the change waiting in line is saved', async () => {
+    vi.useFakeTimers();
     const first = held();
     const second = held();
     const { unmount } = show({ saveDelay: 50 });
     type('Pastor Samuel');
     await slowMachine();
     expect(save).not.toHaveBeenCalled();
-    await waitFor(() => expect(save).toHaveBeenCalledTimes(1));
+    await pass(50);
+    expect(save).toHaveBeenCalledTimes(1);
     type('Pastor Samuel Ortiz');
 
     unmount();
     expect(leaving()).toBe(true);
     await first();
-    await waitFor(() => expect(save).toHaveBeenCalledTimes(2));
+    expect(save).toHaveBeenCalledTimes(2);
     expect(leaving()).toBe(true);
     await second();
 
