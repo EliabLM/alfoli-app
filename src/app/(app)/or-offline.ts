@@ -1,4 +1,5 @@
 import { unstable_rethrow } from 'next/navigation';
+import { inTime, NoAnswerError } from './answer-limit';
 import type { FormState } from './form-state';
 
 type Action = (state: FormState, form: FormData) => Promise<FormState>;
@@ -16,10 +17,10 @@ export const UNSURE_IF_SAVED =
 export const orOffline =
   (action: Action, message = NOT_SAVED, noAnswer = NO_ANSWER, onLate?: (answer: FormState) => void): Action =>
   async (state, form) => {
-    void [noAnswer, onLate];
     try {
-      return await action(state, form);
+      return await inTime(async () => action(state, form), onLate);
     } catch (error) {
+      if (error instanceof NoAnswerError) return { error: noAnswer, done: 0, offline: true, expired: true };
       unstable_rethrow(error);
       return { error: message, done: 0, offline: true };
     }
