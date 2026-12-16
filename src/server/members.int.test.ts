@@ -298,3 +298,62 @@ describe('listMemberSummaries', () => {
     expect(await listMemberSummaries(db, b.treasurerId)).toEqual([]);
   });
 });
+
+describe('a company (issue 336)', () => {
+  it('is created, gets a tithe, and is seen only by its church, without touching the members that were there', async () => {
+    const general = (await listFunds(db, a.treasurerId)).find((fund) => fund.kind === 'GENERAL')!;
+    const ana = await createMember(db, a.treasurerId, { name: 'Ana Gómez', type: 'PERSON' });
+    const galvis = await createMember(db, a.treasurerId, { name: 'Galvis Mora', type: 'FAMILY' });
+
+    const company = await createMember(db, a.treasurerId, { name: 'Ferretería El Tornillo', type: 'COMPANY' });
+    await recordIncome(db, a.treasurerId, { date: '2026-12-06', concept: '', amount: '50.000', fundId: general.id, incomeClass: 'TITHE', accountId: a.cashId, memberId: company.id });
+
+    expect(await listMemberSummaries(db, a.pastorId)).toEqual([
+      { ...ana, titheCount: 0, lastTitheOn: null },
+      { id: company.id, name: 'Ferretería El Tornillo', type: 'COMPANY', active: true, titheCount: 1, lastTitheOn: '2026-12-06' },
+      { ...galvis, titheCount: 0, lastTitheOn: null },
+    ]);
+    expect(await listMembers(db, a.treasurerId, { query: 'tornillo', activeOnly: true })).toEqual([company]);
+    expect(await listMembers(db, b.treasurerId)).toEqual([]);
+    expect((await log(a.churchId)).at(-1)).toMatchObject({ action: 'member.created', entityId: company.id, after: { type: 'COMPANY', active: true } });
+  });
+});
+
+describe('the name of a company (issue 336)', () => {
+  const create = (name: string, type: string) => createMember(db, a.treasurerId, { name, type });
+  const names = ['Ferretería El Tornillo S.A.S.', 'Ferretería El Tornillo 2000', 'Gómez & Hijos'];
+
+  it.each(names)('saves «%s»', async (name) => {
+    expect(await create(name, 'COMPANY')).toMatchObject({ name, type: 'COMPANY' });
+    expect(await listMembers(db, a.pastorId)).toEqual([expect.objectContaining({ name, type: 'COMPANY' })]);
+  });
+
+  it('refuses a name without letters', async () => {
+    await expect(create('2000 & 30.', 'COMPANY')).rejects.toMatchObject({ errors: ['El nombre debe tener al menos una letra.'] });
+    expect(await listMembers(db, a.treasurerId)).toEqual([]);
+  });
+
+  it.each(['PERSON', 'FAMILY'].flatMap((type) => names.map((name) => [name, type])))('refuses «%s» for %s', async (name, type) => {
+    await expect(create(name, type)).rejects.toBeInstanceOf(TreasuryError);
+    expect(await listMembers(db, a.treasurerId)).toEqual([]);
+  });
+
+  it('is unique ignoring capitals and accents', async () => {
+    await create('Ferretería El Tornillo S.A.S.', 'COMPANY');
+    await expect(create('FERRETERIA EL TORNILLO S.A.S.', 'COMPANY')).rejects.toMatchObject({ errors: ['Ya hay un miembro con ese nombre.'] });
+  });
+
+  it.each(['PERSON', 'FAMILY'])('refuses to turn it into %s while the name does not fit, and leaves no trace', async (type) => {
+    const company = await create('Gómez & Hijos', 'COMPANY');
+    await expect(updateMember(db, a.treasurerId, company.id, { name: company.name, type })).rejects.toMatchObject({
+      errors: ['Ese nombre solo vale para una empresa: el de una persona o una familia no lleva números, punto ni «&». Cambie el nombre o deje el tipo en Empresa.'],
+    });
+    expect(await listMembers(db, a.treasurerId)).toEqual([company]);
+    expect((await log(a.churchId)).map((entry) => entry.action)).toEqual(['member.created']);
+  });
+
+  it('turns it into a family once the name fits', async () => {
+    const company = await create('Gómez & Hijos', 'COMPANY');
+    expect(await updateMember(db, a.treasurerId, company.id, { name: 'Gómez Ruiz', type: 'FAMILY' })).toEqual({ ...company, name: 'Gómez Ruiz', type: 'FAMILY' });
+  });
+});

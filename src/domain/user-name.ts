@@ -23,6 +23,21 @@ const RULES: readonly [(name: string) => boolean, string][] = [
   [(name) => [...name].length > MAX_USER_NAME_LENGTH, `El nombre puede tener hasta ${MAX_USER_NAME_LENGTH} caracteres.`],
 ];
 
+const COMPANY_ALLOWED = /^(?:\p{L}\p{M}*|\p{Nd}|[ '.&-])*$/u;
+const NOT_BETWEEN_LETTERS_OR_DIGITS = /(?<!\p{L}\p{M}*|\p{Nd})['-]|['-](?![\p{L}\p{Nd}])/u;
+
+const COMPANY_RULES: typeof RULES = [
+  [(name) => EMOJI.test(name), 'El nombre no puede llevar emojis.'],
+  [
+    (name) => !COMPANY_ALLOWED.test(name.replace(INVISIBLE, '')),
+    'El nombre de una empresa solo puede llevar letras, números, espacios, punto, «&», guion y apóstrofo.',
+  ],
+  [(name) => name.search(INVISIBLE) !== -1, 'El nombre no puede llevar caracteres invisibles.'],
+  [(name) => NOT_BETWEEN_LETTERS_OR_DIGITS.test(name), 'El guion y el apóstrofo van entre dos letras o números.'],
+  [(name) => !/\p{L}/u.test(name), 'El nombre debe tener al menos una letra.'],
+  [(name) => [...name].length > MAX_USER_NAME_LENGTH, `El nombre puede tener hasta ${MAX_USER_NAME_LENGTH} caracteres.`],
+];
+
 export function normalizeName(typed: string): string {
   return typed
     .normalize('NFC')
@@ -31,11 +46,19 @@ export function normalizeName(typed: string): string {
     .replace(/^ | $/g, '');
 }
 
-export function planName(typed: string, empty: string): UserNameResult {
+function planWith(rules: typeof RULES, typed: string, empty: string): UserNameResult {
   const name = normalizeName(typed);
   if (name === '') return { ok: false, errors: [empty] };
-  const broken = RULES.find(([fails]) => fails(name));
+  const broken = rules.find(([fails]) => fails(name));
   return broken ? { ok: false, errors: [broken[1]] } : { ok: true, name };
+}
+
+export function planName(typed: string, empty: string): UserNameResult {
+  return planWith(RULES, typed, empty);
+}
+
+export function planCompanyName(typed: string, empty: string): UserNameResult {
+  return planWith(COMPANY_RULES, typed, empty);
 }
 
 export function planUserName(typed: string): UserNameResult {

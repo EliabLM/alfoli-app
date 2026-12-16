@@ -40,6 +40,7 @@ Antes de trabajar, lee `GLOSSARY.md` y `docs/agents/` (issue tracker, etiquetas 
 | Tesorero | `Treasurer` |
 | Pastor | `Pastor` |
 | Miembro | `Member` |
+| Empresa | `COMPANY` (tipo de `Member`) |
 | Libro | `Ledger` |
 | Movimiento | `Entry` |
 | Ingreso | `Income` |

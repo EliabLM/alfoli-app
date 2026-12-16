@@ -3,8 +3,8 @@
 import Link from 'next/link';
 import { useId, useState, type FormEvent, type RefObject } from 'react';
 import { flushSync } from 'react-dom';
-import { Loader2, User, Users } from 'lucide-react';
-import { findSameName, planNewMember, type Member, type MemberType } from '@/domain/members';
+import { Loader2 } from 'lucide-react';
+import { findSameName, MEMBER_TYPE_LABELS, MEMBER_TYPES, memberTypeWord, planNewMember, type Member, type MemberType } from '@/domain/members';
 import { normalizeName } from '@/domain/user-name';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog';
@@ -14,15 +14,19 @@ import { cn } from '@/lib/utils';
 import { inTime, NoAnswerError } from '../answer-limit';
 import { INITIAL_FORM_STATE } from '../form-state';
 import { createMemberAction, loadMembersAction } from '../miembros/actions';
+import { MEMBER_TYPE_ICONS } from '../miembros/member-type-icons';
 import { NO_ANSWER } from '../or-offline';
 import { reported } from '../save-reports';
 import { useWaiting } from '../use-waiting';
 
+const PEOPLE_HELP =
+  'Si es familia, solo los apellidos. Si es empresa, su nombre, como «Ferretería El Tornillo». Solo letras, espacios, guion y apóstrofo.';
+const NAME_HELP: Record<MemberType, string> = {
+  PERSON: PEOPLE_HELP,
+  FAMILY: PEOPLE_HELP,
+  COMPANY: 'El nombre de la empresa, como «Ferretería El Tornillo S.A.S.». Puede llevar letras, números, espacios, punto, «&», guion y apóstrofo.',
+};
 const NOT_CREATED = 'No se creó el miembro. Revise la conexión e intente de nuevo.';
-const TYPES = [
-  { value: 'PERSON', label: 'Persona', Icon: User },
-  { value: 'FAMILY', label: 'Familia', Icon: Users },
-] as const;
 
 export function NewMemberDialog({
   typed,
@@ -123,7 +127,7 @@ export function NewMemberDialog({
               </p>
             ) : (
               <p id={`${id}-name-help`} className="text-[13px] text-muted-foreground">
-                Si es familia, solo los apellidos. Solo letras, espacios, guion y apóstrofo.
+                {NAME_HELP[type]}
               </p>
             )}
           </div>
@@ -133,7 +137,7 @@ export function NewMemberDialog({
               {same.active ? (
                 <>
                   <span>
-                    <b>Ya hay un miembro con ese nombre:</b> {same.name} · {same.type === 'FAMILY' ? 'familia' : 'persona'}. No se crea
+                    <b>Ya hay un miembro con ese nombre:</b> {same.name} · {memberTypeWord(same.type)}. No se crea
                     otro para no partir sus diezmos.
                   </span>
                   <Button type="button" className="h-auto min-h-11 max-w-full whitespace-normal" onClick={() => finish(same, false)}>
@@ -154,9 +158,11 @@ export function NewMemberDialog({
 
           <fieldset disabled={pending}>
             <legend className="mb-2 text-sm font-medium">Tipo</legend>
-            <Segmented>
-              {TYPES.map(({ value, label, Icon }) => (
-                <label key={value} className={cn(segmentedItemClassName(type === value), 'gap-2')}>
+            <Segmented className="grid-cols-3">
+              {MEMBER_TYPES.map((value) => {
+                const Icon = MEMBER_TYPE_ICONS[value];
+                return (
+                <label key={value} className={cn(segmentedItemClassName(type === value), 'h-14 min-w-0 flex-col gap-0.5 text-sm sm:h-11 sm:flex-row sm:gap-1.5')}>
                   <input
                     type="radio"
                     name="type"
@@ -166,9 +172,10 @@ export function NewMemberDialog({
                     className="sr-only"
                   />
                   <Icon aria-hidden="true" className="size-[18px]" />
-                  {label}
+                  {MEMBER_TYPE_LABELS[value]}
                 </label>
-              ))}
+                );
+              })}
             </Segmented>
           </fieldset>
 

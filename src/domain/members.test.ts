@@ -46,10 +46,24 @@ describe('planNewMember', () => {
     });
   });
 
-  it('rejects a type that is neither person nor family', () => {
-    expect(planNewMember(members, { name: 'Ana', type: 'GROUP' })).toEqual({
+  it.each(['GROUP', '', 'company', 'toString'])('rejects «%s», which is not a type of member', (type) => {
+    expect(planNewMember(members, { name: 'Ana', type })).toEqual({
       ok: false,
-      errors: ['El tipo del miembro debe ser persona o familia.'],
+      errors: ['El tipo del miembro debe ser persona, familia o empresa.'],
+    });
+  });
+
+  it('creates a company', () => {
+    expect(planNewMember(members, { name: 'Ferretería El Tornillo', type: 'COMPANY' })).toEqual({
+      ok: true,
+      member: { name: 'Ferretería El Tornillo', type: 'COMPANY', active: true },
+    });
+  });
+
+  it('changes a member into a company', () => {
+    expect(planMemberUpdate(members, 'r', { name: 'Ruth Galván', type: 'COMPANY' })).toMatchObject({
+      ok: true,
+      after: { id: 'r', type: 'COMPANY' },
     });
   });
 
@@ -276,5 +290,97 @@ describe('memberInitialsOf: the circle of a member (#102)', () => {
 
   it('shows «U» when there is no letter', () => {
     expect(memberInitialsOf('123 - ()')).toBe('U');
+  });
+});
+
+describe('the name of a company (issue 336)', () => {
+  const company = (name: string) => member({ id: 'f', name, type: 'COMPANY' as Member['type'] });
+
+  it.each([
+    'Ferretería El Tornillo S.A.S.',
+    'Ferretería El Tornillo 2000',
+    'Gómez & Hijos',
+    'Repuestos A-1',
+    '3M',
+  ])('accepts «%s»', (name) => {
+    expect(planNewMember(members, { name, type: 'COMPANY' })).toEqual({
+      ok: true,
+      member: { name, type: 'COMPANY', active: true },
+    });
+  });
+
+  it.each([
+    ['2000', 'El nombre debe tener al menos una letra.'],
+    ['20 & 30.', 'El nombre debe tener al menos una letra.'],
+    ['Tornillo @ Cía', 'El nombre de una empresa solo puede llevar letras, números, espacios, punto, «&», guion y apóstrofo.'],
+    ['Tornillo (centro)', 'El nombre de una empresa solo puede llevar letras, números, espacios, punto, «&», guion y apóstrofo.'],
+    ['Tornillo 😀', 'El nombre no puede llevar emojis.'],
+    ['Tornillo​Norte', 'El nombre no puede llevar caracteres invisibles.'],
+    ['Tornillo -', 'El guion y el apóstrofo van entre dos letras o números.'],
+    ['a'.repeat(81), 'El nombre puede tener hasta 80 caracteres.'],
+    ['', 'Escriba el nombre del miembro.'],
+  ])('rejects «%s», saying which rule failed', (name, message) => {
+    expect(planNewMember(members, { name, type: 'COMPANY' })).toEqual({ ok: false, errors: [message] });
+  });
+
+  it.each(['PERSON', 'FAMILY'].flatMap((type) => [
+    [type, 'Ferretería El Tornillo S.A.S.', 'El nombre solo puede llevar letras, espacios, guion y apóstrofo.'],
+    [type, 'Ferretería El Tornillo 2000', 'El nombre no puede llevar números.'],
+    [type, 'Gómez & Hijos', 'El nombre solo puede llevar letras, espacios, guion y apóstrofo.'],
+    [type, '2000', 'El nombre no puede llevar números.'],
+  ]))('does not accept for %s the name «%s»', (type, name, message) => {
+    expect(planNewMember(members, { name, type })).toEqual({ ok: false, errors: [message] });
+  });
+
+  it.each(['ferreteria el tornillo s.a.s.', 'FERRETERÍA  EL TORNILLO S.A.S.'])(
+    'is unique ignoring capitals, accents and extra spaces: «%s»',
+    (name) => {
+      expect(planNewMember([company('Ferretería El Tornillo S.A.S.')], { name, type: 'COMPANY' })).toEqual({
+        ok: false,
+        errors: ['Ya hay un miembro con ese nombre.'],
+      });
+    },
+  );
+
+  it('is unique across types', () => {
+    expect(planNewMember(members, { name: 'galvis mora', type: 'COMPANY' })).toEqual({
+      ok: false,
+      errors: ['Ya hay un miembro con ese nombre.'],
+    });
+  });
+
+  const explained =
+    'Ese nombre solo vale para una empresa: el de una persona o una familia no lleva números, punto ni «&». Cambie el nombre o deje el tipo en Empresa.';
+
+  it.each(['PERSON', 'FAMILY'].flatMap((type) =>
+    ['Ferretería El Tornillo S.A.S.', 'Ferretería El Tornillo 2000', 'Gómez & Hijos'].map((name) => [name, type]),
+  ))('does not let «%s» become %s, and explains why', (name, type) => {
+    expect(planMemberUpdate([company(name)], 'f', { name, type })).toEqual({ ok: false, errors: [explained] });
+  });
+
+  it('explains it too when the name is changed in the same save', () => {
+    expect(planMemberUpdate([company('Tornillo')], 'f', { name: 'Tornillo 2000', type: 'PERSON' })).toEqual({
+      ok: false,
+      errors: [explained],
+    });
+  });
+
+  it.each(['PERSON', 'FAMILY'])('lets a company become %s when the name fits', (type) => {
+    expect(planMemberUpdate([company('Gómez & Hijos')], 'f', { name: 'Gómez', type })).toMatchObject({ ok: true, after: { name: 'Gómez', type } });
+    expect(planMemberUpdate([company('Tornillo')], 'f', { name: 'Tornillo', type })).toMatchObject({ ok: true, after: { type } });
+  });
+
+  it('gives its own message when the name fits neither rule', () => {
+    expect(planMemberUpdate([company('Tornillo')], 'f', { name: 'Tornillo 😀', type: 'PERSON' })).toEqual({
+      ok: false,
+      errors: ['El nombre no puede llevar emojis.'],
+    });
+  });
+
+  it('lets a person take the name of a company when it becomes one', () => {
+    expect(planMemberUpdate(members, 'r', { name: 'Galván & Hijos', type: 'COMPANY' })).toMatchObject({
+      ok: true,
+      after: { name: 'Galván & Hijos', type: 'COMPANY' },
+    });
   });
 });
