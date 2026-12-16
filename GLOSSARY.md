@@ -163,7 +163,7 @@ Plata real menos lo que dice el libro del **Fondo General**, por cuenta. Si es n
 _Avoid_: descuadre, ajuste, faltante (como nombre del campo)
 
 **Conciliación**:
-La reunión con los pastores que cierra una quincena. Se lleva todos los movimientos pendientes hasta ese momento, sin importar su fecha; contiene el conteo, compara el saldo de cada cuenta del libro con su plata real, deja constancia de las diferencias en su acta y pasa su **Reparto** al libro. Para cerrarla hay que marcar al menos un presente. Una vez cerrada, sus movimientos no se editan; solo se anulan.
+La reunión con los pastores que cierra una quincena. Se lleva todos los movimientos pendientes hasta ese momento, sin importar su fecha; contiene el conteo, compara el saldo de cada cuenta del libro con su plata real, deja constancia de las diferencias en su acta y pasa su **Reparto** al libro. Para cerrarla hay que marcar al menos un presente. Una vez cerrada, sus movimientos no se editan; solo se anulan. Mientras está abierta se puede borrar, menos la de los saldos iniciales: se va lo anotado en ella, sus movimientos siguen pendientes en el **Libro** y la Bitácora guarda su título.
 _Avoid_: cierre, arqueo, auditoría
 
 **Quincena**:
