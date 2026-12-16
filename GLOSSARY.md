@@ -13,7 +13,7 @@ La persona que lleva los libros de la iglesia y registra los movimientos. En v1 
 _Avoid_: administrador, contador, usuario
 
 **Miembro**:
-Persona o familia de la iglesia que aparece en el catálogo para registrar sus diezmos. Se anota tal como va en el libro: «García Pérez» si es familia, «Ana Gómez» si es persona. Su nombre sigue las mismas reglas que el de un usuario y es único en la iglesia, sin contar mayúsculas ni tildes, esté activo o desactivado. Dos familias con el mismo apellido se distinguen en el nombre: «Rincón Ortega Lucía» y «Rincón Ortega Marta».
+Persona, familia o empresa que aparece en el catálogo de la iglesia para registrar sus diezmos. Se anota tal como va en el libro: «García Pérez» si es familia, «Ana Gómez» si es persona, «Ferretería El Tornillo S.A.S.» si es empresa. El nombre de una persona o una familia sigue las mismas reglas que el de un usuario; el de una empresa admite además números, punto y «&». Es único en la iglesia, sin contar mayúsculas ni tildes, esté activo o desactivado. Dos familias con el mismo apellido se distinguen en el nombre: «Rincón Ortega Lucía» y «Rincón Ortega Marta».
 _Avoid_: donante, feligrés, usuario
 
 ## Dinero
@@ -59,7 +59,7 @@ La etiqueta que dice quién gastó: no tiene plata ni saldo y no cambia de qué 
 _Avoid_: departamento, área, proyecto
 
 **Diezmo**:
-Ingreso que se identifica con la persona o familia que lo dio. Regla del sistema: es una clase de ingreso del **Fondo General**, no un fondo, y siempre lleva su miembro, salvo que sea un diezmo anónimo. En la quincena es la suma de los sobres y de las transferencias identificadas.
+Ingreso que se identifica con la persona, familia o empresa que lo dio. Regla del sistema: es una clase de ingreso del **Fondo General**, no un fondo, y siempre lleva su miembro, salvo que sea un diezmo anónimo. En la quincena es la suma de los sobres y de las transferencias identificadas.
 _Avoid_: ofrenda, donación
 
 **Diezmo anónimo**:
@@ -139,7 +139,7 @@ El acto de contar la plata dentro de una conciliación: se anota el **Efectivo c
 _Avoid_: arqueo, cierre de caja, culto
 
 **Sobre**:
-El diezmo en efectivo de una persona o familia. Se registra en el **Libro**, uno por uno, con su miembro o como diezmo anónimo. Todo diezmo en la cuenta Efectivo cuenta como sobre en el efectivo contado y en los totales de diezmos.
+El diezmo en efectivo de una persona, familia o empresa. Se registra en el **Libro**, uno por uno, con su miembro o como diezmo anónimo. Todo diezmo en la cuenta Efectivo cuenta como sobre en el efectivo contado y en los totales de diezmos.
 _Avoid_: ofrenda, comprobante
 
 **Efectivo suelto**:
