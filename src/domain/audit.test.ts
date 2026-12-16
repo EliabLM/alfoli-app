@@ -516,3 +516,19 @@ describe('the line items in the log (issue 163)', () => {
     ]);
   });
 });
+
+describe('a change of the title of a reconciliation (issue 332)', () => {
+  it('says so, with the title before and after', () => {
+    const before = { title: 'Quincena del 15-dic-2026' };
+    const after = { title: 'Reunión inventada' };
+
+    expect(describeAction({ action: 'reconciliation.titleChanged', before, after })).toEqual({
+      sentence: 'cambió el título de una conciliación',
+      badge: 'Cambió el título de una conciliación',
+      title: 'Título cambiado',
+      tone: 'edit',
+      icon: 'edit',
+    });
+    expect(describeChanges(before, after, {})).toEqual([{ field: 'Título', before: 'Quincena del 15-dic-2026', after: 'Reunión inventada' }]);
+  });
+});
