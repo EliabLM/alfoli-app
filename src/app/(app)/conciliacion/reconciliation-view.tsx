@@ -12,6 +12,7 @@ import { RecordEntryProvider } from '../libro/record-entry';
 import { NotLoaded } from '../load-state';
 import { useReloadable } from '../use-reloadable';
 import { CountSection } from './count-section';
+import { DeleteReconciliation } from './delete-reconciliation';
 import { DistributionSection } from './distribution-section';
 import { LedgerSummaryBlock } from './ledger-summary-block';
 import type { Meeting } from './load-meeting';
@@ -218,6 +219,8 @@ export function ReconciliationView({
                 <p className="text-sm text-muted-foreground">El tesorero la cierra al terminar la reunión.</p>
               )}
             </div>
+
+            {canWrite && !open.opening && <DeleteReconciliation key={`delete-${open.id}`} reconciliationId={open.id} title={open.title} />}
           </section>
         ) : (
           <section aria-labelledby="no-open-title" className="mt-6 space-y-3 rounded-xl border border-border bg-card p-4 sm:p-5">

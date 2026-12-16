@@ -7,6 +7,7 @@ import {
   closeReconciliation,
   correctLooseCash,
   deleteLooseCash,
+  deleteReconciliation,
   noteCountedCash,
   noteRealMoney,
   openOpeningBalances,
@@ -39,6 +40,10 @@ export async function closeReconciliationAction(_state: FormState, form: FormDat
       attendeeIds: form.getAll('attendeeIds').map(String),
     }),
   );
+}
+
+export async function deleteReconciliationAction(_state: FormState, form: FormData): Promise<FormState> {
+  return runTreasuryAction('/conciliacion', (userId) => deleteReconciliation(getDb(), userId, { reconciliationId: text(form, 'reconciliationId') }));
 }
 
 const inPlace = (operation: (userId: string) => Promise<unknown>) =>

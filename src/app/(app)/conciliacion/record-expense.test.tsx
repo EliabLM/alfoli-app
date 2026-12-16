@@ -11,6 +11,7 @@ vi.mock('./actions', () => ({
   openReconciliationAction: vi.fn(),
   openOpeningBalancesAction: vi.fn(),
   closeReconciliationAction: vi.fn(),
+  deleteReconciliationAction: vi.fn(),
   recordEnvelopeAction: vi.fn(),
   recordCountTransferAction: vi.fn(),
   saveLooseCashAction: vi.fn(),
