@@ -16,7 +16,8 @@ export const sessionRenewal = () =>
         if (!found || found.session.expiresAt <= now) throw new APIError('UNAUTHORIZED');
 
         const lifetime = sessionConfig.expiresIn * 1000;
-        const due = found.session.expiresAt.getTime() - lifetime + sessionConfig.updateAge * 1000 <= now.getTime();
+        const dueUntil = new Date(now.getTime() + lifetime - sessionConfig.updateAge * 1000);
+        const due = found.session.expiresAt <= dueUntil;
         let { expiresAt } = found.session;
         if (due) {
           await adapter.updateMany({
@@ -24,6 +25,7 @@ export const sessionRenewal = () =>
             where: [
               { field: 'token', value: token },
               { field: 'expiresAt', operator: 'gt', value: new Date() },
+              { field: 'expiresAt', operator: 'lte', value: dueUntil },
             ],
             update: { expiresAt: new Date(now.getTime() + lifetime), updatedAt: now },
           });
