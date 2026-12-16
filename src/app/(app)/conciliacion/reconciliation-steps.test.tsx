@@ -11,7 +11,7 @@ const current = () =>
     .filter((link) => link.getAttribute('aria-current') === 'step');
 
 describe('the steps of the open reconciliation (Design of spec 156)', () => {
-  it('lists the four steps of the meeting, each leading to its part, and starts at the count', () => {
+  it('lists the five steps of the meeting, each leading to its part, and starts at the book (issue 335)', () => {
     render(<ReconciliationSteps />);
 
     expect(
@@ -19,24 +19,25 @@ describe('the steps of the open reconciliation (Design of spec 156)', () => {
         .getAllByRole('link')
         .map((link) => [link.textContent, link.getAttribute('href')]),
     ).toEqual([
-      ['1 Conteo', '#conteo'],
-      ['2 Plata real', '#plata-real'],
-      ['3 Reparto', '#reparto'],
-      ['4 Cerrar', '#cerrar'],
+      ['1 Libro', '#libro'],
+      ['2 Efectivo contado', '#efectivo-contado'],
+      ['3 Plata real', '#plata-real'],
+      ['4 Reparto', '#reparto'],
+      ['5 Cerrar', '#cerrar'],
     ]);
-    expect(current().map((link) => link.textContent)).toEqual(['1 Conteo']);
+    expect(current().map((link) => link.textContent)).toEqual(['1 Libro']);
   });
 
-  it('marks the step chosen, and asks the count to show the real money on a phone', () => {
+  it('marks the step chosen, and says which one, so that a phone shows its part', () => {
     const shown = vi.fn();
     window.addEventListener('reconciliation-step', shown);
     render(<ReconciliationSteps />);
 
-    fireEvent.click(steps().getByRole('link', { name: '3 Reparto' }));
-    expect(current().map((link) => link.textContent)).toEqual(['3 Reparto']);
+    fireEvent.click(steps().getByRole('link', { name: '4 Reparto' }));
+    expect(current().map((link) => link.textContent)).toEqual(['4 Reparto']);
 
-    fireEvent.click(steps().getByRole('link', { name: '2 Plata real' }));
-    expect(current().map((link) => link.textContent)).toEqual(['2 Plata real']);
+    fireEvent.click(steps().getByRole('link', { name: '3 Plata real' }));
+    expect(current().map((link) => link.textContent)).toEqual(['3 Plata real']);
     expect(shown.mock.calls.map(([event]) => (event as CustomEvent<string>).detail)).toEqual(['reparto', 'plata-real']);
     window.removeEventListener('reconciliation-step', shown);
   });
