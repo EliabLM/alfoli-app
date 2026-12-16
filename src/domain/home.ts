@@ -29,20 +29,20 @@ export type HomeInput = {
   openings: readonly Outflow[];
 };
 
-export type LastMinutes = Pick<Reconciliation, 'id' | 'fortnight' | 'meetingDate'> & {
+export type LastMinutes = Pick<Reconciliation, 'id' | 'title' | 'fortnight' | 'meetingDate'> & {
   sheet: Pick<MinutesSheet, 'summary' | 'control'>;
 };
 
 export type LastMeeting = {
   reconciliationId: string;
-  fortnight: string;
+  title: string;
   meeting: string;
   summary: MinutesSummary;
   differences: { accountId: string; account: string; difference: string; note: string | null }[];
 };
 
 export type NextMeeting = {
-  fortnight: string;
+  title: string;
   skippedWarning: string | null;
   pending: {
     tithes: Cents;
@@ -64,7 +64,7 @@ export type Trend = {
   bars: {
     reconciliationId: string;
     label: string;
-    fortnight: string;
+    title: string;
     tithes: Cents;
     offerings: Cents;
     total: Cents;
@@ -139,7 +139,7 @@ function homeBalances(input: HomeInput, isNew: boolean): Balances {
 function lastMeetingBlock({ id, fortnight, meetingDate, sheet }: LastMinutes): LastMeeting {
   return {
     reconciliationId: id,
-    fortnight: capitalized(fortnightName(fortnight)),
+    title: capitalized(fortnightName(fortnight)),
     meeting: `Reunión del ${dayLabel(meetingDate)}`,
     summary: sheet.summary,
     differences: (sheet.control?.accounts ?? []).flatMap(({ accountId, name, difference, note }) =>
@@ -163,7 +163,7 @@ function homeTrend({ reconciliations, recentMinutes }: HomeInput): Trend | null 
     .map(({ id, fortnight, sheet: { summary } }) => ({
       reconciliationId: id,
       label: shortDay(fortnight),
-      fortnight: capitalized(fortnightName(fortnight)),
+      title: capitalized(fortnightName(fortnight)),
       tithes: summary.tithes,
       offerings: summary.offerings,
       total: summary.tithes + summary.offerings,
@@ -189,7 +189,7 @@ export function home(input: HomeInput): Home {
     lastMeeting: lastMinutes && lastMeetingBlock(lastMinutes),
     trend: homeTrend(input),
     nextMeeting: {
-      fortnight: capitalized(fortnightName(fortnight)),
+      title: capitalized(fortnightName(fortnight)),
       skippedWarning: skippedFortnightWarning(skippedFortnights(reconciliations, open?.meetingDate ?? today)),
       pending: registered
         ? {

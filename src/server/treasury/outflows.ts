@@ -62,8 +62,8 @@ async function lockedFund(tx: Tx, fundId: string): Promise<Fund | undefined> {
 }
 
 export async function loadReconciliationNames(tx: Tx) {
-  const rows = await tx.reconciliation.findMany({ select: { id: true, fortnight: true, opening: true } });
-  return rows.map(({ id, fortnight, opening }) => ({ id, fortnight: dateOnly(fortnight), opening }));
+  const rows = await tx.reconciliation.findMany({ select: { id: true, opening: true } });
+  return rows.map(({ id, opening }) => ({ id, title: '', opening }));
 }
 
 async function loadFundBook(tx: Tx, fundId: string) {

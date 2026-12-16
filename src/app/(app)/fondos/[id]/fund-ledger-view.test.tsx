@@ -25,7 +25,7 @@ const ROWS: FundLedgerRow[] = [
     source: 'ENTRY',
     type: 'FUND_TRANSFER',
     date: '2026-11-19',
-    concept: 'Traslado al Diezmo de diezmos · quincena del 15 de noviembre',
+    concept: 'Traslado al Diezmo de diezmos · Quincena del 15-nov-2026',
     amount: 31_000_000n,
     in: 31_000_000n,
     out: null,
@@ -90,11 +90,11 @@ describe('the ledger of a fund (issue 170)', () => {
       'Líder de alabanza: Ana Gómez',
       'Pago viejo del libro',
       'Gasto pendiente',
-      'Traslado al Diezmo de diezmos · quincena del 15 de noviembre',
+      'Traslado al Diezmo de diezmos · Quincena del 15-nov-2026',
     ]);
     expect(movement('Baterista: Luis Pérez').getByText('Sale $80.000')).toBeTruthy();
     expect(movement('Baterista: Luis Pérez').getByText('Saldo $60.000')).toBeTruthy();
-    expect(movement('Traslado al Diezmo de diezmos · quincena del 15 de noviembre').getByText('Entra $310.000')).toBeTruthy();
+    expect(movement('Traslado al Diezmo de diezmos · Quincena del 15-nov-2026').getByText('Entra $310.000')).toBeTruthy();
     expect(movement('Pago viejo del libro').getByText('Del libro · Conciliado')).toBeTruthy();
   });
 

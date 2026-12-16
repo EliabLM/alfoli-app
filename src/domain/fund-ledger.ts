@@ -12,7 +12,6 @@ import {
   type PlannedEntry,
 } from './ledger';
 import { formatPesos, groupPesos, parsePesos, type Cents } from './money';
-import { fortnightName } from './reconciliation';
 import { dayLabel } from './time';
 import type { Warning } from './warnings';
 
@@ -29,7 +28,7 @@ export type PlannedOutflow = Omit<Outflow, 'id' | 'recordedAt'>;
 
 export type OutflowInput = { date: string; concept: string; amount: string };
 
-export type ReconciliationName = { id: string; fortnight: string; opening: boolean };
+export type ReconciliationName = { id: string; title: string; opening: boolean };
 
 export type FundLedgerRow = {
   id: string;
@@ -45,7 +44,7 @@ export type FundLedgerRow = {
   reversed: boolean;
   reversible: boolean;
   reversal: { reason: string } | null;
-  fortnight?: string;
+  reconciliationTitle?: string;
 };
 
 export type FundLedger = {
@@ -151,7 +150,7 @@ export function fundLedger(
   reconciliations: readonly ReconciliationName[] = [],
   openings: readonly Outflow[] = [],
 ): FundLedger {
-  const fortnights = new Map(reconciliations.filter((item) => !item.opening).map((item) => [item.id, fortnightName(item.fortnight)]));
+  const titles = new Map(reconciliations.filter((item) => !item.opening).map((item) => [item.id, '']));
   const reversed = new Set(entries.map((entry) => entry.reversesId).filter(Boolean));
   const movements: Movement[] = [];
 
@@ -160,7 +159,7 @@ export function fundLedger(
     if (net === 0n) continue;
     const reconciled = Boolean(entry.reconciliationId);
     const isReversal = entry.type === 'REVERSAL';
-    const fortnight = entry.type === 'FUND_TRANSFER' && entry.toFundId === fund.id && entry.reconciliationId && fortnights.get(entry.reconciliationId);
+    const title = entry.type === 'FUND_TRANSFER' && entry.toFundId === fund.id && entry.reconciliationId && titles.get(entry.reconciliationId);
     movements.push({
       id: entry.id,
       date: entry.date,
@@ -171,8 +170,8 @@ export function fundLedger(
         source: 'ENTRY',
         type: entry.type,
         date: entry.date,
-        concept: fortnight ? `${entry.concept} · ${fortnight}` : entry.concept,
-        ...(fortnight ? { fortnight } : {}),
+        concept: title ? `${entry.concept} · ${title}` : entry.concept,
+        ...(title ? { reconciliationTitle: title } : {}),
         amount: entry.amount,
         in: net > 0n ? net : null,
         out: net < 0n ? -net : null,
@@ -264,7 +263,7 @@ export type FundsOverview = { funds: FundCard[]; inactive: InactiveFund[]; total
 export function lastMovementText(row: FundLedgerRow | undefined): string {
   if (!row) return 'Sin movimientos todavía';
   const moved = row.in !== null ? `Entró ${formatPesos(row.in)}` : `Salió ${formatPesos(row.out ?? 0n)}`;
-  return row.fortnight ? `${moved} · ${row.fortnight}` : `${moved} · ${row.concept} · ${dayLabel(row.date)}`;
+  return row.reconciliationTitle ? `${moved} · ${row.reconciliationTitle}` : `${moved} · ${row.concept} · ${dayLabel(row.date)}`;
 }
 
 export function fundsOverview(book: {

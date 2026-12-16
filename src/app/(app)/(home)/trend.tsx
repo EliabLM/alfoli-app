@@ -17,10 +17,10 @@ export function TrendBlock({ trend: { bars } }: { trend: Trend }) {
       </div>
 
       <ul aria-label="Últimas reuniones" className="flex h-[200px] items-stretch gap-1.5 md:h-[240px] md:gap-4">
-        {bars.map(({ reconciliationId, label, fortnight, tithes, offerings, total }) => (
+        {bars.map(({ reconciliationId, label, title, tithes, offerings, total }) => (
           <li
             key={reconciliationId}
-            aria-label={`${fortnight}: diezmo ${formatPesos(tithes)}, ofrenda ${formatPesos(offerings)}, total ${formatPesos(total)}`}
+            aria-label={`${title}: diezmo ${formatPesos(tithes)}, ofrenda ${formatPesos(offerings)}, total ${formatPesos(total)}`}
             className="flex min-w-0 flex-1 flex-col items-center gap-1 overflow-hidden"
           >
             <span data-total className="max-w-full overflow-hidden text-xs font-semibold text-ellipsis whitespace-nowrap tabular-nums md:text-sm">

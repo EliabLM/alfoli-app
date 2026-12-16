@@ -5,10 +5,10 @@ import { TrendBlock } from './trend';
 
 afterEach(cleanup);
 
-const bar = (id: string, label: string, fortnight: string, tithes: bigint, offerings: bigint) => ({
+const bar = (id: string, label: string, title: string, tithes: bigint, offerings: bigint) => ({
   reconciliationId: id,
   label,
-  fortnight,
+  title,
   tithes,
   offerings,
   total: tithes + offerings,
@@ -16,9 +16,9 @@ const bar = (id: string, label: string, fortnight: string, tithes: bigint, offer
 
 const TREND: Trend = {
   bars: [
-    bar('r-1', '15 nov', 'Quincena del 15 de noviembre', 80_000_000n, 20_000_000n),
-    bar('r-2', '30 nov', 'Quincena del 30 de noviembre', 40_000_000n, 10_000_000n),
-    bar('r-3', '15 dic', 'Quincena del 15 de diciembre', 118_000_000n, 31_200_000n),
+    bar('r-1', '15 nov', 'Quincena del 15-nov-2026', 80_000_000n, 20_000_000n),
+    bar('r-2', '30 nov', 'Quincena del 30-nov-2026', 40_000_000n, 10_000_000n),
+    bar('r-3', '15 dic', 'Quincena del 15-dic-2026', 118_000_000n, 31_200_000n),
   ],
 };
 
@@ -43,8 +43,8 @@ describe('Tendencia (issue 185)', () => {
   it('says in words what each bar holds, tithes and offerings apart', () => {
     const [first, , last] = barsOf(show());
 
-    expect(first.getAttribute('aria-label')).toBe('Quincena del 15 de noviembre: diezmo $800.000, ofrenda $200.000, total $1.000.000');
-    expect(last.getAttribute('aria-label')).toBe('Quincena del 15 de diciembre: diezmo $1.180.000, ofrenda $312.000, total $1.492.000');
+    expect(first.getAttribute('aria-label')).toBe('Quincena del 15-nov-2026: diezmo $800.000, ofrenda $200.000, total $1.000.000');
+    expect(last.getAttribute('aria-label')).toBe('Quincena del 15-dic-2026: diezmo $1.180.000, ofrenda $312.000, total $1.492.000');
   });
 
   it('writes the total of each bar short, so six of them fit a phone', () => {
@@ -75,7 +75,7 @@ describe('Tendencia (issue 185)', () => {
   });
 
   it('a bar with nothing registered has no height and does not break the scale', () => {
-    const block = show({ bars: [bar('r-0', '15 oct', 'Quincena del 15 de octubre', 0n, 0n), TREND.bars[1]] });
+    const block = show({ bars: [bar('r-0', '15 oct', 'Quincena del 15-oct-2026', 0n, 0n), TREND.bars[1]] });
     const [empty] = barsOf(block);
 
     expect((empty.querySelector('[data-part="tithes"]') as HTMLElement).style.height).toBe('0%');
@@ -85,8 +85,8 @@ describe('Tendencia (issue 185)', () => {
   it('a meeting with a negative total (only reversals) writes it short with its sign and draws no height', () => {
     const block = show({
       bars: [
-        bar('r-4', '15 sep', 'Quincena del 15 de septiembre', 0n, -1_333_300n),
-        bar('r-5', '30 sep', 'Quincena del 30 de septiembre', -25_000_000n, 0n),
+        bar('r-4', '15 sep', 'Quincena del 15-sep-2026', 0n, -1_333_300n),
+        bar('r-5', '30 sep', 'Quincena del 30-sep-2026', -25_000_000n, 0n),
         TREND.bars[0],
       ],
     });
@@ -96,7 +96,7 @@ describe('Tendencia (issue 185)', () => {
     expect([first, second, third].map((one) => one.querySelector('[data-total]')?.textContent)).toEqual(['\u2212$13 mil', '\u2212$250 mil', '$1 M']);
     expect(heights(first)).toEqual(['0%', '0%']);
     expect(heights(second)).toEqual(['0%', '0%']);
-    expect(first.getAttribute('aria-label')).toBe('Quincena del 15 de septiembre: diezmo $0, ofrenda \u2212$13.333, total \u2212$13.333');
+    expect(first.getAttribute('aria-label')).toBe('Quincena del 15-sep-2026: diezmo $0, ofrenda \u2212$13.333, total \u2212$13.333');
   });
 
   it('the totals stay inside their column: they are clipped, never wider than it', () => {

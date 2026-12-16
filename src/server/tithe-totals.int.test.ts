@@ -83,7 +83,7 @@ describe('with closed reconciliations', () => {
     const meeting = await meet();
     expect(await totals()).toEqual({
       fortnight: { total: 0n, envelopes: 0n, transfers: 0n, reversals: 0n },
-      previous: { balance: 45_000_000n, closed: { fortnight: '2026-11-30', opening: false } },
+      previous: { balance: 45_000_000n, closed: { title: 'Quincena del 30-nov-2026', opening: false } },
     });
     const left = (await getLedger(db, a.treasurerId)).total;
     expect(left).toBe(45_000_000n);

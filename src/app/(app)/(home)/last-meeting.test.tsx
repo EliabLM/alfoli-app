@@ -7,7 +7,7 @@ afterEach(cleanup);
 
 const LAST: LastMeeting = {
   reconciliationId: 'r-1',
-  fortnight: 'Quincena del 15 de diciembre',
+  title: 'Quincena del 15-dic-2026',
   meeting: 'Reunión del 20-dic-2026',
   summary: {
     tithes: 144_000_000n,
@@ -27,10 +27,10 @@ function show(lastMeeting: Partial<LastMeeting> = {}) {
 }
 
 describe('Última reunión (issue 184)', () => {
-  it('shows the fortnight, the day of the meeting and the summary as the sheet, with what was distributed and what is left', () => {
+  it('shows the title, the day of the meeting and the summary as the sheet, with what was distributed and what is left', () => {
     const block = show();
 
-    expect(block.textContent).toContain('Quincena del 15 de diciembre · Reunión del 20-dic-2026');
+    expect(block.textContent).toContain('Quincena del 15-dic-2026 · Reunión del 20-dic-2026');
     const figures = within(block)
       .getAllByRole('definition')
       .map((figure) => [figure.previousElementSibling?.textContent, figure.textContent]);

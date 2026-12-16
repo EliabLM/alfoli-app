@@ -64,9 +64,9 @@ const outflow = (id: string, extra: Partial<Outflow>): Outflow => ({
 });
 
 const reconciliations = [
-  { id: 'r-0', fortnight: '2026-10-31', opening: true },
-  { id: 'r-1', fortnight: '2026-11-15', opening: false },
-  { id: 'r-2', fortnight: '2026-11-30', opening: false },
+  { id: 'r-0', title: 'Saldos iniciales', opening: true },
+  { id: 'r-1', title: 'Quincena del 15-nov-2026', opening: false },
+  { id: 'r-2', title: 'Quincena del 30-nov-2026', opening: false },
 ];
 
 const opening = entry('e-opening', { type: 'OPENING_BALANCE', date: '2026-10-31', concept: 'Saldo inicial', amount: 30_000_000n, reconciliationId: 'r-0' });
@@ -133,9 +133,9 @@ describe('fundLedger', () => {
       { id: 'o-drummer', concept: 'Baterista: Luis Pérez', in: null, out: 8_000_000n, balance: 33_400_000n },
       { id: 'o-leader', concept: 'Líder de alabanza: Ana Gómez', in: null, out: 15_000_000n, balance: 41_400_000n },
       { id: 'e-rev', concept: 'Anulación: Pago al baterista', in: 10_000_000n, out: null, balance: 56_400_000n },
-      { id: 'e-t2', concept: 'Diezmo de diezmos · quincena del 30 de noviembre', in: 12_000_000n, out: null, balance: 46_400_000n },
+      { id: 'e-t2', concept: 'Diezmo de diezmos · Quincena del 30-nov-2026', in: 12_000_000n, out: null, balance: 46_400_000n },
       { id: 'e-old', concept: 'Pago al baterista', in: null, out: 10_000_000n, balance: 34_400_000n },
-      { id: 'e-t1', concept: 'Diezmo de diezmos · quincena del 15 de noviembre', in: 14_400_000n, out: null, balance: 44_400_000n },
+      { id: 'e-t1', concept: 'Diezmo de diezmos · Quincena del 15-nov-2026', in: 14_400_000n, out: null, balance: 44_400_000n },
       { id: 'e-opening', concept: 'Saldo inicial', in: 30_000_000n, out: null, balance: 30_000_000n },
     ]);
     expect(book.balance).toBe(33_400_000n);
@@ -161,7 +161,7 @@ describe('fundLedger', () => {
     expect(book.rows.map((row) => row.id)).not.toContain('o-building');
   });
 
-  it('shows a transfer out of the fund as money going out, and a pending transfer without a fortnight', () => {
+  it('shows a transfer out of the fund as money going out, and a pending transfer without a title', () => {
     const out = entry('e-out', { type: 'FUND_TRANSFER', concept: 'Traslado a protemplo', amount: 3_000_000n, toFundId: building.id });
     const pendingIn = entry('e-in', { type: 'FUND_TRANSFER', concept: 'Traslado', amount: 1_000_000n, fundId: general.id, toFundId: building.id });
 
@@ -315,8 +315,8 @@ describe('the opening balance a fund was created with (issue 172)', () => {
 describe('what a card of the screen Fondos says of the last movement (issue 172)', () => {
   const last = (...args: Parameters<typeof fundLedger>) => lastMovementText(fundLedger(...args).rows[0]);
 
-  it('names the fortnight a transfer came from', () => {
-    expect(last(titheOfTithes, [firstTransfer], [], reconciliations)).toBe('Entró $144.000 · quincena del 15 de noviembre');
+  it('names the reconciliation a transfer came from', () => {
+    expect(last(titheOfTithes, [firstTransfer], [], reconciliations)).toBe('Entró $144.000 · Quincena del 15-nov-2026');
   });
 
   it('says what went out, what for and when', () => {
@@ -351,7 +351,7 @@ describe('fundsOverview, the screen Fondos (issue 172)', () => {
 
   it('has the active set-aside funds, the Diezmo de diezmos first and the rest by name, each with its balance', () => {
     expect(view().funds).toEqual([
-      { id: titheOfTithes.id, name: 'Diezmo de diezmos', kind: 'TITHE_OF_TITHES', balance: 14_400_000n, last: 'Entró $144.000 · quincena del 15 de noviembre' },
+      { id: titheOfTithes.id, name: 'Diezmo de diezmos', kind: 'TITHE_OF_TITHES', balance: 14_400_000n, last: 'Entró $144.000 · Quincena del 15-nov-2026' },
       { id: missions.id, name: 'Misiones', kind: 'REGULAR', balance: 0n, last: 'Sin movimientos todavía' },
       { id: building.id, name: 'Protemplo', kind: 'REGULAR', balance: 20_000_000n, last: 'Entró $200.000 · Saldo inicial · 5-dic-2026' },
     ]);

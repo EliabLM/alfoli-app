@@ -214,7 +214,7 @@ async function loadBook(tx: Tx): Promise<{ entries: Entry[]; book: Ledger; figur
   const lastClosed = await tx.reconciliation.findFirst({
     where: { status: 'CLOSED' },
     orderBy: [{ closedAt: 'desc' }, { openedAt: 'desc' }],
-    select: { fortnight: true, opening: true },
+    select: { title: true, opening: true },
   });
   return {
     entries,
@@ -225,7 +225,7 @@ async function loadBook(tx: Tx): Promise<{ entries: Entry[]; book: Ledger; figur
       titheTotals: titheTotals(
         funds,
         entries,
-        lastClosed && { fortnight: lastClosed.fortnight.toISOString().slice(0, 10), opening: lastClosed.opening },
+        lastClosed,
         accounts,
       ),
     },

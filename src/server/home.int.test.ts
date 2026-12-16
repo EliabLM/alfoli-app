@@ -53,7 +53,7 @@ const close = (reconciliationId: string) => closeReconciliation(db, a.treasurerI
 const homeOf = (userId: string, now = new Date('2026-12-09T15:00:00Z')) => getHome(db, userId, now);
 
 describe('the home page of a church', () => {
-  it('adds up the pending tithes and offerings, net of a reversal, and names the fortnight a meeting today would close', async () => {
+  it('adds up the pending tithes and offerings, net of a reversal, with the title a meeting today would propose', async () => {
     const reversed = await income('TITHE', '300.000');
     const first = await meet();
     await close(first.id);
@@ -66,7 +66,7 @@ describe('the home page of a church', () => {
       canWrite: true,
       lastMeeting: expect.objectContaining({ reconciliationId: first.id }),
       nextMeeting: {
-        fortnight: 'Quincena del 30 de noviembre',
+        title: 'Quincena del 30-nov-2026',
         skippedWarning: null,
         pending: {
           tithes: 20_000_000n,
@@ -80,17 +80,17 @@ describe('the home page of a church', () => {
     });
   });
 
-  it('names the same fortnight as the reconciliation opened that day (issue 194)', async () => {
+  it('has the title of the reconciliation opened that day (issue 194)', async () => {
     await close((await meet()).id);
     const now = new Date('2026-12-10T15:00:00Z');
-    const named = (await homeOf(a.treasurerId, now)).nextMeeting.fortnight;
+    const named = (await homeOf(a.treasurerId, now)).nextMeeting.title;
 
     const opened = await openReconciliation(db, a.treasurerId, now);
 
-    expect(named).toBe('Quincena del 30 de noviembre');
+    expect(named).toBe('Quincena del 30-nov-2026');
     expect((await homeOf(a.treasurerId, now)).nextMeeting.open).toEqual({
       id: opened.id,
-      label: 'Conciliación en curso: quincena del 30 de noviembre',
+      label: 'Conciliación en curso: Quincena del 30-nov-2026',
     });
   });
 
@@ -99,7 +99,7 @@ describe('the home page of a church', () => {
 
     expect((await homeOf(a.treasurerId)).nextMeeting.open).toEqual({
       id: open.id,
-      label: 'Conciliación en curso: quincena del 30 de noviembre',
+      label: 'Conciliación en curso: Quincena del 30-nov-2026',
     });
   });
 
@@ -136,7 +136,7 @@ describe('the home page of a church', () => {
       lastMeeting: null,
       trend: null,
       nextMeeting: {
-        fortnight: 'Quincena del 30 de noviembre',
+        title: 'Quincena del 30-nov-2026',
         skippedWarning: null,
         pending: null,
         open: null,
@@ -211,7 +211,7 @@ describe('the last meeting on the home page', () => {
 
     expect(lastMeeting).toEqual({
       reconciliationId: id,
-      fortnight: 'Quincena del 30 de noviembre',
+      title: 'Quincena del 30-nov-2026',
       meeting: 'Reunión del 6-dic-2026',
       summary: {
         tithes: 10_000_000n,
@@ -278,8 +278,8 @@ describe('the trend on the home page', () => {
     const { trend } = await homeOf(a.treasurerId, new Date('2026-12-22T15:00:00Z'));
 
     expect(trend?.bars).toEqual([
-      { reconciliationId: first, label: '30 nov', fortnight: 'Quincena del 30 de noviembre', tithes: 10_000_000n, offerings: 2_000_000n, total: 12_000_000n },
-      { reconciliationId: second, label: '15 dic', fortnight: 'Quincena del 15 de diciembre', tithes: 8_000_000n, offerings: 1_500_000n, total: 9_500_000n },
+      { reconciliationId: first, label: '30 nov', title: 'Quincena del 30-nov-2026', tithes: 10_000_000n, offerings: 2_000_000n, total: 12_000_000n },
+      { reconciliationId: second, label: '15 dic', title: 'Quincena del 15-dic-2026', tithes: 8_000_000n, offerings: 1_500_000n, total: 9_500_000n },
     ]);
     expect((await homeOf(a.pastorId)).trend).toEqual(trend);
   });

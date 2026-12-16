@@ -9,7 +9,7 @@ const shortDay = (date: string) => dayLabel(date).replace(/-\d{4}$/, '');
 
 export function previousMoment(closed: TitheTotals['previous']['closed']): string {
   if (!closed) return 'saldo inicial';
-  return closed.opening ? 'al cargar los saldos iniciales' : `al cerrar la quincena del ${shortDay(closed.fortnight)}`;
+  return closed.opening ? 'al cargar los saldos iniciales' : `al cerrar la quincena del ${shortDay(closed.title)}`;
 }
 
 type FigureProps = { label: string; amount: bigint; testId: string; detail: string; status: LoadStatus };
