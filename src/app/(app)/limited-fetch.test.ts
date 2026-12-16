@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { NoAnswerError, REQUEST_LIMIT } from './answer-limit';
+import { inTime, NoAnswerError, REQUEST_LIMIT } from './answer-limit';
 import { limitActions } from './limited-fetch';
 
 const ACTION = { method: 'POST', headers: { 'next-action': 'abc' } };
@@ -53,14 +53,29 @@ describe('una petición de guardado que no termina (issue 338)', () => {
     expect(outcome.mock.calls[0]?.[0]).toBeInstanceOf(NoAnswerError);
   });
 
-  it('la que además trae la página no se corta al dibujarla, porque el resultado ya llegó', async () => {
+  it.each([
+    ['ya llegó, no se corta', async () => void (await inTime(async () => 'guardado')), 0],
+    ['no llega, se corta igual', async () => {}, 1],
+  ])('la que además trae la página: si el resultado %s', async (_, settle, cuts) => {
     const outcome = vi.fn();
     const answer = await server(stalled, { 'x-action-revalidated': '[[],0,1]' }).ask('/libro', ACTION);
     answer.text().catch(outcome);
+    await settle();
 
     await vi.advanceTimersByTimeAsync(REQUEST_LIMIT * 2);
 
-    expect(outcome).not.toHaveBeenCalled();
+    expect(outcome).toHaveBeenCalledTimes(cuts);
+  });
+
+  it('un resultado anterior no le quita el límite a la siguiente', async () => {
+    const outcome = vi.fn();
+    const { ask } = server();
+    ask('/libro', ACTION).catch(outcome);
+    await inTime(async () => 'guardado');
+
+    await vi.advanceTimersByTimeAsync(REQUEST_LIMIT);
+
+    expect(outcome).toHaveBeenCalledTimes(1);
   });
 
   it('las demás peticiones quedan como estaban', async () => {
