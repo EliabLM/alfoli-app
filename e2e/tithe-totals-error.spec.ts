@@ -5,6 +5,7 @@ import { openRecord, pickFund } from './ledger-page';
 import { goTo } from './navigation';
 import { bothThemes, cutAfterSaving } from './offline';
 import { registerChurch, signInAndAccept } from './own-church';
+import { openWithProposal } from './open-reconciliation';
 
 const totalsOf = (scope: Page | Locator) => scope.getByRole('region', { name: 'Totales de diezmos' });
 
@@ -14,7 +15,7 @@ test('totales de diezmos sin conexión: says they did not load, and retrying bri
   await signInAndAccept(page, church);
   for (const name of ['Familia Ríos Prueba', 'Marta Inventada']) await addMember(page, name);
   await goTo(page, 'Conciliar');
-  await page.getByRole('button', { name: 'Abrir conciliación' }).click();
+  await openWithProposal(page);
 
   const envelopes = page.getByRole('region', { name: 'Sobres' });
   const totals = totalsOf(page);

@@ -4,6 +4,7 @@ import { showPart } from './count-page';
 import { entryLine, openRecord, pickFund } from './ledger-page';
 import { registerChurch, signInAndAccept } from './own-church';
 import { slowAnswers } from './slow-answers';
+import { openWithProposal } from './open-reconciliation';
 
 const LAST_YEAR = '2025-10-30';
 const UNSURE = 'No sabemos si se guardó.';
@@ -127,7 +128,7 @@ test('volver a la pestaña mientras se guarda un sobre, o al repetirlo sin respu
   const comeBack = () => page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
   try {
     await answers.open('/conciliacion');
-    await page.getByRole('button', { name: 'Abrir conciliación' }).click();
+    await openWithProposal(page);
     await showPart(page, 'Sobres');
     const form = page.getByRole('form', { name: 'Sobre de diezmo' });
     const button = form.getByRole('button', { name: /^Guarda(r sobre|ndo…)$/ });

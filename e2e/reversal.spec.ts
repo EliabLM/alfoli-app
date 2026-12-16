@@ -2,6 +2,7 @@ import { expect, test, type Page } from '@playwright/test';
 import { goTo } from './navigation';
 import { registerChurch, signInAndAccept } from './own-church';
 import { entryLine, isPhone, openRecord, pickFund, save } from './ledger-page';
+import { openWithProposal } from './open-reconciliation';
 
 async function recordOffering(page: Page, concept: string, date?: string) {
   const form = await openRecord(page, 'Ingreso');
@@ -14,7 +15,7 @@ async function recordOffering(page: Page, concept: string, date?: string) {
 
 async function openReconciliation(page: Page) {
   await goTo(page, 'Conciliar');
-  await page.getByRole('button', { name: 'Abrir conciliación' }).click();
+  await openWithProposal(page);
   return page.getByRole('region', { name: /conciliación abierta/i });
 }
 

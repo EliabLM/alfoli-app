@@ -4,6 +4,7 @@ import { expectNoSidewaysScroll } from './layout';
 import { accountBalances, openAccountTransfer, openRecord, pickAccount, pickFund, save } from './ledger-page';
 import { goTo } from './navigation';
 import { registerChurch, signInAndAccept } from './own-church';
+import { openWithProposal } from './open-reconciliation';
 
 async function recordOffering(page: Page, amount: string, account: string) {
   const form = await openRecord(page, 'Ingreso');
@@ -45,7 +46,7 @@ test('cuentas: a new Nequi gets a tithe and a transfer, and the real money of th
   await expect(page.getByText('Ya hay una cuenta «Nequi del pastor». Use otro nombre.')).toBeVisible();
 
   await goTo(page, 'Conciliar');
-  await page.getByRole('button', { name: 'Abrir conciliación' }).click();
+  await openWithProposal(page);
   await showPart(page, 'Transferencias');
   const transfers = page.getByRole('region', { name: 'Transferencias' });
   await transfers.getByLabel('Miembro que diezma').fill('Marta');

@@ -3,6 +3,7 @@ import { openRecord, pickAccount, pickFund, save } from './ledger-page';
 import { createPayment } from './line-items-page';
 import { goTo } from './navigation';
 import { addPastorNequi, registerChurch, signInAndAccept } from './own-church';
+import { openWithProposal } from './open-reconciliation';
 
 const ACCOUNT = 'Nequi del pastor';
 const REFUSAL = `La cuenta «${ACCOUNT}» está desactivada. Reactívela para cambiar este movimiento.`;
@@ -26,7 +27,7 @@ async function refusedClose(page: Page, tag: string) {
   await save(income, 'Ingreso');
 
   await goTo(page, 'Conciliar');
-  await page.getByRole('button', { name: 'Abrir conciliación' }).click();
+  await openWithProposal(page);
   await lineAccount(page).selectOption({ label: ACCOUNT });
   await distribution(page).getByRole('group', { name: 'Arriendo' }).getByLabel(`Monto de Arriendo en ${ACCOUNT}`).pressSequentially('50000');
   await expect(distribution(page).getByRole('region', { name: 'Totales' })).toContainText('Guardado');

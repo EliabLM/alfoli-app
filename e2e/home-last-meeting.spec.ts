@@ -2,6 +2,7 @@ import { expect, test } from '@playwright/test';
 import { expectNoSidewaysScroll } from './layout';
 import { goTo } from './navigation';
 import { registerChurch, signInAndAccept } from './own-church';
+import { openWithProposal } from './open-reconciliation';
 
 test('última reunión: not there until the first meeting closes, and it opens its minutes', async ({ page }, testInfo) => {
   test.slow();
@@ -20,7 +21,7 @@ test('última reunión: not there until the first meeting closes, and it opens i
   await expect(page.getByRole('status').filter({ hasText: 'Ingreso guardado.' })).toBeVisible();
 
   await page.goto('/conciliacion');
-  await page.getByRole('button', { name: 'Abrir conciliación' }).click();
+  await openWithProposal(page);
   const open = page.getByRole('region', { name: /conciliación abierta/i });
   await open.getByRole('checkbox', { name: church.treasurer }).check();
   await open.getByRole('button', { name: 'Cerrar conciliación' }).click();

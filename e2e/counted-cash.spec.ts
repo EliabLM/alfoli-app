@@ -5,6 +5,7 @@ import { isPhone, openRecord, pickFund, save } from './ledger-page';
 import { goTo } from './navigation';
 import { bothThemes } from './offline';
 import { registerChurch, signInAndAccept } from './own-church';
+import { openWithProposal } from './open-reconciliation';
 
 const MEMBER = 'Familia Ríos Prueba';
 
@@ -33,7 +34,7 @@ test('efectivo contado: faltan, cuadra al registrar el sobre, sobran, queda en e
   await save(income, 'Ingreso');
 
   await goTo(page, 'Conciliar');
-  await page.getByRole('button', { name: 'Abrir conciliación' }).click();
+  await openWithProposal(page);
   const counted = page.getByRole('region', { name: 'Efectivo contado' });
   const status = counted.getByTestId('counted-cash-status');
   await showPart(page, 'Efectivo contado');
@@ -97,7 +98,7 @@ test('efectivo contado: faltan, cuadra al registrar el sobre, sobran, queda en e
   await bothThemes(page, (file) => testInfo.outputPath(file), 'contado-acta');
 
   await page.goto('/conciliacion');
-  await page.getByRole('button', { name: 'Abrir conciliación' }).click();
+  await openWithProposal(page);
   await countOffering(page.getByRole('region', { name: 'Ofrendas en efectivo' }), '30000');
   await showPart(page, 'Efectivo contado');
   await counted.getByLabel('Billetes contados').pressSequentially('30000');

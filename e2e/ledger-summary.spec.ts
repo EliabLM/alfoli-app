@@ -5,6 +5,7 @@ import { expectNoSidewaysScroll } from './layout';
 import { goTo } from './navigation';
 import { bothThemes } from './offline';
 import { attemptTag, enterAsNewPastor, registerChurch, signInAndAccept } from './own-church';
+import { openWithProposal } from './open-reconciliation';
 
 type Income = { kind: 'Diezmo' | 'Ofrenda'; amount: string; account: 'Efectivo' | 'Nequi del tesorero'; member?: string; shown: string };
 
@@ -60,7 +61,7 @@ test('lo que trae el libro: lo registrado en el Libro sale por grupos, se despli
   await expect(entryLine(page, 'Aseo inventado')).toBeVisible();
 
   await goTo(page, 'Conciliar');
-  await page.getByRole('button', { name: 'Abrir conciliación' }).click();
+  await openWithProposal(page);
 
   await expect(row(page, 'Diezmos en efectivo')).toContainText(/2 movimientos.*\$350\.000/);
   await expect(row(page, 'Diezmos en transferencia')).toContainText(/1 movimiento.*\$120\.000/);

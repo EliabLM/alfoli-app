@@ -4,6 +4,7 @@ import { expectNoSidewaysScroll } from './layout';
 import { entryLine, openRecord, pickFund } from './ledger-page';
 import { goTo } from './navigation';
 import { registerChurch, signInAndAccept } from './own-church';
+import { openWithProposal } from './open-reconciliation';
 
 const box = (form: Locator) => form.getByRole('checkbox', { name: 'Anónimo' });
 
@@ -24,7 +25,7 @@ test('sobre anónimo: counted from the keyboard, given its member and named in t
   await signInAndAccept(page, church);
   await addMember(page, 'Marta Inventada');
   await goTo(page, 'Conciliar');
-  await page.getByRole('button', { name: 'Abrir conciliación' }).click();
+  await openWithProposal(page);
   const envelopes = page.getByRole('region', { name: 'Sobres' });
   const search = envelopes.getByLabel('Miembro que diezma');
 

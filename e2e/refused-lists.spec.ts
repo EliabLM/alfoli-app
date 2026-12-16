@@ -2,6 +2,7 @@ import { expect, test, type Locator, type Page, type TestInfo } from '@playwrigh
 import { entryLine, openAccountTransfer, openRecord, pickFund, save } from './ledger-page';
 import { createPayment } from './line-items-page';
 import { registerChurch, signInAndAccept } from './own-church';
+import { openWithProposal } from './open-reconciliation';
 
 async function enter(page: Page, testInfo: TestInfo) {
   const church = registerChurch('Listas', 'Rosa Listas', `${testInfo.project.name} ${testInfo.retry} ${Date.now()}`);
@@ -95,7 +96,7 @@ test('a refused transfer between accounts keeps its accounts, and is saved with 
 test('a refused close keeps who was present and sends it again (#152)', async ({ page }, testInfo) => {
   const church = await enter(page, testInfo);
   await page.goto('/conciliacion');
-  await page.getByRole('button', { name: 'Abrir conciliación' }).click();
+  await openWithProposal(page);
   const open = page.getByRole('region', { name: /conciliación abierta/i });
   const present = open.getByRole('checkbox', { name: church.treasurer });
   await present.check();

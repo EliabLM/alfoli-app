@@ -5,6 +5,7 @@ import { goTo } from './navigation';
 import { registerChurch, signInAndAccept } from './own-church';
 import { isPhone, openRecord, pickAccount, pickFund, save } from './ledger-page';
 import { latestClosed } from './closed-list';
+import { openWithProposal } from './open-reconciliation';
 
 test('conteo: envelopes, cash offerings, transfers and distribution go into the open reconciliation', async ({ page }, testInfo) => {
   test.slow();
@@ -21,7 +22,7 @@ test('conteo: envelopes, cash offerings, transfers and distribution go into the 
   await save(form, 'Ingreso');
 
   await goTo(page, 'Conciliar');
-  await page.getByRole('button', { name: 'Abrir conciliación' }).click();
+  await openWithProposal(page);
   const transfers = page.getByRole('region', { name: 'Transferencias' });
   await showPart(page, 'Transferencias');
   await expect(transfers.getByTestId('transfers-offerings')).toHaveText('$200.000');
@@ -75,7 +76,7 @@ test('back in the meeting, the count shows what was counted even if the menu pre
   await signInAndAccept(page, church);
   await addMember(page, 'Marta Inventada');
   await goTo(page, 'Conciliar');
-  await page.getByRole('button', { name: 'Abrir conciliación' }).click();
+  await openWithProposal(page);
   const envelopes = page.getByRole('region', { name: 'Sobres' });
   await countEnvelope(envelopes, 'Marta Inventada', '50000');
   await expect(envelopes.getByTestId('envelopes-total')).toHaveText('$50.000');

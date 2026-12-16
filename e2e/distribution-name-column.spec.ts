@@ -4,6 +4,7 @@ import { openRecord, pickAccount, pickFund, save } from './ledger-page';
 import { createPayment } from './line-items-page';
 import { goTo } from './navigation';
 import { addPastorNequi, enterAsNewPastor, registerChurch, signInAndAccept } from './own-church';
+import { openWithProposal } from './open-reconciliation';
 
 const MANY_WORDS = 'Mantenimiento general del templo y los salones';
 const ONE_WORD = 'Electrodomesticosdelcomedorparroquial';
@@ -80,7 +81,7 @@ test('reparto: the name and the labels of a line stay in their column on every w
   await createPayment(page, ONE_WORD);
 
   await goTo(page, 'Conciliar');
-  await page.getByRole('button', { name: 'Abrir conciliación' }).click();
+  await openWithProposal(page);
   await distribution(page).getByRole('button', { name: 'Crear fondo' }).click();
   const dialog = page.getByRole('dialog', { name: 'Crear fondo' });
   await dialog.getByLabel('Nombre').fill(FUND);

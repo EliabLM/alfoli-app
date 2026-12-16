@@ -5,6 +5,7 @@ import { entryLine } from './ledger-page';
 import { goTo } from './navigation';
 import { registerChurch, signInAndAccept } from './own-church';
 import { latestClosed } from './closed-list';
+import { openWithProposal } from './open-reconciliation';
 
 test('diezmo de diezmos: the first line of the distribution proposes the 10 %, follows the count and is what gets recorded', async ({ page }, testInfo) => {
   test.slow();
@@ -13,7 +14,7 @@ test('diezmo de diezmos: the first line of the distribution proposes the 10 %, f
   await addMember(page, 'Familia Ríos Prueba');
 
   await goTo(page, 'Conciliar');
-  await page.getByRole('button', { name: 'Abrir conciliación' }).click();
+  await openWithProposal(page);
   const envelopes = page.getByRole('region', { name: 'Sobres' });
   const distribution = page.getByRole('region', { name: 'Reparto', exact: true });
   const line = distribution.getByRole('group', { name: 'Diezmo de diezmos', exact: true });

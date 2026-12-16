@@ -6,6 +6,7 @@ import { sendLosingTheResponse } from './lost-response';
 import { entryLine, openAccountTransfer, openRecord, pickAccount, pickFund } from './ledger-page';
 import { goTo } from './navigation';
 import { registerChurch, signInAndAccept } from './own-church';
+import { openWithProposal } from './open-reconciliation';
 
 async function fresh(page: Page, testInfo: TestInfo, kind: string) {
   const church = registerChurch(kind, `Rosa ${kind}`, `${testInfo.project.name} ${testInfo.retry} ${Date.now()}`);
@@ -26,7 +27,7 @@ async function setAsideFund(email: string) {
 test('repetir un envío sin respuesta en el conteo no registra la plata dos veces', async ({ page }, testInfo) => {
   await fresh(page, testInfo, 'RepiteConteo');
   await goTo(page, 'Conciliar');
-  await page.getByRole('button', { name: 'Abrir conciliación' }).click();
+  await openWithProposal(page);
   await expect(page.getByRole('region', { name: 'Reparto', exact: true }).getByRole('button', { name: 'Agregar' })).toBeEnabled();
 
   await showPart(page, 'Sobres');

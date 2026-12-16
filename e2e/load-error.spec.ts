@@ -5,6 +5,7 @@ import { openRecord, pickFund, save } from './ledger-page';
 import { goTo } from './navigation';
 import { bothThemes, cutAfterSaving } from './offline';
 import { registerChurch, signInAndAccept } from './own-church';
+import { openWithProposal } from './open-reconciliation';
 
 const tagOf = (info: { project: { name: string }; retry: number }) => `${info.project.name} ${info.retry} ${Date.now()}`;
 
@@ -57,7 +58,7 @@ test('conciliación sin conexión: cada bloque dice que no cargó y no se puede 
   await signInAndAccept(page, church);
   await addMember(page, 'Familia Ríos Prueba');
   await goTo(page, 'Conciliar');
-  await page.getByRole('button', { name: 'Abrir conciliación' }).click();
+  await openWithProposal(page);
   const envelopes = page.getByRole('region', { name: 'Sobres' });
   await countEnvelope(envelopes, 'Familia Ríos Prueba', '120000');
 

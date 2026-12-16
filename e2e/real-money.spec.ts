@@ -5,6 +5,7 @@ import { openRecord, pickAccount, pickFund, save } from './ledger-page';
 import { goTo } from './navigation';
 import { addPastorNequi, registerChurch, signInAndAccept } from './own-church';
 import { latestClosed } from './closed-list';
+import { openWithProposal } from './open-reconciliation';
 
 async function recordOffering(page: Page, amount: string, account: 'Efectivo' | 'Nequi del tesorero' | 'Nequi del pastor') {
   const form = await openRecord(page, 'Ingreso');
@@ -24,7 +25,7 @@ test('plata real: the difference of each account shows, and it closes with a dif
   await recordOffering(page, '70000', 'Nequi del pastor');
 
   await goTo(page, 'Conciliar');
-  await page.getByRole('button', { name: 'Abrir conciliación' }).click();
+  await openWithProposal(page);
   await showPart(page, 'Plata real');
   const money = page.getByRole('region', { name: 'Plata real' });
   const cash = money.getByRole('group', { name: 'Efectivo' });

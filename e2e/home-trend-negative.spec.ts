@@ -3,10 +3,11 @@ import { expectNoSidewaysScroll } from './layout';
 import { goTo } from './navigation';
 import { entryLine, openRecord, pickFund, save } from './ledger-page';
 import { registerChurch, signInAndAccept } from './own-church';
+import { openWithProposal } from './open-reconciliation';
 
 async function closeMeeting(page: Parameters<typeof goTo>[0], treasurer: string) {
   await goTo(page, 'Conciliar');
-  await page.getByRole('button', { name: 'Abrir conciliación' }).click();
+  await openWithProposal(page);
   const open = page.getByRole('region', { name: /conciliación abierta/i });
   await open.getByRole('checkbox', { name: treasurer }).check();
   await open.getByRole('button', { name: 'Cerrar conciliación' }).click();
