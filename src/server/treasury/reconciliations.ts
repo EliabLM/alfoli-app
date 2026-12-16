@@ -15,6 +15,7 @@ import {
   planOpen,
   planDeletion,
   planRealMoney,
+  planTitleChange,
   proposedIncomeDate,
   skippedFortnights,
   type AccountDifference,
@@ -375,7 +376,15 @@ export function renameReconciliation(
   userId: string,
   input: { reconciliationId: string; title: string },
 ): Promise<void> {
-  return Promise.resolve();
+  return asTreasurer(db, userId, async ({ tx, log }) => {
+    const meeting = await lockReconciliation(tx, input.reconciliationId);
+    const { title } = orThrow(planTitleChange(meeting, input.title));
+    const { id, title: before } = meeting!;
+    if (title === before) return;
+
+    await tx.reconciliation.update({ where: { id }, data: { title } });
+    await log({ action: 'reconciliation.titleChanged', entity: 'Reconciliation', entityId: id, before: { title: before }, after: { title } });
+  });
 }
 
 export function closeReconciliation(
