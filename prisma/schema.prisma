@@ -245,8 +245,8 @@ model Entry {
   /// Fund of destination: only a fund transfer has one (CHECK in the migration).
   toFundId            String?           @map("to_fund_id") @db.Uuid
   /// The account of the entry; the account of origin of a transfer between
-  /// accounts. Loose cash is in Efectivo and a transfer of the count in a
-  /// digital one (a trigger in the migration checks it).
+  /// accounts. An old mark of loose cash asks for Efectivo and one of a transfer
+  /// of the count for a digital one (a trigger in the migration checks it).
   accountId           String            @map("account_id") @db.Uuid
   /// Account of destination: only a transfer between accounts has one, another one (CHECK in the migration).
   toAccountId         String?           @map("to_account_id") @db.Uuid
@@ -262,11 +262,11 @@ model Entry {
   /// The reconciliation that took it; empty while it is pending. Once set, a
   /// trigger refuses any UPDATE or DELETE of the entry: it is only reversed.
   reconciliationId    String?           @map("reconciliation_id") @db.Uuid
-  /// Only on a cash offering noted in a count (loose cash): the reconciliation
-  /// it was counted in. A reconciliation can have several.
+  /// Old mark (ADR 0069): the reconciliation where the count recorded this cash
+  /// offering. It is no longer noted nor shown, only cleared.
   looseCashOfId       String?           @map("loose_cash_of_id") @db.Uuid
-  /// Only on an income by transfer recorded in a count: the reconciliation it
-  /// was recorded in. The ones recorded in the book have none.
+  /// Old mark (ADR 0069): the reconciliation where the count recorded this income
+  /// by transfer. It is no longer noted nor shown, only cleared.
   countedTransferOfId String?           @map("counted_transfer_of_id") @db.Uuid
   /// Only on a reversal: the entry it undoes and why. The rest of the columns
   /// copy the original (a trigger in the migration checks it).

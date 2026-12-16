@@ -92,14 +92,14 @@ describe('ledgerSummary: what the book brings to the reconciliation (spec 330, s
     expect(summary.cashTithes.lines[0].anonymous).toBe(true);
   });
 
-  it('brings the cash offerings, also those recorded in the book and not in the count', () => {
-    const fromTheBook = offering(60_000);
-    const fromTheCount = offering(15_000, { looseCashOfId: 'r-1' });
+  it('brings the cash offerings, with their count and their total', () => {
+    const first = offering(60_000);
+    const second = offering(15_000);
     const digital = offering(45_000, { accountId: treasurerNequi.id });
 
-    const summary = summaryOf([fromTheBook, fromTheCount, digital]);
+    const summary = summaryOf([first, second, digital]);
 
-    expect(ids(summary.cashOfferings)).toEqual([fromTheBook.id, fromTheCount.id]);
+    expect(ids(summary.cashOfferings)).toEqual([first.id, second.id]);
     expect(summary.cashOfferings.total).toBe(pesos(75_000));
     expect(summary.digitalOfferings).toMatchObject({ count: 1, total: pesos(45_000) });
     expect(summary.offerings).toEqual({ count: 3, total: pesos(120_000) });

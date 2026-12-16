@@ -8,7 +8,6 @@ import {
   noteRealMoney,
   openOpeningBalances,
   openReconciliation,
-  recordCountTransfer,
   saveOpeningBalances,
   TreasuryError,
 } from './treasury';
@@ -65,18 +64,6 @@ describe('an account of another church', () => {
           balances: [{ fundId: offeringsId, accountId: foreignId, amount: '1.000' }],
         }),
       'La cuenta no existe.',
-    );
-  });
-
-  it('takes no transfer of the count', async () => {
-    const meeting = await openReconciliation(db, a.treasurerId, new Date('2026-12-06T20:00:00Z'));
-
-    await refused(
-      () =>
-        recordCountTransfer(db, a.treasurerId, {
-          reconciliationId: meeting.id, kind: 'OFFERING', memberId: '', concept: '', amount: '1.000', accountId: foreignId,
-        }),
-      'Elija la cuenta a la que llegó.',
     );
   });
 });

@@ -11,7 +11,6 @@ import {
   getReconciliations,
   listFunds,
   openReconciliation,
-  recordEnvelope,
   recordIncome,
   reverseEntry,
 } from './treasury';
@@ -61,15 +60,15 @@ describe('recording an anonymous tithe', () => {
   });
 
   it('counts a cash envelope in the tithes of the meeting and in the 10 %', async () => {
-    const meeting = await openMeeting();
-    await recordEnvelope(db, a.treasurerId, { reconciliationId: meeting.id, memberId: '', anonymous: true, amount: '120.000' });
+    await openMeeting();
+    await recordIncome(db, a.treasurerId, { ...income(), amount: '120.000', accountId: a.cashId, fundId: general, incomeClass: 'TITHE', anonymous: true });
     await anonymous();
 
-    const { open, titheTotals } = await getReconciliations(db, a.treasurerId);
+    const { open } = await getReconciliations(db, a.treasurerId);
 
-    expect(titheTotals.fortnight).toMatchObject({ total: 17_000_000n, envelopes: 12_000_000n, transfers: 5_000_000n });
+    expect((await getLedger(db, a.treasurerId)).titheTotals.fortnight).toMatchObject({ total: 17_000_000n, envelopes: 12_000_000n, transfers: 5_000_000n });
     expect(open).toMatchObject({
-      count: { envelopes: { total: 12_000_000n, lines: [{ anonymous: true, concept: 'Diezmo anónimo' }] } },
+      ledgerSummary: { cashTithes: { total: 12_000_000n, lines: [{ anonymous: true, concept: 'Diezmo anónimo' }] } },
     });
     expect(open!.distribution!.lines[0].parts).toEqual([{ accountId: a.cashId, amount: 1_700_000n }]);
   });

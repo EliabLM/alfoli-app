@@ -13,11 +13,8 @@ import {
   listMinistries,
   openReconciliation,
   recordAccountTransfer,
-  recordCountTransfer,
-  recordEnvelope,
   recordExpense,
   recordIncome,
-  recordLooseCash,
   recordOutflow,
   setFundActive,
 } from './treasury';
@@ -88,30 +85,10 @@ const accountTransfer = ({ church, general }: Setup, submissionId?: string, amou
     toAccountId: church.nequiId,
   });
 
-const envelope = ({ church, meeting, member }: Setup, submissionId?: string, amount = '5.000') =>
-  recordEnvelope(db, church.treasurerId, { submissionId, reconciliationId: meeting, memberId: member, amount });
-
-const looseCash = ({ church, meeting }: Setup, submissionId?: string, amount = '3.000') =>
-  recordLooseCash(db, church.treasurerId, { submissionId, reconciliationId: meeting, amount, concept: '' });
-
-const countTransfer = ({ church, meeting }: Setup, submissionId?: string, amount = '7.000') =>
-  recordCountTransfer(db, church.treasurerId, {
-    submissionId,
-    reconciliationId: meeting,
-    kind: 'OFFERING',
-    memberId: '',
-    concept: '',
-    amount,
-    accountId: church.nequiId,
-  });
-
 const FORMS = [
   ['income', income],
   ['expense', expense],
   ['account transfer', accountTransfer],
-  ['envelope', envelope],
-  ['loose cash', looseCash],
-  ['count transfer', countTransfer],
 ] as const;
 
 const count = async (table: 'entries' | 'submissions', church = a) =>
@@ -173,10 +150,10 @@ describe('the submission id', () => {
 
   it('gives back the saved entry even if the meeting closed meanwhile', async () => {
     const submissionId = randomUUID();
-    const first = await envelope(own, submissionId);
+    const first = await income(own, submissionId);
     await closeReconciliation(db, a.treasurerId, { reconciliationId: own.meeting, attendeeIds: [a.treasurerId] });
 
-    expect((await envelope(own, submissionId)).id).toBe(first.id);
+    expect((await income(own, submissionId)).id).toBe(first.id);
     expect(await count('entries')).toBe(1);
   });
 

@@ -13,8 +13,8 @@ describe('el registro de un guardado que no terminó bien (issue 338)', () => {
   it('deja por fuera solo el de un formulario que ya no existe (issue 335)', () => {
     const last: SaveReport = { ...REPORT, form: 'expense' };
 
-    expect(parseSaveReports([REPORT, { ...REPORT, form: 'retired-form' }, last])).toEqual([REPORT, last]);
-    expect(parseSaveReports([REPORT, { ...REPORT, form: 'retired-form', concept: 'Diezmo inventado' }])).toBeNull();
+    expect(parseSaveReports([REPORT, { ...REPORT, form: 'envelope' }, last])).toEqual([REPORT, last]);
+    expect(parseSaveReports([REPORT, { ...REPORT, form: 'envelope', concept: 'Diezmo inventado' }])).toBeNull();
   });
 
   it.each([

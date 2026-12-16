@@ -27,8 +27,6 @@ export type Entry = {
   relatedParty: boolean;
   recordedAt: Date;
   reconciliationId?: string | null;
-  looseCashOfId?: string | null;
-  countedTransferOfId?: string | null;
   reversesId?: string | null;
   reversedType?: ReversibleType | null;
   reversalReason?: string | null;
@@ -48,7 +46,7 @@ export type IncomeInput = {
   incomeClass?: string;
 };
 
-export type IncomeKind = 'TITHE' | 'OFFERING' | 'OTHER';
+type IncomeKind = 'TITHE' | 'OFFERING' | 'OTHER';
 
 export type IncomeClass = Exclude<IncomeKind, 'OTHER'>;
 

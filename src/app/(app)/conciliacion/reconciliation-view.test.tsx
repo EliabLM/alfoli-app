@@ -1,12 +1,11 @@
 import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { MoneyAccount } from '@/domain/accounts';
-import { countedCashCheck, countSheet } from '@/domain/count';
+import { countedCashCheck } from '@/domain/count';
 import { fortnightSummary } from '@/domain/fortnight-summary';
 import type { Fund } from '@/domain/funds';
 import type { Entry } from '@/domain/ledger';
 import { ledgerSummary } from '@/domain/ledger-summary';
-import { titheTotals } from '@/domain/tithe-of-tithes';
 import { ANSWER_LIMIT } from '../answer-limit';
 import type { FormState } from '../form-state';
 import { noteCountedCashAction } from './actions';
@@ -19,20 +18,12 @@ vi.mock('./actions', () => ({
   openOpeningBalancesAction: vi.fn(),
   closeReconciliationAction: vi.fn(),
   deleteReconciliationAction: vi.fn(),
-  recordEnvelopeAction: vi.fn(),
-  recordCountTransferAction: vi.fn(),
-  saveLooseCashAction: vi.fn(),
-  deleteLooseCashAction: vi.fn(),
   noteCountedCashAction: vi.fn(),
   noteRealMoneyAction: vi.fn(),
   saveOpeningBalancesAction: vi.fn(),
   saveDistributionAction: vi.fn(),
 }));
-vi.mock('../libro/actions', () => ({
-  recordExpenseAction: vi.fn(),
-  recordIncomeAction: vi.fn(),
-  recordAccountTransferAction: vi.fn(),
-}));
+vi.mock('../libro/actions', () => ({}));
 vi.mock('../miembros/actions', () => ({}));
 
 afterEach(() => {
@@ -75,9 +66,7 @@ const meeting = (entries: Entry[]): Meeting => ({
     openedAt: new Date('2026-12-16T12:00:00Z'),
     closedAt: null,
     pending: entries,
-    count: countSheet(funds, [], entries, 'r-1', accounts),
     ledgerSummary: ledgerSummary(funds, [], entries, accounts),
-    accounts: accounts.map((account) => ({ ...account, balance: 0n })),
     differences: [],
     countedCash: countedCashCheck(funds, entries, null, accounts),
     summary: fortnightSummary(funds, entries, null),
@@ -87,8 +76,6 @@ const meeting = (entries: Entry[]): Meeting => ({
   canLoadOpening: false,
   people: [],
   skipped: [],
-  incomeDate: '2026-12-15',
-  titheTotals: titheTotals(funds, entries, null, accounts),
 });
 
 async function show(canWrite = true) {
@@ -99,7 +86,7 @@ async function show(canWrite = true) {
   };
   await act(async () => {
     render(
-      <ReconciliationView initial={meeting(book.entries)} canWrite={canWrite} funds={[]} ministries={[]} lineItems={[]} members={[]} today="2026-12-16" load={load} />,
+      <ReconciliationView initial={meeting(book.entries)} canWrite={canWrite} load={load} />,
     );
   });
   return book;

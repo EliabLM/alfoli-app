@@ -3,11 +3,9 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Alert } from '@/components/ui/alert';
 import { bookAmount, type Entry } from '@/domain/ledger';
-import type { Member } from '@/domain/members';
 import { formatPesos } from '@/domain/money';
 import { skippedFortnightWarning } from '@/domain/reconciliation';
 import { cn } from '@/lib/utils';
-import type { FundOption } from '../libro/entry-form';
 import { NotLoaded } from '../load-state';
 import { useReloadable } from '../use-reloadable';
 import { CountSection } from './count-section';
@@ -23,8 +21,6 @@ import { OpenReconciliation } from './open-reconciliation';
 import { CloseReconciliationForm, OpenOpeningBalancesForm } from './reconciliation-forms';
 import { ReconciliationSteps } from './reconciliation-steps';
 import { ReconciliationTitle } from './reconciliation-title';
-
-type Option = { id: string; name: string };
 
 const SHORT_MONTHS = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic'];
 
@@ -72,11 +68,6 @@ export function ReconciliationView({
 }: {
   initial: Meeting;
   canWrite: boolean;
-  funds: FundOption[];
-  ministries: Option[];
-  lineItems: Option[];
-  members: Member[];
-  today: string;
   load: () => Promise<Meeting>;
   children?: ReactNode;
 }) {

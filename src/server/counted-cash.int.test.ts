@@ -10,7 +10,6 @@ import {
   noteCountedCash,
   openReconciliation,
   recordIncome,
-  recordLooseCash,
   reverseEntry,
   TreasuryError,
 } from './treasury';
@@ -36,7 +35,6 @@ afterAll(async () => {
 
 const income = (amount: string, where: 'cash' | 'nequi' = 'cash') =>
   recordIncome(db, a.treasurerId, { date: '2026-12-04', concept: 'Ofrenda del culto', amount, fundId: offeringsId, incomeClass: 'OFFERING', accountId: where === 'cash' ? a.cashId : a.nequiId });
-const offering = (amount: string) => recordLooseCash(db, a.treasurerId, { reconciliationId: meeting.id, amount, concept: '' });
 const note = (amount: string, userId = a.treasurerId, reconciliationId = meeting.id) =>
   noteCountedCash(db, userId, { reconciliationId, amount });
 const open = async (userId = a.treasurerId) => (await getReconciliations(db, userId)).open!;
@@ -46,7 +44,7 @@ const noted = async () => (await auditLog(a.churchId)).filter((entry) => entry.a
 
 describe('noteCountedCash', () => {
   it('keeps the counted cash and compares it with what was recorded in cash', async () => {
-    await offering('300.000');
+    await income('300.000');
     await income('20.000');
     await income('90.000', 'nequi');
 
@@ -59,7 +57,7 @@ describe('noteCountedCash', () => {
   });
 
   it('is not a movement: balances and real money stay', async () => {
-    await offering('300.000');
+    await income('300.000');
     const before = await open();
     await note('500.000');
 
@@ -90,7 +88,7 @@ describe('noteCountedCash', () => {
   });
 
   it('is kept in the minutes with its difference, which never keeps it from closing', async () => {
-    await offering('300.000');
+    await income('300.000');
     await note('370.000');
     await close();
 
@@ -106,19 +104,19 @@ describe('noteCountedCash', () => {
   });
 
   it('takes away in the next one the cash income reversed, and the old minutes do not change', async () => {
-    const original = await offering('300.000');
+    const original = await income('300.000');
     await note('300.000');
     await close();
     await reverseEntry(db, a.treasurerId, original.id, { reason: 'Se anotó dos veces' }, new Date('2026-12-12T15:00:00Z'));
-    const next = await openReconciliation(db, a.treasurerId, new Date('2026-12-20T20:00:00Z'));
-    await recordLooseCash(db, a.treasurerId, { reconciliationId: next.id, amount: '500.000', concept: '' });
+    await openReconciliation(db, a.treasurerId, new Date('2026-12-20T20:00:00Z'));
+    await income('500.000');
 
     expect((await open()).countedCash).toMatchObject({ reversals: -30_000_000n, registered: 20_000_000n });
     expect((await getMinutes(db, a.treasurerId, meeting.id))!.countedCash).toMatchObject({ status: 'SQUARE' });
   });
 
   it('leaves the minutes without it when it was not noted', async () => {
-    await offering('300.000');
+    await income('300.000');
     await close();
 
     expect((await getMinutes(db, a.treasurerId, meeting.id))!.countedCash).toBeNull();

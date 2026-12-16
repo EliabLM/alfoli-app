@@ -32,7 +32,6 @@ const entry = (extra: Partial<Entry> = {}): Entry => ({
   relatedParty: false,
   recordedAt: new Date(Date.UTC(2026, 11, 18, 15, 0, sequence)),
   reconciliationId: null,
-  looseCashOfId: null,
   ...extra,
 });
 

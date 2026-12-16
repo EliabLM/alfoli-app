@@ -7,7 +7,6 @@ import { createDb, type Db } from './db';
 import {
   closeReconciliation,
   createLineItem,
-  createMember,
   deleteEntry,
   editEntry,
   listFunds,
@@ -16,7 +15,6 @@ import {
   openOpeningBalances,
   openReconciliation,
   recordAccountTransfer,
-  recordCountTransfer,
   recordExpense,
   recordIncome,
   reverseEntry,
@@ -89,20 +87,6 @@ const nequi = async () => (await listMoneyAccounts(db, a.treasurerId)).find((acc
 
 type Operation = { at: string; prepare: () => Promise<(on: Db) => Promise<unknown>> };
 
-async function countTransfer() {
-  const reconciliationId = await meeting();
-  const memberId = (await createMember(db, a.treasurerId, { name: 'Familia Ríos Prueba', type: 'FAMILY' })).id;
-  return (on: Db) =>
-    recordCountTransfer(on, a.treasurerId, {
-      reconciliationId,
-      kind: 'TITHE',
-      memberId,
-      concept: '',
-      amount: '40.000',
-      accountId: a.nequiId,
-    });
-}
-
 async function openingBalance() {
   const reconciliationId = (await openOpeningBalances(db, a.treasurerId, MONDAY)).id;
   return (on: Db) =>
@@ -118,7 +102,6 @@ const choosingTheAccount: [string, Operation][] = [
   ['an expense', { at: 'entry.create', prepare: async () => (on) => expense(on, a.nequiId) }],
   ['a transfer into it', { at: 'entry.create', prepare: async () => (on) => transfer(on, a.cashId, a.nequiId) }],
   ['a transfer out of it', { at: 'entry.create', prepare: async () => (on) => transfer(on, a.nequiId, a.cashId) }],
-  ['a transfer of the count', { at: 'entry.create', prepare: countTransfer }],
   ['an opening balance', { at: 'entry.create', prepare: openingBalance }],
   [
     'an entry moved into it',

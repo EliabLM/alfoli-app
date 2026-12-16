@@ -6,12 +6,10 @@ import {
   closeReconciliation,
   createMember,
   getLedger,
-  getReconciliations,
   listFunds,
   openOpeningBalances,
   openReconciliation,
   noteRealMoney,
-  recordEnvelope,
   recordIncome,
   saveOpeningBalances,
 } from './treasury';
@@ -39,11 +37,7 @@ const tithe = async (amount: string, where: 'cash' | 'nequi', memberId: string, 
   });
 const meet = () => openReconciliation(db, a.treasurerId, new Date('2026-12-06T20:00:00Z'));
 const close = (reconciliationId: string) => closeReconciliation(db, a.treasurerId, { reconciliationId, attendeeIds: [a.treasurerId] });
-async function totals(userId = a.treasurerId) {
-  const { titheTotals } = await getReconciliations(db, userId);
-  expect((await getLedger(db, userId)).titheTotals).toEqual(titheTotals);
-  return titheTotals;
-}
+const totals = async (userId = a.treasurerId) => (await getLedger(db, userId)).titheTotals;
 
 async function loadOpening(amount: string) {
   const opening = await openOpeningBalances(db, a.treasurerId, new Date('2026-11-29T20:00:00Z'));
@@ -80,7 +74,7 @@ describe('with closed reconciliations', () => {
     await tithe('200.000', 'nequi', family.id);
     await close((await meet()).id);
 
-    const meeting = await meet();
+    await meet();
     expect(await totals()).toEqual({
       fortnight: { total: 0n, envelopes: 0n, transfers: 0n, reversals: 0n },
       previous: { balance: 45_000_000n, closed: { title: 'Quincena del 30-nov-2026', opening: false } },
@@ -88,7 +82,7 @@ describe('with closed reconciliations', () => {
     const left = (await getLedger(db, a.treasurerId)).total;
     expect(left).toBe(45_000_000n);
 
-    await recordEnvelope(db, a.treasurerId, { reconciliationId: meeting.id, memberId: family.id, amount: '120.000' });
+    await tithe('120.000', 'cash', family.id);
     await tithe('30.000', 'nequi', family.id);
 
     expect(await totals()).toMatchObject({
