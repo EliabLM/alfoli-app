@@ -683,6 +683,9 @@ describe('back in the screen, when the saved distribution arrives late (issue 28
   });
 });
 
+const realSetTimeout = setTimeout;
+const slowMachine = () => act(() => new Promise<void>((resolve) => void realSetTimeout(resolve, 120)));
+
 describe('the notice of the distribution while there are changes to save (issue 288)', () => {
   const SAVED = 'Guardado · la conciliación sigue abierta';
   const concept = () => screen.getByRole<HTMLInputElement>('textbox', { name: 'Concepto de Nómina' });
@@ -708,6 +711,7 @@ describe('the notice of the distribution while there are changes to save (issue 
     await waitFor(() => expect(save).toHaveBeenCalledTimes(1));
 
     type('Pastor Samuel Ortiz');
+    await slowMachine();
     await act(async () => finish());
 
     expect(screen.queryByText(SAVED)).toBeNull();
