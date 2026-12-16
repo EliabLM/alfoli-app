@@ -3,6 +3,7 @@ import { Component, startTransition, type ReactNode } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { FormState } from './form-state';
 import { PAGE_LIMIT, pageComing, pageShown } from './page-arrival';
+import { REPORTS_KEY } from './save-reports';
 import { useFormAction } from './use-form-action';
 
 type Action = (state: FormState, form: FormData) => Promise<FormState>;
@@ -11,7 +12,7 @@ const SAVED: FormState = { error: null, done: 7, savedId: 'e-1' };
 const REFUSED: FormState = { error: 'Revise el monto.', done: 0 };
 
 function Form({ action, untilPage }: { action: Action; untilPage?: boolean }) {
-  const [state, submit, pending] = useFormAction(action, { untilPage });
+  const [state, submit, pending] = useFormAction(action, { untilPage, form: 'income' });
   return (
     <form action={submit}>
       <input name="amount" defaultValue="1000" />
@@ -131,5 +132,75 @@ describe('un formulario cuyo cambio se ve en la página que vuelve (issue 338)',
     await answered(false);
 
     expect([button(), shown()]).toEqual(['Guardar', 'Guardado e-1']);
+  });
+});
+
+describe('el registro de un guardado que no terminó bien (issue 338)', () => {
+  const server = vi.fn<typeof fetch>(async () => new Response(null, { status: 204 }));
+  const kept = () => JSON.parse(localStorage.getItem(REPORTS_KEY) ?? '[]');
+
+  beforeEach(() => {
+    vi.useFakeTimers();
+    vi.stubGlobal('fetch', server);
+    server.mockClear();
+    localStorage.clear();
+  });
+  afterEach(() => {
+    pageShown();
+    vi.useRealTimers();
+    vi.unstubAllGlobals();
+  });
+
+  async function send(after: number, ...answersInTurn: FormState[]) {
+    const { action, answers } = answering();
+    render(<Form action={action} />);
+    for (const [index, answer] of answersInTurn.entries()) {
+      press();
+      await act(() => vi.advanceTimersByTimeAsync(after));
+      await act(async () => answers[index].resolve(answer));
+    }
+  }
+
+  it.each([
+    ['venció', { error: 'No sabemos.', done: 0, offline: true, expired: true }, 'expired'],
+    ['falló', { error: 'Sin conexión.', done: 0, offline: true }, 'failed'],
+  ])('anota el que %s, con su duración', async (_, answer, outcome) => {
+    await send(700, answer);
+
+    expect(kept()).toMatchObject([{ form: 'income', ms: 700, outcome }]);
+    expect(server).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ['se guardó', SAVED],
+    ['se rechazó', REFUSED],
+  ])('no anota el que %s', async (_, answer) => {
+    await send(700, answer);
+
+    expect(kept()).toEqual([]);
+  });
+
+  it('anota el que llegó con una página que React no mostró', async () => {
+    const { action, answers } = answering();
+    render(<Form action={action} />);
+    press();
+    await act(() => vi.advanceTimersByTimeAsync(300));
+    pageComing();
+    await act(async () => answers[0].resolve(SAVED));
+    expect([button(), shown()]).toEqual(['Guardar', 'Guardado e-1']);
+
+    await act(() => vi.advanceTimersByTimeAsync(PAGE_LIMIT));
+
+    expect(server.mock.calls.map(([, init]) => JSON.parse(String(init?.body)))).toMatchObject([
+      [{ form: 'income', ms: 300, outcome: 'unshown' }],
+    ]);
+  });
+
+  it('lo envía cuando el servidor vuelve a contestar', async () => {
+    await send(700, { error: 'Sin conexión.', done: 0, offline: true }, SAVED);
+    await act(() => vi.advanceTimersByTimeAsync(0));
+
+    expect(server).toHaveBeenCalledTimes(1);
+    expect(kept()).toEqual([]);
   });
 });

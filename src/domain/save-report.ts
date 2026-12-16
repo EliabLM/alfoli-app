@@ -17,11 +17,13 @@ export const FORM_NAMES = [
   'fund-create',
   'fund-rename',
   'fund-change',
+  'distribution',
   'outflow',
   'outflow-delete',
   'account-create',
   'account-rename',
   'account-change',
+  'member-new',
   'member-save',
   'member-change',
   'line-item-save',
@@ -33,6 +35,8 @@ export const FORM_NAMES = [
   'invitation-resend',
   'invitation-accept',
   'privacy-accept',
+  'profile-name',
+  'profile-password',
 ] as const;
 
 export type FormName = (typeof FORM_NAMES)[number];
@@ -45,7 +49,7 @@ export type SaveReport = { at: string; form: FormName; ms: number; outcome: Outc
 
 export const MAX_REPORTS = 20;
 
-const MAX_MS = 24 * 60 * 60 * 1000;
+export const MAX_MS = 24 * 60 * 60 * 1000;
 
 const FIELDS = 'at,form,ms,outcome';
 

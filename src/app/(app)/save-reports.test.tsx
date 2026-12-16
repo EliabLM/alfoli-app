@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { MAX_REPORTS, parseSaveReports } from '@/domain/save-report';
-import { noteSave, REPORTS_KEY, sendReports } from './save-reports';
+import { MAX_MS, MAX_REPORTS, parseSaveReports } from '@/domain/save-report';
+import { ANSWER_LIMIT, NoAnswerError } from './answer-limit';
+import { noteSave, REPORTS_KEY, reported, sendReports } from './save-reports';
 
 const NOW = new Date('2026-12-16T17:40:20.000Z');
 const kept = () => JSON.parse(localStorage.getItem(REPORTS_KEY) ?? '[]');
@@ -27,6 +28,13 @@ describe('anotar un guardado que no terminó bien (issue 338)', () => {
     expect(kept()).toEqual([{ at: '2026-12-16T17:40:00.000Z', form: 'income', ms: 20_000, outcome: 'expired' }]);
     expect(parseSaveReports(kept())).not.toBeNull();
     expect(server).not.toHaveBeenCalled();
+  });
+
+  it('un equipo que estuvo suspendido no invalida lo anotado', () => {
+    noteSave('income', NOW.getTime() - MAX_MS * 3, 'expired');
+
+    expect(kept()[0].ms).toBe(MAX_MS);
+    expect(parseSaveReports(kept())).not.toBeNull();
   });
 
   it('conserva solo los últimos', () => {
@@ -103,5 +111,35 @@ describe('enviar lo anotado (issue 338)', () => {
 
     expect(server).not.toHaveBeenCalled();
     expect(localStorage.getItem(REPORTS_KEY)).toBeNull();
+  });
+});
+
+describe('un guardado que no pasa por un formulario común (issue 338)', () => {
+  it('entrega la respuesta sin anotar nada', async () => {
+    expect(await reported('distribution', async () => 'guardado')).toBe('guardado');
+
+    expect(kept()).toEqual([]);
+  });
+
+  it('anota el fallo y el vencimiento, y los deja pasar', async () => {
+    const lost = new TypeError('Failed to fetch');
+    await expect(reported('profile-name', async () => Promise.reject(lost))).rejects.toBe(lost);
+
+    const silent = reported('distribution', () => new Promise(() => {})).catch((error) => error);
+    await vi.advanceTimersByTimeAsync(ANSWER_LIMIT);
+
+    expect(await silent).toBeInstanceOf(NoAnswerError);
+    expect(kept()).toMatchObject([
+      { form: 'profile-name', outcome: 'failed' },
+      { form: 'distribution', outcome: 'expired', ms: ANSWER_LIMIT },
+    ]);
+  });
+
+  it('una redirección no es un fallo', async () => {
+    const redirect = Object.assign(new Error('NEXT_REDIRECT'), { digest: 'NEXT_REDIRECT;replace;/login;307;' });
+
+    await expect(reported('profile-name', async () => Promise.reject(redirect))).rejects.toBe(redirect);
+
+    expect(kept()).toEqual([]);
   });
 });

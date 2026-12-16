@@ -1,4 +1,5 @@
 import { MAX_REPORTS, parseSaveReports, type FormName, type Outcome, type SaveReport } from '@/domain/save-report';
+import { inTime } from './answer-limit';
 
 export const REPORTS_KEY = 'alfoli-save-reports';
 
@@ -49,4 +50,9 @@ export async function sendReports(): Promise<void> {
   } finally {
     sending = false;
   }
+}
+
+export async function reported<T>(form: FormName, ask: () => Promise<T>): Promise<T> {
+  void form;
+  return inTime(ask);
 }
