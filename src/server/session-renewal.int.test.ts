@@ -58,3 +58,56 @@ describe('reading the session', () => {
     expect(await getDb().session.findFirstOrThrow()).toEqual(before);
   });
 });
+
+function renew(headers: Record<string, string> = { cookie }) {
+  return auth.handler(new Request(`${origin}/api/auth/renew-session`, { method: 'POST', headers: { origin, ...headers } }));
+}
+
+const attributesOf = (setCookie: string) =>
+  setCookie
+    .split(';')
+    .map((part) => part.trim().toLowerCase())
+    .filter((part) => !part.startsWith('expires='))
+    .sort();
+
+describe('renewing the session', () => {
+  it('gives a session that is due 7 more days, in the database and in the cookie of the sign-in', async () => {
+    await setSession(4);
+
+    const answer = await renew();
+
+    expect(answer.status).toBe(200);
+    const { expiresAt } = await getDb().session.findFirstOrThrow();
+    expect((expiresAt.getTime() - Date.now()) / DAY).toBeCloseTo(7, 2);
+    const cookies = answer.headers.getSetCookie();
+    expect(cookies).toHaveLength(1);
+    expect(attributesOf(cookies[0]!)).toEqual(attributesOf(signInCookie));
+  });
+
+  it('refuses without a session cookie', async () => {
+    const answer = await renew({});
+
+    expect(answer.status).toBe(401);
+    expect(answer.headers.getSetCookie()).toEqual([]);
+  });
+
+  it('refuses an expired session and leaves it expired', async () => {
+    const before = await setSession(-1);
+
+    const answer = await renew();
+
+    expect(answer.status).toBe(401);
+    expect(answer.headers.getSetCookie()).toEqual([]);
+    expect(await getDb().session.findMany()).toEqual([before]);
+  });
+
+  it('refuses a session that was signed out', async () => {
+    await auth.api.signOut({ headers: new Headers({ cookie }) });
+
+    const answer = await renew();
+
+    expect(answer.status).toBe(401);
+    expect(answer.headers.getSetCookie()).toEqual([]);
+    expect(await getDb().session.count()).toBe(0);
+  });
+});
