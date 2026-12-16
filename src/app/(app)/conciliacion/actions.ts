@@ -41,6 +41,11 @@ export async function closeReconciliationAction(_state: FormState, form: FormDat
   );
 }
 
+export async function deleteReconciliationAction(_state: FormState, form: FormData): Promise<FormState> {
+  void form;
+  return { error: null, done: 0 };
+}
+
 const inPlace = (operation: (userId: string) => Promise<unknown>) =>
   runTreasuryAction('/conciliacion', operation, { revalidate: false });
 
