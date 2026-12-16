@@ -88,6 +88,7 @@ Busca la zona que vas a tocar y lee sus ADR antes de cambiar código. Un ADR pue
 - [0066](0066-lo-que-trae-el-libro-suma-lo-que-toma-el-cierre.md): Lo que trae el libro suma lo que toma el cierre
 - [0069](0069-la-conciliacion-no-registra-movimientos.md): La conciliación no registra movimientos
 - [0070](0070-ningun-guardado-espera-sin-limite.md): Ningún guardado espera sin límite
+- [0072](0072-la-sesion-se-renueva-en-su-propia-ruta.md): La sesión se renueva en su propia ruta
 
 ## Pantallas de Conciliación y Libro
 
@@ -218,6 +219,7 @@ El resto de `src/app`
 - [0064](0064-reaccionar-a-una-respuesta-del-servidor.md): Reaccionar a una respuesta del servidor, sin apagar la regla
 - [0065](0065-el-titulo-de-la-conciliacion-se-guarda.md): El título de la conciliación se guarda
 - [0070](0070-ningun-guardado-espera-sin-limite.md): Ningún guardado espera sin límite
+- [0072](0072-la-sesion-se-renueva-en-su-propia-ruta.md): La sesión se renueva en su propia ruta
 
 ## Componentes compartidos
 
