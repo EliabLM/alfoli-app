@@ -164,6 +164,12 @@ describe('the dialog of a new member', () => {
     expect(screen.getByRole('option', { name: /Ferretería El Tornillo/ }).textContent).toBe('Ferretería El Tornillo· empresa');
   });
 
+  it('names the company in its help, with an example', () => {
+    const { openDialog, dialog } = open();
+    openDialog('Ríos Patiño');
+    expect(within(dialog()).getByText('Si es familia, solo los apellidos. Si es empresa, su nombre, como «Ferretería El Tornillo». Solo letras, espacios, guion y apóstrofo.')).toBeTruthy();
+  });
+
   it('does not create the name of an active member, and offers to choose it', async () => {
     const { onPick, openDialog, dialog, name, save } = open();
     openDialog('Ríos Patiño');
