@@ -1,7 +1,7 @@
 'use client';
 
 import Link from 'next/link';
-import { useActionState, useEffect, useId, useMemo, useRef, useState, type FormEvent, type KeyboardEvent, type ReactNode, type Ref, type RefObject } from 'react';
+import { useEffect, useId, useMemo, useRef, useState, type FormEvent, type KeyboardEvent, type ReactNode, type Ref, type RefObject } from 'react';
 import { X, Search, UserPlus } from 'lucide-react';
 import type { Fund } from '@/domain/funds';
 import {
@@ -24,7 +24,8 @@ import { Segmented, chipClassName, segmentedItemClassName } from '@/components/u
 import { Select } from '@/components/ui/select';
 import { SavedToast } from '@/components/ui/toast';
 import { cn } from '@/lib/utils';
-import { INITIAL_FORM_STATE, type FormState } from '../form-state';
+import type { FormState } from '../form-state';
+import { useFormAction } from '../use-form-action';
 import { useOnAccepted } from '../use-on-answer';
 import type { Reloading } from '../use-reloadable';
 import { useMemberCatalog } from './member-catalog';
@@ -391,8 +392,8 @@ export function EntryForm({
   onDone: (state: FormState, another: boolean) => void;
 }) {
   const id = useId();
-  const [incomeState, incomeAction, incomePending] = useActionState(actions.INCOME, INITIAL_FORM_STATE);
-  const [expenseState, expenseAction, expensePending] = useActionState(actions.EXPENSE, INITIAL_FORM_STATE);
+  const [incomeState, incomeAction, incomePending] = useFormAction(actions.INCOME, { form: layout === 'page' ? 'entry-edit' : 'income' });
+  const [expenseState, expenseAction, expensePending] = useFormAction(actions.EXPENSE, { form: layout === 'page' ? 'entry-edit' : 'expense' });
   const [state, action, pending] =
     type === 'INCOME' ? [incomeState, incomeAction, incomePending] : [expenseState, expenseAction, expensePending];
   const refusal = useRef<HTMLDivElement>(null);

@@ -1,6 +1,6 @@
 'use client';
 
-import { useActionState, useState } from 'react';
+import { useState } from 'react';
 import { Check, Copy, Loader2, Mail, Plus } from 'lucide-react';
 import { Alert } from '@/components/ui/alert';
 import { Badge } from '@/components/ui/badge';
@@ -10,8 +10,9 @@ import { FormError } from '@/components/ui/form-error';
 import { Input } from '@/components/ui/input';
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from '@/components/ui/sheet';
 import { cn } from '@/lib/utils';
-import { INITIAL_FORM_STATE, type FormState } from '../form-state';
+import type { FormState } from '../form-state';
 import { orOffline } from '../or-offline';
+import { useFormAction } from '../use-form-action';
 import { useOnAccepted } from '../use-on-answer';
 
 type Action = (state: FormState, form: FormData) => Promise<FormState>;
@@ -98,9 +99,9 @@ const NEXT_STEPS = [
 ];
 
 function InviteSheet({ action, onClose, onDone }: { action: Action; onClose: () => void; onDone: (link: string, email: string) => void }) {
-  const [state, submit, pending] = useActionState(
+  const [state, submit, pending] = useFormAction(
     orOffline(action, 'No se creó la invitación. Revise la conexión e intente de nuevo.'),
-    INITIAL_FORM_STATE,
+    { form: 'invitation-create' },
   );
   const [email, setEmail] = useState('');
   useOnAccepted(state, () => {
@@ -162,9 +163,9 @@ function InviteSheet({ action, onClose, onDone }: { action: Action; onClose: () 
 }
 
 function ResendButton({ invitationId, action, onDone, className }: { invitationId: string; action: Action; onDone: (link: string, email: null) => void; className?: string }) {
-  const [state, submit, pending] = useActionState(
+  const [state, submit, pending] = useFormAction(
     orOffline(action, 'No pudimos crear el enlace nuevo. Revise la conexión e intente de nuevo.'),
-    INITIAL_FORM_STATE,
+    { form: 'invitation-resend' },
   );
   useOnAccepted(state, () => {
     if (state.link) onDone(state.link, null);

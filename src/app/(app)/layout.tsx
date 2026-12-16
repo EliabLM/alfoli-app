@@ -6,6 +6,7 @@ import { AppSidebar } from './app-sidebar';
 import { UnsavedDistributionProvider } from './conciliacion/unsaved-distribution';
 import { CreatedMembersProvider } from './libro/member-catalog';
 import { navigationFor, ROLE_LABEL } from './navigation';
+import { PageShown } from './page-shown';
 
 export default async function AppLayout({ children }: Readonly<{ children: React.ReactNode }>) {
   const { user, church } = await requireAppAccess();
@@ -14,6 +15,7 @@ export default async function AppLayout({ children }: Readonly<{ children: React
 
   return (
     <div className="md:flex md:min-h-dvh print:block print:min-h-0">
+      <PageShown renderedAt={Date.now()} />
       <div className="contents print:hidden">
         <AppSidebar
           defaultOpen={sidebarOpen}

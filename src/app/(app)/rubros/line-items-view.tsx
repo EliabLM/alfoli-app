@@ -1,6 +1,6 @@
 'use client';
 
-import { useActionState, useId, useState } from 'react';
+import { useId, useState } from 'react';
 import Link from 'next/link';
 import { ChevronLeft, Lock, Plus } from 'lucide-react';
 import type { CatalogItem } from '@/domain/catalog';
@@ -17,8 +17,9 @@ import { Segmented, segmentedItemClassName } from '@/components/ui/segmented';
 import { Select } from '@/components/ui/select';
 import { Toast } from '@/components/ui/toast';
 import { cn } from '@/lib/utils';
-import { INITIAL_FORM_STATE, type FormState } from '../form-state';
+import type { FormState } from '../form-state';
 import { NOT_DELETED, NOT_SAVED, orOffline } from '../or-offline';
+import { useFormAction } from '../use-form-action';
 import { MORE_HREF } from '../navigation';
 
 type Action = (state: FormState, form: FormData) => Promise<FormState>;
@@ -61,12 +62,12 @@ function LineItemForm({
     item?.ministryId ?? ministries.find((ministry) => ministry.kind === 'ADMINISTRATION')?.id ?? '',
   );
   const [toFundId, setToFundId] = useState(item?.toFundId ?? '');
-  const [state, submit, pending] = useActionState(async (previous: FormState, form: FormData) => {
+  const [state, submit, pending] = useFormAction(async (previous: FormState, form: FormData) => {
     const run = item ? orOffline(action) : orOffline(action, 'No se creó el rubro. Revise la conexión e intente de nuevo.');
     const next = await run(previous, form);
     if (!next.error) onSaved(cleaned(String(form.get('name'))));
     return next;
-  }, INITIAL_FORM_STATE);
+  }, { form: 'line-item-save', untilPage: true });
 
   const title = item ? 'Editar rubro' : 'Rubro nuevo';
   const fixed = item?.protected ?? false;
@@ -167,13 +168,13 @@ function LineItemRow({
   onChanged: (message: string) => void;
 }) {
   const nameId = useId();
-  const [state, submit, pending] = useActionState(async (previous: FormState, form: FormData) => {
+  const [state, submit, pending] = useFormAction(async (previous: FormState, form: FormData) => {
     const failed = form.get('operation') === 'delete' ? NOT_DELETED : NOT_SAVED;
     const next = await orOffline(action, failed)(previous, form);
     const done = { activate: 'Se reactivó', deactivate: 'Se desactivó', delete: 'Se borró' }[String(form.get('operation'))];
     if (!next.error) onChanged(`${done} «${item.name}».`);
     return next;
-  }, INITIAL_FORM_STATE);
+  }, { form: 'line-item-change', untilPage: true });
 
   return (
     <li

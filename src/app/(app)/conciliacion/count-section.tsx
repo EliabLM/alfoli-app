@@ -1,7 +1,7 @@
 'use client';
 
 import Link from 'next/link';
-import { useActionState, useEffect, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Pencil } from 'lucide-react';
 import type { CountedCash, CountLine, CountSheet } from '@/domain/count';
 import type { FortnightSummary } from '@/domain/fortnight-summary';
@@ -14,12 +14,12 @@ import { Alert } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import { SavedToast } from '@/components/ui/toast';
 import { cn } from '@/lib/utils';
-import { INITIAL_FORM_STATE } from '../form-state';
 import type { AccountOption } from '../libro/account-picker';
 import { AmountField, MemberPicker } from '../libro/entry-form';
 import { RecordExpenseButton, useSavedExpense } from '../libro/record-entry';
 import { TitheTotalsCard } from '../libro/tithe-totals';
 import { NotLoaded } from '../load-state';
+import { useFormAction } from '../use-form-action';
 import { useOnAccepted } from '../use-on-answer';
 import type { Reloading } from '../use-reloadable';
 import { useSendOnce } from '../use-send-once';
@@ -81,7 +81,7 @@ function EnvelopeForm({
   hidden: boolean;
   onSaved: () => void;
 }) {
-  const [state, action, pending] = useActionState(useSendOnce(recordEnvelopeAction, onSaved), INITIAL_FORM_STATE);
+  const [state, action, pending] = useFormAction(useSendOnce(recordEnvelopeAction, onSaved), { form: 'envelope' });
   const [member, setMember] = useState<Member | null>(null);
   const [anonymous, setAnonymous] = useState(false);
   const [amount, setAmount] = useState('');

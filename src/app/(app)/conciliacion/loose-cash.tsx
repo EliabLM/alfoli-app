@@ -1,6 +1,6 @@
 'use client';
 
-import { useActionState, useEffect, useId, useRef, useState } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
 import { Pencil, Trash2 } from 'lucide-react';
 import { LOOSE_CASH_CONCEPT, type CountLine } from '@/domain/count';
 import { formatPesos, groupPesos } from '@/domain/money';
@@ -11,9 +11,9 @@ import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/compone
 import { Input } from '@/components/ui/input';
 import { SavedToast } from '@/components/ui/toast';
 import { cn } from '@/lib/utils';
-import { INITIAL_FORM_STATE } from '../form-state';
 import { AmountField } from '../libro/entry-form';
 import { NotLoaded } from '../load-state';
+import { useFormAction } from '../use-form-action';
 import { useOnAccepted } from '../use-on-answer';
 import type { Reloading } from '../use-reloadable';
 import { useSendOnce } from '../use-send-once';
@@ -36,7 +36,7 @@ function OfferingForm({
   onEarlier: () => void;
 }) {
   const id = useId();
-  const [state, action, pending] = useActionState(useSendOnce(saveLooseCashAction, onEarlier), INITIAL_FORM_STATE);
+  const [state, action, pending] = useFormAction(useSendOnce(saveLooseCashAction, onEarlier), { form: 'loose-cash' });
   const [amount, setAmount] = useState(editing ? groupPesos(formatPesos(editing.amount)) : '');
   const [concept, setConcept] = useState(editing && editing.concept !== LOOSE_CASH_CONCEPT ? editing.concept : '');
   const amountInput = useRef<HTMLInputElement>(null);
@@ -100,7 +100,7 @@ function ConfirmDelete({
   onCancel: () => void;
   onDeleted: () => void;
 }) {
-  const [state, action, pending] = useActionState(remove, INITIAL_FORM_STATE);
+  const [state, action, pending] = useFormAction(remove, { form: 'loose-cash-delete' });
 
   useOnAccepted(state, onDeleted);
 

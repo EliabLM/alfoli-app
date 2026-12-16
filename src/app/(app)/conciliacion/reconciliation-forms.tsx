@@ -1,9 +1,10 @@
 'use client';
 
-import { useActionState, useEffect, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { differenceLabel, REAL_MONEY_MISSING, type AccountDifference } from '@/domain/reconciliation';
-import { INITIAL_FORM_STATE, type FormState } from '../form-state';
+import type { FormState } from '../form-state';
 import { orOffline } from '../or-offline';
+import { useFormAction } from '../use-form-action';
 import { closeReconciliationAction, openOpeningBalancesAction, openReconciliationAction } from './actions';
 import { Alert } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
@@ -19,7 +20,7 @@ const OPENINGS = {
 
 export function OpenReconciliationForm({ kind = 'meeting', secondary = false }: { kind?: keyof typeof OPENINGS; secondary?: boolean }) {
   const { run, label } = OPENINGS[kind];
-  const [state, action, pending] = useActionState(run, INITIAL_FORM_STATE);
+  const [state, action, pending] = useFormAction(run, { form: 'reconciliation-open', untilPage: true });
   return (
     <form action={action} className="space-y-3">
       <FormError error={state.error} />
@@ -34,7 +35,7 @@ type Person = { userId: string; name: string; role: 'TREASURER' | 'PASTOR' };
 
 const DISTRIBUTION_UNSAVED = 'No pudimos guardar el último cambio del reparto. Revise la conexión a internet y cierre otra vez.';
 const CLOSE_UNKNOWN = 'No sabemos si la conciliación se cerró. Cuando vuelva la conexión, recargue la página para comprobarlo.';
-const close = orOffline(closeReconciliationAction, CLOSE_UNKNOWN);
+const close = orOffline(closeReconciliationAction, CLOSE_UNKNOWN, CLOSE_UNKNOWN);
 const ROLE_LABEL = { TREASURER: 'Tesorero', PASTOR: 'Pastor' } as const;
 
 export function CloseReconciliationForm({
@@ -52,10 +53,10 @@ export function CloseReconciliationForm({
   opening?: { loaded: boolean; unsaved: boolean };
   beforeClose?: () => Promise<boolean>;
 }) {
-  const [state, action, pending] = useActionState(async (previous: FormState, form: FormData): Promise<FormState> => {
+  const [state, action, pending] = useFormAction(async (previous: FormState, form: FormData): Promise<FormState> => {
     if (beforeClose && !(await beforeClose())) return { ...previous, error: DISTRIBUTION_UNSAVED };
     return close(previous, form);
-  }, INITIAL_FORM_STATE);
+  }, { form: 'reconciliation-close', untilPage: true });
   const [present, setPresent] = useState<string[]>([]);
   const [asking, setAsking] = useState(false);
   useEffect(() => {

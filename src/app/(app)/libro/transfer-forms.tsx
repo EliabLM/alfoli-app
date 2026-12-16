@@ -1,8 +1,8 @@
 'use client';
 
-import { useActionState, useRef, useState, type FormEvent, type ReactNode } from 'react';
+import { useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { formatPesos, parsePesos } from '@/domain/money';
-import { INITIAL_FORM_STATE } from '../form-state';
+import { useFormAction } from '../use-form-action';
 import { useOnAccepted } from '../use-on-answer';
 import { useSendOnce } from '../use-send-once';
 import { AccountPicker, OutflowWarning, type AccountOption } from './account-picker';
@@ -30,7 +30,7 @@ export function AccountTransferForm({
   onEarlier?: () => void;
   footer?: ReactNode;
 }) {
-  const [state, action, pending] = useActionState(useSendOnce(recordAccountTransferAction, onEarlier), INITIAL_FORM_STATE);
+  const [state, action, pending] = useFormAction(useSendOnce(recordAccountTransferAction, onEarlier), { form: 'account-transfer' });
   const [concept, setConcept] = useState('');
   const [amount, setAmount] = useState('');
   const fundId = funds.find((fund) => fund.kind === 'GENERAL')?.id ?? '';

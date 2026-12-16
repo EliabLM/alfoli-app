@@ -2,6 +2,7 @@ import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testi
 import { createRef } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { OpenDistribution } from '@/server/treasury';
+import { ANSWER_LIMIT } from '../answer-limit';
 import { createFundAction } from '../fondos/actions';
 import { saveDistributionAction } from './actions';
 import { DistributionSection } from './distribution-section';
@@ -1091,5 +1092,30 @@ describe('«Crear fondo» sin conexión (issue 281)', () => {
     expect((await dialog.findByText(/No se creó/)).textContent).toBe('No se creó el fondo. Revise la conexión e intente de nuevo.');
     expect(dialog.getByLabelText<HTMLInputElement>('Nombre').value).toBe('Ayuda social');
     expect(dialog.getByLabelText<HTMLInputElement>('Saldo inicial (opcional)').value).toBe('50.000');
+  });
+});
+
+describe('un guardado del reparto sin respuesta (issue 338)', () => {
+  beforeEach(() => {
+    vi.useFakeTimers();
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  it('deja de decir «Guardando…», conserva el cambio y ofrece intentarlo de nuevo', async () => {
+    save.mockReturnValueOnce(new Promise(() => {}));
+    show();
+    const concept = () => screen.getByRole<HTMLInputElement>('textbox', { name: 'Concepto de Gabinete infantil' });
+    fireEvent.change(concept(), { target: { value: 'Materiales' } });
+    await act(() => vi.advanceTimersByTimeAsync(ANSWER_LIMIT * 2));
+
+    expect(screen.getByRole('alert').textContent).toContain('No pudimos guardar el reparto.');
+    expect(concept().value).toBe('Materiales');
+
+    fireEvent.click(screen.getByRole('button', { name: 'Intentar de nuevo' }));
+    await act(() => vi.advanceTimersByTimeAsync(0));
+    expect(save).toHaveBeenCalledTimes(2);
+    expect(screen.queryByRole('alert')).toBeNull();
   });
 });

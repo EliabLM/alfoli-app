@@ -2,15 +2,15 @@
 
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { useActionState, useState } from 'react';
+import { useState } from 'react';
 import { type EntryType, type ExpenseInput } from '@/domain/ledger';
 import { formatPesos, parsePesos } from '@/domain/money';
 import type { Member } from '@/domain/members';
 import { Alert } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
-import { INITIAL_FORM_STATE } from '../../../form-state';
 import { orOffline } from '../../../or-offline';
+import { useFormAction } from '../../../use-form-action';
 import { useOnAccepted } from '../../../use-on-answer';
 import { deleteEntryAction, editEntryAction } from '../../actions';
 import { EntryForm, type AccountOption, type FundOption } from '../../entry-form';
@@ -22,7 +22,7 @@ const remove = orOffline(deleteEntryAction, 'No se borró. Revise la conexión e
 const EDIT_ACTIONS = { INCOME: edit, EXPENSE: edit };
 
 function DeleteDialog({ entryId, onCancel, onDeleted }: { entryId: string; onCancel: () => void; onDeleted: () => void }) {
-  const [state, action, pending] = useActionState(remove, INITIAL_FORM_STATE);
+  const [state, action, pending] = useFormAction(remove, { form: 'entry-delete' });
   useOnAccepted(state, onDeleted);
 
   return (

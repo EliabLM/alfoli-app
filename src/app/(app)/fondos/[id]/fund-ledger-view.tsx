@@ -1,6 +1,6 @@
 'use client';
 
-import { useActionState, useEffect, useId, useRef, useState } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
 import Link from 'next/link';
 import { usePathname, useSearchParams } from 'next/navigation';
 import { ChevronLeft } from 'lucide-react';
@@ -22,12 +22,13 @@ import { Label } from '@/components/ui/label';
 import { Toast } from '@/components/ui/toast';
 import { cn } from '@/lib/utils';
 import { FilterBar, ListSection, NoResults, type Filter } from '../../filter-bar';
-import { INITIAL_FORM_STATE, type FormState } from '../../form-state';
+import type { FormState } from '../../form-state';
 import { dayTitle, EntryIcon } from '../../libro/entries';
 import { AmountField } from '../../libro/entry-form';
 import { NotLoaded } from '../../load-state';
 import { LoadMore, type Noun } from '../../load-more';
 import { NOT_DELETED, orOffline } from '../../or-offline';
+import { useFormAction } from '../../use-form-action';
 import { useOnAccepted } from '../../use-on-answer';
 import { useSendOnce } from '../../use-send-once';
 import { usePages, type PagesRequest } from '../../use-pages';
@@ -81,10 +82,10 @@ function OutflowForm({
 }) {
   const sent = useRef<Mode>(mode);
   const record = useSendOnce(actions.record, onEarlier);
-  const [state, submit, pending] = useActionState((previous: FormState, form: FormData) => {
+  const [state, submit, pending] = useFormAction((previous: FormState, form: FormData) => {
     sent.current = form.get('outflowId') ? { kind: 'edit', outflowId: String(form.get('outflowId')) } : { kind: 'new' };
     return (form.get('outflowId') ? orOffline(actions.edit) : record)(previous, form);
-  }, INITIAL_FORM_STATE);
+  }, { form: 'outflow' });
   useOnAccepted(state, () => onSaved(state, sent.current.kind === 'edit'));
   const id = useId();
   const editing = mode.kind === 'edit';
@@ -146,7 +147,7 @@ function OutflowForm({
 }
 
 function DeleteButton({ row, fundId, action, onDeleted }: { row: FundLedgerRow; fundId: string; action: Action; onDeleted: () => void }) {
-  const [state, submit, pending] = useActionState(orOffline(action, NOT_DELETED), INITIAL_FORM_STATE);
+  const [state, submit, pending] = useFormAction(orOffline(action, NOT_DELETED), { form: 'outflow-delete' });
   useOnAccepted(state, onDeleted);
   return (
     <form action={submit} className="contents">

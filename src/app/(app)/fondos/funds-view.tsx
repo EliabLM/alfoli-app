@@ -1,6 +1,6 @@
 'use client';
 
-import { useActionState, useId, useRef, useState } from 'react';
+import { useId, useRef, useState } from 'react';
 import Link from 'next/link';
 import { ChevronLeft, ChevronRight, Pencil, Plus, TriangleAlert, X } from 'lucide-react';
 import type { FundCard, FundsOverview, InactiveFund } from '@/domain/fund-ledger';
@@ -15,10 +15,11 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Toast } from '@/components/ui/toast';
 import { cn } from '@/lib/utils';
-import { INITIAL_FORM_STATE, type FormState } from '../form-state';
+import type { FormState } from '../form-state';
 import { NotLoaded } from '../load-state';
 import { orOffline } from '../or-offline';
 import { MORE_HREF } from '../navigation';
+import { useFormAction } from '../use-form-action';
 import { useOnAccepted, useOnRefused } from '../use-on-answer';
 import { useReloadable } from '../use-reloadable';
 import { CreateFundDialog } from './create-fund-dialog';
@@ -27,7 +28,7 @@ type Action = (state: FormState, form: FormData) => Promise<FormState>;
 export type FundActions = { create: Action; rename: Action; change: Action; load: () => Promise<FundsOverview> };
 
 function RenameForm({ fund, action, onRenamed, onCancel }: { fund: FundCard; action: Action; onRenamed: () => void; onCancel: () => void }) {
-  const [state, submit, pending] = useActionState(orOffline(action), INITIAL_FORM_STATE);
+  const [state, submit, pending] = useFormAction(orOffline(action), { form: 'fund-rename' });
   const [name, setName] = useState(fund.name);
   const id = useId();
   useOnAccepted(state, onRenamed);
@@ -75,7 +76,7 @@ function DeactivateQuestion({
   onClose: () => void;
   onRefused: () => void;
 }) {
-  const [state, submit, pending] = useActionState(orOffline(action), INITIAL_FORM_STATE);
+  const [state, submit, pending] = useFormAction(orOffline(action), { form: 'fund-change' });
   useOnAccepted(state, onDeactivated);
   useOnRefused(state, onRefused);
 
@@ -211,7 +212,7 @@ function InactiveItem({
   action: Action;
   onChanged: (message: string) => void;
 }) {
-  const [state, submit, pending] = useActionState(orOffline(action), INITIAL_FORM_STATE);
+  const [state, submit, pending] = useFormAction(orOffline(action), { form: 'fund-change' });
   const nameId = useId();
   useOnAccepted(state, () => onChanged(`Se reactivó «${fund.name}» y su rubro de traslado; vuelve a salir en el reparto.`));
 

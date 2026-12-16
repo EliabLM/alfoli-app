@@ -36,6 +36,7 @@ Busca la zona que vas a tocar y lee sus ADR antes de cambiar código. Un ADR pue
 - [0062](0062-las-listas-largas-van-por-paginas.md): Las listas largas se filtran en el servidor y van por páginas
 - [0065](0065-el-titulo-de-la-conciliacion-se-guarda.md): El título de la conciliación se guarda
 - [0066](0066-lo-que-trae-el-libro-suma-lo-que-toma-el-cierre.md): Lo que trae el libro suma lo que toma el cierre
+- [0070](0070-ningun-guardado-espera-sin-limite.md): Ningún guardado espera sin límite
 
 ## Servidor y base de datos
 
@@ -84,6 +85,7 @@ Busca la zona que vas a tocar y lee sus ADR antes de cambiar código. Un ADR pue
 - [0062](0062-las-listas-largas-van-por-paginas.md): Las listas largas se filtran en el servidor y van por páginas
 - [0065](0065-el-titulo-de-la-conciliacion-se-guarda.md): El título de la conciliación se guarda
 - [0066](0066-lo-que-trae-el-libro-suma-lo-que-toma-el-cierre.md): Lo que trae el libro suma lo que toma el cierre
+- [0070](0070-ningun-guardado-espera-sin-limite.md): Ningún guardado espera sin límite
 
 ## Pantallas de Conciliación y Libro
 
@@ -130,6 +132,7 @@ Busca la zona que vas a tocar y lee sus ADR antes de cambiar código. Un ADR pue
 - [0064](0064-reaccionar-a-una-respuesta-del-servidor.md): Reaccionar a una respuesta del servidor, sin apagar la regla
 - [0065](0065-el-titulo-de-la-conciliacion-se-guarda.md): El título de la conciliación se guarda
 - [0066](0066-lo-que-trae-el-libro-suma-lo-que-toma-el-cierre.md): Lo que trae el libro suma lo que toma el cierre
+- [0070](0070-ningun-guardado-espera-sin-limite.md): Ningún guardado espera sin límite
 
 ## Pantalla Fondos
 
@@ -161,6 +164,7 @@ Busca la zona que vas a tocar y lee sus ADR antes de cambiar código. Un ADR pue
 - [0063](0063-el-libro-del-fondo-es-una-sola-lista.md): El Libro del fondo es una sola lista que cambia de forma
 - [0064](0064-reaccionar-a-una-respuesta-del-servidor.md): Reaccionar a una respuesta del servidor, sin apagar la regla
 - [0065](0065-el-titulo-de-la-conciliacion-se-guarda.md): El título de la conciliación se guarda
+- [0070](0070-ningun-guardado-espera-sin-limite.md): Ningún guardado espera sin límite
 
 ## Las demás pantallas y el marco de la app
 
@@ -210,6 +214,7 @@ El resto de `src/app`
 - [0062](0062-las-listas-largas-van-por-paginas.md): Las listas largas se filtran en el servidor y van por páginas
 - [0064](0064-reaccionar-a-una-respuesta-del-servidor.md): Reaccionar a una respuesta del servidor, sin apagar la regla
 - [0065](0065-el-titulo-de-la-conciliacion-se-guarda.md): El título de la conciliación se guarda
+- [0070](0070-ningun-guardado-espera-sin-limite.md): Ningún guardado espera sin límite
 
 ## Componentes compartidos
 
@@ -242,3 +247,4 @@ Los archivos de configuración de la raíz, `scripts`, `src/test` y las pruebas
 - [0059](0059-un-texto-largo-se-rechaza-no-se-corta.md): Un texto largo se rechaza, no se corta
 - [0060](0060-como-se-prueba-la-app.md): Cómo se prueba la app
 - [0064](0064-reaccionar-a-una-respuesta-del-servidor.md): Reaccionar a una respuesta del servidor, sin apagar la regla
+- [0070](0070-ningun-guardado-espera-sin-limite.md): Ningún guardado espera sin límite

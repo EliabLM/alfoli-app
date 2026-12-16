@@ -1,7 +1,7 @@
 'use client';
 
 import Link from 'next/link';
-import { useActionState, useId, useRef, useState, type FormEvent, type KeyboardEvent } from 'react';
+import { useId, useRef, useState, type FormEvent, type KeyboardEvent } from 'react';
 import { Pencil } from 'lucide-react';
 import { countTransferProblems, type CountSheet, type TransferLine } from '@/domain/count';
 import { ANONYMOUS_TITHE } from '@/domain/ledger';
@@ -14,10 +14,10 @@ import { Input } from '@/components/ui/input';
 import { Segmented, segmentedItemClassName } from '@/components/ui/segmented';
 import { SavedToast } from '@/components/ui/toast';
 import { cn } from '@/lib/utils';
-import { INITIAL_FORM_STATE } from '../form-state';
 import { AccountPicker, proposedAccount, type AccountOption } from '../libro/account-picker';
 import { AmountField, MemberPicker } from '../libro/entry-form';
 import { NotLoaded } from '../load-state';
+import { useFormAction } from '../use-form-action';
 import { useOnAccepted } from '../use-on-answer';
 import type { Reloading } from '../use-reloadable';
 import { useSendOnce } from '../use-send-once';
@@ -45,7 +45,7 @@ function TransferForm({
   onEarlier: () => void;
 }) {
   const id = useId();
-  const [state, action, pending] = useActionState(useSendOnce(recordCountTransferAction, onEarlier), INITIAL_FORM_STATE);
+  const [state, action, pending] = useFormAction(useSendOnce(recordCountTransferAction, onEarlier), { form: 'count-transfer' });
   const [kind, setKind] = useState<Kind>('TITHE');
   const [member, setMember] = useState<Member | null>(null);
   const [anonymous, setAnonymous] = useState(false);

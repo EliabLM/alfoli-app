@@ -1,6 +1,6 @@
 'use client';
 
-import { useActionState, useId, useState } from 'react';
+import { useId, useState } from 'react';
 import { groupPesos } from '@/domain/money';
 import { Alert } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
@@ -8,14 +8,15 @@ import { Dialog, DialogContent, DialogTitle } from '@/components/ui/dialog';
 import { FormError } from '@/components/ui/form-error';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import { INITIAL_FORM_STATE, type FormState } from '../form-state';
+import type { FormState } from '../form-state';
+import { useFormAction } from '../use-form-action';
 import { useOnAccepted } from '../use-on-answer';
 
 type Action = (state: FormState, form: FormData) => Promise<FormState>;
 export type CreatedFund = { name: string; id?: string };
 
 function CreateFundForm({ action, onCreated, onCancel }: { action: Action; onCreated: (fund: CreatedFund) => void; onCancel: () => void }) {
-  const [state, submit, pending] = useActionState(action, INITIAL_FORM_STATE);
+  const [state, submit, pending] = useFormAction(action, { form: 'fund-create' });
   const [name, setName] = useState('');
   const [balance, setBalance] = useState('');
   const id = useId();

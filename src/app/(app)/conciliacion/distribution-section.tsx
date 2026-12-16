@@ -28,6 +28,7 @@ import { createFundAction } from '../fondos/actions';
 import { CreateFundDialog, type CreatedFund } from '../fondos/create-fund-dialog';
 import { NotLoaded } from '../load-state';
 import { orOffline } from '../or-offline';
+import { reported } from '../save-reports';
 import type { Reloading } from '../use-reloadable';
 import { saveDistributionAction } from './actions';
 import { Block } from './block';
@@ -136,7 +137,7 @@ function useAutosave(reconciliationId: string, saved: boolean, delay: number) {
     running.current = (async () => {
       setSaving({ state: 'saving' });
       try {
-        const result = await saveDistributionAction({ reconciliationId, lines: toInput(lines) });
+        const result = await reported('distribution', () => saveDistributionAction({ reconciliationId, lines: toInput(lines) }));
         lastOk.current = !result.error;
         if (!result.error) confirmed.current = lines;
         if (!result.error && latest.current === lines) store?.drop(reconciliationId, changedAt.current);

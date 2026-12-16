@@ -1,13 +1,14 @@
 'use client';
 
 import { usePathname, useSearchParams } from 'next/navigation';
-import { useActionState, useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { ChevronRight, Download, Loader2, Plus, User, Users } from 'lucide-react';
 import { memberFiltersToQuery, readMemberFilters, type MemberFilters, type MemberStatus } from '@/domain/member-filters';
 import type { MemberCounts } from '@/domain/member-page';
 import { findSameName, memberInitialsOf, type MemberType } from '@/domain/members';
 import { dayLabel } from '@/domain/time';
 import type { MemberSummary } from '@/server/treasury';
+import { useFormAction } from '../use-form-action';
 import { useOnAccepted } from '../use-on-answer';
 import { usePages, type PagesRequest } from '../use-pages';
 import type { MemberBook } from './items';
@@ -21,7 +22,7 @@ import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from '
 import { Toast } from '@/components/ui/toast';
 import { cn } from '@/lib/utils';
 import { FilterBar, ListSection, NoResults, type Filter } from '../filter-bar';
-import { INITIAL_FORM_STATE, type FormState } from '../form-state';
+import type { FormState } from '../form-state';
 import { NotLoaded } from '../load-state';
 import { LoadMore, type Noun } from '../load-more';
 import { orOffline } from '../or-offline';
@@ -70,11 +71,11 @@ function MemberSheet({
   onDeactivate: (member: MemberSummary) => void;
 }) {
   const { member } = target;
-  const [state, submit, pending] = useActionState(
+  const [state, submit, pending] = useFormAction(
     member ? orOffline(actions.update) : orOffline(actions.create, 'No se creó el miembro. Revise la conexión e intente de nuevo.'),
-    INITIAL_FORM_STATE,
+    { form: 'member-save' },
   );
-  const [change, applyChange, changing] = useActionState(orOffline(actions.change), INITIAL_FORM_STATE);
+  const [change, applyChange, changing] = useFormAction(orOffline(actions.change), { form: 'member-change' });
   const [name, setName] = useState(member ? member.name : target.name);
   const [type, setType] = useState<MemberType>(member?.type ?? 'PERSON');
   const title = member ? 'Editar miembro' : 'Agregar miembro';
@@ -234,7 +235,7 @@ function ConfirmDeactivate({
   onCancel: () => void;
   onDone: (savedId?: string) => void;
 }) {
-  const [state, submit, pending] = useActionState(orOffline(action), INITIAL_FORM_STATE);
+  const [state, submit, pending] = useFormAction(orOffline(action), { form: 'member-change' });
   useOnAccepted(state, () => onDone(state.savedId));
 
   return (

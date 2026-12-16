@@ -1,15 +1,15 @@
 'use client';
 
-import { Fragment, useActionState, useEffect, useId, useState, type CSSProperties, type ReactNode } from 'react';
+import { Fragment, useEffect, useId, useState, type CSSProperties, type ReactNode } from 'react';
 import { formatPesos, groupPesos } from '@/domain/money';
 import type { OpeningSheet } from '@/domain/opening-balance';
 import { Alert } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import { INITIAL_FORM_STATE } from '../form-state';
 import { NotLoaded } from '../load-state';
 import { orOffline } from '../or-offline';
+import { useFormAction } from '../use-form-action';
 import { useOnAccepted } from '../use-on-answer';
 import type { Reloading } from '../use-reloadable';
 import { saveOpeningBalancesAction } from './actions';
@@ -125,7 +125,7 @@ function OpeningForm({
   onUnsaved: (unsaved: boolean) => void;
 }) {
   const id = useId();
-  const [state, action, pending] = useActionState(save, INITIAL_FORM_STATE);
+  const [state, action, pending] = useFormAction(save, { form: 'opening-balances' });
   const stored = savedValues(sheet);
   const [typedValues, setTypedValues] = useState<Record<string, string>>({});
   const [typedDate, setDate] = useState<string | null>(null);

@@ -1,0 +1,74 @@
+export const FORM_NAMES = [
+  'income',
+  'expense',
+  'account-transfer',
+  'entry-edit',
+  'entry-delete',
+  'entry-reversal',
+  'envelope',
+  'loose-cash',
+  'loose-cash-delete',
+  'count-transfer',
+  'counted-cash',
+  'real-money',
+  'opening-balances',
+  'reconciliation-open',
+  'reconciliation-close',
+  'fund-create',
+  'fund-rename',
+  'fund-change',
+  'distribution',
+  'outflow',
+  'outflow-delete',
+  'account-create',
+  'account-rename',
+  'account-change',
+  'member-new',
+  'member-save',
+  'member-change',
+  'line-item-save',
+  'line-item-change',
+  'catalog-create',
+  'catalog-rename',
+  'catalog-change',
+  'invitation-create',
+  'invitation-resend',
+  'invitation-accept',
+  'privacy-accept',
+  'profile-name',
+  'profile-password',
+] as const;
+
+export type FormName = (typeof FORM_NAMES)[number];
+
+export const OUTCOMES = ['failed', 'expired', 'unshown'] as const;
+
+export type Outcome = (typeof OUTCOMES)[number];
+
+export type SaveReport = { at: string; form: FormName; ms: number; outcome: Outcome };
+
+export const MAX_REPORTS = 20;
+
+export const MAX_MS = 24 * 60 * 60 * 1000;
+
+const FIELDS = 'at,form,ms,outcome';
+
+function isSaveReport(value: unknown): value is SaveReport {
+  if (typeof value !== 'object' || value === null || Object.keys(value).sort().join() !== FIELDS) return false;
+  const { at, form, ms, outcome } = value as Record<keyof SaveReport, unknown>;
+  return (
+    typeof at === 'string' &&
+    !Number.isNaN(Date.parse(at)) &&
+    new Date(at).toISOString() === at &&
+    FORM_NAMES.some((name) => name === form) &&
+    OUTCOMES.some((name) => name === outcome) &&
+    Number.isInteger(ms) &&
+    Number(ms) >= 0 &&
+    Number(ms) <= MAX_MS
+  );
+}
+
+export function parseSaveReports(value: unknown): SaveReport[] | null {
+  if (!Array.isArray(value) || value.length === 0 || value.length > MAX_REPORTS) return null;
+  return value.every(isSaveReport) ? value : null;
+}
