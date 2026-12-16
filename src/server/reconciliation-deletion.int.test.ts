@@ -8,6 +8,8 @@ import {
   deleteReconciliation,
   getReconciliations,
   listFunds,
+  getAuditEntry,
+  listAuditLog,
   listLineItems,
   listMinistries,
   noteCountedCash,
@@ -364,5 +366,52 @@ describe('deleting at the same time as something else (issue 333)', () => {
     await remove(a, id);
 
     expect(await auditLog(a.churchId)).toEqual(log);
+  });
+});
+
+describe('the Bitácora of a deleted reconciliation (issue 333)', () => {
+  const told = async (church: Church) =>
+    (await listAuditLog(db, church.pastorId, { size: 100 })).rows.filter((row) => row.entity === 'Reconciliation');
+
+  it('keeps calling it by its title, in the deletion and in everything noted before', async () => {
+    const { id } = await workedOn(a);
+    const before = await told(a);
+    expect(before.length).toBeGreaterThan(3);
+
+    await remove(a, id);
+
+    const after = await told(a);
+    expect(after).toHaveLength(before.length + 1);
+    expect([...new Set(after.map((row) => row.what))]).toEqual(['Quincena del 15-dic-2026']);
+  });
+
+  it('tells what was deleted with its title, its fortnight and its meeting', async () => {
+    const { id } = await workedOn(a);
+
+    await remove(a, id);
+
+    const [row] = await told(a);
+    expect(await getAuditEntry(db, a.pastorId, row.id)).toMatchObject({
+      what: 'Quincena del 15-dic-2026',
+      label: { sentence: 'borró una conciliación', title: 'Conciliación borrada', tone: 'void', icon: 'void' },
+      changes: [
+        { field: 'Título', before: 'Quincena del 15-dic-2026', after: null },
+        { field: 'Quincena', before: '15-dic-2026', after: null },
+        { field: 'Reunión', before: '16-dic-2026', after: null },
+      ],
+    });
+  });
+
+  it('does not take the title from the log of another church', async () => {
+    const { id } = await workedOn(a);
+    await remove(a, id);
+    await sql(b, `INSERT INTO audit_logs (id, church_id, user_id, action, entity, entity_id) VALUES ($1, $2, $3, 'reconciliation.opened', 'Reconciliation', $4)`, [
+      randomUUID(),
+      b.churchId,
+      b.treasurerId,
+      id,
+    ]);
+
+    expect((await told(b)).map((row) => row.what)).toEqual(['Ya no existe']);
   });
 });
