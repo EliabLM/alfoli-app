@@ -1,5 +1,5 @@
 import type { Rejection } from './funds';
-import { initialsOf, MAX_USER_NAME_LENGTH, normalizeName, planName } from './user-name';
+import { initialsOf, MAX_USER_NAME_LENGTH, normalizeName, planCompanyName, planName, type UserNameResult } from './user-name';
 
 export const MEMBER_TYPE_LABELS = {
   PERSON: 'Persona',
@@ -12,6 +12,12 @@ export type MemberType = keyof typeof MEMBER_TYPE_LABELS;
 export const MEMBER_TYPES = Object.keys(MEMBER_TYPE_LABELS) as MemberType[];
 
 export const memberTypeWord = (type: MemberType) => MEMBER_TYPE_LABELS[type].toLocaleLowerCase('es');
+
+const NAME_PLANNERS: Record<MemberType, (typed: string, empty: string) => UserNameResult> = {
+  PERSON: planName,
+  FAMILY: planName,
+  COMPANY: planCompanyName,
+};
 
 export type Member = {
   id: string;
@@ -56,11 +62,18 @@ function planNameAndType(
   input: { name: string; type: string },
   editing?: Member,
 ): NameAndType {
+  const { type } = input;
+  const planAs = (as: MemberType) => NAME_PLANNERS[as](input.name, 'Escriba el nombre del miembro.');
+  if (editing?.type === 'COMPANY' && isMemberType(type) && type !== 'COMPANY' && !planAs(type).ok && planAs('COMPANY').ok) {
+    return reject(
+      'Ese nombre solo vale para una empresa: el de una persona o una familia no lleva números, punto ni «&». Cambie el nombre o deje el tipo en Empresa.',
+    );
+  }
   const kept = editing && normalizeName(input.name) === editing.name;
-  const planned = kept ? { ok: true as const, name: editing.name } : planName(input.name, 'Escriba el nombre del miembro.');
+  const planned = kept ? { ok: true as const, name: editing.name } : planAs(isMemberType(type) ? type : 'PERSON');
   if (!planned.ok) return planned;
   const { name } = planned;
-  if (!isMemberType(input.type)) return reject('El tipo del miembro debe ser persona, familia o empresa.');
+  if (!isMemberType(type)) return reject('El tipo del miembro debe ser persona, familia o empresa.');
   const same = findSameName(members, name, editing?.id);
   if (same) {
     return reject(
@@ -69,7 +82,7 @@ function planNameAndType(
         : 'Ya hay un miembro con ese nombre, desactivado. Actívelo en vez de crearlo de nuevo.',
     );
   }
-  return { ok: true, name, type: input.type };
+  return { ok: true, name, type };
 }
 
 export function planNewMember(members: readonly Member[], input: { name: string; type: string }): NewMemberResult {
