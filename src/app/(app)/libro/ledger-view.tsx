@@ -101,7 +101,7 @@ export function LedgerView({
         <div className="flex min-w-0 flex-1 flex-col gap-0.5 md:flex-none md:gap-1">
           <span className="text-[13px] text-muted-foreground md:hidden">{churchName}</span>
           <h1 className="text-[28px] leading-[34px] font-semibold md:text-[32px] md:leading-10">Libro</h1>
-          <p className="text-sm text-muted-foreground">{lastReconciliation}</p>
+          <p className="text-sm text-muted-foreground [overflow-wrap:anywhere]">{lastReconciliation}</p>
         </div>
         {canWrite && <RecordButtons bookEmpty={current && empty} />}
       </header>

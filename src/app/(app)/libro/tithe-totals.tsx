@@ -21,7 +21,7 @@ function Figure({ label, amount, testId, detail, status }: FigureProps) {
           <b data-testid={testId} className="font-serif text-[clamp(18px,5.6vw,24px)] leading-[30px] tabular-nums">
             {formatPesos(amount)}
           </b>
-          <span className="text-xs text-muted-foreground tabular-nums">{detail}</span>
+          <span className="text-xs text-muted-foreground tabular-nums [overflow-wrap:anywhere]">{detail}</span>
         </>
       )}
     </p>

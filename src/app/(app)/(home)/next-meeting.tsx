@@ -36,7 +36,7 @@ export function NextMeetingBlock({ nextMeeting, canWrite }: { nextMeeting: NextM
         <h2 id="next-meeting" className="text-xl leading-[26px] font-semibold">
           Para la próxima reunión
         </h2>
-        <span className="text-sm text-muted-foreground">{title}</span>
+        <span className="text-sm text-muted-foreground [overflow-wrap:anywhere]">{title}</span>
       </div>
 
       {skippedWarning && (
@@ -64,7 +64,7 @@ export function NextMeetingBlock({ nextMeeting, canWrite }: { nextMeeting: NextM
       {open && (
         <div className="flex items-center gap-2 rounded-[10px] bg-info-soft px-3 py-2.5 text-sm font-semibold text-info">
           <ClipboardCheck aria-hidden="true" className="size-[18px] flex-none" />
-          <span>{open.label}</span>
+          <span className="min-w-0 [overflow-wrap:anywhere]">{open.label}</span>
         </div>
       )}
 

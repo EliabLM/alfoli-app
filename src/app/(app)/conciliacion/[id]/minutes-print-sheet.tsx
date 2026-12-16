@@ -81,7 +81,7 @@ function OpeningRows({ block }: { block: MinutesBlock<MinutesLine> }) {
     const balances = block.rows.filter((row) => row.accountId === accountId);
     return (
       <tr key={accountId} className="break-inside-avoid">
-        <td className={cn(CELL, 'break-words')}>
+        <td className={cn(CELL, '[overflow-wrap:anywhere]')}>
           <b>{name}</b>
           {check && check.real !== null && ` · Plata real ${formatPesos(check.real)} · ${differenceLabel(check.difference)}`}
           {check?.note && ` · Nota: ${check.note}`}
@@ -106,7 +106,7 @@ function EntryRows({ block }: { block: MinutesBlock<MinutesLine> }) {
     const { title, detail, amount, account, part } = rowWords(block.kind, row, block.rows[index - 1]);
     return (
       <tr key={row.id} className="break-inside-avoid">
-        <td className={cn(CELL, 'break-words')}>
+        <td className={cn(CELL, '[overflow-wrap:anywhere]')}>
           {!part && <b className={cn(block.kind === 'TITHES' && !row.memberName && 'font-medium italic')}>{title}</b>}
           {detail && ` · ${detail}`}
           {row.earlier && <Mark>{`Fecha anterior · ${dayLabel(row.date)}`}</Mark>}
@@ -209,7 +209,7 @@ export function MinutesPrintSheet({ churchName, title, subtitle, printedOn, minu
     <article aria-label="Hoja de impresión" className="hidden flex-col gap-[18px] bg-background text-xs leading-[17px] text-foreground print:flex">
       <header className="flex flex-col gap-0.5 border-b-2 border-foreground pb-2.5">
         <span className="text-[11px] tracking-wide uppercase">{churchName}</span>
-        <h1 className="font-serif text-2xl leading-[30px] font-bold break-words">{title}</h1>
+        <h1 className="font-serif text-2xl leading-[30px] font-bold [overflow-wrap:anywhere]">{title}</h1>
         <span>{subtitle}</span>
       </header>
 
