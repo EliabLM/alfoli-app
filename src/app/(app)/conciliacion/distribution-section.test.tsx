@@ -701,6 +701,7 @@ describe('the notice of the distribution while there are changes to save (issue 
     expect(screen.getByText(SAVED)).toBeTruthy();
 
     type('Pastor Samuel');
+    await slowMachine();
 
     expect(screen.queryByText(SAVED)).toBeNull();
     expect(screen.getByText('Hay cambios sin guardar')).toBeTruthy();
