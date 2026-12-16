@@ -1,5 +1,6 @@
 import { expect, test, type Locator, type Page, type TestInfo } from '@playwright/test';
 import { createDb } from '../src/server/db';
+import { showPart } from './count-page';
 import { entryLine, openRecord, pickFund } from './ledger-page';
 import { registerChurch, signInAndAccept } from './own-church';
 import { slowAnswers } from './slow-answers';
@@ -114,6 +115,40 @@ test('si la respuesta llega y la página no termina de llegar, el botón vuelve 
     await saveAndGoOn(form);
     await answers.open('/libro');
     await expect(lines(page)).toHaveCount(2);
+  } finally {
+    answers.close();
+  }
+});
+
+test('volver a la pestaña mientras se guarda un sobre, o al repetirlo sin respuesta, no lo pierde ni lo duplica (issue 338)', async ({ page }, testInfo) => {
+  test.setTimeout(120_000);
+  await fresh(page, testInfo, 'VolverALaPestana');
+  const answers = await slowAnswers(page);
+  const comeBack = () => page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
+  try {
+    await answers.open('/conciliacion');
+    await page.getByRole('button', { name: 'Abrir conciliación' }).click();
+    await showPart(page, 'Sobres');
+    const form = page.getByRole('form', { name: 'Sobre de diezmo' });
+    const button = form.getByRole('button', { name: /^Guarda(r sobre|ndo…)$/ });
+    await tithe(form, '41000');
+    await page.waitForLoadState('networkidle');
+
+    answers.holdNext('answer');
+    await button.click();
+    await expect(button).toHaveText('Guardando…');
+    await comeBack();
+    await expect(form.getByRole('alert')).toContainText(UNSURE, { timeout: 30_000 });
+    await expect(button).toHaveText('Guardar sobre');
+    await expect(form.getByLabel('Monto')).toHaveValue('41.000');
+
+    await button.click();
+    await comeBack();
+    await expect(form.getByLabel('Monto')).toHaveValue('');
+    await expect(button).toHaveText('Guardar sobre');
+
+    await answers.open('/libro');
+    await expect(lines(page)).toHaveCount(1);
   } finally {
     answers.close();
   }

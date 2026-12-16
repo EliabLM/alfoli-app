@@ -7,6 +7,9 @@ import type { Fund } from '@/domain/funds';
 import type { Entry } from '@/domain/ledger';
 import { ledgerSummary } from '@/domain/ledger-summary';
 import { titheTotals } from '@/domain/tithe-of-tithes';
+import { ANSWER_LIMIT } from '../answer-limit';
+import type { FormState } from '../form-state';
+import { recordEnvelopeAction } from './actions';
 import type { Meeting } from './load-meeting';
 import { ReconciliationView } from './reconciliation-view';
 
@@ -32,6 +35,8 @@ vi.mock('../miembros/actions', () => ({}));
 
 afterEach(() => {
   cleanup();
+  vi.useRealTimers();
+  vi.mocked(recordEnvelopeAction).mockReset();
   vi.restoreAllMocks();
 });
 
@@ -157,5 +162,74 @@ describe('coming back to the tab of the reconciliation (issue 334)', () => {
     await comeBack();
 
     expect(book.asked).toBe(asked);
+  });
+});
+
+describe('coming back to the tab with an envelope being saved (issue 338)', () => {
+  const SAVED: FormState = { error: null, done: 1 };
+  const form = () => within(screen.getByRole('form', { name: 'Sobre de diezmo' }));
+  const amount = () => form().getByLabelText<HTMLInputElement>('Monto');
+  const button = () => form().getByRole<HTMLButtonElement>('button', { name: /^Guarda(r sobre|ndo…)$/ });
+
+  function server() {
+    const ids: unknown[] = [];
+    const answers: ((state: FormState) => void)[] = [];
+    vi.mocked(recordEnvelopeAction).mockImplementation((_, data) => {
+      ids.push(data.get('submissionId'));
+      return new Promise((resolve) => answers.push(resolve));
+    });
+    return { ids, answer: (state: FormState) => act(async () => answers.at(-1)?.(state)) };
+  }
+
+  async function typeEnvelope() {
+    fireEvent.click(form().getByRole('checkbox', { name: 'Anónimo' }));
+    fireEvent.change(amount(), { target: { value: '75000' } });
+  }
+
+  const save = () => act(async () => void fireEvent.click(button()));
+
+  it('keeps what was typed while it is saved, and gives the button back with the answer', async () => {
+    const { ids, answer } = server();
+    const book = await show();
+    await typeEnvelope();
+    await save();
+    book.entries = [offering('e-1', 6_000_000n), offering('e-2', 1_500_000n)];
+
+    await comeBack();
+
+    expect(row().textContent).toBe('Ofrendas en efectivo2 movimientos$75.000');
+    expect(button().textContent).toBe('Guardando…');
+    expect(amount().value).toBe('75.000');
+
+    await answer(SAVED);
+
+    expect(button().textContent).toBe('Guardar sobre');
+    expect(amount().value).toBe('');
+    expect(ids).toHaveLength(1);
+  });
+
+  it('does not lose nor repeat the envelope when it is sent again after no answer', async () => {
+    vi.useFakeTimers();
+    const { ids, answer } = server();
+    await show();
+    await typeEnvelope();
+    await save();
+    await act(() => vi.advanceTimersByTimeAsync(ANSWER_LIMIT));
+    expect(form().getByRole('alert').textContent).toContain('No sabemos si se guardó.');
+
+    await comeBack();
+    expect(amount().value).toBe('75.000');
+    await save();
+    await comeBack();
+
+    expect(button().textContent).toBe('Guardando…');
+    expect(amount().value).toBe('75.000');
+
+    await answer({ ...SAVED, earlier: true });
+
+    expect(button().textContent).toBe('Guardar sobre');
+    expect(amount().value).toBe('');
+    expect(ids).toHaveLength(2);
+    expect(ids[1]).toBe(ids[0]);
   });
 });
