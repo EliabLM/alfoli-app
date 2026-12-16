@@ -1,13 +1,15 @@
-# syntax=docker/dockerfile:1
 # Imagen de producción de Alfolí (Next.js 15 + Prisma). Contexto: raíz del repo.
 # La versión de Node sale de .nvmrc; Docker no puede leerla para el FROM:
 #   docker build --build-arg NODE_VERSION="$(cat .nvmrc)" .
 # CI lo hace así y construye para linux/arm64.
+# La base sale de la copia de la imagen oficial de Node en Amazon ECR Public,
+# para no depender del límite de descargas de Docker Hub. Tampoco lleva línea
+# `syntax`, que bajaría el intérprete del Dockerfile de Docker Hub.
 #
 # Al arrancar, docker-entrypoint.sh aplica las migraciones con DATABASE_URL
 # (rol dueño) y luego inicia el servidor, que usa DATABASE_URL_APP.
 ARG NODE_VERSION=22
-FROM node:${NODE_VERSION}-bookworm-slim AS base
+FROM public.ecr.aws/docker/library/node:${NODE_VERSION}-bookworm-slim AS base
 ENV PNPM_HOME=/pnpm \
     PATH=/pnpm:$PATH \
     NEXT_TELEMETRY_DISABLED=1 \
