@@ -65,6 +65,7 @@ async function toRows(tx: Tx, logs: Log[]): Promise<AuditRow[]> {
   for (const item of invitations) names[item.id] = item.email;
   for (const item of memberships) names[item.id] = item.user.name;
   for (const item of reconciliations) names[item.id] = item.title;
+  Object.assign(names, await deletedTitles(tx, logs.filter((log) => log.entity === 'Reconciliation' && !names[log.entityId]).map((log) => log.entityId)));
 
   const openingIds = new Set(reconciliations.filter((item) => item.opening).map((item) => item.id));
   const balances = openingIds.size
@@ -106,6 +107,20 @@ async function toRows(tx: Tx, logs: Log[]): Promise<AuditRow[]> {
       reversal: log.action === 'entry.reversed' ? describeReversal(after) : null,
     };
   });
+}
+
+async function deletedTitles(tx: Tx, ids: string[]): Promise<Record<string, string>> {
+  if (!ids.length) return {};
+  const deletions = await tx.auditLog.findMany({
+    where: { action: 'reconciliation.deleted', entityId: { in: [...new Set(ids)] } },
+    select: { entityId: true, before: true },
+  });
+  return Object.fromEntries(
+    deletions.flatMap(({ entityId, before }) => {
+      const title = snapshot(before)?.title;
+      return typeof title === 'string' ? [[entityId, title]] : [];
+    }),
+  );
 }
 
 const auditWhere = ({ userId, topics, ...range }: AuditFilters): Prisma.AuditLogWhereInput => ({

@@ -137,6 +137,8 @@ export function describeAction(entry: { action: string; before?: AuditSnapshot; 
       return label('ajustó el traslado al Diezmo de diezmos', 'Traslado al Diezmo de diezmos ajustado', 'edit', 'money');
     case 'reconciliation.closed':
       return label('cerró una conciliación', 'Conciliación cerrada', 'create', 'check');
+    case 'reconciliation.deleted':
+      return label('borró una conciliación', 'Conciliación borrada', 'void', 'void');
     case 'reconciliation.distributionLineAdded':
       return label('agregó una línea al reparto', 'Línea del reparto agregada', 'create', 'money');
     case 'reconciliation.distributionLineChanged':
