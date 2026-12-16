@@ -109,11 +109,29 @@ describe('Miembros: the help names the company (issue 336)', () => {
     view(bookOf([]));
     expect(screen.getByText(/«Ana Gómez» si es persona, «García Pérez» si es familia, «Ferretería El Tornillo» si es empresa\./)).toBeTruthy();
   });
+});
 
-  it('with an example under the name of the member', () => {
-    view(bookOf([summary('Ana Prueba')]));
-    fireEvent.click(screen.getAllByRole('button', { name: 'Agregar miembro' })[0]);
-    expect(screen.getByText('Si es familia, solo los apellidos. Si es empresa, su nombre, como «Ferretería El Tornillo».')).toBeTruthy();
+describe('Miembros: the help under the name follows the type (issue 353)', () => {
+  const PEOPLE = 'Si es familia, solo los apellidos. Si es empresa, su nombre, como «Ferretería El Tornillo». Solo letras, espacios, guion y apóstrofo.';
+  const COMPANY = 'El nombre de la empresa, como «Ferretería El Tornillo S.A.S.». Puede llevar letras, números, espacios, punto, «&», guion y apóstrofo.';
+
+  it.each([
+    ['adding', 'Agregar miembro', 'Agregar miembro'],
+    ['editing', 'Editar Ana Prueba', 'Editar miembro'],
+  ])('when %s', (_case, open, title) => {
+    render(<MembersView churchName="Iglesia de Prueba" initial={bookOf([summary('Ana Prueba', { id: 'm-1' })])} canWrite actions={actions} />);
+    fireEvent.click(screen.getAllByRole('button', { name: open })[0]);
+    const form = within(screen.getByRole('dialog', { name: title }));
+    const helpFor = (type: string) => {
+      fireEvent.click(form.getByRole('radio', { name: type }));
+      return [PEOPLE, COMPANY].filter((text) => form.queryByText(text));
+    };
+
+    expect(form.queryByText(PEOPLE)).toBeTruthy();
+    expect(helpFor('Empresa')).toEqual([COMPANY]);
+    expect(helpFor('Familia')).toEqual([PEOPLE]);
+    expect(helpFor('Empresa')).toEqual([COMPANY]);
+    expect(helpFor('Persona')).toEqual([PEOPLE]);
   });
 });
 
