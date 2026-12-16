@@ -1,5 +1,6 @@
 import { centsFromDecimal, formatPesos } from './money';
 import { dayLabel } from './time';
+import { MEMBER_TYPE_LABELS } from './members';
 
 export type AuditTone = 'create' | 'edit' | 'void' | 'other';
 export type AuditIcon = 'money' | 'edit' | 'user' | 'mail' | 'void' | 'check';
@@ -168,8 +169,7 @@ const TYPE = {
   OPENING_BALANCE: 'Saldo inicial',
   REVERSAL: 'Anulación',
   OUTFLOW: 'Salida',
-  PERSON: 'Persona',
-  FAMILY: 'Familia',
+  ...MEMBER_TYPE_LABELS,
   REGULAR: 'Fondo',
   GENERAL: 'Fondo General',
   TITHES: 'Fondo de diezmos',

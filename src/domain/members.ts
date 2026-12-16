@@ -1,7 +1,16 @@
 import type { Rejection } from './funds';
 import { initialsOf, MAX_USER_NAME_LENGTH, normalizeName, planName } from './user-name';
 
-export type MemberType = 'PERSON' | 'FAMILY';
+export const MEMBER_TYPE_LABELS = {
+  PERSON: 'Persona',
+  FAMILY: 'Familia',
+};
+
+export type MemberType = keyof typeof MEMBER_TYPE_LABELS;
+
+export const MEMBER_TYPES = Object.keys(MEMBER_TYPE_LABELS) as MemberType[];
+
+export const memberTypeWord = (type: MemberType) => MEMBER_TYPE_LABELS[type].toLocaleLowerCase('es');
 
 export type Member = {
   id: string;
@@ -25,7 +34,7 @@ function cleanName(name: string): string {
 
 const findMember = (members: readonly Member[], id: string) => members.find((member) => member.id === id) ?? null;
 
-const isMemberType = (type: string): type is MemberType => type === 'PERSON' || type === 'FAMILY';
+const isMemberType = (type: string): type is MemberType => Object.hasOwn(MEMBER_TYPE_LABELS, type);
 
 function fold(text: string): string {
   return text.normalize('NFD').replace(/\p{M}/gu, '').toLocaleLowerCase('es');

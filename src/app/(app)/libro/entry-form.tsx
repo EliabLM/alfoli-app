@@ -14,7 +14,7 @@ import {
   type FormField,
   type IncomeClass,
 } from '@/domain/ledger';
-import { searchTitheMembers, type Member } from '@/domain/members';
+import { memberTypeWord, searchTitheMembers, type Member } from '@/domain/members';
 import { groupPesos } from '@/domain/money';
 import type { TitheTotals } from '@/domain/tithe-of-tithes';
 import { normalizeName } from '@/domain/user-name';
@@ -301,7 +301,7 @@ export function MemberPicker({
                 className={optionClassName(index + 1 === active, 'gap-1')}
               >
                 <span className="min-w-0 break-words">{candidate.name}</span>
-                <span className="shrink-0 text-muted-foreground">· {candidate.type === 'FAMILY' ? 'familia' : 'persona'}</span>
+                <span className="shrink-0 text-muted-foreground">· {memberTypeWord(candidate.type)}</span>
               </button>
             ))}
             {offersNew && (

@@ -2,10 +2,11 @@
 
 import { usePathname, useSearchParams } from 'next/navigation';
 import { useCallback, useEffect, useState } from 'react';
-import { ChevronRight, Download, Loader2, Plus, User, Users } from 'lucide-react';
+import { ChevronRight, Download, Loader2, Plus, Users } from 'lucide-react';
 import { memberFiltersToQuery, readMemberFilters, type MemberFilters, type MemberStatus } from '@/domain/member-filters';
 import type { MemberCounts } from '@/domain/member-page';
-import { findSameName, memberInitialsOf, type MemberType } from '@/domain/members';
+import { findSameName, MEMBER_TYPE_LABELS, MEMBER_TYPES, memberInitialsOf, type MemberType } from '@/domain/members';
+import { MEMBER_TYPE_ICONS } from './member-type-icons';
 import { dayLabel } from '@/domain/time';
 import type { MemberSummary } from '@/server/treasury';
 import { useFormAction } from '../use-form-action';
@@ -35,8 +36,6 @@ export type MemberActions = {
   load: () => Promise<MemberSummary[]>;
   page: (request: PagesRequest) => Promise<MemberBook>;
 };
-
-const TYPE_LABEL: Record<MemberType, string> = { PERSON: 'Persona', FAMILY: 'Familia' };
 
 const titheCountText = (count: number) => `${count} ${count === 1 ? 'diezmo' : 'diezmos'}`;
 
@@ -148,8 +147,8 @@ function MemberSheet({
             <fieldset className="flex flex-col gap-1.5">
               <legend className="mb-1.5 text-sm font-medium">Tipo</legend>
               <div className="grid grid-cols-2 gap-2">
-                {(['PERSON', 'FAMILY'] as const).map((option) => {
-                  const Icon = option === 'PERSON' ? User : Users;
+                {MEMBER_TYPES.map((option) => {
+                  const Icon = MEMBER_TYPE_ICONS[option];
                   return (
                     <label
                       key={option}
@@ -169,7 +168,7 @@ function MemberSheet({
                         className="sr-only"
                       />
                       <Icon aria-hidden="true" className="size-5" />
-                      {TYPE_LABEL[option]}
+                      {MEMBER_TYPE_LABELS[option]}
                     </label>
                   );
                 })}
@@ -272,7 +271,7 @@ function MemberRow({ member, onEdit }: { member: MemberSummary; onEdit: (() => v
       <span className="flex min-w-0 flex-1 flex-col text-left">
         <span className="font-medium break-words">{member.name}</span>
         <span className="text-sm text-muted-foreground">
-          {TYPE_LABEL[member.type]} · {titheCountText(member.titheCount)}
+          {MEMBER_TYPE_LABELS[member.type]} · {titheCountText(member.titheCount)}
         </span>
       </span>
     </>
@@ -322,7 +321,7 @@ function MembersTable({ members, onEdit }: { members: MemberSummary[]; onEdit: (
                 <b className="font-semibold break-words">{member.name}</b>
               </div>
             </td>
-            <td className={td}>{TYPE_LABEL[member.type]}</td>
+            <td className={td}>{MEMBER_TYPE_LABELS[member.type]}</td>
             <td className={cn(td, 'text-right tabular-nums')}>{member.titheCount}</td>
             <td className={cn(td, 'tabular-nums')}>{member.lastTitheOn ? dayLabel(member.lastTitheOn) : '—'}</td>
             <td className={td}>
