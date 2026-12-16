@@ -8,12 +8,16 @@ type Action = (state: FormState, form: FormData) => Promise<FormState>;
 
 export function useSendOnce(send: Action, onEarlier?: () => void): Action {
   const unanswered = useRef<string | null>(null);
-  return orOffline(async (state, form) => {
+  const ask = orOffline(send, UNSURE_IF_SAVED, UNSURE_IF_SAVED, (late) => {
+    if (late.done) onEarlier?.();
+  });
+  return async (state, form) => {
     unanswered.current ??= crypto.randomUUID();
     form.set('submissionId', unanswered.current);
-    const answer = await send(state, form);
+    const answer = await ask(state, form);
+    if (answer.offline) return answer;
     unanswered.current = null;
     if (answer.earlier) onEarlier?.();
     return answer;
-  }, UNSURE_IF_SAVED);
+  };
 }
