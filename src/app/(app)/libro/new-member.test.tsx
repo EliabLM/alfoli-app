@@ -170,6 +170,19 @@ describe('the dialog of a new member', () => {
     expect(within(dialog()).getByText('Si es familia, solo los apellidos. Si es empresa, su nombre, como «Ferretería El Tornillo». Solo letras, espacios, guion y apóstrofo.')).toBeTruthy();
   });
 
+  it('says which characters the name takes, according to the type chosen', () => {
+    const { openDialog, dialog } = open();
+    openDialog('Ríos Patiño');
+    const help = () => within(dialog()).getByLabelText('Nombre como va en el libro').getAttribute('aria-describedby');
+    const text = () => document.getElementById(help()!)!.textContent;
+
+    fireEvent.click(within(dialog()).getByRole('radio', { name: 'Empresa' }));
+    expect(text()).toBe('El nombre de la empresa, como «Ferretería El Tornillo S.A.S.». Puede llevar letras, números, espacios, punto, «&», guion y apóstrofo.');
+
+    fireEvent.click(within(dialog()).getByRole('radio', { name: 'Familia' }));
+    expect(text()).toBe('Si es familia, solo los apellidos. Si es empresa, su nombre, como «Ferretería El Tornillo». Solo letras, espacios, guion y apóstrofo.');
+  });
+
   it('does not create the name of an active member, and offers to choose it', async () => {
     const { onPick, openDialog, dialog, name, save } = open();
     openDialog('Ríos Patiño');
