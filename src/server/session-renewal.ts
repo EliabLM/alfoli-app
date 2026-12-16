@@ -17,10 +17,13 @@ export const sessionRenewal = () =>
 
         const lifetime = sessionConfig.expiresIn * 1000;
         const due = found.session.expiresAt.getTime() - lifetime + sessionConfig.updateAge * 1000 <= now.getTime();
+        let expiresAt = found.session.expiresAt;
         if (due) {
-          await internalAdapter.updateSession(token, { expiresAt: new Date(now.getTime() + lifetime), updatedAt: now });
-          await ctx.setSignedCookie(name, token, secret, { ...attributes, maxAge: sessionConfig.expiresIn });
+          expiresAt = new Date(now.getTime() + lifetime);
+          await internalAdapter.updateSession(token, { expiresAt, updatedAt: now });
         }
+        const maxAge = Math.round((expiresAt.getTime() - now.getTime()) / 1000);
+        await ctx.setSignedCookie(name, token, secret, { ...attributes, maxAge });
         return ctx.json({ ok: true });
       }),
     },
