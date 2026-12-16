@@ -8,6 +8,8 @@ export type UnsavedChange = { at: number; lines: DraftLine[]; error: string; kno
 
 function createStore() {
   const changes = new Map<string, UnsavedChange>();
+  const deleting = new Set<string>();
+  const deleted = new Set<string>();
   const listeners = new Set<() => void>();
   let last = 0;
   let mounted = true;
@@ -29,7 +31,19 @@ function createStore() {
       };
     },
     get: (reconciliationId: string) => changes.get(reconciliationId),
+    deleting(reconciliationId: string) {
+      deleting.add(reconciliationId);
+    },
+    notDeleted(reconciliationId: string) {
+      deleting.delete(reconciliationId);
+    },
+    deleted(reconciliationId: string) {
+      deleted.add(reconciliationId);
+      changes.delete(reconciliationId);
+      sync();
+    },
     keep(reconciliationId: string, change: UnsavedChange) {
+      if (deleted.has(reconciliationId)) return;
       if ((changes.get(reconciliationId)?.at ?? 0) > change.at) return;
       changes.set(reconciliationId, change);
       sync();
@@ -43,7 +57,7 @@ function createStore() {
       const gone = [...changes.keys()].filter((id) => id !== reconciliationId);
       for (const id of gone) changes.delete(id);
       sync();
-      return gone.length > 0;
+      return gone.some((id) => !deleting.has(id));
     },
     mount() {
       mounted = true;
@@ -81,7 +95,7 @@ export function LostDistributionNotice({ openId, confirmed }: { openId: string |
   if (!lost) return null;
   return (
     <Alert variant="warning" role="status" className="mt-4">
-      Quedó un cambio del reparto sin confirmar y esa conciliación ya se cerró: revise el acta.
+      Quedó un cambio del reparto sin confirmar y esa conciliación ya se cerró o se borró. Si se cerró, revise el acta.
     </Alert>
   );
 }
