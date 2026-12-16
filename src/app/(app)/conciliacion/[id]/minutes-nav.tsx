@@ -28,7 +28,7 @@ function Neighbour({ to, side }: { to: MinutesLink | null; side: 'previous' | 'n
     );
   }
   return (
-    <Link href={`/conciliacion/${to.id}`} aria-label={`${label}: `} className={button}>
+    <Link href={`/conciliacion/${to.id}`} aria-label={`${label}: ${to.title}`} className={button}>
       {content}
     </Link>
   );

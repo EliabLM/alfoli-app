@@ -5,7 +5,7 @@ import { Alert } from '@/components/ui/alert';
 import { bookAmount } from '@/domain/ledger';
 import type { Member } from '@/domain/members';
 import { formatPesos } from '@/domain/money';
-import { reconciliationName, skippedFortnightWarning } from '@/domain/reconciliation';
+import { skippedFortnightWarning } from '@/domain/reconciliation';
 import { cn } from '@/lib/utils';
 import type { AccountOption, FundOption } from '../libro/entry-form';
 import { RecordEntryProvider } from '../libro/record-entry';
@@ -29,8 +29,6 @@ function showDate(date: string): string {
   const [year, month, day] = date.split('-').map(Number);
   return `${day}-${SHORT_MONTHS[month - 1]}-${year}`;
 }
-
-const capitalize = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
 
 export function ReconciliationView({
   initial,
@@ -100,7 +98,7 @@ export function ReconciliationView({
               <p id="open-title" className="text-sm font-medium text-primary">
                 Conciliación abierta
               </p>
-              <h2 className="text-lg font-semibold">{capitalize(reconciliationName(open))}</h2>
+              <h2 className="text-lg font-semibold">{open.title}</h2>
               <p className="text-sm text-muted-foreground">
                 {open.opening && 'Primera conciliación · '}Reunión del {showDate(open.meetingDate)}
               </p>

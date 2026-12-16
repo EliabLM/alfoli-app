@@ -235,7 +235,7 @@ export type Minutes = ClosedReconciliation & {
 };
 
 const toLink = (reconciliation: Reconciliation | null): MinutesLink | null =>
-  reconciliation && { id: reconciliation.id, title: '' };
+  reconciliation && { id: reconciliation.id, title: reconciliation.title };
 
 function minutesNeighbours(reconciliations: Reconciliation[], id: string): Minutes['neighbours'] {
   const { previous, next } = neighbourReconciliations(reconciliations, id);
@@ -284,7 +284,7 @@ export async function loadMinutes(tx: Tx, reconciliationId: string): Promise<Min
       reversesDistribution: Boolean(original?.distributionLineId),
       earlier: isLateEntry(line, summary.fortnight),
       reversedType: entry.reversedType ?? null,
-      reverses: took ? { title: '' } : null,
+      reverses: took ? { title: took.title } : null,
       laterReversal: reversedLater.get(line.id) ?? null,
     };
   });

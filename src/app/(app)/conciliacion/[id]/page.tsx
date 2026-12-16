@@ -1,6 +1,5 @@
 import type { Metadata } from 'next';
 import { notFound, redirect } from 'next/navigation';
-import { reconciliationName } from '@/domain/reconciliation';
 import { dayLabel, localDate } from '@/domain/time';
 import { Badge } from '@/components/ui/badge';
 import { Card } from '@/components/ui/card';
@@ -29,9 +28,9 @@ export default async function MinutesPage({ params }: { params: Promise<{ id: st
   const { sheet, opening } = minutes;
   const balancesDate = minutes.movements.find((row) => row.type === 'OPENING_BALANCE')?.date ?? minutes.meetingDate;
 
-  const title = opening ? 'Acta de apertura' : `Acta · ${reconciliationName(minutes)}`;
+  const title = opening ? 'Acta de apertura' : `Acta · ${minutes.title}`;
   const subtitle = opening
-    ? `Saldos iniciales · ${dayLabel(balancesDate)}`
+    ? `${minutes.title} · ${dayLabel(balancesDate)}`
     : `Reunión del ${dayLabel(minutes.meetingDate)} · ${count(minutes.entryCount)}`;
 
   return (
