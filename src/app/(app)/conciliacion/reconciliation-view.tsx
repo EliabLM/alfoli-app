@@ -20,7 +20,8 @@ import { LostDistributionNotice } from './unsaved-distribution';
 import { OpeningParts } from './opening-parts';
 import { OpeningSection } from './opening-section';
 import { RealMoneySection } from './real-money-section';
-import { CloseReconciliationForm, OpenReconciliationForm } from './reconciliation-forms';
+import { OpenReconciliation } from './open-reconciliation';
+import { CloseReconciliationForm, OpenOpeningBalancesForm } from './reconciliation-forms';
 import { ReconciliationSteps } from './reconciliation-steps';
 
 type Option = { id: string; name: string };
@@ -233,13 +234,13 @@ export function ReconciliationView({
                   ¿Va a empezar a usar Alfolí? Cargue primero los saldos que dejó la última reunión en papel: quedan cerrados como la
                   primera conciliación. Si cierra otra antes, ya no podrá cargarlos.
                 </p>
-                <OpenReconciliationForm kind="opening" />
+                <OpenOpeningBalancesForm />
               </div>
             )}
             {canWrite ? (
               <>
-                <p className="text-sm text-muted-foreground">Ábrala el día de la reunión con los pastores; la app le pone el nombre de la quincena.</p>
-                <OpenReconciliationForm secondary={canLoadOpening} />
+                <p className="text-sm text-muted-foreground">Ábrala el día de la reunión con los pastores; la app le propone el título.</p>
+                <OpenReconciliation secondary={canLoadOpening} />
               </>
             ) : (
               <p className="text-sm text-muted-foreground">El tesorero la abre el día de la reunión.</p>

@@ -25,8 +25,8 @@ import type { ClosedBook } from './closed-items';
 import { loadClosed } from './load-closed';
 import { loadMeeting, type Meeting } from './load-meeting';
 
-export async function openReconciliationAction(_state: FormState, _form: FormData): Promise<FormState> {
-  return runTreasuryAction('/conciliacion', (userId) => openReconciliation(getDb(), userId));
+export async function openReconciliationAction(_state: FormState, form: FormData): Promise<FormState> {
+  return runTreasuryAction('/conciliacion', (userId) => openReconciliation(getDb(), userId, new Date(), { title: text(form, 'title') }));
 }
 
 export async function openOpeningBalancesAction(): Promise<FormState> {

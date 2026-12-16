@@ -5,7 +5,7 @@ import { differenceLabel, REAL_MONEY_MISSING, type AccountDifference } from '@/d
 import type { FormState } from '../form-state';
 import { orOffline } from '../or-offline';
 import { useFormAction } from '../use-form-action';
-import { closeReconciliationAction, openOpeningBalancesAction, openReconciliationAction } from './actions';
+import { closeReconciliationAction, openOpeningBalancesAction } from './actions';
 import { Alert } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
@@ -13,19 +13,15 @@ import { FormError } from '@/components/ui/form-error';
 
 const NOT_OPENED = 'No se abrió. Revise la conexión e intente de nuevo.';
 
-const OPENINGS = {
-  meeting: { run: orOffline(openReconciliationAction, NOT_OPENED), label: 'Abrir conciliación' },
-  opening: { run: orOffline(openOpeningBalancesAction, NOT_OPENED), label: 'Cargar saldos iniciales' },
-} as const;
+const openBalances = orOffline(openOpeningBalancesAction, NOT_OPENED);
 
-export function OpenReconciliationForm({ kind = 'meeting', secondary = false }: { kind?: keyof typeof OPENINGS; secondary?: boolean }) {
-  const { run, label } = OPENINGS[kind];
-  const [state, action, pending] = useFormAction(run, { form: 'reconciliation-open', untilPage: true });
+export function OpenOpeningBalancesForm() {
+  const [state, action, pending] = useFormAction(openBalances, { form: 'reconciliation-open', untilPage: true });
   return (
     <form action={action} className="space-y-3">
       <FormError error={state.error} />
-      <Button size="lg" type="submit" variant={secondary ? 'outline' : 'default'} disabled={pending} className="w-full sm:w-auto">
-        {pending ? 'Abriendo…' : label}
+      <Button size="lg" type="submit" disabled={pending} className="w-full sm:w-auto">
+        {pending ? 'Abriendo…' : 'Cargar saldos iniciales'}
       </Button>
     </form>
   );
