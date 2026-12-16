@@ -26,12 +26,12 @@ export function isLateEntry({ type, date }: Pick<Entry, 'type' | 'date'>, fortni
 }
 
 export type LaterReversal = {
-  takenBy: Pick<Reconciliation, 'id' | 'fortnight' | 'opening'> | null;
+  takenBy: Pick<Reconciliation, 'id' | 'title'> | null;
 };
 
 export function laterReversals(
   entries: readonly Entry[],
-  closed: readonly Pick<Reconciliation, 'id' | 'fortnight' | 'opening'>[],
+  closed: readonly Pick<Reconciliation, 'id' | 'title'>[],
 ): Map<string, LaterReversal> {
   const taken = new Map(closed.map((reconciliation) => [reconciliation.id, reconciliation]));
   return new Map(

@@ -3,7 +3,6 @@ import { entitiesOf, offeredAuditFilters, type AuditFilters } from '@/domain/aud
 import { instantRange } from '@/domain/date-filters';
 import { pageFrom, pageSize, type Page, type PageRequest } from '@/domain/pagination';
 import { balancesDate } from '@/domain/reconciliation';
-import { dayLabel } from '@/domain/time';
 import type { MembershipRole, Prisma } from '@/generated/prisma/client';
 import type { Db } from '../db';
 import type { Tx } from '../tenancy';
@@ -57,7 +56,7 @@ async function toRows(tx: Tx, logs: Log[]): Promise<AuditRow[]> {
     tx.lineItem.findMany({ where, select: { id: true, name: true } }),
     tx.invitation.findMany({ where, select: { id: true, email: true } }),
     tx.membership.findMany({ where, select: { id: true, user: { select: { name: true } } } }),
-    tx.reconciliation.findMany({ where, select: { id: true, fortnight: true, opening: true } }),
+    tx.reconciliation.findMany({ where, select: { id: true, title: true, opening: true } }),
     tx.church.findMany({ where, select: { id: true, name: true } }),
     tx.moneyAccount.findMany({ where, select: { id: true, name: true } }),
   ]);
@@ -65,9 +64,7 @@ async function toRows(tx: Tx, logs: Log[]): Promise<AuditRow[]> {
   for (const item of [...funds, ...members, ...ministries, ...lineItems, ...churches, ...accounts]) names[item.id] = item.name;
   for (const item of invitations) names[item.id] = item.email;
   for (const item of memberships) names[item.id] = item.user.name;
-  for (const item of reconciliations) {
-    names[item.id] = item.opening ? 'Saldos iniciales' : `Quincena del ${dayLabel(item.fortnight.toISOString().slice(0, 10))}`;
-  }
+  for (const item of reconciliations) names[item.id] = item.title;
 
   const openingIds = new Set(reconciliations.filter((item) => item.opening).map((item) => item.id));
   const balances = openingIds.size

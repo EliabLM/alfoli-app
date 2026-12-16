@@ -4,7 +4,7 @@ import type { Fund } from './funds';
 import { entryInput, ledger, planDelete, planEdit, planReversal, type Entry } from './ledger';
 import { isLateEntry, minutesTotals } from './minutes';
 import { openingBalanceSheet, planOpeningBalances, planOpenOpening } from './opening-balance';
-import { accountDifferences, planClose, reconciliationName, skippedFortnights, type ChurchPerson, type NotedMoney } from './reconciliation';
+import { accountDifferences, planClose, skippedFortnights, type ChurchPerson, type NotedMoney } from './reconciliation';
 import { takenTithes } from './tithe-of-tithes';
 
 const fund = (id: string, name: string, extra: Partial<Fund> = {}): Fund => ({
@@ -74,10 +74,10 @@ describe('opening balances of a deactivated fund (issue 225)', () => {
 });
 
 describe('planOpenOpening', () => {
-  it('opens the first reconciliation of the church, named like any other', () => {
+  it('opens the first reconciliation of the church, with the fortnight of the others and its own title', () => {
     expect(planOpenOpening([], new Date('2027-01-03T20:00:00Z'))).toEqual({
       ok: true,
-      reconciliation: { meetingDate: '2027-01-03', fortnight: '2026-12-31', opening: true },
+      reconciliation: { meetingDate: '2027-01-03', fortnight: '2026-12-31', title: 'Saldos iniciales', opening: true },
     });
   });
 
@@ -302,11 +302,6 @@ describe('closing the opening reconciliation', () => {
 
   it('leaves the other reconciliations as they were: the real money is optional', () => {
     expect(planClose({ status: 'OPEN', fortnight: '2026-12-31' }, entries, people, ['u-1'], {}, accounts)).toMatchObject({ ok: true });
-  });
-
-  it('is named «saldos iniciales»; the others, by their fortnight', () => {
-    expect(reconciliationName({ opening: true, fortnight: '2026-12-31' })).toBe('saldos iniciales');
-    expect(reconciliationName({ opening: false, fortnight: '2026-12-31' })).toBe('quincena del 31 de diciembre');
   });
 });
 

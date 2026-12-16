@@ -26,7 +26,7 @@ export type TitheTotals = {
   fortnight: { total: Cents; envelopes: Cents; transfers: Cents; reversals: Cents };
   previous: {
     balance: Cents;
-    closed: Pick<Reconciliation, 'fortnight' | 'opening'> | null;
+    closed: Pick<Reconciliation, 'title' | 'opening'> | null;
   };
 };
 
@@ -59,7 +59,7 @@ export function previousTithes(
   const fund = generalFund(funds);
   return {
     balance: (fund && fundBalances(entriesBehind(entries, lastClosed)).get(fund.id)) ?? 0n,
-    closed: lastClosed && { fortnight: lastClosed.fortnight, opening: lastClosed.opening ?? false },
+    closed: lastClosed && { title: lastClosed.title, opening: lastClosed.opening ?? false },
   };
 }
 

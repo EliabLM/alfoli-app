@@ -14,6 +14,7 @@ import {
   planOpen,
   planRealMoney,
   proposedIncomeDate,
+  proposedTitle,
   realMoneySummary,
   skippedFortnights,
   skippedFortnightWarning,
@@ -47,6 +48,7 @@ const entry = (date: string, extra: Partial<Entry> = {}): Entry => ({
 const open: Reconciliation = {
   id: 'c-2',
   status: 'OPEN',
+  title: 'Quincena del 30-nov-2026',
   fortnight: '2026-11-30',
   meetingDate: '2026-12-06',
   openedAt: new Date('2026-12-06T20:00:00Z'),
@@ -56,6 +58,7 @@ const closed: Reconciliation = {
   ...open,
   id: 'c-1',
   status: 'CLOSED',
+  title: 'Quincena del 15-nov-2026',
   fortnight: '2026-11-15',
   meetingDate: '2026-11-22',
   openedAt: new Date('2026-11-22T20:00:00Z'),
@@ -85,11 +88,33 @@ describe('the fortnight of a meeting (story 42, ADR 0002)', () => {
   });
 });
 
+describe('the proposed title (issue 331)', () => {
+  const titleOn = (meetingDate: string) => proposedTitle(fortnightOf(meetingDate));
+
+  it('is the last 15th or end of month passed on the day of the meeting, with its year', () => {
+    expect(titleOn('2026-12-16')).toBe('Quincena del 15-dic-2026');
+    expect(titleOn('2026-12-28')).toBe('Quincena del 15-dic-2026');
+    expect(titleOn('2026-12-15')).toBe('Quincena del 30-nov-2026');
+  });
+
+  it('carries the year of the fortnight, not that of the meeting', () => {
+    expect(titleOn('2026-12-31')).toBe('Quincena del 15-dic-2026');
+    expect(titleOn('2027-01-01')).toBe('Quincena del 31-dic-2026');
+    expect(titleOn('2027-01-15')).toBe('Quincena del 31-dic-2026');
+    expect(titleOn('2027-01-16')).toBe('Quincena del 15-ene-2027');
+  });
+
+  it('knows the end of February', () => {
+    expect(titleOn('2027-03-02')).toBe('Quincena del 28-feb-2027');
+    expect(titleOn('2028-03-02')).toBe('Quincena del 29-feb-2028');
+  });
+});
+
 describe('opening a reconciliation (story 41)', () => {
-  it('opens on the day of the meeting, in the church time zone, with the name of its fortnight', () => {
+  it('opens on the day of the meeting, in the church time zone, with the proposed title', () => {
     expect(planOpen([closed], new Date('2026-12-07T02:00:00Z'))).toEqual({
       ok: true,
-      reconciliation: { meetingDate: '2026-12-06', fortnight: '2026-11-30' },
+      reconciliation: { meetingDate: '2026-12-06', fortnight: '2026-11-30', title: 'Quincena del 30-nov-2026' },
     });
   });
 
@@ -480,6 +505,7 @@ describe('the minutes before and after one (spec 175, ticket #179)', () => {
   const held = (id: string, meetingDate: string, extra: Partial<Reconciliation> = {}): Reconciliation => ({
     id,
     status: 'CLOSED',
+    title: proposedTitle(fortnightOf(meetingDate)),
     fortnight: fortnightOf(meetingDate),
     meetingDate,
     openedAt: new Date(`${meetingDate}T20:00:00Z`),

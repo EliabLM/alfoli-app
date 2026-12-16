@@ -156,7 +156,7 @@ describe('closing a reconciliation with its distribution', () => {
     ]);
     expect(rows.some((row) => row.concept === 'Tesorera')).toBe(false);
     expect((await getFundLedger(db, a.treasurerId, childrenId))!.rows.map(({ concept, in: came }) => [concept, came])).toEqual([
-      ['Gabinete infantil · quincena del 15 de diciembre', pesos(150_000)],
+      ['Gabinete infantil · Quincena del 15-dic-2026', pesos(150_000)],
     ]);
   });
 

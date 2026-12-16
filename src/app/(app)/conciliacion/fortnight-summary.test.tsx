@@ -15,8 +15,8 @@ const summaryWith = (closed: FortnightSummary['previous']['closed']): FortnightS
 
 describe('FortnightSummaryLines: the detail of the Saldo anterior', () => {
   it.each([
-    [{ opening: false, fortnight: '2026-11-30' }, 'Fondo General al cerrar la quincena del 30-nov'],
-    [{ opening: true, fortnight: '2026-11-30' }, 'Fondo General al cargar los saldos iniciales'],
+    [{ opening: false, title: 'Quincena del 30-nov-2026' }, 'Fondo General al cerrar «Quincena del 30-nov-2026»'],
+    [{ opening: true, title: 'Saldos iniciales' }, 'Fondo General al cargar los saldos iniciales'],
     [null, 'Fondo General, saldo inicial'],
   ])('%o reads «%s»', (closed, detail) => {
     render(<FortnightSummaryLines summary={summaryWith(closed)} reloading={{ status: 'ready', retry: vi.fn() }} />);

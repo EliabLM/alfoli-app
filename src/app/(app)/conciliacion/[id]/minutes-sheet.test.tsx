@@ -136,7 +136,7 @@ describe('MinutesBlocks', () => {
         reversedType: 'EXPENSE',
         concept: 'Anulación: Compra de escobas',
         reversal: { reason: 'se registró dos veces' },
-        reverses: { fortnight: '2026-11-15', opening: false },
+        reverses: { title: 'Quincena del 15-nov-2026' },
         ...money(40_000),
       }),
     ],
@@ -262,7 +262,7 @@ describe('MinutesBlocks', () => {
     );
     expect(region('Traslados').textContent).toContain('Entre cuentas: no cambian el total.');
     expect(within(region('Anulaciones')).getByRole('listitem').textContent).toBe(
-      'Anula «Compra de escobas» (se registró dos veces)Movimiento de la quincena del 15 de noviembre$40.000Efectivo',
+      'Anula «Compra de escobas» (se registró dos veces)Movimiento de «Quincena del 15-nov-2026»$40.000Efectivo',
     );
   });
 
@@ -303,7 +303,7 @@ describe('MinutesBlocks', () => {
   });
 
   describe('an entry reversed after the meeting (ticket #178)', () => {
-    const december = { takenBy: { id: 'r-dic', fortnight: '2026-12-31', opening: false } };
+    const december = { takenBy: { id: 'r-dic', title: 'Quincena del 31-dic-2026' } };
     const rowsWith = (laterReversal: MinutesLine['laterReversal']) => [
       line({ memberName: 'Álvarez Inventado', ...money(50_000), laterReversal }),
       line({ memberName: 'Familia Ríos Prueba', ...money(80_000) }),
@@ -313,8 +313,8 @@ describe('MinutesBlocks', () => {
       render(<MinutesBlocks sheet={{ summary, blocks: [block('TITHES', rowsWith(december), 130_000)] }} />);
       const [reversed, other] = within(region('Diezmos')).getAllByRole('listitem');
 
-      expect(reversed.textContent).toBe('Álvarez InventadoAnulado en la quincena del 31 de diciembre · Ver acta$50.000Efectivo');
-      const link = within(reversed).getByRole('link', { name: 'Anulado en la quincena del 31 de diciembre · Ver acta' });
+      expect(reversed.textContent).toBe('Álvarez InventadoAnulado en «Quincena del 31-dic-2026» · Ver acta$50.000Efectivo');
+      const link = within(reversed).getByRole('link', { name: 'Anulado en «Quincena del 31-dic-2026» · Ver acta' });
       expect(link.getAttribute('href')).toBe('/conciliacion/r-dic');
       expect(other.textContent).toBe('Familia Ríos Prueba$80.000Efectivo');
       expect(within(region('Diezmos')).getByTestId('block-head').textContent).toContain('$130.000');
@@ -334,7 +334,7 @@ describe('MinutesBlocks', () => {
       render(<MinutesBlocks sheet={{ summary, blocks: [opening] }} />);
 
       expect(within(region('Saldos iniciales')).getByRole('listitem').textContent).toBe(
-        'EfectivoAnulado en la quincena del 31 de diciembre · Ver acta$1.250.000',
+        'EfectivoAnulado en «Quincena del 31-dic-2026» · Ver acta$1.250.000',
       );
     });
 

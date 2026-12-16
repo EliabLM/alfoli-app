@@ -7,10 +7,9 @@ import type { MinutesSheet, MinutesSummary } from './minutes';
 import type { Cents } from './money';
 import {
   differenceLabel,
-  fortnightName,
   fortnightOf,
   pendingEntries,
-  reconciliationName,
+  proposedTitle,
   skippedFortnights,
   skippedFortnightWarning,
   type Reconciliation,
@@ -29,20 +28,20 @@ export type HomeInput = {
   openings: readonly Outflow[];
 };
 
-export type LastMinutes = Pick<Reconciliation, 'id' | 'fortnight' | 'meetingDate'> & {
+export type LastMinutes = Pick<Reconciliation, 'id' | 'title' | 'fortnight' | 'meetingDate'> & {
   sheet: Pick<MinutesSheet, 'summary' | 'control'>;
 };
 
 export type LastMeeting = {
   reconciliationId: string;
-  fortnight: string;
+  title: string;
   meeting: string;
   summary: MinutesSummary;
   differences: { accountId: string; account: string; difference: string; note: string | null }[];
 };
 
 export type NextMeeting = {
-  fortnight: string;
+  title: string;
   skippedWarning: string | null;
   pending: {
     tithes: Cents;
@@ -64,7 +63,7 @@ export type Trend = {
   bars: {
     reconciliationId: string;
     label: string;
-    fortnight: string;
+    title: string;
     tithes: Cents;
     offerings: Cents;
     total: Cents;
@@ -79,8 +78,6 @@ export type Home = {
 };
 
 export const FIRST_STEP = 'Registre los diezmos de la quincena y haga el primer conteo.';
-
-const capitalized = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
 
 function countText(tithes: number, offerings: number): string | null {
   const parts = [
@@ -136,10 +133,10 @@ function homeBalances(input: HomeInput, isNew: boolean): Balances {
   };
 }
 
-function lastMeetingBlock({ id, fortnight, meetingDate, sheet }: LastMinutes): LastMeeting {
+function lastMeetingBlock({ id, title, meetingDate, sheet }: LastMinutes): LastMeeting {
   return {
     reconciliationId: id,
-    fortnight: capitalized(fortnightName(fortnight)),
+    title,
     meeting: `Reunión del ${dayLabel(meetingDate)}`,
     summary: sheet.summary,
     differences: (sheet.control?.accounts ?? []).flatMap(({ accountId, name, difference, note }) =>
@@ -160,10 +157,10 @@ function homeTrend({ reconciliations, recentMinutes }: HomeInput): Trend | null 
   const bars = recentMeetingsOf(reconciliations)
     .flatMap(({ id }) => minutesOf.get(id) ?? [])
     .reverse()
-    .map(({ id, fortnight, sheet: { summary } }) => ({
+    .map(({ id, title, fortnight, sheet: { summary } }) => ({
       reconciliationId: id,
       label: shortDay(fortnight),
-      fortnight: capitalized(fortnightName(fortnight)),
+      title,
       tithes: summary.tithes,
       offerings: summary.offerings,
       total: summary.tithes + summary.offerings,
@@ -182,14 +179,13 @@ export function home(input: HomeInput): Home {
   const registered = touches(pending);
 
   const isNew = !lastMeetingOf(reconciliations);
-  const fortnight = open?.fortnight ?? fortnightOf(today);
 
   return {
     balances: homeBalances(input, isNew),
     lastMeeting: lastMinutes && lastMeetingBlock(lastMinutes),
     trend: homeTrend(input),
     nextMeeting: {
-      fortnight: capitalized(fortnightName(fortnight)),
+      title: open?.title ?? proposedTitle(fortnightOf(today)),
       skippedWarning: skippedFortnightWarning(skippedFortnights(reconciliations, open?.meetingDate ?? today)),
       pending: registered
         ? {
@@ -199,7 +195,7 @@ export function home(input: HomeInput): Home {
             count: countText(pendingIncomes(pending, 'TITHE'), pendingIncomes(pending, 'OFFERING')),
           }
         : null,
-      open: open && { id: open.id, label: `Conciliación en curso: ${reconciliationName(open)}` },
+      open: open && { id: open.id, label: `Conciliación en curso: ${open.title}` },
       nextStep: isNew && !open && !registered ? FIRST_STEP : null,
     },
   };

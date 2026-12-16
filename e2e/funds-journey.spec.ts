@@ -74,7 +74,7 @@ test('a fund created from the distribution gets money, spends it outside the boo
   await card(page, '$500.000').click();
   await expect(page.getByRole('heading', { level: 1, name: FUND })).toBeVisible();
   const entered = page.getByRole('listitem').filter({ hasText: 'Entra $500.000' });
-  await expect(entered).toContainText('quincena del');
+  await expect(entered).toContainText(/· Quincena del \d{1,2}-[a-z]{3}-\d{4}/);
 
   await recordOutflow(page, 'Mercado: familia Ejemplo', '150000');
   await recordOutflow(page, 'Transporte: Luis Pérez', '80000');

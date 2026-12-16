@@ -551,8 +551,8 @@ describe('minutesSheet: the minutes read as the sheet of the meeting (spec #175,
 
 describe('an entry reversed after its meeting (spec 175, ticket 178)', () => {
   const closed = [
-    { id: 'november', fortnight: '2026-11-30', opening: false },
-    { id: 'december', fortnight: '2026-12-15', opening: false },
+    { id: 'november', title: 'Quincena del 30-nov-2026' },
+    { id: 'december', title: 'Quincena del 15-dic-2026' },
   ];
   const tithe = entry({ id: 'tithe', fundId: 'tithes', memberId: 'm', reconciliationId: 'november' });
   const reversal = (reconciliationId: string | null) =>
@@ -560,7 +560,7 @@ describe('an entry reversed after its meeting (spec 175, ticket 178)', () => {
 
   it('says which closed reconciliation took the reversal of each one', () => {
     expect(laterReversals([tithe, reversal('december'), entry()], closed)).toEqual(
-      new Map([['tithe', { takenBy: { id: 'december', fortnight: '2026-12-15', opening: false } }]]),
+      new Map([['tithe', { takenBy: { id: 'december', title: 'Quincena del 15-dic-2026' } }]]),
     );
   });
 

@@ -358,7 +358,9 @@ model Reconciliation {
   id                String                    @id @db.Uuid
   churchId          String                    @map("church_id") @db.Uuid
   status            ReconciliationStatus      @default(OPEN)
-  /// The name (Quincena): the last 15th or end of month passed on the day of the meeting.
+  /// What every screen calls it (Título). Proposed from the fortnight when it opens (ADR 0065).
+  title             String
+  /// The cut-off date (Quincena): the last 15th or end of month passed on the day of the meeting.
   fortnight         DateTime                  @db.Date
   /// The day of the meeting, in the church's time zone.
   meetingDate       DateTime                  @map("meeting_date") @db.Date

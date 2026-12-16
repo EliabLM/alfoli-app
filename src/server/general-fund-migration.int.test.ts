@@ -375,7 +375,7 @@ describe('the fund General', () => {
       tithes: before.summary.tithes,
       offerings: before.summary.offerings,
       fortnight: before.summary.fortnight,
-      previous: { balance: before.summary.previous, closed: { fortnight: '2026-11-30', opening: false } },
+      previous: { balance: before.summary.previous, closed: { title: 'Quincena del 30-nov-2026', opening: false } },
       total: before.summary.total,
     });
     expect(now.titheTotals.fortnight).toEqual(before.titheTotals);

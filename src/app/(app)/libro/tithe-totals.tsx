@@ -1,15 +1,12 @@
 import type { TitheTotals } from '@/domain/tithe-of-tithes';
 import { formatPesos } from '@/domain/money';
-import { dayLabel } from '@/domain/time';
 import { cn } from '@/lib/utils';
 import { skeletonClassName } from '../load-state';
 import type { LoadStatus } from '../use-reloadable';
 
-const shortDay = (date: string) => dayLabel(date).replace(/-\d{4}$/, '');
-
 export function previousMoment(closed: TitheTotals['previous']['closed']): string {
   if (!closed) return 'saldo inicial';
-  return closed.opening ? 'al cargar los saldos iniciales' : `al cerrar la quincena del ${shortDay(closed.fortnight)}`;
+  return closed.opening ? 'al cargar los saldos iniciales' : `al cerrar «${closed.title}»`;
 }
 
 type FigureProps = { label: string; amount: bigint; testId: string; detail: string; status: LoadStatus };

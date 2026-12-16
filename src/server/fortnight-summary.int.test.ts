@@ -53,7 +53,7 @@ describe('the summary of the open reconciliation', () => {
       tithes: 0n,
       offerings: 0n,
       fortnight: 0n,
-      previous: { balance: 27_000_000n, closed: { fortnight: '2026-11-30', opening: false } },
+      previous: { balance: 27_000_000n, closed: { title: 'Quincena del 30-nov-2026', opening: false } },
       total: 27_000_000n,
     });
 

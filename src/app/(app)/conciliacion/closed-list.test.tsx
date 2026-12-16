@@ -56,6 +56,7 @@ describe('toClosedItem: one closed reconciliation as the list shows it', () => {
   const reconciliation = {
     id: 'r-1',
     status: 'CLOSED' as const,
+    title: 'Reunión inventada',
     fortnight: '2026-11-30',
     meetingDate: '2026-12-06',
     openedAt: new Date('2026-12-06T15:00:00Z'),
@@ -69,18 +70,18 @@ describe('toClosedItem: one closed reconciliation as the list shows it', () => {
     ],
   };
 
-  it('names it by its fortnight and says when they met and how it squared', () => {
+  it('names it by its saved title and says when they met and how it squared', () => {
     expect(toClosedItem(reconciliation)).toEqual({
       id: 'r-1',
-      name: 'Quincena del 30 de noviembre',
+      name: 'Reunión inventada',
       meeting: '6-dic-2026',
       movements: 12,
       how: { text: 'Cuadró en la cuenta', warns: false },
     });
   });
 
-  it('calls the first one Saldos iniciales', () => {
-    expect(toClosedItem({ ...reconciliation, opening: true }).name).toBe('Saldos iniciales');
+  it('calls the first one by its title too', () => {
+    expect(toClosedItem({ ...reconciliation, opening: true, title: 'Saldos iniciales' }).name).toBe('Saldos iniciales');
   });
 });
 

@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { fortnightName, fortnightOf, skippedFortnights, skippedFortnightWarning } from '../src/domain/reconciliation';
+import { fortnightOf, proposedTitle, skippedFortnights, skippedFortnightWarning } from '../src/domain/reconciliation';
 import { localDate } from '../src/domain/time';
 import { createDb } from '../src/server/db';
 import {
@@ -48,8 +48,8 @@ async function recordExpense(page: Page, concept: string, amount: string) {
 }
 
 async function expectMinutes(page: Page, treasurer: string) {
-  const fortnight = fortnightName(fortnightOf(localDate(new Date())));
-  await expect(page.getByRole('heading', { level: 1, name: new RegExp(`Acta · ${fortnight}`, 'i') })).toBeVisible();
+  const title = `Acta · ${proposedTitle(fortnightOf(localDate(new Date())))}`;
+  await expect(page.getByRole('heading', { level: 1, name: title, exact: true })).toBeVisible();
   await expect(page.getByRole('main').getByText(/^Reunión del /)).toBeVisible();
   await expect(page.getByRole('region', { name: 'Presentes' })).toContainText(treasurer);
 
@@ -146,8 +146,8 @@ test('acta: «Acta anterior» and «Acta siguiente» move between the closed rec
     }
     await openReconciliation(db, userId);
   });
-  const [older, newer] = instants.map((instant) => fortnightName(fortnightOf(localDate(instant))));
-  const title = (fortnight: string) => page.getByRole('heading', { level: 1, name: new RegExp(`Acta · ${fortnight}`, 'i') });
+  const [older, newer] = instants.map((instant) => proposedTitle(fortnightOf(localDate(instant))));
+  const title = (name: string) => page.getByRole('heading', { level: 1, name: `Acta · ${name}`, exact: true });
   const others = page.getByRole('navigation', { name: 'Otras actas' });
 
   await signInAndAccept(page, church);
@@ -200,7 +200,7 @@ test('anulado después: the minutes keep the entry, say it was reversed and lead
   const second = await meet(new Date());
   await page.reload();
   const link = row.getByRole('link', {
-    name: `Anulado en la ${fortnightName(fortnightOf(localDate(new Date())))} · Ver acta`,
+    name: `Anulado en «${proposedTitle(fortnightOf(localDate(new Date())))}» · Ver acta`,
   });
   await expect(link).toBeVisible();
   await expect(row).toContainText('$250.000');
@@ -271,8 +271,8 @@ test('acta completa: close with a distribution, read the minutes, print them and
   await expect(open).toHaveCount(0);
   await page.getByRole('region', { name: 'Conciliaciones cerradas' }).getByRole('link', { name: /Ver acta/ }).first().click();
 
-  const [older, newer] = [before, new Date()].map((instant) => fortnightName(fortnightOf(localDate(instant))));
-  const title = (fortnight: string) => page.getByRole('heading', { level: 1, name: new RegExp(`Acta · ${fortnight}`, 'i') });
+  const [older, newer] = [before, new Date()].map((instant) => proposedTitle(fortnightOf(localDate(instant))));
+  const title = (name: string) => page.getByRole('heading', { level: 1, name: `Acta · ${name}`, exact: true });
   await expect(title(newer)).toBeVisible();
   await expectSummary(page, [
     ['Diezmos', '$200.000'],
@@ -337,7 +337,7 @@ test('acta completa: close with a distribution, read the minutes, print them and
   await page.getByRole('navigation', { name: 'Otras actas' }).getByRole('link', { name: `Acta anterior: ${older}` }).click();
   await expect(title(older)).toBeVisible();
   await expect(print).toBeVisible();
-  const reversed = `Anulado en la ${newer}`;
+  const reversed = `Anulado en «${newer}»`;
   const link = block('Otros gastos').getByRole('listitem').filter({ hasText: 'Recibo repetido' }).getByRole('link', { name: `${reversed} · Ver acta` });
   await expect(link).toBeVisible();
   await page.emulateMedia({ media: 'print' });

@@ -6,7 +6,7 @@ import { NextMeetingBlock } from './next-meeting';
 afterEach(cleanup);
 
 const NEXT: NextMeeting = {
-  fortnight: 'Quincena del 31 de diciembre',
+  title: 'Quincena del 31-dic-2026',
   skippedWarning: null,
   pending: { tithes: 118_000_000n, offerings: 31_200_000n, total: 149_200_000n, count: '12 diezmos y 4 ofrendas registrados, aún sin conciliar.' },
   open: null,
@@ -24,10 +24,10 @@ const links = (block: HTMLElement) =>
     .map((link) => [link.textContent, link.getAttribute('href')]);
 
 describe('Para la próxima reunión (issue 182)', () => {
-  it('shows the fortnight and the pending tithe, offering and total, with how many there are', () => {
+  it('shows the title and the pending tithe, offering and total, with how many there are', () => {
     const block = show();
 
-    expect(within(block).getByText('Quincena del 31 de diciembre')).toBeTruthy();
+    expect(within(block).getByText('Quincena del 31-dic-2026')).toBeTruthy();
     const figures = within(block)
       .getAllByRole('definition')
       .map((figure) => [figure.previousElementSibling?.textContent, figure.textContent]);
@@ -53,9 +53,9 @@ describe('Para la próxima reunión (issue 182)', () => {
   });
 
   it('with one open, says so and offers to go on with it', () => {
-    const block = show({ open: { id: 'r-1', label: 'Conciliación en curso: quincena del 31 de diciembre' } });
+    const block = show({ open: { id: 'r-1', label: 'Conciliación en curso: Quincena del 31-dic-2026' } });
 
-    expect(within(block).getByText('Conciliación en curso: quincena del 31 de diciembre')).toBeTruthy();
+    expect(within(block).getByText('Conciliación en curso: Quincena del 31-dic-2026')).toBeTruthy();
     expect(links(block)).toEqual([
       ['Continuar', '/conciliacion'],
       ['Registrar diezmo', '/libro/diezmo'],
@@ -63,10 +63,10 @@ describe('Para la próxima reunión (issue 182)', () => {
   });
 
   it('the pastor reads the same, without buttons', () => {
-    const block = show({ open: { id: 'r-1', label: 'Conciliación en curso: quincena del 31 de diciembre' } }, false);
+    const block = show({ open: { id: 'r-1', label: 'Conciliación en curso: Quincena del 31-dic-2026' } }, false);
 
     expect(within(block).getByText('$1.492.000')).toBeTruthy();
-    expect(within(block).getByText('Conciliación en curso: quincena del 31 de diciembre')).toBeTruthy();
+    expect(within(block).getByText('Conciliación en curso: Quincena del 31-dic-2026')).toBeTruthy();
     expect(within(block).queryAllByRole('link')).toEqual([]);
     expect(within(block).queryAllByRole('button')).toEqual([]);
   });

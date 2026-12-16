@@ -2,13 +2,14 @@ import { originalAccounts, type MoneyAccount } from './accounts';
 import type { Fund, Rejection } from './funds';
 import { accountBalances, generalFund, type Entry } from './ledger';
 import { formatPesos, parsePesos, type Cents } from './money';
-import { localDate } from './time';
+import { dayLabel, localDate } from './time';
 
 export type ReconciliationStatus = 'OPEN' | 'CLOSED';
 
 export type Reconciliation = {
   id: string;
   status: ReconciliationStatus;
+  title: string;
   fortnight: string;
   meetingDate: string;
   openedAt: Date;
@@ -54,8 +55,10 @@ export function fortnightName(fortnight: string): string {
   return `quincena del ${day} de ${MONTHS[month - 1]}`;
 }
 
-export function reconciliationName({ opening, fortnight }: Pick<Reconciliation, 'opening' | 'fortnight'>): string {
-  return opening ? 'saldos iniciales' : fortnightName(fortnight);
+export const OPENING_TITLE = 'Saldos iniciales';
+
+export function proposedTitle(fortnight: string): string {
+  return `Quincena del ${dayLabel(fortnight)}`;
 }
 
 export function neighbourReconciliations(
@@ -116,12 +119,13 @@ export function openRejection(reconciliation: Pick<Reconciliation, 'status'> | n
 export function planOpen(
   reconciliations: readonly Pick<Reconciliation, 'status'>[],
   now: Date,
-): { ok: true; reconciliation: Pick<Reconciliation, 'meetingDate' | 'fortnight'> } | Rejection {
+): { ok: true; reconciliation: Pick<Reconciliation, 'meetingDate' | 'fortnight' | 'title'> } | Rejection {
   if (reconciliations.some((reconciliation) => reconciliation.status === 'OPEN')) {
     return reject('Ya hay una conciliación abierta: hay que cerrarla antes de abrir otra.');
   }
   const meetingDate = localDate(now);
-  return { ok: true, reconciliation: { meetingDate, fortnight: fortnightOf(meetingDate) } };
+  const fortnight = fortnightOf(meetingDate);
+  return { ok: true, reconciliation: { meetingDate, fortnight, title: proposedTitle(fortnight) } };
 }
 
 export function pendingEntries(entries: readonly Entry[]): Entry[] {

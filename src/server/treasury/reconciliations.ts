@@ -45,6 +45,7 @@ import { loadMembers } from './members';
 const RECONCILIATION_FIELDS = {
   id: true,
   status: true,
+  title: true,
   fortnight: true,
   meetingDate: true,
   openedAt: true,
@@ -67,6 +68,7 @@ const toCents = (amount: Prisma.Decimal | null) => (amount ? centsFromDecimal(am
 type ReconciliationRow = {
   id: string;
   status: Reconciliation['status'];
+  title: string;
   fortnight: Date;
   meetingDate: Date;
   openedAt: Date;
@@ -79,8 +81,8 @@ const dateOnly = (date: Date) => date.toISOString().slice(0, 10);
 const dateColumn = (date: string) => new Date(`${date}T00:00:00Z`);
 
 function toReconciliation(row: ReconciliationRow): Reconciliation {
-  const { id, status, openedAt, closedAt, fortnight, meetingDate, opening, generalFundOnly } = row;
-  return { id, status, openedAt, closedAt, opening, generalFundOnly, fortnight: dateOnly(fortnight), meetingDate: dateOnly(meetingDate) };
+  const { id, status, title, openedAt, closedAt, fortnight, meetingDate, opening, generalFundOnly } = row;
+  return { id, status, title, openedAt, closedAt, opening, generalFundOnly, fortnight: dateOnly(fortnight), meetingDate: dateOnly(meetingDate) };
 }
 
 export async function loadReconciliations(tx: Tx): Promise<Reconciliation[]> {
@@ -217,11 +219,11 @@ export function getReconciliations(db: Db, userId: string, now: Date = new Date(
 export type MinutesLine = LedgerRow &
   MinutesRow & {
     earlier: boolean;
-    reverses: Pick<Reconciliation, 'fortnight' | 'opening'> | null;
+    reverses: Pick<Reconciliation, 'title'> | null;
     laterReversal: LaterReversal | null;
   };
 
-export type MinutesLink = Pick<Reconciliation, 'id' | 'fortnight' | 'opening'>;
+export type MinutesLink = Pick<Reconciliation, 'id' | 'title'>;
 
 export type Minutes = ClosedReconciliation & {
   neighbours: { previous: MinutesLink | null; next: MinutesLink | null };
@@ -233,7 +235,7 @@ export type Minutes = ClosedReconciliation & {
 };
 
 const toLink = (reconciliation: Reconciliation | null): MinutesLink | null =>
-  reconciliation && { id: reconciliation.id, fortnight: reconciliation.fortnight, opening: reconciliation.opening };
+  reconciliation && { id: reconciliation.id, title: reconciliation.title };
 
 function minutesNeighbours(reconciliations: Reconciliation[], id: string): Minutes['neighbours'] {
   const { previous, next } = neighbourReconciliations(reconciliations, id);
@@ -282,7 +284,7 @@ export async function loadMinutes(tx: Tx, reconciliationId: string): Promise<Min
       reversesDistribution: Boolean(original?.distributionLineId),
       earlier: isLateEntry(line, summary.fortnight),
       reversedType: entry.reversedType ?? null,
-      reverses: took ? { fortnight: took.fortnight, opening: took.opening } : null,
+      reverses: took ? { title: took.title } : null,
       laterReversal: reversedLater.get(line.id) ?? null,
     };
   });
@@ -310,7 +312,7 @@ async function withCount(tx: Tx, reconciliation: Reconciliation, entries: Entry[
 
 const ALREADY_OPEN = 'Ya hay una conciliación abierta: hay que cerrarla antes de abrir otra.';
 
-type Planned = Pick<Reconciliation, 'meetingDate' | 'fortnight' | 'opening'>;
+type Planned = Pick<Reconciliation, 'title' | 'meetingDate' | 'fortnight' | 'opening'>;
 
 async function open(
   db: Db,
@@ -326,6 +328,7 @@ async function open(
         data: {
           id: randomUUID(),
           churchId,
+          title: reconciliation.title,
           fortnight: dateColumn(reconciliation.fortnight),
           meetingDate: dateColumn(reconciliation.meetingDate),
           opening: reconciliation.opening ?? false,

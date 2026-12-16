@@ -4,7 +4,7 @@ import type { Outflow } from './fund-ledger';
 import type { Fund } from './funds';
 import { home, lastMeetingOf, recentMeetingsOf, type HomeInput, type LastMinutes } from './home';
 import type { Entry } from './ledger';
-import { fortnightName, planOpen, type AccountDifference, type Reconciliation } from './reconciliation';
+import { OPENING_TITLE, planOpen, proposedTitle, type AccountDifference, type Reconciliation } from './reconciliation';
 
 const fund = (id: string, name: string, kind: Fund['kind']): Fund => ({ id, name, kind, active: true, restricted: false });
 const general = fund('f-gn', 'General', 'GENERAL');
@@ -43,6 +43,7 @@ const offering = (amount: number, extra: Partial<Entry> = {}) => entry({ amount:
 const reconciliation = (id: string, fortnight: string, meetingDate: string, extra: Partial<Reconciliation> = {}): Reconciliation => ({
   id,
   status: 'CLOSED',
+  title: extra.opening ? OPENING_TITLE : proposedTitle(fortnight),
   fortnight,
   meetingDate,
   openedAt: new Date(`${meetingDate}T20:00:00Z`),
@@ -89,23 +90,23 @@ describe('home: Para la próxima reunión (issue 182)', () => {
     });
   });
 
-  it('is named after the fortnight a meeting held today would close, even when that one is already closed', () => {
-    const named = (today: string) => home(input({ today })).nextMeeting.fortnight;
+  it('has the title a meeting held today would propose, even when that one is already closed', () => {
+    const named = (today: string) => home(input({ today })).nextMeeting.title;
 
-    expect(named('2026-12-22')).toBe('Quincena del 15 de diciembre');
-    expect(named('2027-01-04')).toBe('Quincena del 31 de diciembre');
-    expect(named('2027-01-17')).toBe('Quincena del 15 de enero');
+    expect(named('2026-12-22')).toBe('Quincena del 15-dic-2026');
+    expect(named('2027-01-04')).toBe('Quincena del 31-dic-2026');
+    expect(named('2027-01-17')).toBe('Quincena del 15-ene-2027');
   });
 
-  it('is the same fortnight as the reconciliation opened that day (issue 194)', () => {
+  it('has the title of the reconciliation opened that day (issue 194)', () => {
     const reconciliations = [openingOne, reconciliation('r-1', '2026-11-30', '2026-12-06')];
     const opened = planOpen(reconciliations, new Date('2026-12-10T15:00:00Z'));
     if (!opened.ok) throw new Error(opened.errors.join(' '));
 
-    const { fortnight, skippedWarning } = home(input({ today: '2026-12-10', reconciliations })).nextMeeting;
+    const { title, skippedWarning } = home(input({ today: '2026-12-10', reconciliations })).nextMeeting;
 
-    expect(fortnight).toBe('Quincena del 30 de noviembre');
-    expect(fortnight.toLowerCase()).toBe(fortnightName(opened.reconciliation.fortnight));
+    expect(title).toBe('Quincena del 30-nov-2026');
+    expect(title).toBe(opened.reconciliation.title);
     expect(skippedWarning).toBeNull();
   });
 
@@ -113,21 +114,33 @@ describe('home: Para la próxima reunión (issue 182)', () => {
     const november = reconciliation('r-1', '2026-11-15', '2026-11-22');
 
     expect(home(input({ reconciliations: [openingOne, november] })).nextMeeting).toMatchObject({
-      fortnight: 'Quincena del 15 de diciembre',
+      title: 'Quincena del 15-dic-2026',
       skippedWarning: 'Quedó sin conciliación la quincena del 30 de noviembre.',
     });
   });
 
-  it('with a reconciliation open, says so and takes its fortnight', () => {
+  it('with a reconciliation open, says so and takes its title', () => {
     const open = reconciliation('r-2', '2026-12-31', '2027-01-04', { status: 'OPEN', closedAt: null });
 
     expect(home(input({ today: '2027-01-05', reconciliations: [openingOne, lastMeeting, open] })).nextMeeting).toMatchObject({
-      fortnight: 'Quincena del 31 de diciembre',
+      title: 'Quincena del 31-dic-2026',
       skippedWarning: null,
-      open: { id: 'r-2', label: 'Conciliación en curso: quincena del 31 de diciembre' },
+      open: { id: 'r-2', label: 'Conciliación en curso: Quincena del 31-dic-2026' },
       nextStep: null,
     });
     expect(home(input()).nextMeeting.open).toBeNull();
+  });
+
+  it('calls each reconciliation by its saved title, not by its fortnight (issue 331)', () => {
+    const closed = { ...lastMeeting, title: 'Reunión inventada' };
+    const open = reconciliation('r-2', '2026-12-31', '2027-01-04', { status: 'OPEN', closedAt: null, title: 'Otra reunión' });
+    const minutes = { ...closed, sheet: { summary, control: null } };
+
+    const page = home(input({ reconciliations: [openingOne, closed, open], lastMinutes: minutes, recentMinutes: [minutes] }));
+
+    expect(page.nextMeeting).toMatchObject({ title: 'Otra reunión', open: { label: 'Conciliación en curso: Otra reunión' } });
+    expect(page.lastMeeting).toMatchObject({ title: 'Reunión inventada' });
+    expect(page.trend!.bars).toMatchObject([{ label: '15 dic', title: 'Reunión inventada' }]);
   });
 
   it('the open one of the opening balances is called by what it holds', () => {
@@ -135,7 +148,7 @@ describe('home: Para la próxima reunión (issue 182)', () => {
 
     expect(home(input({ today: '2026-12-04', reconciliations: [open] })).nextMeeting.open).toEqual({
       id: 'r-0',
-      label: 'Conciliación en curso: saldos iniciales',
+      label: 'Conciliación en curso: Saldos iniciales',
     });
   });
 
@@ -298,16 +311,17 @@ const account = (accountId: string, name: string, difference: number | null, not
 
 const minutes = (accounts: AccountDifference[]): LastMinutes => ({
   id: lastMeeting.id,
+  title: lastMeeting.title,
   fortnight: lastMeeting.fortnight,
   meetingDate: lastMeeting.meetingDate,
   sheet: { summary, control: { accounts, countedCash: null } },
 });
 
 describe('home: Última reunión (issue 184)', () => {
-  it('shows the last meeting as the sheet: its fortnight, its day and the summary of its minutes', () => {
+  it('shows the last meeting as the sheet: its title, its day and the summary of its minutes', () => {
     expect(home(input({ lastMinutes: minutes([account('a-ef', 'Efectivo', 0)]) })).lastMeeting).toEqual({
       reconciliationId: 'r-1',
-      fortnight: 'Quincena del 15 de diciembre',
+      title: 'Quincena del 15-dic-2026',
       meeting: 'Reunión del 20-dic-2026',
       summary,
       differences: [],
@@ -353,6 +367,7 @@ describe('home: Tendencia (issue 185)', () => {
     const closed = reconciliation(`r-t${n}`, fortnight, '2026-12-20', { closedAt: new Date(Date.UTC(2026, 0, n, 22)) });
     const minutes: LastMinutes = {
       id: closed.id,
+      title: closed.title,
       fortnight,
       meetingDate: closed.meetingDate,
       sheet: { summary: { ...summary, tithes: pesos(tithes), offerings: pesos(offerings), fortnight: pesos(tithes + offerings) }, control: null },
@@ -377,8 +392,8 @@ describe('home: Tendencia (issue 185)', () => {
     const trend = trendOf([meeting(1, '2026-11-15', 800_000, 200_000), meeting(2, '2026-11-30', 650_000, 150_000)]);
 
     expect(trend?.bars).toEqual([
-      { reconciliationId: 'r-t1', label: '15 nov', fortnight: 'Quincena del 15 de noviembre', tithes: pesos(800_000), offerings: pesos(200_000), total: pesos(1_000_000) },
-      { reconciliationId: 'r-t2', label: '30 nov', fortnight: 'Quincena del 30 de noviembre', tithes: pesos(650_000), offerings: pesos(150_000), total: pesos(800_000) },
+      { reconciliationId: 'r-t1', label: '15 nov', title: 'Quincena del 15-nov-2026', tithes: pesos(800_000), offerings: pesos(200_000), total: pesos(1_000_000) },
+      { reconciliationId: 'r-t2', label: '30 nov', title: 'Quincena del 30-nov-2026', tithes: pesos(650_000), offerings: pesos(150_000), total: pesos(800_000) },
     ]);
   });
 

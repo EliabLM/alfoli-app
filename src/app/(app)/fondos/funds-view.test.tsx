@@ -4,8 +4,8 @@ import type { FundsOverview } from '@/domain/fund-ledger';
 import type { FormState } from '../form-state';
 import { FundsView, type FundActions } from './funds-view';
 
-const TITHE = { id: 'f-dd', name: 'Diezmo de diezmos', kind: 'TITHE_OF_TITHES' as const, balance: 41_200_000n, last: 'Entró $144.000 · quincena del 15 de diciembre' };
-const CHILDREN = { id: 'f-gi', name: 'Gabinete infantil', kind: 'REGULAR' as const, balance: 38_600_000n, last: 'Entró $150.000 · quincena del 15 de diciembre' };
+const TITHE = { id: 'f-dd', name: 'Diezmo de diezmos', kind: 'TITHE_OF_TITHES' as const, balance: 41_200_000n, last: 'Entró $144.000 · Quincena del 15-dic-2026' };
+const CHILDREN = { id: 'f-gi', name: 'Gabinete infantil', kind: 'REGULAR' as const, balance: 38_600_000n, last: 'Entró $150.000 · Quincena del 15-dic-2026' };
 const MISSIONS = { id: 'f-ms', name: 'Misiones', kind: 'REGULAR' as const, balance: 0n, last: 'Sin movimientos todavía' };
 const OVERVIEW: FundsOverview = {
   funds: [TITHE, CHILDREN, MISSIONS],
@@ -54,7 +54,7 @@ describe('the cards', () => {
     const link = within(card('Gabinete infantil')).getByRole('link', { name: 'Gabinete infantil: saldo $386.000. Abrir su libro' });
     expect(link.getAttribute('href')).toBe('/fondos/f-gi');
     expect(link.textContent).toContain('$386.000');
-    expect(link.textContent).toContain('Entró $150.000 · quincena del 15 de diciembre');
+    expect(link.textContent).toContain('Entró $150.000 · Quincena del 15-dic-2026');
   });
 
   it('say how many there are and what they hold together', () => {

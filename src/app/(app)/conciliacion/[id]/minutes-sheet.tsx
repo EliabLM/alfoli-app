@@ -11,7 +11,7 @@ import type {
 } from '@/domain/minutes';
 import { reversedTitle } from '@/domain/ledger';
 import { formatPesos } from '@/domain/money';
-import { differenceLabel, reconciliationName } from '@/domain/reconciliation';
+import { differenceLabel } from '@/domain/reconciliation';
 import { dayLabel } from '@/domain/time';
 import { Badge } from '@/components/ui/badge';
 import { Card } from '@/components/ui/card';
@@ -115,10 +115,9 @@ export function rowWords(
         : { title: row.concept, detail: withDate(`${row.accountName} → ${row.transfer?.toAccountName ?? ''}`), amount: row.amount };
     case 'REVERSALS': {
       const reason = row.reversal?.reason;
-      const of = row.reverses && (row.reverses.opening ? 'de los saldos iniciales' : `de la ${reconciliationName(row.reverses)}`);
       return {
         title: `Anula «${reversedTitle(row)}»${reason ? ` (${reason})` : ''}`,
-        detail: of ? `Movimiento ${of}` : undefined,
+        detail: row.reverses ? `Movimiento de «${row.reverses.title}»` : undefined,
         amount: row.net === 0n ? row.amount : row.net,
         account: row.accountName,
       };
@@ -129,7 +128,7 @@ export function rowWords(
 }
 
 export function reversedWords({ takenBy }: LaterReversal): string {
-  return takenBy ? `Anulado en la ${reconciliationName(takenBy)}` : 'Anulado · pendiente de conciliar';
+  return takenBy ? `Anulado en «${takenBy.title}»` : 'Anulado · pendiente de conciliar';
 }
 
 function ReversedMark({ reversal }: { reversal: LaterReversal }) {

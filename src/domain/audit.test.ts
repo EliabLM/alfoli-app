@@ -246,6 +246,13 @@ describe('describeChanges', () => {
     ]);
   });
 
+  it('tells the title an opened reconciliation was saved with (issue 331)', () => {
+    expect(describeChanges(null, { title: 'Quincena del 15-dic-2026', fortnight: '2026-12-15' }, names)).toEqual([
+      { field: 'Título', before: null, after: 'Quincena del 15-dic-2026' },
+      { field: 'Quincena', before: null, after: '15-dic-2026' },
+    ]);
+  });
+
   it('says so when an id no longer resolves, and has nothing to show for an empty change', () => {
     expect(describeChanges(null, { fundId: 'gone' }, names)).toEqual([{ field: 'Fondo', before: null, after: 'Ya no existe' }]);
     expect(describeChanges(null, null, names)).toEqual([]);

@@ -1,6 +1,5 @@
 import Link from 'next/link';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
-import { reconciliationName } from '@/domain/reconciliation';
 import { buttonVariants } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
 import type { Minutes, MinutesLink } from '@/server/treasury';
@@ -29,7 +28,7 @@ function Neighbour({ to, side }: { to: MinutesLink | null; side: 'previous' | 'n
     );
   }
   return (
-    <Link href={`/conciliacion/${to.id}`} aria-label={`${label}: ${reconciliationName(to)}`} className={button}>
+    <Link href={`/conciliacion/${to.id}`} aria-label={`${label}: ${to.title}`} className={button}>
       {content}
     </Link>
   );

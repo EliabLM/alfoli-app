@@ -85,7 +85,7 @@ describe('opening balances', () => {
     await note(meeting.id, a.cashId, '480.000');
 
     const current = (await getReconciliations(db, a.treasurerId)).open!;
-    expect(current).toMatchObject({ opening: true, fortnight: '2026-12-31', meetingDate: '2027-01-03' });
+    expect(current).toMatchObject({ opening: true, title: 'Saldos iniciales', fortnight: '2026-12-31', meetingDate: '2027-01-03' });
     expect(current.openingSheet).toMatchObject({
       date: '2026-12-27',
       totals: { byAccount: { [a.cashId]: 50_000_000n, [a.nequiId]: 20_000_000n }, total: 70_000_000n },

@@ -14,7 +14,7 @@ function Line({ label, amount, className, big = false }: { label: string; amount
 }
 
 export function LastMeetingBlock({ lastMeeting }: { lastMeeting: LastMeeting }) {
-  const { reconciliationId, fortnight, meeting, summary, differences } = lastMeeting;
+  const { reconciliationId, title, meeting, summary, differences } = lastMeeting;
 
   return (
     <Link
@@ -28,7 +28,7 @@ export function LastMeetingBlock({ lastMeeting }: { lastMeeting: LastMeeting }) 
             Última reunión
           </h2>
           <span className="text-sm text-muted-foreground">
-            {fortnight} · <span className="whitespace-nowrap">{meeting}</span>
+            {title} · <span className="whitespace-nowrap">{meeting}</span>
           </span>
         </div>
         <span className="flex items-center gap-0.5 text-sm font-semibold whitespace-nowrap text-primary">

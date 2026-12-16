@@ -121,7 +121,7 @@ describe('reversals of tithes', () => {
 });
 
 describe('titheTotals: what the treasurer sees while recording (spec 113, stories 34 to 37)', () => {
-  const closed = { fortnight: '2026-11-30', opening: false };
+  const closed = { title: 'Quincena del 30-nov-2026', opening: false };
   const taken = { reconciliationId: 'r1' };
 
   it('adds the pending tithes, envelopes (Efectivo) apart from transfers (the digital accounts), and nothing else', () => {

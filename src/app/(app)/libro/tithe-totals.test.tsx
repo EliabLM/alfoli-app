@@ -13,8 +13,8 @@ const totals = (closed: TitheTotals['previous']['closed']): TitheTotals => ({
 describe('the previous balance of the tithes fund (issue 190)', () => {
   it.each([
     ['before the first closing', null, 'En todas las cuentas, saldo inicial'],
-    ['after loading the opening balances', { fortnight: '2026-11-30', opening: true }, 'En todas las cuentas, al cargar los saldos iniciales'],
-    ['after a closing', { fortnight: '2026-11-30', opening: false }, 'En todas las cuentas, al cerrar la quincena del 30-nov'],
+    ['after loading the opening balances', { title: 'Saldos iniciales', opening: true }, 'En todas las cuentas, al cargar los saldos iniciales'],
+    ['after a closing', { title: 'Quincena del 30-nov-2026', opening: false }, 'En todas las cuentas, al cerrar «Quincena del 30-nov-2026»'],
   ])('speaks of the accounts %s', (_, closed, detail) => {
     render(<TitheTotalsCard totals={totals(closed)} />);
 

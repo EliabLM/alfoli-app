@@ -37,7 +37,7 @@ const offering = (amount: number, extra: Partial<Entry> = {}) => entry({ amount:
 const opening = (fundId: string, amount: number, extra: Partial<Entry> = {}) =>
   entry({ type: 'OPENING_BALANCE', fundId, incomeClass: null, amount: pesos(amount), ...extra });
 
-const closed = { fortnight: '2026-11-15', opening: false };
+const closed = { title: 'Quincena del 15-nov-2026', opening: false };
 
 describe('fortnightSummary (spec 128, stories 25 to 34)', () => {
   it('without a previous closing adds up tithes and offerings, in cash and by transfer, anonymous ones included', () => {

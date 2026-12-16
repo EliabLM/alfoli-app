@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { fortnightName, fortnightOf } from '../src/domain/reconciliation';
+import { fortnightOf, proposedTitle } from '../src/domain/reconciliation';
 import { localDate } from '../src/domain/time';
 import { goTo } from './navigation';
 import { registerChurch, signInAndAccept } from './own-church';
@@ -30,9 +30,9 @@ test('cerrar una conciliación: the treasurer opens it, marks who was present an
   await goTo(page, 'Conciliar');
   await expect(page.getByRole('heading', { name: 'Conciliación', exact: true })).toBeVisible();
   await page.getByRole('button', { name: 'Abrir conciliación' }).click();
-  const fortnight = fortnightName(fortnightOf(localDate(new Date())));
+  const title = proposedTitle(fortnightOf(localDate(new Date())));
   const open = page.getByRole('region', { name: /conciliación abierta/i });
-  await expect(open.getByRole('heading', { name: new RegExp(fortnight, 'i') })).toBeVisible();
+  await expect(open.getByRole('heading', { name: title, exact: true })).toBeVisible();
   await expect(open.getByRole('row').filter({ hasText: concept })).toContainText('$250.000');
   await expect(page.getByRole('button', { name: 'Abrir conciliación' })).toHaveCount(0);
 
@@ -50,7 +50,7 @@ test('cerrar una conciliación: the treasurer opens it, marks who was present an
 
   await expect(page.getByRole('region', { name: /conciliación abierta/i })).toHaveCount(0);
   const minutes = latestClosed(page);
-  await expect(minutes).toContainText(new RegExp(fortnight, 'i'));
+  await expect(minutes).toContainText(title);
   await expect(minutes).toContainText(isPhone(page) ? '1 movimiento' : 'Cerrada');
   await expect(page.getByRole('button', { name: 'Abrir conciliación' })).toBeVisible();
 
@@ -58,7 +58,7 @@ test('cerrar una conciliación: the treasurer opens it, marks who was present an
   expect(overflow).toBeLessThanOrEqual(0);
 
   await page.goto('/libro');
-  await expect(page.getByText(new RegExp(`Última conciliación: ${fortnight}, cerrada el `, 'i'))).toBeVisible();
+  await expect(page.getByText(`Última conciliación: ${title}, cerrada el `)).toBeVisible();
   const reconciled = entryLine(page, concept);
   await expect(reconciled).toContainText('Conciliado');
   await expect(reconciled.getByRole('link', { name: 'Editar' })).toHaveCount(0);

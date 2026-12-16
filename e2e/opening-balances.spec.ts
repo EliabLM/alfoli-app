@@ -80,7 +80,7 @@ test('saldos iniciales: se cargan por fondo y cuenta, se anota la diferencia y q
   await page.screenshot({ path: testInfo.outputPath('acta-saldos.png'), fullPage: true });
 
   await goTo(page, 'Libro');
-  await expect(page.getByText('Última conciliación: saldos iniciales')).toBeVisible();
+  await expect(page.getByText(/^Última conciliación: Saldos iniciales, cerrada el /)).toBeVisible();
   await expect(page.getByRole('link', { name: 'Editar Saldo inicial' })).toHaveCount(0);
   await expect(page.getByRole('link', { name: 'Anular Saldo inicial' }).filter({ visible: true })).toHaveCount(2);
   await expectNoSidewaysScroll(page);
