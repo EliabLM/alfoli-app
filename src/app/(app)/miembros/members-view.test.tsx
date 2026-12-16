@@ -135,6 +135,31 @@ describe('Miembros: the help under the name follows the type (issue 353)', () =>
   });
 });
 
+describe('Miembros: the help belongs to the name field (issue 353)', () => {
+  const REFUSAL = 'El nombre puede tener hasta 80 caracteres.';
+  const refuse = async () => ({ error: REFUSAL, done: 0 });
+
+  it.each([
+    ['adding', 'Agregar miembro', 'Agregar miembro', 'Agregar miembro'],
+    ['editing', 'Editar Ana Prueba', 'Editar miembro', 'Guardar cambios'],
+  ])('as its description, and so does the refusal, when %s', async (_case, open, title, save) => {
+    render(<MembersView churchName="Iglesia de Prueba" initial={bookOf([summary('Ana Prueba', { id: 'm-1' })])} canWrite actions={{ ...actions, create: refuse, update: refuse }} />);
+    fireEvent.click(screen.getAllByRole('button', { name: open })[0]);
+    const form = within(screen.getByRole('dialog', { name: title }));
+    const field = form.getByRole('textbox', { name: 'Nombre como va en el libro' });
+    const described = () => document.getElementById(field.getAttribute('aria-describedby') ?? '')?.textContent;
+
+    fireEvent.click(form.getByRole('radio', { name: 'Empresa' }));
+    expect(described()).toBe('El nombre de la empresa, como «Ferretería El Tornillo S.A.S.». Puede llevar letras, números, espacios, punto, «&», guion y apóstrofo.');
+
+    fireEvent.change(field, { target: { value: 'Ferretería Prueba' } });
+    fireEvent.click(form.getByRole('button', { name: save }));
+    await form.findByText(REFUSAL);
+    expect(described()).toBe(REFUSAL);
+    expect(form.queryByText(/El nombre de la empresa/)).toBeNull();
+  });
+});
+
 describe('Miembros: the authorization template (issue 182)', () => {
   const template = () => screen.queryAllByRole('link', { name: 'Descargar plantilla de autorización' });
 
