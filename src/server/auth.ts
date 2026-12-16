@@ -21,6 +21,7 @@ export const auth = betterAuth({
     maxPasswordLength: MAX_PASSWORD_LENGTH,
   },
   disabledPaths: ['/change-password', '/update-user'],
+  session: { disableSessionRefresh: true },
   rateLimit: { customRules: { '/sign-in/email': { window: 60, max: signInMaxAttempts() } } },
   advanced: { ipAddress: { trustedProxies: parseTrustedProxies(process.env.AUTH_TRUSTED_PROXIES) } },
   telemetry: { enabled: false },
