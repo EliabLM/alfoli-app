@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test';
 import { addMember } from './count-page';
-import { entryLine, openRecord, pickAccount, pickFund } from './ledger-page';
+import { entryLine, isPhone, openRecord, pickAccount, pickFund } from './ledger-page';
 import { goTo } from './navigation';
 import { openWithProposal } from './open-reconciliation';
 import { attemptTag, registerChurch, signInAndAccept } from './own-church';
@@ -21,7 +21,7 @@ test('empresa: the treasurer creates a company, records its tithe from the Libro
   const row = entryLine(page, COMPANY);
   await expect(row).toContainText('Empresa');
 
-  await page.goto('/miembros?search=tornillo');
+  await page.goto('/miembros?buscar=tornillo');
   await expect(row).toContainText('Empresa');
   await expect(entryLine(page, 'Ana Inventada')).toHaveCount(0);
 
@@ -41,7 +41,7 @@ test('empresa: the treasurer creates a company, records its tithe from the Libro
   await expect(entryLine(page, COMPANY)).toContainText('$180.000');
 
   await goTo(page, 'Miembros');
-  await expect(row).toContainText('1');
+  await expect(row).toContainText(isPhone(page) ? 'Empresa · 1 diezmo' : /Empresa\s*1/);
 
   await goTo(page, 'Conciliar');
   await openWithProposal(page);
