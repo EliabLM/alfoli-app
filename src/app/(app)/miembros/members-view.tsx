@@ -1,7 +1,7 @@
 'use client';
 
 import { usePathname, useSearchParams } from 'next/navigation';
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useId, useState } from 'react';
 import { ChevronRight, Download, Loader2, Plus, Users } from 'lucide-react';
 import { memberFiltersToQuery, readMemberFilters, type MemberFilters, type MemberStatus } from '@/domain/member-filters';
 import type { MemberCounts } from '@/domain/member-page';
@@ -71,6 +71,7 @@ function MemberSheet({
   onDeactivate: (member: MemberSummary) => void;
 }) {
   const { member } = target;
+  const id = useId();
   const [state, submit, pending] = useFormAction(
     member ? orOffline(actions.update) : orOffline(actions.create, 'No se creó el miembro. Revise la conexión e intente de nuevo.'),
     { form: 'member-save' },
@@ -102,9 +103,10 @@ function MemberSheet({
         <form action={submit} className="flex min-h-0 flex-1 flex-col">
           {member && <input type="hidden" name="memberId" value={member.id} />}
           <div className="flex min-h-0 flex-1 flex-col gap-5 overflow-y-auto p-4 md:px-6">
-            <label className="flex flex-col gap-1.5 text-sm font-medium">
-              Nombre como va en el libro
+            <div className="flex flex-col gap-1.5 text-sm font-medium">
+              <label htmlFor={`${id}-name`}>Nombre como va en el libro</label>
               <Input
+                id={`${id}-name`}
                 name="name"
                 required
                 autoComplete="off"
@@ -113,16 +115,17 @@ function MemberSheet({
                 onChange={(event) => setName(event.target.value)}
                 placeholder="Ana Gómez o García Pérez"
                 aria-invalid={state.error ? true : undefined}
+                aria-describedby={`${id}-name-help`}
                 className="h-12 md:h-11"
               />
               {state.error ? (
-                <span role="alert" className="text-[13px] font-normal text-destructive">
+                <span id={`${id}-name-help`} role="alert" className="text-[13px] font-normal text-destructive">
                   {state.error}
                 </span>
               ) : (
-                <span className="text-[13px] font-normal text-muted-foreground">{MEMBER_NAME_HELP[type]}</span>
+                <span id={`${id}-name-help`} className="text-[13px] font-normal text-muted-foreground">{MEMBER_NAME_HELP[type]}</span>
               )}
-            </label>
+            </div>
 
             {offered && (
               <div className="flex flex-col gap-3 rounded-xl border border-border bg-secondary p-3">
