@@ -766,6 +766,7 @@ describe('closing or reloading the tab with changes to save (issue 293)', () => 
   };
 
   it('warns from the change until the server confirms the last one', async () => {
+    vi.useFakeTimers();
     const first = held();
     const second = held();
     show({ saveDelay: 50 });
@@ -773,7 +774,8 @@ describe('closing or reloading the tab with changes to save (issue 293)', () => 
 
     type('Pastor Samuel');
     expect(leaving()).toBe(true);
-    await waitFor(() => expect(save).toHaveBeenCalledTimes(1));
+    await pass(50);
+    expect(save).toHaveBeenCalledTimes(1);
     expect(leaving()).toBe(true);
 
     type('Pastor Samuel Ortiz');
@@ -781,7 +783,8 @@ describe('closing or reloading the tab with changes to save (issue 293)', () => 
     await first();
     expect(save).toHaveBeenCalledTimes(1);
     expect(leaving()).toBe(true);
-    await waitFor(() => expect(save).toHaveBeenCalledTimes(2));
+    await pass(50);
+    expect(save).toHaveBeenCalledTimes(2);
     expect(leaving()).toBe(true);
     await second();
 
