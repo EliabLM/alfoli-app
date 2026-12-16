@@ -13,6 +13,7 @@ import { NotLoaded } from '../load-state';
 import { useReloadable } from '../use-reloadable';
 import { CountSection } from './count-section';
 import { DistributionSection } from './distribution-section';
+import { LedgerSummaryBlock } from './ledger-summary-block';
 import type { Meeting } from './load-meeting';
 import { LostDistributionNotice } from './unsaved-distribution';
 import { OpeningParts } from './opening-parts';
@@ -124,19 +125,22 @@ export function ReconciliationView({
                 realMoney={realMoney}
               />
             ) : (
-              <CountSection
-                reconciliationId={open.id}
-                count={open.count}
-                titheTotals={titheTotals}
-                countedCash={open.countedCash}
-                summary={open.summary}
-                accounts={open.accounts}
-                realMoney={realMoney}
-                members={members}
-                canWrite={canWrite}
-                reloading={reloading}
-                onSaved={reload}
-              />
+              <>
+                <LedgerSummaryBlock key={`summary-${open.id}`} summary={open.ledgerSummary} canWrite={canWrite} reloading={reloading} />
+                <CountSection
+                  reconciliationId={open.id}
+                  count={open.count}
+                  titheTotals={titheTotals}
+                  countedCash={open.countedCash}
+                  summary={open.summary}
+                  accounts={open.accounts}
+                  realMoney={realMoney}
+                  members={members}
+                  canWrite={canWrite}
+                  reloading={reloading}
+                  onSaved={reload}
+                />
+              </>
             )}
 
             {open.distribution && (
