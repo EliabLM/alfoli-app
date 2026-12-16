@@ -90,7 +90,7 @@ describe('Conciliaciones cerradas: pages and dates (#260)', () => {
     open(book({ rows: [item(1, { how: { text: 'Efectivo: Falta $20.000', warns: true } })] }));
 
     expect(table().getAllByRole('columnheader').map((cell) => cell.textContent)).toEqual([
-      'Quincena',
+      'Título',
       'Reunión',
       'Movimientos',
       'Cómo cerró',

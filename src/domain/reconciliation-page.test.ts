@@ -88,3 +88,19 @@ describe('closedPage: by dates, every fortnight that touches the range, even in 
     expect(within('2026-12-01', '2026-11-01')).toHaveLength(4);
   });
 });
+
+describe('closedPage with titles written by the treasurer (issue 332)', () => {
+  const list = [
+    { ...closed('november', '2026-11-30'), title: 'Zeta' },
+    { ...closed('december', '2026-12-15'), title: 'Alfa' },
+    { ...closed('october', '2026-10-31'), title: 'Quincena del 31-dic-2030' },
+  ];
+
+  it('orders by the moment of closing, not by the title', () => {
+    expect(ids(closedPage(list).rows)).toEqual(['december', 'november', 'october']);
+  });
+
+  it('filters by the dates of the fortnight, not by what the title says', () => {
+    expect(ids(closedPage(list, { filters: { from: '2026-12-01', to: '2026-12-31' } }).rows)).toEqual(['december']);
+  });
+});
