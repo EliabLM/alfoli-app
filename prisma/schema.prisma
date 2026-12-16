@@ -617,6 +617,7 @@ model Verification {
 enum MemberType {
   PERSON
   FAMILY
+  COMPANY
 }
 
 /// Miembro: the person or family a tithe is recorded under (spec #1, stories 15 to 17). Deactivated, never deleted.

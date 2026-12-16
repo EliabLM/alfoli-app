@@ -4,6 +4,7 @@ import { initialsOf, MAX_USER_NAME_LENGTH, normalizeName, planName } from './use
 export const MEMBER_TYPE_LABELS = {
   PERSON: 'Persona',
   FAMILY: 'Familia',
+  COMPANY: 'Empresa',
 };
 
 export type MemberType = keyof typeof MEMBER_TYPE_LABELS;
@@ -59,7 +60,7 @@ function planNameAndType(
   const planned = kept ? { ok: true as const, name: editing.name } : planName(input.name, 'Escriba el nombre del miembro.');
   if (!planned.ok) return planned;
   const { name } = planned;
-  if (!isMemberType(input.type)) return reject('El tipo del miembro debe ser persona o familia.');
+  if (!isMemberType(input.type)) return reject('El tipo del miembro debe ser persona, familia o empresa.');
   const same = findSameName(members, name, editing?.id);
   if (same) {
     return reject(

@@ -146,14 +146,14 @@ function MemberSheet({
 
             <fieldset className="flex flex-col gap-1.5">
               <legend className="mb-1.5 text-sm font-medium">Tipo</legend>
-              <div className="grid grid-cols-2 gap-2">
+              <div className="grid grid-cols-3 gap-2">
                 {MEMBER_TYPES.map((option) => {
                   const Icon = MEMBER_TYPE_ICONS[option];
                   return (
                     <label
                       key={option}
                       className={cn(
-                        'flex h-14 cursor-pointer items-center justify-center gap-2 rounded-xl border text-base has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-ring/40 md:h-12 md:text-[15px]',
+                        'flex h-16 min-w-0 cursor-pointer flex-col items-center justify-center gap-1 rounded-xl border text-[15px] md:flex-row md:gap-2 has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-ring/40 md:h-12 md:text-[15px]',
                         type === option
                           ? 'border-[1.5px] border-primary bg-accent font-semibold text-accent-foreground'
                           : 'border-input bg-card font-medium text-foreground',

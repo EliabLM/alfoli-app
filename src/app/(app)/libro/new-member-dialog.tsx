@@ -151,11 +151,11 @@ export function NewMemberDialog({
 
           <fieldset disabled={pending}>
             <legend className="mb-2 text-sm font-medium">Tipo</legend>
-            <Segmented>
+            <Segmented className="grid-cols-3">
               {MEMBER_TYPES.map((value) => {
                 const Icon = MEMBER_TYPE_ICONS[value];
                 return (
-                <label key={value} className={cn(segmentedItemClassName(type === value), 'gap-2')}>
+                <label key={value} className={cn(segmentedItemClassName(type === value), 'h-14 min-w-0 flex-col gap-0.5 text-sm sm:h-11 sm:flex-row sm:gap-1.5')}>
                   <input
                     type="radio"
                     name="type"
