@@ -3,6 +3,7 @@ import { prismaAdapter } from 'better-auth/adapters/prisma';
 import { nextCookies } from 'better-auth/next-js';
 import { MAX_PASSWORD_LENGTH, MIN_PASSWORD_LENGTH } from '@/domain/church';
 import { getDb } from './db';
+import { sessionRenewal } from './session-renewal';
 import { parseTrustedProxies } from './trusted-proxies';
 
 const DEFAULT_SIGN_IN_MAX_ATTEMPTS = 5;
@@ -25,5 +26,5 @@ export const auth = betterAuth({
   rateLimit: { customRules: { '/sign-in/email': { window: 60, max: signInMaxAttempts() } } },
   advanced: { ipAddress: { trustedProxies: parseTrustedProxies(process.env.AUTH_TRUSTED_PROXIES) } },
   telemetry: { enabled: false },
-  plugins: [nextCookies()],
+  plugins: [sessionRenewal(), nextCookies()],
 });
