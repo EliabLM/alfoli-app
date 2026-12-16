@@ -6,6 +6,7 @@ import { ChevronRight, Download, Loader2, Plus, Users } from 'lucide-react';
 import { memberFiltersToQuery, readMemberFilters, type MemberFilters, type MemberStatus } from '@/domain/member-filters';
 import type { MemberCounts } from '@/domain/member-page';
 import { findSameName, MEMBER_TYPE_LABELS, MEMBER_TYPES, memberInitialsOf, type MemberType } from '@/domain/members';
+import { MEMBER_NAME_HELP } from './member-name-help';
 import { MEMBER_TYPE_ICONS } from './member-type-icons';
 import { dayLabel } from '@/domain/time';
 import type { MemberSummary } from '@/server/treasury';
@@ -119,7 +120,7 @@ function MemberSheet({
                   {state.error}
                 </span>
               ) : (
-                <span className="text-[13px] font-normal text-muted-foreground">Si es familia, solo los apellidos. Si es empresa, su nombre, como «Ferretería El Tornillo».</span>
+                <span className="text-[13px] font-normal text-muted-foreground">{MEMBER_NAME_HELP[type]}</span>
               )}
             </label>
 
