@@ -119,7 +119,7 @@ function MemberSheet({
                   {state.error}
                 </span>
               ) : (
-                <span className="text-[13px] font-normal text-muted-foreground">Si es familia, solo los apellidos.</span>
+                <span className="text-[13px] font-normal text-muted-foreground">Si es familia, solo los apellidos. Si es empresa, su nombre, como «Ferretería El Tornillo».</span>
               )}
             </label>
 
@@ -440,7 +440,7 @@ export function MembersView({
           <span className="text-[13px] text-muted-foreground md:hidden">{churchName}</span>
           <h1 className="text-[28px] leading-[34px] font-semibold md:text-[32px] md:leading-10">Miembros</h1>
           <p className="hidden text-sm text-muted-foreground md:block">
-            Personas y familias a las que se les anotan diezmos, tal como van en el libro.
+            Personas, familias y empresas a las que se les anotan diezmos, tal como van en el libro.
           </p>
         </div>
         {canWrite && (
@@ -481,8 +481,8 @@ export function MembersView({
           {canWrite && (
             <>
               <p className="text-[15px] leading-normal text-muted-foreground">
-                Escríbalos tal como van en el libro de papel: «Ana Gómez» si es persona, «García Pérez» si es familia. No
-                hace falta cédula ni teléfono.
+                Escríbalos tal como van en el libro de papel: «Ana Gómez» si es persona, «García Pérez» si es familia, «Ferretería El
+                Tornillo» si es empresa. No hace falta cédula ni teléfono.
               </p>
               <Button type="button" size="lg" onClick={addNew} className="mt-2 w-full">
                 Agregar el primer miembro
