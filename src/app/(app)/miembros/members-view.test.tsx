@@ -73,6 +73,30 @@ describe('Miembros: the type after a refused save (#141)', () => {
   });
 });
 
+describe('Miembros: a company (issue 336)', () => {
+  it.each([
+    ['creating', 'Agregar miembro', 'Agregar miembro', 'Agregar miembro'],
+    ['editing', 'Editar Ana Prueba', 'Editar miembro', 'Guardar cambios'],
+  ])('can be chosen when %s, and is what is sent', async (_case, open, title, save) => {
+    const sent: unknown[] = [];
+    const record = async (_state: unknown, form: FormData) => {
+      sent.push(form.get('type'));
+      return { error: 'Rechazado.', done: 0 };
+    };
+    render(<MembersView churchName="Iglesia de Prueba" initial={bookOf([summary('Ana Prueba', { id: 'm-1' })])} canWrite actions={{ ...actions, create: record, update: record }} />);
+    fireEvent.click(screen.getAllByRole('button', { name: open })[0]);
+    const form = screen.getByRole('dialog', { name: title });
+    expect(within(form).getAllByRole('radio').map((radio) => radio.closest('label')?.textContent)).toEqual(['Persona', 'Familia', 'Empresa']);
+
+    fireEvent.change(within(form).getByRole('textbox'), { target: { value: 'Ferretería El Tornillo' } });
+    fireEvent.click(within(form).getByRole('radio', { name: 'Empresa' }));
+    fireEvent.click(within(form).getByRole('button', { name: save }));
+
+    await within(form).findByText('Rechazado.');
+    expect(sent).toEqual(['COMPANY']);
+  });
+});
+
 describe('Miembros: the authorization template (issue 182)', () => {
   const template = () => screen.queryAllByRole('link', { name: 'Descargar plantilla de autorización' });
 
