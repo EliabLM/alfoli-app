@@ -47,8 +47,8 @@ test('borrar una conciliación abierta: se va lo anotado, el Libro queda igual y
   await expect(page.getByRole('heading', { name: 'Sin conciliación en curso' })).toBeVisible();
   await expect(page.getByText(/esa conciliación ya se cerró/)).toHaveCount(0);
 
-  await goTo(page, 'Libro');
-  await expect(entryLine(page, '$60.000').first()).toContainText('Pendiente');
+  await page.goto('/libro?estado=pendiente');
+  await expect(entryLine(page, '$60.000').first()).toBeVisible();
 
   await goTo(page, 'Conciliar');
   await page.getByRole('button', { name: 'Abrir conciliación' }).click();
