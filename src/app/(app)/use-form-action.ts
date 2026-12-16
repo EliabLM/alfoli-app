@@ -1,10 +1,14 @@
 'use client';
 
-import { useActionState } from 'react';
+import { useState } from 'react';
 import { INITIAL_FORM_STATE, type FormState } from './form-state';
+import { useWaiting } from './use-waiting';
 
 type Action = (state: FormState, form: FormData) => Promise<FormState>;
 
 export function useFormAction(action: Action): [FormState, (form: FormData) => void, boolean] {
-  return useActionState(action, INITIAL_FORM_STATE);
+  const [state, setState] = useState(INITIAL_FORM_STATE);
+  const [pending, run] = useWaiting();
+  const submit = (form: FormData) => run(async () => setState(await action(state, form)));
+  return [state, submit, pending];
 }
