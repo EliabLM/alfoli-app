@@ -54,6 +54,13 @@ export function ReconciliationView({
 }) {
   const { data, status, confirmed, reload, retry } = useReloadable(initial, load);
   useEffect(reload, [reload]);
+  useEffect(() => {
+    const onVisible = () => {
+      if (document.visibilityState === 'visible') reload();
+    };
+    document.addEventListener('visibilitychange', onVisible);
+    return () => document.removeEventListener('visibilitychange', onVisible);
+  }, [reload]);
   const [unsaved, setUnsaved] = useState(false);
   const saveDistribution = useRef<(() => Promise<boolean>) | null>(null);
   const current = status === 'ready';
