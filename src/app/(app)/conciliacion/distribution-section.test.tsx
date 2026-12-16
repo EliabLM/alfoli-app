@@ -688,9 +688,6 @@ describe('back in the screen, when the saved distribution arrives late (issue 28
   });
 });
 
-const realSetTimeout = setTimeout;
-const slowMachine = () => act(() => new Promise<void>((resolve) => void realSetTimeout(resolve, 120)));
-
 describe('the notice of the distribution while there are changes to save (issue 288)', () => {
   const SAVED = 'Guardado · la conciliación sigue abierta';
   const concept = () => screen.getByRole<HTMLInputElement>('textbox', { name: 'Concepto de Nómina' });
@@ -702,7 +699,6 @@ describe('the notice of the distribution while there are changes to save (issue 
     expect(screen.getByText(SAVED)).toBeTruthy();
 
     type('Pastor Samuel');
-    await slowMachine();
 
     expect(screen.queryByText(SAVED)).toBeNull();
     expect(screen.getByText('Hay cambios sin guardar')).toBeTruthy();
@@ -721,7 +717,6 @@ describe('the notice of the distribution while there are changes to save (issue 
     expect(save).toHaveBeenCalledTimes(1);
 
     type('Pastor Samuel Ortiz');
-    await slowMachine();
     await act(async () => finish());
 
     expect(screen.queryByText(SAVED)).toBeNull();
@@ -741,7 +736,6 @@ describe('the notice of the distribution while there are changes to save (issue 
     expect(screen.queryByText(SAVED)).toBeNull();
 
     type('Pastor Samuel Ortiz');
-    await slowMachine();
 
     expect(screen.queryByText(SAVED)).toBeNull();
     expect(screen.getByRole('button', { name: 'Intentar de nuevo' })).toBeTruthy();
@@ -779,7 +773,6 @@ describe('closing or reloading the tab with changes to save (issue 293)', () => 
     expect(leaving()).toBe(true);
 
     type('Pastor Samuel Ortiz');
-    await slowMachine();
     await first();
     expect(save).toHaveBeenCalledTimes(1);
     expect(leaving()).toBe(true);
@@ -797,7 +790,6 @@ describe('closing or reloading the tab with changes to save (issue 293)', () => 
     const second = held();
     const { unmount } = show({ saveDelay: 50 });
     type('Pastor Samuel');
-    await slowMachine();
     expect(save).not.toHaveBeenCalled();
     await pass(50);
     expect(save).toHaveBeenCalledTimes(1);
