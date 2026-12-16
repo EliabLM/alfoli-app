@@ -1,12 +1,13 @@
 import { expect, test, type Page, type TestInfo } from '@playwright/test';
 import { goTo, signOut } from './navigation';
 import { registerChurch, signInAndAccept } from './own-church';
+import { openWithProposal } from './open-reconciliation';
 
 async function openDistribution(page: Page, testInfo: TestInfo, kind: string, treasurer: string) {
   const church = registerChurch(kind, treasurer, `${testInfo.project.name} ${testInfo.retry} ${Date.now()}`);
   await signInAndAccept(page, church);
   await goTo(page, 'Conciliar');
-  await page.getByRole('button', { name: 'Abrir conciliación' }).click();
+  await openWithProposal(page);
   const distribution = page.getByRole('region', { name: 'Reparto', exact: true });
   const concept = distribution.getByRole('group', { name: /^Nómina/ }).getByLabel('Concepto de Nómina');
   await expect(concept).toBeEnabled();

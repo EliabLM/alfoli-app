@@ -2,6 +2,7 @@ import { expect, test, type Page } from '@playwright/test';
 import { showPart } from './count-page';
 import { goTo } from './navigation';
 import { registerChurch, signInAndAccept } from './own-church';
+import { openWithProposal } from './open-reconciliation';
 
 async function preloadFromTheMenu(page: Page) {
   const preloaded = page.waitForResponse(
@@ -15,7 +16,7 @@ test('back in the meeting, changing a line of the reparto keeps what was saved i
   const church = registerChurch('Regreso', 'Rosa Regreso', `${testInfo.project.name} ${testInfo.retry} ${Date.now()}`);
   await signInAndAccept(page, church);
   await goTo(page, 'Conciliar');
-  await page.getByRole('button', { name: 'Abrir conciliación' }).click();
+  await openWithProposal(page);
   const distribution = page.getByRole('region', { name: 'Reparto', exact: true });
   const payroll = distribution.getByRole('group', { name: /^Nómina/ });
   const tithe = distribution.getByRole('group', { name: 'Diezmo de diezmos' });
@@ -72,7 +73,7 @@ test('back in the meeting, the reparto is not editable until the saved one arriv
   const church = registerChurch('Espera', 'Rosa Espera', `${testInfo.project.name} ${testInfo.retry} ${Date.now()}`);
   await signInAndAccept(page, church);
   await goTo(page, 'Conciliar');
-  await page.getByRole('button', { name: 'Abrir conciliación' }).click();
+  await openWithProposal(page);
   const distribution = page.getByRole('region', { name: 'Reparto', exact: true });
   const payroll = distribution.getByRole('group', { name: /^Nómina/ });
   await expect(payroll).toBeVisible();

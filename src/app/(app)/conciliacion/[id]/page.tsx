@@ -39,7 +39,7 @@ export default async function MinutesPage({ params }: { params: Promise<{ id: st
         <header className="flex flex-col gap-1">
           <div className="flex items-center gap-1">
             <BackLink href="/conciliacion" label="Volver a las actas" />
-            <h1 className="text-[22px] leading-7 font-semibold md:text-[28px] md:leading-[34px]">
+            <h1 className="min-w-0 text-[22px] leading-7 font-semibold [overflow-wrap:anywhere] md:text-[28px] md:leading-[34px]">
               {title}
             </h1>
           </div>

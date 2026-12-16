@@ -3,6 +3,7 @@ import { showPart } from './count-page';
 import { entryLine, openAccountTransfer, openRecord, pickFund, save } from './ledger-page';
 import { goTo } from './navigation';
 import { registerChurch, signInAndAccept } from './own-church';
+import { openWithProposal } from './open-reconciliation';
 
 const TOO_LONG = 'x'.repeat(201);
 const REFUSAL = 'El concepto debe tener como máximo 200 caracteres.';
@@ -64,7 +65,7 @@ test('a refused transfer of the count keeps its kind (#147)', async ({ page }, t
   await enter(page, testInfo);
   await page.goto('/libro');
   await goTo(page, 'Conciliar');
-  await page.getByRole('button', { name: 'Abrir conciliación' }).click();
+  await openWithProposal(page);
   await showPart(page, 'Transferencias');
   const transfers = page.getByRole('region', { name: 'Transferencias' });
   await choose(transfers, 'Ofrenda');

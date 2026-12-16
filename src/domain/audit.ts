@@ -129,6 +129,8 @@ export function describeAction(entry: { action: string; before?: AuditSnapshot; 
       return label('aceptó la invitación', 'Invitación aceptada', 'create', 'check');
     case 'reconciliation.opened':
       return label('abrió una conciliación', 'Conciliación abierta', 'create', 'check');
+    case 'reconciliation.titleChanged':
+      return label('cambió el título de una conciliación', 'Título cambiado', 'edit', 'edit');
     case 'reconciliation.realMoneyNoted':
       return label('anotó la plata real', 'Plata real anotada', 'edit', 'money');
     case 'reconciliation.countedCashNoted':

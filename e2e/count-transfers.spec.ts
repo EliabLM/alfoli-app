@@ -5,6 +5,7 @@ import { entryLine, openRecord, pickAccount, pickFund, save } from './ledger-pag
 import { goTo } from './navigation';
 import { bothThemes } from './offline';
 import { addPastorNequi, registerChurch, signInAndAccept } from './own-church';
+import { openWithProposal } from './open-reconciliation';
 
 async function pickKind(transfers: Locator, kind: 'Diezmo' | 'Ofrenda') {
   const radio = transfers.getByRole('radio', { name: kind, exact: true });
@@ -28,7 +29,7 @@ test('transferencias: se registran desde el conteo, se ven con las del libro, se
   await save(income, 'Ingreso');
 
   await goTo(page, 'Conciliar');
-  await page.getByRole('button', { name: 'Abrir conciliación' }).click();
+  await openWithProposal(page);
   const transfers = page.getByRole('region', { name: 'Transferencias' });
   await showPart(page, 'Transferencias');
   const lines = transfers.getByRole('listitem');

@@ -15,6 +15,7 @@ import { ReconciliationView } from './reconciliation-view';
 
 vi.mock('./actions', () => ({
   openReconciliationAction: vi.fn(),
+  renameReconciliationAction: vi.fn(),
   openOpeningBalancesAction: vi.fn(),
   closeReconciliationAction: vi.fn(),
   deleteReconciliationAction: vi.fn(),
@@ -106,6 +107,18 @@ async function show(canWrite = true) {
 
 const block = () => within(screen.getByRole('region', { name: 'Lo que trae el libro' }));
 const row = () => block().getByRole('button', { name: /^Ofrendas en efectivo/ });
+
+describe('the title of the open reconciliation (issue 332)', () => {
+  it('has its button for the treasurer and not for the pastor', async () => {
+    await show();
+    expect(screen.getByRole('button', { name: 'Cambiar título' })).toBeTruthy();
+    cleanup();
+
+    await show(false);
+    expect(screen.getByRole('heading', { name: 'Quincena del 15-dic-2026' })).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Cambiar título' })).toBeNull();
+  });
+});
 
 describe('«Lo que trae el libro» in the open reconciliation (issue 334)', () => {
   it('goes above the count, for the treasurer and for the pastor', async () => {

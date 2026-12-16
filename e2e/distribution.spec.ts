@@ -3,6 +3,7 @@ import { expectNoSidewaysScroll } from './layout';
 import { entryLine, openRecord, pickAccount, pickFund, save } from './ledger-page';
 import { goTo } from './navigation';
 import { addPastorNequi, registerChurch, signInAndAccept } from './own-church';
+import { openWithProposal } from './open-reconciliation';
 
 async function recordOffering(page: Page, amount: string, account: 'Efectivo' | 'Nequi del tesorero' | 'Nequi del pastor') {
   const form = await openRecord(page, 'Ingreso');
@@ -22,7 +23,7 @@ test('reparto: fills the distribution from the template, keeps it while open, pa
   await recordOffering(page, '1000000', 'Nequi del pastor');
 
   await goTo(page, 'Conciliar');
-  await page.getByRole('button', { name: 'Abrir conciliación' }).click();
+  await openWithProposal(page);
   const distribution = page.getByRole('region', { name: 'Reparto', exact: true });
   await expect(distribution).toContainText('Es el primer reparto: salen todos los rubros activos en cero.');
 
@@ -96,7 +97,7 @@ test('reparto: fills the distribution from the template, keeps it while open, pa
   await expect(entryLine(page, 'Ayuda por calamidad')).toContainText('150.000');
   await goTo(page, 'Conciliar');
 
-  await page.getByRole('button', { name: 'Abrir conciliación' }).click();
+  await openWithProposal(page);
   await expect(distribution).toContainText('Sale lleno con el último reparto cerrado.');
   await expect(distribution.getByRole('group')).toHaveCount(2);
   await expect(distribution.getByRole('group').first()).toHaveAccessibleName('Diezmo de diezmos');
@@ -114,7 +115,7 @@ test('reparto: divides the pay of the pastor between Efectivo and a Nequi, warns
   await recordOffering(page, '1000000', 'Nequi del pastor');
 
   await goTo(page, 'Conciliar');
-  await page.getByRole('button', { name: 'Abrir conciliación' }).click();
+  await openWithProposal(page);
   const distribution = page.getByRole('region', { name: 'Reparto', exact: true });
   const left = distribution.getByRole('region', { name: 'Lo que queda' });
   const leftIn = (account: string) => left.getByRole('listitem').filter({ hasText: account });
@@ -152,7 +153,7 @@ test('reparto: divides the pay of the pastor between Efectivo and a Nequi, warns
   await page.getByRole('alertdialog', { name: 'Cerrar conciliación' }).getByRole('button', { name: 'Cerrar', exact: true }).click();
   await expect(distribution).toHaveCount(0);
 
-  await page.getByRole('button', { name: 'Abrir conciliación' }).click();
+  await openWithProposal(page);
   await expect(payroll.getByLabel('Monto de Pastor Samuel Ortiz en Efectivo')).toHaveValue('1.800.000');
   await expect(payroll.getByLabel('Monto de Pastor Samuel Ortiz en Nequi del pastor')).toHaveValue('1.200.000');
   await payroll.getByRole('button', { name: 'Quitar la parte de Nequi del pastor' }).click();

@@ -4,6 +4,7 @@ import { expectNoSidewaysScroll } from './layout';
 import { entryLine, isPhone, openRecord, pickFund } from './ledger-page';
 import { goTo } from './navigation';
 import { registerChurch, signInAndAccept } from './own-church';
+import { openWithProposal } from './open-reconciliation';
 
 async function typeTithe(page: Page, form: Locator, typed: string, downs: number, member: string, amount: string) {
   const search = form.getByLabel('Miembro que diezma');
@@ -27,7 +28,7 @@ test('teclado en los sobres: three envelopes in a row without the mouse', async 
   await addMember(page, 'Marta Inventada');
   await addMember(page, 'Mario Inventado');
   await goTo(page, 'Conciliar');
-  await page.getByRole('button', { name: 'Abrir conciliación' }).click();
+  await openWithProposal(page);
   const envelopes = page.getByRole('region', { name: 'Sobres' });
 
   await expect(envelopes.getByText('en el monto guarda y vuelve al buscador')).toBeVisible({ visible: !isPhone(page) });

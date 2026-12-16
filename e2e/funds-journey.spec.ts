@@ -3,6 +3,7 @@ import { expectNoSidewaysScroll } from './layout';
 import { openRecord, pickAccount, pickFund, save } from './ledger-page';
 import { goTo } from './navigation';
 import { enterAsNewPastor, registerChurch, signInAndAccept } from './own-church';
+import { openWithProposal } from './open-reconciliation';
 
 const FUND = 'Ayuda social';
 
@@ -35,7 +36,7 @@ test('a fund created from the distribution gets money, spends it outside the boo
   await expect(page.getByRole('listitem', { name: 'Diezmo de diezmos', exact: true })).toContainText('Recibe el 10 % de los diezmos');
 
   await goTo(page, 'Conciliar');
-  await page.getByRole('button', { name: 'Abrir conciliación' }).click();
+  await openWithProposal(page);
   const payroll = distribution(page).getByRole('group', { name: /^Nómina/ });
   await payroll.getByLabel('Concepto de Nómina').fill('Pastor Samuel Ortiz');
   await payroll.getByLabel('Monto de Pastor Samuel Ortiz en Efectivo').pressSequentially('1000000');
@@ -96,7 +97,7 @@ test('a fund created from the distribution gets money, spends it outside the boo
   await expect(page.getByText('Pastor Samuel Ortiz').filter({ visible: true }).first()).toBeVisible();
   await expect(page.getByText(/Transporte: Luis Pérez|Mercado: familia Ejemplo/)).toHaveCount(0);
   await goTo(page, 'Conciliar');
-  await page.getByRole('button', { name: 'Abrir conciliación' }).click();
+  await openWithProposal(page);
   await expect(line.getByLabel(`Monto de ${FUND} en Efectivo`)).toHaveValue('500.000');
   await expect(line).not.toContainText('Fondo nuevo');
   await expect(page.getByRole('heading', { name: 'No hay movimientos pendientes' }).or(page.getByText('No hay movimientos pendientes.', { exact: false })).first()).toBeVisible();

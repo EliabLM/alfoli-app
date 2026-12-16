@@ -4,6 +4,7 @@ import { expectNoSidewaysScroll } from './layout';
 import { isPhone, openRecord, pickFund } from './ledger-page';
 import { goTo } from './navigation';
 import { registerChurch, signInAndAccept } from './own-church';
+import { openWithProposal } from './open-reconciliation';
 
 const totalsOf = (scope: Page | Locator) => scope.getByRole('region', { name: 'Totales de diezmos' });
 
@@ -35,7 +36,7 @@ test('totales de diezmos: the fortnight goes up with each envelope and the previ
     await addMember(page, name);
   }
   await goTo(page, 'Conciliar');
-  await page.getByRole('button', { name: 'Abrir conciliación' }).click();
+  await openWithProposal(page);
 
   const totals = totalsOf(page);
   const fortnight = totals.getByTestId('fortnight-tithes');
@@ -90,7 +91,7 @@ test('totales de diezmos: the fortnight goes up with each envelope and the previ
   }
 
   await closeMeeting(page, church.treasurer);
-  await page.getByRole('button', { name: 'Abrir conciliación' }).click();
+  await openWithProposal(page);
   await expect(previous).toHaveText('$231.000');
   await expect(totals.getByText(/En todas las cuentas, al cerrar «Quincena del \d{1,2}-[a-z]{3}-\d{4}»$/)).toBeVisible();
   await expect(fortnight).toHaveText('$0');
@@ -123,7 +124,7 @@ test('conteo en un celular: the fixed bar does not hide the search the cursor go
   await signInAndAccept(page, church);
   await addMember(page, 'Familia Ríos Prueba');
   await goTo(page, 'Conciliar');
-  await page.getByRole('button', { name: 'Abrir conciliación' }).click();
+  await openWithProposal(page);
   const envelopes = page.getByRole('region', { name: 'Sobres' });
   await page.setViewportSize({ width: 390, height: 460 });
   await envelopes.getByLabel('Miembro que diezma').fill('rios');

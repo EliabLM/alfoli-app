@@ -5,6 +5,7 @@ import { entryLine, openRecord, pickAccount, pickFund, save } from './ledger-pag
 import { createPayment } from './line-items-page';
 import { goTo } from './navigation';
 import { addPastorNequi, enterAsNewPastor, registerChurch, signInAndAccept } from './own-church';
+import { openWithProposal } from './open-reconciliation';
 
 test('reparto de punta a punta: rubros, plantilla, sobregiro, cierre, libro, acta, la siguiente y el pastor', async ({ page }, testInfo) => {
   test.setTimeout(180_000);
@@ -34,7 +35,7 @@ test('reparto de punta a punta: rubros, plantilla, sobregiro, cierre, libro, act
   }
 
   await goTo(page, 'Conciliar');
-  await page.getByRole('button', { name: 'Abrir conciliación' }).click();
+  await openWithProposal(page);
   await countEnvelope(page.getByRole('region', { name: 'Sobres' }), 'Familia Ríos Prueba', '1456789');
   const distribution = page.getByRole('region', { name: 'Reparto', exact: true });
   const group = (name: string | RegExp) => distribution.getByRole('group', { name });
@@ -80,7 +81,7 @@ test('reparto de punta a punta: rubros, plantilla, sobregiro, cierre, libro, act
   await expect(entryLine(page, 'Construcción').filter({ hasText: '$200.000' })).toContainText('Conciliado');
 
   await goTo(page, 'Conciliar');
-  await page.getByRole('button', { name: 'Abrir conciliación' }).click();
+  await openWithProposal(page);
   await expect(distribution).toContainText('Sale lleno con el último reparto cerrado.');
   await expect(tithe.getByLabel('Monto de Diezmo de diezmos en Efectivo')).toHaveValue('');
   await expect(group('Arriendo').getByLabel('Monto de Arriendo en Efectivo')).toHaveValue('500.000');

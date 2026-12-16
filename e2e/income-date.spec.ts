@@ -5,6 +5,7 @@ import { addMember, countEnvelope } from './count-page';
 import { openRecord, pickFund, save } from './ledger-page';
 import { goTo } from './navigation';
 import { registerChurch, signInAndAccept } from './own-church';
+import { openWithProposal } from './open-reconciliation';
 
 const HINT = 'Fecha propuesta: la quincena que cerrará la próxima reunión. Puede cambiarla.';
 
@@ -24,7 +25,7 @@ test('fecha propuesta: la quincena en los ingresos y en los sobres, hoy en los g
   await expect(form).toHaveCount(0);
 
   await goTo(page, 'Conciliar');
-  await page.getByRole('button', { name: 'Abrir conciliación' }).click();
+  await openWithProposal(page);
   const envelopes = page.getByRole('region', { name: 'Sobres' });
   await countEnvelope(envelopes, 'Familia Ríos Prueba', '120000');
   await expect(envelopes.getByRole('listitem').filter({ hasText: 'Familia Ríos Prueba' })).toContainText(dayLabel(fortnight));

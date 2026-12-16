@@ -5,6 +5,7 @@ import { openRecord, pickFund, save } from './ledger-page';
 import { goTo } from './navigation';
 import { bothThemes } from './offline';
 import { registerChurch, signInAndAccept } from './own-church';
+import { openWithProposal } from './open-reconciliation';
 
 test('ofrendas en efectivo: se anotan varias, se corrigen y se borran, y el pastor solo las ve', async ({ page, context }, testInfo) => {
   test.slow();
@@ -19,7 +20,7 @@ test('ofrendas en efectivo: se anotan varias, se corrigen y se borran, y el past
   await save(income, 'Ingreso');
 
   await goTo(page, 'Conciliar');
-  await page.getByRole('button', { name: 'Abrir conciliación' }).click();
+  await openWithProposal(page);
   const offerings = page.getByRole('region', { name: 'Ofrendas en efectivo' });
   await showPart(page, 'Ofrendas');
   await expect(offerings).toContainText('Aún no hay ofrendas en efectivo en esta quincena.');

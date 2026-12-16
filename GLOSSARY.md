@@ -171,7 +171,7 @@ La fecha de corte de una conciliación: el último 15 o fin de mes ya pasado el 
 _Avoid_: corte, periodo
 
 **Título de la conciliación**:
-El nombre con el que se ve una conciliación en toda la app. Se guarda al abrirla: la app propone el de su **Quincena**, con el año, como «Quincena del 15-dic-2026». El de la conciliación de los saldos iniciales es «Saldos iniciales».
+El nombre con el que se ve una conciliación en toda la app. Al abrirla, la app propone el de su **Quincena**, con el año, como «Quincena del 15-dic-2026», y el tesorero lo acepta o escribe otro de hasta 80 caracteres; en blanco, queda la propuesta. Se cambia mientras la conciliación está abierta, con registro en la bitácora, y queda fijo al cerrarla. El de la conciliación de los saldos iniciales es «Saldos iniciales» y no se cambia.
 _Avoid_: nombre de la quincena, encabezado
 
 **Sobre qué**:

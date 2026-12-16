@@ -9,6 +9,7 @@ const server = vi.hoisted(() => ({ cash: 0n, save: () => {} }));
 
 vi.mock('./actions', () => ({
   openReconciliationAction: vi.fn(),
+  renameReconciliationAction: vi.fn(),
   openOpeningBalancesAction: vi.fn(),
   closeReconciliationAction: vi.fn(),
   deleteReconciliationAction: vi.fn(),

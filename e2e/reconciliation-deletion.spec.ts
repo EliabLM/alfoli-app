@@ -3,6 +3,7 @@ import { showPart } from './count-page';
 import { expectNoSidewaysScroll } from './layout';
 import { entryLine, openRecord, pickFund, save } from './ledger-page';
 import { goTo } from './navigation';
+import { openWithProposal } from './open-reconciliation';
 import { attemptTag, registerChurch, signInAndAccept } from './own-church';
 
 test('borrar una conciliación abierta: se va lo anotado, el Libro queda igual y se abre otra desde cero', async ({ page }, testInfo) => {
@@ -18,7 +19,7 @@ test('borrar una conciliación abierta: se va lo anotado, el Libro queda igual y
   await expect(entryLine(page, '$60.000').first()).toBeVisible();
 
   await goTo(page, 'Conciliar');
-  await page.getByRole('button', { name: 'Abrir conciliación' }).click();
+  await openWithProposal(page);
   const counted = page.getByRole('region', { name: 'Efectivo contado' });
   await showPart(page, 'Efectivo contado');
   await counted.getByLabel('Billetes contados').pressSequentially('60000');
@@ -51,7 +52,7 @@ test('borrar una conciliación abierta: se va lo anotado, el Libro queda igual y
   await expect(entryLine(page, '$60.000').first()).toBeVisible();
 
   await goTo(page, 'Conciliar');
-  await page.getByRole('button', { name: 'Abrir conciliación' }).click();
+  await openWithProposal(page);
   await expect(concept).toBeEnabled();
   await expect(concept).toHaveValue('');
   await showPart(page, 'Efectivo contado');

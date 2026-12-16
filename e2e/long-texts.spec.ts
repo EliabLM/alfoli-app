@@ -3,6 +3,7 @@ import { showPart } from './count-page';
 import { entryLine, openAccountTransfer, openRecord, pickFund, save } from './ledger-page';
 import { goTo } from './navigation';
 import { registerChurch, signInAndAccept } from './own-church';
+import { openWithProposal } from './open-reconciliation';
 
 const over = (limit: number) => 'x'.repeat(limit + 1);
 
@@ -118,7 +119,7 @@ test('a pasted concept, note or reason over its limit is refused whole, never cu
   await accounts.getByRole('button', { name: 'Cerrar sin guardar' }).click();
 
   await goTo(page, 'Conciliar');
-  await page.getByRole('button', { name: 'Abrir conciliación' }).click();
+  await openWithProposal(page);
   await showPart(page, 'Ofrendas');
   const offerings = page.getByRole('region', { name: 'Ofrendas en efectivo' });
   await offerings.getByLabel('Monto').pressSequentially('10000');

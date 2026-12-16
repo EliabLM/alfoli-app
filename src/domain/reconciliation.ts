@@ -61,6 +61,14 @@ export function proposedTitle(fortnight: string): string {
   return `Quincena del ${dayLabel(fortnight)}`;
 }
 
+export const MAX_TITLE_LENGTH = 80;
+
+function planTitle(input: string, fortnight: string): { ok: true; title: string } | Rejection {
+  const title = input.trim();
+  if (title.length > MAX_TITLE_LENGTH) return reject(`El título debe tener como máximo ${MAX_TITLE_LENGTH} caracteres.`);
+  return { ok: true, title: title || proposedTitle(fortnight) };
+}
+
 export function neighbourReconciliations(
   reconciliations: readonly Reconciliation[],
   id: string,
@@ -126,13 +134,26 @@ export function planDeletion(reconciliation: Pick<Reconciliation, 'status' | 'op
 export function planOpen(
   reconciliations: readonly Pick<Reconciliation, 'status'>[],
   now: Date,
+  title = '',
 ): { ok: true; reconciliation: Pick<Reconciliation, 'meetingDate' | 'fortnight' | 'title'> } | Rejection {
   if (reconciliations.some((reconciliation) => reconciliation.status === 'OPEN')) {
     return reject('Ya hay una conciliación abierta: hay que cerrarla antes de abrir otra.');
   }
   const meetingDate = localDate(now);
   const fortnight = fortnightOf(meetingDate);
-  return { ok: true, reconciliation: { meetingDate, fortnight, title: proposedTitle(fortnight) } };
+  const planned = planTitle(title, fortnight);
+  if (!planned.ok) return planned;
+  return { ok: true, reconciliation: { meetingDate, fortnight, title: planned.title } };
+}
+
+export function planTitleChange(
+  reconciliation: Pick<Reconciliation, 'status' | 'opening' | 'fortnight'> | null,
+  input: string,
+): { ok: true; title: string } | Rejection {
+  const rejection = openRejection(reconciliation);
+  if (rejection || !reconciliation) return rejection!;
+  if (reconciliation.opening) return reject('La conciliación de saldos iniciales no cambia de nombre.');
+  return planTitle(input, reconciliation.fortnight);
 }
 
 export function pendingEntries(entries: readonly Entry[]): Entry[] {

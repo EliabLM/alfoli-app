@@ -5,6 +5,7 @@ import { goTo } from './navigation';
 import { registerChurch, signInAndAccept } from './own-church';
 import { entryLine, isPhone, pickFund, save } from './ledger-page';
 import { latestClosed } from './closed-list';
+import { openWithProposal } from './open-reconciliation';
 
 test('cerrar una conciliación: the treasurer opens it, marks who was present and closes it; its entries are no longer edited', async ({
   page,
@@ -29,7 +30,7 @@ test('cerrar una conciliación: the treasurer opens it, marks who was present an
 
   await goTo(page, 'Conciliar');
   await expect(page.getByRole('heading', { name: 'Conciliación', exact: true })).toBeVisible();
-  await page.getByRole('button', { name: 'Abrir conciliación' }).click();
+  await openWithProposal(page);
   const title = proposedTitle(fortnightOf(localDate(new Date())));
   const open = page.getByRole('region', { name: /conciliación abierta/i });
   await expect(open.getByRole('heading', { name: title, exact: true })).toBeVisible();
@@ -69,7 +70,7 @@ test('en el celular, la confirmación de cerrar tapa el menú inferior', async (
   const church = registerChurch('Velo', 'Rosa Velo', `${testInfo.project.name} ${testInfo.retry} ${Date.now()}`);
   await signInAndAccept(page, church);
   await goTo(page, 'Conciliar');
-  await page.getByRole('button', { name: 'Abrir conciliación' }).click();
+  await openWithProposal(page);
   await page.getByRole('region', { name: /conciliación abierta/i }).getByRole('button', { name: 'Cerrar conciliación' }).click();
   const dialog = page.getByRole('alertdialog', { name: 'Cerrar conciliación' });
   await expect(dialog).toBeVisible();

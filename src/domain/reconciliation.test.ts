@@ -13,6 +13,7 @@ import {
   planClose,
   planOpen,
   planRealMoney,
+  planTitleChange,
   proposedIncomeDate,
   proposedTitle,
   realMoneySummary,
@@ -123,6 +124,57 @@ describe('opening a reconciliation (story 41)', () => {
     expect(planOpen([closed, open], new Date('2026-12-06T21:00:00Z'))).toEqual({
       ok: false,
       errors: ['Ya hay una conciliación abierta: hay que cerrarla antes de abrir otra.'],
+    });
+  });
+});
+
+describe('the title written by the treasurer (issue 332)', () => {
+  const now = new Date('2026-12-16T20:00:00Z');
+  const openedWith = (title: string) => planOpen([closed], now, title);
+  const meeting = { status: 'OPEN', opening: false, fortnight: '2026-12-15' } as const;
+  const tooLong = { ok: false, errors: ['El título debe tener como máximo 80 caracteres.'] };
+
+  it.each(['Reunión de diciembre', 'vigilia  de  fin de año', 'Junta #3 · ñ'])('keeps «%s» as written', (title) => {
+    expect(openedWith(title)).toMatchObject({ ok: true, reconciliation: { title, fortnight: '2026-12-15' } });
+    expect(planTitleChange(meeting, title)).toEqual({ ok: true, title });
+  });
+
+  it('drops the spaces around it', () => {
+    expect(openedWith('  Reunión de diciembre ')).toMatchObject({ reconciliation: { title: 'Reunión de diciembre' } });
+    expect(planTitleChange(meeting, '  Reunión de diciembre ')).toEqual({ ok: true, title: 'Reunión de diciembre' });
+  });
+
+  it.each(['', '   ', '\t\n'])('takes the proposal for %j', (title) => {
+    expect(openedWith(title)).toMatchObject({ reconciliation: { title: 'Quincena del 15-dic-2026' } });
+    expect(planTitleChange({ ...meeting, fortnight: '2026-11-30' }, title)).toEqual({ ok: true, title: 'Quincena del 30-nov-2026' });
+  });
+
+  it('takes 80 characters and refuses 81 whole, without cutting', () => {
+    expect(openedWith('x'.repeat(80))).toMatchObject({ reconciliation: { title: 'x'.repeat(80) } });
+    expect(openedWith('x'.repeat(81))).toEqual(tooLong);
+    expect(planTitleChange(meeting, 'x'.repeat(80))).toEqual({ ok: true, title: 'x'.repeat(80) });
+    expect(planTitleChange(meeting, 'x'.repeat(81))).toEqual(tooLong);
+  });
+
+  it('does not count the spaces around it', () => {
+    expect(planTitleChange(meeting, `  ${'x'.repeat(80)}  `)).toEqual({ ok: true, title: 'x'.repeat(80) });
+  });
+
+  it('does not change once closed', () => {
+    expect(planTitleChange({ ...meeting, status: 'CLOSED' }, 'Otro')).toEqual({
+      ok: false,
+      errors: ['La conciliación ya está cerrada: no se reabre.'],
+    });
+  });
+
+  it('does not change without a reconciliation', () => {
+    expect(planTitleChange(null, 'Otro')).toEqual({ ok: false, errors: ['No hay una conciliación abierta.'] });
+  });
+
+  it('does not change in the opening balances', () => {
+    expect(planTitleChange({ ...meeting, opening: true }, 'Otro')).toEqual({
+      ok: false,
+      errors: ['La conciliación de saldos iniciales no cambia de nombre.'],
     });
   });
 });

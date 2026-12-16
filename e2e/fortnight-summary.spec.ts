@@ -5,6 +5,7 @@ import { isPhone } from './ledger-page';
 import { goTo } from './navigation';
 import { bothThemes } from './offline';
 import { registerChurch, signInAndAccept } from './own-church';
+import { openWithProposal } from './open-reconciliation';
 
 const MEMBER = 'Familia Ríos Prueba';
 
@@ -54,7 +55,7 @@ test('resumen de la quincena: sube con cada movimiento, trae el saldo anterior y
   await addMember(page, MEMBER);
   await loadOpening(page, church.treasurer);
 
-  await page.getByRole('button', { name: 'Abrir conciliación' }).click();
+  await openWithProposal(page);
   await showPart(page, 'Resumen');
   const summary = page.getByRole('region', { name: 'Resumen de la quincena' });
   await expectSummary(page, { tithes: '$0', offerings: '$0', fortnight: '$0', previous: '$600.000', total: '$600.000' });

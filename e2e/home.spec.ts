@@ -2,6 +2,7 @@ import { expect, test, type Page } from '@playwright/test';
 import { expectContentToFit, expectNoSidewaysScroll } from './layout';
 import { goTo } from './navigation';
 import { registerChurch, signInAndAccept } from './own-church';
+import { openWithProposal } from './open-reconciliation';
 
 async function bothThemes(page: Page, path: (name: string) => string, name: string) {
   for (const colorScheme of ['light', 'dark'] as const) {
@@ -42,7 +43,7 @@ test('para la próxima reunión: from the first step to a reconciliation in cour
   await bothThemes(page, shot, 'inicio-pendientes');
 
   await block.getByRole('link', { name: 'Empezar conteo' }).click();
-  await page.getByRole('button', { name: 'Abrir conciliación' }).click();
+  await openWithProposal(page);
   await expect(page.getByRole('region', { name: /conciliación abierta/i })).toBeVisible();
   await goTo(page, 'Inicio');
   await expect(block).toContainText(/Conciliación en curso: Quincena del \d{1,2}-[a-z]{3}-\d{4}/);
@@ -71,7 +72,7 @@ test('en un celular angosto los botones del Inicio se ven completos (issue 194)'
   await allFit('sin-conciliacion', ['Registrar diezmo', 'Empezar conteo']);
 
   await block.getByRole('link', { name: 'Empezar conteo' }).click();
-  await page.getByRole('button', { name: 'Abrir conciliación' }).click();
+  await openWithProposal(page);
   await expect(page.getByRole('region', { name: /conciliación abierta/i })).toBeVisible();
   await page.goto('/');
   await allFit('en-curso', ['Continuar', 'Registrar diezmo']);

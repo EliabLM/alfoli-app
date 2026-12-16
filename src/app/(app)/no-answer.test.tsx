@@ -1,7 +1,7 @@
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ANSWER_LIMIT } from './answer-limit';
-import { OpenReconciliationForm } from './conciliacion/reconciliation-forms';
+import { OpenReconciliation } from './conciliacion/open-reconciliation';
 import { NewMemberDialog } from './libro/new-member-dialog';
 import { NameForm } from './perfil/name-form';
 import { PasswordForm } from './perfil/password-form';
@@ -76,14 +76,15 @@ describe('un formulario sin identificador de envío, si el servidor no responde 
   });
 
   it('abrir la conciliación: lo dice y devuelve el botón', async () => {
-    render(<OpenReconciliationForm />);
+    render(<OpenReconciliation />);
     fireEvent.click(button('Abrir conciliación'));
+    fireEvent.click(button('Abrir'));
     await wait(0);
     expect(button('Abriendo…').disabled).toBe(true);
 
     await wait(ANSWER_LIMIT);
 
     expect(screen.getByRole('alert').textContent).toBe(NO_ANSWER);
-    expect(button('Abrir conciliación').disabled).toBe(false);
+    expect(button('Abrir').disabled).toBe(false);
   });
 });

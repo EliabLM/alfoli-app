@@ -4,6 +4,7 @@ import { expectNoSidewaysScroll } from './layout';
 import { entryLine, openRecord, pickFund } from './ledger-page';
 import { goTo } from './navigation';
 import { registerChurch, signInAndAccept } from './own-church';
+import { openWithProposal } from './open-reconciliation';
 
 const dialogOf = (page: Page) => page.getByRole('dialog', { name: 'Nuevo miembro' });
 
@@ -34,7 +35,7 @@ test('miembro nuevo en los sobres: created and given its tithe without leaving t
   await signInAndAccept(page, church);
   await addMember(page, 'Galvis Mora');
   await goTo(page, 'Conciliar');
-  await page.getByRole('button', { name: 'Abrir conciliación' }).click();
+  await openWithProposal(page);
   const envelopes = page.getByRole('region', { name: 'Sobres' });
   const search = envelopes.getByLabel('Miembro que diezma');
 

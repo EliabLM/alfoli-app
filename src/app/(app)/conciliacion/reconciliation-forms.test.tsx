@@ -1,14 +1,13 @@
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { openOpeningBalancesAction, openReconciliationAction } from './actions';
-import { CloseReconciliationForm, OpenReconciliationForm } from './reconciliation-forms';
+import { openOpeningBalancesAction } from './actions';
+import { CloseReconciliationForm, OpenOpeningBalancesForm } from './reconciliation-forms';
 
 const sent = vi.hoisted(() => [] as FormDataEntryValue[][]);
 
 const network = vi.hoisted(() => ({ down: false }));
 
 vi.mock('./actions', () => ({
-  openReconciliationAction: vi.fn(),
   openOpeningBalancesAction: vi.fn(),
   closeReconciliationAction: async (_state: unknown, form: FormData) => {
     sent.push(form.getAll('attendeeIds'));
@@ -80,12 +79,10 @@ describe('the last change of the distribution at closing (issue 165)', () => {
 });
 
 describe('abrir sin conexión (issue 281)', () => {
-  it.each([
-    ['meeting', 'Abrir conciliación', openReconciliationAction],
-    ['opening', 'Cargar saldos iniciales', openOpeningBalancesAction],
-  ] as const)('%s dice que no se abrió y deja el botón', async (kind, label, action) => {
-    vi.mocked(action).mockRejectedValue(new TypeError('Failed to fetch'));
-    render(<OpenReconciliationForm kind={kind} />);
+  it('cargar saldos iniciales dice que no se abrió y deja el botón', async () => {
+    const label = 'Cargar saldos iniciales';
+    vi.mocked(openOpeningBalancesAction).mockRejectedValue(new TypeError('Failed to fetch'));
+    render(<OpenOpeningBalancesForm />);
 
     fireEvent.click(screen.getByRole('button', { name: label }));
 

@@ -3,6 +3,7 @@ import { showPart } from './count-page';
 import { openRecord, pickFund } from './ledger-page';
 import { goTo } from './navigation';
 import { registerChurch, signInAndAccept } from './own-church';
+import { openWithProposal } from './open-reconciliation';
 
 const NOT_SAVED = 'No se guardó. Revise la conexión e intente de nuevo.';
 const UNSURE = 'No sabemos si se guardó. Cuando vuelva la conexión, guárdelo otra vez sin cerrar este formulario: no quedará repetido. Si lo cerró o recargó la página, revise primero si ya aparece.';
@@ -15,7 +16,7 @@ async function fresh(page: Page, testInfo: TestInfo, kind: string) {
 }
 
 async function openMeeting(page: Page) {
-  await page.getByRole('button', { name: 'Abrir conciliación' }).click();
+  await openWithProposal(page);
   const distribution = page.getByRole('region', { name: 'Reparto', exact: true });
   await expect(distribution.getByRole('button', { name: 'Agregar' })).toBeEnabled();
   return distribution;
@@ -26,12 +27,14 @@ test('sin conexión, abrir avisa y deja la pantalla', async ({ page, context }, 
   const open = page.getByRole('button', { name: 'Abrir conciliación' });
   await expect(open).toBeVisible();
 
-  await context.setOffline(true);
   await open.click();
-  await expect(page.getByText('No se abrió. Revise la conexión e intente de nuevo.')).toBeVisible();
+  const dialog = page.getByRole('dialog', { name: 'Abrir conciliación' });
+  await context.setOffline(true);
+  await dialog.getByRole('button', { name: 'Abrir' }).click();
+  await expect(dialog.getByText('No se abrió. Revise la conexión e intente de nuevo.')).toBeVisible();
 
   await context.setOffline(false);
-  await open.click();
+  await dialog.getByRole('button', { name: 'Abrir' }).click();
   await expect(page.getByRole('region', { name: /conciliación abierta/i })).toBeVisible();
 });
 

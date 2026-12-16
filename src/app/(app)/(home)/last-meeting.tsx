@@ -27,7 +27,7 @@ export function LastMeetingBlock({ lastMeeting }: { lastMeeting: LastMeeting }) 
           <h2 id="last-meeting" className="text-xl leading-[26px] font-semibold">
             Última reunión
           </h2>
-          <span className="text-sm text-muted-foreground">
+          <span className="text-sm text-muted-foreground [overflow-wrap:anywhere]">
             {title} · <span className="whitespace-nowrap">{meeting}</span>
           </span>
         </div>

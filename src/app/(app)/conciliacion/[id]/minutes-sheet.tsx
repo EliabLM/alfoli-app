@@ -134,10 +134,10 @@ export function reversedWords({ takenBy }: LaterReversal): string {
 function ReversedMark({ reversal }: { reversal: LaterReversal }) {
   const { takenBy } = reversal;
   const badge = (
-    <Badge variant="pending" className="gap-1 whitespace-normal">
+    <Badge variant="pending" className="min-w-0 max-w-full gap-1 whitespace-normal [overflow-wrap:anywhere]">
       <Ban aria-hidden="true" className="size-3 flex-none" />
       {takenBy ? (
-        <span>
+        <span className="min-w-0">
           {reversedWords(reversal)} <span className="underline">· Ver acta</span>
         </span>
       ) : (
@@ -147,7 +147,7 @@ function ReversedMark({ reversal }: { reversal: LaterReversal }) {
   );
   if (!takenBy) return <span className="mt-0.5">{badge}</span>;
   return (
-    <Link href={`/conciliacion/${takenBy.id}`} className="inline-flex min-h-9 items-center">
+    <Link href={`/conciliacion/${takenBy.id}`} className="inline-flex min-h-9 max-w-full items-center">
       {badge}
     </Link>
   );
@@ -168,7 +168,7 @@ function Row({ kind, row, before }: { kind: MinutesBlockKind; row: MinutesLine; 
         >
           {title}
         </span>
-        {detail && <span className="text-[13px] break-words text-muted-foreground">{detail}</span>}
+        {detail && <span className="max-w-full text-[13px] text-muted-foreground [overflow-wrap:anywhere]">{detail}</span>}
         {row.earlier && (
           <Badge variant="info" className="mt-0.5">
             Fecha anterior · {dayLabel(row.date)}

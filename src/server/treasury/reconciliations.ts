@@ -15,6 +15,7 @@ import {
   planOpen,
   planDeletion,
   planRealMoney,
+  planTitleChange,
   proposedIncomeDate,
   skippedFortnights,
   type AccountDifference,
@@ -357,12 +358,33 @@ async function open(
   }
 }
 
-export function openReconciliation(db: Db, userId: string, now: Date = new Date()): Promise<Reconciliation> {
-  return open(db, userId, now, (existing) => planOpen(existing, now));
+export function openReconciliation(
+  db: Db,
+  userId: string,
+  now: Date = new Date(),
+  input: { title?: string } = {},
+): Promise<Reconciliation> {
+  return open(db, userId, now, (existing) => planOpen(existing, now, input.title));
 }
 
 export function openOpeningBalances(db: Db, userId: string, now: Date = new Date()): Promise<Reconciliation> {
   return open(db, userId, now, (existing) => planOpenOpening(existing, now));
+}
+
+export function renameReconciliation(
+  db: Db,
+  userId: string,
+  input: { reconciliationId: string; title: string },
+): Promise<void> {
+  return asTreasurer(db, userId, async ({ tx, log }) => {
+    const meeting = await lockReconciliation(tx, input.reconciliationId);
+    const { title } = orThrow(planTitleChange(meeting, input.title));
+    const { id, title: before } = meeting!;
+    if (title === before) return;
+
+    await tx.reconciliation.update({ where: { id }, data: { title } });
+    await log({ action: 'reconciliation.titleChanged', entity: 'Reconciliation', entityId: id, before: { title: before }, after: { title } });
+  });
 }
 
 export function closeReconciliation(

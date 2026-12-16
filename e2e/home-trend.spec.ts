@@ -3,6 +3,7 @@ import { expectNoSidewaysScroll } from './layout';
 import { goTo } from './navigation';
 import { entryLine, openRecord, pickAccount, pickFund, save } from './ledger-page';
 import { enterAsNewPastor, registerChurch, signInAndAccept } from './own-church';
+import { openWithProposal } from './open-reconciliation';
 
 async function bothThemes(page: Page, path: (name: string) => string, name: string) {
   for (const colorScheme of ['light', 'dark'] as const) {
@@ -37,7 +38,7 @@ test('inicio de punta a punta: el tesorero cierra una reunión y los cuatro bloq
   await expect(entryLine(page, 'Ofrenda').first()).toBeVisible();
 
   await goTo(page, 'Conciliar');
-  await page.getByRole('button', { name: 'Abrir conciliación' }).click();
+  await openWithProposal(page);
   const open = page.getByRole('region', { name: /conciliación abierta/i });
   await open.getByRole('checkbox', { name: church.treasurer }).check();
   await open.getByRole('button', { name: 'Cerrar conciliación' }).click();

@@ -38,7 +38,7 @@ function ClosedCards({ items, busy }: { items: ClosedItem[]; busy: boolean }) {
               </span>
               <span className="flex min-w-0 flex-1 flex-col gap-0.5">
                 <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
-                  <b className="text-[15px] font-semibold">
+                  <b className="min-w-0 text-[15px] font-semibold [overflow-wrap:anywhere]">
                     <span className="sr-only">Ver acta:</span> {item.name}
                   </b>
                   <Badge variant="reconciled">Cerrada</Badge>
@@ -63,7 +63,7 @@ function ClosedTable({ items, busy }: { items: ClosedItem[]; busy: boolean }) {
       <table className="w-full border-collapse text-sm">
         <thead>
           <tr className="border-b border-border text-left text-xs font-semibold text-muted-foreground">
-            {['Quincena', 'Reunión', 'Movimientos', 'Cómo cerró', 'Estado'].map((heading) => (
+            {['Título', 'Reunión', 'Movimientos', 'Cómo cerró', 'Estado'].map((heading) => (
               <th key={heading} scope="col" className={cn('px-3 py-2.5 font-semibold', heading === 'Movimientos' && 'text-right')}>
                 {heading}
               </th>
@@ -73,7 +73,7 @@ function ClosedTable({ items, busy }: { items: ClosedItem[]; busy: boolean }) {
         <tbody className="divide-y divide-border">
           {items.map((item) => (
             <tr key={item.id} className="align-top">
-              <td className="px-3 py-3">
+              <td className="min-w-48 px-3 py-3 [overflow-wrap:anywhere]">
                 <Link href={minutesPath(item.id)} className="inline-block font-semibold text-primary underline-offset-2 hover:underline">
                   <span className="sr-only">Ver acta:</span> {item.name}
                 </Link>
