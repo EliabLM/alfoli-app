@@ -6,7 +6,7 @@ export const sessionRenewal = () =>
     id: 'session-renewal',
     endpoints: {
       renewSession: createAuthEndpoint('/renew-session', { method: 'POST', requireHeaders: true }, async (ctx) => {
-        const { secret, authCookies, internalAdapter, sessionConfig } = ctx.context;
+        const { secret, authCookies, adapter, internalAdapter, sessionConfig } = ctx.context;
         const { name, attributes } = authCookies.sessionToken;
         const token = await ctx.getSignedCookie(name, secret);
         if (!token) throw new APIError('UNAUTHORIZED');
@@ -17,10 +17,19 @@ export const sessionRenewal = () =>
 
         const lifetime = sessionConfig.expiresIn * 1000;
         const due = found.session.expiresAt.getTime() - lifetime + sessionConfig.updateAge * 1000 <= now.getTime();
-        let expiresAt = found.session.expiresAt;
+        let { expiresAt } = found.session;
         if (due) {
-          expiresAt = new Date(now.getTime() + lifetime);
-          await internalAdapter.updateSession(token, { expiresAt, updatedAt: now });
+          await adapter.updateMany({
+            model: 'session',
+            where: [
+              { field: 'token', value: token },
+              { field: 'expiresAt', operator: 'gt', value: new Date() },
+            ],
+            update: { expiresAt: new Date(now.getTime() + lifetime), updatedAt: now },
+          });
+          const current = await internalAdapter.findSession(token);
+          if (!current || current.session.expiresAt <= new Date()) throw new APIError('UNAUTHORIZED');
+          expiresAt = current.session.expiresAt;
         }
         const maxAge = Math.round((expiresAt.getTime() - now.getTime()) / 1000);
         await ctx.setSignedCookie(name, token, secret, { ...attributes, maxAge });
