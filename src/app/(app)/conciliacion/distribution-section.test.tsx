@@ -20,6 +20,11 @@ beforeEach(() => {
   createFund.mockReset();
 });
 afterEach(cleanup);
+afterEach(() => {
+  vi.useRealTimers();
+});
+
+const pass = (ms: number) => act(() => vi.advanceTimersByTimeAsync(ms));
 
 const PESO = 100n;
 const pesos = (amount: number) => BigInt(amount) * PESO;
@@ -706,9 +711,11 @@ describe('the notice of the distribution while there are changes to save (issue 
   it('does not say it is saved when an earlier save is confirmed and a later change is still waiting', async () => {
     let finish = () => {};
     save.mockReturnValueOnce(new Promise((resolve) => (finish = () => resolve({ error: null, done: 1 }))));
+    vi.useFakeTimers();
     show({ saveDelay: 50 });
     type('Pastor Samuel');
-    await waitFor(() => expect(save).toHaveBeenCalledTimes(1));
+    await pass(50);
+    expect(save).toHaveBeenCalledTimes(1);
 
     type('Pastor Samuel Ortiz');
     await slowMachine();
@@ -716,7 +723,8 @@ describe('the notice of the distribution while there are changes to save (issue 
 
     expect(screen.queryByText(SAVED)).toBeNull();
     expect(screen.getByText('Hay cambios sin guardar')).toBeTruthy();
-    await waitFor(() => expect(screen.getByText(SAVED)).toBeTruthy());
+    await pass(50);
+    expect(screen.getByText(SAVED)).toBeTruthy();
     expect(lastSaved().lines[1].concept).toBe('Pastor Samuel Ortiz');
   });
 
