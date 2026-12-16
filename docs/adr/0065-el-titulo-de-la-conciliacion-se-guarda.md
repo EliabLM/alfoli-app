@@ -6,6 +6,8 @@ Cada conciliación guarda su título, y toda pantalla que la nombra lee ese. Ant
 - **La propuesta sale de `proposedTitle`:** «Quincena del 15-dic-2026». La de los saldos iniciales es «Saldos iniciales», y no cambia cuando al cerrar toma la quincena de sus saldos ([0015](0015-los-saldos-iniciales-son-la-primera-conciliacion.md)).
 - **Se muestra tal cual, con su mayúscula.** Dentro de una frase va entre comillas, como en `Anulado en «Quincena del 15-dic-2026»`. Un artículo delante, como en «la quincena del…», supone que el título empieza por esa palabra.
 - **El aviso de quincenas saltadas no usa títulos:** habla de quincenas que no tienen conciliación.
+- **El tesorero puede escribir el suyo,** al abrir y mientras la conciliación está abierta. La regla es del dominio (`planOpen` y `planTitleChange`): se le quitan los espacios de los lados, en blanco queda la propuesta de su quincena y uno de más de 80 caracteres se rechaza ([0059](0059-un-texto-largo-se-rechaza-no-se-corta.md)). La de los saldos iniciales no cambia de nombre.
+- **Puede no tener espacios,** así que donde se muestra lleva `overflow-wrap: anywhere`: con `break-words` el texto sigue ensanchando una celda, una rejilla o un flex.
 
 ## En la base de datos
 
