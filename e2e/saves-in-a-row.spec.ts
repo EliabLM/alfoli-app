@@ -1,5 +1,4 @@
 import { expect, test, type Locator, type Page, type TestInfo } from '@playwright/test';
-import { createDb } from '../src/server/db';
 import { showPart } from './count-page';
 import { entryLine, openRecord, pickFund } from './ledger-page';
 import { registerChurch, signInAndAccept } from './own-church';
@@ -13,17 +12,6 @@ async function fresh(page: Page, testInfo: TestInfo, kind: string) {
   const church = registerChurch(kind, `Rosa ${kind}`, `${testInfo.project.name} ${testInfo.retry} ${Date.now()}`);
   await signInAndAccept(page, church);
   return church;
-}
-
-async function ageSession(email: string) {
-  const db = createDb(process.env.DATABASE_URL_APP!);
-  try {
-    const { id } = await db.user.findUniqueOrThrow({ where: { email }, select: { id: true } });
-    const days = (count: number) => new Date(Date.now() + count * 24 * 60 * 60 * 1000);
-    await db.session.updateMany({ where: { userId: id }, data: { createdAt: days(-3), updatedAt: days(-3), expiresAt: days(4) } });
-  } finally {
-    await db.$disconnect();
-  }
 }
 
 async function tithe(form: Locator, amount: string) {
@@ -101,21 +89,26 @@ test('un guardado sin respuesta avisa, conserva lo escrito y al repetirlo no dup
 
 test('si la respuesta llega y la página no termina de llegar, el botón vuelve y se puede seguir (issue 338)', async ({ page }, testInfo) => {
   test.setTimeout(120_000);
-  const church = await fresh(page, testInfo, 'PaginaAMedias');
+  await fresh(page, testInfo, 'PaginaAMedias');
   const answers = await slowAnswers(page);
+  const name = page.getByLabel('Nombre del ministerio nuevo');
+  const button = page.getByRole('button', { name: /^(Crear ministerio|Guardando…)$/ });
+  const ministry = (text: string) => page.getByRole('listitem').filter({ hasText: text });
   try {
-    await answers.open('/libro');
-    const form = await openRecord(page, 'Ingreso');
-    await pickFund(form, 'Diezmo');
-    await tithe(form, '31000');
-    await ageSession(church.email);
+    await answers.open('/ministerios');
+    await name.fill('Alabanzas');
 
     answers.holdNext('page');
-    await saveAndGoOn(form);
-    await tithe(form, '32000');
-    await saveAndGoOn(form);
-    await answers.open('/libro');
-    await expect(lines(page)).toHaveCount(2);
+    await button.click();
+    await expect(button).toHaveText('Crear ministerio', { timeout: 30_000 });
+    await expect(button).toBeEnabled();
+
+    await name.fill('Ujieres');
+    await button.click();
+    await expect(ministry('Ujieres')).toBeVisible({ timeout: 30_000 });
+    await answers.open('/ministerios');
+    await expect(ministry('Alabanzas')).toHaveCount(1);
+    await expect(ministry('Ujieres')).toHaveCount(1);
   } finally {
     answers.close();
   }
