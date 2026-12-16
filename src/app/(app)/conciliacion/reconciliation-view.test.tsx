@@ -79,7 +79,7 @@ const meeting = (entries: Entry[]): Meeting => ({
     ledgerSummary: ledgerSummary(funds, [], entries, accounts),
     accounts: accounts.map((account) => ({ ...account, balance: 0n })),
     differences: [],
-    countedCash: countedCashCheck(funds, entries, 'r-1', null, accounts),
+    countedCash: countedCashCheck(funds, entries, null, accounts),
     summary: fortnightSummary(funds, entries, null),
     openingSheet: null,
     distribution: null,

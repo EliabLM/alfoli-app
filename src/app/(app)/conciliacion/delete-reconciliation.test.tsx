@@ -70,7 +70,7 @@ const meeting = (opening: boolean): Meeting => ({
     ledgerSummary: ledgerSummary([], [], [], []),
     accounts: [],
     differences: [],
-    countedCash: countedCashCheck([], [], 'r-1', null, []),
+    countedCash: countedCashCheck([], [], null, []),
     summary: fortnightSummary([], [], null),
     openingSheet: opening ? openingBalanceSheet([], [], []) : null,
     distribution: null,

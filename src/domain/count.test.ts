@@ -383,7 +383,7 @@ describe('countedCashCheck (spec 128, stories 1 to 9)', () => {
     entry({ concept: 'Ofrenda Ferretería de Prueba', amount: 30_000_000n, looseCashOfId: meeting.id }),
     entry({ concept: 'Venta de empanadas', ...TEMPLE, amount: 12_000_000n }),
   ];
-  const check = (counted: bigint | null, entries: Entry[] = pending) => countedCashCheck(funds, entries, meeting.id, counted, accounts);
+  const check = (counted: bigint | null, entries: Entry[] = pending) => countedCashCheck(funds, entries, counted, accounts);
 
   it('squares when the bills are what was recorded in cash, of any fund', () => {
     expect(check(170_600_000n)).toMatchObject({

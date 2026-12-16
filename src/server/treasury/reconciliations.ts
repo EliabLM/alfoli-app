@@ -206,7 +206,7 @@ export function getReconciliations(db: Db, userId: string, now: Date = new Date(
           ...(await withCount(tx, toReconciliation(openRow), entries, accounts)),
           accounts: withBalances(accounts, entries, funds),
           differences: accountDifferences(entries, accounts, notedMoney(openRow.realMoney), comparedFund(toReconciliation(openRow), funds)),
-          countedCash: countedCashCheck(await loadFunds(tx), pendingEntries(entries), openRow.id, toCents(openRow.countedCash), accounts),
+          countedCash: countedCashCheck(await loadFunds(tx), pendingEntries(entries), toCents(openRow.countedCash), accounts),
           summary: fortnightSummary(await loadFunds(tx), entries, closed[0] ?? null),
           openingSheet: openRow.opening ? openingBalanceSheet(await loadFunds(tx), entries, accounts) : null,
           distribution: await loadDistribution(tx, toReconciliation(openRow), openRow.distributionSaved, funds, entries),
@@ -292,7 +292,7 @@ export async function loadMinutes(tx: Tx, reconciliationId: string): Promise<Min
       laterReversal: reversedLater.get(line.id) ?? null,
     };
   });
-  const countedCash = row.countedCash ? countedCashCheck(funds, taken, row.id, toCents(row.countedCash), accounts) : null;
+  const countedCash = row.countedCash ? countedCashCheck(funds, taken, toCents(row.countedCash), accounts) : null;
   return {
     ...summary,
     neighbours: minutesNeighbours(closedRows.map(toReconciliation), row.id),

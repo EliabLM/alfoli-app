@@ -264,7 +264,6 @@ export type CountedCash = {
 export function countedCashCheck(
   funds: readonly Fund[],
   taken: readonly Entry[],
-  reconciliationId: string,
   counted: Cents | null,
   accounts: readonly MoneyAccount[],
 ): CountedCash {
@@ -280,7 +279,7 @@ export function countedCashCheck(
     if (entry.type !== 'INCOME') continue;
     const fund = byId.get(entry.fundId);
     if (incomeKind(entry) === 'TITHE') envelopes += entry.amount;
-    else if (entry.looseCashOfId === reconciliationId && isCashOffering(entry, accounts)) offerings += entry.amount;
+    else if (incomeKind(entry) === 'OFFERING') offerings += entry.amount;
     else {
       others.total += entry.amount;
       others.names.push(`${entry.concept} · ${fund?.name ?? ''}`);
