@@ -220,6 +220,7 @@ El resto de `src/app`
 - [0065](0065-el-titulo-de-la-conciliacion-se-guarda.md): El título de la conciliación se guarda
 - [0070](0070-ningun-guardado-espera-sin-limite.md): Ningún guardado espera sin límite
 - [0072](0072-la-sesion-se-renueva-en-su-propia-ruta.md): La sesión se renueva en su propia ruta
+- [0073](0073-lo-que-dibuja-el-servidor-no-es-de-cliente.md): Lo que dibuja el servidor no sale de un archivo de cliente
 
 ## Componentes compartidos
 
@@ -253,3 +254,4 @@ Los archivos de configuración de la raíz, `scripts`, `src/test` y las pruebas
 - [0060](0060-como-se-prueba-la-app.md): Cómo se prueba la app
 - [0064](0064-reaccionar-a-una-respuesta-del-servidor.md): Reaccionar a una respuesta del servidor, sin apagar la regla
 - [0070](0070-ningun-guardado-espera-sin-limite.md): Ningún guardado espera sin límite
+- [0073](0073-lo-que-dibuja-el-servidor-no-es-de-cliente.md): Lo que dibuja el servidor no sale de un archivo de cliente
