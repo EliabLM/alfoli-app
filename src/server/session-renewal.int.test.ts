@@ -169,3 +169,27 @@ describe('a renewal that is already running', () => {
     expect(await getDb().session.findMany()).toEqual([expired]);
   });
 });
+
+describe('two tabs at once', () => {
+  it('renew the row once, and both leave with the cookie of that renewal', async () => {
+    await setSession(4);
+    let other: Response | undefined;
+    let renewed: unknown;
+    await afterTheRead(async () => {
+      other = await renew();
+      renewed = await getDb().session.findFirstOrThrow();
+      await new Promise((resolve) => setTimeout(resolve, 20));
+    });
+
+    const answer = await renew();
+
+    expect(await getDb().session.findMany()).toEqual([renewed]);
+    for (const each of [other!, answer]) {
+      expect(each.status).toBe(200);
+      const cookies = each.headers.getSetCookie();
+      expect(cookies).toHaveLength(1);
+      expect(cookies[0]!.split(';')[0]).toBe(cookie);
+      expect(Math.abs(maxAgeOf(cookies[0]!) - 7 * 24 * 60 * 60)).toBeLessThan(5);
+    }
+  });
+});
