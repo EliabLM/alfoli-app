@@ -79,6 +79,7 @@ Antes de trabajar, lee `GLOSSARY.md` y `docs/agents/` (issue tracker, etiquetas 
 | Fondo apartado | `isSetAside` (todo `Fund` menos el `GENERAL` y los `RETIRED`) |
 | Traslado entre cuentas | `AccountTransfer` (movimiento `ACCOUNT_TRANSFER`) |
 | Conciliación | `Reconciliation` |
+| Título de la conciliación | `title` (de `Reconciliation`) |
 | Conteo | `Count` |
 | Sobre | `Envelope` |
 | Efectivo suelto | `LooseCash` |

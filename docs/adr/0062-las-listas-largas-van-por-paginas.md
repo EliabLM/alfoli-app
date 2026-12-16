@@ -24,7 +24,7 @@ La Bitácora solo crece y no calcula cifras sobre lo anterior, así que no hace 
 
 - **Se lee todo y se parte en el dominio,** como el Libro: las diferencias de cada una salen de lo que había en el libro al cerrarla ([0013](0013-las-cifras-de-un-acta-cerrada-no-cambian.md)). `closedPage` deja las que tocan las fechas y toma la página, y las diferencias se calculan solo para las de esa página.
 - **Van de la última cerrada a la primera,** y el cursor es el momento del cierre, el de la apertura y el id. La revisión es la misma del Libro.
-- **Las fechas miran la quincena que la nombra,** no el día de la reunión ni las fechas de sus movimientos ([0002](0002-el-corte-es-la-reunion.md)): del 1 al 15 o del 16 a fin de mes. Sale si un solo día de la quincena cae en el rango (`touchesFortnight`). La de los saldos iniciales usa la quincena de la fecha de los saldos.
+- **Las fechas miran la quincena de la conciliación,** no el día de la reunión ni las fechas de sus movimientos ([0002](0002-el-corte-es-la-reunion.md)): del 1 al 15 o del 16 a fin de mes. Sale si un solo día de la quincena cae en el rango (`touchesFortnight`). La de los saldos iniciales usa la quincena de la fecha de los saldos.
 - **La abierta va aparte,** arriba: no entra en el filtro ni en el total.
 - **La pantalla de Conciliación ya no recibe las cerradas con la abierta** (`loadMeeting` las quita): llegarían todas al navegador. El servicio las sigue calculando para el Libro y para las cifras de la abierta.
 - **La lista dice poco de cada una,** como el Design: quincena, reunión, movimientos y cómo cerró (`closingSummary`). Los presentes, las notas y el traslado al Diezmo de diezmos están en el acta.
@@ -50,7 +50,7 @@ La lista completa se sigue leyendo donde se escoge o se compara un nombre: el Li
 ## Las fechas
 
 - En la dirección van `desde` y `hasta` como días (`AAAA-MM-DD`). Un atajo escribe las dos, así que el enlace dice lo mismo otro día; el atajo se ve marcado cuando las fechas coinciden con él.
-- Los atajos de quincena salen de `fortnightOf`, la misma función con la que se nombra una conciliación ([0002](0002-el-corte-es-la-reunion.md)): la anterior termina donde ella dice y esta es la que sigue.
+- Los atajos de quincena salen de `fortnightOf`, la misma función que da la quincena de una conciliación ([0002](0002-el-corte-es-la-reunion.md)): la anterior termina donde ella dice y esta es la que sigue.
 - Si `desde` es posterior a `hasta`, las dos se quedan en la dirección para poder corregirlas, pero no filtran.
 
 ## El tipo y el resumen del rango

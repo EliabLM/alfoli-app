@@ -87,7 +87,7 @@ Plata que sale de un fondo apartado (todos menos el **Fondo General**), con fech
 _Avoid_: gasto, egreso, retiro
 
 **Libro del fondo**:
-El libro propio de un fondo apartado, con Fecha | Concepto | Entra | Sale | Saldo, lo más reciente primero. Entra su saldo inicial (el que se anotó al crear el fondo, o el de la carga en papel) y los traslados que le hizo el reparto, con la quincena en el concepto; sale cada **Salida** y los gastos y traslados viejos que salieron del fondo desde el libro, con sus anulaciones. Esos movimientos viejos se corrigen (si están pendientes) o se anulan desde aquí, y no salen en el **Libro**. El pastor lo lee sin poder cambiarlo.
+El libro propio de un fondo apartado, con Fecha | Concepto | Entra | Sale | Saldo, lo más reciente primero. Entra su saldo inicial (el que se anotó al crear el fondo, o el de la carga en papel) y los traslados que le hizo el reparto, con el título de la conciliación en el concepto; sale cada **Salida** y los gastos y traslados viejos que salieron del fondo desde el libro, con sus anulaciones. Esos movimientos viejos se corrigen (si están pendientes) o se anulan desde aquí, y no salen en el **Libro**. El pastor lo lee sin poder cambiarlo.
 _Avoid_: extracto, mayor del fondo
 
 **Traslado entre fondos**:
@@ -163,8 +163,12 @@ La reunión con los pastores que cierra una quincena. Se lleva todos los movimie
 _Avoid_: cierre, arqueo, auditoría
 
 **Quincena**:
-El nombre de una conciliación: el último 15 o fin de mes ya pasado el día de la reunión. La reunión del 6 de diciembre es la «quincena del 30 de noviembre» aunque incluya plata del 4 de diciembre. No es un rango de fechas. Una reunión el mismo día 15 o el último día del mes nombra la quincena anterior, porque ese día aún no ha pasado: la del 15 de diciembre es la «quincena del 30 de noviembre» y la del 31 de diciembre, la «quincena del 15 de diciembre». La conciliación de los saldos iniciales es la excepción: toma la quincena de la fecha de los saldos (la última reunión en papel) y no la del día en que se cargan, y desde ella se cuentan las quincenas saltadas. En los filtros, los atajos «Esta quincena» y «Quincena anterior» sí son rangos de fechas: la mitad del mes en la que cae hoy (del 1 al 15 o del 16 a fin de mes) y la que le precede.
+La fecha de corte de una conciliación: el último 15 o fin de mes ya pasado el día de la reunión. Con ella se propone el **Título de la conciliación**. La reunión del 6 de diciembre es la «quincena del 30 de noviembre» aunque incluya plata del 4 de diciembre. No es un rango de fechas. Una reunión el mismo día 15 o el último día del mes toma la quincena anterior, porque ese día aún no ha pasado: la del 15 de diciembre es la «quincena del 30 de noviembre» y la del 31 de diciembre, la «quincena del 15 de diciembre». La conciliación de los saldos iniciales es la excepción: toma la quincena de la fecha de los saldos (la última reunión en papel) y no la del día en que se cargan, y desde ella se cuentan las quincenas saltadas. En los filtros, los atajos «Esta quincena» y «Quincena anterior» sí son rangos de fechas: la mitad del mes en la que cae hoy (del 1 al 15 o del 16 a fin de mes) y la que le precede.
 _Avoid_: corte, periodo
+
+**Título de la conciliación**:
+El nombre con el que se ve una conciliación en toda la app. Se guarda al abrirla: la app propone el de su **Quincena**, con el año, como «Quincena del 15-dic-2026». El de la conciliación de los saldos iniciales es «Saldos iniciales».
+_Avoid_: nombre de la quincena, encabezado
 
 **Sobre qué**:
 El filtro de la Bitácora que agrupa sus registros por aquello que se cambió: Movimientos, Conciliaciones y reparto, Fondos y salidas, Miembros, Catálogos, y Usuarios y equipo. En el código es `AuditTopic`.
@@ -179,7 +183,7 @@ Lo que queda de una conciliación cerrada y se lee como la hoja de la reunión: 
 _Avoid_: informe, reporte
 
 **Anulado después**:
-Movimiento de un acta que se anuló más tarde. Sigue en su acta tal cual, sin cambiar ninguna cifra, con la marca «Anulado en la quincena del …» y el enlace al acta que tomó la **Anulación**; mientras ninguna la haya tomado, dice «Anulado · pendiente de conciliar».
+Movimiento de un acta que se anuló más tarde. Sigue en su acta tal cual, sin cambiar ninguna cifra, con la marca «Anulado en» seguida del título de la conciliación y el enlace al acta que tomó la **Anulación**; mientras ninguna la haya tomado, dice «Anulado · pendiente de conciliar».
 _Avoid_: borrado, tachado
 
 **Control**:
@@ -195,7 +199,7 @@ Movimiento con fecha de una quincena anterior a la de la conciliación que lo to
 _Avoid_: atrasado, extemporáneo
 
 **Para la próxima reunión**:
-Los pendientes, sumados como el resumen de la quincena, bajo el nombre de la quincena que cerraría una reunión hecha hoy. No es un rango de fechas ni una conciliación. Es el primer bloque del Inicio.
+Los pendientes, sumados como el resumen de la quincena, bajo el título de la conciliación abierta o, si no hay una, el que se propondría al abrirla hoy. No es un rango de fechas ni una conciliación. Es el primer bloque del Inicio.
 _Avoid_: quincena en curso, quincena actual
 
 **Saldos** (del Inicio):

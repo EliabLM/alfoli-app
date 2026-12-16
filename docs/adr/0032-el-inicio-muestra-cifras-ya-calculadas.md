@@ -2,7 +2,7 @@
 
 Las cifras del Inicio salen de las mismas funciones del resumen de la quincena, el Libro, Fondos y el acta, para que digan lo mismo que esas pantallas.
 
-- **Para la próxima reunión** nombra la quincena de la conciliación abierta. Si no hay una, usa la misma regla que se la pondría al abrirla hoy, aunque esa quincena ya tenga una cerrada. Las anulaciones restan de las cifras, pero no se cuentan como movimientos registrados.
+- **Para la próxima reunión** muestra el título de la conciliación abierta ([0065](0065-el-titulo-de-la-conciliacion-se-guarda.md)). Si no hay una, muestra el que se propondría al abrirla hoy, aunque esa quincena ya tenga una cerrada. Las anulaciones restan de las cifras, pero no se cuentan como movimientos registrados.
 - **Saldos** muestra solo los fondos activos.
 - **Última reunión** solo nombra las cuentas que no cuadraron. Una cuenta sin plata real anotada no es una diferencia. La carga de los saldos iniciales no cuenta como reunión.
 
