@@ -777,7 +777,9 @@ describe('closing or reloading the tab with changes to save (issue 293)', () => 
     expect(leaving()).toBe(true);
 
     type('Pastor Samuel Ortiz');
+    await slowMachine();
     await first();
+    expect(save).toHaveBeenCalledTimes(1);
     expect(leaving()).toBe(true);
     await waitFor(() => expect(save).toHaveBeenCalledTimes(2));
     expect(leaving()).toBe(true);
