@@ -109,11 +109,54 @@ describe('Miembros: the help names the company (issue 336)', () => {
     view(bookOf([]));
     expect(screen.getByText(/«Ana Gómez» si es persona, «García Pérez» si es familia, «Ferretería El Tornillo» si es empresa\./)).toBeTruthy();
   });
+});
 
-  it('with an example under the name of the member', () => {
-    view(bookOf([summary('Ana Prueba')]));
-    fireEvent.click(screen.getAllByRole('button', { name: 'Agregar miembro' })[0]);
-    expect(screen.getByText('Si es familia, solo los apellidos. Si es empresa, su nombre, como «Ferretería El Tornillo».')).toBeTruthy();
+describe('Miembros: the help under the name follows the type (issue 353)', () => {
+  const PEOPLE = 'Si es familia, solo los apellidos. Si es empresa, su nombre, como «Ferretería El Tornillo». Solo letras, espacios, guion y apóstrofo.';
+  const COMPANY = 'El nombre de la empresa, como «Ferretería El Tornillo S.A.S.». Puede llevar letras, números, espacios, punto, «&», guion y apóstrofo.';
+
+  it.each([
+    ['adding', 'Agregar miembro', 'Agregar miembro'],
+    ['editing', 'Editar Ana Prueba', 'Editar miembro'],
+  ])('when %s', (_case, open, title) => {
+    render(<MembersView churchName="Iglesia de Prueba" initial={bookOf([summary('Ana Prueba', { id: 'm-1' })])} canWrite actions={actions} />);
+    fireEvent.click(screen.getAllByRole('button', { name: open })[0]);
+    const form = within(screen.getByRole('dialog', { name: title }));
+    const helpFor = (type: string) => {
+      fireEvent.click(form.getByRole('radio', { name: type }));
+      return [PEOPLE, COMPANY].filter((text) => form.queryByText(text));
+    };
+
+    expect(form.queryByText(PEOPLE)).toBeTruthy();
+    expect(helpFor('Empresa')).toEqual([COMPANY]);
+    expect(helpFor('Familia')).toEqual([PEOPLE]);
+    expect(helpFor('Empresa')).toEqual([COMPANY]);
+    expect(helpFor('Persona')).toEqual([PEOPLE]);
+  });
+});
+
+describe('Miembros: the help belongs to the name field (issue 353)', () => {
+  const REFUSAL = 'El nombre puede tener hasta 80 caracteres.';
+  const refuse = async () => ({ error: REFUSAL, done: 0 });
+
+  it.each([
+    ['adding', 'Agregar miembro', 'Agregar miembro', 'Agregar miembro'],
+    ['editing', 'Editar Ana Prueba', 'Editar miembro', 'Guardar cambios'],
+  ])('as its description, and so does the refusal, when %s', async (_case, open, title, save) => {
+    render(<MembersView churchName="Iglesia de Prueba" initial={bookOf([summary('Ana Prueba', { id: 'm-1' })])} canWrite actions={{ ...actions, create: refuse, update: refuse }} />);
+    fireEvent.click(screen.getAllByRole('button', { name: open })[0]);
+    const form = within(screen.getByRole('dialog', { name: title }));
+    const field = form.getByRole('textbox', { name: 'Nombre como va en el libro' });
+    const described = () => document.getElementById(field.getAttribute('aria-describedby') ?? '')?.textContent;
+
+    fireEvent.click(form.getByRole('radio', { name: 'Empresa' }));
+    expect(described()).toBe('El nombre de la empresa, como «Ferretería El Tornillo S.A.S.». Puede llevar letras, números, espacios, punto, «&», guion y apóstrofo.');
+
+    fireEvent.change(field, { target: { value: 'Ferretería Prueba' } });
+    fireEvent.click(form.getByRole('button', { name: save }));
+    await form.findByText(REFUSAL);
+    expect(described()).toBe(REFUSAL);
+    expect(form.queryByText(/El nombre de la empresa/)).toBeNull();
   });
 });
 
