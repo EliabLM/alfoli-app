@@ -121,7 +121,7 @@ test('si la respuesta llega y la página no termina de llegar, el botón vuelve 
   }
 });
 
-test('volver a la pestaña mientras se guarda un sobre, o al repetirlo sin respuesta, no lo pierde ni lo duplica (issue 338)', async ({ page }, testInfo) => {
+test('volver a la pestaña mientras se corrige el efectivo contado, o al repetirlo sin respuesta, no lo pierde (issue 338)', async ({ page }, testInfo) => {
   test.setTimeout(120_000);
   await fresh(page, testInfo, 'VolverALaPestana');
   const answers = await slowAnswers(page);
@@ -129,27 +129,34 @@ test('volver a la pestaña mientras se guarda un sobre, o al repetirlo sin respu
   try {
     await answers.open('/conciliacion');
     await openWithProposal(page);
-    await showPart(page, 'Sobres');
-    const form = page.getByRole('form', { name: 'Sobre de diezmo' });
-    const button = form.getByRole('button', { name: /^Guarda(r sobre|ndo…)$/ });
-    await tithe(form, '41000');
+    await showPart(page, 'Efectivo contado');
+    const form = page.getByRole('form', { name: 'Efectivo contado' });
+    const button = form.getByRole('button', { name: /^Guarda(r efectivo contado|ndo…)$/ });
+    await form.getByLabel('Billetes contados').fill('40000');
+    await button.click();
+    await expect(page.getByTestId('counted-cash-amount')).toHaveText('$40.000');
+
+    await answers.open('/conciliacion');
     await page.waitForLoadState('networkidle');
+    await showPart(page, 'Efectivo contado');
+    await page.getByRole('region', { name: 'Efectivo contado' }).getByRole('button', { name: 'Corregir' }).click();
+    await form.getByLabel('Billetes contados').fill('41000');
 
     answers.holdNext('answer');
     await button.click();
     await expect(button).toHaveText('Guardando…');
     await comeBack();
-    await expect(form.getByRole('alert')).toContainText(UNSURE, { timeout: 30_000 });
-    await expect(button).toHaveText('Guardar sobre');
-    await expect(form.getByLabel('Monto')).toHaveValue('41.000');
+    await expect(form.getByRole('alert')).toContainText('El servidor no respondió a tiempo.', { timeout: 30_000 });
+    await expect(button).toHaveText('Guardar efectivo contado');
+    await expect(form.getByLabel('Billetes contados')).toHaveValue('41.000');
 
     await button.click();
     await comeBack();
-    await expect(form.getByLabel('Monto')).toHaveValue('');
-    await expect(button).toHaveText('Guardar sobre');
+    await expect(form).toHaveCount(0);
 
-    await answers.open('/libro');
-    await expect(lines(page)).toHaveCount(1);
+    await answers.open('/conciliacion');
+    await showPart(page, 'Efectivo contado');
+    await expect(page.getByTestId('counted-cash-amount')).toHaveText('$41.000');
   } finally {
     answers.close();
   }

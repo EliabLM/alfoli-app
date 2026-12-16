@@ -34,7 +34,8 @@ test('cerrar una conciliación: the treasurer opens it, marks who was present an
   const title = proposedTitle(fortnightOf(localDate(new Date())));
   const open = page.getByRole('region', { name: /conciliación abierta/i });
   await expect(open.getByRole('heading', { name: title, exact: true })).toBeVisible();
-  await expect(open.getByRole('row').filter({ hasText: concept })).toContainText('$250.000');
+  await open.getByRole('button', { name: /^Ofrendas en efectivo/ }).click();
+  await expect(open.getByRole('list', { name: 'Ofrendas en efectivo' }).getByRole('listitem').filter({ hasText: concept })).toContainText('$250.000');
   await expect(page.getByRole('button', { name: 'Abrir conciliación' })).toHaveCount(0);
 
   await open.getByRole('button', { name: 'Cerrar conciliación' }).click();

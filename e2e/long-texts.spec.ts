@@ -120,19 +120,6 @@ test('a pasted concept, note or reason over its limit is refused whole, never cu
 
   await goTo(page, 'Conciliar');
   await openWithProposal(page);
-  await showPart(page, 'Ofrendas');
-  const offerings = page.getByRole('region', { name: 'Ofrendas en efectivo' });
-  await offerings.getByLabel('Monto').pressSequentially('10000');
-  await paste(offerings.getByLabel('Concepto (opcional)'), over(200));
-  await refused(offerings, offerings.getByLabel('Concepto (opcional)'), 'Guardar ofrenda', conceptMessage);
-
-  await showPart(page, 'Transferencias');
-  const transfers = page.getByRole('region', { name: 'Transferencias' });
-  await transfers.getByRole('radio', { name: 'Ofrenda' }).check({ force: true });
-  await transfers.getByLabel('Monto').pressSequentially('10000');
-  await paste(transfers.getByLabel('Concepto (opcional)'), over(200));
-  await refused(transfers, transfers.getByLabel('Concepto (opcional)'), 'Guardar transferencia', conceptMessage);
-
   await showPart(page, 'Plata real');
   const cash = page.getByRole('region', { name: 'Plata real' }).getByRole('group', { name: 'Efectivo' });
   await cash.getByLabel('Efectivo que tienen los pastores').pressSequentially('20000');

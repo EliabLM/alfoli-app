@@ -1,7 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
-import { addMember, countEnvelope, countOffering, showPart } from './count-page';
+import { addMember, showPart } from './count-page';
 import { expectNoSidewaysScroll } from './layout';
-import { isPhone, openRecord, pickFund, save } from './ledger-page';
+import { isPhone, recordInTheBook } from './ledger-page';
 import { goTo } from './navigation';
 import { bothThemes } from './offline';
 import { registerChurch, signInAndAccept } from './own-church';
@@ -17,7 +17,7 @@ async function closeMeeting(page: Page, treasurer: string) {
   await expect(page.getByRole('button', { name: 'Abrir conciliación' })).toBeVisible();
 }
 
-test('efectivo contado: faltan, cuadra al registrar el sobre, sobran, queda en el acta y el pastor solo lo ve', async ({
+test('efectivo contado: faltan, cuadra al registrar el diezmo en el Libro, sobran, queda en el acta y el pastor solo lo ve', async ({
   page,
   context,
 }, testInfo) => {
@@ -27,11 +27,7 @@ test('efectivo contado: faltan, cuadra al registrar el sobre, sobran, queda en e
   await signInAndAccept(page, church);
   await addMember(page, MEMBER);
 
-  await page.goto('/libro');
-  const income = await openRecord(page, 'Ingreso');
-  await income.getByLabel('Monto').pressSequentially('20000');
-  await pickFund(income, 'Ofrenda');
-  await save(income, 'Ingreso');
+  await recordInTheBook(page, { kind: 'Diezmo', amount: '100000', member: MEMBER }, { kind: 'Ofrenda', amount: '320000' });
 
   await goTo(page, 'Conciliar');
   await openWithProposal(page);
@@ -42,10 +38,6 @@ test('efectivo contado: faltan, cuadra al registrar el sobre, sobran, queda en e
   await counted.getByRole('button', { name: 'Guardar efectivo contado' }).click();
   await expect(counted.getByRole('alert')).toHaveText('Escriba el total de billetes.');
 
-  const envelopes = page.getByRole('region', { name: 'Sobres' });
-  await countEnvelope(envelopes, MEMBER, '100000');
-  await countOffering(page.getByRole('region', { name: 'Ofrendas en efectivo' }), '300000');
-  await showPart(page, 'Efectivo contado');
   await counted.getByLabel('Billetes contados').pressSequentially('470000');
   await counted.getByRole('button', { name: 'Guardar efectivo contado' }).click();
   await expect(page.getByRole('status').filter({ hasText: 'Efectivo contado guardado.' })).toBeVisible();
@@ -53,15 +45,14 @@ test('efectivo contado: faltan, cuadra al registrar el sobre, sobran, queda en e
   await expect(counted.getByTestId('counted-cash-amount')).toHaveText('$470.000');
   const breakdown = counted.getByTestId('cash-breakdown');
   await expect(breakdown).toContainText('Sobres$100.000');
-  await expect(breakdown).toContainText('Ofrendas en efectivo$300.000');
-  await expect(breakdown).toContainText('Otros ingresos en efectivo del libro');
-  await expect(breakdown).toContainText('· General$20.000');
+  await expect(breakdown).toContainText('Ofrendas en efectivo$320.000');
+  await expect(breakdown).not.toContainText('Otros ingresos');
   await expect(breakdown).toContainText('Registrado en efectivo$420.000');
 
   const line = page.getByRole('button', { name: /^Efectivo contado: / });
   if (isPhone(page)) {
-    await showPart(page, 'Sobres');
-    await envelopes.getByTestId('envelopes-total').evaluate((element) => element.scrollIntoView({ block: 'center' }));
+    await showPart(page, 'Plata real');
+    await page.getByRole('region', { name: 'Plata real' }).evaluate((element) => element.scrollIntoView({ block: 'start' }));
     await expect(line).toHaveText('Efectivo contado: Faltan $50.000 por registrar');
     await expect(line).toBeInViewport({ ratio: 1 });
     await bothThemes(page, (file) => testInfo.outputPath(file), 'contado-linea');
@@ -74,7 +65,8 @@ test('efectivo contado: faltan, cuadra al registrar el sobre, sobran, queda en e
   await counted.scrollIntoViewIfNeeded();
   await bothThemes(page, (file) => testInfo.outputPath(file), 'contado-faltan');
 
-  await countEnvelope(envelopes, MEMBER, '50000');
+  await recordInTheBook(page, { kind: 'Diezmo', amount: '50000', member: MEMBER });
+  await goTo(page, 'Conciliar');
   await showPart(page, 'Efectivo contado');
   await expect(status).toHaveText('Cuadra');
   await counted.scrollIntoViewIfNeeded();
@@ -97,9 +89,9 @@ test('efectivo contado: faltan, cuadra al registrar el sobre, sobran, queda en e
   await minutes.scrollIntoViewIfNeeded();
   await bothThemes(page, (file) => testInfo.outputPath(file), 'contado-acta');
 
-  await page.goto('/conciliacion');
+  await recordInTheBook(page, { kind: 'Ofrenda', amount: '30000' });
+  await goTo(page, 'Conciliar');
   await openWithProposal(page);
-  await countOffering(page.getByRole('region', { name: 'Ofrendas en efectivo' }), '30000');
   await showPart(page, 'Efectivo contado');
   await counted.getByLabel('Billetes contados').pressSequentially('30000');
   await counted.getByRole('button', { name: 'Guardar efectivo contado' }).click();

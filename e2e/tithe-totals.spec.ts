@@ -1,9 +1,9 @@
 import { expect, test, type Locator, type Page } from '@playwright/test';
-import { addMember, countEnvelope } from './count-page';
+import { addMember } from './count-page';
 import { expectNoSidewaysScroll } from './layout';
-import { isPhone, openRecord, pickFund } from './ledger-page';
+import { openRecord, pickFund } from './ledger-page';
 import { goTo } from './navigation';
-import { registerChurch, signInAndAccept } from './own-church';
+import { attemptTag, registerChurch, signInAndAccept } from './own-church';
 import { openWithProposal } from './open-reconciliation';
 
 const totalsOf = (scope: Page | Locator) => scope.getByRole('region', { name: 'Totales de diezmos' });
@@ -24,126 +24,58 @@ async function bothThemes(page: Page, path: (name: string) => string, name: stri
   await page.emulateMedia({ colorScheme: 'light' });
 }
 
-test('totales de diezmos: the fortnight goes up with each envelope and the previous balance stays', async ({
-  page,
-  context,
-}, testInfo) => {
+async function saveTithe(form: Locator, member: string, amount: string) {
+  await form.getByLabel('Miembro que diezma').fill(member.slice(0, 5));
+  await form.getByRole('option', { name: new RegExp(member) }).click();
+  await form.getByLabel('Monto').pressSequentially(amount);
+  await form.getByRole('button', { name: 'Guardar ingreso' }).click();
+  await expect(form.getByLabel('Monto')).toHaveValue('');
+}
+
+test('totales de diezmos: the fortnight goes up with each tithe and the previous balance stays', async ({ page }, testInfo) => {
   test.slow();
-  const tag = `${testInfo.project.name} ${testInfo.retry} ${Date.now()}`;
-  const church = registerChurch('Totales', 'Rosa Totales', tag);
+  const church = registerChurch('Totales', 'Rosa Totales', attemptTag(testInfo));
   await signInAndAccept(page, church);
-  for (const name of ['Familia Ríos Prueba', 'Marta Inventada', 'Mario Inventado', 'Sara Ficticia', 'Julio Ficticio']) {
-    await addMember(page, name);
-  }
+  for (const name of ['Familia Ríos Prueba', 'Marta Inventada']) await addMember(page, name);
   await goTo(page, 'Conciliar');
   await openWithProposal(page);
+  await expect(page.getByRole('region', { name: /conciliación abierta/i })).toBeVisible();
+  await expect(totalsOf(page)).toHaveCount(0);
 
-  const totals = totalsOf(page);
+  await page.goto('/libro');
+  let form = await openRecord(page, 'Ingreso');
+  await expect(totalsOf(form)).toHaveCount(0);
+  await pickFund(form, 'Ofrenda');
+  await expect(totalsOf(form)).toHaveCount(0);
+  await pickFund(form, 'Diezmo');
+  const totals = totalsOf(form);
   const fortnight = totals.getByTestId('fortnight-tithes');
   const previous = totals.getByTestId('previous-tithes-balance');
-  const envelopes = page.getByRole('region', { name: 'Sobres' });
   await expect(totals.getByText('Diezmos de la quincena')).toBeVisible();
   await expect(totals.getByText('Saldo anterior del fondo General')).toBeVisible();
   await expect(fortnight).toHaveText('$0');
   await expect(previous).toHaveText('$0');
   await expect(totals.getByText('En todas las cuentas, saldo inicial')).toBeVisible();
 
-  await page.evaluate(() => Object.assign(window, { notReloaded: true }));
-  await countEnvelope(envelopes, 'Familia Ríos Prueba', '120000');
+  await saveTithe(form, 'Familia Ríos Prueba', '120000');
   await expect(fortnight).toHaveText('$120.000');
-  await countEnvelope(envelopes, 'Marta Inventada', '80000');
+  await saveTithe(form, 'Marta Inventada', '80000');
   await expect(fortnight).toHaveText('$200.000');
-  await expect(totals.getByText('Sobres $200.000 · transferencias $0')).toBeVisible();
-  await expect(previous).toHaveText('$0');
-  expect(await page.evaluate(() => 'notReloaded' in window)).toBe(true);
-
-  await page.goto('/libro');
-  const form = await openRecord(page, 'Ingreso');
-  await expect(totalsOf(form)).toHaveCount(0);
-  await pickFund(form, 'Ofrenda');
-  await expect(totalsOf(form)).toHaveCount(0);
-  await pickFund(form, 'Diezmo');
-  await expect(totalsOf(form).getByTestId('fortnight-tithes')).toHaveText('$200.000');
   await form.getByRole('radio', { name: /^Nequi del tesorero/ }).check({ force: true });
-  await form.getByLabel('Miembro que diezma').fill('rios');
-  await form.getByRole('option', { name: /Familia Ríos Prueba/ }).click();
-  await form.getByLabel('Monto').pressSequentially('50000');
-  await form.getByRole('button', { name: 'Guardar ingreso' }).click();
-  await expect(totalsOf(form).getByTestId('fortnight-tithes')).toHaveText('$250.000');
-  await expect(totalsOf(form).getByText('Sobres $200.000 · transferencias $50.000')).toBeVisible();
+  await saveTithe(form, 'Familia Ríos Prueba', '50000');
+  await expect(fortnight).toHaveText('$250.000');
+  await expect(totals.getByText('Sobres $200.000 · transferencias $50.000')).toBeVisible();
+  await expect(previous).toHaveText('$0');
   await expectNoSidewaysScroll(page);
-  await totalsOf(form).scrollIntoViewIfNeeded();
+  await totals.scrollIntoViewIfNeeded();
   await bothThemes(page, (file) => testInfo.outputPath(file), 'totales-ingreso');
 
   await page.goto('/conciliacion');
-  for (const [name, amount] of [['Mario Inventado', '1000'], ['Sara Ficticia', '2000'], ['Julio Ficticio', '3000']]) {
-    await countEnvelope(envelopes, name, amount);
-  }
-  await expect(fortnight).toHaveText('$256.000');
-  await expectNoSidewaysScroll(page);
-  await totals.scrollIntoViewIfNeeded();
-  await bothThemes(page, (file) => testInfo.outputPath(file), 'totales-sobres');
-  if (isPhone(page)) {
-    await envelopes.getByTestId('envelopes-total').evaluate((element) => element.scrollIntoView({ block: 'start' }));
-    await expect(totals).not.toBeInViewport();
-    expect((await page.getByTestId('count-bar').boundingBox())!.y).toBeLessThan(2);
-    await expect(page.getByRole('button', { name: /^Efectivo contado: / })).toBeInViewport({ ratio: 1 });
-  }
-
   await closeMeeting(page, church.treasurer);
-  await openWithProposal(page);
-  await expect(previous).toHaveText('$231.000');
+  await page.goto('/libro');
+  form = await openRecord(page, 'Ingreso');
+  await pickFund(form, 'Diezmo');
+  await expect(previous).toHaveText('$225.000');
   await expect(totals.getByText(/En todas las cuentas, al cerrar «Quincena del \d{1,2}-[a-z]{3}-\d{4}»$/)).toBeVisible();
   await expect(fortnight).toHaveText('$0');
-
-  await goTo(page, 'Equipo');
-  await page.getByRole('button', { name: 'Invitar a un pastor' }).filter({ visible: true }).click();
-  const invite = page.getByRole('dialog', { name: 'Invitar a un pastor' });
-  const email = `pastor-totales-${tag.replace(/\W+/g, '-')}@ejemplo.test`;
-  await invite.getByLabel('Correo del pastor').fill(email);
-  await invite.getByRole('button', { name: 'Crear invitación' }).click();
-  const link = await page.getByRole('dialog', { name: 'Invitación lista' }).getByLabel('Enlace de la invitación').inputValue();
-  await context.clearCookies();
-  await page.goto(link);
-  await page.getByLabel('Su nombre').fill('Elena Pastora Ejemplo');
-  await page.getByLabel('Cree una clave').fill('clave-del-pastor-1');
-  await page.getByRole('button', { name: 'Crear clave y entrar' }).click();
-  await expect(page.getByRole('heading', { name: church.name, exact: true })).toBeVisible();
-  await goTo(page, 'Actas');
-  await expect(previous).toHaveText('$231.000');
-  await expect(fortnight).toHaveText('$0');
-  await expect(envelopes.getByLabel('Miembro que diezma')).toHaveCount(0);
-  await expect(envelopes.getByRole('checkbox', { name: 'Anónimo' })).toHaveCount(0);
-});
-
-test('conteo en un celular: the fixed bar does not hide the search the cursor goes back to', async ({
-  page,
-}, testInfo) => {
-  test.skip(testInfo.project.name !== 'celular', 'Only a phone keeps the totals fixed.');
-  const church = registerChurch('TotalesCelular', 'Rosa Celular', `${testInfo.retry} ${Date.now()}`);
-  await signInAndAccept(page, church);
-  await addMember(page, 'Familia Ríos Prueba');
-  await goTo(page, 'Conciliar');
-  await openWithProposal(page);
-  const envelopes = page.getByRole('region', { name: 'Sobres' });
-  await page.setViewportSize({ width: 390, height: 460 });
-  await envelopes.getByLabel('Miembro que diezma').fill('rios');
-  await envelopes.getByRole('option', { name: /Familia Ríos Prueba/ }).click();
-  await envelopes.getByLabel('Monto').pressSequentially('10000');
-  const { height } = (await page.getByTestId('count-bar').boundingBox())!;
-  await envelopes.getByLabel('Monto').evaluate((element, top) => {
-    window.scrollBy(0, element.getBoundingClientRect().top - top - 20);
-  }, height);
-  await page.keyboard.press('Enter');
-
-  const search = envelopes.getByLabel('Miembro que diezma');
-  await expect(search).toBeFocused();
-  await expect
-    .poll(() =>
-      search.evaluate((element) => {
-        const box = element.getBoundingClientRect();
-        return document.elementFromPoint(box.x + box.width / 2, box.y + box.height / 2) === element;
-      }),
-    )
-    .toBe(true);
 });

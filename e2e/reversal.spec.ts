@@ -70,8 +70,10 @@ test('anular un movimiento conciliado: with its reason, the original stays and t
   await recordOffering(page, forgotten, '2026-01-10');
 
   const next = await openReconciliation(page);
-  await expect(next.getByRole('row').filter({ hasText: `Anulación: ${concept}` })).toContainText('-$250.000');
-  await expect(next.getByRole('row').filter({ hasText: forgotten })).toContainText('10-ene-2026');
+  await next.getByRole('button', { name: /^Otros/ }).click();
+  await expect(next.getByRole('list', { name: 'Otros' }).getByRole('listitem').filter({ hasText: `Anulación: ${concept}` })).toContainText('−$250.000');
+  await next.getByRole('button', { name: /^Ofrendas en efectivo/ }).click();
+  await expect(next.getByRole('list', { name: 'Ofrendas en efectivo' }).getByRole('listitem').filter({ hasText: forgotten })).toContainText('10-ene-2026');
   await noSidewaysScroll(page);
 
   await page.goto('/bitacora');

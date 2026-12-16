@@ -1,9 +1,6 @@
 import { expect, test, type Locator, type Page, type TestInfo } from '@playwright/test';
-import { showPart } from './count-page';
 import { entryLine, openAccountTransfer, openRecord, pickFund, save } from './ledger-page';
-import { goTo } from './navigation';
 import { registerChurch, signInAndAccept } from './own-church';
-import { openWithProposal } from './open-reconciliation';
 
 const TOO_LONG = 'x'.repeat(201);
 const REFUSAL = 'El concepto debe tener como máximo 200 caracteres.';
@@ -59,19 +56,4 @@ test('a refused transfer between accounts keeps its accounts (#147)', async ({ p
   await expect(accounts.getByRole('alert')).toContainText(REFUSAL);
   await chosen(origin, /^Efectivo/);
   await chosen(destination, NEQUI);
-});
-
-test('a refused transfer of the count keeps its kind (#147)', async ({ page }, testInfo) => {
-  await enter(page, testInfo);
-  await page.goto('/libro');
-  await goTo(page, 'Conciliar');
-  await openWithProposal(page);
-  await showPart(page, 'Transferencias');
-  const transfers = page.getByRole('region', { name: 'Transferencias' });
-  await choose(transfers, 'Ofrenda');
-  await transfers.getByLabel('Monto').pressSequentially('10000');
-  await transfers.getByLabel('Concepto (opcional)').fill(TOO_LONG);
-  await transfers.getByRole('button', { name: 'Guardar transferencia' }).click();
-  await expect(transfers.getByRole('alert')).toHaveText(REFUSAL);
-  await chosen(transfers, 'Ofrenda');
 });

@@ -28,10 +28,10 @@ test('reparto: fills the distribution from the template, keeps it while open, pa
   await expect(distribution).toContainText('Es el primer reparto: salen todos los rubros activos en cero.');
 
   const steps = page.getByRole('navigation', { name: 'Pasos' });
-  await steps.getByRole('link', { name: '2 Plata real' }).click();
+  await steps.getByRole('link', { name: '3 Plata real' }).click();
   await expect(page.getByRole('region', { name: 'Plata real' })).toBeInViewport();
-  await steps.getByRole('link', { name: '3 Reparto' }).click();
-  await expect(steps.getByRole('link', { name: '3 Reparto' })).toHaveAttribute('aria-current', 'step');
+  await steps.getByRole('link', { name: '4 Reparto' }).click();
+  await expect(steps.getByRole('link', { name: '4 Reparto' })).toHaveAttribute('aria-current', 'step');
   await expect(distribution.getByRole('heading', { name: 'Reparto' })).toBeInViewport();
   const header = distribution.getByTestId('lines-header');
   await expect(header).toBeHidden();

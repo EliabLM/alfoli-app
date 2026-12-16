@@ -1,7 +1,7 @@
 import { expect, test } from '@playwright/test';
-import { addMember, countEnvelope, showPart } from './count-page';
+import { addMember, showPart } from './count-page';
 import { expectNoSidewaysScroll } from './layout';
-import { openRecord, pickFund, save } from './ledger-page';
+import { openRecord, pickFund, recordInTheBook, save } from './ledger-page';
 import { goTo } from './navigation';
 import { bothThemes, cutAfterSaving } from './offline';
 import { registerChurch, signInAndAccept } from './own-church';
@@ -57,25 +57,24 @@ test('conciliación sin conexión: cada bloque dice que no cargó y no se puede 
   const church = registerChurch('SinConciliar', 'Rosa Sin Cifras', tagOf(testInfo));
   await signInAndAccept(page, church);
   await addMember(page, 'Familia Ríos Prueba');
+  await recordInTheBook(page, { kind: 'Diezmo', amount: '120000', member: 'Familia Ríos Prueba' }, { kind: 'Ofrenda', amount: '40000' });
   await goTo(page, 'Conciliar');
   await openWithProposal(page);
-  const envelopes = page.getByRole('region', { name: 'Sobres' });
-  await countEnvelope(envelopes, 'Familia Ríos Prueba', '120000');
-
   const open = page.getByRole('region', { name: /conciliación abierta/i });
+  await expect(open).toBeVisible();
+  await page.goto('/conciliacion', { waitUntil: 'networkidle' });
   const block = (name: string) => open.getByRole('region', { name, exact: true });
-  const offerings = block('Ofrendas en efectivo');
+  const counted = block('Efectivo contado');
   const money = block('Plata real');
-  await showPart(page, 'Ofrendas');
+  await showPart(page, 'Efectivo contado');
   const restore = await cutAfterSaving(page);
-  await offerings.getByLabel('Monto').pressSequentially('40000');
-  await offerings.getByRole('button', { name: 'Guardar ofrenda' }).click();
+  await counted.getByLabel('Billetes contados').pressSequentially('150000');
+  await counted.getByRole('button', { name: 'Guardar efectivo contado' }).click();
 
   const blocks = [
-    ['Ofrendas en efectivo', 'las ofrendas en efectivo', 'Ofrendas'],
-    ['Transferencias', 'las transferencias', 'Transferencias'],
+    ['Lo que trae el libro', 'lo que trae el libro'],
+    ['Efectivo contado', 'el efectivo contado', 'Efectivo contado'],
     ['Resumen de la quincena', 'el resumen', 'Resumen'],
-    ['Gastos sueltos', 'los gastos'],
     ['Reparto', 'el reparto'],
     ['Plata real', 'la plata real', 'Plata real'],
   ] as const;
@@ -84,14 +83,12 @@ test('conciliación sin conexión: cada bloque dice que no cargó y no se puede 
     await expect(block(name).getByText(`No pudimos cargar ${what}`)).toBeVisible();
     await expect(block(name).getByRole('button', { name: 'Intentar de nuevo' })).toBeVisible();
   }
-  await expect(open.getByText('No pudimos cargar los movimientos pendientes')).toBeVisible();
   await expect(open.getByText('No pudimos cargar las cifras del cierre')).toBeVisible();
   await expect(open.getByText(/\$\d/)).toHaveCount(0);
-  await expect(open.getByText(/movimientos? pendientes?$/).filter({ hasText: /\d/ })).toHaveCount(0);
   await expect(open.getByTestId('difference')).toHaveCount(0);
   await expect(open.getByRole('button', { name: 'Cerrar conciliación' })).toBeHidden();
-  await showPart(page, 'Ofrendas');
-  await expect(offerings.getByRole('button', { name: 'Guardar ofrenda' })).toBeHidden();
+  await showPart(page, 'Efectivo contado');
+  await expect(counted.getByRole('button', { name: /^(Guardar efectivo contado|Corregir)$/ }).filter({ visible: true })).toHaveCount(0);
   await showPart(page, 'Plata real');
   await expect(money.getByRole('group', { name: 'Efectivo' }).getByRole('button', { name: 'Guardar' })).toBeVisible();
   await expectNoSidewaysScroll(page);
@@ -102,10 +99,10 @@ test('conciliación sin conexión: cada bloque dice que no cargó y no se puede 
   await money.getByRole('button', { name: 'Intentar de nuevo' }).click();
   await expect(open.getByText(/No pudimos cargar/)).toHaveCount(0);
   await expect(money.getByRole('group', { name: 'Efectivo' }).getByTestId('book-balance')).toHaveText('$160.000');
-  await showPart(page, 'Ofrendas');
-  await expect(offerings.getByTestId('loose-cash-total')).toHaveText('$40.000');
+  await showPart(page, 'Efectivo contado');
+  await expect(counted.getByTestId('counted-cash-status')).toHaveText('Sobran $10.000');
   await expect(block('Reparto').getByLabel('Monto de Diezmo de diezmos en Efectivo')).toHaveValue('12.000');
-  await expect(open.getByRole('heading', { name: '2 movimientos pendientes' })).toBeVisible();
+  await expect(block('Lo que trae el libro')).toContainText('$120.000');
   await expect(open.getByRole('button', { name: 'Cerrar conciliación' })).toBeVisible();
 });
 

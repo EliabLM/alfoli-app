@@ -1,7 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
-import { countEnvelope, countOffering, addMember, showPart } from './count-page';
+import { addMember, showPart } from './count-page';
 import { expectNoSidewaysScroll } from './layout';
-import { isPhone } from './ledger-page';
+import { isPhone, recordInTheBook } from './ledger-page';
 import { goTo } from './navigation';
 import { bothThemes } from './offline';
 import { registerChurch, signInAndAccept } from './own-church';
@@ -64,16 +64,13 @@ test('resumen de la quincena: sube con cada movimiento, trae el saldo anterior y
   await expect(summary).toContainText('En efectivo y por transferencia');
   await expect(summary).toContainText('Fondo General al cargar los saldos iniciales');
 
-  const envelopes = page.getByRole('region', { name: 'Sobres' });
-  await countEnvelope(envelopes, MEMBER, '120000');
-  await countOffering(page.getByRole('region', { name: 'Ofrendas en efectivo' }), '40000');
-  await showPart(page, 'Transferencias');
-  const transfers = page.getByRole('region', { name: 'Transferencias' });
-  await transfers.getByRole('radio', { name: 'Ofrenda', exact: true }).check({ force: true });
-  await transfers.getByLabel('Monto').pressSequentially('25000');
-  await transfers.getByRole('button', { name: 'Guardar transferencia' }).click();
-  await expect(transfers.getByTestId('transfers-offerings')).toHaveText('$25.000');
-
+  await recordInTheBook(
+    page,
+    { kind: 'Diezmo', amount: '120000', member: MEMBER },
+    { kind: 'Ofrenda', amount: '40000' },
+    { kind: 'Ofrenda', amount: '25000', account: 'Nequi del tesorero' },
+  );
+  await goTo(page, 'Conciliar');
   await showPart(page, 'Resumen');
   const figures = { tithes: '$120.000', offerings: '$65.000', fortnight: '$185.000', previous: '$600.000', total: '$785.000' };
   await expectSummary(page, figures);
@@ -81,13 +78,14 @@ test('resumen de la quincena: sube con cada movimiento, trae el saldo anterior y
   await summary.scrollIntoViewIfNeeded();
   await bothThemes(page, (file) => testInfo.outputPath(file), 'resumen');
 
+  const counted = page.getByRole('region', { name: 'Efectivo contado' });
+  const money = page.getByRole('region', { name: 'Plata real' });
   if (isPhone(page)) {
     const tabs = page.getByRole('tablist', { name: 'Partes del conteo' }).getByRole('tab');
-    await expect(tabs).toHaveText(['Sobres', 'Ofrendas', 'Transferencias', 'Plata real', 'Efectivo contado', 'Resumen']);
+    await expect(tabs).toHaveText(['Efectivo contado', 'Plata real', 'Resumen']);
     await expect(page.getByRole('tab', { name: 'Resumen' })).toHaveAttribute('aria-selected', 'true');
-    await expect(envelopes).toBeHidden();
-    await expect(transfers).toBeHidden();
-    await expect(page.getByRole('region', { name: 'Gastos sueltos' })).toBeVisible();
+    await expect(counted).toBeHidden();
+    await expect(money).toBeHidden();
 
     const line = page.getByRole('button', { name: /^Efectivo contado: / });
     await line.click();
@@ -97,24 +95,24 @@ test('resumen de la quincena: sube con cada movimiento, trae el saldo anterior y
     await bothThemes(page, (file) => testInfo.outputPath(file), 'pestana-contado');
 
     await page.getByLabel('Billetes contados').pressSequentially('1000');
-    await page.getByRole('tab', { name: 'Efectivo contado' }).press('ArrowRight');
+    await page.getByRole('tab', { name: 'Efectivo contado' }).press('ArrowLeft');
     await expect(page.getByRole('tab', { name: 'Resumen' })).toBeFocused();
     await expect(summary).toBeVisible();
-    await page.getByRole('tab', { name: 'Resumen' }).press('ArrowLeft');
+    await page.getByRole('tab', { name: 'Resumen' }).press('ArrowRight');
     await expect(page.getByLabel('Billetes contados')).toHaveValue('1.000');
 
-    await showPart(page, 'Sobres');
-    await page.getByRole('region', { name: 'Gastos sueltos' }).scrollIntoViewIfNeeded();
+    await showPart(page, 'Plata real');
+    await money.evaluate((element) => element.scrollIntoView({ block: 'start' }));
     await expect(line).toBeInViewport({ ratio: 1 });
     await showPart(page, 'Resumen');
     await expect(summary.getByTestId('summary-tithes')).toBeInViewport();
     await expectNoSidewaysScroll(page);
   } else {
     await expect(page.getByRole('tablist', { name: 'Partes del conteo' })).toBeHidden();
-    await expect(envelopes).toBeVisible();
-    await expect(transfers).toBeVisible();
+    await expect(counted).toBeVisible();
+    await expect(money).toBeVisible();
     const side = await summary.boundingBox();
-    const left = await envelopes.boundingBox();
+    const left = await counted.boundingBox();
     expect(side!.x).toBeGreaterThan(left!.x + left!.width);
     await page.setViewportSize({ width: 1440, height: 1100 });
     await page.reload();

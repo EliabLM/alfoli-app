@@ -1,7 +1,6 @@
 import { expect, test } from '@playwright/test';
 import { fortnightOf, proposedIncomeDate } from '../src/domain/reconciliation';
 import { dayLabel, localDate } from '../src/domain/time';
-import { addMember, countEnvelope } from './count-page';
 import { openRecord, pickFund, save } from './ledger-page';
 import { goTo } from './navigation';
 import { registerChurch, signInAndAccept } from './own-church';
@@ -9,13 +8,12 @@ import { openWithProposal } from './open-reconciliation';
 
 const HINT = 'Fecha propuesta: la quincena que cerrará la próxima reunión. Puede cambiarla.';
 
-test('fecha propuesta: la quincena en los ingresos y en los sobres, hoy en los gastos', async ({ page }, testInfo) => {
+test('fecha propuesta: la quincena en los ingresos, hoy en los gastos', async ({ page }, testInfo) => {
   test.slow();
   const church = registerChurch('Fechas', 'Rosa Fechas', `${testInfo.project.name} ${testInfo.retry} ${Date.now()}`);
   const today = localDate(new Date());
   const fortnight = fortnightOf(today);
   await signInAndAccept(page, church);
-  await addMember(page, 'Familia Ríos Prueba');
 
   await page.goto('/libro');
   let form = await openRecord(page, 'Gasto');
@@ -26,9 +24,7 @@ test('fecha propuesta: la quincena en los ingresos y en los sobres, hoy en los g
 
   await goTo(page, 'Conciliar');
   await openWithProposal(page);
-  const envelopes = page.getByRole('region', { name: 'Sobres' });
-  await countEnvelope(envelopes, 'Familia Ríos Prueba', '120000');
-  await expect(envelopes.getByRole('listitem').filter({ hasText: 'Familia Ríos Prueba' })).toContainText(dayLabel(fortnight));
+  await expect(page.getByRole('region', { name: /conciliación abierta/i })).toBeVisible();
 
   await page.goto('/libro');
   form = await openRecord(page, 'Ingreso');

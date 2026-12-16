@@ -1,13 +1,13 @@
 import { expect, test } from '@playwright/test';
-import { addMember, countEnvelope } from './count-page';
+import { addMember } from './count-page';
 import { expectNoSidewaysScroll } from './layout';
-import { entryLine } from './ledger-page';
+import { entryLine, recordInTheBook } from './ledger-page';
 import { goTo } from './navigation';
 import { registerChurch, signInAndAccept } from './own-church';
 import { latestClosed } from './closed-list';
 import { openWithProposal } from './open-reconciliation';
 
-test('diezmo de diezmos: the first line of the distribution proposes the 10 %, follows the count and is what gets recorded', async ({ page }, testInfo) => {
+test('diezmo de diezmos: the first line of the distribution proposes the 10 %, follows the book and is what gets recorded', async ({ page }, testInfo) => {
   test.slow();
   const church = registerChurch('Diezmo de diezmos', 'Rosa Décima', `${testInfo.project.name} ${testInfo.retry} ${Date.now()}`);
   await signInAndAccept(page, church);
@@ -15,7 +15,6 @@ test('diezmo de diezmos: the first line of the distribution proposes the 10 %, f
 
   await goTo(page, 'Conciliar');
   await openWithProposal(page);
-  const envelopes = page.getByRole('region', { name: 'Sobres' });
   const distribution = page.getByRole('region', { name: 'Reparto', exact: true });
   const line = distribution.getByRole('group', { name: 'Diezmo de diezmos', exact: true });
   const amount = line.getByLabel('Monto de Diezmo de diezmos en Efectivo');
@@ -23,7 +22,8 @@ test('diezmo de diezmos: the first line of the distribution proposes the 10 %, f
   await expect(amount).toHaveValue('');
   await expect(page.getByRole('region', { name: 'Diezmo de diezmos' })).toHaveCount(0);
 
-  await countEnvelope(envelopes, 'Familia Ríos Prueba', '1234567');
+  await recordInTheBook(page, { kind: 'Diezmo', amount: '1234567', member: 'Familia Ríos Prueba' });
+  await goTo(page, 'Conciliar');
   await expect(line).toContainText('Propuesto: 10 % de los diezmos ($1.234.567), truncado a miles.');
   await expect(amount).toHaveValue('123.000');
   await expect(line.getByRole('button', { name: /^Usar / })).toHaveCount(0);

@@ -1,35 +1,11 @@
 import { expect, test, type Page } from '@playwright/test';
 import { addMember, showPart } from './count-page';
-import { entryLine, isPhone, openAccountTransfer, openRecord, pickAccount, pickFund, save } from './ledger-page';
+import { entryLine, isPhone, openAccountTransfer, openRecord, pickAccount, recordIncome, save } from './ledger-page';
 import { expectNoSidewaysScroll } from './layout';
 import { goTo } from './navigation';
 import { bothThemes } from './offline';
 import { attemptTag, enterAsNewPastor, registerChurch, signInAndAccept } from './own-church';
 import { openWithProposal } from './open-reconciliation';
-
-type Income = { kind: 'Diezmo' | 'Ofrenda'; amount: string; account: 'Efectivo' | 'Nequi del tesorero'; member?: string; shown: string };
-
-async function recordIncome(page: Page, { kind, amount, account, member, shown }: Income) {
-  const form = await openRecord(page, 'Ingreso');
-  await pickFund(form, kind);
-  if (member) {
-    await form.getByLabel('Miembro que diezma').fill(member.slice(0, 5));
-    await form.getByRole('option', { name: new RegExp(member) }).click();
-  } else if (kind === 'Diezmo') {
-    await form.getByRole('checkbox', { name: 'Anónimo' }).check();
-  }
-  await form.getByLabel('Monto').pressSequentially(amount);
-  await pickAccount(form, account);
-  if (kind === 'Diezmo') {
-    await form.getByRole('button', { name: 'Guardar ingreso' }).click();
-    await expect(form.getByRole('status')).toHaveText(/Ingreso guardado/);
-    await form.getByRole('button', { name: 'Cerrar sin guardar' }).click();
-    await expect(form).toHaveCount(0);
-  } else {
-    await save(form, 'Ingreso');
-  }
-  await expect(entryLine(page, shown).first()).toBeVisible();
-}
 
 async function comeBackTo(page: Page) {
   await page.bringToFront();
@@ -48,11 +24,11 @@ test('lo que trae el libro: lo registrado en el Libro sale por grupos, se despli
   await addMember(page, member);
 
   await page.goto('/libro');
-  await recordIncome(page, { kind: 'Diezmo', amount: '300000', account: 'Efectivo', member, shown: '$300.000' });
-  await recordIncome(page, { kind: 'Diezmo', amount: '50000', account: 'Efectivo', shown: '$50.000' });
-  await recordIncome(page, { kind: 'Diezmo', amount: '120000', account: 'Nequi del tesorero', member, shown: '$120.000' });
-  await recordIncome(page, { kind: 'Ofrenda', amount: '60000', account: 'Efectivo', shown: '$60.000' });
-  await recordIncome(page, { kind: 'Ofrenda', amount: '45000', account: 'Nequi del tesorero', shown: '$45.000' });
+  await recordIncome(page, { kind: 'Diezmo', amount: '300000', account: 'Efectivo', member });
+  await recordIncome(page, { kind: 'Diezmo', amount: '50000', account: 'Efectivo' });
+  await recordIncome(page, { kind: 'Diezmo', amount: '120000', account: 'Nequi del tesorero', member });
+  await recordIncome(page, { kind: 'Ofrenda', amount: '60000', account: 'Efectivo' });
+  await recordIncome(page, { kind: 'Ofrenda', amount: '45000', account: 'Nequi del tesorero' });
   const expense = await openRecord(page, 'Gasto');
   await expense.getByLabel('Monto').pressSequentially('40000');
   await expense.getByLabel('Ministerio').selectOption({ label: 'Administración' });
@@ -98,7 +74,7 @@ test('lo que trae el libro: lo registrado en el Libro sale por grupos, se despli
   await expect(book).toHaveURL(/\/libro\?estado=pendiente$/);
   await expect(book.getByRole('button', { name: 'Quitar el filtro Pendientes' })).toBeVisible();
 
-  await recordIncome(book, { kind: 'Ofrenda', amount: '15000', account: 'Efectivo', shown: '$15.000' });
+  await recordIncome(book, { kind: 'Ofrenda', amount: '15000', account: 'Efectivo' });
   const transfer = await openAccountTransfer(book);
   await transfer.getByLabel('Monto').pressSequentially('100000');
   await pickAccount(transfer.getByRole('radiogroup', { name: 'Cuenta de origen' }), 'Efectivo');
