@@ -54,6 +54,12 @@ export function fortnightName(fortnight: string): string {
   return `quincena del ${day} de ${MONTHS[month - 1]}`;
 }
 
+export const OPENING_TITLE = '';
+
+export function proposedTitle(fortnight: string): string {
+  return fortnight && '';
+}
+
 export function reconciliationName({ opening, fortnight }: Pick<Reconciliation, 'opening' | 'fortnight'>): string {
   return opening ? 'saldos iniciales' : fortnightName(fortnight);
 }

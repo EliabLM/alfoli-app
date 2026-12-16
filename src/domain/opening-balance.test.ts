@@ -74,10 +74,10 @@ describe('opening balances of a deactivated fund (issue 225)', () => {
 });
 
 describe('planOpenOpening', () => {
-  it('opens the first reconciliation of the church, named like any other', () => {
+  it('opens the first reconciliation of the church, with the fortnight of the others and its own title', () => {
     expect(planOpenOpening([], new Date('2027-01-03T20:00:00Z'))).toEqual({
       ok: true,
-      reconciliation: { meetingDate: '2027-01-03', fortnight: '2026-12-31', opening: true },
+      reconciliation: { meetingDate: '2027-01-03', fortnight: '2026-12-31', title: 'Saldos iniciales', opening: true },
     });
   });
 
