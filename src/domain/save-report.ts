@@ -45,6 +45,26 @@ export type SaveReport = { at: string; form: FormName; ms: number; outcome: Outc
 
 export const MAX_REPORTS = 20;
 
+const MAX_MS = 24 * 60 * 60 * 1000;
+
+const FIELDS = 'at,form,ms,outcome';
+
+function isSaveReport(value: unknown): value is SaveReport {
+  if (typeof value !== 'object' || value === null || Object.keys(value).sort().join() !== FIELDS) return false;
+  const { at, form, ms, outcome } = value as Record<keyof SaveReport, unknown>;
+  return (
+    typeof at === 'string' &&
+    !Number.isNaN(Date.parse(at)) &&
+    new Date(at).toISOString() === at &&
+    FORM_NAMES.some((name) => name === form) &&
+    OUTCOMES.some((name) => name === outcome) &&
+    Number.isInteger(ms) &&
+    Number(ms) >= 0 &&
+    Number(ms) <= MAX_MS
+  );
+}
+
 export function parseSaveReports(value: unknown): SaveReport[] | null {
-  return value === undefined ? [] : null;
+  if (!Array.isArray(value) || value.length === 0 || value.length > MAX_REPORTS) return null;
+  return value.every(isSaveReport) ? value : null;
 }
