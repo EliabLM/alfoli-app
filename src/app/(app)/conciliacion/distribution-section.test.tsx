@@ -20,6 +20,11 @@ beforeEach(() => {
   createFund.mockReset();
 });
 afterEach(cleanup);
+afterEach(() => {
+  vi.useRealTimers();
+});
+
+const pass = (ms: number) => act(() => vi.advanceTimersByTimeAsync(ms));
 
 const PESO = 100n;
 const pesos = (amount: number) => BigInt(amount) * PESO;
@@ -689,6 +694,7 @@ describe('the notice of the distribution while there are changes to save (issue 
   const type = (value: string) => fireEvent.change(concept(), { target: { value } });
 
   it('does not say it is saved from the change until the server confirms', async () => {
+    vi.useFakeTimers();
     show({ distribution: distribution({ saved: true }), saveDelay: 50 });
     expect(screen.getByText(SAVED)).toBeTruthy();
 
@@ -696,38 +702,45 @@ describe('the notice of the distribution while there are changes to save (issue 
 
     expect(screen.queryByText(SAVED)).toBeNull();
     expect(screen.getByText('Hay cambios sin guardar')).toBeTruthy();
-    await waitFor(() => expect(screen.getByText(SAVED)).toBeTruthy());
+    await pass(50);
+    expect(screen.getByText(SAVED)).toBeTruthy();
     expect(save).toHaveBeenCalledTimes(1);
   });
 
   it('does not say it is saved when an earlier save is confirmed and a later change is still waiting', async () => {
     let finish = () => {};
     save.mockReturnValueOnce(new Promise((resolve) => (finish = () => resolve({ error: null, done: 1 }))));
+    vi.useFakeTimers();
     show({ saveDelay: 50 });
     type('Pastor Samuel');
-    await waitFor(() => expect(save).toHaveBeenCalledTimes(1));
+    await pass(50);
+    expect(save).toHaveBeenCalledTimes(1);
 
     type('Pastor Samuel Ortiz');
     await act(async () => finish());
 
     expect(screen.queryByText(SAVED)).toBeNull();
     expect(screen.getByText('Hay cambios sin guardar')).toBeTruthy();
-    await waitFor(() => expect(screen.getByText(SAVED)).toBeTruthy());
+    await pass(50);
+    expect(screen.getByText(SAVED)).toBeTruthy();
     expect(lastSaved().lines[1].concept).toBe('Pastor Samuel Ortiz');
   });
 
   it('does not say it is saved when the save fails, not even after another change', async () => {
+    vi.useFakeTimers();
     save.mockRejectedValueOnce(new Error('offline'));
     show({ distribution: distribution({ saved: true }), saveDelay: 50 });
     type('Pastor Samuel');
-    await waitFor(() => expect(screen.getByRole('alert').textContent).toContain('No pudimos guardar el reparto.'));
+    await pass(50);
+    expect(screen.getByRole('alert').textContent).toContain('No pudimos guardar el reparto.');
     expect(screen.queryByText(SAVED)).toBeNull();
 
     type('Pastor Samuel Ortiz');
 
     expect(screen.queryByText(SAVED)).toBeNull();
     expect(screen.getByRole('button', { name: 'Intentar de nuevo' })).toBeTruthy();
-    await waitFor(() => expect(screen.getByText(SAVED)).toBeTruthy());
+    await pass(50);
+    expect(screen.getByText(SAVED)).toBeTruthy();
   });
 });
 
@@ -747,6 +760,7 @@ describe('closing or reloading the tab with changes to save (issue 293)', () => 
   };
 
   it('warns from the change until the server confirms the last one', async () => {
+    vi.useFakeTimers();
     const first = held();
     const second = held();
     show({ saveDelay: 50 });
@@ -754,13 +768,16 @@ describe('closing or reloading the tab with changes to save (issue 293)', () => 
 
     type('Pastor Samuel');
     expect(leaving()).toBe(true);
-    await waitFor(() => expect(save).toHaveBeenCalledTimes(1));
+    await pass(50);
+    expect(save).toHaveBeenCalledTimes(1);
     expect(leaving()).toBe(true);
 
     type('Pastor Samuel Ortiz');
     await first();
+    expect(save).toHaveBeenCalledTimes(1);
     expect(leaving()).toBe(true);
-    await waitFor(() => expect(save).toHaveBeenCalledTimes(2));
+    await pass(50);
+    expect(save).toHaveBeenCalledTimes(2);
     expect(leaving()).toBe(true);
     await second();
 
@@ -768,17 +785,20 @@ describe('closing or reloading the tab with changes to save (issue 293)', () => 
   });
 
   it('keeps warning after leaving the screen until the change waiting in line is saved', async () => {
+    vi.useFakeTimers();
     const first = held();
     const second = held();
     const { unmount } = show({ saveDelay: 50 });
     type('Pastor Samuel');
-    await waitFor(() => expect(save).toHaveBeenCalledTimes(1));
+    expect(save).not.toHaveBeenCalled();
+    await pass(50);
+    expect(save).toHaveBeenCalledTimes(1);
     type('Pastor Samuel Ortiz');
 
     unmount();
     expect(leaving()).toBe(true);
     await first();
-    await waitFor(() => expect(save).toHaveBeenCalledTimes(2));
+    expect(save).toHaveBeenCalledTimes(2);
     expect(leaving()).toBe(true);
     await second();
 
