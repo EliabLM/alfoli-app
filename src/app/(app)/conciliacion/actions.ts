@@ -146,3 +146,7 @@ export async function loadClosedAction(request: PagesRequest): Promise<ClosedBoo
   const { user } = await requireAppAccess();
   return loadClosed(user.id, request);
 }
+
+export async function renameReconciliationAction(_state: FormState, _form: FormData): Promise<FormState> {
+  return { error: null, done: 0 };
+}
