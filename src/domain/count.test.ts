@@ -410,13 +410,15 @@ describe('countedCashCheck (spec 128, stories 1 to 9)', () => {
     expect(check(counted)).toMatchObject({ status: 'UNNOTED', difference: null, registered: 170_600_000n });
   });
 
-  it('names the cash offerings recorded in the book among the other incomes', () => {
+  it('puts the cash offerings of the book with the ones a count recorded before (issue 335)', () => {
     const fromBook = entry({ concept: 'Ofrenda del culto', amount: 2_000_000n });
 
-    expect(check(null, [...pending, fromBook])).toMatchObject({
-      offerings: 78_600_000n,
-      others: { total: 14_000_000n, names: ['Venta de empanadas · Protemplo', 'Ofrenda del culto · General'] },
+    expect(check(170_600_000n, [...pending, fromBook])).toMatchObject({
+      offerings: 80_600_000n,
+      others: { total: 12_000_000n, names: ['Venta de empanadas · Protemplo'] },
       registered: 172_600_000n,
+      status: 'EXTRA',
+      difference: -2_000_000n,
     });
   });
 
