@@ -126,6 +126,7 @@ export function planDeletion(reconciliation: Pick<Reconciliation, 'status' | 'op
 export function planOpen(
   reconciliations: readonly Pick<Reconciliation, 'status'>[],
   now: Date,
+  title = '',
 ): { ok: true; reconciliation: Pick<Reconciliation, 'meetingDate' | 'fortnight' | 'title'> } | Rejection {
   if (reconciliations.some((reconciliation) => reconciliation.status === 'OPEN')) {
     return reject('Ya hay una conciliación abierta: hay que cerrarla antes de abrir otra.');
@@ -133,6 +134,13 @@ export function planOpen(
   const meetingDate = localDate(now);
   const fortnight = fortnightOf(meetingDate);
   return { ok: true, reconciliation: { meetingDate, fortnight, title: proposedTitle(fortnight) } };
+}
+
+export function planTitleChange(
+  reconciliation: Pick<Reconciliation, 'status' | 'opening' | 'fortnight'> | null,
+  input: string,
+): { ok: true; title: string } | Rejection {
+  return { ok: true, title: '' };
 }
 
 export function pendingEntries(entries: readonly Entry[]): Entry[] {
