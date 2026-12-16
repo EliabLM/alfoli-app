@@ -120,7 +120,7 @@ export function NewMemberDialog({
               </p>
             ) : (
               <p id={`${id}-name-help`} className="text-[13px] text-muted-foreground">
-                Si es familia, solo los apellidos. Solo letras, espacios, guion y apóstrofo.
+                Si es familia, solo los apellidos. Si es empresa, su nombre, como «Ferretería El Tornillo». Solo letras, espacios, guion y apóstrofo.
               </p>
             )}
           </div>
