@@ -314,7 +314,7 @@ async function withCount(tx: Tx, reconciliation: Reconciliation, entries: Entry[
     ...reconciliation,
     pending: pendingEntries(entries),
     count: countSheet(funds, members, entries, reconciliation.id, accounts),
-    ledgerSummary: ledgerSummary([], [], [], []),
+    ledgerSummary: ledgerSummary(funds, members, entries, accounts),
   };
 }
 
