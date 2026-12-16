@@ -13,6 +13,7 @@ import {
   pendingEntries,
   planClose,
   planOpen,
+  planDeletion,
   planRealMoney,
   proposedIncomeDate,
   skippedFortnights,
@@ -427,9 +428,27 @@ export function closeReconciliation(
 }
 
 export function deleteReconciliation(db: Db, userId: string, input: { reconciliationId: string }): Promise<void> {
-  return asTreasurer(db, userId, async () => {
-    void input;
+  return asTreasurer(db, userId, async ({ tx, log }) => {
+    const meeting = await lockReconciliation(tx, input.reconciliationId);
+    if (!meeting && (await wasDeleted(tx, input.reconciliationId))) return;
+    orThrow(planDeletion(meeting));
+    const { id: reconciliationId, title, fortnight, meetingDate } = meeting!;
+
+    await tx.distributionPart.deleteMany({ where: { line: { reconciliationId } } });
+    await tx.distributionLine.deleteMany({ where: { reconciliationId } });
+    await tx.reconciliationRealMoney.deleteMany({ where: { reconciliationId } });
+    await tx.reconciliationAttendee.deleteMany({ where: { reconciliationId } });
+    await tx.entry.updateMany({ where: { looseCashOfId: reconciliationId }, data: { looseCashOfId: null } });
+    await tx.entry.updateMany({ where: { countedTransferOfId: reconciliationId }, data: { countedTransferOfId: null } });
+    await tx.reconciliation.delete({ where: { id: reconciliationId } });
+
+    await log({ action: 'reconciliation.deleted', entity: 'Reconciliation', entityId: reconciliationId, before: { title, fortnight, meetingDate } });
   });
+}
+
+async function wasDeleted(tx: Tx, reconciliationId: string): Promise<boolean> {
+  if (!UUID.test(reconciliationId)) return false;
+  return Boolean(await tx.auditLog.findFirst({ where: { action: 'reconciliation.deleted', entityId: reconciliationId }, select: { id: true } }));
 }
 
 export function noteRealMoney(
