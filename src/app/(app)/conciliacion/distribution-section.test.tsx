@@ -796,6 +796,8 @@ describe('closing or reloading the tab with changes to save (issue 293)', () => 
     const second = held();
     const { unmount } = show({ saveDelay: 50 });
     type('Pastor Samuel');
+    await slowMachine();
+    expect(save).not.toHaveBeenCalled();
     await waitFor(() => expect(save).toHaveBeenCalledTimes(1));
     type('Pastor Samuel Ortiz');
 
