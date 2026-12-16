@@ -739,6 +739,7 @@ describe('the notice of the distribution while there are changes to save (issue 
     expect(screen.queryByText(SAVED)).toBeNull();
 
     type('Pastor Samuel Ortiz');
+    await slowMachine();
 
     expect(screen.queryByText(SAVED)).toBeNull();
     expect(screen.getByRole('button', { name: 'Intentar de nuevo' })).toBeTruthy();
