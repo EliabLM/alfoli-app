@@ -42,6 +42,49 @@ describe('Miembros: the circle of a member (#102)', () => {
   });
 });
 
+describe('Miembros: el total de cada miembro (#362)', () => {
+  const given = summary('Ana Prueba', { id: 'm-1', titheCount: 3, lastTitheOn: '2026-12-06', total: 1_234_500_000n });
+  const nothing = summary('Caleb Prueba', { id: 'm-2' });
+
+  function open(canWrite: boolean) {
+    render(<MembersView churchName="Iglesia de Prueba" initial={bookOf([given, nothing])} canWrite={canWrite} actions={actions} />);
+  }
+
+  it.each([true, false])('puts the column Total between Último diezmo and Estado (treasurer: %s)', (canWrite) => {
+    open(canWrite);
+    const headers = within(screen.getByRole('table')).getAllByRole('columnheader').map((header) => header.textContent);
+
+    expect(headers.slice(headers.indexOf('Último diezmo'), headers.indexOf('Estado') + 1)).toEqual(['Último diezmo', 'Total', 'Estado']);
+  });
+
+  it.each([true, false])('shows what the member gave in pesos, and a dash when there is nothing (treasurer: %s)', (canWrite) => {
+    open(canWrite);
+    const table = screen.getByRole('table');
+    const column = within(table).getAllByRole('columnheader').findIndex((header) => header.textContent === 'Total');
+    const totals = within(table)
+      .getAllByRole('row')
+      .slice(1)
+      .map((row) => within(row).getAllByRole('cell')[column].textContent);
+
+    expect(totals).toEqual(['$12.345.000', '—']);
+  });
+
+  it('shows the total in the card of the member on the phone', () => {
+    open(false);
+    const [withTotal, without] = screen.getAllByRole('listitem');
+
+    expect(within(withTotal).getByText('$12.345.000')).toBeTruthy();
+    expect(within(without).getByText('—')).toBeTruthy();
+  });
+
+  it('shows the total in the card of the treasurer, next to the edit button', () => {
+    open(true);
+    const card = screen.getAllByRole('button', { name: 'Editar Ana Prueba' })[0].closest('li')!;
+
+    expect(within(card).getByText('$12.345.000')).toBeTruthy();
+  });
+});
+
 describe('Miembros: the type after a refused save (#141)', () => {
   const REFUSAL = 'El nombre puede tener hasta 80 caracteres.';
   const refuse = async () => ({ error: REFUSAL, done: 0 });
