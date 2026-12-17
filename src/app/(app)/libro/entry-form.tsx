@@ -135,6 +135,7 @@ export function MemberPicker({
   anonymous,
   onAnonymous,
   error,
+  kind = 'TITHE',
 }: {
   members: Member[];
   member: Member | null;
@@ -142,6 +143,7 @@ export function MemberPicker({
   anonymous: boolean;
   onAnonymous: (anonymous: boolean) => void;
   error?: string;
+  kind?: 'TITHE' | 'OFFERING';
 }) {
   const id = useId();
   const [query, setQuery] = useState('');

@@ -255,7 +255,7 @@ model Entry {
   lineItemId          String?           @map("line_item_id") @db.Uuid
   /// Payment to a person tied to the treasury: listed apart.
   relatedParty        Boolean           @default(false) @map("related_party")
-  /// The member who gave it: only a tithe has one, unless it is anonymous. Never copied into the concept or the audit log.
+  /// The member who gave it: a tithe has one unless it is anonymous, and an offering may have one (ADR 0074). Never copied into the concept or the audit log.
   memberId            String?           @map("member_id") @db.Uuid
   /// A tithe whose giver is not identified: it has no member (CHECK and trigger in the migration).
   anonymous           Boolean           @default(false)
