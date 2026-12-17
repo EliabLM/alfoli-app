@@ -162,6 +162,23 @@ describe('MinutesBlocks', () => {
     expect(within(region('Otros gastos')).getByTestId('block-head').textContent).toBe('Otros gastos1 gasto−$45.000');
   });
 
+  it('shows the name of the member under an offering that has one, and keeps the others as they were (issue 360)', () => {
+    const offerings = block(
+      'OFFERINGS',
+      [
+        line({ concept: 'Ofrenda', memberName: 'Familia Ríos Prueba', ...money(150_000) }),
+        line({ concept: 'Ofrenda del culto', ...money(631_000) }),
+      ],
+      781_000,
+    );
+    render(<MinutesBlocks sheet={{ ...sheet, blocks: [offerings] }} />);
+
+    expect(within(region('Ofrendas')).getAllByRole('listitem').map((row) => row.textContent)).toEqual([
+      'OfrendaFamilia Ríos Prueba$150.000Efectivo',
+      'Ofrenda del culto$631.000Efectivo',
+    ]);
+  });
+
   it('lists the tithes by member with their account, the anonymous ones as «Anónimo», and the subtotal by account', () => {
     render(<MinutesBlocks sheet={sheet} />);
     const rows = within(region('Diezmos')).getAllByRole('listitem');

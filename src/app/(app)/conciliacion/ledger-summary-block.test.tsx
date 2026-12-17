@@ -110,6 +110,24 @@ describe('opening a row', () => {
     expect(block.queryByRole('list', { name: 'Diezmos en efectivo' })).toBeNull();
   });
 
+  it('names an offering with its member after its concept, and a tithe by the member alone (issue 360)', () => {
+    const block = show([
+      entry('e-6', { incomeClass: 'OFFERING', concept: 'Ofrenda', memberId: 'm-1', amount: 8_000_000n }),
+      entry('e-7', { incomeClass: 'OFFERING', concept: 'Ofrenda', amount: 4_000_000n }),
+      entry('e-8', { memberId: 'm-1' }),
+    ]);
+
+    fireEvent.click(block.getByRole('button', { name: /^Ofrendas en efectivo/ }));
+    expect(texts(within(block.getByRole('list', { name: 'Ofrendas en efectivo' })).getAllByRole('listitem'))).toEqual([
+      'Ofrenda · Marta Inventada15-dic-2026 · Efectivo$80.000',
+      'Ofrenda15-dic-2026 · Efectivo$40.000',
+    ]);
+    fireEvent.click(block.getByRole('button', { name: /^Diezmos en efectivo/ }));
+    expect(texts(within(block.getByRole('list', { name: 'Diezmos en efectivo' })).getAllByRole('listitem'))).toEqual([
+      'Marta Inventada15-dic-2026 · Efectivo$300.000',
+    ]);
+  });
+
   it('leaves the other rows as they were', () => {
     const block = show(TITHES);
 
