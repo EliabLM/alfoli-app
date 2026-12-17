@@ -33,12 +33,44 @@ export type HistoryTotals = { tithes: Cents; offerings: Cents; total: Cents };
 
 export type MemberHistory = { lines: HistoryLine[]; totals: HistoryTotals };
 
-export function memberHistoryLines(_memberId: string, _entries: readonly HistorySource[]): HistoryLine[] {
-  return [];
+const DEFAULT_CONCEPT: Record<HistoryKind, string> = { TITHE: 'Diezmo', OFFERING: 'Ofrenda' };
+
+const kindOf = (incomeClass: string | null): HistoryKind | null =>
+  incomeClass === 'TITHE' || incomeClass === 'OFFERING' ? incomeClass : null;
+
+const mostRecentFirst = (a: HistorySource, b: HistorySource) =>
+  b.date.localeCompare(a.date) || b.recordedAt.getTime() - a.recordedAt.getTime() || b.id.localeCompare(a.id);
+
+export function memberHistoryLines(memberId: string, entries: readonly HistorySource[]): HistoryLine[] {
+  const mine = entries.filter((entry) => entry.memberId === memberId);
+  const reversals = new Map(
+    mine.flatMap((entry) => (entry.type === 'REVERSAL' && entry.reversesId ? [[entry.reversesId, entry] as const] : [])),
+  );
+  return mine
+    .filter((entry) => entry.type === 'INCOME' && kindOf(entry.incomeClass))
+    .sort(mostRecentFirst)
+    .map((entry) => {
+      const kind = kindOf(entry.incomeClass)!;
+      const undone = reversals.get(entry.id);
+      return {
+        id: entry.id,
+        date: entry.date,
+        kind,
+        amount: entry.amount,
+        accountId: entry.accountId,
+        reconciliationId: entry.reconciliationId,
+        concept: entry.concept === DEFAULT_CONCEPT[kind] ? null : entry.concept,
+        reversal: undone ? { reconciliationId: undone.reconciliationId } : null,
+      };
+    });
 }
 
-export function historyTotals(_lines: readonly HistoryLine[]): HistoryTotals {
-  return { tithes: 0n, offerings: 0n, total: 0n };
+export function historyTotals(lines: readonly HistoryLine[]): HistoryTotals {
+  const sum = (kind: HistoryKind) =>
+    lines.reduce((total, line) => (line.kind === kind && !line.reversal ? total + line.amount : total), 0n);
+  const tithes = sum('TITHE');
+  const offerings = sum('OFFERING');
+  return { tithes, offerings, total: tithes + offerings };
 }
 
 export function memberHistory(memberId: string, entries: readonly HistorySource[]): MemberHistory {
