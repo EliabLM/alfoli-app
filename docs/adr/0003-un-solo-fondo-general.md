@@ -1,5 +1,7 @@
 # Un solo fondo General para diezmos y ofrendas
 
+> **Nota:** [0074](0074-la-ofrenda-puede-llevar-miembro.md) supera lo del miembro de la ofrenda: la ofrenda sí puede llevar miembro (nunca es anónima), así que lo que dicen aquí el primer punto de la lista y «Una ofrenda no lleva miembro aunque haya llegado en un sobre» ya no vale. Lo demás sigue igual.
+
 Los diezmos y las ofrendas viven en un solo fondo, el **fondo General**: uno por iglesia, que se renombra pero no se desactiva ni se borra. Lo que distingue un diezmo de una ofrenda es la **clase del ingreso**, no el fondo. Las reglas que antes miraban el fondo ahora miran la clase:
 
 - el diezmo lleva miembro, salvo el anónimo, y la ofrenda nunca;
