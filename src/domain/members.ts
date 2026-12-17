@@ -146,3 +146,21 @@ export function searchTitheMembers(members: readonly Member[], query: string): {
     deactivated: typed ? matching.filter((member) => !member.active) : [],
   };
 }
+
+export type TitheSourceEntry = {
+  id: string;
+  type: string;
+  incomeClass: string | null;
+  memberId: string | null;
+  date: string;
+  reversesId: string | null;
+};
+
+export type TitheFigures = { titheCount: number; lastTitheOn: string | null };
+
+export const NO_TITHES: TitheFigures = { titheCount: 0, lastTitheOn: null };
+
+export function titheFiguresByMember(entries: readonly TitheSourceEntry[]): Map<string, TitheFigures> {
+  void entries;
+  return new Map();
+}

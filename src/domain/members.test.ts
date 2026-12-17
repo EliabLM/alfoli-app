@@ -8,7 +8,10 @@ import {
   planNewMember,
   searchMembers,
   searchTitheMembers,
+  NO_TITHES,
+  titheFiguresByMember,
   type Member,
+  type TitheSourceEntry,
 } from './members';
 
 const member = (overrides: Partial<Member> & { id: string; name: string }): Member => ({
@@ -382,5 +385,77 @@ describe('the name of a company (issue 336)', () => {
       ok: true,
       after: { name: 'Galván & Hijos', type: 'COMPANY' },
     });
+  });
+});
+
+describe('titheFiguresByMember', () => {
+  const entry = (overrides: Partial<TitheSourceEntry> & { id: string }): TitheSourceEntry => ({
+    type: 'INCOME',
+    incomeClass: 'TITHE',
+    memberId: 'ana',
+    date: '2026-11-15',
+    reversesId: null,
+    ...overrides,
+  });
+  const reversal = (id: string, reversesId: string, memberId = 'ana'): TitheSourceEntry =>
+    entry({ id, type: 'REVERSAL', reversesId, memberId, date: '2026-12-20' });
+
+  it('counts the tithes of each member and finds the latest date', () => {
+    const figures = titheFiguresByMember([
+      entry({ id: '1', date: '2026-11-15' }),
+      entry({ id: '2', date: '2026-12-06' }),
+      entry({ id: '3', memberId: 'caleb', date: '2026-10-04' }),
+    ]);
+
+    expect(figures.get('ana')).toEqual({ titheCount: 2, lastTitheOn: '2026-12-06' });
+    expect(figures.get('caleb')).toEqual({ titheCount: 1, lastTitheOn: '2026-10-04' });
+  });
+
+  it('does not count a reversed tithe, whether or not its reversal is reconciled', () => {
+    const figures = titheFiguresByMember([
+      entry({ id: '1' }),
+      entry({ id: '2', date: '2026-12-06' }),
+      reversal('r2', '2'),
+    ]);
+
+    expect(figures.get('ana')).toEqual({ titheCount: 1, lastTitheOn: '2026-11-15' });
+  });
+
+  it('takes the last tithe that was not reversed, even when an earlier one was reversed after it', () => {
+    const figures = titheFiguresByMember([
+      entry({ id: '1', date: '2026-11-01' }),
+      entry({ id: '2', date: '2026-11-22' }),
+      entry({ id: '3', date: '2026-12-06' }),
+      reversal('r3', '3'),
+    ]);
+
+    expect(figures.get('ana')).toEqual({ titheCount: 2, lastTitheOn: '2026-11-22' });
+  });
+
+  it('has no tithes left when every one was reversed', () => {
+    const figures = titheFiguresByMember([entry({ id: '1' }), reversal('r1', '1')]);
+
+    expect(figures.get('ana') ?? NO_TITHES).toEqual({ titheCount: 0, lastTitheOn: null });
+  });
+
+  it('counts by the income class, so an offering with a member changes nothing', () => {
+    const figures = titheFiguresByMember([
+      entry({ id: '1', date: '2026-11-15' }),
+      entry({ id: '2', incomeClass: 'OFFERING', date: '2026-12-06' }),
+      entry({ id: '3', incomeClass: 'OFFERING', memberId: 'caleb' }),
+    ]);
+
+    expect(figures.get('ana')).toEqual({ titheCount: 1, lastTitheOn: '2026-11-15' });
+    expect(figures.has('caleb')).toBe(false);
+  });
+
+  it('ignores entries without a member and the reversal of an offering', () => {
+    const figures = titheFiguresByMember([
+      entry({ id: '1', memberId: null }),
+      entry({ id: '2', incomeClass: 'OFFERING' }),
+      reversal('r2', '2'),
+    ]);
+
+    expect(figures.size).toBe(0);
   });
 });
