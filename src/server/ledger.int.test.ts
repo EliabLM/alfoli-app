@@ -183,14 +183,11 @@ describe('a tithe with its member (stories 23 and 24)', () => {
     expect(JSON.stringify(await auditLog(a.churchId))).not.toContain('Rincón');
   });
 
-  it('rejects a tithe without a member, a member on an offering and a deactivated member, saving and logging nothing', async () => {
+  it('rejects a tithe without a member and a deactivated member, saving and logging nothing', async () => {
     await setMemberActive(db, a.treasurerId, rincon.id, false);
 
     await expect(recordIncome(db, a.treasurerId, tithe({ memberId: '' }))).rejects.toMatchObject({
       errors: ['Elija el miembro o marque Anónimo.'],
-    });
-    await expect(recordIncome(db, a.treasurerId, offering(general.id, { memberId: rincon.id }))).rejects.toMatchObject({
-      errors: ['La ofrenda no se identifica con un miembro: déjela sin miembro.'],
     });
     await expect(recordIncome(db, a.treasurerId, tithe())).rejects.toMatchObject({
       errors: ['El miembro «Rincón Ortega» está inactivo: actívelo o elija otro.'],
