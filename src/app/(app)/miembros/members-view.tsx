@@ -8,6 +8,7 @@ import type { MemberCounts } from '@/domain/member-page';
 import { findSameName, MEMBER_TYPE_LABELS, MEMBER_TYPES, memberInitialsOf, type MemberType } from '@/domain/members';
 import { MEMBER_NAME_HELP } from './member-name-help';
 import { MEMBER_TYPE_ICONS } from './member-type-icons';
+import { formatPesos } from '@/domain/money';
 import { dayLabel } from '@/domain/time';
 import type { MemberSummary } from '@/server/treasury';
 import { useFormAction } from '../use-form-action';
@@ -37,6 +38,8 @@ export type MemberActions = {
   load: () => Promise<MemberSummary[]>;
   page: (request: PagesRequest) => Promise<MemberBook>;
 };
+
+const totalText = (total: bigint) => (total === 0n ? '—' : formatPesos(total));
 
 const titheCountText = (count: number) => `${count} ${count === 1 ? 'diezmo' : 'diezmos'}`;
 
@@ -278,6 +281,7 @@ function MemberRow({ member, onEdit }: { member: MemberSummary; onEdit: (() => v
           {MEMBER_TYPE_LABELS[member.type]} · {titheCountText(member.titheCount)}
         </span>
       </span>
+      <span className="flex-none text-right font-semibold whitespace-nowrap tabular-nums">{totalText(member.total)}</span>
     </>
   );
   const row = 'flex min-h-16 w-full items-center gap-3 p-2.5';
@@ -312,6 +316,7 @@ function MembersTable({ members, onEdit }: { members: MemberSummary[]; onEdit: (
           <th className={th}>Tipo</th>
           <th className={cn(th, 'text-right')}>Diezmos</th>
           <th className={th}>Último diezmo</th>
+          <th className={cn(th, 'text-right')}>Total</th>
           <th className={th}>Estado</th>
           {onEdit && <th className={cn(th, 'text-right')}>Acciones</th>}
         </tr>
@@ -328,6 +333,7 @@ function MembersTable({ members, onEdit }: { members: MemberSummary[]; onEdit: (
             <td className={td}>{MEMBER_TYPE_LABELS[member.type]}</td>
             <td className={cn(td, 'text-right tabular-nums')}>{member.titheCount}</td>
             <td className={cn(td, 'tabular-nums')}>{member.lastTitheOn ? dayLabel(member.lastTitheOn) : '—'}</td>
+            <td className={cn(td, 'text-right font-semibold tabular-nums')}>{totalText(member.total)}</td>
             <td className={td}>
               <Badge variant={member.active ? 'reconciled' : 'restricted'}>{member.active ? 'Activo' : 'Desactivado'}</Badge>
             </td>
