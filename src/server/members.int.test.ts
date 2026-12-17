@@ -285,7 +285,7 @@ describe('the migration that makes member names unique', () => {
 });
 
 describe('listMemberSummaries', () => {
-  it('adds how many tithes each member has and the date of the last one', async () => {
+  it('adds how many tithes each member has, the date of the last one and what they gave in all', async () => {
     const tithes = (await listFunds(db, a.treasurerId)).find((fund) => fund.kind === 'GENERAL')!;
     const ana = await createMember(db, a.treasurerId, { name: 'Ana Gómez', type: 'PERSON' });
     const caleb = await createMember(db, a.treasurerId, { name: 'Caleb Ríos', type: 'PERSON' });
@@ -296,8 +296,8 @@ describe('listMemberSummaries', () => {
     await tithe(ana.id, '2026-11-29');
 
     expect(await listMemberSummaries(db, a.pastorId)).toEqual([
-      { ...ana, titheCount: 3, lastTitheOn: '2026-12-06' },
-      { ...caleb, titheCount: 0, lastTitheOn: null },
+      { ...ana, titheCount: 3, lastTitheOn: '2026-12-06', total: 15_000_000n },
+      { ...caleb, titheCount: 0, lastTitheOn: null, total: 0n },
     ]);
     expect(await listMemberSummaries(db, b.treasurerId)).toEqual([]);
   });
@@ -313,9 +313,9 @@ describe('a company (issue 336)', () => {
     await recordIncome(db, a.treasurerId, { date: '2026-12-06', concept: '', amount: '50.000', fundId: general.id, incomeClass: 'TITHE', accountId: a.cashId, memberId: company.id });
 
     expect(await listMemberSummaries(db, a.pastorId)).toEqual([
-      { ...ana, titheCount: 0, lastTitheOn: null },
-      { id: company.id, name: 'Ferretería El Tornillo', type: 'COMPANY', active: true, titheCount: 1, lastTitheOn: '2026-12-06' },
-      { ...galvis, titheCount: 0, lastTitheOn: null },
+      { ...ana, titheCount: 0, lastTitheOn: null, total: 0n },
+      { id: company.id, name: 'Ferretería El Tornillo', type: 'COMPANY', active: true, titheCount: 1, lastTitheOn: '2026-12-06', total: 5_000_000n },
+      { ...galvis, titheCount: 0, lastTitheOn: null, total: 0n },
     ]);
     expect(await listMembers(db, a.treasurerId, { query: 'tornillo', activeOnly: true })).toEqual([company]);
     expect(await listMembers(db, b.treasurerId)).toEqual([]);
@@ -372,7 +372,7 @@ describe('tithe figures of a member without the reversed ones', () => {
       fundId: await general(),
       incomeClass,
       accountId: a.cashId,
-      ...(incomeClass === 'TITHE' && { memberId }),
+      memberId,
     });
   const reverse = (id: string) => reverseEntry(db, a.treasurerId, id, { reason: 'Se anotó dos veces.' }, new Date('2026-12-20T15:00:00Z'));
   const close = async (when: string) => {
@@ -381,7 +381,7 @@ describe('tithe figures of a member without the reversed ones', () => {
   };
   const figuresOf = async (id: string) => {
     const row = (await listMemberSummaries(db, a.pastorId)).find((member) => member.id === id)!;
-    return { titheCount: row.titheCount, lastTitheOn: row.lastTitheOn };
+    return { titheCount: row.titheCount, lastTitheOn: row.lastTitheOn, total: row.total };
   };
 
   it('does not count a tithe whose reversal is still pending', async () => {
@@ -391,7 +391,7 @@ describe('tithe figures of a member without the reversed ones', () => {
     await close('2026-12-08T20:00:00Z');
     await reverse(last.id);
 
-    expect(await figuresOf(ana.id)).toEqual({ titheCount: 1, lastTitheOn: '2026-11-15' });
+    expect(await figuresOf(ana.id)).toEqual({ titheCount: 1, lastTitheOn: '2026-11-15', total: 5_000_000n });
   });
 
   it('does not count a tithe whose reversal is already reconciled', async () => {
@@ -402,7 +402,7 @@ describe('tithe figures of a member without the reversed ones', () => {
     await reverse(last.id);
     await close('2026-12-22T20:00:00Z');
 
-    expect(await figuresOf(ana.id)).toEqual({ titheCount: 1, lastTitheOn: '2026-11-15' });
+    expect(await figuresOf(ana.id)).toEqual({ titheCount: 1, lastTitheOn: '2026-11-15', total: 5_000_000n });
   });
 
   it('takes the last tithe that was not reversed even if an earlier one was reversed after it', async () => {
@@ -412,7 +412,7 @@ describe('tithe figures of a member without the reversed ones', () => {
     await close('2026-12-08T20:00:00Z');
     await reverse(first.id);
 
-    expect(await figuresOf(ana.id)).toEqual({ titheCount: 1, lastTitheOn: '2026-11-22' });
+    expect(await figuresOf(ana.id)).toEqual({ titheCount: 1, lastTitheOn: '2026-11-22', total: 5_000_000n });
   });
 
   it('shows no tithes and no date when every one was reversed', async () => {
@@ -421,10 +421,10 @@ describe('tithe figures of a member without the reversed ones', () => {
     await close('2026-12-08T20:00:00Z');
     await reverse(only.id);
 
-    expect(await figuresOf(ana.id)).toEqual({ titheCount: 0, lastTitheOn: null });
+    expect(await figuresOf(ana.id)).toEqual({ titheCount: 0, lastTitheOn: null, total: 0n });
   });
 
-  it('is not changed by an offering, and the page figures are net for its own rows', async () => {
+  it('adds the offering to the total only, and the page figures are net for its own rows', async () => {
     const ana = await createMember(db, a.treasurerId, { name: 'Ana Gómez', type: 'PERSON' });
     const caleb = await createMember(db, a.treasurerId, { name: 'Caleb Ríos', type: 'PERSON' });
     for (const letter of 'ABCDEFGHIJKLMNOPQRSTUVWXYZ') {
@@ -440,8 +440,21 @@ describe('tithe figures of a member without the reversed ones', () => {
 
     expect(page.rows).toHaveLength(28);
     expect(page.rows.slice(0, 2)).toEqual([
-      { ...ana, titheCount: 1, lastTitheOn: '2026-11-15' },
-      { ...caleb, titheCount: 0, lastTitheOn: null },
+      { ...ana, titheCount: 1, lastTitheOn: '2026-11-15', total: 10_000_000n },
+      { ...caleb, titheCount: 0, lastTitheOn: null, total: 0n },
     ]);
+  });
+
+  it('totals the offerings of a member who never gave a tithe, and shows nothing for a reversed one that is reconciled', async () => {
+    const ana = await createMember(db, a.treasurerId, { name: 'Ana Gómez', type: 'PERSON' });
+    const caleb = await createMember(db, a.treasurerId, { name: 'Caleb Ríos', type: 'PERSON' });
+    await give(ana.id, '2026-11-15', 'OFFERING');
+    const calebs = await give(caleb.id, '2026-10-04', 'OFFERING');
+    await close('2026-12-08T20:00:00Z');
+    await reverse(calebs.id);
+    await close('2026-12-22T20:00:00Z');
+
+    expect(await figuresOf(ana.id)).toEqual({ titheCount: 0, lastTitheOn: null, total: 5_000_000n });
+    expect(await figuresOf(caleb.id)).toEqual({ titheCount: 0, lastTitheOn: null, total: 0n });
   });
 });
