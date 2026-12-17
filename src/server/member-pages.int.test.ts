@@ -57,14 +57,14 @@ describe('getMemberPage', () => {
     expect(found.memberCount).toBe(32);
   });
 
-  it('adds the tithes and the last one to the members of the page', async () => {
+  it('adds the tithes, the last one and the total to the members of the page', async () => {
     const general = (await listFunds(db, a.treasurerId)).find((fund) => fund.kind === 'GENERAL')!;
     const ana = await createMember(db, a.treasurerId, { name: 'Ana Prueba', type: 'PERSON' });
     for (const date of ['2026-11-15', '2026-12-06']) {
       await recordIncome(db, a.treasurerId, { date, concept: '', amount: '50.000', fundId: general.id, incomeClass: 'TITHE', accountId: a.cashId, memberId: ana.id });
     }
 
-    expect((await getMemberPage(db, a.pastorId)).page.rows).toEqual([{ ...ana, titheCount: 2, lastTitheOn: '2026-12-06' }]);
+    expect((await getMemberPage(db, a.pastorId)).page.rows).toEqual([{ ...ana, titheCount: 2, lastTitheOn: '2026-12-06', total: 10_000_000n }]);
   });
 
   it('keeps one church apart from the other', async () => {

@@ -175,7 +175,7 @@ test('the list shows how many tithes each member has: a table on a laptop, rows 
   await addMember(page, name, 'Familia');
 
   if (testInfo.project.name === 'laptop') {
-    for (const heading of ['Nombre', 'Tipo', 'Diezmos', 'Último diezmo', 'Estado', 'Acciones']) {
+    for (const heading of ['Nombre', 'Tipo', 'Diezmos', 'Último diezmo', 'Total', 'Estado', 'Acciones']) {
       await expect(page.getByRole('columnheader', { name: heading })).toBeVisible();
     }
     await expect(rowOf(page, name)).toContainText('Activo');

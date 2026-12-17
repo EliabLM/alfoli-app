@@ -1,4 +1,5 @@
 import type { Rejection } from './funds';
+import type { Cents } from './money';
 import { initialsOf, MAX_USER_NAME_LENGTH, normalizeName, planCompanyName, planName, type UserNameResult } from './user-name';
 
 export const MEMBER_TYPE_LABELS = {
@@ -154,21 +155,25 @@ export type TitheSourceEntry = {
   memberId: string | null;
   date: string;
   reversesId: string | null;
+  amount: Cents;
 };
 
-export type TitheFigures = { titheCount: number; lastTitheOn: string | null };
+export type TitheFigures = { titheCount: number; lastTitheOn: string | null; total: Cents };
 
-export const NO_TITHES: TitheFigures = { titheCount: 0, lastTitheOn: null };
+export const NO_TITHES: TitheFigures = { titheCount: 0, lastTitheOn: null, total: 0n };
 
 export function titheFiguresByMember(entries: readonly TitheSourceEntry[]): Map<string, TitheFigures> {
   const reversed = new Set(entries.flatMap(({ reversesId }) => (reversesId ? [reversesId] : [])));
   const figures = new Map<string, TitheFigures>();
-  for (const { id, type, incomeClass, memberId, date } of entries) {
-    if (type !== 'INCOME' || incomeClass !== 'TITHE' || !memberId || reversed.has(id)) continue;
+  for (const { id, type, incomeClass, memberId, date, amount } of entries) {
+    if (type !== 'INCOME' || !memberId || reversed.has(id)) continue;
+    if (incomeClass !== 'TITHE' && incomeClass !== 'OFFERING') continue;
     const current = figures.get(memberId) ?? NO_TITHES;
+    const isTithe = incomeClass === 'TITHE';
     figures.set(memberId, {
-      titheCount: current.titheCount + 1,
-      lastTitheOn: current.lastTitheOn && current.lastTitheOn > date ? current.lastTitheOn : date,
+      titheCount: current.titheCount + (isTithe ? 1 : 0),
+      lastTitheOn: isTithe && !(current.lastTitheOn && current.lastTitheOn > date) ? date : current.lastTitheOn,
+      total: current.total + amount,
     });
   }
   return figures;

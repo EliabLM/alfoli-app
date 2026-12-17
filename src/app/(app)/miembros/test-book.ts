@@ -8,6 +8,7 @@ export const summary = (name: string, over: Partial<MemberSummary> = {}): Member
   active: true,
   titheCount: 0,
   lastTitheOn: null,
+  total: 0n,
   ...over,
 });
 

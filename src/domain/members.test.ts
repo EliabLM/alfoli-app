@@ -395,6 +395,7 @@ describe('titheFiguresByMember', () => {
     memberId: 'ana',
     date: '2026-11-15',
     reversesId: null,
+    amount: 15_000_000n,
     ...overrides,
   });
   const reversal = (id: string, reversesId: string, memberId = 'ana'): TitheSourceEntry =>
@@ -407,8 +408,8 @@ describe('titheFiguresByMember', () => {
       entry({ id: '3', memberId: 'caleb', date: '2026-10-04' }),
     ]);
 
-    expect(figures.get('ana')).toEqual({ titheCount: 2, lastTitheOn: '2026-12-06' });
-    expect(figures.get('caleb')).toEqual({ titheCount: 1, lastTitheOn: '2026-10-04' });
+    expect(figures.get('ana')).toEqual({ titheCount: 2, lastTitheOn: '2026-12-06', total: 30_000_000n });
+    expect(figures.get('caleb')).toEqual({ titheCount: 1, lastTitheOn: '2026-10-04', total: 15_000_000n });
   });
 
   it('does not count a reversed tithe, whether or not its reversal is reconciled', () => {
@@ -418,7 +419,7 @@ describe('titheFiguresByMember', () => {
       reversal('r2', '2'),
     ]);
 
-    expect(figures.get('ana')).toEqual({ titheCount: 1, lastTitheOn: '2026-11-15' });
+    expect(figures.get('ana')).toEqual({ titheCount: 1, lastTitheOn: '2026-11-15', total: 15_000_000n });
   });
 
   it('takes the last tithe that was not reversed, even when an earlier one was reversed after it', () => {
@@ -429,24 +430,58 @@ describe('titheFiguresByMember', () => {
       reversal('r3', '3'),
     ]);
 
-    expect(figures.get('ana')).toEqual({ titheCount: 2, lastTitheOn: '2026-11-22' });
+    expect(figures.get('ana')).toEqual({ titheCount: 2, lastTitheOn: '2026-11-22', total: 30_000_000n });
   });
 
   it('has no tithes left when every one was reversed', () => {
     const figures = titheFiguresByMember([entry({ id: '1' }), reversal('r1', '1')]);
 
-    expect(figures.get('ana') ?? NO_TITHES).toEqual({ titheCount: 0, lastTitheOn: null });
+    expect(figures.get('ana') ?? NO_TITHES).toEqual({ titheCount: 0, lastTitheOn: null, total: 0n });
   });
 
-  it('counts by the income class, so an offering with a member changes nothing', () => {
+  it('adds the tithes and the offerings of the member, each with its own amount', () => {
+    const figures = titheFiguresByMember([
+      entry({ id: '1', amount: 10_000_000n }),
+      entry({ id: '2', incomeClass: 'OFFERING', amount: 2_550_000n, date: '2026-12-06' }),
+    ]);
+
+    expect(figures.get('ana')).toEqual({ titheCount: 1, lastTitheOn: '2026-11-15', total: 12_550_000n });
+  });
+
+  it('keeps the count and the last tithe to the tithes, so an offering does not change them', () => {
     const figures = titheFiguresByMember([
       entry({ id: '1', date: '2026-11-15' }),
       entry({ id: '2', incomeClass: 'OFFERING', date: '2026-12-06' }),
-      entry({ id: '3', incomeClass: 'OFFERING', memberId: 'caleb' }),
     ]);
 
-    expect(figures.get('ana')).toEqual({ titheCount: 1, lastTitheOn: '2026-11-15' });
-    expect(figures.has('caleb')).toBe(false);
+    expect(figures.get('ana')).toMatchObject({ titheCount: 1, lastTitheOn: '2026-11-15' });
+  });
+
+  it('gives a member who only made offerings a total with no tithes', () => {
+    const figures = titheFiguresByMember([entry({ id: '1', incomeClass: 'OFFERING', memberId: 'caleb', amount: 4_000_000n })]);
+
+    expect(figures.get('caleb')).toEqual({ titheCount: 0, lastTitheOn: null, total: 4_000_000n });
+  });
+
+  it('does not add a reversed offering, whether or not its reversal is reconciled', () => {
+    const figures = titheFiguresByMember([
+      entry({ id: '1', incomeClass: 'OFFERING', amount: 4_000_000n }),
+      entry({ id: '2', incomeClass: 'OFFERING', amount: 1_000_000n }),
+      reversal('r2', '2'),
+    ]);
+
+    expect(figures.get('ana')).toEqual({ titheCount: 0, lastTitheOn: null, total: 4_000_000n });
+  });
+
+  it('has a total of zero when everything the member gave was reversed', () => {
+    const figures = titheFiguresByMember([
+      entry({ id: '1' }),
+      entry({ id: '2', incomeClass: 'OFFERING' }),
+      reversal('r1', '1'),
+      reversal('r2', '2'),
+    ]);
+
+    expect(figures.get('ana') ?? NO_TITHES).toEqual({ titheCount: 0, lastTitheOn: null, total: 0n });
   });
 
   it('ignores entries without a member and the reversal of an offering', () => {
