@@ -139,9 +139,10 @@ describe('planIncome', () => {
 });
 
 let order = 0;
-const income = (date: string, amount: bigint, fundId: string, accountId: string, concept = 'Ingreso', memberId: string | null = null): Entry => ({
+const income = (date: string, amount: bigint, fundId: string, accountId: string, concept = 'Ingreso', memberId: string | null = null, incomeClass?: Entry['incomeClass']): Entry => ({
   id: `e-${++order}`,
   type: 'INCOME',
+  ...(incomeClass && { incomeClass }),
   date,
   concept,
   amount,
@@ -572,11 +573,33 @@ describe('the rule of tithe and offering (story 23 and 24)', () => {
     });
   });
 
-  it('rejects a member on an offering: the offering is not identified', () => {
-    expect(planIncome({ ...book, members }, { ...valid, memberId: 'm-1' })).toEqual({
+  it('plans an offering with the member who gave it, without the anonymous mark', () => {
+    const planned = planIncome({ ...book, members }, { ...valid, concept: '', memberId: 'm-1' });
+
+    expect(planned).toMatchObject({ ok: true, entry: { concept: 'Ofrenda', incomeClass: 'OFFERING', memberId: 'm-1' } });
+    expect(planned.ok && planned.entry.anonymous).toBeUndefined();
+  });
+
+  it('rejects for an offering a member that does not exist or is deactivated, as for a tithe', () => {
+    expect(planIncome({ ...book, members }, { ...valid, memberId: 'm-otra-iglesia' })).toEqual({
       ok: false,
-      errors: ['La ofrenda no se identifica con un miembro: déjela sin miembro.'],
+      errors: ['El miembro no existe.'],
     });
+    expect(planIncome({ ...book, members }, { ...valid, memberId: 'm-2' })).toEqual({
+      ok: false,
+      errors: ['El miembro «Galvis Mora» está inactivo: actívelo o elija otro.'],
+    });
+  });
+
+  it('still rejects an anonymous offering: only a tithe is anonymous', () => {
+    expect(planIncome({ ...book, members }, { ...valid, anonymous: true })).toEqual({
+      ok: false,
+      errors: ['Solo un diezmo puede ser anónimo.'],
+    });
+  });
+
+  it('still rejects a member on an income of a fund apart, which has no class', () => {
+    expect(planIncome({ ...book, members }, { ...valid, fundId: 'f-pt', incomeClass: '', memberId: 'm-1' })).toMatchObject({ ok: false });
   });
 
 });
@@ -590,6 +613,14 @@ describe('the ledger with members', () => {
 
     expect(rows[0]).toMatchObject({ concept: 'Diezmo', memberId: 'm-1', memberName: 'Rincón Ortega' });
     expect(rows[1]).toMatchObject({ concept: 'Ofrenda', memberId: null, memberName: null });
+  });
+
+  it('shows the member of an offering as well, and its title carries the name', () => {
+    const offering = income('2026-12-06', 5_000_000n, 'f-gn', 'a-ef', 'Ofrenda', 'm-1', 'OFFERING');
+    const { rows } = ledger(funds, [offering], { members });
+
+    expect(rows[0]).toMatchObject({ memberId: 'm-1', memberName: 'Rincón Ortega', anonymous: false });
+    expect(entryTitle(rows[0])).toBe('Ofrenda · Rincón Ortega');
   });
 
   it('keeps showing a deactivated member on the tithes they gave', () => {
@@ -870,9 +901,32 @@ describe('editing a pending entry (story 35)', () => {
     });
   });
 
-  it('keeps asking a tithe for its member and an offering for none', () => {
+  it('keeps asking a tithe for its member, and lets an offering have one or none', () => {
     expect(planEdit(catalogs, tithe, { ...entryInput(tithe), memberId: '' })).toMatchObject({ ok: false });
-    expect(planEdit(catalogs, income, { ...entryInput(income), memberId: 'm-1' })).toMatchObject({ ok: false });
+    expect(planEdit(catalogs, income, { ...entryInput(income), memberId: 'm-1' })).toMatchObject({ ok: true, entry: { memberId: 'm-1' } });
+  });
+
+  it('assigns, changes and removes the member of a pending offering', () => {
+    const given: Entry = { ...income, memberId: 'm-1' };
+    expect(planEdit(catalogs, given, { ...entryInput(given), memberId: '' })).toMatchObject({ ok: true, entry: { memberId: null } });
+    expect(planEdit(catalogs, given, entryInput(given))).toMatchObject({ ok: true, entry: { memberId: 'm-1' } });
+  });
+
+  it('keeps the member when a pending entry changes between tithe and offering', () => {
+    const given: Entry = { ...income, memberId: 'm-1' };
+    expect(planEdit(catalogs, given, { ...entryInput(given), incomeClass: 'TITHE', concept: '' })).toMatchObject({
+      ok: true,
+      entry: { incomeClass: 'TITHE', memberId: 'm-1', concept: 'Diezmo' },
+    });
+    expect(planEdit(catalogs, tithe, { ...entryInput(tithe), incomeClass: 'OFFERING', concept: '' })).toMatchObject({
+      ok: true,
+      entry: { incomeClass: 'OFFERING', memberId: 'm-1', concept: 'Ofrenda' },
+    });
+  });
+
+  it('keeps the deactivated member an offering already had', () => {
+    const given: Entry = { ...income, memberId: 'm-2' };
+    expect(planEdit(catalogs, given, { ...entryInput(given), amount: '10.000' })).toMatchObject({ ok: true, entry: { memberId: 'm-2' } });
   });
 
   it('turns an offering into a tithe while pending: the class is chosen again', () => {
