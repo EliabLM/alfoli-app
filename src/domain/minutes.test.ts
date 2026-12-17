@@ -252,6 +252,30 @@ describe('minutesSheet: the minutes read as the sheet of the meeting (spec #175,
     });
   });
 
+  it('an offering with a member gives the same figures as the same offering without one, and carries the name (issue 361)', () => {
+    const withMember = (memberId: string | null) => [
+      tithe('m-rios', 5_000_000),
+      offering(500_000, 'Ofrenda del culto'),
+      offering(281_000, 'Ofrenda por transferencia', { memberId, ...inNequi }),
+      titheOfTithes(500_000),
+      expense(45_000, 'Compra de bombillos'),
+    ];
+    const without = sheetOf(withMember(null), [], []);
+    const named = sheetOf(withMember('m-alvarez'), [], []);
+
+    expect(named.summary).toEqual(without.summary);
+    expect(named.blocks.map((one) => [one.kind, one.subtotal, one.byAccount])).toEqual(
+      without.blocks.map((one) => [one.kind, one.subtotal, one.byAccount]),
+    );
+    expect(named.summary).toMatchObject({ tithes: pesos(5_000_000), offerings: pesos(781_000) });
+    expect(block(named, 'TITHES').rows.map((row) => row.memberName)).toEqual(['Familia Ríos Prueba']);
+    expect(block(named, 'OFFERINGS').rows.map((row) => [row.concept, row.memberName])).toEqual([
+      ['Ofrenda del culto', null],
+      ['Ofrenda por transferencia', 'Álvarez Inventado'],
+    ]);
+    expect(block(without, 'OFFERINGS').rows.map((row) => row.memberName)).toEqual([null, null]);
+  });
+
   it('a closing of before the distribution: its transfer to the tithe of tithes is the distribution', () => {
     const sheet = sheetOf([tithe('m-zea', 100_000), titheOfTithes(10_000), expense(20_000, 'Aseo')]);
 
