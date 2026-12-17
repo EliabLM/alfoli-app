@@ -9,6 +9,7 @@ import {
   type Member,
   type MemberChangeResult,
 } from '@/domain/members';
+import { centsFromDecimal, type Cents } from '@/domain/money';
 import { memberPage, type MemberPage, type MemberPageRequest } from '@/domain/member-page';
 import type { Page } from '@/domain/pagination';
 import type { Db } from '../db';
@@ -36,14 +37,20 @@ export function listMembers(
   );
 }
 
-export type MemberSummary = Member & { titheCount: number; lastTitheOn: string | null };
+export type MemberSummary = Member & { titheCount: number; lastTitheOn: string | null; total: Cents };
 
 async function withTithes(tx: Tx, members: Member[]): Promise<MemberSummary[]> {
   const entries = await tx.entry.findMany({
     where: { type: { in: ['INCOME', 'REVERSAL'] }, memberId: { in: members.map((member) => member.id) } },
-    select: { id: true, type: true, incomeClass: true, memberId: true, date: true, reversesId: true },
+    select: { id: true, type: true, incomeClass: true, memberId: true, date: true, reversesId: true, amount: true },
   });
-  const figures = titheFiguresByMember(entries.map((entry) => ({ ...entry, date: entry.date.toISOString().slice(0, 10) })));
+  const figures = titheFiguresByMember(
+    entries.map((entry) => ({
+      ...entry,
+      date: entry.date.toISOString().slice(0, 10),
+      amount: centsFromDecimal(entry.amount.toFixed(2)),
+    })),
+  );
   return members.map((member) => ({ ...member, ...(figures.get(member.id) ?? NO_TITHES) }));
 }
 

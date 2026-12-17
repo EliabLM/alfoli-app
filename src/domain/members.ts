@@ -1,4 +1,5 @@
 import type { Rejection } from './funds';
+import type { Cents } from './money';
 import { initialsOf, MAX_USER_NAME_LENGTH, normalizeName, planCompanyName, planName, type UserNameResult } from './user-name';
 
 export const MEMBER_TYPE_LABELS = {
@@ -154,11 +155,12 @@ export type TitheSourceEntry = {
   memberId: string | null;
   date: string;
   reversesId: string | null;
+  amount: Cents;
 };
 
-export type TitheFigures = { titheCount: number; lastTitheOn: string | null };
+export type TitheFigures = { titheCount: number; lastTitheOn: string | null; total: Cents };
 
-export const NO_TITHES: TitheFigures = { titheCount: 0, lastTitheOn: null };
+export const NO_TITHES: TitheFigures = { titheCount: 0, lastTitheOn: null, total: 0n };
 
 export function titheFiguresByMember(entries: readonly TitheSourceEntry[]): Map<string, TitheFigures> {
   const reversed = new Set(entries.flatMap(({ reversesId }) => (reversesId ? [reversesId] : [])));
@@ -169,6 +171,7 @@ export function titheFiguresByMember(entries: readonly TitheSourceEntry[]): Map<
     figures.set(memberId, {
       titheCount: current.titheCount + 1,
       lastTitheOn: current.lastTitheOn && current.lastTitheOn > date ? current.lastTitheOn : date,
+      total: 0n,
     });
   }
   return figures;
