@@ -11,6 +11,7 @@ import {
 } from '@/domain/members';
 import { centsFromDecimal, type Cents } from '@/domain/money';
 import { memberPage, type MemberPage, type MemberPageRequest } from '@/domain/member-page';
+import type { HistoryLine, HistoryTotals } from '@/domain/member-history';
 import type { Page } from '@/domain/pagination';
 import type { Db } from '../db';
 import type { Tx } from '../tenancy';
@@ -115,4 +116,16 @@ export function setMemberActive(db: Db, userId: string, id: string, active: bool
       after.active ? 'member.activated' : 'member.deactivated',
     ),
   );
+}
+
+export type MemberHistoryPage = {
+  member: MemberSummary;
+  lines: HistoryLine[];
+  totals: HistoryTotals;
+  accounts: Record<string, string>;
+  fortnights: Record<string, string>;
+};
+
+export async function getMemberHistory(_db: Db, _userId: string, _memberId: string): Promise<MemberHistoryPage | null> {
+  return null;
 }
