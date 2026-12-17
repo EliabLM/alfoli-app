@@ -38,6 +38,7 @@ Busca la zona que vas a tocar y lee sus ADR antes de cambiar código. Un ADR pue
 - [0066](0066-lo-que-trae-el-libro-suma-lo-que-toma-el-cierre.md): Lo que trae el libro suma lo que toma el cierre
 - [0069](0069-la-conciliacion-no-registra-movimientos.md): La conciliación no registra movimientos
 - [0070](0070-ningun-guardado-espera-sin-limite.md): Ningún guardado espera sin límite
+- [0074](0074-la-ofrenda-puede-llevar-miembro.md): La ofrenda puede llevar miembro
 
 ## Servidor y base de datos
 
@@ -89,6 +90,7 @@ Busca la zona que vas a tocar y lee sus ADR antes de cambiar código. Un ADR pue
 - [0069](0069-la-conciliacion-no-registra-movimientos.md): La conciliación no registra movimientos
 - [0070](0070-ningun-guardado-espera-sin-limite.md): Ningún guardado espera sin límite
 - [0072](0072-la-sesion-se-renueva-en-su-propia-ruta.md): La sesión se renueva en su propia ruta
+- [0074](0074-la-ofrenda-puede-llevar-miembro.md): La ofrenda puede llevar miembro
 
 ## Pantallas de Conciliación y Libro
 
@@ -137,6 +139,7 @@ Busca la zona que vas a tocar y lee sus ADR antes de cambiar código. Un ADR pue
 - [0066](0066-lo-que-trae-el-libro-suma-lo-que-toma-el-cierre.md): Lo que trae el libro suma lo que toma el cierre
 - [0069](0069-la-conciliacion-no-registra-movimientos.md): La conciliación no registra movimientos
 - [0070](0070-ningun-guardado-espera-sin-limite.md): Ningún guardado espera sin límite
+- [0074](0074-la-ofrenda-puede-llevar-miembro.md): La ofrenda puede llevar miembro
 
 ## Pantalla Fondos
 
@@ -221,6 +224,7 @@ El resto de `src/app`
 - [0070](0070-ningun-guardado-espera-sin-limite.md): Ningún guardado espera sin límite
 - [0072](0072-la-sesion-se-renueva-en-su-propia-ruta.md): La sesión se renueva en su propia ruta
 - [0073](0073-lo-que-dibuja-el-servidor-no-es-de-cliente.md): Lo que dibuja el servidor no sale de un archivo de cliente
+- [0074](0074-la-ofrenda-puede-llevar-miembro.md): La ofrenda puede llevar miembro
 
 ## Componentes compartidos
 

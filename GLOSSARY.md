@@ -13,8 +13,12 @@ La persona que lleva los libros de la iglesia y registra los movimientos. En v1 
 _Avoid_: administrador, contador, usuario
 
 **Miembro**:
-Persona, familia o empresa que aparece en el catálogo de la iglesia para registrar sus diezmos. Se anota tal como va en el libro: «García Pérez» si es familia, «Ana Gómez» si es persona, «Ferretería El Tornillo S.A.S.» si es empresa. El nombre de una persona o una familia sigue las mismas reglas que el de un usuario; el de una empresa admite además números, punto y «&». Es único en la iglesia, sin contar mayúsculas ni tildes, esté activo o desactivado. Dos familias con el mismo apellido se distinguen en el nombre: «Rincón Ortega Lucía» y «Rincón Ortega Marta».
+Persona, familia o empresa que aparece en el catálogo de la iglesia para registrar sus diezmos y, cuando se indica, sus ofrendas. Se anota tal como va en el libro: «García Pérez» si es familia, «Ana Gómez» si es persona, «Ferretería El Tornillo S.A.S.» si es empresa. El nombre de una persona o una familia sigue las mismas reglas que el de un usuario; el de una empresa admite además números, punto y «&». Es único en la iglesia, sin contar mayúsculas ni tildes, esté activo o desactivado. Dos familias con el mismo apellido se distinguen en el nombre: «Rincón Ortega Lucía» y «Rincón Ortega Marta».
 _Avoid_: donante, feligrés, usuario
+
+**Historial del miembro**:
+Todo lo que un miembro ha dado: sus diezmos y las ofrendas que llevan su nombre, cada uno con su fecha, monto, cuenta y quincena (o «Pendiente»), con el total de diezmos, el de ofrendas y el total. Lo anulado sigue a la vista, marcado, y no suma. Se puede ver por año y por mes, según la fecha del movimiento.
+_Avoid_: estado de cuenta, extracto, certificado
 
 ## Dinero
 
@@ -67,7 +71,7 @@ Diezmo de una persona que no se identifica: un sobre o una transferencia sin nom
 _Avoid_: ofrenda, diezmo sin miembro, diezmo suelto
 
 **Ofrenda**:
-Ingreso sin identificar, una clase de ingreso del **Fondo General** y no un fondo, que nunca lleva miembro, ni siquiera si llegó en sobre: el efectivo suelto (sin sobre) más las ofrendas en transferencia. Se cuenta aparte; ya no es el residuo del total menos los diezmos.
+Una clase de ingreso del **Fondo General**, no un fondo: el efectivo suelto (sin sobre) más las ofrendas en transferencia. Normalmente no se sabe de quién es y no lleva miembro; si el tesorero lo indica, lleva el del miembro que la dio (ADR 0074). Sin miembro es una ofrenda normal: no se marca como anónima. Se cuenta aparte; ya no es el residuo del total menos los diezmos.
 _Avoid_: diezmo, donación
 
 **Transferencia**:
@@ -143,7 +147,7 @@ El diezmo en efectivo de una persona, familia o empresa. Se registra en el **Lib
 _Avoid_: ofrenda, comprobante
 
 **Efectivo suelto**:
-La ofrenda en efectivo que llegó sin sobre. Se registra en el **Libro** como una ofrenda en la cuenta Efectivo, en uno o varios movimientos. Los conteos de antes la anotaban en la reunión, con el concepto «Ofrenda suelta» si no llevaba otro; esos movimientos se ven y se corrigen como cualquier ofrenda.
+La ofrenda en efectivo que llegó sin sobre. Se registra en el **Libro** como una ofrenda en la cuenta Efectivo, en uno o varios movimientos, cada uno con su miembro si se indica. Los conteos de antes la anotaban en la reunión, con el concepto «Ofrenda suelta» si no llevaba otro; esos movimientos se ven y se corrigen como cualquier ofrenda.
 _Avoid_: caja menor, sobrante
 
 **Efectivo contado**:
@@ -183,7 +187,7 @@ Una quincena que quedó sin conciliación: las que hay entre la última concilia
 _Avoid_: quincena vencida, atraso
 
 **Acta**:
-Lo que queda de una conciliación cerrada y se lee como la hoja de la reunión: arriba, el resumen de la quincena en siete líneas (diezmos, ofrendas, total quincena, saldo anterior, total, repartido y lo que queda, que es el total menos lo repartido) junto a los presentes; debajo, los movimientos por bloques, cada uno con su subtotal y solo si tiene algo (diezmos por miembro en orden alfabético con los anónimos al final y el subtotal por cuenta, ofrendas, reparto con el diezmo de diezmos como primera línea y una fila por parte con plata; si el cierre pasó líneas al libro, al pie van lo disponible, lo repartido y lo que queda en el **Fondo General**, en total y por cuenta, y si no, el total repartido y lo que queda del resumen, como en las actas cerradas antes; otros gastos, traslados y anulaciones); al final, el **Control**. Los otros gastos y las anulaciones no cambian el resumen: solo salen en su bloque, salvo la anulación de una línea del reparto, que se descuenta de lo repartido. Por eso, cuando el cierre pasó líneas al libro, lo que queda al pie del bloque Reparto (el General al cerrar) puede no ser lo que queda del resumen (el total menos lo repartido). Desde un acta se pasa al **Acta anterior** y al **Acta siguiente**: las conciliaciones cerradas de la iglesia, por la fecha de la reunión. Se imprime o se guarda en PDF desde el navegador, en una hoja en blanco y negro con lugares para firmar a mano y la línea «Documento interno de la iglesia: contiene datos personales». No se guarda aparte: se arma con los movimientos que tomó, así que un acta ya cerrada se lee igual sin migrar datos. De cada presente guarda el nombre que tenía al cerrarse la conciliación, para que el acta no cambie si luego lo cambia.
+Lo que queda de una conciliación cerrada y se lee como la hoja de la reunión: arriba, el resumen de la quincena en siete líneas (diezmos, ofrendas, total quincena, saldo anterior, total, repartido y lo que queda, que es el total menos lo repartido) junto a los presentes; debajo, los movimientos por bloques, cada uno con su subtotal y solo si tiene algo (diezmos por miembro en orden alfabético con los anónimos al final y el subtotal por cuenta, ofrendas (con su miembro, si lo llevan), reparto con el diezmo de diezmos como primera línea y una fila por parte con plata; si el cierre pasó líneas al libro, al pie van lo disponible, lo repartido y lo que queda en el **Fondo General**, en total y por cuenta, y si no, el total repartido y lo que queda del resumen, como en las actas cerradas antes; otros gastos, traslados y anulaciones); al final, el **Control**. Los otros gastos y las anulaciones no cambian el resumen: solo salen en su bloque, salvo la anulación de una línea del reparto, que se descuenta de lo repartido. Por eso, cuando el cierre pasó líneas al libro, lo que queda al pie del bloque Reparto (el General al cerrar) puede no ser lo que queda del resumen (el total menos lo repartido). Desde un acta se pasa al **Acta anterior** y al **Acta siguiente**: las conciliaciones cerradas de la iglesia, por la fecha de la reunión. Se imprime o se guarda en PDF desde el navegador, en una hoja en blanco y negro con lugares para firmar a mano y la línea «Documento interno de la iglesia: contiene datos personales». No se guarda aparte: se arma con los movimientos que tomó, así que un acta ya cerrada se lee igual sin migrar datos. De cada presente guarda el nombre que tenía al cerrarse la conciliación, para que el acta no cambie si luego lo cambia.
 _Avoid_: informe, reporte
 
 **Anulado después**:
