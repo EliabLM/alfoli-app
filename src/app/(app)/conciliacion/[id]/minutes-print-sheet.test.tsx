@@ -261,6 +261,19 @@ describe('MinutesPrintSheet', () => {
     expect(rows('Anulaciones').map(([name]) => name)).toEqual(['Anula «Diezmo · Familia Ríos Prueba»', 'Anula «Diezmo · Anónimo»']);
   });
 
+  it('writes the name of the member next to an offering that has one, and nothing else on the one that has none (issue 360)', () => {
+    const rows_ = [
+      line({ concept: 'Ofrenda', memberName: 'Familia Ríos Prueba', ...money(150_000) }),
+      line({ concept: 'Ofrenda del culto', ...money(631_000) }),
+    ];
+    render(<MinutesPrintSheet {...props} minutes={{ ...props.minutes, sheet: { ...sheet, blocks: [block('OFFERINGS', rows_, 781_000)] } }} />);
+
+    expect(rows('Ofrendas').map(([name, account, amount]) => [name, account, amount])).toEqual([
+      ['Ofrenda · Familia Ríos Prueba', 'Efectivo', '$150.000'],
+      ['Ofrenda del culto', 'Efectivo', '$631.000'],
+    ]);
+  });
+
   it('says between parentheses what was reversed after the meeting, with no link on paper', () => {
     const rows_ = [
       line({ concept: 'Ofrenda repetida', laterReversal: { takenBy: { id: 'dec', title: 'Quincena del 31-dic-2026' } } }),

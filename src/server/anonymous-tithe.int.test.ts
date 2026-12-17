@@ -113,9 +113,9 @@ describe('the database keeps the rule even without the service', () => {
     await expect(insert(general, 'TITHE', memberId, true)).rejects.toThrow(/entries_anonymous_without_member/);
   });
 
-  it('refuses an offering with a member, and a member on any other fund', async () => {
-    await expect(insert(general, 'OFFERING', memberId, false)).rejects.toThrow(/only a tithe carries a member/);
-    await expect(insert(building, null, memberId, false)).rejects.toThrow(/only a tithe carries a member/);
+  it('accepts an offering with a member, and refuses a member on any other fund', async () => {
+    await expect(insert(general, 'OFFERING', memberId, false)).resolves.toMatchObject({ rowCount: 1 });
+    await expect(insert(building, null, memberId, false)).rejects.toThrow(/only a tithe or an offering carries a member/);
   });
 
   it('refuses an anonymous offering, and an anonymous income of any other fund', async () => {
@@ -133,14 +133,14 @@ describe('the database keeps the rule even without the service', () => {
     await expect(insert(general, 'TITHE', null, false)).rejects.toThrow(/a tithe carries its member or is anonymous/);
   });
 
-  it('refuses to turn a saved offering into one with a member', async () => {
+  it('refuses to turn a saved offering into an anonymous one', async () => {
     const saved = await recordIncome(db, a.treasurerId, { ...income(), fundId: general, incomeClass: 'OFFERING' });
 
     const update = asApp({ churchId: a.churchId }, (client) =>
-      client.query('UPDATE entries SET member_id = $1 WHERE id = $2', [memberId, saved.id]),
+      client.query('UPDATE entries SET anonymous = true WHERE id = $1', [saved.id]),
     );
 
-    await expect(update).rejects.toThrow(/only a tithe carries a member/);
+    await expect(update).rejects.toThrow(/only a tithe is anonymous/);
   });
 
   it('refuses a reversal that drops the mark of its original', async () => {

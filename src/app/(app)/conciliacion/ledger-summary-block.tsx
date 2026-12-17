@@ -25,7 +25,7 @@ const MISSING_ONE = 'Si falta alguno, regístrelo en el Libro y aquí aparece al
 const TRANSFERS_ADD_NOTHING = 'Un traslado no cambia el total: la plata solo pasa de un lugar a otro.';
 
 function lineName(line: LedgerRow): string {
-  if (line.reversal) return entryTitle(line);
+  if (line.reversal || line.incomeClass === 'OFFERING') return entryTitle(line);
   return line.memberName ?? (line.anonymous ? ANONYMOUS_TITHE : line.concept);
 }
 

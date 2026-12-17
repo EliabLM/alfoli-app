@@ -102,13 +102,16 @@ describe('the class of an income, chosen where the fund is (issue 162)', () => {
     expect(container.querySelector<HTMLInputElement>('input[name="fundId"]')?.value).toBe('f-gn');
   });
 
-  it('sends an offering as an income of the fund General of the class offering, without a member', async () => {
+  it('sends an offering as an income of the fund General of the class offering, without a member unless one is chosen', async () => {
     const { send } = refusingPanel();
     fireEvent.click(screen.getByRole('radio', { name: 'Ofrenda' }));
 
     expect(concept()).toBe('Ofrenda');
     expect(screen.queryByRole('combobox', { name: 'Miembro que diezma' })).toBeNull();
-    expect(await send()).toMatchObject({ fundId: 'f-gn', incomeClass: 'OFFERING', concept: 'Ofrenda' });
+    expect(screen.queryByRole('checkbox', { name: 'Anónimo' })).toBeNull();
+    const sent = await send();
+    expect(sent).toMatchObject({ fundId: 'f-gn', incomeClass: 'OFFERING', concept: 'Ofrenda', memberId: '' });
+    expect(sent).not.toHaveProperty('anonymous');
   });
 
   it('offers an old expense of a set-aside fund, being corrected, its own fund or the General (issue 173)', () => {
@@ -487,5 +490,115 @@ describe('una sola reacción por guardado aceptado (issue 269)', () => {
       await waitFor(() => expect(screen.getByLabelText<HTMLInputElement>('Monto').value).toBe(''));
       expect(onDone).toHaveBeenCalledTimes(attempt);
     }
+  });
+});
+
+describe('the member of an offering in the form (issue 360)', () => {
+  const picker = () => screen.getByRole<HTMLInputElement>('combobox', { name: '¿De quién? (opcional)' });
+
+  function refusing() {
+    const sent: Record<string, FormDataEntryValue>[] = [];
+    const save = async (_state: unknown, form: FormData) => {
+      sent.push(Object.fromEntries(form));
+      return { error: `Rechazo ${sent.length}`, done: 0 };
+    };
+    render(<Panel onDone={vi.fn()} save={save} />);
+    const send = async () => {
+      const refusal = `Rechazo ${sent.length + 1}`;
+      fireEvent.change(screen.getByLabelText('Monto'), { target: { value: '40000' } });
+      fireEvent.click(screen.getByRole('button', { name: 'Guardar' }));
+      await screen.findByText(refusal);
+      return sent.at(-1)!;
+    };
+    return { send };
+  }
+
+  const choose = () => {
+    fireEvent.change(picker(), { target: { value: 'ana' } });
+    fireEvent.click(screen.getByRole('option', { name: /Ana Prueba/ }));
+  };
+
+  it('shows «¿De quién? (opcional)» with the class Ofrenda, and only then', () => {
+    render(<Panel onDone={vi.fn()} />);
+    expect(screen.queryByRole('combobox', { name: '¿De quién? (opcional)' })).toBeNull();
+
+    fireEvent.click(screen.getByRole('radio', { name: 'Ofrenda' }));
+    expect(picker().value).toBe('');
+
+    fireEvent.click(screen.getByRole('radio', { name: 'Diezmo' }));
+    expect(screen.queryByRole('combobox', { name: '¿De quién? (opcional)' })).toBeNull();
+  });
+
+  it('sends the member chosen for an offering, without the anonymous mark', async () => {
+    const { send } = refusing();
+    fireEvent.click(screen.getByRole('radio', { name: 'Ofrenda' }));
+    choose();
+
+    const sent = await send();
+
+    expect(sent).toMatchObject({ incomeClass: 'OFFERING', memberId: 'm1' });
+    expect(sent).not.toHaveProperty('anonymous');
+  });
+
+  it('keeps the member when the class changes from Ofrenda to Diezmo and back', async () => {
+    const { send } = refusing();
+    fireEvent.click(screen.getByRole('radio', { name: 'Ofrenda' }));
+    choose();
+
+    fireEvent.click(screen.getByRole('radio', { name: 'Diezmo' }));
+    expect(screen.getByText('Ana Prueba')).toBeTruthy();
+    expect(screen.getByRole('checkbox', { name: 'Anónimo' })).toBeTruthy();
+    expect(await send()).toMatchObject({ incomeClass: 'TITHE', memberId: 'm1' });
+
+    fireEvent.click(screen.getByRole('radio', { name: 'Ofrenda' }));
+    expect(screen.getByText('Ana Prueba')).toBeTruthy();
+    expect(await send()).toMatchObject({ incomeClass: 'OFFERING', memberId: 'm1' });
+  });
+
+  it('keeps the member when a tithe becomes an offering', async () => {
+    const { send } = refusing();
+    fireEvent.click(screen.getByRole('radio', { name: 'Diezmo' }));
+    fireEvent.change(screen.getByRole('combobox', { name: 'Miembro que diezma' }), { target: { value: 'ana' } });
+    fireEvent.click(screen.getByRole('option', { name: /Ana Prueba/ }));
+
+    fireEvent.click(screen.getByRole('radio', { name: 'Ofrenda' }));
+
+    expect(screen.getByText('Ana Prueba')).toBeTruthy();
+    expect(await send()).toMatchObject({ incomeClass: 'OFFERING', memberId: 'm1' });
+  });
+
+  it('drops the anonymous mark of a tithe that becomes an offering, which is not anonymous', async () => {
+    const { send } = refusing();
+    fireEvent.click(screen.getByRole('radio', { name: 'Diezmo' }));
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Anónimo' }));
+
+    fireEvent.click(screen.getByRole('radio', { name: 'Ofrenda' }));
+
+    const sent = await send();
+    expect(sent).toMatchObject({ incomeClass: 'OFFERING', memberId: '' });
+    expect(sent).not.toHaveProperty('anonymous');
+  });
+
+  it('starts a saved offering with its member, which can be changed or removed', () => {
+    render(
+      <EntryForm
+        type="INCOME"
+        initial={{ ...NOTHING, concept: 'Ofrenda', amount: '5.000', fundId: 'f-gn', incomeClass: 'OFFERING', memberId: 'm1' }}
+        funds={FUNDS_OF_PANEL}
+        accounts={ACCOUNTS}
+        ministries={[]}
+        lineItems={[]}
+        members={[{ id: 'm1', name: 'Ana Prueba', type: 'PERSON', active: true }]}
+        actions={{ INCOME: async () => ({ error: null, done: 0 }), EXPENSE: async () => ({ error: null, done: 0 }) }}
+        label="Editar"
+        layout="page"
+        footer={() => <button type="submit">Guardar</button>}
+        onDone={vi.fn()}
+      />,
+    );
+
+    expect(screen.getByText('Ana Prueba')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Cambiar miembro' }));
+    expect(picker().value).toBe('');
   });
 });

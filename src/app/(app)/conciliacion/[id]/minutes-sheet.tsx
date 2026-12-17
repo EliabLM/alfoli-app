@@ -94,6 +94,8 @@ export function rowWords(
   switch (kind) {
     case 'TITHES':
       return { title: row.memberName ?? 'Anónimo', amount: row.net, account: row.accountName };
+    case 'OFFERINGS':
+      return { title: row.concept, detail: row.memberName ?? undefined, amount: row.net, account: row.accountName };
     case 'OTHER_INCOMES':
       return { title: row.concept, detail: row.fundName, amount: row.net, account: row.accountName };
     case 'DISTRIBUTION': {

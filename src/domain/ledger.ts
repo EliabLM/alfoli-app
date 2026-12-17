@@ -169,6 +169,12 @@ const NO_GIVER_ERROR = 'Elija el miembro o marque Anónimo.';
 
 const NO_CLASS_ERROR = 'Elija Diezmo u Ofrenda.';
 
+function memberError(members: readonly Member[], memberId: string): string[] {
+  const member = members.find((candidate) => candidate.id === memberId);
+  if (!member) return ['El miembro no existe.'];
+  return member.active ? [] : [`El miembro «${member.name}» está inactivo: actívelo o elija otro.`];
+}
+
 export function planIncome(
   catalogs: EntryCatalogs & { members?: readonly Member[] },
   input: IncomeInput,
@@ -196,16 +202,10 @@ export function planIncome(
       } else if (!memberId) {
         errors.push(NO_GIVER_ERROR);
       } else {
-        const member = members.find((candidate) => candidate.id === memberId);
-        if (!member) errors.push('El miembro no existe.');
-        else if (!member.active) errors.push(`El miembro «${member.name}» está inactivo: actívelo o elija otro.`);
+        errors.push(...memberError(members, memberId));
       }
     } else if (memberId) {
-      errors.push(
-        kind === 'OFFERING'
-          ? 'La ofrenda no se identifica con un miembro: déjela sin miembro.'
-          : 'Solo el diezmo lleva miembro.',
-      );
+      errors.push(...(kind === 'OFFERING' ? memberError(members, memberId) : ['Solo el diezmo y la ofrenda llevan miembro.']));
     }
   }
 

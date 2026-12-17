@@ -135,6 +135,7 @@ export function MemberPicker({
   anonymous,
   onAnonymous,
   error,
+  kind = 'TITHE',
 }: {
   members: Member[];
   member: Member | null;
@@ -142,6 +143,7 @@ export function MemberPicker({
   anonymous: boolean;
   onAnonymous: (anonymous: boolean) => void;
   error?: string;
+  kind?: 'TITHE' | 'OFFERING';
 }) {
   const id = useId();
   const [query, setQuery] = useState('');
@@ -152,10 +154,12 @@ export function MemberPicker({
   const shown = open ? found.slice(0, MAX_RESULTS) : [];
   const newName = normalizeName(query);
   const offersNew = open && newName !== '' && found.length === 0 && deactivated.length === 0;
-  const options = open ? 1 + shown.length + (offersNew ? 1 : 0) : 0;
-  const first = !query.trim() ? 0 : options > 1 ? 1 : -1;
+  const withAnonymous = kind === 'TITHE';
+  const lead = withAnonymous ? 1 : 0;
+  const options = open ? lead + shown.length + (offersNew ? 1 : 0) : 0;
+  const first = !query.trim() ? (withAnonymous ? 0 : -1) : options > lead ? lead : -1;
   const active = Math.min(moved ?? first, options - 1);
-  const createIndex = shown.length + 1;
+  const createIndex = shown.length + lead;
   const [creating, setCreating] = useState<string | null>(null);
   const [created, setCreated] = useState(0);
   const optionId = (index: number) => `${id}-option-${index}`;
@@ -195,8 +199,8 @@ export function MemberPicker({
       setOpen(false);
       setMoved(null);
     } else if (key === 'Enter') {
-      if (active === 0) mark(true);
-      else if (shown[active - 1]) pick(shown[active - 1]);
+      if (withAnonymous && active === 0) mark(true);
+      else if (shown[active - lead]) pick(shown[active - lead]);
       else if (offersNew && active === createIndex) setCreating(query);
     } else if (!open) {
       setOpen(true);
@@ -211,20 +215,22 @@ export function MemberPicker({
     <div className="space-y-1.5">
       <div className="flex min-h-11 items-center justify-between gap-3">
         <label htmlFor={`${id}-member`} className="block text-sm font-medium">
-          Miembro que diezma
+          {withAnonymous ? 'Miembro que diezma' : '¿De quién? (opcional)'}
         </label>
-        <label className="flex min-h-11 cursor-pointer items-center gap-2 text-[15px] font-medium">
-          <input
-            ref={(box) => {
-              if (box) box.defaultChecked = anonymous;
-            }}
-            type="checkbox"
-            checked={anonymous}
-            onChange={(event) => mark(event.target.checked)}
-            className="size-5 accent-primary"
-          />
-          Anónimo
-        </label>
+        {withAnonymous && (
+          <label className="flex min-h-11 cursor-pointer items-center gap-2 text-[15px] font-medium">
+            <input
+              ref={(box) => {
+                if (box) box.defaultChecked = anonymous;
+              }}
+              type="checkbox"
+              checked={anonymous}
+              onChange={(event) => mark(event.target.checked)}
+              className="size-5 accent-primary"
+            />
+            Anónimo
+          </label>
+        )}
       </div>
       <input type="hidden" name="memberId" value={member?.id ?? ''} />
       {anonymous && <input type="hidden" name="anonymous" value="on" />}
@@ -275,7 +281,7 @@ export function MemberPicker({
             />
           </div>
           <div id={`${id}-matches`} role="listbox" aria-label="Coincidencias">
-            {open && (
+            {open && withAnonymous && (
               <button
                 id={optionId(0)}
                 type="button"
@@ -292,13 +298,13 @@ export function MemberPicker({
             {shown.map((candidate, index) => (
               <button
                 key={candidate.id}
-                id={optionId(index + 1)}
+                id={optionId(index + lead)}
                 type="button"
                 role="option"
-                aria-selected={index + 1 === active}
+                aria-selected={index + lead === active}
                 tabIndex={-1}
                 onClick={() => pick(candidate)}
-                className={optionClassName(index + 1 === active, 'gap-1')}
+                className={optionClassName(index + lead === active, 'gap-1')}
               >
                 <span className="min-w-0 break-words">{candidate.name}</span>
                 <span className="shrink-0 text-muted-foreground">· {memberTypeWord(candidate.type)}</span>
@@ -461,7 +467,8 @@ export function EntryForm({
     setFundId(next.fundId);
     setIncomeClass(next.incomeClass);
     const same = next.fundId === initial.fundId && next.incomeClass === (initial.incomeClass ?? '');
-    setMember(same ? ownMember : null);
+    const carriesMember = isIncomeClass(next.incomeClass) && isIncomeClass(incomeClass);
+    setMember(same ? ownMember : carriesMember ? member : null);
     setAnonymous(same && (initial.anonymous ?? false));
   }
 
@@ -566,8 +573,9 @@ export function EntryForm({
           </div>
         )}
 
-        {kind === 'TITHE' && (
+        {(kind === 'TITHE' || kind === 'OFFERING') && (
           <MemberPicker
+            kind={kind}
             members={members}
             member={member}
             onPick={pickMember}

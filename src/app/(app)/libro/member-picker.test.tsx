@@ -167,3 +167,72 @@ describe('the anonymous tithe in the search (spec 113, story 27)', () => {
     expect(onAnonymous).not.toHaveBeenCalled();
   });
 });
+
+describe('MemberPicker of an offering (issue 360)', () => {
+  function offeringPicker(onPick = vi.fn()) {
+    function Offering() {
+      const [chosen, setChosen] = useState<Member | null>(null);
+      return (
+        <MemberPicker
+          kind="OFFERING"
+          members={MEMBERS}
+          member={chosen}
+          anonymous={false}
+          onAnonymous={vi.fn()}
+          onPick={(next) => {
+            setChosen(next);
+            onPick(next);
+          }}
+        />
+      );
+    }
+    render(<Offering />);
+    return screen.getByRole<HTMLInputElement>('combobox', { name: '¿De quién? (opcional)' });
+  }
+
+  it('asks «¿De quién? (opcional)» and offers no anonymous mark, which is only of a tithe', () => {
+    offeringPicker();
+
+    expect(screen.queryByRole('checkbox', { name: 'Anónimo' })).toBeNull();
+    expect(screen.queryByRole('combobox', { name: 'Miembro que diezma' })).toBeNull();
+    expect(screen.queryByRole('option', { name: /Diezmo anónimo/ })).toBeNull();
+  });
+
+  it('starts empty, with no member chosen and no list open until something is typed', () => {
+    const search = offeringPicker();
+
+    expect(search.value).toBe('');
+    expect(document.querySelector<HTMLInputElement>('input[name="memberId"]')?.value).toBe('');
+    expect(document.querySelector('input[name="anonymous"]')).toBeNull();
+  });
+
+  it('picks the first match with Enter and the arrows, as the tithe does, without an anonymous option in the way', () => {
+    const onPick = vi.fn();
+    const search = offeringPicker(onPick);
+
+    fireEvent.change(search, { target: { value: 'prueba' } });
+    expect(screen.getAllByRole('option').map((option) => option.textContent)).toEqual([
+      'Ana Prueba· persona',
+      'Beto Prueba· persona',
+      'Carla Prueba· persona',
+    ]);
+    fireEvent.keyDown(search, { key: 'ArrowDown' });
+    fireEvent.keyDown(search, { key: 'Enter' });
+
+    expect(onPick).toHaveBeenCalledWith(MEMBERS[1]);
+    expect(document.querySelector<HTMLInputElement>('input[name="memberId"]')?.value).toBe('2');
+  });
+
+  it('lets the member chosen be changed, and offers to create a new one when nobody matches', () => {
+    const onPick = vi.fn();
+    const search = offeringPicker(onPick);
+    fireEvent.change(search, { target: { value: 'ana' } });
+    fireEvent.click(screen.getByRole('option', { name: /Ana Prueba/ }));
+
+    fireEvent.click(screen.getByRole('button', { name: 'Cambiar miembro' }));
+    expect(onPick).toHaveBeenLastCalledWith(null);
+
+    fireEvent.change(screen.getByRole('combobox', { name: '¿De quién? (opcional)' }), { target: { value: 'Zoe Nueva' } });
+    expect(screen.getByRole('option', { name: 'Crear «Zoe Nueva»' })).toBeTruthy();
+  });
+});

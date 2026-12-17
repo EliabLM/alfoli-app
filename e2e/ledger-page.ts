@@ -55,7 +55,7 @@ export async function recordIncome(page: Page, { kind, amount, account = 'Efecti
   const form = await openRecord(page, 'Ingreso');
   await pickFund(form, kind);
   if (member) {
-    await form.getByLabel('Miembro que diezma').fill(member.slice(0, 5));
+    await form.getByLabel(kind === 'Ofrenda' ? '¿De quién? (opcional)' : 'Miembro que diezma').fill(member.slice(0, 5));
     await form.getByRole('option', { name: new RegExp(member) }).click();
   } else if (kind === 'Diezmo') {
     await form.getByRole('checkbox', { name: 'Anónimo' }).check();
