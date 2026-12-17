@@ -165,13 +165,15 @@ export const NO_TITHES: TitheFigures = { titheCount: 0, lastTitheOn: null, total
 export function titheFiguresByMember(entries: readonly TitheSourceEntry[]): Map<string, TitheFigures> {
   const reversed = new Set(entries.flatMap(({ reversesId }) => (reversesId ? [reversesId] : [])));
   const figures = new Map<string, TitheFigures>();
-  for (const { id, type, incomeClass, memberId, date } of entries) {
-    if (type !== 'INCOME' || incomeClass !== 'TITHE' || !memberId || reversed.has(id)) continue;
+  for (const { id, type, incomeClass, memberId, date, amount } of entries) {
+    if (type !== 'INCOME' || !memberId || reversed.has(id)) continue;
+    if (incomeClass !== 'TITHE' && incomeClass !== 'OFFERING') continue;
     const current = figures.get(memberId) ?? NO_TITHES;
+    const isTithe = incomeClass === 'TITHE';
     figures.set(memberId, {
-      titheCount: current.titheCount + 1,
-      lastTitheOn: current.lastTitheOn && current.lastTitheOn > date ? current.lastTitheOn : date,
-      total: 0n,
+      titheCount: current.titheCount + (isTithe ? 1 : 0),
+      lastTitheOn: isTithe && !(current.lastTitheOn && current.lastTitheOn > date) ? date : current.lastTitheOn,
+      total: current.total + amount,
     });
   }
   return figures;
