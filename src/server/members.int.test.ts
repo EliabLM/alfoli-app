@@ -6,12 +6,16 @@ import { createDb } from './db';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import {
+  closeReconciliation,
   createMember,
+  getMemberPage,
   listFunds,
   listMemberSummaries,
   listMembers,
   NotAllowedError,
+  openReconciliation,
   recordIncome,
+  reverseEntry,
   setMemberActive,
   TreasuryError,
   updateMember,
@@ -355,5 +359,89 @@ describe('the name of a company (issue 336)', () => {
   it('turns it into a family once the name fits', async () => {
     const company = await create('Gómez & Hijos', 'COMPANY');
     expect(await updateMember(db, a.treasurerId, company.id, { name: 'Gómez Ruiz', type: 'FAMILY' })).toEqual({ ...company, name: 'Gómez Ruiz', type: 'FAMILY' });
+  });
+});
+
+describe('tithe figures of a member without the reversed ones', () => {
+  const general = async () => (await listFunds(db, a.treasurerId)).find((fund) => fund.kind === 'GENERAL')!.id;
+  const give = async (memberId: string, date: string, incomeClass: 'TITHE' | 'OFFERING' = 'TITHE') =>
+    recordIncome(db, a.treasurerId, {
+      date,
+      concept: '',
+      amount: '50.000',
+      fundId: await general(),
+      incomeClass,
+      accountId: a.cashId,
+      ...(incomeClass === 'TITHE' && { memberId }),
+    });
+  const reverse = (id: string) => reverseEntry(db, a.treasurerId, id, { reason: 'Se anotó dos veces.' }, new Date('2026-12-20T15:00:00Z'));
+  const close = async (when: string) => {
+    const { id } = await openReconciliation(db, a.treasurerId, new Date(when));
+    await closeReconciliation(db, a.treasurerId, { reconciliationId: id, attendeeIds: [a.treasurerId] });
+  };
+  const figuresOf = async (id: string) => {
+    const row = (await listMemberSummaries(db, a.pastorId)).find((member) => member.id === id)!;
+    return { titheCount: row.titheCount, lastTitheOn: row.lastTitheOn };
+  };
+
+  it('does not count a tithe whose reversal is still pending', async () => {
+    const ana = await createMember(db, a.treasurerId, { name: 'Ana Gómez', type: 'PERSON' });
+    await give(ana.id, '2026-11-15');
+    const last = await give(ana.id, '2026-12-06');
+    await close('2026-12-08T20:00:00Z');
+    await reverse(last.id);
+
+    expect(await figuresOf(ana.id)).toEqual({ titheCount: 1, lastTitheOn: '2026-11-15' });
+  });
+
+  it('does not count a tithe whose reversal is already reconciled', async () => {
+    const ana = await createMember(db, a.treasurerId, { name: 'Ana Gómez', type: 'PERSON' });
+    await give(ana.id, '2026-11-15');
+    const last = await give(ana.id, '2026-12-06');
+    await close('2026-12-08T20:00:00Z');
+    await reverse(last.id);
+    await close('2026-12-22T20:00:00Z');
+
+    expect(await figuresOf(ana.id)).toEqual({ titheCount: 1, lastTitheOn: '2026-11-15' });
+  });
+
+  it('takes the last tithe that was not reversed even if an earlier one was reversed after it', async () => {
+    const ana = await createMember(db, a.treasurerId, { name: 'Ana Gómez', type: 'PERSON' });
+    const first = await give(ana.id, '2026-11-01');
+    await give(ana.id, '2026-11-22');
+    await close('2026-12-08T20:00:00Z');
+    await reverse(first.id);
+
+    expect(await figuresOf(ana.id)).toEqual({ titheCount: 1, lastTitheOn: '2026-11-22' });
+  });
+
+  it('shows no tithes and no date when every one was reversed', async () => {
+    const ana = await createMember(db, a.treasurerId, { name: 'Ana Gómez', type: 'PERSON' });
+    const only = await give(ana.id, '2026-11-15');
+    await close('2026-12-08T20:00:00Z');
+    await reverse(only.id);
+
+    expect(await figuresOf(ana.id)).toEqual({ titheCount: 0, lastTitheOn: null });
+  });
+
+  it('is not changed by an offering, and the page figures are net for its own rows', async () => {
+    const ana = await createMember(db, a.treasurerId, { name: 'Ana Gómez', type: 'PERSON' });
+    const caleb = await createMember(db, a.treasurerId, { name: 'Caleb Ríos', type: 'PERSON' });
+    for (const letter of 'ABCDEFGHIJKLMNOPQRSTUVWXYZ') {
+      await createMember(db, a.treasurerId, { name: `Relleno ${letter}`, type: 'PERSON' });
+    }
+    await give(ana.id, '2026-11-15');
+    await give(ana.id, '2026-12-06', 'OFFERING');
+    const calebs = await give(caleb.id, '2026-10-04');
+    await close('2026-12-08T20:00:00Z');
+    await reverse(calebs.id);
+
+    const { page } = await getMemberPage(db, a.pastorId);
+
+    expect(page.rows).toHaveLength(28);
+    expect(page.rows.slice(0, 2)).toEqual([
+      { ...ana, titheCount: 1, lastTitheOn: '2026-11-15' },
+      { ...caleb, titheCount: 0, lastTitheOn: null },
+    ]);
   });
 });
