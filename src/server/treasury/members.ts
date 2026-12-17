@@ -3,7 +3,9 @@ import {
   planMemberActive,
   planMemberUpdate,
   planNewMember,
+  NO_TITHES,
   searchMembers,
+  titheFiguresByMember,
   type Member,
   type MemberChangeResult,
 } from '@/domain/members';
@@ -37,21 +39,12 @@ export function listMembers(
 export type MemberSummary = Member & { titheCount: number; lastTitheOn: string | null };
 
 async function withTithes(tx: Tx, members: Member[]): Promise<MemberSummary[]> {
-  const tithes = await tx.entry.groupBy({
-    by: ['memberId'],
-    where: { type: 'INCOME', memberId: { in: members.map((member) => member.id) } },
-    _count: { _all: true },
-    _max: { date: true },
+  const entries = await tx.entry.findMany({
+    where: { type: { in: ['INCOME', 'REVERSAL'] }, memberId: { in: members.map((member) => member.id) } },
+    select: { id: true, type: true, incomeClass: true, memberId: true, date: true, reversesId: true },
   });
-  const byMember = new Map(tithes.map((row) => [row.memberId, row]));
-  return members.map((member) => {
-    const row = byMember.get(member.id);
-    return {
-      ...member,
-      titheCount: row?._count._all ?? 0,
-      lastTitheOn: row?._max.date?.toISOString().slice(0, 10) ?? null,
-    };
-  });
+  const figures = titheFiguresByMember(entries.map((entry) => ({ ...entry, date: entry.date.toISOString().slice(0, 10) })));
+  return members.map((member) => ({ ...member, ...(figures.get(member.id) ?? NO_TITHES) }));
 }
 
 export function listMemberSummaries(db: Db, userId: string): Promise<MemberSummary[]> {
