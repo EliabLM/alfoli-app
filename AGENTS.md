@@ -28,6 +28,7 @@ Antes de trabajar, lee `GLOSSARY.md` y `docs/agents/` (issue tracker, etiquetas 
 - **Bitácora:** append-only. El rol de la app no tiene `UPDATE` ni `DELETE` sobre ella.
 - **Aviso de privacidad:** toda página nueva va dentro de `src/app/(app)/`, cuyo `layout.tsx` exige el aviso aceptado; toda server action que escriba comprueba también el aviso, porque el layout no la protege.
 - **Flags:** todo ticket que agrega una función visible o una acción nueva la declara en `src/domain/flag-registry.ts`, la rechaza en el servicio con `flags.require` (o `flags.requirePublic`) y la esconde en la UI (`flag` en `navigation.ts`, `requireFlagOn`, `getEnabledFlags`). Se encienden y apagan con `scripts/flags.ts`, que deja la bitácora. El registro de producción no lleva flags de prueba: las pruebas arman el suyo con `createFlags`. Cómo, con ejemplos: ADR 0075.
+- **Estado de la iglesia:** solo una iglesia `ACTIVE` escribe. Toda escritura de un servicio pasa por `asTreasurer`, `inActiveChurchOf` o `requireActiveChurch`, que la rechaza si está en revisión o retirada (ADR 0076).
 - **Pastores:** solo leen, con detalle.
 - **Datos:** el repo es público. Nada de nombres de miembros, montos ni datos reales de la iglesia piloto en código, pruebas, issues o PR. Los datos de prueba son inventados.
 - **TDD estricto** (skill `tdd`): commit `test` en RED antes del `feat`/`fix`, con la evidencia RED → GREEN en el PR.
@@ -38,6 +39,8 @@ Antes de trabajar, lee `GLOSSARY.md` y `docs/agents/` (issue tracker, etiquetas 
 | Español (UI y documentos) | Inglés (código) |
 | --- | --- |
 | Iglesia | `Church` |
+| Datos de la iglesia | `ChurchDetails` (`nit`, `city`, `address`, `phone`, `email`, `representative`, `contact`) |
+| Estado de la iglesia | `ChurchStatus` (`PENDING` en revisión, `ACTIVE` activa, `WITHDRAWN` retirada) |
 | Tesorero | `Treasurer` |
 | Pastor | `Pastor` |
 | Miembro | `Member` |

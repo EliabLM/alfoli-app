@@ -8,6 +8,14 @@ Vocabulario del dominio de Alfolí, la webapp de contabilidad para iglesias. El 
 Una congregación que lleva su propia contabilidad y es cliente del producto. Una denominación con varias congregaciones se maneja como varias iglesias.
 _Avoid_: cliente, organización, tenant, empresa
 
+**Datos de la iglesia**:
+Lo que la iglesia dice de sí misma para sus textos legales: nombre, NIT (opcional), ciudad, dirección, teléfono, correo, representante legal o pastor responsable y contacto para consultas y reclamos (opcional). Los edita el tesorero en una pantalla que ve también el pastor, solo para leer. Cada cambio queda en la **Bitácora**. En el código son `ChurchDetails`, con `nit`, `city`, `address`, `phone`, `email`, `representative` y `contact`.
+_Avoid_: perfil de la iglesia, ficha
+
+**Estado de la iglesia**:
+En qué punto está la iglesia ante Alfolí: **en revisión** (`PENDING`), a la espera de que Alfolí la active; **activa** (`ACTIVE`), la única que escribe; o **retirada** (`WITHDRAWN`), que ya no usa Alfolí y cuyos datos se borran 30 días después. Las dos últimas, sin activar, solo leen: un rechazo dice «Su iglesia está en revisión: todavía no puede registrar nada.» o «Esta iglesia ya no usa Alfolí.». En el código es `ChurchStatus`.
+_Avoid_: suspendida, inactiva, bloqueada
+
 **Tesorero**:
 La persona que lleva los libros de la iglesia y registra los movimientos. En v1 es el único rol que escribe; normalmente es un voluntario, no un contador.
 _Avoid_: administrador, contador, usuario
