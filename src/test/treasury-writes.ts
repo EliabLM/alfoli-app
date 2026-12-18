@@ -50,6 +50,8 @@ export function treasuryWrites(db: Db): Record<string, (userId: string) => Promi
 export const NOT_WRITES = new Set([
   'asTreasurer',
   'inChurchOf',
+  'inActiveChurchOf',
+  'requireActiveChurch',
   'orThrow',
   'orNameTaken',
   'orTaken',

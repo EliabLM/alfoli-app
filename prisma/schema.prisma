@@ -17,9 +17,25 @@ datasource db {
 // Church tables (church_id + forced RLS)
 // ---------------------------------------------------------------------------
 
+enum ChurchStatus {
+  PENDING
+  ACTIVE
+  WITHDRAWN
+}
+
 model Church {
   id                 String              @id @db.Uuid
   name               String
+  status             ChurchStatus        @default(ACTIVE)
+  nit                String?
+  city               String?
+  address            String?
+  phone              String?
+  email              String?
+  representative     String?
+  contact            String?
+  activatedAt        DateTime?           @map("activated_at") @db.Timestamptz(3)
+  withdrawnAt        DateTime?           @map("withdrawn_at") @db.Timestamptz(3)
   createdAt          DateTime            @default(now()) @map("created_at") @db.Timestamptz(3)
   memberships        Membership[]
   funds              Fund[]

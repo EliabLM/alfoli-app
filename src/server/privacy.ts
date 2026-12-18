@@ -3,6 +3,7 @@ import { PRIVACY_NOTICE_VERSION } from '@/domain/privacy';
 import { writeAuditLog } from './audit';
 import type { Db } from './db';
 import { enterChurch } from './tenancy';
+import { requireActiveChurch } from './treasury';
 
 export class PrivacyNoticeError extends Error {
   constructor(message: string) {
@@ -27,6 +28,7 @@ export function acceptPrivacyNotice(db: Db, input: { churchId: string; userId: s
   const { churchId, userId } = input;
   return db.$transaction(async (tx) => {
     await enterChurch(tx, churchId);
+    await requireActiveChurch(tx, churchId);
     const membership = await tx.membership.findFirst({ where: { churchId, userId }, select: { role: true } });
     if (membership?.role !== 'TREASURER') {
       throw new PrivacyNoticeError('Solo el tesorero de la iglesia puede aceptar el aviso de privacidad.');

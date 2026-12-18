@@ -11,7 +11,7 @@ import {
 } from '@/domain/team';
 import type { Db } from '../db';
 import { enterChurch, type Tx } from '../tenancy';
-import { asTreasurer, inChurchOf, orThrow, orTaken, TreasuryError } from './context';
+import { asTreasurer, inChurchOf, orThrow, orTaken, requireActiveChurch, TreasuryError } from './context';
 
 export type TeamMember = TeamPerson & { membershipId: string; userId: string; since: Date };
 export type InvitationRow = {
@@ -146,6 +146,7 @@ export async function acceptInvitation(
   input: { name: string; password: string },
 ): Promise<{ userId: string; email: string }> {
   const accepted = await withInvitation(db, token, async (tx, invitation) => {
+    await requireActiveChurch(tx, invitation.churchId);
     if (invitationStatus(invitation, new Date()) !== 'pending') throw new TreasuryError([UNUSABLE]);
     const { name, password } = orThrow(planAcceptance(input));
     if (await tx.user.findUnique({ where: { email: invitation.email }, select: { id: true } })) {
