@@ -538,3 +538,27 @@ describe('a change of the title of a reconciliation (issue 332)', () => {
     expect(describeChanges(before, after, {})).toEqual([{ field: 'Título', before: 'Quincena del 15-dic-2026', after: 'Reunión inventada' }]);
   });
 });
+
+describe('a flag change in the log of a church', () => {
+  it('reads as turning a function on or off', () => {
+    expect(describeAction({ action: 'flag.enabled' })).toMatchObject({
+      sentence: 'encendió una función',
+      badge: 'Encendió una función',
+      title: 'Función encendida',
+      tone: 'edit',
+    });
+    expect(describeAction({ action: 'flag.disabled' })).toMatchObject({
+      sentence: 'apagó una función',
+      title: 'Función apagada',
+      tone: 'edit',
+    });
+  });
+
+  it('shows the function, its state and the operator in Spanish', () => {
+    expect(describeChanges({ enabled: false }, { flag: 'some-flag', enabled: true, operator: 'ops' }, {}, 'ChurchFeatureFlag')).toEqual([
+      { field: 'Encendida', before: 'No', after: 'Sí' },
+      { field: 'Función', before: null, after: 'some-flag' },
+      { field: 'Operador', before: null, after: 'ops' },
+    ]);
+  });
+});
