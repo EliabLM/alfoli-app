@@ -16,6 +16,7 @@ import { NotAllowedError } from './treasury/context';
 export const SYSTEM_USER_ID = 'system';
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const PUBLIC_OFF = 'Esta función todavía no está disponible.';
 const NO_CHURCH = 'No hay una iglesia con ese id.';
 
 export class FlagChangeError extends Error {
@@ -26,8 +27,11 @@ export class FlagChangeError extends Error {
 }
 
 export class FlagOffError extends NotAllowedError {
-  constructor(readonly flag: string) {
-    super('Esta función todavía no está disponible para su iglesia.');
+  constructor(
+    readonly flag: string,
+    message = 'Esta función todavía no está disponible para su iglesia.',
+  ) {
+    super(message);
     this.name = 'FlagOffError';
   }
 }
@@ -167,8 +171,8 @@ export function createFlags<const R extends FlagRegistry>(registry: R) {
     },
 
     async requirePublic(db: Db, key: PublicKeyOf<R>): Promise<void> {
-      void db;
-      void key;
+      const general = await db.featureFlag.findUnique({ where: { key } });
+      if (!resolveFlag(registry, key, { general: general?.enabled })) throw new FlagOffError(key, PUBLIC_OFF);
     },
 
     async isPublicEnabled(db: Db, key: PublicKeyOf<R>): Promise<boolean> {
