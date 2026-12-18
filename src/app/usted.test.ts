@@ -34,6 +34,10 @@ const TU_PATTERN = new RegExp(`(?<![\\p{L}\\p{N}_-])(${TU_FORMS.join('|')})(?![\
 const THIRD_PERSON = [
   'guarda y vuelve al buscador',
   'vuelve a salir en el reparto',
+  'Usted no acepta nada: los acepta el tesorero',
+  'Dos los acepta en nombre',
+  'Lo acepta la iglesia',
+  'Lo acepta usted',
 ];
 
 const SRC = join(process.cwd(), 'src');
