@@ -52,6 +52,7 @@ async function openFromList(page: Page, name: string) {
   await page.goto(`/miembros?buscar=${encodeURIComponent(name)}`);
   await lineOf(page, name).getByRole('link').first().click();
   await expect(page).toHaveURL(/\/miembros\/[0-9a-f-]{36}\?buscar=/);
+  await page.goto(`${page.url()}&anio=todos`);
   await expect(page.getByRole('heading', { level: 1, name })).toBeVisible();
 }
 
