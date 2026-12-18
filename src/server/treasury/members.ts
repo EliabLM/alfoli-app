@@ -11,8 +11,9 @@ import {
 } from '@/domain/members';
 import { centsFromDecimal, type Cents } from '@/domain/money';
 import { memberPage, type MemberPage, type MemberPageRequest } from '@/domain/member-page';
-import { memberHistory, type FilteredHistory, type HistoryPageRequest } from '@/domain/member-history';
+import { memberHistoryPage, type FilteredHistory, type HistoryPageRequest } from '@/domain/member-history';
 import type { Page } from '@/domain/pagination';
+import { localDate } from '@/domain/time';
 import type { Db } from '../db';
 import type { Tx } from '../tenancy';
 import { asTreasurer, changedFields, inChurchOf, orThrow, orTaken, type WriteContext } from './context';
@@ -154,7 +155,6 @@ export function getMemberHistory(
     const found = (await loadMembers(tx)).find((member) => member.id === memberId);
     if (!found) return null;
     const entries = await loadMemberEntries(tx, [found.id]);
-    const { lines, totals } = memberHistory(found.id, entries);
     const [accounts, reconciliations] = await Promise.all([
       tx.moneyAccount.findMany({ select: { id: true, name: true } }),
       tx.reconciliation.findMany({
@@ -164,12 +164,7 @@ export function getMemberHistory(
     ]);
     return {
       member: { ...found, ...(titheFiguresByMember(entries).get(found.id) ?? NO_TITHES) },
-      page: { rows: lines, total: lines.length, nextCursor: null },
-      totals,
-      years: [],
-      period: { year: 'ALL' },
-      query: '',
-      recorded: lines.length,
+      ...memberHistoryPage(found.id, entries, { ...request, currentYear: Number(localDate(now).slice(0, 4)) }),
       revision,
       accounts: Object.fromEntries(accounts.map(({ id, name }) => [id, name])),
       fortnights: Object.fromEntries(reconciliations.map(({ id, fortnight }) => [id, fortnight.toISOString().slice(0, 10)])),
