@@ -29,6 +29,7 @@ describe('createChurch', () => {
       id: churchId,
       name: 'Iglesia Monte de Prueba',
       role: 'TREASURER',
+      status: 'ACTIVE',
     });
     const catalogs = await asApp({ churchId }, async (client) => ({
       funds: (await client.query('SELECT name, kind FROM funds ORDER BY name')).rows,
@@ -108,6 +109,48 @@ describe('createChurch', () => {
 
     await expect(attempt).rejects.toMatchObject({ errors: ['Ya existe un usuario con el correo ana@ejemplo.test.'] });
     expect(await countUsers()).toBe(1);
+  });
+});
+
+describe('createChurch con los datos de la iglesia', () => {
+  const details = {
+    nit: '',
+    city: 'Pereira',
+    address: 'Carrera 1 # 2-3',
+    phone: '606 555 0100',
+    email: 'iglesia@ejemplo.test',
+    representative: 'Pastor Ejemplo',
+    contact: 'tesoreria@ejemplo.test',
+  };
+
+  const stored = (churchId: string) =>
+    asApp({ churchId }, async (client) =>
+      (await client.query(
+        `SELECT status::text, nit, city, address, phone, email, representative, contact, activated_at IS NOT NULL AS activated FROM churches`,
+      )).rows,
+    );
+
+  it('creates an active church that knows since when', async () => {
+    const { churchId } = await createChurch(db, input);
+
+    expect(await stored(churchId)).toEqual([
+      { status: 'ACTIVE', nit: null, city: null, address: null, phone: null, email: null, representative: null, contact: null, activated: true },
+    ]);
+  });
+
+  it('saves the details when they are given', async () => {
+    const { churchId } = await createChurch(db, { ...input, details });
+
+    expect(await stored(churchId)).toEqual([
+      { status: 'ACTIVE', nit: null, city: 'Pereira', address: 'Carrera 1 # 2-3', phone: '606 555 0100', email: 'iglesia@ejemplo.test', representative: 'Pastor Ejemplo', contact: 'tesoreria@ejemplo.test', activated: true },
+    ]);
+  });
+
+  it('rejects incomplete details without saving anything', async () => {
+    const attempt = createChurch(db, { ...input, details: { ...details, phone: '' } });
+
+    await expect(attempt).rejects.toMatchObject({ errors: ['Escriba el teléfono de la iglesia.'] });
+    expect(await countUsers()).toBe(0);
   });
 });
 
