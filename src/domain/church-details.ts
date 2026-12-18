@@ -1,4 +1,5 @@
 import type { Rejection } from './funds';
+import { localDate } from './time';
 
 export type ChurchStatus = 'PENDING' | 'ACTIVE' | 'WITHDRAWN';
 
@@ -69,6 +70,7 @@ export function lacksContact(details: Pick<ChurchDetails, 'contact'>): boolean {
 
 export const PURGE_AFTER_DAYS = 30;
 
-export function purgeDate(_withdrawnAt: Date): string {
-  return '';
+export function purgeDate(withdrawnAt: Date): string {
+  const [year, month, day] = localDate(withdrawnAt).split('-').map(Number);
+  return new Date(Date.UTC(year, month - 1, day + PURGE_AFTER_DAYS)).toISOString().slice(0, 10);
 }
