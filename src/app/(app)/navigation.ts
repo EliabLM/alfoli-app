@@ -1,6 +1,6 @@
 import type { ChurchFlagKey } from '@/domain/flag-registry';
 import { visibleByFlag } from '@/domain/flags';
-export type NavIcon = 'home' | 'ledger' | 'reconcile' | 'minutes' | 'members' | 'funds' | 'accounts' | 'ministries' | 'line-items' | 'team' | 'audit';
+export type NavIcon = 'home' | 'ledger' | 'reconcile' | 'minutes' | 'members' | 'funds' | 'accounts' | 'ministries' | 'line-items' | 'team' | 'audit' | 'church';
 export type NavItem = { href: string; label: string; icon: NavIcon; flag?: ChurchFlagKey; group?: string };
 export type Role = 'TREASURER' | 'PASTOR';
 
@@ -19,16 +19,17 @@ const ACCOUNTS: NavItem = { href: '/cuentas', label: 'Cuentas', icon: 'accounts'
 const MINISTRIES: NavItem = { href: '/ministerios', label: 'Ministerios', icon: 'ministries' };
 const LINE_ITEMS: NavItem = { href: '/rubros', label: 'Rubros', icon: 'line-items' };
 const TEAM: NavItem = { href: '/equipo', label: 'Equipo', icon: 'team' };
+const CHURCH_DETAILS: NavItem = { href: '/iglesia', label: 'Datos de la iglesia', icon: 'church', flag: 'church-details', group: 'La iglesia' };
 const AUDIT: NavItem = { href: '/bitacora', label: 'Bitácora', icon: 'audit' };
 
 const TREASURER = {
   tabs: [HOME, LEDGER, { href: '/conciliacion', label: 'Conciliar', icon: 'reconcile' }, MEMBERS],
-  more: [FUNDS, ACCOUNTS, MINISTRIES, LINE_ITEMS, TEAM, AUDIT],
+  more: [FUNDS, ACCOUNTS, MINISTRIES, LINE_ITEMS, TEAM, CHURCH_DETAILS, AUDIT],
 } satisfies { tabs: NavItem[]; more: NavItem[] };
 
 const PASTOR = {
   tabs: [HOME, LEDGER, { href: '/conciliacion', label: 'Actas', icon: 'minutes' }],
-  more: [MEMBERS, FUNDS, ACCOUNTS, MINISTRIES, LINE_ITEMS, TEAM, AUDIT],
+  more: [MEMBERS, FUNDS, ACCOUNTS, MINISTRIES, LINE_ITEMS, TEAM, CHURCH_DETAILS, AUDIT],
 } satisfies { tabs: NavItem[]; more: NavItem[] };
 
 export function navigationFor(role: Role | null, enabled: ReadonlySet<string> = new Set()): { tabs: NavItem[]; more: NavItem[] } {

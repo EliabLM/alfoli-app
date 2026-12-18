@@ -7,7 +7,7 @@ import { Badge } from '@/components/ui/badge';
 import { requireAppAccess } from '@/server/current';
 import { getEnabledFlags } from '@/server/page-flags';
 import { NavIconOf } from '../nav-icon';
-import { navigationFor, PROFILE_HREF, ROLE_LABEL } from '../navigation';
+import { navigationFor, PROFILE_HREF, ROLE_LABEL, type NavItem } from '../navigation';
 import { SignOutButton } from '../sign-out-button';
 
 export const metadata: Metadata = { title: 'Más' };
@@ -15,9 +15,27 @@ export const metadata: Metadata = { title: 'Más' };
 const ROW =
   'flex min-h-14 items-center gap-3 px-4 py-3 text-[15px] outline-none hover:bg-secondary focus-visible:ring-[3px] focus-visible:ring-ring/40';
 
+function SectionList({ items }: { items: NavItem[] }) {
+  return (
+    <ul className="divide-y divide-border overflow-hidden rounded-xl border border-border bg-card">
+      {items.map((item) => (
+        <li key={item.href}>
+          <Link href={item.href} className={ROW}>
+            <NavIconOf icon={item.icon} className="size-5 text-muted-foreground" />
+            <span className="flex-1">{item.label}</span>
+            <ChevronRight aria-hidden="true" className="size-5 text-muted-foreground" />
+          </Link>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
 export default async function MorePage() {
   const { user, church } = await requireAppAccess();
   const { more } = navigationFor(church?.role ?? null, await getEnabledFlags());
+  const sections = more.filter((item) => !item.group);
+  const groups = [...new Set(more.flatMap((item) => (item.group ? [item.group] : [])))];
 
   return (
     <main className="mx-auto flex max-w-3xl flex-col gap-4 px-4 py-6 sm:py-8">
@@ -55,19 +73,16 @@ export default async function MorePage() {
         <p className="text-[13px] text-muted-foreground">Sistema sigue el modo de este celular. La elección queda guardada solo aquí.</p>
       </section>
 
-      {more.length > 0 && (
-        <ul className="divide-y divide-border overflow-hidden rounded-xl border border-border bg-card">
-          {more.map((item) => (
-            <li key={item.href}>
-              <Link href={item.href} className={ROW}>
-                <NavIconOf icon={item.icon} className="size-5 text-muted-foreground" />
-                <span className="flex-1">{item.label}</span>
-                <ChevronRight aria-hidden="true" className="size-5 text-muted-foreground" />
-              </Link>
-            </li>
-          ))}
-        </ul>
-      )}
+      {sections.length > 0 && <SectionList items={sections} />}
+
+      {groups.map((group, index) => (
+        <section key={group} aria-labelledby={`more-group-${index}`} className="flex flex-col gap-2">
+          <h2 id={`more-group-${index}`} className="font-sans text-sm font-medium">
+            {group}
+          </h2>
+          <SectionList items={more.filter((item) => item.group === group)} />
+        </section>
+      ))}
 
       {church?.role === 'TREASURER' && (
         <ul className="divide-y divide-border overflow-hidden rounded-xl border border-border bg-card">
