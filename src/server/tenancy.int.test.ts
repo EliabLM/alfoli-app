@@ -2,7 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { afterAll, beforeEach, describe, expect, it } from 'vitest';
 import { appPool, asApp, insertChurch, ownerPool, resetDatabase } from '@/test/db';
 
-const GLOBAL_TABLES = ['users', 'sessions', 'accounts', 'verifications', '_prisma_migrations'];
+const GLOBAL_TABLES = ['users', 'sessions', 'accounts', 'verifications', '_prisma_migrations', 'feature_flags', 'system_audit_logs'];
 const CHURCH_TABLES = [
   'churches',
   'memberships',
@@ -20,6 +20,7 @@ const CHURCH_TABLES = [
   'distribution_lines',
   'distribution_parts',
   'submissions',
+  'church_feature_flags',
 ];
 
 afterAll(async () => {

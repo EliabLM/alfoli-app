@@ -5,6 +5,7 @@ import { Initials } from '@/components/initials';
 import { ThemeSwitcher } from '@/components/theme';
 import { Badge } from '@/components/ui/badge';
 import { requireAppAccess } from '@/server/current';
+import { getEnabledFlags } from '@/server/page-flags';
 import { NavIconOf } from '../nav-icon';
 import { navigationFor, PROFILE_HREF, ROLE_LABEL } from '../navigation';
 import { SignOutButton } from '../sign-out-button';
@@ -16,7 +17,7 @@ const ROW =
 
 export default async function MorePage() {
   const { user, church } = await requireAppAccess();
-  const { more } = navigationFor(church?.role ?? null);
+  const { more } = navigationFor(church?.role ?? null, await getEnabledFlags());
 
   return (
     <main className="mx-auto flex max-w-3xl flex-col gap-4 px-4 py-6 sm:py-8">

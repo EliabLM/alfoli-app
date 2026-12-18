@@ -39,10 +39,11 @@ Busca la zona que vas a tocar y lee sus ADR antes de cambiar código. Un ADR pue
 - [0069](0069-la-conciliacion-no-registra-movimientos.md): La conciliación no registra movimientos
 - [0070](0070-ningun-guardado-espera-sin-limite.md): Ningún guardado espera sin límite
 - [0074](0074-la-ofrenda-puede-llevar-miembro.md): La ofrenda puede llevar miembro
+- [0075](0075-lo-nuevo-llega-apagado-por-iglesia.md): Lo nuevo llega apagado por iglesia
 
 ## Servidor y base de datos
 
-`src/server`, `prisma`, `scripts/create-church.ts` y `src/instrumentation.ts`
+`src/server`, `prisma`, `scripts/create-church.ts`, `scripts/flags.ts` y `src/instrumentation.ts`
 
 - [0001](0001-sin-partida-doble-en-v1.md): Sin partida doble en v1
 - [0002](0002-el-corte-es-la-reunion.md): El corte de la conciliación es la reunión, no una fecha
@@ -91,6 +92,7 @@ Busca la zona que vas a tocar y lee sus ADR antes de cambiar código. Un ADR pue
 - [0070](0070-ningun-guardado-espera-sin-limite.md): Ningún guardado espera sin límite
 - [0072](0072-la-sesion-se-renueva-en-su-propia-ruta.md): La sesión se renueva en su propia ruta
 - [0074](0074-la-ofrenda-puede-llevar-miembro.md): La ofrenda puede llevar miembro
+- [0075](0075-lo-nuevo-llega-apagado-por-iglesia.md): Lo nuevo llega apagado por iglesia
 
 ## Pantallas de Conciliación y Libro
 
@@ -225,6 +227,7 @@ El resto de `src/app`
 - [0072](0072-la-sesion-se-renueva-en-su-propia-ruta.md): La sesión se renueva en su propia ruta
 - [0073](0073-lo-que-dibuja-el-servidor-no-es-de-cliente.md): Lo que dibuja el servidor no sale de un archivo de cliente
 - [0074](0074-la-ofrenda-puede-llevar-miembro.md): La ofrenda puede llevar miembro
+- [0075](0075-lo-nuevo-llega-apagado-por-iglesia.md): Lo nuevo llega apagado por iglesia
 
 ## Componentes compartidos
 
@@ -259,3 +262,4 @@ Los archivos de configuración de la raíz, `scripts`, `src/test` y las pruebas
 - [0064](0064-reaccionar-a-una-respuesta-del-servidor.md): Reaccionar a una respuesta del servidor, sin apagar la regla
 - [0070](0070-ningun-guardado-espera-sin-limite.md): Ningún guardado espera sin límite
 - [0073](0073-lo-que-dibuja-el-servidor-no-es-de-cliente.md): Lo que dibuja el servidor no sale de un archivo de cliente
+- [0075](0075-lo-nuevo-llega-apagado-por-iglesia.md): Lo nuevo llega apagado por iglesia

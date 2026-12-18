@@ -12,6 +12,7 @@ const { router, signOut, requireAppAccess } = vi.hoisted(() => ({
 vi.mock('next/navigation', () => ({ usePathname: () => '/mas', useRouter: () => router }));
 vi.mock('@/lib/auth-client', () => ({ authClient: { signOut } }));
 vi.mock('@/server/current', () => ({ requireAppAccess }));
+vi.mock('@/server/page-flags', () => ({ getEnabledFlags: async () => new Set() }));
 
 const USER = { name: 'Lucía Vargas', email: 'lucia.vargas@correo.com' };
 const CHURCH = 'Iglesia de Prueba';

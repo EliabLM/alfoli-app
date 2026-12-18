@@ -43,6 +43,24 @@ Estos pasos los hace Eliab u `ops`; el desarrollo no toca Coolify ni los secreto
 
 Desde un shell del contenedor (o con la imagen y las mismas variables): `node_modules/.bin/tsx --tsconfig tsconfig.json scripts/create-church.ts --iglesia "<nombre>" --nombre "<tesorero>" --correo <correo>`. Pide la clave sin mostrarla.
 
+## 4.1. Flags: encender, apagar y listar
+
+Lo nuevo llega apagado (ADR 0075). Desde fuera del contenedor, con `docker exec` (Ops):
+
+```
+docker exec <contenedor> node_modules/.bin/tsx --tsconfig tsconfig.json scripts/flags.ts list
+docker exec <contenedor> node_modules/.bin/tsx --tsconfig tsconfig.json scripts/flags.ts on <clave> --por <quién> --iglesia <id>
+docker exec <contenedor> node_modules/.bin/tsx --tsconfig tsconfig.json scripts/flags.ts on <clave> --por <quién>
+docker exec <contenedor> node_modules/.bin/tsx --tsconfig tsconfig.json scripts/flags.ts off <clave> --por <quién> [--iglesia <id>]
+```
+
+- Sin `--iglesia` el cambio es **general** (todas las iglesias, también las que se creen después); con ella, solo de esa iglesia, y gana sobre el general. `--iglesia` lleva el id que imprimió `church:create`.
+- `--por` es obligatorio en `on` y `off`: quién hace el cambio (`ops`, `eliab`). Queda en la bitácora del sistema y en la de la iglesia.
+- `list` muestra cada flag declarado, su valor general y, con `--iglesia`, el de esa iglesia, y si queda encendido.
+- Una clave que no esté en el registro se rechaza y no escribe nada. Un flag `public` (una página sin sesión) solo acepta el valor general.
+- El comando necesita `DATABASE_URL` (el rol dueño), porque el rol de la app no puede escribir el valor general. El contenedor la conserva en su configuración: el arranque solo la quita del proceso del servidor, y un `docker exec` hereda el entorno del contenedor. Si el comando dice que falta, el entorno del contenedor no la trae.
+- Salida: `0` si salió bien, `1` si rechazó el cambio (clave o iglesia que no existe) y `2` si faltó algún dato.
+
 ## 5. Límite de intentos de entrada y proxies
 
 El límite de 5 intentos por minuto e IP usa `X-Forwarded-For`. Si el encabezado no trae exactamente una IP, Better Auth usa un solo cubo para todos y un tercero podría dejar fuera al tesorero. Traefik, como único proxy delante de la app, pone una sola IP, y en ese caso no hace falta configurar nada.

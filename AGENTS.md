@@ -9,7 +9,7 @@ Antes de trabajar, lee `GLOSSARY.md` y `docs/agents/` (issue tracker, etiquetas 
 - Monolito **Next.js 15** (App Router) + **Prisma** + **PostgreSQL 17** + **Better Auth** (correo y clave).
 - Pruebas: **Vitest** (dominio; componentes de React en jsdom, `*.test.tsx`; servicio contra PostgreSQL 17 real) y **Playwright** (E2E).
 - CI en GitHub Actions como check obligatorio: lint, build, unitarias, integración y E2E. La imagen se construye para **arm64** y se publica en GHCR; Coolify despliega en el VPS y las migraciones se aplican al arrancar.
-- Sin feature flags mientras no haya clientes pagos en producción: lo nuevo sale directo al fusionar.
+- Lo nuevo llega a producción apagado, con un flag por iglesia (ADR 0075). Este mecanismo es lo único que sale sin flag. Quitarlo, cuando ya está encendido para todas, es un PR sin migración.
 
 ## Reglas
 
@@ -27,6 +27,7 @@ Antes de trabajar, lee `GLOSSARY.md` y `docs/agents/` (issue tracker, etiquetas 
 - **Libro:** un movimiento pendiente se edita y se borra. Uno conciliado solo se anula, con motivo, y la anulación nace pendiente. Una conciliación cerrada no se reabre (ADR 0002). Los saldos se calculan, no se guardan. Las diferencias y los avisos de fondos nunca bloquean.
 - **Bitácora:** append-only. El rol de la app no tiene `UPDATE` ni `DELETE` sobre ella.
 - **Aviso de privacidad:** toda página nueva va dentro de `src/app/(app)/`, cuyo `layout.tsx` exige el aviso aceptado; toda server action que escriba comprueba también el aviso, porque el layout no la protege.
+- **Flags:** todo ticket que agrega una función visible o una acción nueva la declara en `src/domain/flag-registry.ts`, la rechaza en el servicio con `flags.require` (o `flags.requirePublic`) y la esconde en la UI (`flag` en `navigation.ts`, `requireFlagOn`, `getEnabledFlags`). Se encienden y apagan con `scripts/flags.ts`, que deja la bitácora. El registro de producción no lleva flags de prueba: las pruebas arman el suyo con `createFlags`. Cómo, con ejemplos: ADR 0075.
 - **Pastores:** solo leen, con detalle.
 - **Datos:** el repo es público. Nada de nombres de miembros, montos ni datos reales de la iglesia piloto en código, pruebas, issues o PR. Los datos de prueba son inventados.
 - **TDD estricto** (skill `tdd`): commit `test` en RED antes del `feat`/`fix`, con la evidencia RED → GREEN en el PR.
@@ -114,5 +115,11 @@ Antes de trabajar, lee `GLOSSARY.md` y `docs/agents/` (issue tracker, etiquetas 
 | Resumen del rango | `RangeSummary` |
 | Envío | `Submission` |
 | Aviso de privacidad | `PrivacyNotice` |
+| Flag | `Flag` (declarado en `FLAGS`) |
+| Alcance (del flag) | `scope` (`church` o `public`) |
+| Valor general (del flag) | `general` (de `FlagValues`; tabla `FeatureFlag`) |
+| Valor de la iglesia (del flag) | `church` (de `FlagValues`; tabla `ChurchFeatureFlag`) |
+| Bitácora del sistema | `SystemAuditLog` |
+| Operador | `operator` (de `SystemAuditLog` y de `FlagChange`) |
 
 Si necesitas un término que no está en la tabla, agrégalo aquí y en `GLOSSARY.md` en el mismo PR.

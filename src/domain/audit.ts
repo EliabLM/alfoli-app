@@ -1,5 +1,7 @@
 import { centsFromDecimal, formatPesos } from './money';
 import { dayLabel } from './time';
+import { FLAGS } from './flag-registry';
+import type { FlagRegistry } from './flags';
 import { MEMBER_TYPE_LABELS } from './members';
 
 export type AuditTone = 'create' | 'edit' | 'void' | 'other';
@@ -148,6 +150,10 @@ export function describeAction(entry: { action: string; before?: AuditSnapshot; 
       return label('cambió una línea del reparto', 'Línea del reparto cambiada', 'edit', 'money');
     case 'reconciliation.distributionLineRemoved':
       return label('quitó una línea del reparto', 'Línea del reparto quitada', 'void', 'void');
+    case 'flag.enabled':
+      return label('encendió una función', 'Función encendida', 'edit', 'check');
+    case 'flag.disabled':
+      return label('apagó una función', 'Función apagada', 'edit', 'edit');
     case 'user.passwordChanged':
       return label('cambió su clave', 'Clave cambiada', 'edit', 'edit');
     case 'user.nameChanged':
@@ -184,6 +190,9 @@ const ROLE = { TREASURER: 'Tesorero', PASTOR: 'Pastor' } as Record<string, strin
 const STATUS = { OPEN: 'Abierta', CLOSED: 'Cerrada' } as Record<string, string>;
 const YES_NO = (value: unknown) => (value ? 'Sí' : 'No');
 const GONE = 'Ya no existe';
+
+const DECLARED: FlagRegistry = FLAGS;
+export const flagLabel = (key: string): string => (Object.hasOwn(DECLARED, key) ? DECLARED[key].description : key);
 
 type Field = { label: string; text: (value: unknown, names: Readonly<Record<string, string>>) => string };
 
@@ -224,6 +233,9 @@ const FIELDS: Record<string, Field> = {
   restricted: { label: 'Restringido', text: YES_NO },
   role: mapped('Rol', ROLE),
   noticeVersion: plain('Versión del aviso'),
+  flag: { label: 'Función', text: (value) => flagLabel(String(value)) },
+  enabled: { label: 'Encendida', text: YES_NO },
+  operator: plain('Operador'),
   status: mapped('Estado', STATUS),
   title: plain('Título'),
   fortnight: { label: 'Quincena', text: (value) => dayLabel(String(value).slice(0, 10)) },

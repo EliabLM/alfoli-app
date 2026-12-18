@@ -1,6 +1,7 @@
 import { cookies } from 'next/headers';
 import { isSidebarOpen, SIDEBAR_COOKIE } from '@/lib/sidebar-state';
 import { requireAppAccess } from '@/server/current';
+import { getEnabledFlags } from '@/server/page-flags';
 import { BottomBar } from './app-nav';
 import { AppSidebar } from './app-sidebar';
 import { UnsavedDistributionProvider } from './conciliacion/unsaved-distribution';
@@ -11,7 +12,7 @@ import { SessionRenewal } from './session-renewal';
 
 export default async function AppLayout({ children }: Readonly<{ children: React.ReactNode }>) {
   const { user, church } = await requireAppAccess();
-  const { tabs, more } = navigationFor(church?.role ?? null);
+  const { tabs, more } = navigationFor(church?.role ?? null, await getEnabledFlags());
   const sidebarOpen = isSidebarOpen((await cookies()).get(SIDEBAR_COOKIE)?.value);
 
   return (

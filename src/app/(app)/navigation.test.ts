@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { isActive, MORE_HREF, navigationFor } from './navigation';
+import { filterNavigation, isActive, MORE_HREF, navigationFor } from './navigation';
 
 describe('navigationFor', () => {
   it('the treasurer gets Inicio · Libro · Conciliar · Miembros in the bar and the rest, with Cuentas after Fondos, in Más', () => {
@@ -47,5 +47,34 @@ describe('isActive', () => {
 
   it('exposes the Más path', () => {
     expect(MORE_HREF).toBe('/mas');
+  });
+});
+
+describe('filterNavigation', () => {
+  const navigation = {
+    tabs: [
+      { href: '/', label: 'Inicio' },
+      { href: '/nueva', label: 'Nueva', flag: 'new-screen' },
+    ],
+    more: [
+      { href: '/fondos', label: 'Fondos' },
+      { href: '/otra', label: 'Otra', flag: 'other-screen' },
+    ],
+  };
+
+  it('hides the sections behind a flag that is off, in the bar and in Más', () => {
+    const { tabs, more } = filterNavigation(navigation, new Set());
+    expect(tabs.map((item) => item.label)).toEqual(['Inicio']);
+    expect(more.map((item) => item.label)).toEqual(['Fondos']);
+  });
+
+  it('shows only the sections whose flag is on', () => {
+    const { tabs, more } = filterNavigation(navigation, new Set(['new-screen']));
+    expect(tabs.map((item) => item.label)).toEqual(['Inicio', 'Nueva']);
+    expect(more.map((item) => item.label)).toEqual(['Fondos']);
+  });
+
+  it('is what navigationFor applies, so the sections that have no flag do not change', () => {
+    expect(navigationFor('TREASURER', new Set()).tabs).toHaveLength(4);
   });
 });
