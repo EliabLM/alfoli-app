@@ -1,15 +1,20 @@
 import type { MinistryKind } from './catalog';
+import type { ChurchDetails, ChurchDetailsInput } from './church-details';
 import type { FundKind } from './funds';
 import type { LineItemKind, LineItemType } from './line-items';
 import { planUserName } from './user-name';
 
+export type ChurchContactInput = Omit<ChurchDetailsInput, 'name'>;
+
 export type NewChurchInput = {
   churchName: string;
+  details?: ChurchContactInput;
   treasurer: { name: string; email: string; password: string };
 };
 
 export type NewChurchPlan = {
   churchName: string;
+  details?: ChurchDetails;
   treasurer: { name: string; email: string; password: string };
   funds: { name: string; kind: FundKind }[];
   ministries: { name: string; kind: MinistryKind }[];
