@@ -1,5 +1,6 @@
+import type { ChurchFlagKey } from '@/domain/flag-registry';
 export type NavIcon = 'home' | 'ledger' | 'reconcile' | 'minutes' | 'members' | 'funds' | 'accounts' | 'ministries' | 'line-items' | 'team' | 'audit';
-export type NavItem = { href: string; label: string; icon: NavIcon };
+export type NavItem = { href: string; label: string; icon: NavIcon; flag?: ChurchFlagKey };
 export type Role = 'TREASURER' | 'PASTOR';
 
 export const ROLE_LABEL: Record<Role, string> = { TREASURER: 'Tesorero', PASTOR: 'Pastor' };
@@ -29,10 +30,19 @@ const PASTOR = {
   more: [MEMBERS, FUNDS, ACCOUNTS, MINISTRIES, LINE_ITEMS, TEAM, AUDIT],
 } satisfies { tabs: NavItem[]; more: NavItem[] };
 
-export function navigationFor(role: Role | null): { tabs: NavItem[]; more: NavItem[] } {
+export function navigationFor(role: Role | null, enabled: ReadonlySet<string> = new Set()): { tabs: NavItem[]; more: NavItem[] } {
+  void enabled;
   if (role === 'TREASURER') return TREASURER;
   if (role === 'PASTOR') return PASTOR;
   return { tabs: [], more: [] };
+}
+
+export function filterNavigation<T extends { flag?: string }>(
+  navigation: { tabs: T[]; more: T[] },
+  enabled: ReadonlySet<string>,
+): { tabs: T[]; more: T[] } {
+  void enabled;
+  return navigation;
 }
 
 export function isActive(pathname: string, href: string): boolean {
