@@ -28,6 +28,7 @@ describe('describeAction', () => {
     const written = [
       'church.created',
       'privacy.accepted',
+      'church.detailsChanged',
       'fund.created', 'fund.renamed', 'fund.activated', 'fund.deactivated', 'fund.restricted', 'fund.unrestricted', 'fund.deleted',
       'ministry.created', 'ministry.renamed', 'ministry.activated', 'ministry.deactivated', 'ministry.deleted',
       'lineItem.created', 'lineItem.renamed', 'lineItem.activated', 'lineItem.deactivated', 'lineItem.deleted',
@@ -559,6 +560,32 @@ describe('a flag change in the log of a church', () => {
       { field: 'Encendida', before: 'No', after: 'Sí' },
       { field: 'Función', before: null, after: 'some-flag' },
       { field: 'Operador', before: null, after: 'ops' },
+    ]);
+  });
+
+  it('describes a change of the details of the church (issue 373)', () => {
+    expect(describeAction({ action: 'church.detailsChanged' })).toMatchObject({
+      sentence: 'cambió los datos de la iglesia',
+      title: 'Datos de la iglesia cambiados',
+      tone: 'edit',
+    });
+    expect(
+      describeChanges(
+        { city: 'Pereira', nit: null, contact: null },
+        { city: 'Cali', nit: '900.123.456-7', contact: 'tesoreria@ejemplo.test' },
+        {},
+        'Church',
+      ),
+    ).toEqual([
+      { field: 'Ciudad', before: 'Pereira', after: 'Cali' },
+      { field: 'NIT', before: null, after: '900.123.456-7' },
+      { field: 'Contacto para consultas', before: null, after: 'tesoreria@ejemplo.test' },
+    ]);
+    expect(describeChanges({ address: 'a', phone: 'b', email: 'c', representative: 'd' }, {}, {}, 'Church')).toEqual([
+      { field: 'Dirección', before: 'a', after: null },
+      { field: 'Teléfono', before: 'b', after: null },
+      { field: 'Correo', before: 'c', after: null },
+      { field: 'Representante legal o pastor responsable', before: 'd', after: null },
     ]);
   });
 });
