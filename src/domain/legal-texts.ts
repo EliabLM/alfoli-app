@@ -48,6 +48,10 @@ const SHORT_TITLES: Record<LegalTextType, string> = {
   CHURCH_NOTICE: 'Aviso de privacidad de la iglesia',
 };
 
+export function legalTextTitle(type: string): string {
+  return SHORT_TITLES[type as LegalTextType] ?? type;
+}
+
 const SUMMARIES: Record<LegalTextType, string> = {
   TERMS:
     'Cómo funciona Alfolí y el contrato que exige la ley: la iglesia es responsable de los datos de sus miembros y Alfolí los trata por cuenta de ella.',
