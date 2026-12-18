@@ -36,6 +36,7 @@ model Church {
   distributionLines  DistributionLine[]
   distributionParts  DistributionPart[]
   submissions        Submission[]
+  featureFlags       ChurchFeatureFlag[]
 
   @@map("churches")
 }
@@ -539,6 +540,48 @@ model PrivacyAcceptance {
 
   @@unique([churchId, userId, noticeVersion])
   @@map("privacy_acceptances")
+}
+
+/// The general value of a flag (see src/domain/flags.ts). No church: the app
+/// role reads it and only the owner writes it. The key is a declared flag.
+model FeatureFlag {
+  key       String   @id
+  enabled   Boolean
+  updatedAt DateTime @default(now()) @map("updated_at") @db.Timestamptz(3)
+
+  @@map("feature_flags")
+}
+
+/// The value of a flag in one church; it wins over the general one.
+model ChurchFeatureFlag {
+  id        String   @id @db.Uuid
+  churchId  String   @map("church_id") @db.Uuid
+  key       String
+  enabled   Boolean
+  updatedAt DateTime @default(now()) @map("updated_at") @db.Timestamptz(3)
+  church    Church   @relation(fields: [churchId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+
+  @@unique([churchId, key])
+  @@map("church_feature_flags")
+}
+
+/// Audit log of what belongs to no church. Append-only in practice: only the
+/// owner role touches it, and the app role has no access.
+model SystemAuditLog {
+  id        String   @id @db.Uuid
+  action    String
+  entity    String
+  entityId  String   @map("entity_id")
+  /// Who ran the command, as the operator wrote it. Not a user of the app.
+  operator  String
+  before    Json?
+  after     Json?
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  /// Real order of writing: an identity column in the migration.
+  seq       BigInt   @default(autoincrement())
+
+  @@index([seq])
+  @@map("system_audit_logs")
 }
 
 // ---------------------------------------------------------------------------
