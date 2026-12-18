@@ -16,26 +16,35 @@ export type FlagChangeInput = { key: string; enabled: boolean; churchId?: string
 export type FlagChange = { key: string; enabled: boolean; churchId: string | null; operator: string };
 export type FlagChangeResult = { ok: true; change: FlagChange } | { ok: false; errors: string[] };
 
+const OPERATOR_MAX = 60;
+
 export function isDeclared<R extends FlagRegistry>(registry: R, key: string): key is FlagKeyOf<R> {
-  void registry;
-  void key;
-  return false;
+  return Object.hasOwn(registry, key);
 }
 
 export function resolveFlag(registry: FlagRegistry, key: string, values: FlagValues): boolean {
-  void registry;
-  void key;
-  void values;
-  return false;
+  if (!isDeclared(registry, key)) return false;
+  const church = registry[key].scope === 'church' ? values.church : null;
+  return church ?? values.general ?? false;
 }
 
 export function planFlagChange(registry: FlagRegistry, input: FlagChangeInput): FlagChangeResult {
-  void registry;
-  void input;
-  return { ok: false, errors: [] };
+  const errors: string[] = [];
+  const operator = input.operator.trim();
+  const churchId = input.churchId ?? null;
+  if (!operator) errors.push('Falta quién hace el cambio.');
+  else if (operator.length > OPERATOR_MAX) errors.push(`Quién hace el cambio no puede pasar de ${OPERATOR_MAX} caracteres.`);
+  if (!isDeclared(registry, input.key)) {
+    const keys = Object.keys(registry);
+    const known = keys.length ? `Las que hay: ${keys.join(', ')}.` : 'Todavía no hay funciones declaradas.';
+    errors.push(`La función «${input.key}» no existe. ${known}`);
+  } else if (churchId && registry[input.key].scope === 'public') {
+    errors.push(`La función «${input.key}» es pública: no tiene iglesia, solo valor general.`);
+  }
+  if (errors.length) return { ok: false, errors };
+  return { ok: true, change: { key: input.key, enabled: input.enabled, churchId, operator } };
 }
 
 export function visibleByFlag<T extends { flag?: string }>(items: readonly T[], enabled: ReadonlySet<string>): T[] {
-  void enabled;
-  return [...items];
+  return items.filter((item) => item.flag === undefined || enabled.has(item.flag));
 }
