@@ -1,4 +1,4 @@
-import { describeAction, describeChanges, describeReversal, openingSnapshot, type ActionLabel, type AuditSnapshot, type Change } from '@/domain/audit';
+import { describeAction, describeChanges, flagLabel, describeReversal, openingSnapshot, type ActionLabel, type AuditSnapshot, type Change } from '@/domain/audit';
 import { entitiesOf, offeredAuditFilters, type AuditFilters } from '@/domain/audit-filters';
 import { instantRange } from '@/domain/date-filters';
 import { pageFrom, pageSize, type Page, type PageRequest } from '@/domain/pagination';
@@ -91,6 +91,7 @@ async function toRows(tx: Tx, logs: Log[]): Promise<AuditRow[]> {
       what = member ? `${subject.concept} · ${member}` : subject.concept;
     }
     if (log.entity === 'PrivacyAcceptance') what = `Versión ${String(subject?.noticeVersion ?? '')}`;
+    if (log.entity === 'ChurchFeatureFlag') what = flagLabel(String(subject?.flag ?? ''));
     if (log.entity === 'User') what = personName.get(log.entityId) ?? GONE;
     return {
       id: log.id,

@@ -192,7 +192,7 @@ const YES_NO = (value: unknown) => (value ? 'Sí' : 'No');
 const GONE = 'Ya no existe';
 
 const DECLARED: FlagRegistry = FLAGS;
-const flagLabel = (key: string): string => (Object.hasOwn(DECLARED, key) ? DECLARED[key].description : key);
+export const flagLabel = (key: string): string => (Object.hasOwn(DECLARED, key) ? DECLARED[key].description : key);
 
 type Field = { label: string; text: (value: unknown, names: Readonly<Record<string, string>>) => string };
 
