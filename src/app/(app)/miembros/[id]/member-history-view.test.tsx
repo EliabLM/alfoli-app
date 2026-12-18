@@ -12,11 +12,20 @@ const actions = { create: vi.fn(), update: vi.fn(), change: vi.fn(), load: async
 
 const history = (over: Partial<MemberHistoryPage> = {}): MemberHistoryPage => ({
   member: { id: 'm-1', name: 'Ana Prueba', type: 'PERSON', active: true, titheCount: 1, lastTitheOn: '2026-12-01', total: 7_000_000n },
-  lines: [
-    { id: 'o1', date: '2026-12-10', kind: 'OFFERING', amount: 2_000_000n, accountId: 'nequi', reconciliationId: null, concept: 'Para el techo', reversal: null },
-    { id: 't1', date: '2026-12-01', kind: 'TITHE', amount: 5_000_000n, accountId: 'efectivo', reconciliationId: 'q-nov', concept: null, reversal: null },
-  ],
+  page: {
+    total: 2,
+    nextCursor: null,
+    rows: [
+      { id: 'o1', date: '2026-12-10', kind: 'OFFERING', amount: 2_000_000n, accountId: 'nequi', reconciliationId: null, concept: 'Para el techo', reversal: null },
+      { id: 't1', date: '2026-12-01', kind: 'TITHE', amount: 5_000_000n, accountId: 'efectivo', reconciliationId: 'q-nov', concept: null, reversal: null },
+    ],
+  },
   totals: { tithes: 5_000_000n, offerings: 2_000_000n, total: 7_000_000n },
+  years: [2026],
+  period: { year: 2026 },
+  query: '',
+  recorded: 2,
+  revision: 0,
   accounts: { efectivo: 'Efectivo', nequi: 'Nequi del tesorero' },
   fortnights: { 'q-nov': '2026-11-30', 'q-dic': '2026-12-15' },
   ...over,
@@ -111,7 +120,7 @@ describe('Historial del miembro: las líneas (#363)', () => {
     const base = history();
     open(
       history({
-        lines: [{ ...base.lines[1], reversal: { reconciliationId: 'q-dic' } }],
+        page: { total: 1, nextCursor: null, rows: [{ ...base.page.rows[1], reversal: { reconciliationId: 'q-dic' } }] },
         totals: { tithes: 0n, offerings: 0n, total: 0n },
       }),
     );
@@ -125,7 +134,7 @@ describe('Historial del miembro: las líneas (#363)', () => {
 
   it('says a reversal is pending to reconcile while no reconciliation took it', () => {
     const base = history();
-    open(history({ lines: [{ ...base.lines[1], reversal: { reconciliationId: null } }] }));
+    open(history({ page: { total: 1, nextCursor: null, rows: [{ ...base.page.rows[1], reversal: { reconciliationId: null } }] } }));
 
     expect(screen.getAllByText('Anulado · pendiente de conciliar').length).toBeGreaterThan(0);
   });
@@ -144,7 +153,7 @@ describe('Historial del miembro: los totales (#363)', () => {
 
 describe('Historial del miembro: sin nada registrado (#363)', () => {
   it('says there is nothing yet, without lines or totals', () => {
-    open(history({ lines: [], totals: { tithes: 0n, offerings: 0n, total: 0n } }));
+    open(history({ page: { total: 0, nextCursor: null, rows: [] }, recorded: 0, totals: { tithes: 0n, offerings: 0n, total: 0n } }));
 
     expect(screen.getByText('Todavía no hay diezmos ni ofrendas con el nombre de Ana Prueba.')).toBeDefined();
     expect(screen.queryByRole('list', { name: 'Diezmos y ofrendas' })).toBeNull();

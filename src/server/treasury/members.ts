@@ -11,7 +11,7 @@ import {
 } from '@/domain/members';
 import { centsFromDecimal, type Cents } from '@/domain/money';
 import { memberPage, type MemberPage, type MemberPageRequest } from '@/domain/member-page';
-import { memberHistory, type HistoryLine, type HistoryTotals } from '@/domain/member-history';
+import { memberHistory, type FilteredHistory, type HistoryPageRequest } from '@/domain/member-history';
 import type { Page } from '@/domain/pagination';
 import type { Db } from '../db';
 import type { Tx } from '../tenancy';
@@ -134,16 +134,23 @@ export function setMemberActive(db: Db, userId: string, id: string, active: bool
   );
 }
 
-export type MemberHistoryPage = {
+export type MemberHistoryRequest = Pick<HistoryPageRequest, 'filters' | 'after' | 'size'> & { now?: Date };
+
+export type MemberHistoryPage = FilteredHistory & {
   member: MemberSummary;
-  lines: HistoryLine[];
-  totals: HistoryTotals;
+  revision: number;
   accounts: Record<string, string>;
   fortnights: Record<string, string>;
 };
 
-export function getMemberHistory(db: Db, userId: string, memberId: string): Promise<MemberHistoryPage | null> {
+export function getMemberHistory(
+  db: Db,
+  userId: string,
+  memberId: string,
+  { now = new Date(), ...request }: MemberHistoryRequest = {},
+): Promise<MemberHistoryPage | null> {
   return inChurchOf(db, userId, async ({ tx }) => {
+    const revision = await tx.auditLog.count();
     const found = (await loadMembers(tx)).find((member) => member.id === memberId);
     if (!found) return null;
     const entries = await loadMemberEntries(tx, [found.id]);
@@ -157,8 +164,13 @@ export function getMemberHistory(db: Db, userId: string, memberId: string): Prom
     ]);
     return {
       member: { ...found, ...(titheFiguresByMember(entries).get(found.id) ?? NO_TITHES) },
-      lines,
+      page: { rows: lines, total: lines.length, nextCursor: null },
       totals,
+      years: [],
+      period: { year: 'ALL' },
+      query: '',
+      recorded: lines.length,
+      revision,
       accounts: Object.fromEntries(accounts.map(({ id, name }) => [id, name])),
       fortnights: Object.fromEntries(reconciliations.map(({ id, fortnight }) => [id, fortnight.toISOString().slice(0, 10)])),
     };

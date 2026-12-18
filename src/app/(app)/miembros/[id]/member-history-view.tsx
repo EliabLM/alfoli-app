@@ -70,7 +70,8 @@ const amountClass = (line: HistoryLine) =>
   cn('font-semibold whitespace-nowrap tabular-nums', line.reversal && 'text-muted-foreground line-through');
 
 function LineCards({ history }: { history: MemberHistoryPage }) {
-  const { lines, accounts, fortnights } = history;
+  const { accounts, fortnights } = history;
+  const lines = history.page.rows;
   return (
     <Card asChild className="overflow-hidden md:hidden">
       <ul aria-label="Diezmos y ofrendas" className="divide-y divide-border">
@@ -102,7 +103,8 @@ const th = 'border-b border-border px-4 py-2.5 text-left text-xs font-semibold t
 const td = 'border-b border-border px-4 py-3 text-sm align-top';
 
 function LineTable({ history }: { history: MemberHistoryPage }) {
-  const { lines, accounts, fortnights } = history;
+  const { accounts, fortnights } = history;
+  const lines = history.page.rows;
   return (
     <Card className="hidden overflow-x-auto md:block">
       <table className="w-full border-collapse [&_tbody_tr:last-child_td]:border-b-0">
@@ -180,7 +182,8 @@ function Nothing({ name }: { name: string }) {
 
 export function MemberHistoryView({ history, backQuery, canWrite, actions }: MemberHistoryProps) {
   const router = useRouter();
-  const { member, lines, totals } = history;
+  const { member, totals } = history;
+  const lines = history.page.rows;
   const [editing, setEditing] = useState(false);
   const [confirming, setConfirming] = useState(false);
   const [toast, setToast] = useState<string | null>(null);
