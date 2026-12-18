@@ -1,4 +1,4 @@
-import { MembersSkeleton } from './members-skeleton';
+import { MembersSkeleton } from '../members-skeleton';
 
 export default function MembersLoading() {
   return (
