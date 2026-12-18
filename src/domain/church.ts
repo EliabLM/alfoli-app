@@ -1,15 +1,20 @@
 import type { MinistryKind } from './catalog';
+import { planChurchDetails, type ChurchDetails, type ChurchDetailsInput } from './church-details';
 import type { FundKind } from './funds';
 import type { LineItemKind, LineItemType } from './line-items';
 import { planUserName } from './user-name';
 
+export type ChurchContactInput = Omit<ChurchDetailsInput, 'name'>;
+
 export type NewChurchInput = {
   churchName: string;
+  details?: ChurchContactInput;
   treasurer: { name: string; email: string; password: string };
 };
 
 export type NewChurchPlan = {
   churchName: string;
+  details?: ChurchDetails;
   treasurer: { name: string; email: string; password: string };
   funds: { name: string; kind: FundKind }[];
   ministries: { name: string; kind: MinistryKind }[];
@@ -61,12 +66,15 @@ export function planNewChurch(input: NewChurchInput): PlanResult {
   if (password.length > MAX_PASSWORD_LENGTH) {
     errors.push(`La clave debe tener como máximo ${MAX_PASSWORD_LENGTH} caracteres.`);
   }
+  const details = input.details && churchName ? planChurchDetails({ ...input.details, name: churchName }) : undefined;
+  if (details && !details.ok) errors.push(...details.errors);
   if (!name.ok || errors.length > 0) return { ok: false, errors };
 
   return {
     ok: true,
     plan: {
       churchName,
+      ...(details?.ok && { details: details.details }),
       treasurer: { name: name.name, email, password },
       funds: INITIAL_FUNDS.map((fund) => ({ ...fund })),
       ministries: INITIAL_MINISTRIES.map((ministry) => ({ ...ministry })),

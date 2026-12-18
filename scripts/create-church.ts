@@ -30,18 +30,45 @@ function askHidden(question: string): Promise<string> {
 
 async function main(): Promise<number> {
   const { values } = parseArgs({
-    options: { iglesia: { type: 'string' }, nombre: { type: 'string' }, correo: { type: 'string' } },
+    options: {
+      iglesia: { type: 'string' },
+      nombre: { type: 'string' },
+      correo: { type: 'string' },
+      nit: { type: 'string' },
+      ciudad: { type: 'string' },
+      direccion: { type: 'string' },
+      telefono: { type: 'string' },
+      'correo-iglesia': { type: 'string' },
+      representante: { type: 'string' },
+      contacto: { type: 'string' },
+    },
   });
   if (!values.iglesia || !values.nombre || !values.correo) {
     console.error('Uso: pnpm church:create --iglesia "<nombre>" --nombre "<tesorero>" --correo <correo>');
+    console.error(
+      'Opcional, los datos de la iglesia: --ciudad --direccion --telefono --correo-iglesia --representante (todos juntos), --nit y --contacto',
+    );
     return 2;
   }
+  const asksForDetails = [values.ciudad, values.direccion, values.telefono, values['correo-iglesia'], values.representante].some(Boolean);
+  const details = asksForDetails
+    ? {
+        nit: values.nit ?? '',
+        city: values.ciudad ?? '',
+        address: values.direccion ?? '',
+        phone: values.telefono ?? '',
+        email: values['correo-iglesia'] ?? '',
+        representative: values.representante ?? '',
+        contact: values.contacto ?? '',
+      }
+    : undefined;
   const password = process.env.TREASURER_PASSWORD ?? (await askHidden('Clave del tesorero: '));
 
   const db = getDb();
   try {
     const { churchId } = await createChurch(db, {
       churchName: values.iglesia,
+      details,
       treasurer: { name: values.nombre, email: values.correo, password },
     });
     console.log(`Iglesia creada (${churchId}). El tesorero ya puede entrar con ${values.correo.trim().toLowerCase()}.`);

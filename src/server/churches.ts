@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { hashPassword } from 'better-auth/crypto';
+import type { ChurchStatus } from '@/domain/church-details';
 import { planNewChurch, type NewChurchInput } from '@/domain/church';
 import { writeAuditLog } from './audit';
 import type { Db } from './db';
@@ -36,7 +37,9 @@ export async function createChurch(db: Db, input: NewChurchInput): Promise<{ chu
     });
 
     await enterChurch(tx, churchId);
-    await tx.church.create({ data: { id: churchId, name: plan.churchName } });
+    await tx.church.create({
+      data: { id: churchId, name: plan.churchName, status: 'ACTIVE', activatedAt: new Date(), ...plan.details },
+    });
     await tx.membership.create({ data: { id: randomUUID(), churchId, userId, role: 'TREASURER' } });
     const funds = plan.funds.map((fund) => ({ id: randomUUID(), churchId, ...fund }));
     await tx.fund.createMany({ data: funds });
@@ -63,6 +66,7 @@ export async function createChurch(db: Db, input: NewChurchInput): Promise<{ chu
       entityId: churchId,
       after: {
         name: plan.churchName,
+        ...(plan.details && { details: plan.details }),
         treasurerId: userId,
         funds: plan.funds.map((fund) => fund.name),
         ministries: plan.ministries.map((ministry) => ministry.name),
@@ -75,12 +79,12 @@ export async function createChurch(db: Db, input: NewChurchInput): Promise<{ chu
   return { churchId, userId };
 }
 
-export type ChurchOfUser = { id: string; name: string; role: 'TREASURER' | 'PASTOR' };
+export type ChurchOfUser = { id: string; name: string; role: 'TREASURER' | 'PASTOR'; status: ChurchStatus; withdrawnAt: Date | null };
 
 export async function findChurchOfUser(db: Db, userId: string): Promise<ChurchOfUser | null> {
   try {
     return await inChurchOf(db, userId, async ({ tx, churchId, role }) => {
-      const church = await tx.church.findUniqueOrThrow({ where: { id: churchId }, select: { id: true, name: true } });
+      const church = await tx.church.findUniqueOrThrow({ where: { id: churchId }, select: { id: true, name: true, status: true, withdrawnAt: true } });
       return { ...church, role };
     });
   } catch (error) {

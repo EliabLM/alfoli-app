@@ -14,13 +14,13 @@ export function useSignOut(): () => Promise<void> {
   };
 }
 
-export function SignOutButton() {
+export function SignOutButton({ label = 'Cerrar sesión' }: { label?: string }) {
   const signOut = useSignOut();
 
   return (
     <Button type="button" variant="outline" size="lg" onClick={signOut}>
       <LogOut aria-hidden="true" />
-      Cerrar sesión
+      {label}
     </Button>
   );
 }

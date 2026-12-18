@@ -1,3 +1,4 @@
+import { writeRejection } from '@/domain/church-details';
 import type { Rejection } from '@/domain/funds';
 import { Prisma, type MembershipRole } from '@/generated/prisma/client';
 import { writeAuditLog, type AuditEntry } from '../audit';
@@ -44,6 +45,19 @@ export function inChurchOf<T>(db: Db, userId: string, fn: (context: Context) => 
   });
 }
 
+export async function requireActiveChurch(tx: Tx, churchId: string): Promise<void> {
+  const { status } = await tx.church.findUniqueOrThrow({ where: { id: churchId }, select: { status: true } });
+  const rejection = writeRejection(status);
+  if (rejection) throw new NotAllowedError(rejection);
+}
+
+export function inActiveChurchOf<T>(db: Db, userId: string, fn: (context: Context) => Promise<T>): Promise<T> {
+  return inChurchOf(db, userId, async (context) => {
+    await requireActiveChurch(context.tx, context.churchId);
+    return fn(context);
+  });
+}
+
 export type WriteContext = {
   tx: Tx;
   churchId: string;
@@ -51,7 +65,7 @@ export type WriteContext = {
 };
 
 export function asTreasurer<T>(db: Db, userId: string, fn: (context: WriteContext) => Promise<T>): Promise<T> {
-  return inChurchOf(db, userId, ({ tx, churchId, role }) => {
+  return inActiveChurchOf(db, userId, async ({ tx, churchId, role }) => {
     if (role !== 'TREASURER') throw new NotAllowedError('Solo el tesorero puede hacer cambios.');
     const log: WriteContext['log'] = (entry) => writeAuditLog(tx, { churchId, userId, ...entry });
     return fn({ tx, churchId, log });

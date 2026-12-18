@@ -13,3 +13,4 @@ export * from './audit';
 export * from './home';
 export * from './outflows';
 export * from './fund-catalog';
+export * from './church-details';

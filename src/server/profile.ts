@@ -5,12 +5,12 @@ import { isSameUserName, planUserName } from '@/domain/user-name';
 import { writeAuditLog } from './audit';
 import { auth } from './auth';
 import type { Db } from './db';
-import { inChurchOf } from './treasury';
+import { inActiveChurchOf } from './treasury';
 
 export type NameResult = { ok: true; name: string } | Rejection;
 
 export async function changeName(db: Db, userId: string, typed: string): Promise<NameResult> {
-  return inChurchOf(db, userId, async ({ tx, churchId }) => {
+  return inActiveChurchOf(db, userId, async ({ tx, churchId }) => {
     const [user] = await tx.$queryRaw<{ name: string }[]>`SELECT name FROM users WHERE id = ${userId} FOR UPDATE`;
     if (isSameUserName(user.name, typed)) return { ok: true as const, name: user.name };
     const plan = planUserName(typed);
@@ -42,7 +42,7 @@ export async function changePassword(
   if (!plan.ok) return plan;
   const { userId } = request;
   try {
-    return await inChurchOf(db, userId, async ({ tx, churchId }) => {
+    return await inActiveChurchOf(db, userId, async ({ tx, churchId }) => {
       await writeAuditLog(tx, { churchId, userId, action: 'user.passwordChanged', entity: 'User', entityId: userId });
       await auth.api.changePassword({
         body: { currentPassword: input.current, newPassword: input.next },

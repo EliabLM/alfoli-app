@@ -1,4 +1,4 @@
-import { Banknote, BookOpen, ClipboardCheck, History, FileText, House, Landmark, Tags, Users, UsersRound, Wallet, type LucideIcon } from 'lucide-react';
+import { Banknote, BookOpen, Church, ClipboardCheck, History, FileText, House, Landmark, Tags, Users, UsersRound, Wallet, type LucideIcon } from 'lucide-react';
 import type { NavIcon } from './navigation';
 
 const ICONS: Record<NavIcon, LucideIcon> = {
@@ -13,6 +13,7 @@ const ICONS: Record<NavIcon, LucideIcon> = {
   'line-items': Tags,
   team: UsersRound,
   audit: History,
+  church: Church,
 };
 
 export function NavIconOf({ icon, className }: { icon: NavIcon; className?: string }) {

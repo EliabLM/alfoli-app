@@ -75,3 +75,51 @@ describe('planNewChurch', () => {
     expect(result.ok).toBe(true);
   });
 });
+
+describe('planNewChurch con los datos de la iglesia', () => {
+  const details = {
+    nit: '900.123.456-7',
+    city: ' Pereira ',
+    address: 'Carrera 1 # 2-3',
+    phone: '606 555 0100',
+    email: 'iglesia@ejemplo.test',
+    representative: 'Pastor Ejemplo',
+    contact: '',
+  };
+
+  it('guarda los datos limpios, con el nombre de la iglesia, y el contacto vacío en nulo', () => {
+    const result = planNewChurch({ ...validInput, details });
+
+    expect(result).toMatchObject({
+      ok: true,
+      plan: {
+        details: {
+          name: 'Iglesia Monte de Prueba',
+          nit: '900.123.456-7',
+          city: 'Pereira',
+          address: 'Carrera 1 # 2-3',
+          phone: '606 555 0100',
+          email: 'iglesia@ejemplo.test',
+          representative: 'Pastor Ejemplo',
+          contact: null,
+        },
+      },
+    });
+  });
+
+  it('no inventa datos cuando no se dan', () => {
+    const result = planNewChurch(validInput);
+
+    expect(result.ok && result.plan.details).toBeUndefined();
+  });
+
+  it('rechaza datos incompletos con los mensajes de los datos de la iglesia', () => {
+    const result = planNewChurch({ ...validInput, details: { ...details, city: '', email: 'sin-arroba' } });
+
+    expect(result).toEqual({
+      ok: false,
+      errors: ['Escriba la ciudad de la iglesia.', 'Escriba un correo completo, como iglesia@ejemplo.com.'],
+    });
+  });
+});
+

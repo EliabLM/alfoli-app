@@ -1,8 +1,11 @@
 import { cookies } from 'next/headers';
+import { purgeDate } from '@/domain/church-details';
+import { localDate, longDayLabel } from '@/domain/time';
 import { isSidebarOpen, SIDEBAR_COOKIE } from '@/lib/sidebar-state';
 import { requireAppAccess } from '@/server/current';
 import { getEnabledFlags } from '@/server/page-flags';
 import { BottomBar } from './app-nav';
+import { ChurchStatusScreen } from './church-status-screen';
 import { AppSidebar } from './app-sidebar';
 import { UnsavedDistributionProvider } from './conciliacion/unsaved-distribution';
 import { CreatedMembersProvider } from './libro/member-catalog';
@@ -12,6 +15,17 @@ import { SessionRenewal } from './session-renewal';
 
 export default async function AppLayout({ children }: Readonly<{ children: React.ReactNode }>) {
   const { user, church } = await requireAppAccess();
+  if (church && church.status !== 'ACTIVE') {
+    const { withdrawnAt } = church;
+    return (
+      <ChurchStatusScreen
+        status={church.status}
+        churchName={church.name}
+        withdrawnOn={withdrawnAt && longDayLabel(localDate(withdrawnAt))}
+        purgeOn={withdrawnAt && longDayLabel(purgeDate(withdrawnAt))}
+      />
+    );
+  }
   const { tabs, more } = navigationFor(church?.role ?? null, await getEnabledFlags());
   const sidebarOpen = isSidebarOpen((await cookies()).get(SIDEBAR_COOKIE)?.value);
 

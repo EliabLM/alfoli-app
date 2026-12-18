@@ -41,4 +41,4 @@ Copia `.env.example` a `.env` y pon tus valores; los comandos de Prisma y los sc
 | `pnpm test:integration` | Migraciones y pruebas contra PostgreSQL 17 real (vacía la base) |
 | `pnpm build && pnpm test:e2e` | E2E con Playwright (vacía la base) |
 | `docker build --build-arg NODE_VERSION="$(cat .nvmrc)" .` | Imagen de producción (la construye CI; ver [`docs/deployment/coolify.md`](docs/deployment/coolify.md)) |
-| `pnpm church:create --iglesia "<nombre>" --nombre "<tesorero>" --correo <correo>` | Da de alta una iglesia y su tesorero; pide la clave sin mostrarla |
+| `pnpm church:create --iglesia "<nombre>" --nombre "<tesorero>" --correo <correo>` | Da de alta una iglesia activa y su tesorero; pide la clave sin mostrarla. Acepta los datos de la iglesia con `--ciudad --direccion --telefono --correo-iglesia --representante` (juntos), `--nit` y `--contacto` |

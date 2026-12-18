@@ -24,6 +24,15 @@ describe('navigationFor', () => {
     expect(hrefs.every((href) => !/editar|nuevo|invitar/.test(href))).toBe(true);
   });
 
+  it.each(['TREASURER', 'PASTOR'] as const)('%s ve «Datos de la iglesia» antes de la Bitácora solo con el flag church-details', (role) => {
+    const off = navigationFor(role, new Set()).more.map((item) => item.label);
+    const on = navigationFor(role, new Set(['church-details'])).more;
+
+    expect(off).not.toContain('Datos de la iglesia');
+    expect(on.map((item) => item.label).slice(-2)).toEqual(['Datos de la iglesia', 'Bitácora']);
+    expect(on.find((item) => item.label === 'Datos de la iglesia')).toMatchObject({ href: '/iglesia', group: 'La iglesia' });
+  });
+
   it('a user without a church has no sections', () => {
     expect(navigationFor(null)).toEqual({ tabs: [], more: [] });
   });

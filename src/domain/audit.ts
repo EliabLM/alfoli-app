@@ -116,6 +116,8 @@ export function describeAction(entry: { action: string; before?: AuditSnapshot; 
   switch (entry.action) {
     case 'church.created':
       return label('creó la iglesia', 'Iglesia creada', 'create', 'check');
+    case 'church.detailsChanged':
+      return label('cambió los datos de la iglesia', 'Datos de la iglesia cambiados', 'edit', 'edit');
     case 'privacy.accepted':
       return label('aceptó el aviso de privacidad', 'Aviso de privacidad aceptado', 'create', 'check');
     case 'member.created':
@@ -229,6 +231,13 @@ const FIELDS: Record<string, Field> = {
   voided: { label: 'Estado', text: (value) => (value ? 'Anulado' : 'Vigente') },
   reversalReason: plain('Motivo'),
   name: plain('Nombre'),
+  nit: plain('NIT'),
+  city: plain('Ciudad'),
+  address: plain('Dirección'),
+  phone: plain('Teléfono'),
+  email: plain('Correo'),
+  representative: plain('Representante legal o pastor responsable'),
+  contact: plain('Contacto para consultas'),
   active: { label: 'Estado', text: (value) => (value ? 'Activo' : 'Desactivado') },
   restricted: { label: 'Restringido', text: YES_NO },
   role: mapped('Rol', ROLE),

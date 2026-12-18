@@ -43,3 +43,10 @@ export function dayHeading(date: string, today: string): string {
 export function startOfDay(date: string): Date {
   return new Date(`${date}T00:00:00-05:00`);
 }
+
+const MONTHS = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre'];
+
+export function longDayLabel(date: string): string {
+  const [year, month, day] = date.split('-').map(Number);
+  return `${day} de ${MONTHS[month - 1]} de ${year}`;
+}
