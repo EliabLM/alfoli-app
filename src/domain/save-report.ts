@@ -35,6 +35,7 @@ export const FORM_NAMES = [
   'privacy-accept',
   'profile-name',
   'profile-password',
+  'church-details',
 ] as const;
 
 export type FormName = (typeof FORM_NAMES)[number];

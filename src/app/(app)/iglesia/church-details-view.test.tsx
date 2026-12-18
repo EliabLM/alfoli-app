@@ -49,8 +49,8 @@ describe('Datos de la iglesia para la tesorera', () => {
     ] as const) {
       expect((screen.getByLabelText(label) as HTMLInputElement).value).toBe(value);
     }
-    expect(screen.getByLabelText(/^NIT/).closest('label')?.textContent).toContain('(opcional)');
-    expect(screen.getByLabelText(/^Contacto para consultas y reclamos/).closest('label')?.textContent).toContain('(opcional)');
+    expect(screen.getByLabelText('NIT (opcional)')).toBeTruthy();
+    expect(screen.getByLabelText('Contacto para consultas y reclamos (opcional)')).toBeTruthy();
   });
 
   it('envía lo escrito con «Guardar cambios» y avisa que se guardó', async () => {
