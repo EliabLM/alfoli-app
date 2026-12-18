@@ -392,7 +392,14 @@ describe('Miembros: abrir el historial (#363)', () => {
 
   it('takes the search and the tab to the history, so that going back keeps them', () => {
     address.query = 'buscar=prueba&estado=activos';
-    open(false);
+    render(
+      <MembersView
+        churchName="Iglesia de Prueba"
+        initial={bookOf([ana], { query: address.query })}
+        canWrite={false}
+        actions={actions}
+      />,
+    );
 
     expect(hrefsOf(screen.getAllByRole('listitem')[0])).toEqual(['/miembros/m-1?buscar=prueba&estado=activos']);
   });
