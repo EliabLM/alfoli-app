@@ -1,6 +1,13 @@
-import type { HistoryFilters, HistoryPeriod } from './member-history-filters';
+import {
+  historyFiltersToQuery,
+  historyYears,
+  inPeriod,
+  resolveHistoryFilters,
+  type HistoryFilters,
+  type HistoryPeriod,
+} from './member-history-filters';
 import type { Cents } from './money';
-import type { Page } from './pagination';
+import { pageOf, type Page } from './pagination';
 
 export type HistorySource = {
   id: string;
@@ -40,8 +47,12 @@ const DEFAULT_CONCEPT: Record<HistoryKind, string> = { TITHE: 'Diezmo', OFFERING
 const kindOf = (incomeClass: string | null): HistoryKind | null =>
   incomeClass === 'TITHE' || incomeClass === 'OFFERING' ? incomeClass : null;
 
-const mostRecentFirst = (a: HistorySource, b: HistorySource) =>
-  b.date.localeCompare(a.date) || b.recordedAt.getTime() - a.recordedAt.getTime() || b.id.localeCompare(a.id);
+const positionOf = ({ date, recordedAt, id }: HistorySource): string => `${date}|${recordedAt.toISOString()}|${id}`;
+
+const mostRecentFirst = (a: HistorySource, b: HistorySource) => {
+  const [first, second] = [positionOf(a), positionOf(b)];
+  return first < second ? 1 : first > second ? -1 : 0;
+};
 
 export function memberHistoryLines(memberId: string, entries: readonly HistorySource[]): HistoryLine[] {
   const mine = entries.filter((entry) => entry.memberId === memberId);
@@ -92,16 +103,21 @@ export type FilteredHistory = {
 };
 
 export function memberHistoryPage(
-  _memberId: string,
-  _entries: readonly HistorySource[],
-  { currentYear }: HistoryPageRequest,
+  memberId: string,
+  entries: readonly HistorySource[],
+  { filters = {}, currentYear, after, size }: HistoryPageRequest,
 ): FilteredHistory {
+  const lines = memberHistoryLines(memberId, entries);
+  const positions = new Map(entries.map((entry) => [entry.id, positionOf(entry)]));
+  const years = historyYears(lines.map(({ date }) => date), currentYear);
+  const { period, filters: used } = resolveHistoryFilters(filters, years, currentYear);
+  const inside = lines.filter(({ date }) => inPeriod(date, period));
   return {
-    page: { rows: [], total: 0, nextCursor: null },
-    totals: { tithes: 0n, offerings: 0n, total: 0n },
-    years: [currentYear],
-    period: { year: currentYear },
-    query: '',
-    recorded: 0,
+    page: pageOf(inside, ({ id }) => positions.get(id)!, { after, size }),
+    totals: historyTotals(inside),
+    years,
+    period,
+    query: historyFiltersToQuery(used),
+    recorded: lines.length,
   };
 }
