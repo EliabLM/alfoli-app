@@ -217,6 +217,12 @@ describe('Miembros: the authorization template (issue 182)', () => {
 
     expect(template()).toEqual([]);
   });
+
+  it('the treasurer does not find it once the legal texts are on: the legend of the envelope replaces it', () => {
+    render(<MembersView churchName="Iglesia de Prueba" initial={bookOf([])} canWrite actions={actions} authorizationTemplate={false} />);
+
+    expect(template()).toEqual([]);
+  });
 });
 
 const members = (from: number, count: number) => Array.from({ length: count }, (_, index) => summary(`Persona ${'abcdefghijklmnopqrstuvwxyz'[from + index]}`));

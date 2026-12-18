@@ -179,11 +179,13 @@ export function MembersView({
   initial,
   canWrite,
   actions,
+  authorizationTemplate = true,
 }: {
   churchName: string;
   initial: MemberBook;
   canWrite: boolean;
   actions: MemberActions;
+  authorizationTemplate?: boolean;
 }) {
   const [form, setForm] = useState<FormTarget | null>(null);
   const [confirming, setConfirming] = useState<MemberSummary | null>(null);

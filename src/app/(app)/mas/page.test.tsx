@@ -104,6 +104,24 @@ describe('Más on a phone (ALF-36)', () => {
   });
 });
 
+describe('Más y los textos legales', () => {
+  it('con el flag apagado el tesorero sigue con la plantilla de autorización y sin «Textos legales»', async () => {
+    await renderMore('TREASURER');
+
+    expect(screen.getByRole('link', { name: /Plantilla de autorización de datos/ })).toBeTruthy();
+    expect(screen.queryByRole('link', { name: /Textos legales/ })).toBeNull();
+  });
+
+  it.each(['TREASURER', 'PASTOR'] as const)('con el flag encendido lleva a «Textos legales» y quita la plantilla (%s)', async (role) => {
+    enabled.flags = new Set(['legal-texts']);
+    await renderMore(role);
+
+    const group = within(screen.getByRole('region', { name: 'La iglesia' }));
+    expect(group.getByRole('link', { name: /Textos legales/ }).getAttribute('href')).toBe('/textos-legales');
+    expect(screen.queryByRole('link', { name: /Plantilla de autorización/ })).toBeNull();
+  });
+});
+
 describe('Más y «La iglesia»', () => {
   it('no muestra el grupo mientras el flag church-details está apagado', async () => {
     await renderMore('TREASURER');
