@@ -2,6 +2,7 @@ import type { Metadata } from 'next';
 import { redirect } from 'next/navigation';
 import { queryFromPage } from '@/domain/query-filters';
 import { requireAppAccess } from '@/server/current';
+import { getEnabledFlags } from '@/server/page-flags';
 import { changeMemberAction, createMemberAction, loadMembersAction, loadMembersPageAction, updateMemberAction } from '../actions';
 import { loadMembers } from '../load-members';
 import { MembersView } from '../members-view';
@@ -19,6 +20,7 @@ export default async function MiembrosPage({ searchParams }: { searchParams: Pro
         churchName={current.church.name}
         initial={book}
         canWrite={current.church.role === 'TREASURER'}
+        authorizationTemplate={!(await getEnabledFlags()).has('legal-texts')}
         actions={{ create: createMemberAction, update: updateMemberAction, change: changeMemberAction, load: loadMembersAction, page: loadMembersPageAction }}
       />
     </main>

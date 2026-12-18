@@ -33,7 +33,8 @@ function SectionList({ items }: { items: NavItem[] }) {
 
 export default async function MorePage() {
   const { user, church } = await requireAppAccess();
-  const { more } = navigationFor(church?.role ?? null, await getEnabledFlags());
+  const enabled = await getEnabledFlags();
+  const { more } = navigationFor(church?.role ?? null, enabled);
   const sections = more.filter((item) => !item.group);
   const groups = [...new Set(more.flatMap((item) => (item.group ? [item.group] : [])))];
 
@@ -84,7 +85,7 @@ export default async function MorePage() {
         </section>
       ))}
 
-      {church?.role === 'TREASURER' && (
+      {church?.role === 'TREASURER' && !enabled.has('legal-texts') && (
         <ul className="divide-y divide-border overflow-hidden rounded-xl border border-border bg-card">
           <li>
             <a href="/privacidad/plantilla" className={ROW}>
