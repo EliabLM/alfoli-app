@@ -72,7 +72,7 @@ const amountClass = (line: HistoryLine) =>
 function LineCards({ history }: { history: MemberHistoryPage }) {
   const { lines, accounts, fortnights } = history;
   return (
-    <Card asChild className="md:hidden">
+    <Card asChild className="overflow-hidden md:hidden">
       <ul aria-label="Diezmos y ofrendas" className="divide-y divide-border">
         {lines.map((line) => (
           <li key={line.id} className={cn('flex flex-col gap-1.5 p-3.5', line.reversal && 'bg-secondary')}>
