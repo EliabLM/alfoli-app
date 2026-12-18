@@ -111,7 +111,6 @@ function Editable({ details, save }: { details: ChurchDetailsInput; save: Action
               type={field.type}
               autoComplete={field.autoComplete ?? 'off'}
               defaultValue={details[field.name]}
-              maxLength={200}
               aria-describedby={field.help ? `church-${field.name}-help` : undefined}
               className="h-12 md:h-11"
             />

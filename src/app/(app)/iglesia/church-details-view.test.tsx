@@ -17,7 +17,7 @@ const DETAILS = {
 const ACCEPTED: FormState = { error: null, done: 1 };
 
 function show(props: Partial<React.ComponentProps<typeof ChurchDetailsView>> = {}) {
-  const save = vi.fn(async (_state: FormState, _form: FormData): Promise<FormState> => ACCEPTED);
+  const save = vi.fn<(state: FormState, form: FormData) => Promise<FormState>>(async () => ACCEPTED);
   render(<ChurchDetailsView details={DETAILS} activeSince="18 de diciembre de 2026" canWrite save={save} {...props} />);
   return save;
 }
