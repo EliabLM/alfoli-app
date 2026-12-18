@@ -1,7 +1,7 @@
 import type { ChurchFlagKey } from '@/domain/flag-registry';
 import { visibleByFlag } from '@/domain/flags';
 export type NavIcon = 'home' | 'ledger' | 'reconcile' | 'minutes' | 'members' | 'funds' | 'accounts' | 'ministries' | 'line-items' | 'team' | 'audit';
-export type NavItem = { href: string; label: string; icon: NavIcon; flag?: ChurchFlagKey };
+export type NavItem = { href: string; label: string; icon: NavIcon; flag?: ChurchFlagKey; group?: string };
 export type Role = 'TREASURER' | 'PASTOR';
 
 export const ROLE_LABEL: Record<Role, string> = { TREASURER: 'Tesorero', PASTOR: 'Pastor' };

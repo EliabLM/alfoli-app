@@ -3,7 +3,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ThemeProvider } from '@/components/theme';
 import MorePage from './page';
 
-const { router, signOut, requireAppAccess } = vi.hoisted(() => ({
+const { router, signOut, requireAppAccess, enabled } = vi.hoisted(() => ({
+  enabled: { flags: new Set<string>() },
   router: { replace: vi.fn(), refresh: vi.fn(), push: vi.fn(), prefetch: vi.fn() },
   signOut: vi.fn(async () => ({})),
   requireAppAccess: vi.fn(),
@@ -12,7 +13,7 @@ const { router, signOut, requireAppAccess } = vi.hoisted(() => ({
 vi.mock('next/navigation', () => ({ usePathname: () => '/mas', useRouter: () => router }));
 vi.mock('@/lib/auth-client', () => ({ authClient: { signOut } }));
 vi.mock('@/server/current', () => ({ requireAppAccess }));
-vi.mock('@/server/page-flags', () => ({ getEnabledFlags: async () => new Set() }));
+vi.mock('@/server/page-flags', () => ({ getEnabledFlags: async () => enabled.flags }));
 
 const USER = { name: 'Lucía Vargas', email: 'lucia.vargas@correo.com' };
 const CHURCH = 'Iglesia de Prueba';
@@ -32,6 +33,7 @@ beforeEach(() => {
   localStorage.clear();
   document.documentElement.className = '';
   vi.clearAllMocks();
+  enabled.flags = new Set();
   vi.stubGlobal(
     'matchMedia',
     vi.fn((query: string) => ({
@@ -101,3 +103,23 @@ describe('Más on a phone (ALF-36)', () => {
     expect(router.replace).toHaveBeenCalledWith('/login');
   });
 });
+
+describe('Más y «La iglesia»', () => {
+  it('no muestra el grupo mientras el flag church-details está apagado', async () => {
+    await renderMore('TREASURER');
+
+    expect(screen.queryByRole('heading', { name: 'La iglesia' })).toBeNull();
+    expect(screen.queryByRole('link', { name: /Datos de la iglesia/ })).toBeNull();
+  });
+
+  it.each(['TREASURER', 'PASTOR'] as const)('lleva «Datos de la iglesia» a su pantalla, en un grupo aparte (%s)', async (role) => {
+    enabled.flags = new Set(['church-details']);
+    await renderMore(role);
+
+    const group = within(screen.getByRole('region', { name: 'La iglesia' }));
+    expect(group.getByRole('link', { name: /Datos de la iglesia/ }).getAttribute('href')).toBe('/iglesia');
+    expect(group.queryByRole('link', { name: /Bitácora/ })).toBeNull();
+    expect(screen.getByRole('link', { name: /Bitácora/ })).toBeTruthy();
+  });
+});
+
