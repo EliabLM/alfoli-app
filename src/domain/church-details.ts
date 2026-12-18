@@ -66,3 +66,9 @@ export function writeRejection(status: ChurchStatus): string | null {
 export function lacksContact(details: Pick<ChurchDetails, 'contact'>): boolean {
   return !details.contact;
 }
+
+export const PURGE_AFTER_DAYS = 30;
+
+export function purgeDate(_withdrawnAt: Date): string {
+  return '';
+}

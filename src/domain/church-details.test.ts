@@ -4,6 +4,7 @@ import {
   WITHDRAWN_MESSAGE,
   lacksContact,
   planChurchDetails,
+  purgeDate,
   writeRejection,
   type ChurchDetailsInput,
 } from './church-details';
@@ -89,5 +90,19 @@ describe('lacksContact', () => {
 
   it('no avisa cuando hay contacto', () => {
     expect(lacksContact({ contact: 'tesoreria@ejemplo.test' })).toBe(false);
+  });
+});
+
+describe('purgeDate', () => {
+  it('es el día 30 después del retiro, en hora de Bogotá', () => {
+    expect(purgeDate(new Date('2027-01-15T15:00:00-05:00'))).toBe('2027-02-14');
+  });
+
+  it('cuenta el día de Bogotá aunque en UTC ya sea el siguiente', () => {
+    expect(purgeDate(new Date('2027-01-15T22:30:00-05:00'))).toBe('2027-02-14');
+  });
+
+  it('pasa de un año a otro', () => {
+    expect(purgeDate(new Date('2026-12-20T09:00:00-05:00'))).toBe('2027-01-19');
   });
 });

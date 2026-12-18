@@ -43,3 +43,7 @@ export function dayHeading(date: string, today: string): string {
 export function startOfDay(date: string): Date {
   return new Date(`${date}T00:00:00-05:00`);
 }
+
+export function longDayLabel(_date: string): string {
+  return '';
+}

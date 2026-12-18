@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { clockLabel, dayHeading, dayLabel, localDate, relativeDay } from './time';
+import { clockLabel, dayHeading, dayLabel, localDate, longDayLabel, relativeDay } from './time';
 
 describe('localDate', () => {
   it('gives the Bogotá date of an instant that is already tomorrow in UTC', () => {
@@ -39,5 +39,12 @@ describe('relativeDay and dayHeading', () => {
   it('heads a day of a list in capitals, with Hoy only on today', () => {
     expect(dayHeading('2026-12-13', '2026-12-13')).toBe('HOY · 13-DIC-2026');
     expect(dayHeading('2026-12-05', '2026-12-13')).toBe('5-DIC-2026');
+  });
+});
+
+describe('longDayLabel', () => {
+  it('writes the day with its month in full, as the texts of the church do', () => {
+    expect(longDayLabel('2026-12-18')).toBe('18 de diciembre de 2026');
+    expect(longDayLabel('2027-02-01')).toBe('1 de febrero de 2027');
   });
 });
