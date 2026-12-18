@@ -34,7 +34,12 @@ Estos pasos los hace Eliab u `ops`; el desarrollo no toca Coolify ni los secreto
    | `BETTER_AUTH_URL` | `https://<subdominio>` |
    | `TZ` | `America/Bogota` |
    | `AUTH_TRUSTED_PROXIES` | Opcional; ver abajo |
+| `ALFOLI_LEGAL_ADDRESS` | Dirección de Alfolí como responsable y encargado de los datos, por ejemplo `Carrera 9 # 8-7` (valor de ejemplo) |
+| `ALFOLI_LEGAL_CITY` | Ciudad de esa dirección, por ejemplo `Villa Ejemplo` |
+| `ALFOLI_LEGAL_PHONE` | Teléfono de contacto, por ejemplo `601 000 0000` |
+| `ALFOLI_LEGAL_EMAIL` | Correo de contacto, por ejemplo `alfoli@ejemplo.test` |
 
+   Las cuatro `ALFOLI_LEGAL_` son los datos de contacto que llenan los textos legales (ADR 0077). Son datos personales de quien presta el servicio: se cargan solo en Coolify, nunca en el repo, que es público. Si falta alguna la app no se cae: el texto muestra `[por completar: …]` donde iba el dato y el log del servidor escribe una línea `legal_contact_missing` con los nombres que faltan. Se leen en cada petición, así que basta reiniciar el contenedor tras cambiarlas. Los textos solo se ven con el flag `legal-texts` encendido.
    Sin `DATABASE_URL_APP`, `BETTER_AUTH_SECRET` o `BETTER_AUTH_URL` el servidor arranca, pero escribe cuál falta en el log y responde 500 a todo (ADR 0041); el contenedor no arranca sin `DATABASE_URL`.
 4. Chequeo de salud: ruta `/api/health`, puerto 3000. Responde `200 {"ok":true,"database":"up"}` con la base arriba y `503 {"ok":false,"database":"down"}` si no. La imagen trae además su propio `HEALTHCHECK`. `ops` puede usar la misma ruta en su revisión diaria.
 5. Desplegar. El primer arranque contra una base vacía aplica todas las migraciones; si una falla, el contenedor termina y la app no inicia.

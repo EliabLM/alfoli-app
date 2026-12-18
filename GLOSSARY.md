@@ -269,3 +269,15 @@ _Avoid_: administrador, usuario
 **Aviso de privacidad**:
 Texto que el tesorero debe aceptar al primer ingreso: la iglesia es la responsable de los datos de sus miembros. Su aceptación queda registrada con fecha y versión del texto. No es un **Aviso** del libro (advertencia de fondos o de diferencias).
 _Avoid_: términos y condiciones, política de datos
+
+**Texto legal**:
+Cada uno de los tres textos que el tesorero acepta al entrar: los términos de servicio con el contrato de transmisión (`TERMS`), el aviso de privacidad de Alfolí (`ALFOLI_NOTICE`) y el aviso de privacidad de la iglesia (`CHURCH_NOTICE`). Cada uno tiene su versión; si cambia uno solo, solo se pide ese. Los de la iglesia se llenan con sus **Datos de la iglesia**. El pastor los lee con «Entendido» y no acepta nada. Reemplaza al **Aviso de privacidad** provisional cuando el flag `legal-texts` está encendido. En el código es `LegalText` (ADR 0077).
+_Avoid_: términos y condiciones (solo para uno de los tres), contrato
+
+**Declaración de representación**:
+Lo que el tesorero declara al marcar la casilla de los términos: que actúa en nombre y con permiso del representante legal o pastor responsable. Queda en la aceptación de `TERMS`, con su fecha. En el código es `representsChurch`.
+_Avoid_: poder, firma
+
+**Contacto de Alfolí**:
+Dirección, ciudad, teléfono y correo de Alfolí como responsable y encargado de los datos. Salen de las variables de entorno `ALFOLI_LEGAL_`, nunca del repo. En el código es `AlfoliContact`.
+_Avoid_: datos de Eliab

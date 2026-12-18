@@ -41,6 +41,7 @@ Busca la zona que vas a tocar y lee sus ADR antes de cambiar código. Un ADR pue
 - [0074](0074-la-ofrenda-puede-llevar-miembro.md): La ofrenda puede llevar miembro
 - [0075](0075-lo-nuevo-llega-apagado-por-iglesia.md): Lo nuevo llega apagado por iglesia
 - [0076](0076-una-iglesia-que-no-esta-activa-no-escribe.md): Una iglesia que no está activa no escribe
+- [0077](0077-iglesia-responsable-alfoli-encargado-aceptacion-en-pantalla.md): Iglesia responsable, Alfolí encargado, aceptación en pantalla
 
 ## Servidor y base de datos
 
@@ -95,6 +96,7 @@ Busca la zona que vas a tocar y lee sus ADR antes de cambiar código. Un ADR pue
 - [0074](0074-la-ofrenda-puede-llevar-miembro.md): La ofrenda puede llevar miembro
 - [0075](0075-lo-nuevo-llega-apagado-por-iglesia.md): Lo nuevo llega apagado por iglesia
 - [0076](0076-una-iglesia-que-no-esta-activa-no-escribe.md): Una iglesia que no está activa no escribe
+- [0077](0077-iglesia-responsable-alfoli-encargado-aceptacion-en-pantalla.md): Iglesia responsable, Alfolí encargado, aceptación en pantalla
 
 ## Pantallas de Conciliación y Libro
 
@@ -144,6 +146,7 @@ Busca la zona que vas a tocar y lee sus ADR antes de cambiar código. Un ADR pue
 - [0069](0069-la-conciliacion-no-registra-movimientos.md): La conciliación no registra movimientos
 - [0070](0070-ningun-guardado-espera-sin-limite.md): Ningún guardado espera sin límite
 - [0074](0074-la-ofrenda-puede-llevar-miembro.md): La ofrenda puede llevar miembro
+- [0077](0077-iglesia-responsable-alfoli-encargado-aceptacion-en-pantalla.md): Iglesia responsable, Alfolí encargado, aceptación en pantalla
 
 ## Pantalla Fondos
 
@@ -176,6 +179,7 @@ Busca la zona que vas a tocar y lee sus ADR antes de cambiar código. Un ADR pue
 - [0064](0064-reaccionar-a-una-respuesta-del-servidor.md): Reaccionar a una respuesta del servidor, sin apagar la regla
 - [0065](0065-el-titulo-de-la-conciliacion-se-guarda.md): El título de la conciliación se guarda
 - [0070](0070-ningun-guardado-espera-sin-limite.md): Ningún guardado espera sin límite
+- [0077](0077-iglesia-responsable-alfoli-encargado-aceptacion-en-pantalla.md): Iglesia responsable, Alfolí encargado, aceptación en pantalla
 
 ## Las demás pantallas y el marco de la app
 
@@ -231,6 +235,7 @@ El resto de `src/app`
 - [0074](0074-la-ofrenda-puede-llevar-miembro.md): La ofrenda puede llevar miembro
 - [0075](0075-lo-nuevo-llega-apagado-por-iglesia.md): Lo nuevo llega apagado por iglesia
 - [0076](0076-una-iglesia-que-no-esta-activa-no-escribe.md): Una iglesia que no está activa no escribe
+- [0077](0077-iglesia-responsable-alfoli-encargado-aceptacion-en-pantalla.md): Iglesia responsable, Alfolí encargado, aceptación en pantalla
 
 ## Componentes compartidos
 
