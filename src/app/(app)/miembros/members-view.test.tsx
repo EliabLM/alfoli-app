@@ -364,3 +364,59 @@ describe('una sola reacción por guardado aceptado (issue 269)', () => {
     }
   });
 });
+
+describe('Miembros: abrir el historial (#363)', () => {
+  const ana = summary('Ana Prueba', { id: 'm-1' });
+  const caleb = summary('Caleb Prueba', { id: 'm-2', active: false });
+
+  function open(canWrite: boolean) {
+    render(<MembersView churchName="Iglesia de Prueba" initial={bookOf([ana, caleb])} canWrite={canWrite} actions={actions} />);
+  }
+
+  const hrefsOf = (container: HTMLElement) => within(container).getAllByRole('link').map((link) => link.getAttribute('href'));
+
+  it.each([true, false])('opens the history from the card on the phone, as a treasurer or a pastor (treasurer: %s)', (canWrite) => {
+    open(canWrite);
+    const [first, second] = screen.getAllByRole('listitem');
+
+    expect(hrefsOf(first)).toEqual(['/miembros/m-1']);
+    expect(hrefsOf(second)).toEqual(['/miembros/m-2']);
+  });
+
+  it.each([true, false])('opens the history from the name in the row on the desktop (treasurer: %s)', (canWrite) => {
+    open(canWrite);
+    const rows = within(screen.getByRole('table')).getAllByRole('row').slice(1);
+
+    expect(rows.map((row) => within(row).getByRole('link', { name: /Prueba/ }).getAttribute('href'))).toEqual(['/miembros/m-1', '/miembros/m-2']);
+  });
+
+  it('takes the search and the tab to the history, so that going back keeps them', () => {
+    address.query = 'buscar=prueba&estado=activos';
+    open(false);
+
+    expect(hrefsOf(screen.getAllByRole('listitem')[0])).toEqual(['/miembros/m-1?buscar=prueba&estado=activos']);
+  });
+
+  it('keeps Editar as a button of its own, outside the link that opens the history', () => {
+    open(true);
+    const buttons = screen.getAllByRole('button', { name: 'Editar Ana Prueba' });
+
+    expect(buttons).toHaveLength(2);
+    buttons.forEach((button) => expect(button.closest('a')).toBeNull());
+    expect(screen.getAllByRole('listitem')[0].querySelector('a button')).toBeNull();
+  });
+
+  it('opens the form, not the history, when Editar is pressed', () => {
+    open(true);
+
+    fireEvent.click(screen.getAllByRole('button', { name: 'Editar Ana Prueba' })[0]);
+
+    expect(screen.getByRole('dialog', { name: 'Editar miembro' })).toBeTruthy();
+  });
+
+  it('gives the pastor no Editar', () => {
+    open(false);
+
+    expect(screen.queryByRole('button', { name: /Editar/ })).toBeNull();
+  });
+});
