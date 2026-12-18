@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { historyTotals, memberHistory, memberHistoryLines, type HistorySource } from './member-history';
+import { historyTotals, memberHistory, memberHistoryLines, memberHistoryPage, type HistorySource } from './member-history';
 
 const entry = (overrides: Partial<HistorySource> & { id: string }): HistorySource => ({
   type: 'INCOME',
@@ -141,5 +141,134 @@ describe('memberHistory: los totales', () => {
       offerings: 0n,
       total: 20_000_000n,
     });
+  });
+});
+
+describe('memberHistoryPage: el filtro', () => {
+  const ask = (request: Partial<Parameters<typeof memberHistoryPage>[2]> = {}) => ({ currentYear: 2026, ...request });
+
+  it('shows the current year by default, with its totals', () => {
+    const result = memberHistoryPage(
+      'ana',
+      [
+        entry({ id: 'now', date: '2026-03-01', amount: 10_000_000n }),
+        entry({ id: 'before', date: '2025-12-31', amount: 99_000_000n }),
+      ],
+      ask(),
+    );
+
+    expect(result.page.rows.map(({ id }) => id)).toEqual(['now']);
+    expect(result.totals).toEqual({ tithes: 10_000_000n, offerings: 0n, total: 10_000_000n });
+    expect(result.period).toEqual({ year: 2026 });
+    expect(result.years).toEqual([2026, 2025]);
+  });
+
+  it('filters by the month inside the year, by the date of the movement', () => {
+    const entries = [
+      entry({ id: 'oct', date: '2026-10-31' }),
+      entry({ id: 'nov-1', date: '2026-11-01' }),
+      entry({ id: 'nov-2', date: '2026-11-30', reconciliationId: 'q-dic' }),
+      entry({ id: 'dic', date: '2026-12-01' }),
+    ];
+
+    const result = memberHistoryPage('ana', entries, ask({ filters: { year: 2026, month: 11 } }));
+
+    expect(result.page.rows.map(({ id }) => id)).toEqual(['nov-2', 'nov-1']);
+    expect(result.query).toBe('anio=2026&mes=11');
+  });
+
+  it('shows everything for «todos»', () => {
+    const result = memberHistoryPage(
+      'ana',
+      [entry({ id: 'a', date: '2024-01-01' }), entry({ id: 'b', date: '2026-05-01' })],
+      ask({ filters: { year: 'ALL', month: 5 } }),
+    );
+
+    expect(result.page.rows.map(({ id }) => id)).toEqual(['b', 'a']);
+    expect(result.period).toEqual({ year: 'ALL' });
+    expect(result.query).toBe('anio=todos');
+  });
+
+  it('puts a reversed line in the period of the movement, not in the one of the reversal', () => {
+    const entries = [
+      entry({ id: 't1', date: '2026-10-20', amount: 15_000_000n }),
+      reversal('r1', 't1', { date: '2026-12-20' }),
+    ];
+
+    const october = memberHistoryPage('ana', entries, ask({ filters: { year: 2026, month: 10 } }));
+    const december = memberHistoryPage('ana', entries, ask({ filters: { year: 2026, month: 12 } }));
+
+    expect(october.page.rows).toEqual([expect.objectContaining({ id: 't1', reversal: { reconciliationId: null } })]);
+    expect(october.totals.total).toBe(0n);
+    expect(december.page.rows).toEqual([]);
+  });
+
+  it('ignores a year or a month that does not serve, and says what it used', () => {
+    const result = memberHistoryPage('ana', [entry({ id: 'a', date: '2026-02-01' })], ask({ filters: { year: 2019, month: 2 } }));
+
+    expect(result.page.rows.map(({ id }) => id)).toEqual(['a']);
+    expect(result.period).toEqual({ year: 2026, month: 2 });
+    expect(result.query).toBe('mes=2');
+  });
+
+  it('tells apart a filter with nothing from a member with nothing', () => {
+    const filtered = memberHistoryPage('ana', [entry({ id: 'a', date: '2026-02-01' })], ask({ filters: { year: 2026, month: 7 } }));
+    const nothing = memberHistoryPage('ana', [], ask());
+
+    expect(filtered).toMatchObject({ page: { rows: [], total: 0 }, recorded: 1 });
+    expect(filtered.totals).toEqual({ tithes: 0n, offerings: 0n, total: 0n });
+    expect(nothing).toMatchObject({ page: { rows: [], total: 0 }, recorded: 0, years: [2026] });
+  });
+});
+
+describe('memberHistoryPage: las páginas', () => {
+  const lines = Array.from({ length: 65 }, (_, index) =>
+    entry({
+      id: `t${String(index).padStart(3, '0')}`,
+      date: '2026-11-15',
+      amount: 1_000_000n,
+      recordedAt: new Date(Date.UTC(2026, 10, 15, 12, 0, index)),
+    }),
+  );
+  const ask = (request: Partial<Parameters<typeof memberHistoryPage>[2]> = {}) => ({ currentYear: 2026, ...request });
+
+  it('shows 30 lines and counts and adds all of the filtered ones', () => {
+    const { page, totals } = memberHistoryPage('ana', lines, ask());
+
+    expect(page.rows).toHaveLength(30);
+    expect(page.total).toBe(65);
+    expect(page.nextCursor).not.toBeNull();
+    expect(totals.total).toBe(65_000_000n);
+  });
+
+  it('continues after the cursor with the next 30 and then the rest, without repeating', () => {
+    const first = memberHistoryPage('ana', lines, ask()).page;
+    const second = memberHistoryPage('ana', lines, ask({ after: first.nextCursor! })).page;
+    const third = memberHistoryPage('ana', lines, ask({ after: second.nextCursor! })).page;
+
+    const ids = [...first.rows, ...second.rows, ...third.rows].map(({ id }) => id);
+    expect(second.rows).toHaveLength(30);
+    expect(third.rows).toHaveLength(5);
+    expect(third.nextCursor).toBeNull();
+    expect(new Set(ids).size).toBe(65);
+    expect(ids).toEqual(lines.map(({ id }) => id).reverse());
+  });
+
+  it('starts the next page at the same place when a line is added above or the cursor line is gone', () => {
+    const first = memberHistoryPage('ana', lines, ask()).page;
+    const added = entry({ id: 'zzz', date: '2026-12-01', recordedAt: new Date('2026-12-01T10:00:00Z') });
+    const withoutCursor = lines.filter(({ id }) => id !== first.rows.at(-1)!.id);
+
+    const afterAdd = memberHistoryPage('ana', [...lines, added], ask({ after: first.nextCursor! })).page;
+    const afterDelete = memberHistoryPage('ana', withoutCursor, ask({ after: first.nextCursor! })).page;
+
+    expect(afterAdd.rows.map(({ id }) => id)).toEqual(memberHistoryPage('ana', lines, ask({ after: first.nextCursor! })).page.rows.map(({ id }) => id));
+    expect(afterDelete.rows[0].id).toBe(memberHistoryPage('ana', lines, ask({ after: first.nextCursor! })).page.rows[0].id);
+  });
+
+  it('asks for as many lines as it had when a size is given', () => {
+    const { page } = memberHistoryPage('ana', lines, ask({ size: 45 }));
+
+    expect(page.rows).toHaveLength(45);
   });
 });

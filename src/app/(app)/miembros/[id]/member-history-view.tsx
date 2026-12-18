@@ -1,10 +1,19 @@
 'use client';
 
 import Link from 'next/link';
-import { useRouter } from 'next/navigation';
-import { useState } from 'react';
+import { usePathname, useSearchParams } from 'next/navigation';
+import { useCallback, useState } from 'react';
 import { ChevronLeft, Pencil, Receipt } from 'lucide-react';
 import type { HistoryKind, HistoryLine } from '@/domain/member-history';
+import {
+  MONTH_NAMES,
+  historyFiltersToQuery,
+  periodLabel,
+  readHistoryFilters,
+  type HistoryFilters,
+  type HistoryPeriod,
+  type HistoryYear,
+} from '@/domain/member-history-filters';
 import { MEMBER_TYPE_LABELS } from '@/domain/members';
 import { formatPesos } from '@/domain/money';
 import { fortnightName } from '@/domain/reconciliation';
@@ -14,15 +23,23 @@ import { Alert } from '@/components/ui/alert';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
+import { Select } from '@/components/ui/select';
 import { Toast } from '@/components/ui/toast';
 import { cn } from '@/lib/utils';
+import { LoadMore, type Noun } from '../../load-more';
+import { NotLoaded } from '../../load-state';
+import { usePages, type PagesRequest } from '../../use-pages';
 import { Avatar, ConfirmDeactivate, MemberSheet, type MemberFormActions } from '../member-form';
+
+export type MemberHistoryActions = MemberFormActions & {
+  page: (memberId: string, request: PagesRequest) => Promise<MemberHistoryPage>;
+};
 
 export type MemberHistoryProps = {
   history: MemberHistoryPage;
   backQuery: string;
   canWrite: boolean;
-  actions: MemberFormActions;
+  actions: MemberHistoryActions;
 };
 
 const KIND_LABELS: Record<HistoryKind, string> = { TITHE: 'Diezmo', OFFERING: 'Ofrenda' };
@@ -70,7 +87,8 @@ const amountClass = (line: HistoryLine) =>
   cn('font-semibold whitespace-nowrap tabular-nums', line.reversal && 'text-muted-foreground line-through');
 
 function LineCards({ history }: { history: MemberHistoryPage }) {
-  const { lines, accounts, fortnights } = history;
+  const { accounts, fortnights } = history;
+  const lines = history.page.rows;
   return (
     <Card asChild className="overflow-hidden md:hidden">
       <ul aria-label="Diezmos y ofrendas" className="divide-y divide-border">
@@ -102,7 +120,8 @@ const th = 'border-b border-border px-4 py-2.5 text-left text-xs font-semibold t
 const td = 'border-b border-border px-4 py-3 text-sm align-top';
 
 function LineTable({ history }: { history: MemberHistoryPage }) {
-  const { lines, accounts, fortnights } = history;
+  const { accounts, fortnights } = history;
+  const lines = history.page.rows;
   return (
     <Card className="hidden overflow-x-auto md:block">
       <table className="w-full border-collapse [&_tbody_tr:last-child_td]:border-b-0">
@@ -146,15 +165,25 @@ function LineTable({ history }: { history: MemberHistoryPage }) {
   );
 }
 
-function Totals({ totals }: { totals: MemberHistoryPage['totals'] }) {
+const totalsTitle = (period: HistoryPeriod) => (period.year === 'ALL' ? 'Totales desde siempre' : `Totales de ${periodLabel(period)}`);
+
+function totalsNote(period: HistoryPeriod, shown: number, total: number) {
+  if (shown >= total) return 'Lo anulado no suma.';
+  const scope = period.year === 'ALL' ? '' : ` de ${periodLabel(period)}`;
+  return `De las ${total} líneas${scope}, no solo de las ${shown} que se ven. Lo anulado no suma.`;
+}
+
+function Totals({ history }: { history: MemberHistoryPage }) {
+  const { totals, period, page } = history;
   const figures = [
     ['Diezmos', totals.tithes],
     ['Ofrendas', totals.offerings],
     ['Total', totals.total],
   ] as const;
   return (
-    <Card asChild className="p-4">
-      <dl role="group" aria-label="Totales" className="grid grid-cols-3 gap-3 md:max-w-xl md:self-end">
+    <Card className="flex flex-col gap-3 p-4 md:max-w-xl md:self-end">
+      <h2 className="text-[15px] font-semibold">{totalsTitle(period)}</h2>
+      <dl role="group" aria-label="Totales" className="grid grid-cols-3 gap-3">
         {figures.map(([label, amount]) => (
           <div key={label} className="flex min-w-0 flex-col gap-0.5">
             <dt className="text-xs font-semibold tracking-[.04em] text-muted-foreground uppercase">{label}</dt>
@@ -162,6 +191,7 @@ function Totals({ totals }: { totals: MemberHistoryPage['totals'] }) {
           </div>
         ))}
       </dl>
+      <p className="text-[13px] leading-[18px] text-muted-foreground">{totalsNote(period, page.rows.length, page.total)}</p>
     </Card>
   );
 }
@@ -178,17 +208,110 @@ function Nothing({ name }: { name: string }) {
   );
 }
 
+function NoneInPeriod({ period, onYear, onEvery }: { period: HistoryPeriod; onYear: () => void; onEvery: () => void }) {
+  return (
+    <Card role="status" className="flex flex-col items-center gap-2.5 px-5 py-7 text-center">
+      <b className="text-base leading-[22px]">{`No hay diezmos ni ofrendas en ${periodLabel(period)}.`}</b>
+      <span className="text-sm text-muted-foreground">Pruebe con otro mes o vea todo.</span>
+      {period.month ? (
+        <Button type="button" variant="outline" onClick={onYear}>
+          Ver todo el año
+        </Button>
+      ) : (
+        <Button type="button" variant="outline" onClick={onEvery}>
+          Ver todos los años
+        </Button>
+      )}
+    </Card>
+  );
+}
+
+function PeriodFields({
+  years,
+  year,
+  month,
+  onYear,
+  onMonth,
+}: {
+  years: number[];
+  year: HistoryYear;
+  month: number | undefined;
+  onYear: (year: HistoryYear) => void;
+  onMonth: (month: number | undefined) => void;
+}) {
+  const label = 'flex min-w-0 flex-col gap-1.5 text-[13px] font-semibold';
+  return (
+    <div role="group" aria-label="Periodo" className="grid grid-cols-2 gap-2.5 md:max-w-sm">
+      <label className={label}>
+        Año
+        <Select value={String(year === 'ALL' ? 'todos' : year)} onChange={(event) => onYear(event.target.value === 'todos' ? 'ALL' : Number(event.target.value))}>
+          {years.map((option) => (
+            <option key={option} value={option}>
+              {option}
+            </option>
+          ))}
+          <option value="todos">Todos</option>
+        </Select>
+      </label>
+      <label className={label}>
+        Mes
+        <Select
+          value={month ? String(month) : 'todos'}
+          disabled={year === 'ALL'}
+          onChange={(event) => onMonth(event.target.value === 'todos' ? undefined : Number(event.target.value))}
+        >
+          <option value="todos">Todos</option>
+          {MONTH_NAMES.map((name, index) => (
+            <option key={name} value={index + 1}>
+              {capitalized(name)}
+            </option>
+          ))}
+        </Select>
+      </label>
+    </div>
+  );
+}
+
+const LINES: Noun = ['línea', 'líneas'];
+
+function useHistoryFilters(backQuery: string) {
+  const pathname = usePathname();
+  const address = readHistoryFilters(useSearchParams());
+  const addressQuery = historyFiltersToQuery(address);
+  const [current, setCurrent] = useState({ addressQuery, asked: address });
+  if (current.addressQuery !== addressQuery) setCurrent({ addressQuery, asked: address });
+
+  const change = useCallback(
+    (filters: HistoryFilters) => {
+      setCurrent((before) => ({ ...before, asked: filters }));
+      const query = [backQuery, historyFiltersToQuery(filters)].filter(Boolean).join('&');
+      window.history.replaceState(null, '', query ? `${pathname}?${query}` : pathname);
+    },
+    [pathname, backQuery],
+  );
+  return { asked: current.asked, query: historyFiltersToQuery(current.asked), change };
+}
+
 export function MemberHistoryView({ history, backQuery, canWrite, actions }: MemberHistoryProps) {
-  const router = useRouter();
-  const { member, lines, totals } = history;
   const [editing, setEditing] = useState(false);
   const [confirming, setConfirming] = useState(false);
   const [toast, setToast] = useState<string | null>(null);
+  const filters = useHistoryFilters(backQuery);
+  const { page, ...rest } = actions;
+  const memberId = history.member.id;
+  const load = useCallback((request: PagesRequest) => page(memberId, request), [page, memberId]);
+  const { data: book, filtering, status, retry, reload, more, moreStatus } = usePages<HistoryLine, MemberHistoryPage>(history, load, filters.query);
+  const { member, period, years } = book;
+  const lines = book.page.rows;
+  const { asked } = filters;
+  const askedYear = asked.year === 'ALL' || (asked.year !== undefined && years.includes(asked.year)) ? asked.year : undefined;
+  const year = filtering ? (askedYear ?? period.year) : period.year;
+  const month = year === 'ALL' ? undefined : filtering ? asked.month : period.month;
   const done = (message: string) => {
     setEditing(false);
     setConfirming(false);
     setToast(message);
-    router.refresh();
+    reload();
   };
 
   return (
@@ -226,20 +349,48 @@ export function MemberHistoryView({ history, backQuery, canWrite, actions }: Mem
         </Alert>
       )}
 
-      {lines.length === 0 ? (
+      {book.recorded === 0 ? (
         <Nothing name={member.name} />
       ) : (
         <>
-          <LineCards history={history} />
-          <LineTable history={history} />
-          <Totals totals={totals} />
+          <PeriodFields
+            years={years}
+            year={year}
+            month={month}
+            onYear={(next) => filters.change({ year: next, month })}
+            onMonth={(next) => filters.change({ year: askedYear, month: next })}
+          />
+          {status !== 'ready' ? (
+            <Card className="px-4">
+              <NotLoaded reloading={{ status, retry }} what="el historial" />
+            </Card>
+          ) : (
+            <>
+              {lines.length === 0 ? (
+                <NoneInPeriod
+                  period={period}
+                  onYear={() => filters.change({ year: period.year })}
+                  onEvery={() => filters.change({ year: 'ALL' })}
+                />
+              ) : (
+                <section aria-label="Diezmos y ofrendas" aria-busy={filtering} className={cn('flex flex-col gap-3', filtering && 'opacity-60')}>
+                  <LineCards history={book} />
+                  <LineTable history={book} />
+                  {!filtering && (
+                    <LoadMore shown={lines.length} total={book.page.total} noun={LINES} filtered={false} status={moreStatus} onMore={more} />
+                  )}
+                </section>
+              )}
+              <Totals history={book} />
+            </>
+          )}
         </>
       )}
 
       {editing && !confirming && (
         <MemberSheet
           target={{ member }}
-          actions={actions}
+          actions={rest}
           onClose={() => setEditing(false)}
           onSaved={(message) => done(message)}
           onDeactivate={() => setConfirming(true)}

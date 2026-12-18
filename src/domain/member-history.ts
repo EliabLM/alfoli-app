@@ -1,4 +1,13 @@
+import {
+  historyFiltersToQuery,
+  historyYears,
+  inPeriod,
+  resolveHistoryFilters,
+  type HistoryFilters,
+  type HistoryPeriod,
+} from './member-history-filters';
 import type { Cents } from './money';
+import { pageOf, type Page } from './pagination';
 
 export type HistorySource = {
   id: string;
@@ -38,8 +47,12 @@ const DEFAULT_CONCEPT: Record<HistoryKind, string> = { TITHE: 'Diezmo', OFFERING
 const kindOf = (incomeClass: string | null): HistoryKind | null =>
   incomeClass === 'TITHE' || incomeClass === 'OFFERING' ? incomeClass : null;
 
-const mostRecentFirst = (a: HistorySource, b: HistorySource) =>
-  b.date.localeCompare(a.date) || b.recordedAt.getTime() - a.recordedAt.getTime() || b.id.localeCompare(a.id);
+const positionOf = ({ date, recordedAt, id }: HistorySource): string => `${date}|${recordedAt.toISOString()}|${id}`;
+
+const mostRecentFirst = (a: HistorySource, b: HistorySource) => {
+  const [first, second] = [positionOf(a), positionOf(b)];
+  return first < second ? 1 : first > second ? -1 : 0;
+};
 
 export function memberHistoryLines(memberId: string, entries: readonly HistorySource[]): HistoryLine[] {
   const mine = entries.filter((entry) => entry.memberId === memberId);
@@ -76,4 +89,35 @@ export function historyTotals(lines: readonly HistoryLine[]): HistoryTotals {
 export function memberHistory(memberId: string, entries: readonly HistorySource[]): MemberHistory {
   const lines = memberHistoryLines(memberId, entries);
   return { lines, totals: historyTotals(lines) };
+}
+
+export type HistoryPageRequest = { filters?: HistoryFilters; currentYear: number; after?: string; size?: number };
+
+export type FilteredHistory = {
+  page: Page<HistoryLine>;
+  totals: HistoryTotals;
+  years: number[];
+  period: HistoryPeriod;
+  query: string;
+  recorded: number;
+};
+
+export function memberHistoryPage(
+  memberId: string,
+  entries: readonly HistorySource[],
+  { filters = {}, currentYear, after, size }: HistoryPageRequest,
+): FilteredHistory {
+  const lines = memberHistoryLines(memberId, entries);
+  const positions = new Map(entries.map((entry) => [entry.id, positionOf(entry)]));
+  const years = historyYears(lines.map(({ date }) => date), currentYear);
+  const { period, filters: used } = resolveHistoryFilters(filters, years, currentYear);
+  const inside = lines.filter(({ date }) => inPeriod(date, period));
+  return {
+    page: pageOf(inside, ({ id }) => positions.get(id)!, { after, size }),
+    totals: historyTotals(inside),
+    years,
+    period,
+    query: historyFiltersToQuery(used),
+    recorded: lines.length,
+  };
 }

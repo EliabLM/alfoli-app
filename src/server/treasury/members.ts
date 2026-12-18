@@ -11,8 +11,9 @@ import {
 } from '@/domain/members';
 import { centsFromDecimal, type Cents } from '@/domain/money';
 import { memberPage, type MemberPage, type MemberPageRequest } from '@/domain/member-page';
-import { memberHistory, type HistoryLine, type HistoryTotals } from '@/domain/member-history';
+import { memberHistoryPage, type FilteredHistory, type HistoryPageRequest } from '@/domain/member-history';
 import type { Page } from '@/domain/pagination';
+import { localDate } from '@/domain/time';
 import type { Db } from '../db';
 import type { Tx } from '../tenancy';
 import { asTreasurer, changedFields, inChurchOf, orThrow, orTaken, type WriteContext } from './context';
@@ -134,20 +135,26 @@ export function setMemberActive(db: Db, userId: string, id: string, active: bool
   );
 }
 
-export type MemberHistoryPage = {
+export type MemberHistoryRequest = Pick<HistoryPageRequest, 'filters' | 'after' | 'size'> & { now?: Date };
+
+export type MemberHistoryPage = FilteredHistory & {
   member: MemberSummary;
-  lines: HistoryLine[];
-  totals: HistoryTotals;
+  revision: number;
   accounts: Record<string, string>;
   fortnights: Record<string, string>;
 };
 
-export function getMemberHistory(db: Db, userId: string, memberId: string): Promise<MemberHistoryPage | null> {
+export function getMemberHistory(
+  db: Db,
+  userId: string,
+  memberId: string,
+  { now = new Date(), ...request }: MemberHistoryRequest = {},
+): Promise<MemberHistoryPage | null> {
   return inChurchOf(db, userId, async ({ tx }) => {
+    const revision = await tx.auditLog.count();
     const found = (await loadMembers(tx)).find((member) => member.id === memberId);
     if (!found) return null;
     const entries = await loadMemberEntries(tx, [found.id]);
-    const { lines, totals } = memberHistory(found.id, entries);
     const [accounts, reconciliations] = await Promise.all([
       tx.moneyAccount.findMany({ select: { id: true, name: true } }),
       tx.reconciliation.findMany({
@@ -157,8 +164,8 @@ export function getMemberHistory(db: Db, userId: string, memberId: string): Prom
     ]);
     return {
       member: { ...found, ...(titheFiguresByMember(entries).get(found.id) ?? NO_TITHES) },
-      lines,
-      totals,
+      ...memberHistoryPage(found.id, entries, { ...request, currentYear: Number(localDate(now).slice(0, 4)) }),
+      revision,
       accounts: Object.fromEntries(accounts.map(({ id, name }) => [id, name])),
       fortnights: Object.fromEntries(reconciliations.map(({ id, fortnight }) => [id, fortnight.toISOString().slice(0, 10)])),
     };

@@ -40,6 +40,14 @@ En la dirección van `buscar`, tal como se escribió, y `estado`. La dirección 
 
 La lista completa se sigue leyendo donde se escoge o se compara un nombre: el Libro, la ventana de miembro nuevo y la ficha, cuando un guardado se rechaza, para ofrecer activar al repetido aunque no esté en pantalla.
 
+## El historial del miembro
+
+- **Se lee todo y se parte en el dominio,** como el Libro: `memberHistoryPage` deja las líneas del periodo, suma los totales sobre todas ellas y toma la página. Los totales y el «De las N líneas» no cambian con «Cargar más».
+- **El filtro es el año y el mes de la fecha del movimiento** (`HistoryPeriod`), y un movimiento anulado cae en el periodo de su fecha, no en el de su anulación. En la dirección van `anio` (un año o `todos`) y `mes` (1 a 12), leídos en dos pasos ([0031](0031-los-filtros-del-libro-van-en-la-direccion.md)): la dirección los lee sin la base, y el servidor deja solo los años que el miembro tiene más el actual. Sin `anio` es el año actual; con `todos` el mes no cuenta.
+- **El cursor es la posición** (fecha, instante en que se registró e id) y la revisión es la de la bitácora, como en el Libro.
+- **Las cuentas y las quincenas llegan para todas las líneas del miembro,** no solo para las de la página, porque «Cargar más» junta las filas de varias respuestas pero se queda con lo demás de la última.
+- **La dirección conserva `buscar` y `estado` de Miembros** para el botón de volver; los filtros del historial se escriben junto a ellos.
+
 ## El Libro del fondo
 
 - **Como el Libro, se calcula entero y después se filtra y se parte.** `fundLedger` suma el saldo de cada fila sobre toda la historia del fondo y `fundLedgerPage` filtra y toma la página. El saldo del fondo y el aviso de negativo salen del mismo cálculo. El cursor y la revisión son los del Libro.
@@ -73,4 +81,4 @@ Mientras hay resumen, reemplaza la tarjeta de los saldos por cuenta; la cuenta s
 
 Las piezas comunes son `pageOf` y `pageFrom` (`src/domain/pagination.ts`), `src/domain/query-filters.ts`, `src/domain/date-filters.ts`, `usePages`, `LoadMore` y `FilterBar`.
 
-Aplica a: `src/domain/pagination.ts`, `src/domain/query-filters.ts`, `src/domain/date-filters.ts`, `src/domain/audit-filters.ts`, `src/domain/entry-kinds.ts`, `src/domain/range-summary.ts`, `src/domain/ledger-filters.ts`, `src/domain/ledger-page.ts`, `src/domain/fund-ledger-filters.ts`, `src/domain/fund-ledger-page.ts`, `src/domain/reconciliation-page.ts`, `src/domain/members.ts`, `src/domain/member-filters.ts`, `src/domain/member-page.ts`, `src/server/treasury/ledger.ts`, `src/server/treasury/audit.ts`, `src/server/treasury/reconciliations.ts`, `src/server/treasury/outflows.ts`, `src/server/treasury/members.ts`, `src/app/(app)/use-pages.ts`, `src/app/(app)/load-more.tsx`, `src/app/(app)/filter-bar.tsx`, `src/app/(app)/libro`, `src/app/(app)/bitacora`, `src/app/(app)/conciliacion`, `src/app/(app)/miembros` y `src/app/(app)/fondos/[id]`.
+Aplica a: `src/domain/pagination.ts`, `src/domain/query-filters.ts`, `src/domain/date-filters.ts`, `src/domain/audit-filters.ts`, `src/domain/entry-kinds.ts`, `src/domain/range-summary.ts`, `src/domain/ledger-filters.ts`, `src/domain/ledger-page.ts`, `src/domain/fund-ledger-filters.ts`, `src/domain/fund-ledger-page.ts`, `src/domain/reconciliation-page.ts`, `src/domain/members.ts`, `src/domain/member-filters.ts`, `src/domain/member-page.ts`, `src/domain/member-history.ts`, `src/domain/member-history-filters.ts`, `src/server/treasury/ledger.ts`, `src/server/treasury/audit.ts`, `src/server/treasury/reconciliations.ts`, `src/server/treasury/outflows.ts`, `src/server/treasury/members.ts`, `src/app/(app)/use-pages.ts`, `src/app/(app)/load-more.tsx`, `src/app/(app)/filter-bar.tsx`, `src/app/(app)/libro`, `src/app/(app)/bitacora`, `src/app/(app)/conciliacion`, `src/app/(app)/miembros`, `src/app/(app)/miembros/[id]` y `src/app/(app)/fondos/[id]`.
