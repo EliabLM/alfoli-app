@@ -145,16 +145,6 @@ describe('memberHistory: los totales', () => {
 });
 
 describe('memberHistoryPage: el filtro', () => {
-  const many = (count: number, over: Partial<HistorySource> = {}) =>
-    Array.from({ length: count }, (_, index) =>
-      entry({
-        id: `t${String(index).padStart(3, '0')}`,
-        date: '2026-11-15',
-        recordedAt: new Date(Date.UTC(2026, 10, 15, 12, 0, index)),
-        ...over,
-      }),
-    );
-
   const ask = (request: Partial<Parameters<typeof memberHistoryPage>[2]> = {}) => ({ currentYear: 2026, ...request });
 
   it('shows the current year by default, with its totals', () => {
