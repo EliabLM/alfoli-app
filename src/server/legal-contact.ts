@@ -7,10 +7,28 @@ export const LEGAL_CONTACT_VARIABLES = {
   email: 'ALFOLI_LEGAL_EMAIL',
 } as const satisfies Record<keyof AlfoliContact, string>;
 
-export function readAlfoliContact(_env: Record<string, string | undefined>): { contact: AlfoliContact; missing: string[] } {
-  return { contact: { address: null, city: null, phone: null, email: null }, missing: [] };
+type Env = Record<string, string | undefined>;
+
+export function readAlfoliContact(env: Env): { contact: AlfoliContact; missing: string[] } {
+  const contact: AlfoliContact = { address: null, city: null, phone: null, email: null };
+  const missing: string[] = [];
+  for (const field of Object.keys(LEGAL_CONTACT_VARIABLES) as (keyof AlfoliContact)[]) {
+    const name = LEGAL_CONTACT_VARIABLES[field];
+    const value = env[name]?.trim();
+    if (value) contact[field] = value;
+    else missing.push(name);
+  }
+  return { contact, missing };
 }
 
-export function alfoliContact(_env: Record<string, string | undefined> = process.env): AlfoliContact {
-  return { address: null, city: null, phone: null, email: null };
+const warned = new Set<string>();
+
+export function alfoliContact(env: Env = process.env): AlfoliContact {
+  const { contact, missing } = readAlfoliContact(env);
+  const key = missing.join(',');
+  if (missing.length > 0 && !warned.has(key)) {
+    warned.add(key);
+    console.warn(JSON.stringify({ event: 'legal_contact_missing', missing }));
+  }
+  return contact;
 }
