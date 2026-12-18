@@ -1,4 +1,6 @@
+import type { HistoryFilters, HistoryPeriod } from './member-history-filters';
 import type { Cents } from './money';
+import type { Page } from './pagination';
 
 export type HistorySource = {
   id: string;
@@ -76,4 +78,30 @@ export function historyTotals(lines: readonly HistoryLine[]): HistoryTotals {
 export function memberHistory(memberId: string, entries: readonly HistorySource[]): MemberHistory {
   const lines = memberHistoryLines(memberId, entries);
   return { lines, totals: historyTotals(lines) };
+}
+
+export type HistoryPageRequest = { filters?: HistoryFilters; currentYear: number; after?: string; size?: number };
+
+export type FilteredHistory = {
+  page: Page<HistoryLine>;
+  totals: HistoryTotals;
+  years: number[];
+  period: HistoryPeriod;
+  query: string;
+  recorded: number;
+};
+
+export function memberHistoryPage(
+  _memberId: string,
+  _entries: readonly HistorySource[],
+  { currentYear }: HistoryPageRequest,
+): FilteredHistory {
+  return {
+    page: { rows: [], total: 0, nextCursor: null },
+    totals: { tithes: 0n, offerings: 0n, total: 0n },
+    years: [currentYear],
+    period: { year: currentYear },
+    query: '',
+    recorded: 0,
+  };
 }
