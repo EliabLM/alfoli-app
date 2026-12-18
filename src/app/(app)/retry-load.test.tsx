@@ -7,7 +7,8 @@ import ReconciliationError from './conciliacion/error';
 import AccountsError from './cuentas/error';
 import FundsError from './fondos/(list)/error';
 import LedgerError from './libro/error';
-import MembersError from './miembros/error';
+import MemberHistoryError from './miembros/[id]/error';
+import MembersError from './miembros/(list)/error';
 import ProfileError from './perfil/error';
 
 const { router } = vi.hoisted(() => ({ router: { refresh: vi.fn() } }));
@@ -21,6 +22,7 @@ const SCREENS = [
   ['Cuentas', AccountsError],
   ['Fondos', FundsError],
   ['Miembros', MembersError],
+  ['Historial del miembro', MemberHistoryError],
   ['Bitácora', AuditError],
   ['Perfil', ProfileError],
 ] as const;

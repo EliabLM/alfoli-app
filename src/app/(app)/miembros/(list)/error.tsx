@@ -2,7 +2,7 @@
 
 import { WifiOff } from 'lucide-react';
 import { Card } from '@/components/ui/card';
-import { RetryButton } from '../retry-button';
+import { RetryButton } from '../../retry-button';
 
 export default function MembersError({ reset }: { error: Error & { digest?: string }; reset: () => void }) {
   return (

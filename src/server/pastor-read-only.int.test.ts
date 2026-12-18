@@ -85,6 +85,7 @@ const NOT_WRITES = new Set([
   'listMembers',
   'listMemberSummaries',
   'getMemberPage',
+  'getMemberHistory',
   'listTeam',
   'getLedger',
   'getLedgerPage',

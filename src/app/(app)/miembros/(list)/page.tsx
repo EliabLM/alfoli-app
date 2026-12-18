@@ -2,9 +2,9 @@ import type { Metadata } from 'next';
 import { redirect } from 'next/navigation';
 import { queryFromPage } from '@/domain/query-filters';
 import { requireAppAccess } from '@/server/current';
-import { changeMemberAction, createMemberAction, loadMembersAction, loadMembersPageAction, updateMemberAction } from './actions';
-import { loadMembers } from './load-members';
-import { MembersView } from './members-view';
+import { changeMemberAction, createMemberAction, loadMembersAction, loadMembersPageAction, updateMemberAction } from '../actions';
+import { loadMembers } from '../load-members';
+import { MembersView } from '../members-view';
 
 export const metadata: Metadata = { title: 'Miembros' };
 

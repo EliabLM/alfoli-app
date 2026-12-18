@@ -1,304 +1,62 @@
 'use client';
 
+import Link from 'next/link';
 import { usePathname, useSearchParams } from 'next/navigation';
-import { useCallback, useEffect, useId, useState } from 'react';
-import { ChevronRight, Download, Loader2, Plus, Users } from 'lucide-react';
+import { useCallback, useEffect, useState } from 'react';
+import { ChevronRight, Download, Pencil, Plus, Users } from 'lucide-react';
 import { memberFiltersToQuery, readMemberFilters, type MemberFilters, type MemberStatus } from '@/domain/member-filters';
 import type { MemberCounts } from '@/domain/member-page';
-import { findSameName, MEMBER_TYPE_LABELS, MEMBER_TYPES, memberInitialsOf, type MemberType } from '@/domain/members';
-import { MEMBER_NAME_HELP } from './member-name-help';
-import { MEMBER_TYPE_ICONS } from './member-type-icons';
+import { MEMBER_TYPE_LABELS } from '@/domain/members';
 import { formatPesos } from '@/domain/money';
 import { dayLabel } from '@/domain/time';
 import type { MemberSummary } from '@/server/treasury';
-import { useFormAction } from '../use-form-action';
-import { useOnAccepted } from '../use-on-answer';
 import { usePages, type PagesRequest } from '../use-pages';
 import type { MemberBook } from './items';
+import { Avatar, ConfirmDeactivate, MemberSheet, titheCountText, type FormTarget, type MemberFormActions } from './member-form';
 import { Alert } from '@/components/ui/alert';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
-import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog';
-import { Input } from '@/components/ui/input';
-import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from '@/components/ui/sheet';
 import { Toast } from '@/components/ui/toast';
 import { cn } from '@/lib/utils';
 import { FilterBar, ListSection, NoResults, type Filter } from '../filter-bar';
-import type { FormState } from '../form-state';
 import { NotLoaded } from '../load-state';
 import { LoadMore, type Noun } from '../load-more';
-import { orOffline } from '../or-offline';
 
-type Action = (state: FormState, form: FormData) => Promise<FormState>;
-export type MemberActions = {
-  create: Action;
-  update: Action;
-  change: Action;
-  load: () => Promise<MemberSummary[]>;
+export type MemberActions = MemberFormActions & {
   page: (request: PagesRequest) => Promise<MemberBook>;
 };
 
 const totalText = (total: bigint) => (total === 0n ? '—' : formatPesos(total));
 
-const titheCountText = (count: number) => `${count} ${count === 1 ? 'diezmo' : 'diezmos'}`;
+const historyPath = (id: string, query: string) => (query ? `/miembros/${id}?${query}` : `/miembros/${id}`);
 
-function Avatar({ name, active, className }: { name: string; active: boolean; className?: string }) {
+function MemberRow({ member, query, onEdit }: { member: MemberSummary; query: string; onEdit: (() => void) | null }) {
   return (
-    <span
-      aria-hidden="true"
-      className={cn(
-        'flex size-10 flex-none items-center justify-center rounded-full text-sm font-bold md:size-8 md:text-xs',
-        active ? 'bg-accent text-accent-foreground' : 'bg-secondary text-muted-foreground',
-        className,
-      )}
-    >
-      {memberInitialsOf(name)}
-    </span>
-  );
-}
-
-type FormTarget = { member: MemberSummary } | { member: null; name: string };
-
-function MemberSheet({
-  target,
-  actions,
-  onClose,
-  onSaved,
-  onDeactivate,
-}: {
-  target: FormTarget;
-  actions: MemberActions;
-  onClose: () => void;
-  onSaved: (message: string, savedId?: string) => void;
-  onDeactivate: (member: MemberSummary) => void;
-}) {
-  const { member } = target;
-  const id = useId();
-  const [state, submit, pending] = useFormAction(
-    member ? orOffline(actions.update) : orOffline(actions.create, 'No se creó el miembro. Revise la conexión e intente de nuevo.'),
-    { form: 'member-save' },
-  );
-  const [change, applyChange, changing] = useFormAction(orOffline(actions.change), { form: 'member-change' });
-  const [name, setName] = useState(member ? member.name : target.name);
-  const [type, setType] = useState<MemberType>(member?.type ?? 'PERSON');
-  const title = member ? 'Editar miembro' : 'Agregar miembro';
-  useOnAccepted(state, () => onSaved(member ? 'Cambios guardados.' : 'Miembro agregado.', state.savedId));
-  useOnAccepted(change, () => onSaved('Miembro activado de nuevo.', change.savedId));
-  const [everyone, setEveryone] = useState<MemberSummary[]>([]);
-  const { load } = actions;
-  useEffect(() => {
-    if (!state.error || state.offline) return;
-    load().then(setEveryone, () => setEveryone([]));
-  }, [state, load]);
-
-  const same = state.error ? findSameName(everyone, name, member?.id) : null;
-  const offered = same && !same.active ? same : undefined;
-  const busy = pending || changing;
-
-  return (
-    <Sheet open onOpenChange={(open) => !open && onClose()}>
-      <SheetContent className="md:inset-auto md:top-1/2 md:left-1/2 md:h-auto md:max-h-[90dvh] md:w-[480px] md:-translate-x-1/2 md:-translate-y-1/2 md:rounded-xl">
-        <SheetHeader>
-          <SheetTitle>{title}</SheetTitle>
-        </SheetHeader>
-        <SheetDescription>{member ? 'Cambie el nombre o el tipo del miembro.' : 'Escriba el nombre del miembro nuevo.'}</SheetDescription>
-        <form action={submit} className="flex min-h-0 flex-1 flex-col">
-          {member && <input type="hidden" name="memberId" value={member.id} />}
-          <div className="flex min-h-0 flex-1 flex-col gap-5 overflow-y-auto p-4 md:px-6">
-            <div className="flex flex-col gap-1.5 text-sm font-medium">
-              <label htmlFor={`${id}-name`}>Nombre como va en el libro</label>
-              <Input
-                id={`${id}-name`}
-                name="name"
-                required
-                autoComplete="off"
-                autoFocus
-                value={name}
-                onChange={(event) => setName(event.target.value)}
-                placeholder="Ana Gómez o García Pérez"
-                aria-invalid={state.error ? true : undefined}
-                aria-describedby={`${id}-name-help`}
-                className="h-12 md:h-11"
-              />
-              {state.error ? (
-                <span id={`${id}-name-help`} role="alert" className="text-[13px] font-normal text-destructive">
-                  {state.error}
-                </span>
-              ) : (
-                <span id={`${id}-name-help`} className="text-[13px] font-normal text-muted-foreground">{MEMBER_NAME_HELP[type]}</span>
-              )}
-            </div>
-
-            {offered && (
-              <div className="flex flex-col gap-3 rounded-xl border border-border bg-secondary p-3">
-                <div className="flex items-center gap-3">
-                  <Avatar name={offered.name} active={false} />
-                  <div className="min-w-0">
-                    <b className="block font-semibold break-words">{offered.name}</b>
-                    <span className="text-sm text-muted-foreground">Desactivado · {titheCountText(offered.titheCount)}</span>
-                  </div>
-                </div>
-                <Button
-                  type="submit"
-                  variant="outline"
-                  size="lg"
-                  formNoValidate
-                  formAction={() => applyChange(operation(offered.id, 'activate'))}
-                >
-                  Volver a activarlo
-                </Button>
-              </div>
-            )}
-
-            <fieldset className="flex flex-col gap-1.5">
-              <legend className="mb-1.5 text-sm font-medium">Tipo</legend>
-              <div className="grid grid-cols-3 gap-2">
-                {MEMBER_TYPES.map((option) => {
-                  const Icon = MEMBER_TYPE_ICONS[option];
-                  return (
-                    <label
-                      key={option}
-                      className={cn(
-                        'flex h-16 min-w-0 cursor-pointer flex-col items-center justify-center gap-1 rounded-xl border text-[15px] md:flex-row md:gap-2 has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-ring/40 md:h-12 md:text-[15px]',
-                        type === option
-                          ? 'border-[1.5px] border-primary bg-accent font-semibold text-accent-foreground'
-                          : 'border-input bg-card font-medium text-foreground',
-                      )}
-                    >
-                      <input
-                        type="radio"
-                        name="type"
-                        value={option}
-                        defaultChecked={type === option}
-                        onChange={() => setType(option)}
-                        className="sr-only"
-                      />
-                      <Icon aria-hidden="true" className="size-5" />
-                      {MEMBER_TYPE_LABELS[option]}
-                    </label>
-                  );
-                })}
-              </div>
-            </fieldset>
-
-            {member && (
-              <div className="flex flex-col gap-3 border-t border-border pt-4">
-                <span className="text-sm text-muted-foreground">
-                  {member.active ? 'Tiene' : 'Desactivado. Tiene'} {titheCountText(member.titheCount)} en el libro
-                  {member.active ? '; se conservan aunque lo desactive.' : '.'}
-                </span>
-                {member.active ? (
-                  <Button type="button" variant="destructive-outline" size="lg" onClick={() => onDeactivate(member)}>
-                    Desactivar miembro
-                  </Button>
-                ) : (
-                  <Button
-                    type="submit"
-                    variant="outline"
-                    size="lg"
-                    formNoValidate
-                    formAction={() => applyChange(operation(member.id, 'activate'))}
-                  >
-                    Volver a activar
-                  </Button>
-                )}
-                {change.error && (
-                  <span role="alert" className="text-[13px] text-destructive">
-                    {change.error}
-                  </span>
-                )}
-              </div>
-            )}
-          </div>
-          <footer className="flex gap-2 border-t border-border p-4 md:justify-end md:px-6">
-            <Button type="submit" size="lg" disabled={busy} className="w-full md:w-auto">
-              {pending && <Loader2 aria-hidden="true" className="animate-spin" />}
-              {pending ? 'Guardando…' : member ? 'Guardar cambios' : 'Agregar miembro'}
-            </Button>
-          </footer>
-        </form>
-      </SheetContent>
-    </Sheet>
-  );
-}
-
-function operation(memberId: string, name: 'activate' | 'deactivate'): FormData {
-  const data = new FormData();
-  data.set('memberId', memberId);
-  data.set('operation', name);
-  return data;
-}
-
-function ConfirmDeactivate({
-  member,
-  action,
-  onCancel,
-  onDone,
-}: {
-  member: MemberSummary;
-  action: Action;
-  onCancel: () => void;
-  onDone: (savedId?: string) => void;
-}) {
-  const [state, submit, pending] = useFormAction(orOffline(action), { form: 'member-change' });
-  useOnAccepted(state, () => onDone(state.savedId));
-
-  return (
-    <Dialog open onOpenChange={(open) => !open && onCancel()}>
-      <DialogContent role="alertdialog" aria-label="Desactivar miembro" aria-labelledby={undefined} className="sm:max-w-sm">
-        <DialogTitle className="[overflow-wrap:anywhere]">¿Desactivar a {member.name}?</DialogTitle>
-        <DialogDescription>
-          Ya no aparecerá al registrar un diezmo nuevo. Sus diezmos anteriores siguen en el libro y puede volver a
-          activarlo cuando quiera.
-        </DialogDescription>
-        <form action={submit} className="flex flex-col gap-3">
-          <input type="hidden" name="memberId" value={member.id} />
-          {state.error && (
-            <Alert variant="destructive" role="alert">
-              {state.error}
-            </Alert>
-          )}
-          <Button variant="destructive" size="lg" type="submit" name="operation" value="deactivate" disabled={pending}>
-            Desactivar
-          </Button>
-          <Button variant="outline" size="lg" type="button" onClick={onCancel}>
-            Cancelar
-          </Button>
-        </form>
-      </DialogContent>
-    </Dialog>
-  );
-}
-
-function MemberRow({ member, onEdit }: { member: MemberSummary; onEdit: (() => void) | null }) {
-  const content = (
-    <>
-      <Avatar name={member.name} active={member.active} />
-      <span className="flex min-w-0 flex-1 flex-col text-left">
-        <span className="font-medium break-words">{member.name}</span>
-        <span className="text-sm text-muted-foreground">
-          {MEMBER_TYPE_LABELS[member.type]} · {titheCountText(member.titheCount)}
+    <li className="flex items-stretch">
+      <Link
+        href={historyPath(member.id, query)}
+        className="flex min-h-16 min-w-0 flex-1 items-center gap-3 p-2.5 outline-none hover:bg-secondary focus-visible:ring-[3px] focus-visible:ring-ring/40"
+      >
+        <Avatar name={member.name} active={member.active} />
+        <span className="flex min-w-0 flex-1 flex-col text-left">
+          <span className="font-medium break-words">{member.name}</span>
+          <span className="text-sm text-muted-foreground">
+            {MEMBER_TYPE_LABELS[member.type]} · {titheCountText(member.titheCount)}
+          </span>
         </span>
-      </span>
-      <span className="flex-none text-right font-semibold whitespace-nowrap tabular-nums">{totalText(member.total)}</span>
-    </>
-  );
-  const row = 'flex min-h-16 w-full items-center gap-3 p-2.5';
-  return (
-    <li>
-      {onEdit ? (
+        <span className="flex-none text-right font-semibold whitespace-nowrap tabular-nums">{totalText(member.total)}</span>
+        <ChevronRight aria-hidden="true" className="size-[18px] flex-none text-muted-foreground" />
+      </Link>
+      {onEdit && (
         <button
           type="button"
           onClick={onEdit}
           aria-label={`Editar ${member.name}`}
-          className={cn(row, 'outline-none hover:bg-secondary focus-visible:ring-[3px] focus-visible:ring-ring/40')}
+          className="flex w-12 flex-none items-center justify-center border-l border-border text-muted-foreground outline-none hover:bg-secondary focus-visible:ring-[3px] focus-visible:ring-ring/40"
         >
-          {content}
-          <ChevronRight aria-hidden="true" className="size-[18px] flex-none text-muted-foreground" />
+          <Pencil aria-hidden="true" className="size-[18px]" />
         </button>
-      ) : (
-        <div className={row}>{content}</div>
       )}
     </li>
   );
@@ -307,7 +65,7 @@ function MemberRow({ member, onEdit }: { member: MemberSummary; onEdit: (() => v
 const th = 'border-b border-border px-4 py-2.5 text-left text-xs font-semibold tracking-[.04em] whitespace-nowrap text-muted-foreground uppercase';
 const td = 'border-b border-border px-4 py-3 text-sm align-middle';
 
-function MembersTable({ members, onEdit }: { members: MemberSummary[]; onEdit: ((member: MemberSummary) => void) | null }) {
+function MembersTable({ members, query, onEdit }: { members: MemberSummary[]; query: string; onEdit: ((member: MemberSummary) => void) | null }) {
   return (
     <table className="w-full border-collapse [&_tbody_tr:last-child_td]:border-b-0">
       <thead>
@@ -323,11 +81,16 @@ function MembersTable({ members, onEdit }: { members: MemberSummary[]; onEdit: (
       </thead>
       <tbody>
         {members.map((member) => (
-          <tr key={member.id}>
+          <tr key={member.id} className="relative hover:bg-secondary">
             <td className={td}>
               <div className="flex items-center gap-3">
                 <Avatar name={member.name} active={member.active} />
-                <b className="font-semibold break-words">{member.name}</b>
+                <Link
+                  href={historyPath(member.id, query)}
+                  className="break-words text-primary outline-none after:absolute after:inset-0 hover:underline focus-visible:underline"
+                >
+                  <b className="font-semibold">{member.name}</b>
+                </Link>
               </div>
             </td>
             <td className={td}>{MEMBER_TYPE_LABELS[member.type]}</td>
@@ -339,7 +102,7 @@ function MembersTable({ members, onEdit }: { members: MemberSummary[]; onEdit: (
             </td>
             {onEdit && (
               <td className={cn(td, 'text-right')}>
-                <Button variant="secondary" size="sm" type="button" onClick={() => onEdit(member)} aria-label={`Editar ${member.name}`}>
+                <Button variant="secondary" size="sm" type="button" onClick={() => onEdit(member)} aria-label={`Editar ${member.name}`} className="relative z-10">
                   Editar
                 </Button>
               </td>
@@ -528,12 +291,12 @@ export function MembersView({
                   <Card asChild className="md:hidden">
                     <ul className="divide-y divide-border">
                       {rows.map((member) => (
-                        <MemberRow key={member.id} member={member} onEdit={edit && (() => edit(member))} />
+                        <MemberRow key={member.id} member={member} query={filters.query} onEdit={edit && (() => edit(member))} />
                       ))}
                     </ul>
                   </Card>
                   <div className="hidden overflow-x-auto md:block">
-                    <MembersTable members={rows} onEdit={edit} />
+                    <MembersTable members={rows} query={filters.query} onEdit={edit} />
                   </div>
                 </div>
               )
