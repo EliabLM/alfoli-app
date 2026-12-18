@@ -1,14 +1,29 @@
-import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { MemberHistoryPage } from '@/server/treasury';
 import { MemberHistoryView } from './member-history-view';
 
-const refresh = vi.hoisted(() => vi.fn());
-vi.mock('next/navigation', async (actual) => ({ ...(await actual()), useRouter: () => ({ refresh }) }));
+const address = vi.hoisted(() => ({ query: '' }));
+vi.mock('next/navigation', async (actual) => ({
+  ...(await actual()),
+  usePathname: () => '/miembros/m-1',
+  useSearchParams: () => new URLSearchParams(address.query),
+}));
 
-afterEach(cleanup);
+beforeEach(() => {
+  address.query = '';
+  vi.spyOn(window.history, 'replaceState').mockImplementation((_state, _title, url) => {
+    address.query = String(url).split('?')[1] ?? '';
+  });
+});
 
-const actions = { create: vi.fn(), update: vi.fn(), change: vi.fn(), load: async () => [] };
+afterEach(() => {
+  cleanup();
+  vi.restoreAllMocks();
+});
+
+const page = vi.fn<(memberId: string, request: { query: string; after?: string; size?: number }) => Promise<MemberHistoryPage>>();
+const actions = { create: vi.fn(), update: vi.fn(), change: vi.fn(), load: async () => [], page };
 
 const history = (over: Partial<MemberHistoryPage> = {}): MemberHistoryPage => ({
   member: { id: 'm-1', name: 'Ana Prueba', type: 'PERSON', active: true, titheCount: 1, lastTitheOn: '2026-12-01', total: 7_000_000n },
@@ -158,5 +173,268 @@ describe('Historial del miembro: sin nada registrado (#363)', () => {
     expect(screen.getByText('Todavía no hay diezmos ni ofrendas con el nombre de Ana Prueba.')).toBeDefined();
     expect(screen.queryByRole('list', { name: 'Diezmos y ofrendas' })).toBeNull();
     expect(screen.queryByRole('group', { name: 'Totales' })).toBeNull();
+  });
+});
+
+const rowOf = (id: string, date: string, over: Partial<MemberHistoryPage['page']['rows'][number]> = {}) => ({
+  id,
+  date,
+  kind: 'TITHE' as const,
+  amount: 1_000_000n,
+  accountId: 'efectivo',
+  reconciliationId: null,
+  concept: null,
+  reversal: null,
+  ...over,
+});
+
+const settle = () => act(async () => {});
+
+const year = () => screen.getByRole('combobox', { name: 'Año' }) as HTMLSelectElement;
+const month = () => screen.getByRole('combobox', { name: 'Mes' }) as HTMLSelectElement;
+
+describe('Historial del miembro: año y mes (#364)', () => {
+  beforeEach(() => {
+    page.mockReset();
+  });
+
+  it('offers the years of the member and «Todos», and the months from enero to diciembre', () => {
+    open(history({ years: [2026, 2025] }));
+
+    expect(within(year()).getAllByRole('option').map((option) => option.textContent)).toEqual(['2026', '2025', 'Todos']);
+    expect(year().value).toBe('2026');
+    expect(within(month()).getAllByRole('option').map((option) => option.textContent)).toEqual([
+      'Todos',
+      'Enero',
+      'Febrero',
+      'Marzo',
+      'Abril',
+      'Mayo',
+      'Junio',
+      'Julio',
+      'Agosto',
+      'Septiembre',
+      'Octubre',
+      'Noviembre',
+      'Diciembre',
+    ]);
+    expect(month().value).toBe('todos');
+  });
+
+  it('shows the month and the year the server used', () => {
+    open(history({ period: { year: 2025, month: 11 }, years: [2026, 2025] }));
+
+    expect(year().value).toBe('2025');
+    expect(month().value).toBe('11');
+  });
+
+  it('does not offer the filter to a member with nothing registered', () => {
+    open(history({ page: { total: 0, nextCursor: null, rows: [] }, recorded: 0 }));
+
+    expect(screen.queryByRole('combobox', { name: 'Año' })).toBeNull();
+  });
+
+  it('asks the server for the month, writes it in the address and keeps the way back', async () => {
+    address.query = 'buscar=ana&estado=activos';
+    page.mockResolvedValue(history({ period: { year: 2026, month: 11 }, query: 'mes=11' }));
+    open(history(), { backQuery: 'buscar=ana&estado=activos' });
+
+    fireEvent.change(month(), { target: { value: '11' } });
+    await settle();
+
+    expect(page).toHaveBeenCalledWith('m-1', { query: 'mes=11' });
+    expect(address.query).toBe('buscar=ana&estado=activos&mes=11');
+  });
+
+  it('asks for every year and turns the month off with «Todos»', async () => {
+    page.mockResolvedValue(history({ period: { year: 'ALL' }, query: 'anio=todos' }));
+    open(history({ period: { year: 2026, month: 11 }, query: 'mes=11' }));
+    address.query = 'mes=11';
+
+    fireEvent.change(year(), { target: { value: 'todos' } });
+    await settle();
+
+    expect(page).toHaveBeenCalledWith('m-1', { query: 'anio=todos' });
+    expect(month().disabled).toBe(true);
+    expect(month().value).toBe('todos');
+  });
+
+  it('keeps the month when the year changes', async () => {
+    address.query = 'mes=11';
+    page.mockResolvedValue(history({ period: { year: 2025, month: 11 }, query: 'anio=2025&mes=11' }));
+    open(history({ period: { year: 2026, month: 11 }, query: 'mes=11', years: [2026, 2025] }));
+
+    fireEvent.change(year(), { target: { value: '2025' } });
+    await settle();
+
+    expect(page).toHaveBeenCalledWith('m-1', { query: 'anio=2025&mes=11' });
+  });
+
+  it('dims the lines while the filtered ones arrive and shows the new totals when they do', async () => {
+    let arrive: (value: MemberHistoryPage) => void = () => {};
+    page.mockReturnValue(new Promise((resolve) => (arrive = resolve)));
+    open(history());
+
+    fireEvent.change(month(), { target: { value: '11' } });
+    await settle();
+
+    expect(screen.getByRole('region', { name: 'Diezmos y ofrendas' }).getAttribute('aria-busy')).toBe('true');
+    expect(screen.getByRole('group', { name: 'Totales' }).textContent).toContain('$70.000');
+
+    await act(async () => {
+      arrive(
+        history({
+          page: { total: 1, nextCursor: null, rows: [rowOf('n1', '2026-11-15')] },
+          totals: { tithes: 1_000_000n, offerings: 0n, total: 1_000_000n },
+          period: { year: 2026, month: 11 },
+          query: 'mes=11',
+        }),
+      );
+    });
+
+    expect(screen.getByRole('region', { name: 'Diezmos y ofrendas' }).getAttribute('aria-busy')).toBe('false');
+    expect(screen.getByRole('group', { name: 'Totales' }).textContent).toContain('$10.000');
+    expect(screen.getByRole('heading', { name: 'Totales de noviembre de 2026' })).toBeDefined();
+  });
+
+  it('says in the totals that they count what the filter lets see, even when only 30 lines show', () => {
+    const rows = Array.from({ length: 30 }, (_, index) => rowOf(`t${index}`, '2026-11-15'));
+    open(history({ page: { total: 65, nextCursor: 'cursor', rows }, period: { year: 2026, month: 11 } }));
+
+    expect(screen.getByText(/De las 65 líneas de noviembre de 2026, no solo de las 30 que se ven/)).toBeDefined();
+  });
+});
+
+describe('Historial del miembro: «Cargar más» (#364)', () => {
+  beforeEach(() => {
+    page.mockReset();
+  });
+
+  const thirty = Array.from({ length: 30 }, (_, index) => rowOf(`a${String(index).padStart(2, '0')}`, '2026-11-15'));
+
+  it('shows how many lines it shows of how many, and the button', () => {
+    open(history({ page: { total: 65, nextCursor: 'cursor', rows: thirty } }));
+
+    expect(screen.getByText('30 de 65 líneas')).toBeDefined();
+    expect(screen.getByRole('button', { name: 'Cargar más' })).toBeDefined();
+  });
+
+  it('asks for the next lines from the cursor and adds them to the ones shown', async () => {
+    const next = Array.from({ length: 5 }, (_, index) => rowOf(`b${index}`, '2026-10-01'));
+    page.mockResolvedValue(history({ page: { total: 35, nextCursor: null, rows: next } }));
+    open(history({ page: { total: 35, nextCursor: 'cursor', rows: thirty } }));
+
+    fireEvent.click(screen.getByRole('button', { name: 'Cargar más' }));
+    await settle();
+
+    expect(page).toHaveBeenCalledWith('m-1', { query: '', after: 'cursor' });
+    expect(within(lines()).getAllByRole('listitem')).toHaveLength(35);
+    expect(screen.queryByRole('button', { name: 'Cargar más' })).toBeNull();
+    expect(screen.getByText('35 líneas. No hay más.')).toBeDefined();
+  });
+
+  it('asks again from the top for everything it had when the audit log moved', async () => {
+    const all = Array.from({ length: 60 }, (_, index) => rowOf(`c${index}`, '2026-11-15'));
+    page
+      .mockResolvedValueOnce(history({ page: { total: 65, nextCursor: 'cursor-2', rows: thirty }, revision: 9 }))
+      .mockResolvedValueOnce(history({ page: { total: 65, nextCursor: 'cursor-3', rows: all }, revision: 9 }));
+    open(history({ page: { total: 65, nextCursor: 'cursor', rows: thirty }, revision: 8 }));
+
+    fireEvent.click(screen.getByRole('button', { name: 'Cargar más' }));
+    await settle();
+
+    expect(page).toHaveBeenLastCalledWith('m-1', { query: '', size: 60 });
+    expect(within(lines()).getAllByRole('listitem')).toHaveLength(60);
+  });
+});
+
+describe('Historial del miembro: el filtro sin movimientos (#364)', () => {
+  beforeEach(() => {
+    page.mockReset();
+  });
+
+  const empty = (period: MemberHistoryPage['period']) =>
+    history({
+      page: { total: 0, nextCursor: null, rows: [] },
+      totals: { tithes: 0n, offerings: 0n, total: 0n },
+      period,
+      years: [2026, 2025],
+      recorded: 2,
+    });
+
+  it('says which period has nothing, keeps the filter and shows the totals in $0', () => {
+    open(empty({ year: 2026, month: 11 }));
+
+    expect(screen.getByText('No hay diezmos ni ofrendas en noviembre de 2026.')).toBeDefined();
+    expect(screen.queryByText('Todavía no hay diezmos ni ofrendas con el nombre de Ana Prueba.')).toBeNull();
+    expect(screen.queryByRole('list', { name: 'Diezmos y ofrendas' })).toBeNull();
+    const totals = screen.getByRole('group', { name: 'Totales' });
+    expect(within(totals).getByText('Total').nextElementSibling?.textContent).toBe('$0');
+    expect(year()).toBeDefined();
+  });
+
+  it('offers to see the whole year when a month is chosen', async () => {
+    page.mockResolvedValue(history());
+    open(empty({ year: 2025, month: 11 }));
+    address.query = 'anio=2025&mes=11';
+
+    fireEvent.click(screen.getByRole('button', { name: 'Ver todo el año' }));
+    await settle();
+
+    expect(page).toHaveBeenCalledWith('m-1', { query: 'anio=2025' });
+    expect(screen.queryByRole('button', { name: 'Ver todos los años' })).toBeNull();
+  });
+
+  it('offers to see every year when the whole year has nothing', async () => {
+    page.mockResolvedValue(history());
+    open(empty({ year: 2026 }));
+
+    expect(screen.queryByRole('button', { name: 'Ver todo el año' })).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Ver todos los años' }));
+    await settle();
+
+    expect(page).toHaveBeenCalledWith('m-1', { query: 'anio=todos' });
+  });
+});
+
+describe('Historial del miembro: cuando no carga (#364)', () => {
+  beforeEach(() => {
+    page.mockReset();
+  });
+
+  it('says it could not load, keeps the filter and tries again', async () => {
+    page.mockRejectedValueOnce(new Error('sin red')).mockResolvedValueOnce(history());
+    open(history());
+
+    fireEvent.change(month(), { target: { value: '11' } });
+    await settle();
+
+    expect(screen.getByText('No pudimos cargar el historial')).toBeDefined();
+    fireEvent.click(screen.getByRole('button', { name: 'Intentar de nuevo' }));
+    await settle();
+
+    expect(screen.queryByText('No pudimos cargar el historial')).toBeNull();
+    expect(screen.getByRole('group', { name: 'Totales' })).toBeDefined();
+  });
+});
+
+describe('Historial del miembro: después de editar (#364)', () => {
+  beforeEach(() => {
+    page.mockReset();
+  });
+
+  it('asks the server again for the same lines instead of refreshing the page', async () => {
+    page.mockResolvedValue(history({ member: { ...history().member, name: 'Ana Prueba Mora' } }));
+    actions.update.mockResolvedValue({ error: null, done: 1, savedId: 'm-1' });
+    open(history());
+
+    fireEvent.click(screen.getByRole('button', { name: 'Editar' }));
+    const dialog = screen.getByRole('dialog', { name: 'Editar miembro' });
+    fireEvent.change(within(dialog).getByLabelText('Nombre como va en el libro'), { target: { value: 'Ana Prueba Mora' } });
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Guardar cambios' }));
+    await settle();
+    await settle();
+
+    expect(page).toHaveBeenCalledWith('m-1', { query: '', size: 2 });
   });
 });

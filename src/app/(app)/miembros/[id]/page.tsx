@@ -6,6 +6,7 @@ import { requireAppAccess } from '@/server/current';
 import { getDb } from '@/server/db';
 import { getMemberHistory } from '@/server/treasury';
 import { changeMemberAction, createMemberAction, loadMembersAction, updateMemberAction } from '../actions';
+import { loadMemberHistoryAction } from './actions';
 import { MemberHistoryView } from './member-history-view';
 
 export const metadata: Metadata = { title: 'Historial del miembro' };
@@ -30,7 +31,7 @@ export default async function MemberHistoryPage({
         history={history}
         backQuery={backQuery}
         canWrite={current.church.role === 'TREASURER'}
-        actions={{ create: createMemberAction, update: updateMemberAction, change: changeMemberAction, load: loadMembersAction }}
+        actions={{ create: createMemberAction, update: updateMemberAction, change: changeMemberAction, load: loadMembersAction, page: loadMemberHistoryAction }}
       />
     </main>
   );

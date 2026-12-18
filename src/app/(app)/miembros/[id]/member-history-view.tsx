@@ -1,7 +1,6 @@
 'use client';
 
 import Link from 'next/link';
-import { useRouter } from 'next/navigation';
 import { useState } from 'react';
 import { ChevronLeft, Pencil, Receipt } from 'lucide-react';
 import type { HistoryKind, HistoryLine } from '@/domain/member-history';
@@ -16,13 +15,18 @@ import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { Toast } from '@/components/ui/toast';
 import { cn } from '@/lib/utils';
+import type { PagesRequest } from '../../use-pages';
 import { Avatar, ConfirmDeactivate, MemberSheet, type MemberFormActions } from '../member-form';
+
+export type MemberHistoryActions = MemberFormActions & {
+  page: (memberId: string, request: PagesRequest) => Promise<MemberHistoryPage>;
+};
 
 export type MemberHistoryProps = {
   history: MemberHistoryPage;
   backQuery: string;
   canWrite: boolean;
-  actions: MemberFormActions;
+  actions: MemberHistoryActions;
 };
 
 const KIND_LABELS: Record<HistoryKind, string> = { TITHE: 'Diezmo', OFFERING: 'Ofrenda' };
@@ -181,7 +185,6 @@ function Nothing({ name }: { name: string }) {
 }
 
 export function MemberHistoryView({ history, backQuery, canWrite, actions }: MemberHistoryProps) {
-  const router = useRouter();
   const { member, totals } = history;
   const lines = history.page.rows;
   const [editing, setEditing] = useState(false);
@@ -191,7 +194,6 @@ export function MemberHistoryView({ history, backQuery, canWrite, actions }: Mem
     setEditing(false);
     setConfirming(false);
     setToast(message);
-    router.refresh();
   };
 
   return (
