@@ -129,6 +129,15 @@ describe('a public flag', () => {
     expect(await enabledFor(a)).toEqual([]);
   });
 
+  it('rejects the action of a public flag that is off and lets it through once it is on', async () => {
+    const action = flags.requirePublic(db, 'public-page');
+
+    await expect(action).rejects.toBeInstanceOf(FlagOffError);
+    await expect(action).rejects.toThrow('Esta función todavía no está disponible.');
+    await flags.set(owner, { key: 'public-page', enabled: true, operator: 'ops' });
+    await expect(flags.requirePublic(db, 'public-page')).resolves.toBeUndefined();
+  });
+
   it('rejects a value for one church', async () => {
     await expect(flags.set(owner, { key: 'public-page', enabled: true, churchId: a.churchId, operator: 'ops' })).rejects.toThrow(
       'La función «public-page» es pública: no tiene iglesia, solo valor general.',

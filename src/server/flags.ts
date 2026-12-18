@@ -166,6 +166,11 @@ export function createFlags<const R extends FlagRegistry>(registry: R) {
       });
     },
 
+    async requirePublic(db: Db, key: PublicKeyOf<R>): Promise<void> {
+      void db;
+      void key;
+    },
+
     async isPublicEnabled(db: Db, key: PublicKeyOf<R>): Promise<boolean> {
       const general = await db.featureFlag.findUnique({ where: { key } });
       return resolveFlag(registry, key, { general: general?.enabled });
