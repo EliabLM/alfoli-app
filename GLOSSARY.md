@@ -238,6 +238,26 @@ _Avoid_: borrado, reverso, corrección
 Cada vez que un formulario manda a registrar plata. Repetir un envío que no tuvo respuesta no la registra dos veces; dos registros iguales hechos a propósito son dos envíos.
 _Avoid_: petición, solicitud, transacción
 
+**Flag**:
+Interruptor que deja una función nueva apagada hasta que se enciende. Se declara en un solo registro del código, con su clave en inglés, su descripción en español y su **Alcance**, y se enciende o apaga con un comando, sin panel. Ante la iglesia se llama «función»: «Sistema encendió una función». Está apagado mientras nadie diga lo contrario. En el código es `Flag`.
+_Avoid_: feature toggle, interruptor, bandera
+
+**Alcance (del flag)**:
+`church` si el flag es de una pantalla o acción de la iglesia, y `public` si es de una página sin sesión, como el registro, que no tiene iglesia y solo tiene valor general.
+_Avoid_: tipo, nivel
+
+**Valor general / valor de la iglesia**:
+Los dos niveles de un flag. El valor de la iglesia manda sobre el general; sin ninguno, el flag está apagado. Una iglesia creada después de encenderlo en general lo recibe encendido. En el código son `general` y `church`.
+_Avoid_: global, por defecto
+
+**Bitácora del sistema**:
+La bitácora de lo que no es de ninguna iglesia: un cambio general de un flag y, más adelante, el borrado de una iglesia. No tiene iglesia, solo la escribe y la lee el dueño de la base, y cada registro dice qué **Operador** lo hizo. Un cambio de un flag en una iglesia queda además en la **Bitácora** de esa iglesia. En el código es `SystemAuditLog`.
+_Avoid_: log del sistema, bitácora global
+
+**Operador**:
+Quien corre un comando de consola (Eliab, Ops), tal como lo escribe en `--por`. No es un usuario de la app. En el código es `operator`.
+_Avoid_: administrador, usuario
+
 **Aviso de privacidad**:
 Texto que el tesorero debe aceptar al primer ingreso: la iglesia es la responsable de los datos de sus miembros. Su aceptación queda registrada con fecha y versión del texto. No es un **Aviso** del libro (advertencia de fondos o de diferencias).
 _Avoid_: términos y condiciones, política de datos
