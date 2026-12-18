@@ -20,6 +20,10 @@ _Avoid_: donante, feligrés, usuario
 Todo lo que un miembro ha dado: sus diezmos y las ofrendas que llevan su nombre, cada uno con su fecha, monto, cuenta y quincena (o «Pendiente»), con el total de diezmos, el de ofrendas y el total. Lo anulado sigue a la vista, marcado, y no suma. Se puede ver por año y por mes, según la fecha del movimiento.
 _Avoid_: estado de cuenta, extracto, certificado
 
+**Periodo del historial**:
+El año y el mes que se ven en el historial de un miembro. Sin pedirlo es el año actual; «Todos» muestra todos los años y apaga el mes. Cuenta por la fecha del movimiento, también para un movimiento anulado: sale en el periodo de su fecha y no en el de su anulación. Los totales suman todo el periodo, no solo las líneas que se ven. En el código es `HistoryPeriod`.
+_Avoid_: rango de fechas (el historial solo filtra por año y mes), filtro de fechas
+
 ## Dinero
 
 **Libro**:
