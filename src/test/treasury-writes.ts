@@ -42,6 +42,17 @@ export function treasuryWrites(db: Db): Record<string, (userId: string) => Promi
     resendInvitation: (u) => treasury.resendInvitation(db, u, ID),
     recordOutflow: (u) => treasury.recordOutflow(db, u, ID, { date: '2026-12-07', concept: 'Pago', amount: '1.000' }),
     editOutflow: (u) => treasury.editOutflow(db, u, ID, { date: '2026-12-07', concept: 'Pago', amount: '1.000' }),
+    updateChurchDetails: (u) =>
+      treasury.updateChurchDetails(db, u, {
+        name: 'Otro',
+        nit: '',
+        city: 'Pereira',
+        address: 'Calle 1',
+        phone: '606 555 0100',
+        email: 'iglesia@ejemplo.test',
+        representative: 'Pastor Ejemplo',
+        contact: '',
+      }),
     deleteOutflow: (u) => treasury.deleteOutflow(db, u, ID),
     saveDistribution: (u) => treasury.saveDistribution(db, u, { reconciliationId: ID, lines: [] }),
   };
@@ -85,6 +96,7 @@ export const NOT_WRITES = new Set([
   'getMinutes',
   'loadMinutes',
   'getHome',
+  'getChurchDetails',
   'listAuditLog',
   'getAuditEntry',
   'getFundLedger',
