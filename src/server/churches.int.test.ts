@@ -30,6 +30,7 @@ describe('createChurch', () => {
       name: 'Iglesia Monte de Prueba',
       role: 'TREASURER',
       status: 'ACTIVE',
+      withdrawnAt: null,
     });
     const catalogs = await asApp({ churchId }, async (client) => ({
       funds: (await client.query('SELECT name, kind FROM funds ORDER BY name')).rows,

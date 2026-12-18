@@ -60,8 +60,8 @@ test('the treasurer fills in the details of the church, behind its flag', async 
   const church = registerChurch('datos', 'Ana Datos', attemptTag(testInfo));
   await signInAndAccept(page, church);
 
-  const response = await page.goto('/iglesia');
-  expect(response!.status()).toBe(404);
+  await page.goto('/iglesia');
+  await expect(page.getByRole('heading', { name: 'No encontramos esta página' })).toBeVisible();
 
   await turnOn(church.email);
   await page.goto('/');
@@ -73,7 +73,7 @@ test('the treasurer fills in the details of the church, behind its flag', async 
 
   await page.getByLabel('Ciudad').fill('');
   await page.getByRole('button', { name: 'Guardar cambios' }).click();
-  await expect(page.getByRole('alert')).toContainText('Escriba la ciudad de la iglesia.');
+  await expect(page.getByRole('main').getByRole('alert')).toContainText('Escriba la ciudad de la iglesia.');
 
   await page.getByLabel('Ciudad').fill(DETAILS.city);
   await page.getByLabel('Dirección').fill(DETAILS.address);
@@ -96,7 +96,7 @@ test('the treasurer fills in the details of the church, behind its flag', async 
   await expect(page.getByText(/Falta el contacto para consultas y reclamos/)).toHaveCount(0);
 
   await goTo(page, 'Bitácora');
-  await expect(page.getByRole('main').getByText('cambió los datos de la iglesia').first()).toBeVisible();
+  await expect(page.getByRole('main').getByText('cambió los datos de la iglesia').filter({ visible: true }).first()).toBeVisible();
 });
 
 test('the pastor sees the details of the church and cannot change them', async ({ page }, testInfo) => {

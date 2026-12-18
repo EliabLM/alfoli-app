@@ -25,7 +25,7 @@ export async function requireAppAccess(): Promise<{ user: CurrentUser; church: C
   const current = await getCurrentChurch();
   if (!current) redirect('/login');
   const { user, church } = current;
-  if (church) {
+  if (church?.status === 'ACTIVE') {
     const accepted = await acceptedPrivacyVersion(getDb(), church.id, user.id);
     if (mustAcceptPrivacyNotice(church.role, accepted)) redirect('/privacidad');
   }
