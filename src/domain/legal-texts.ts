@@ -99,10 +99,27 @@ function fill(value: string | null, kind: 'church' | 'alfoli', label: string): S
   return value ? { text: value, kind } : gap(label);
 }
 
-const NO_CHURCH: ChurchLegalData = { name: '', nit: null, city: null, address: null, phone: null, email: null, representative: null, contact: null };
+const CHURCH_FIELDS = new Set([
+  'NOMBRE DE LA IGLESIA',
+  'CIUDAD',
+  'REPRESENTANTE LEGAL O PASTOR',
+  'CORREO DE LA IGLESIA',
+  'TELÉFONO DE LA IGLESIA',
+  'DIRECCIÓN DE LA IGLESIA',
+  'CONTACTO PARA CONSULTAS',
+]);
 
-function fieldOf(name: string, { church: given, alfoli }: LegalFields): Segment | null {
-  const church = given ?? NO_CHURCH;
+const blank = (text: string): Segment => ({ text, kind: 'blank' });
+
+function link(url: string | null | undefined, kind: 'church' | 'alfoli', label: string): Segment {
+  return url ? { text: url, kind, href: url } : gap(label);
+}
+
+function fieldOf(name: string, { church, alfoli, links }: LegalFields): Segment | null {
+  if (!church) {
+    if (name === 'NIT [NIT, si tiene]') return blank('NIT [número, si lo tiene]');
+    return CHURCH_FIELDS.has(name) ? blank(`[${name.toLowerCase()}]`) : fieldOfAlfoli(name, alfoli, links);
+  }
   switch (name) {
     case 'NOMBRE DE LA IGLESIA':
       return { text: church.name, kind: 'church' };
@@ -120,8 +137,15 @@ function fieldOf(name: string, { church: given, alfoli }: LegalFields): Segment 
       return fill(church.address, 'church', 'dirección de la iglesia');
     case 'CONTACTO PARA CONSULTAS':
       return fill(church.contact || [church.email, church.phone].filter(Boolean).join(', ') || null, 'church', 'contacto para consultas');
+    default:
+      return fieldOfAlfoli(name, alfoli, links);
+  }
+}
+
+function fieldOfAlfoli(name: string, alfoli: AlfoliContact, links: PolicyLinks | undefined): Segment | null {
+  switch (name) {
     case 'DÓNDE CONSULTAR LA POLÍTICA':
-      return gap('dónde consultar la política');
+      return link(links?.churchPolicy, 'church', 'dónde consultar la política');
     case 'CORREO DE ELIAB':
       return fill(alfoli.email, 'alfoli', 'correo de Alfolí');
     case 'TELÉFONO DE ELIAB':
@@ -132,7 +156,7 @@ function fieldOf(name: string, { church: given, alfoli }: LegalFields): Segment 
       return fill(alfoli.city, 'alfoli', 'ciudad de Alfolí');
     case 'ENLACE A LA POLÍTICA DE ALFOLÍ':
     case 'ENLACE A LA POLÍTICA EN ALFOLÍ':
-      return gap('enlace a la política de Alfolí');
+      return link(links?.alfoliPolicy, 'alfoli', 'enlace a la política de Alfolí');
     default:
       return null;
   }
@@ -159,6 +183,7 @@ function inline(text: string, fields: LegalFields): Segment[] {
 export function renderLegalText(type: RenderableText, fields: LegalFields): LegalBlock[] {
   const blocks: LegalBlock[] = [];
   let paragraph: string[] = [];
+  let sections = 0;
   const flush = () => {
     if (paragraph.length > 0) blocks.push({ kind: 'paragraph', segments: inline(paragraph.join(' '), fields) });
     paragraph = [];
@@ -169,7 +194,9 @@ export function renderLegalText(type: RenderableText, fields: LegalFields): Lega
     const numbered = /^\d+\. (.+)$/.exec(line);
     if (heading) {
       flush();
-      blocks.push({ kind: 'heading', level: heading[1].length as 1 | 2 | 3, segments: inline(heading[2], fields) });
+      const level = heading[1].length as 1 | 2 | 3;
+      const anchor = level === 1 ? undefined : `seccion-${++sections}`;
+      blocks.push({ kind: 'heading', level, segments: inline(heading[2], fields), ...(anchor && { anchor }) });
     } else if (bullet || numbered) {
       flush();
       const ordered = Boolean(numbered);
@@ -185,7 +212,11 @@ export function renderLegalText(type: RenderableText, fields: LegalFields): Lega
 }
 
 export function outlineOf(blocks: LegalBlock[]): OutlineEntry[] {
-  return [];
+  return blocks.flatMap((block) =>
+    block.kind === 'heading' && block.anchor && block.level !== 1
+      ? [{ id: block.anchor, title: block.segments.map((segment) => segment.text).join(''), level: block.level }]
+      : [],
+  );
 }
 
 const LABELS: Record<LegalTextType, string> = {
