@@ -292,6 +292,7 @@ describe('la Hoja impresa del Libro', () => {
     expect(printed.name).toBe('Libro');
     expect(printed.short).toBe('Libro · Gastos · Jóvenes · 1 al 30 de noviembre de 2026');
     expect(printed.notice).toBe('Documento interno de la iglesia: contiene datos personales');
+    expect(printed.layout).toBe('LEDGER');
   });
 
   it('sin filtros el título corto es solo la tabla', () => {

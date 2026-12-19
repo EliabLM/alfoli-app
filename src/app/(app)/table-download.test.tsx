@@ -85,6 +85,7 @@ describe('el botón que descarga lo filtrado en Excel', () => {
 });
 
 const SHEET: PrintedSheet = {
+  layout: 'LEDGER',
   name: 'Libro',
   church: 'Casa de Oración Inventada',
   short: 'Libro',

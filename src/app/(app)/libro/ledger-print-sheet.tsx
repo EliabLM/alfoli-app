@@ -37,10 +37,17 @@ function Concept({ row }: { row: PrintedRow }) {
   );
 }
 
+const LAYOUTS = {
+  LEDGER: { account: true, income: 'Ingreso', expense: 'Gasto', net: 'Neto (ingresos − gastos)', amount: 'w-[78px]', balance: 'w-[84px]' },
+  FUND_LEDGER: { account: false, income: 'Entra', expense: 'Sale', net: 'Neto (entra − sale)', amount: 'w-[92px]', balance: 'w-[100px]' },
+} as const;
+
 export function LedgerPrintSheet({ sheet }: { sheet: PrintedSheet }) {
   const [churchLine, table, filters, generated] = sheet.heading;
   const { balance, totals } = sheet;
-  const span = balance ? 7 : 6;
+  const layout = LAYOUTS[sheet.layout];
+  const lead = layout.account ? 4 : 2;
+  const span = lead + 2 + (balance ? 1 : 0);
   return (
     <article aria-label="Hoja impresa" data-print-sheet className="hidden bg-background text-[11.5px] leading-4 text-foreground print:block">
       <style>{pageRules(sheet)}</style>
@@ -59,11 +66,11 @@ export function LedgerPrintSheet({ sheet }: { sheet: PrintedSheet }) {
           <tr>
             <th scope="col" className={cn(HEAD, 'w-[70px]')}>Fecha</th>
             <th scope="col" className={HEAD}>Concepto</th>
-            <th scope="col" className={cn(HEAD, 'w-28')}>Cuenta</th>
-            <th scope="col" className={cn(HEAD, 'w-[72px]')}>Estado</th>
-            <th scope="col" className={cn(HEAD, AMOUNT, 'w-[78px]')}>Ingreso</th>
-            <th scope="col" className={cn(HEAD, AMOUNT, 'w-[78px]')}>Gasto</th>
-            {balance && <th scope="col" className={cn(HEAD, AMOUNT, 'w-[84px]')}>Saldo</th>}
+            {layout.account && <th scope="col" className={cn(HEAD, 'w-28')}>Cuenta</th>}
+            {layout.account && <th scope="col" className={cn(HEAD, 'w-[72px]')}>Estado</th>}
+            <th scope="col" className={cn(HEAD, AMOUNT, layout.amount)}>{layout.income}</th>
+            <th scope="col" className={cn(HEAD, AMOUNT, layout.amount)}>{layout.expense}</th>
+            {balance && <th scope="col" className={cn(HEAD, AMOUNT, layout.balance)}>Saldo</th>}
           </tr>
         </thead>
         <tbody>
@@ -71,21 +78,21 @@ export function LedgerPrintSheet({ sheet }: { sheet: PrintedSheet }) {
             <tr key={index} className="break-inside-avoid">
               <td className={CELL}>{row.date}</td>
               <Concept row={row} />
-              <td className={cn(CELL, '[overflow-wrap:anywhere]')}>{row.account}</td>
-              <td className={CELL}>{row.status}</td>
+              {layout.account && <td className={cn(CELL, '[overflow-wrap:anywhere]')}>{row.account}</td>}
+              {layout.account && <td className={CELL}>{row.status}</td>}
               <td className={cn(CELL, AMOUNT)}>{row.income}</td>
               <td className={cn(CELL, AMOUNT)}>{row.expense}</td>
               {balance && <td className={cn(CELL, AMOUNT)}>{row.balance}</td>}
             </tr>
           ))}
           <tr className="break-inside-avoid font-bold">
-            <td colSpan={4} className="border-t-[1.5px] border-foreground px-1.5 py-1.5">{totals.label}</td>
+            <td colSpan={lead} className="border-t-[1.5px] border-foreground px-1.5 py-1.5">{totals.label}</td>
             <td className={cn('border-t-[1.5px] border-foreground px-1.5 py-1.5', AMOUNT)}>{totals.income}</td>
             <td className={cn('border-t-[1.5px] border-foreground px-1.5 py-1.5', AMOUNT)}>{totals.expense}</td>
             {balance && <td className="border-t-[1.5px] border-foreground px-1.5 py-1.5" />}
           </tr>
           <tr className="break-inside-avoid font-bold">
-            <td colSpan={span} className="px-1.5 pt-0.5 text-right">Neto (ingresos − gastos): {totals.net}</td>
+            <td colSpan={span} className="px-1.5 pt-0.5 text-right">{layout.net}: {totals.net}</td>
           </tr>
         </tbody>
       </table>

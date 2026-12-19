@@ -7,6 +7,8 @@ import { inActiveChurchOf, type Context } from './treasury/context';
 
 export class TooManyRowsError extends Error {}
 
+export class NotFoundError extends Error {}
+
 export type DownloadFile = { fileName: string; body: Readable };
 
 export type PreparedFile = { fileName: string; write: (sink: Writable) => Promise<void> };
@@ -22,13 +24,13 @@ const FORMATS: Record<CellKind, string | undefined> = {
 
 type Rows = Iterable<Cell[]> | AsyncIterable<Cell[]>;
 
-type Frame = { heading?: readonly string[]; totals?: Cell[] };
+type Frame = { heading?: readonly string[]; totals?: Cell[]; net?: Cell[] };
 
 export async function writeSheet(
   book: ExcelJS.stream.xlsx.WorkbookWriter,
   definition: SheetDefinition,
   rows: Rows,
-  { heading = [], totals }: Frame = {},
+  { heading = [], totals, net }: Frame = {},
 ): Promise<void> {
   const above = heading.length ? heading.length + 1 : 0;
   const sheet = book.addWorksheet(definition.name, { views: [{ state: 'frozen', ySplit: above + 1 }] });
@@ -53,6 +55,7 @@ export async function writeSheet(
   };
   for await (const cells of rows) write(cells);
   if (totals) write(totals, true);
+  if (net) write(net, true);
   await sheet.commit();
 }
 

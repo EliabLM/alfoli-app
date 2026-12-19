@@ -3,7 +3,7 @@ import type { ChurchFlagKey } from '@/domain/flag-registry';
 import { downloadHeader } from '@/domain/church-export';
 import { appAccess } from '@/server/current';
 import { getDb } from '@/server/db';
-import { TooManyRowsError, type DownloadFile } from '@/server/download';
+import { NotFoundError, TooManyRowsError, type DownloadFile } from '@/server/download';
 import { flags } from '@/server/flags';
 import { NotAllowedError } from '@/server/treasury/context';
 
@@ -26,6 +26,7 @@ export async function fileResponse(flag: ChurchFlagKey, prepare: (userId: string
     });
   } catch (error) {
     if (error instanceof NotAllowedError) return refuse(403, error.message);
+    if (error instanceof NotFoundError) return refuse(404);
     if (error instanceof TooManyRowsError) return refuse(422, error.message);
     console.error('download_failed', flag, error);
     return refuse(500, FAILED);

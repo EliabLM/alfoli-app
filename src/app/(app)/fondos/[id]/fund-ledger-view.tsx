@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useId, useRef, useState } from 'react';
+import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import Link from 'next/link';
 import { usePathname, useSearchParams } from 'next/navigation';
 import { ChevronLeft } from 'lucide-react';
@@ -22,12 +22,14 @@ import { Label } from '@/components/ui/label';
 import { Toast } from '@/components/ui/toast';
 import { cn } from '@/lib/utils';
 import { FilterBar, ListSection, NoResults, type Filter } from '../../filter-bar';
+import { TableDownload } from '../../table-download';
 import type { FormState } from '../../form-state';
 import { dayTitle, EntryIcon } from '../../libro/entries';
 import { AmountField } from '../../libro/entry-form';
 import { NotLoaded } from '../../load-state';
 import { LoadMore, type Noun } from '../../load-more';
 import { NOT_DELETED, orOffline } from '../../or-offline';
+import type { PrintOutcome } from '../../print-outcome';
 import { useFormAction } from '../../use-form-action';
 import { useOnAccepted } from '../../use-on-answer';
 import { useSendOnce } from '../../use-send-once';
@@ -44,6 +46,8 @@ export type FundLedgerViewProps = {
   canWrite: boolean;
   today: string;
   actions: OutflowActions;
+  downloadable?: boolean;
+  print?: (query: string) => Promise<PrintOutcome>;
 };
 
 const MOVEMENTS: Noun = ['movimiento', 'movimientos'];
@@ -301,7 +305,7 @@ function Movement({
   );
 }
 
-export function FundLedgerView({ fund, initial, load, canWrite, today, actions }: FundLedgerViewProps) {
+export function FundLedgerView({ fund, initial, load, canWrite, today, actions, downloadable = false, print }: FundLedgerViewProps) {
   const params = useSearchParams();
   const pathname = usePathname();
   const asked = readFundFilters(params);
@@ -345,6 +349,21 @@ export function FundLedgerView({ fund, initial, load, canWrite, today, actions }
       onChange: (sides) => setFilters({ ...asked, sides: sides as FundSide[] }),
     },
   ];
+  const filterBar = (besideTitle?: ReactNode) => (
+    <FilterBar
+      title="Movimientos"
+      titleId="fund-movements"
+      groupLabel="Filtros del libro del fondo"
+      sheetTitle="Filtrar el libro del fondo"
+      filters={filters}
+      shown={rows.length}
+      total={total}
+      noun={MOVEMENTS}
+      waiting={waiting}
+      onClear={clear}
+      besideTitle={besideTitle}
+    />
+  );
   const startNew = () => {
     setMode({ kind: 'new' });
     setValues(EMPTY(today));
@@ -424,18 +443,18 @@ export function FundLedgerView({ fund, initial, load, canWrite, today, actions }
               </>
             ) : (
               <>
-                <FilterBar
-                  title="Movimientos"
-                  titleId="fund-movements"
-                  groupLabel="Filtros del libro del fondo"
-                  sheetTitle="Filtrar el libro del fondo"
-                  filters={filters}
-                  shown={rows.length}
-                  total={total}
-                  noun={MOVEMENTS}
-                  waiting={waiting}
-                  onClear={clear}
-                />
+                {downloadable ? (
+                  <TableDownload
+                    href={withQuery(`/fondos/${fund.id}/descargar`, fundFiltersToQuery(asked))}
+                    fileName={`${fund.name}.xlsx`}
+                    disabled={waiting || total === 0}
+                    print={print && (() => print(fundFiltersToQuery(asked)))}
+                  >
+                    {filterBar}
+                  </TableDownload>
+                ) : (
+                  filterBar()
+                )}
                 {total === 0 && !waiting ? (
                   <NoResults title="Ningún movimiento del fondo coincide con los filtros." onClear={clear} />
                 ) : (

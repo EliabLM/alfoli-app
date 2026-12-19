@@ -2,7 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { findChurchOfUser } from '../src/server/churches';
 import { createDb, type Db } from '../src/server/db';
 import { flags } from '../src/server/flags';
-import { createMinistry, inChurchOf, listFunds, listMoneyAccounts } from '../src/server/treasury';
+import { createFund, createMinistry, inChurchOf, listFunds, listMoneyAccounts } from '../src/server/treasury';
 
 export const EXPENSES = 35;
 export const NOVEMBER = 'desde=2026-11-01&hasta=2026-11-30';
@@ -39,6 +39,47 @@ export const seed = (email: string) =>
       }),
     );
     return { youthId: youth.id };
+  });
+
+export const FUND_OUTFLOWS = 12;
+
+export const seedFund = (email: string) =>
+  withTreasurer(email, async (db, userId) => {
+    const general = (await listFunds(db, userId)).find((fund) => fund.kind === 'GENERAL')!.id;
+    const accountId = (await listMoneyAccounts(db, userId)).find((account) => account.name === 'Efectivo')!.id;
+    const building = await createFund(db, userId, { name: 'Protemplo inventado' });
+    const strings = await createFund(db, userId, { name: 'Cuerdas inventado' });
+    await inChurchOf(db, userId, async ({ tx, churchId }) => {
+      await tx.fundEntry.createMany({
+        data: [
+          { fundId: building.id, type: 'OPENING_BALANCE' as const, date: new Date(Date.UTC(2026, 9, 31)), concept: 'Saldo inicial', amount: '1000000.00' },
+          ...Array.from({ length: FUND_OUTFLOWS }, (_, index) => ({
+            fundId: building.id,
+            type: 'OUTFLOW' as const,
+            date: new Date(Date.UTC(2026, 10, 2 + index)),
+            concept: `Cemento ${String(index + 1).padStart(2, '0')}`,
+            amount: `${(index + 1) * 1000}.00`,
+          })),
+          { fundId: building.id, type: 'OUTFLOW' as const, date: new Date(Date.UTC(2026, 11, 3)), concept: 'Pintura de diciembre', amount: '70000.00' },
+          { fundId: strings.id, type: 'OUTFLOW' as const, date: new Date(Date.UTC(2026, 10, 7)), concept: 'Cuerdas del bajo', amount: '99000.00' },
+        ].map((entry) => ({ ...entry, id: randomUUID(), churchId, recordedBy: userId })),
+      });
+      await tx.entry.create({
+        data: {
+          id: randomUUID(),
+          churchId,
+          type: 'FUND_TRANSFER',
+          date: new Date(Date.UTC(2026, 10, 1)),
+          concept: 'Reparto de la quincena',
+          amount: '300000.00',
+          fundId: general,
+          toFundId: building.id,
+          accountId,
+          recordedBy: userId,
+        },
+      });
+    });
+    return { buildingId: building.id };
   });
 
 export async function turnOn(email: string): Promise<void> {
