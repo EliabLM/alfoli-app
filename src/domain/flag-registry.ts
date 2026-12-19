@@ -9,6 +9,7 @@ export const FLAGS = {
   'envelope-legend': { description: 'Leyenda del sobre y del sello para imprimir o descargar', scope: 'church' },
   'church-signup': { description: 'Registro público de una iglesia, pendiente hasta activarla', scope: 'public' },
   'first-steps': { description: 'Guía de primeros pasos en Inicio', scope: 'church' },
+  'church-withdrawal': { description: 'Aviso al entrar con la fecha del borrado, para una iglesia retirada', scope: 'church' },
 } as const satisfies FlagRegistry;
 
 export type FlagKey = FlagKeyOf<typeof FLAGS>;

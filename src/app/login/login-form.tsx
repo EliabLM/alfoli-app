@@ -5,10 +5,12 @@ import { useRouter } from 'next/navigation';
 import { useState, type FormEvent } from 'react';
 import { authClient } from '@/lib/auth-client';
 import { useHydrated } from '@/lib/use-hydrated';
+import { Alert } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import { FormError } from '@/components/ui/form-error';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
+import { withdrawalNoticeAction } from './actions';
 
 const UNREACHABLE = 'No pudimos entrar. Revise la conexión e intente de nuevo.';
 const MISMATCH = 'El correo o la clave no coinciden. Revíselos e intente de nuevo.';
@@ -16,6 +18,7 @@ const MISMATCH = 'El correo o la clave no coinciden. Revíselos e intente de nue
 export function LoginForm() {
   const router = useRouter();
   const [error, setError] = useState<string | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
   const hydrated = useHydrated();
 
@@ -26,6 +29,7 @@ export function LoginForm() {
     const form = new FormData(event.currentTarget);
     setPending(true);
     setError(null);
+    setNotice(null);
     const answer = await authClient.signIn
       .email({ email: String(form.get('email')).trim(), password: String(form.get('password')) })
       .catch(() => null);
@@ -44,12 +48,20 @@ export function LoginForm() {
       );
       return;
     }
+    const withdrawn = await withdrawalNoticeAction().catch(() => null);
+    if (withdrawn) {
+      await authClient.signOut().catch(() => null);
+      setPending(false);
+      setNotice(withdrawn);
+      return;
+    }
     router.replace('/');
     router.refresh();
   }
 
   return (
     <form method="post" onSubmit={onSubmit} className="mt-8 space-y-4">
+      {notice && <Alert role="alert">{notice}</Alert>}
       <div className="flex flex-col gap-1.5">
         <Label htmlFor="email">Correo</Label>
         <Input id="email" name="email" type="email" autoComplete="email" placeholder="correo@ejemplo.com" aria-invalid={invalid} required />

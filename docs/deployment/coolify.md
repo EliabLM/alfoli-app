@@ -38,6 +38,7 @@ Estos pasos los hace Eliab u `ops`; el desarrollo no toca Coolify ni los secreto
 | `ALFOLI_LEGAL_CITY` | Ciudad de esa dirección, por ejemplo `Villa Ejemplo` |
 | `ALFOLI_LEGAL_PHONE` | Teléfono de contacto, por ejemplo `601 000 0000` |
 | `ALFOLI_LEGAL_EMAIL` | Correo de contacto, por ejemplo `alfoli@ejemplo.test` |
+| `ALFOLI_WITHDRAWAL_DIR` | Carpeta del servidor donde `church:withdraw` deja el Excel de la iglesia retirada: ruta absoluta, fuera del repo y del contenedor efímero (un volumen). Solo la lee el comando de Ops, no la app; ver la sección 4.3 |
 
    Las cuatro `ALFOLI_LEGAL_` son los datos de contacto que llenan los textos legales (ADR 0077). Son datos personales de quien presta el servicio: se cargan solo en Coolify, nunca en el repo, que es público. Si falta alguna la app no se cae: el texto muestra `[por completar: …]` donde iba el dato y el log del servidor escribe una línea `legal_contact_missing` con los nombres que faltan. Se leen en cada petición, así que basta reiniciar el contenedor tras cambiarlas. Los textos solo se ven con el flag `legal-texts` encendido.
    Sin `DATABASE_URL_APP`, `BETTER_AUTH_SECRET` o `BETTER_AUTH_URL` el servidor arranca, pero escribe cuál falta en el log y responde 500 a todo (ADR 0041); el contenedor no arranca sin `DATABASE_URL`.
@@ -85,6 +86,38 @@ docker exec <contenedor> node_modules/.bin/tsx --tsconfig tsconfig.json scripts/
 **Encender el registro** (orden): `flags on legal-texts --por <quién>` para todas las iglesias (sin él el registro no puede guardar la aceptación y rechaza), después `flags on public-legal-pages --por <quién>` (los enlaces a términos y aviso en el ingreso) y por último `flags on church-signup --por <quién>`. Apagar `church-signup` cierra `/registro` (404) y quita «Registrar una iglesia» del ingreso; las iglesias ya registradas siguen.
 
 **Límite de intentos:** 5 por hora y por IP, contados en memoria (empiezan de cero al reiniciar). `SIGNUP_MAX_ATTEMPTS` cambia el máximo. La IP sale de `X-Forwarded-For` con las mismas reglas de la sección 5: si hay otro proxy delante de Traefik, `AUTH_TRUSTED_PROXIES` debe llevarlo, o todos los registros compartirían un solo cubo.
+
+## 4.3. Retirar una iglesia, entregar su Excel, reactivarla y borrar sus datos
+
+Cuando una iglesia deja Alfolí (ADR 0082) se le entrega su libro y 30 días después se borran sus datos. Los tres comandos corren desde fuera del contenedor, con `docker exec` (Ops), con `DATABASE_URL` (el rol dueño), y piden siempre `--iglesia <id>` y `--por <quién>` (`eliab`, `ops`); sin ellos salen con `2` y no hacen nada. Salida: `0` bien, `1` rechazado con el motivo, `2` falta algún dato.
+
+**Antes de la primera vez:** crear la carpeta de los Excel en un **volumen persistente** del contenedor (el sistema de archivos del contenedor se pierde al redesplegar) y cargar `ALFOLI_WITHDRAWAL_DIR` con su ruta absoluta. Debe quedar **fuera del repo** (el comando se niega si está dentro del directorio donde corre) y solo para el usuario del proceso: el comando crea la carpeta con permisos `700` y cada archivo con `600`, y vuelve a poner `700` a una carpeta que ya exista. El archivo se llama `<id de la iglesia>-<AAAA-MM-DD>.xlsx` y trae todos los datos de la iglesia: tratarlo como dato personal, sin copiarlo a chats ni a correos.
+
+1. **Retirar** (el día en que la iglesia lo pide, por escrito):
+
+   ```
+   docker exec <contenedor> node_modules/.bin/tsx --tsconfig tsconfig.json scripts/church-withdraw.ts --iglesia <id> --por <quién>
+   ```
+
+   Marca la iglesia `WITHDRAWN` con la fecha de hoy (hora de Bogotá), cierra las sesiones de sus usuarios que no tienen otra iglesia, deja el Excel en la carpeta y escribe `church.withdrawn` en la bitácora de la iglesia y en la del sistema. Todo en una transacción: si el Excel falla, la iglesia sigue activa y no queda archivo. Imprime la ruta del Excel y la fecha desde la que se pueden borrar los datos. Una iglesia en revisión o ya retirada se rechaza.
+2. **Entregar el Excel:** copiar el archivo desde el volumen y entregarlo al representante de la iglesia por un canal que Eliab decida (nunca por un canal público ni adjunto a un issue). Después de entregarlo, borrar la copia del servidor es decisión de Eliab: el borrado de los datos de la iglesia no toca esa carpeta, así que el archivo se queda hasta que alguien lo quite a mano. Anotar la entrega.
+3. **Reactivar**, si se arrepiente antes de la fecha del borrado:
+
+   ```
+   docker exec <contenedor> node_modules/.bin/tsx --tsconfig tsconfig.json scripts/church-reactivate.ts --iglesia <id> --por <quién>
+   ```
+
+   La iglesia vuelve a `ACTIVE` sin fecha de retiro y sus usuarios entran otra vez. Se niega si la iglesia no está retirada o si ya llegó la fecha del borrado. Si se reactiva, borrar a mano el Excel de la carpeta.
+4. **Borrar a los 30 días:** desde el día de la fecha del borrado (el día del retiro más 30, hora de Bogotá, la que ve la iglesia en su pantalla) y no antes:
+
+   ```
+   docker exec <contenedor> node_modules/.bin/tsx --tsconfig tsconfig.json scripts/church-purge.ts --iglesia <id> --por <quién>
+   ```
+
+   Se niega si la iglesia no está retirada o si no llegó esa fecha, y no borra nada. Si procede, en una sola transacción borra todas las filas de la iglesia en todas las tablas, **su bitácora incluida**, y sus usuarios que no tengan otra iglesia, con su correo, su clave y sus sesiones; si algo falla, no se borra nada. Nunca borra al usuario «Sistema» ni toca a otra iglesia. Imprime cuántos usuarios borró y deja `church.purged` en la bitácora del sistema (`system_audit_logs`, sin iglesia): el id de la iglesia, la fecha, quién lo hizo y los conteos. No hay vuelta atrás: confirmar que el `<id>` es el mismo del retiro (`church.withdrawn` en la bitácora del sistema) antes de correrlo. Mientras corre toma un candado sobre unas tablas y espera hasta 15 segundos; si la app las tiene ocupadas y falla por eso, no borró nada y se repite.
+5. **Las copias de seguridad** no se editan: vencen solas (spec #371, texto legal 13). El borrado no las toca.
+
+**Aviso al entrar:** el flag `church-withdrawal` (se enciende con `flags on church-withdrawal --por <quién>`, en general o por iglesia) hace que quien acierta su correo y su clave siendo de una iglesia retirada vea en el ingreso «<iglesia> ya no usa Alfolí. Sus datos se borran el <fecha>.» y no entre. Apagado, entra y ve la pantalla «<iglesia> ya no usa Alfolí», con la misma fecha. Los comandos de esta sección no dependen del flag.
 
 ## 5. Límite de intentos de entrada y proxies
 
