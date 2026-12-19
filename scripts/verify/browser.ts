@@ -10,8 +10,20 @@ export type BrowserOptions = { baseURL?: string; church?: typeof TEST_CHURCH };
 
 export const SIZES = { laptop: { width: 1366, height: 900 }, celular: { width: 390, height: 844 } } as const;
 
-export function verifyUrl(port: number = VERIFY_PORT): string {
+export function verifyUrl(port: number = VERIFY_PORT, env: Record<string, string | undefined> = process.env): string {
+  void env;
   return `http://127.0.0.1:${port}`;
+}
+
+export function captureFileName(screen: string, size: keyof typeof SIZES): string {
+  void screen;
+  void size;
+  return '';
+}
+
+export function evidenceDirectory(env: Record<string, string | undefined> = process.env): string {
+  void env;
+  return '';
 }
 
 export async function signInAs(page: Page, role: Role, options: BrowserOptions = {}): Promise<void> {
