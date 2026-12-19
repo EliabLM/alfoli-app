@@ -16,6 +16,14 @@ _Avoid_: perfil de la iglesia, ficha
 El archivo `.xlsx` con todo lo de la iglesia, una hoja por tema: Libro (todos los movimientos, los anulados marcados, y cada traslado en dos líneas, una por lado), Miembros, Fondos, Ministerios, Rubros, Cuentas, Conciliaciones, Salidas, Totales (cómo las hojas llegan a la suma del Neto del Libro) y Bitácora. Lo descargan el tesorero y el pastor desde una tarjeta en «Datos de la iglesia» y en Más, detrás del flag `excel-export`; cada descarga queda en la **Bitácora**. Se llama con el nombre de la iglesia y la fecha. Una iglesia que no está activa no la descarga desde la app; el comando de retiro la entrega con el mismo servicio. En el código es `ChurchExport` (ADR 0078).
 _Avoid_: exportación, respaldo, backup
 
+**Descarga de la tabla**:
+El `.xlsx` con todo lo que cumple los filtros de una tabla, no solo la página que se ve: hoy el Libro, después el Libro del fondo y Miembros. Lo bajan el tesorero y el pastor con «Descargar Excel», junto a los filtros, detrás del flag `table-download`. Empieza con la iglesia, la tabla, los filtros en palabras, cuándo y quién lo generó; va de lo más viejo a lo más reciente, trae el Saldo solo sin filtros o con solo fechas y termina con una fila de totales. Hasta 5.000 filas: si son más, no baja nada y pide acotar. Cada descarga queda en la **Bitácora** con la tabla y los filtros. Se llama `<Iglesia>-<Tabla>-<desde>-a-<hasta>.xlsx`. En el código es `TableDownload` (`tableSheet`, ADR 0085).
+_Avoid_: exportación, reporte
+
+**Hoja impresa**:
+Lo filtrado de una tabla en una hoja carta, en blanco y negro y sin el menú, para imprimirla o guardarla en PDF desde el navegador. Sale de la misma función que la **Descarga de la tabla**, con las columnas de la pantalla, el mismo encabezado, la línea «Documento interno de la iglesia: contiene datos personales» y sin espacios para firmas. No queda en la **Bitácora**. En el código será `PrintSheet`, el destino `PRINT` de `tableSheet`, que llega con el ticket #399.
+_Avoid_: reporte, PDF, informe
+
 **Estado de la iglesia**:
 En qué punto está la iglesia ante Alfolí: **en revisión** (`PENDING`), a la espera de que Alfolí la active; **activa** (`ACTIVE`), la única que escribe; o **retirada** (`WITHDRAWN`), que ya no usa Alfolí y cuyos datos se borran 30 días después. Las dos últimas, sin activar, solo leen: un rechazo dice «Su iglesia está en revisión: todavía no puede registrar nada.» o «Esta iglesia ya no usa Alfolí.». En el código es `ChurchStatus`.
 _Avoid_: suspendida, inactiva, bloqueada
