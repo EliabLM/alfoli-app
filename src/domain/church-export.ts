@@ -95,6 +95,11 @@ export const OUTFLOWS_SHEET: SheetDefinition = {
   columns: [text('Fondo', 26), day('Fecha'), text('Concepto', 40), pesos('Monto'), moment('Registrada el'), text('Registrada por', 26)],
 };
 
+export const TOTALS_SHEET: SheetDefinition = {
+  name: 'Totales',
+  columns: [text('Concepto', 44), pesos('Monto')],
+};
+
 export const AUDIT_SHEET: SheetDefinition = {
   name: 'Bitácora',
   columns: [moment('Fecha y hora'), text('Quién', 26), text('Rol', 12), text('Qué hizo', 36), text('Sobre qué', 40), text('Cambios', 70)],
@@ -172,6 +177,18 @@ export function ledgerCells(row: LedgerRow): Cell[] {
     row.reversal ? row.reversal.reason : null,
     row.relatedParty ? 'Sí' : null,
   ];
+}
+
+export type TotalsSheetRow = { funds: Cents; outflows: Cents; book: Cents };
+
+export function totalsRows(totals: TotalsSheetRow): Cell[][] {
+  void totals;
+  return [];
+}
+
+export function ledgerSheetRows(row: LedgerRow): Cell[][] {
+  void row;
+  return [];
 }
 
 export type MemberSheetRow = { name: string; type: MemberType; active: boolean; claimSince: string | null };

@@ -10,6 +10,7 @@ import {
   exportFileName,
   fundCells,
   ledgerCells,
+  ledgerSheetRows,
   lineItemCells,
   memberCells,
   ministryCells,
@@ -17,6 +18,7 @@ import {
   outflowCells,
   pesosCell,
   reconciliationCells,
+  totalsRows,
 } from './church-export';
 
 const ROW: LedgerRow = {
@@ -112,6 +114,7 @@ describe('las hojas', () => {
       'Cuentas',
       'Conciliaciones',
       'Salidas',
+      'Totales',
       'Bitácora',
     ]);
     for (const sheet of EXPORT_SHEETS) {
@@ -122,7 +125,7 @@ describe('las hojas', () => {
   });
 
   it('cada fila trae una celda por columna', () => {
-    const [ledger, members, funds, ministries, lineItems, accounts, reconciliations, outflows, audit] = EXPORT_SHEETS.map(
+    const [ledger, members, funds, ministries, lineItems, accounts, reconciliations, outflows, , audit] = EXPORT_SHEETS.map(
       (sheet) => sheet.columns.length,
     );
     const at = new Date('2026-12-07T02:30:00Z');
@@ -158,6 +161,53 @@ describe('las hojas', () => {
 });
 
 describe('la hoja Libro', () => {
+  const MOVE: LedgerRow = {
+    ...ROW,
+    type: 'FUND_TRANSFER',
+    concept: 'Traslado a Misiones',
+    incomeClass: undefined,
+    toFundId: 'f2',
+    income: null,
+    net: 0n,
+    transfer: { toFundName: 'Misiones', toAccountId: null, toAccountName: null },
+  };
+
+  it('un traslado a un fondo sale en dos líneas: el gasto en el fondo de origen y el ingreso en el de destino', () => {
+    const lines = ledgerSheetRows(MOVE);
+
+    expect(lines.map((cells) => [cells[1], cells[3], cells[4], cells[9], cells[10], cells[11]])).toEqual([
+      ['Traslado a un fondo', 'General', 'Efectivo', null, 150000, -150000],
+      ['Traslado a un fondo', 'Misiones', 'Efectivo', 150000, null, 150000],
+    ]);
+    expect(lines.every((cells) => cells.length === EXPORT_SHEETS[0].columns.length)).toBe(true);
+    expect(lines.map((cells) => cells[5])).toEqual(['Misiones', null]);
+  });
+
+  it('un traslado entre cuentas sale con el gasto en la cuenta de origen y el ingreso en la de destino', () => {
+    const lines = ledgerSheetRows({
+      ...MOVE,
+      type: 'ACCOUNT_TRANSFER',
+      toFundId: null,
+      transfer: { toFundName: null, toAccountId: 'a2', toAccountName: 'Nequi' },
+    });
+
+    expect(lines.map((cells) => [cells[3], cells[4], cells[9], cells[10], cells[11]])).toEqual([
+      ['General', 'Efectivo', null, 150000, -150000],
+      ['General', 'Nequi', 150000, null, 150000],
+    ]);
+  });
+
+  it('un movimiento que no es traslado sale en una sola línea, igual que antes', () => {
+    expect(ledgerSheetRows(ROW)).toEqual([ledgerCells(ROW)]);
+  });
+
+  it('la suma del Neto de las líneas es la del Libro: los traslados suman cero', () => {
+    const net = (row: LedgerRow) => ledgerSheetRows(row).reduce((sum, cells) => sum + Number(cells[11]), 0);
+
+    expect(net(MOVE)).toBe(0);
+    expect(net(ROW)).toBe(150000);
+  });
+
   it('un diezmo pendiente trae su monto como número y sin marca de anulación', () => {
     expect(ledgerCells(ROW)).toEqual([
       dayCell('2026-12-06'),
@@ -235,7 +285,7 @@ describe('la hoja Libro', () => {
       transfer: { toFundName: null, toAccountId: 'a2', toAccountName: 'Nequi' },
     });
 
-    expect([toFund[1], toFund[5], toFund[11]]).toEqual(['Traslado a un fondo', 'Misiones', 0]);
+    expect([toFund[1], toFund[5], toFund[11]]).toEqual(['Traslado a un fondo', 'Misiones', -150000]);
     expect([toAccount[1], toAccount[5]]).toEqual(['Traslado entre cuentas', 'Nequi']);
   });
 
@@ -358,5 +408,21 @@ describe('la hoja Bitácora', () => {
 
     expect(cells[2]).toBeNull();
     expect(cells[5]).toBe('Motivo de la anulación: — → Duplicado');
+  });
+});
+
+describe('la hoja Totales', () => {
+  it('dice cómo se llega a la suma del Neto del Libro: saldo de los fondos más salidas', () => {
+    expect(totalsRows({ funds: 90_000_00n, outflows: 6_000_000n, book: 15_000_000n })).toEqual([
+      ['Saldo de los fondos', 90000],
+      ['Salidas de los fondos', 60000],
+      ['Suma de la columna Neto del Libro', 150000],
+    ]);
+  });
+
+  it('cada fila trae una celda por columna', () => {
+    const [, , , , , , , , totals] = EXPORT_SHEETS;
+
+    expect(totalsRows({ funds: 0n, outflows: 0n, book: 0n }).every((cells) => cells.length === totals.columns.length)).toBe(true);
   });
 });
