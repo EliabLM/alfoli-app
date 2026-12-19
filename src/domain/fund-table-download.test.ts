@@ -154,7 +154,7 @@ describe('las filas del Excel del Libro del fondo', () => {
   it('dicen el nombre del miembro cuando el movimiento lo tiene', () => {
     const sheet = sheetOf([row('t1', { memberId: 'familia' }), row('t2')]);
 
-    expect(column(sheet, 'Miembro')).toEqual(['Familia Inventada', null]);
+    expect(column(sheet, 'Miembro')).toEqual([null, 'Familia Inventada']);
   });
 
   it('marcan lo anulado y su anulación, con el motivo', () => {
