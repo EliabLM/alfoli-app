@@ -10,8 +10,13 @@ function groupOf(pid: number): number | null {
   }
 }
 
-export function startTimeOf(_pid: number): string | null {
-  return null;
+export function startTimeOf(pid: number): string | null {
+  try {
+    const stat = readFileSync(`/proc/${pid}/stat`, 'utf8');
+    return stat.slice(stat.lastIndexOf(')') + 2).split(' ')[19] ?? null;
+  } catch {
+    return null;
+  }
 }
 
 export function groupMembers(pgid: number): number[] {
