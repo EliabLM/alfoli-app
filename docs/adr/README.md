@@ -286,3 +286,4 @@ Los archivos de configuración de la raíz, `scripts`, `src/test` y las pruebas
 - [0070](0070-ningun-guardado-espera-sin-limite.md): Ningún guardado espera sin límite
 - [0073](0073-lo-que-dibuja-el-servidor-no-es-de-cliente.md): Lo que dibuja el servidor no sale de un archivo de cliente
 - [0075](0075-lo-nuevo-llega-apagado-por-iglesia.md): Lo nuevo llega apagado por iglesia
+- [0084](0084-el-cliente-compila-sin-concatenar-modulos.md): El cliente compila sin concatenar módulos
