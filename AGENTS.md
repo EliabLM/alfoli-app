@@ -123,6 +123,9 @@ Antes de trabajar, lee `GLOSSARY.md` y `docs/agents/` (issue tracker, etiquetas 
 | Texto legal | `LegalText` (`TERMS` términos y contrato, `ALFOLI_NOTICE` aviso de Alfolí, `CHURCH_NOTICE` aviso de la iglesia; cada uno con su versión) |
 | Declaración de representación | `representsChurch` (de la aceptación de `TERMS`) |
 | Contacto de Alfolí | `AlfoliContact` (variables `ALFOLI_LEGAL_`) |
+| Identificador corto (de la iglesia) | `publicId` (de `Church`) |
+| Página pública | `PublicDocument` (`TERMS`, `ALFOLI` y `CHURCH_POLICY`) |
+| Leyenda del sobre | `EnvelopeLegend` (`ENVELOPE` el sobre, `STAMP` el sello; `legendDownloadedAt`) |
 | Flag | `Flag` (declarado en `FLAGS`) |
 | Alcance (del flag) | `scope` (`church` o `public`) |
 | Valor general (del flag) | `general` (de `FlagValues`; tabla `FeatureFlag`) |

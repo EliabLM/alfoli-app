@@ -286,6 +286,18 @@ _Avoid_: términos y condiciones (solo para uno de los tres), contrato
 Lo que el tesorero declara al marcar la casilla de los términos: que actúa en nombre y con permiso del representante legal o pastor responsable. Queda en la aceptación de `TERMS`, con su fecha. En el código es `representsChurch`.
 _Avoid_: poder, firma
 
+**Identificador corto**:
+Diez caracteres al azar que la base le da a cada iglesia y van en la dirección pública de su política (`/p/<identificador>`). No salen del id ni del nombre, así que no se adivinan ni cambian si la iglesia se renombra. En el código es `publicId` (ADR 0079).
+_Avoid_: slug, código de la iglesia
+
+**Página pública**:
+Página que se lee sin sesión, sin menú y sin aviso de privacidad: los términos (`/terminos`), el aviso de Alfolí con su política (`/aviso-de-privacidad`) y la política de cada iglesia (`/p/<identificador>`). Van detrás del flag público `public-legal-pages`; un identificador que no existe y una iglesia que no está activa dan el mismo 404. En el código es `PublicDocument` (ADR 0079).
+_Avoid_: sitio web, landing
+
+**Leyenda del sobre**:
+El texto que va impreso en el sobre del diezmo para que el miembro autorice, con una casilla, que se use su nombre. Tiene dos versiones: el sobre (6 líneas) y el sello (4 líneas), con los datos de la iglesia y la dirección de su política. La descarga o imprime el tesorero, detrás del flag `envelope-legend`, y queda en la **Bitácora**. En el código es `EnvelopeLegend` (ADR 0079).
+_Avoid_: plantilla de autorización, formulario del sobre
+
 **Contacto de Alfolí**:
 Dirección, ciudad, teléfono y correo de Alfolí como responsable y encargado de los datos. Salen de las variables de entorno `ALFOLI_LEGAL_`, nunca del repo. En el código es `AlfoliContact`.
 _Avoid_: datos de Eliab

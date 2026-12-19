@@ -31,7 +31,7 @@ Cada uno vive en el dominio: la versión en `LEGAL_TEXT_VERSIONS` y el texto en 
 
 - **Contacto de Alfolí.** Dirección, ciudad, teléfono y correo salen de las variables `ALFOLI_LEGAL_ADDRESS`, `ALFOLI_LEGAL_CITY`, `ALFOLI_LEGAL_PHONE` y `ALFOLI_LEGAL_EMAIL`, nunca del repo, que es público. Si falta alguna, la app no se cae: el texto muestra `[por completar: …]` y el log del servidor dice cuáles faltan (`legal_contact_missing`, una vez por proceso). Cómo cargarlas: [`docs/deployment/coolify.md`](../deployment/coolify.md).
 - **Datos de la iglesia.** Una iglesia que existía antes de los datos de la iglesia no los tiene. El tesorero no queda bloqueado: `/iglesia` está detrás de la misma entrada que pide los textos, así que exigirlos antes de aceptar lo dejaría sin salida. Los textos muestran el mismo hueco `[por completar: …]`, la pantalla dice qué datos faltan y dónde completarlos, y como los textos se llenan al leerlos, quedan completos apenas la iglesia los escribe. El NIT, que es opcional, se lee «sin NIT»; si no hay contacto para consultas se usan el correo y el teléfono de la iglesia.
-- **Enlaces a la política.** Las páginas públicas de la política son del ticket de las páginas públicas (#375); mientras no existan, el enlace queda como hueco `[por completar: …]`.
+- **Enlaces a la política.** Con el flag público `public-legal-pages` encendido, el enlace es la dirección de la página pública ([0079](0079-las-paginas-publicas-buscan-la-iglesia-por-su-identificador-corto.md)); apagado, queda el hueco `[por completar: …]`, porque la dirección daría 404.
 
 ## Quitar el flag
 
