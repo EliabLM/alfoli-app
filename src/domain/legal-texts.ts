@@ -266,3 +266,13 @@ export function mustVisitLegalTexts(input: { role: LegalRole; accepted: Accepted
   if (input.role === 'TREASURER') return pendingLegalTexts('TREASURER', input.accepted).length > 0;
   return input.seenToken !== legalSeenToken(input.userId);
 }
+
+export type AcceptanceRecord = { type: LegalTextType | null; version: string | null; acceptedAt: Date };
+
+export type AcceptedTextLine = { type: LegalTextType; title: string; version: string; acceptedOn: string; readable: boolean; currentVersion: string };
+
+export function acceptedTextLines(accepted: AcceptanceRecord[], churchName: string): AcceptedTextLine[] {
+  void accepted;
+  void churchName;
+  return [];
+}

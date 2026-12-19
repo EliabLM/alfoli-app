@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+  acceptedTextLines,
   acceptanceKey,
   acceptanceLabel,
   legalSeenToken,
@@ -259,5 +260,60 @@ describe('mustVisitLegalTexts', () => {
   it('the token of the pastor changes with the versions', () => {
     expect(legalSeenToken(userId)).toContain(userId);
     expect(legalSeenToken(userId)).toContain('TERMS:1');
+  });
+});
+
+describe('acceptedTextLines', () => {
+  const at = (iso: string) => new Date(iso);
+
+  it('lists the three texts with the version and the day the treasurer accepted them', () => {
+    const lines = acceptedTextLines(
+      [
+        { type: 'CHURCH_NOTICE', version: '1', acceptedAt: at('2026-12-18T15:00:00-05:00') },
+        { type: 'TERMS', version: '1', acceptedAt: at('2026-12-18T15:00:00-05:00') },
+        { type: 'ALFOLI_NOTICE', version: '1', acceptedAt: at('2026-12-18T15:00:00-05:00') },
+      ],
+      'Casa de Oración Ejemplo',
+    );
+
+    expect(lines.map((line) => line.type)).toEqual(['TERMS', 'ALFOLI_NOTICE', 'CHURCH_NOTICE']);
+    expect(lines.map((line) => line.title)).toEqual([
+      'Términos de servicio y contrato de transmisión',
+      'Aviso de privacidad de Alfolí',
+      'Aviso de privacidad de Casa de Oración Ejemplo',
+    ]);
+    expect(lines.every((line) => line.version === '1' && line.acceptedOn === '18 de diciembre de 2026')).toBe(true);
+    expect(lines.every((line) => line.readable)).toBe(true);
+  });
+
+  it('counts the day in Bogotá, not in UTC', () => {
+    const [line] = acceptedTextLines([{ type: 'TERMS', version: '1', acceptedAt: at('2026-12-19T02:30:00Z') }], 'Casa');
+
+    expect(line.acceptedOn).toBe('18 de diciembre de 2026');
+  });
+
+  it('keeps the latest acceptance of a text and marks as unreadable a version the repo no longer holds', () => {
+    const lines = acceptedTextLines(
+      [
+        { type: 'TERMS', version: '0', acceptedAt: at('2026-11-01T12:00:00-05:00') },
+        { type: 'TERMS', version: '0', acceptedAt: at('2026-10-01T12:00:00-05:00') },
+      ],
+      'Casa',
+    );
+
+    expect(lines).toHaveLength(1);
+    expect(lines[0]).toMatchObject({ version: '0', currentVersion: '1', readable: false, acceptedOn: '1 de noviembre de 2026' });
+  });
+
+  it('skips the old acceptances that carry no text and says nothing of texts never accepted', () => {
+    const lines = acceptedTextLines(
+      [
+        { type: null, version: null, acceptedAt: at('2026-12-01T12:00:00-05:00') },
+        { type: 'ALFOLI_NOTICE', version: '1', acceptedAt: at('2026-12-18T12:00:00-05:00') },
+      ],
+      'Casa',
+    );
+
+    expect(lines.map((line) => line.type)).toEqual(['ALFOLI_NOTICE']);
   });
 });
