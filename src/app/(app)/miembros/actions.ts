@@ -7,6 +7,7 @@ import {
   createMember,
   listMemberSummaries,
   setMemberActive,
+  setMemberClaim,
   updateMember,
   type MemberSummary,
 } from '@/server/treasury';
@@ -26,10 +27,12 @@ export async function createMemberAction(_state: FormState, form: FormData): Pro
 }
 
 export async function updateMemberAction(_state: FormState, form: FormData): Promise<FormState> {
+  const claim = form.get('claimShown') ? { claim: form.get('claim') === 'on' } : {};
   return run((userId) =>
     updateMember(getDb(), userId, String(form.get('memberId')), {
       name: String(form.get('name') ?? ''),
       type: String(form.get('type') ?? ''),
+      ...claim,
     }),
   );
 }
@@ -42,6 +45,8 @@ export async function changeMemberAction(_state: FormState, form: FormData): Pro
         return setMemberActive(getDb(), userId, id, true);
       case 'deactivate':
         return setMemberActive(getDb(), userId, id, false);
+      case 'clear-claim':
+        return setMemberClaim(getDb(), userId, id, false);
       default:
         throw new TreasuryError(['Operación desconocida.']);
     }

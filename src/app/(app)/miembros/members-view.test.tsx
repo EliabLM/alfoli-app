@@ -433,3 +433,102 @@ describe('Miembros: abrir el historial (#363)', () => {
     expect(screen.queryByRole('button', { name: /Editar/ })).toBeNull();
   });
 });
+
+describe('Miembros: reclamo en trámite (#376)', () => {
+  const claimed = summary('Ana Prueba', { id: 'm-1', claimSince: '2026-12-12' });
+  const calm = summary('Caleb Prueba', { id: 'm-2' });
+  const BADGE = 'Reclamo en trámite';
+
+  function open({ claims = true, canWrite = true, update = vi.fn(async () => ({ error: null, done: 1 })) } = {}) {
+    render(
+      <MembersView
+        churchName="Iglesia de Prueba"
+        initial={bookOf([claimed, calm])}
+        canWrite={canWrite}
+        claims={claims}
+        actions={{ ...actions, update, page: vi.fn(async () => bookOf([claimed, calm])) }}
+      />,
+    );
+    return update;
+  }
+
+  it('marks the member in the card on the phone and in the table, and nobody else', () => {
+    open();
+    const [card] = screen.getAllByRole('listitem');
+    const row = within(screen.getByRole('table')).getAllByRole('row')[1];
+
+    expect(within(card).getByText(BADGE)).toBeTruthy();
+    expect(within(row).getByText(BADGE)).toBeTruthy();
+    expect(screen.getAllByText(BADGE)).toHaveLength(2);
+  });
+
+  it('shows the mark to a pastor too', () => {
+    open({ canWrite: false });
+
+    expect(screen.getAllByText(BADGE)).toHaveLength(2);
+  });
+
+  it('shows nothing while the flag is off', () => {
+    open({ claims: false });
+
+    expect(screen.queryByText(BADGE)).toBeNull();
+  });
+
+  it('offers the switch in «Editar miembro», on for a marked member and off for another', () => {
+    open();
+    press('Editar Ana Prueba');
+    const on = within(screen.getByRole('dialog', { name: 'Editar miembro' })).getByRole<HTMLInputElement>('checkbox', { name: BADGE });
+    expect(on.checked).toBe(true);
+    cleanup();
+
+    open();
+    press('Editar Caleb Prueba');
+    expect(within(screen.getByRole('dialog', { name: 'Editar miembro' })).getByRole<HTMLInputElement>('checkbox', { name: BADGE }).checked).toBe(false);
+  });
+
+  it('has no switch while the flag is off, nor when adding a member', () => {
+    open({ claims: false });
+    press('Editar Ana Prueba');
+    expect(screen.queryByRole('checkbox', { name: BADGE })).toBeNull();
+    cleanup();
+
+    open();
+    fireEvent.click(screen.getAllByRole('button', { name: 'Agregar miembro' })[0]);
+    expect(screen.queryByRole('checkbox', { name: BADGE })).toBeNull();
+  });
+
+  it('sends the mark with the edit, so that a cleared switch is told apart from no switch', async () => {
+    const update = open();
+    press('Editar Ana Prueba');
+    const form = screen.getByRole('dialog', { name: 'Editar miembro' });
+    fireEvent.click(within(form).getByRole('checkbox', { name: BADGE }));
+    fireEvent.click(within(form).getByRole('button', { name: 'Guardar cambios' }));
+
+    await vi.waitFor(() => expect(update).toHaveBeenCalledTimes(1));
+    const sent = (update.mock.calls[0] as unknown as [unknown, FormData])[1];
+    expect(sent.get('claimShown')).toBe('1');
+    expect(sent.get('claim')).toBeNull();
+  });
+
+  it('sends the switch on when the treasurer marks the member', async () => {
+    const update = open();
+    press('Editar Caleb Prueba');
+    const form = screen.getByRole('dialog', { name: 'Editar miembro' });
+    fireEvent.click(within(form).getByRole('checkbox', { name: BADGE }));
+    fireEvent.click(within(form).getByRole('button', { name: 'Guardar cambios' }));
+
+    await vi.waitFor(() => expect(update).toHaveBeenCalledTimes(1));
+    const sent = (update.mock.calls[0] as unknown as [unknown, FormData])[1];
+    expect(sent.get('claimShown')).toBe('1');
+    expect(sent.get('claim')).toBe('on');
+  });
+
+  it('does not tell the service about the mark while the flag is off', async () => {
+    const update = open({ claims: false });
+    press('Editar Ana Prueba');
+    fireEvent.click(within(screen.getByRole('dialog', { name: 'Editar miembro' })).getByRole('button', { name: 'Guardar cambios' }));
+
+    await vi.waitFor(() => expect(update).toHaveBeenCalledTimes(1));
+    expect((update.mock.calls[0] as unknown as [unknown, FormData])[1].get('claimShown')).toBeNull();
+  });
+});

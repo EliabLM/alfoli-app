@@ -31,7 +31,9 @@ const totalText = (total: bigint) => (total === 0n ? '—' : formatPesos(total))
 
 const historyPath = (id: string, query: string) => (query ? `/miembros/${id}?${query}` : `/miembros/${id}`);
 
-function MemberRow({ member, query, onEdit }: { member: MemberSummary; query: string; onEdit: (() => void) | null }) {
+const CLAIM_BADGE = 'Reclamo en trámite';
+
+function MemberRow({ member, query, onEdit, claims }: { member: MemberSummary; query: string; onEdit: (() => void) | null; claims: boolean }) {
   return (
     <li className="flex items-stretch">
       <Link
@@ -44,6 +46,7 @@ function MemberRow({ member, query, onEdit }: { member: MemberSummary; query: st
           <span className="text-sm text-muted-foreground">
             {MEMBER_TYPE_LABELS[member.type]} · {titheCountText(member.titheCount)}
           </span>
+          {claims && member.claimSince && <Badge variant="pending" className="mt-1 self-start">{CLAIM_BADGE}</Badge>}
         </span>
         <span className="flex-none text-right font-semibold whitespace-nowrap tabular-nums">{totalText(member.total)}</span>
         <ChevronRight aria-hidden="true" className="size-[18px] flex-none text-muted-foreground" />
@@ -65,7 +68,7 @@ function MemberRow({ member, query, onEdit }: { member: MemberSummary; query: st
 const th = 'border-b border-border px-4 py-2.5 text-left text-xs font-semibold tracking-[.04em] whitespace-nowrap text-muted-foreground uppercase';
 const td = 'border-b border-border px-4 py-3 text-sm align-middle';
 
-function MembersTable({ members, query, onEdit }: { members: MemberSummary[]; query: string; onEdit: ((member: MemberSummary) => void) | null }) {
+function MembersTable({ members, query, onEdit, claims }: { members: MemberSummary[]; query: string; onEdit: ((member: MemberSummary) => void) | null; claims: boolean }) {
   return (
     <table className="w-full border-collapse [&_tbody_tr:last-child_td]:border-b-0">
       <thead>
@@ -98,7 +101,10 @@ function MembersTable({ members, query, onEdit }: { members: MemberSummary[]; qu
             <td className={cn(td, 'tabular-nums')}>{member.lastTitheOn ? dayLabel(member.lastTitheOn) : '—'}</td>
             <td className={cn(td, 'text-right font-semibold tabular-nums')}>{totalText(member.total)}</td>
             <td className={td}>
-              <Badge variant={member.active ? 'reconciled' : 'restricted'}>{member.active ? 'Activo' : 'Desactivado'}</Badge>
+              <div className="flex flex-wrap items-center gap-1.5">
+                <Badge variant={member.active ? 'reconciled' : 'restricted'}>{member.active ? 'Activo' : 'Desactivado'}</Badge>
+                {claims && member.claimSince && <Badge variant="pending">{CLAIM_BADGE}</Badge>}
+              </div>
             </td>
             {onEdit && (
               <td className={cn(td, 'text-right')}>
@@ -180,12 +186,14 @@ export function MembersView({
   canWrite,
   actions,
   authorizationTemplate = true,
+  claims = false,
 }: {
   churchName: string;
   initial: MemberBook;
   canWrite: boolean;
   actions: MemberActions;
   authorizationTemplate?: boolean;
+  claims?: boolean;
 }) {
   const [form, setForm] = useState<FormTarget | null>(null);
   const [confirming, setConfirming] = useState<MemberSummary | null>(null);
@@ -295,12 +303,12 @@ export function MembersView({
                   <Card asChild className="md:hidden">
                     <ul className="divide-y divide-border">
                       {rows.map((member) => (
-                        <MemberRow key={member.id} member={member} query={filters.query} onEdit={edit && (() => edit(member))} />
+                        <MemberRow key={member.id} member={member} query={filters.query} onEdit={edit && (() => edit(member))} claims={claims} />
                       ))}
                     </ul>
                   </Card>
                   <div className="hidden overflow-x-auto md:block">
-                    <MembersTable members={rows} query={filters.query} onEdit={edit} />
+                    <MembersTable members={rows} query={filters.query} onEdit={edit} claims={claims} />
                   </div>
                 </div>
               )
@@ -346,6 +354,7 @@ export function MembersView({
             reload(savedId);
           }}
           onDeactivate={setConfirming}
+          claims={claims}
         />
       )}
       {confirming && (

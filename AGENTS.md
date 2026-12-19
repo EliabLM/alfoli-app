@@ -44,6 +44,7 @@ Antes de trabajar, lee `GLOSSARY.md` y `docs/agents/` (issue tracker, etiquetas 
 | Tesorero | `Treasurer` |
 | Pastor | `Pastor` |
 | Miembro | `Member` |
+| Reclamo en trámite (marca del miembro) | `claimSince` (de `Member`; acciones `member.claimSet` y `member.claimCleared`) |
 | Historial del miembro | `MemberHistory` |
 | Periodo del historial | `HistoryPeriod` |
 | Empresa | `COMPANY` (tipo de `Member`) |

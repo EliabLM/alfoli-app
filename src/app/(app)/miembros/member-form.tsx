@@ -4,6 +4,7 @@ import { findSameName, MEMBER_TYPE_LABELS, MEMBER_TYPES, memberInitialsOf, type 
 import type { MemberSummary } from '@/server/treasury';
 import { Alert } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
+import { Checkbox } from '@/components/ui/checkbox';
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from '@/components/ui/sheet';
@@ -48,12 +49,14 @@ export function MemberSheet({
   onClose,
   onSaved,
   onDeactivate,
+  claims = false,
 }: {
   target: FormTarget;
   actions: MemberFormActions;
   onClose: () => void;
   onSaved: (message: string, savedId?: string) => void;
   onDeactivate: (member: MemberSummary) => void;
+  claims?: boolean;
 }) {
   const { member } = target;
   const id = useId();
@@ -163,6 +166,27 @@ export function MemberSheet({
                 })}
               </div>
             </fieldset>
+
+            {member && claims && (
+              <label className="flex items-start gap-3 rounded-xl border border-border bg-card p-3">
+                <input type="hidden" name="claimShown" value="1" />
+                <Checkbox
+                  name="claim"
+                  defaultChecked={Boolean(member.claimSince)}
+                  aria-labelledby={`${id}-claim`}
+                  aria-describedby={`${id}-claim-help`}
+                  className="mt-0.5"
+                />
+                <span className="flex min-w-0 flex-col gap-0.5">
+                  <b id={`${id}-claim`} className="text-[15px] font-semibold">
+                    Reclamo en trámite
+                  </b>
+                  <span id={`${id}-claim-help`} className="text-[13px] text-muted-foreground">
+                    Márquelo cuando el miembro reclame por sus datos y quítelo cuando se resuelva.
+                  </span>
+                </span>
+              </label>
+            )}
 
             {member && (
               <div className="flex flex-col gap-3 border-t border-border pt-4">
