@@ -117,11 +117,10 @@ export function planMemberClaim(
   claim: boolean,
   today: string,
 ): MemberChangeResult {
-  void members;
-  void id;
-  void claim;
-  void today;
-  return reject('');
+  const member = findMember(members, id);
+  if (!member) return reject('El miembro no existe.');
+  if (!claim && !member.claimSince) return { ok: true, before: member, after: member };
+  return { ok: true, before: member, after: { ...member, claimSince: claim ? (member.claimSince ?? today) : null } };
 }
 
 export function memberInitialsOf(name: string): string {

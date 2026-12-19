@@ -129,6 +129,10 @@ export function describeAction(entry: { action: string; before?: AuditSnapshot; 
     case 'member.activated':
     case 'member.deactivated':
       return { ...build(MEMBER, entry.action.slice('member.'.length) as 'updated', { icon: 'user' }), tone: 'edit' };
+    case 'member.claimSet':
+      return label('marcó un miembro con reclamo en trámite', 'Reclamo en trámite marcado', 'edit', 'user');
+    case 'member.claimCleared':
+      return label('quitó el reclamo en trámite de un miembro', 'Reclamo en trámite quitado', 'edit', 'user');
     case 'invitation.created':
       return label('invitó a un pastor', 'Pastor invitado', 'create', 'mail');
     case 'invitation.resent':
@@ -241,6 +245,7 @@ const FIELDS: Record<string, Field> = {
   email: plain('Correo'),
   representative: plain('Representante legal o pastor responsable'),
   contact: plain('Contacto para consultas'),
+  claimSince: { label: 'Reclamo en trámite desde', text: (value) => dayLabel(String(value).slice(0, 10)) },
   active: { label: 'Estado', text: (value) => (value ? 'Activo' : 'Desactivado') },
   restricted: { label: 'Restringido', text: YES_NO },
   role: mapped('Rol', ROLE),
