@@ -24,6 +24,13 @@ describe('runReadOnlyQuery', () => {
     expect(result).toEqual({ columns: ['one', 'two'], rows: [[1, 'dos']] });
   });
 
+  it('writes a date column as the calendar day, not as a moment in some time zone', async () => {
+    const result = await runReadOnlyQuery(appUrl, `SELECT date '2026-12-06' AS day, timestamptz '2026-12-06 10:00+00' AS moment`);
+
+    expect(result.rows[0][0]).toBe('2026-12-06');
+    expect(result.rows[0][1]).toBeInstanceOf(Date);
+  });
+
   it('shows only the rows of the church it is told about', async () => {
     const own = await runReadOnlyQuery(appUrl, 'SELECT name FROM churches', { churchId });
     const none = await runReadOnlyQuery(appUrl, 'SELECT name FROM churches');
