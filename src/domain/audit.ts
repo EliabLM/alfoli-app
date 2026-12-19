@@ -1,6 +1,7 @@
 import { centsFromDecimal, formatPesos } from './money';
 import { dayLabel } from './time';
 import { FLAGS } from './flag-registry';
+import { legalTextTitle } from './legal-texts';
 import type { FlagRegistry } from './flags';
 import { MEMBER_TYPE_LABELS } from './members';
 
@@ -120,6 +121,8 @@ export function describeAction(entry: { action: string; before?: AuditSnapshot; 
       return label('cambió los datos de la iglesia', 'Datos de la iglesia cambiados', 'edit', 'edit');
     case 'privacy.accepted':
       return label('aceptó el aviso de privacidad', 'Aviso de privacidad aceptado', 'create', 'check');
+    case 'legal.accepted':
+      return label('aceptó un texto legal', 'Texto legal aceptado', 'create', 'check');
     case 'member.created':
       return build(MEMBER, 'added', { participle: 'agregado', icon: 'user' });
     case 'member.updated':
@@ -242,6 +245,9 @@ const FIELDS: Record<string, Field> = {
   restricted: { label: 'Restringido', text: YES_NO },
   role: mapped('Rol', ROLE),
   noticeVersion: plain('Versión del aviso'),
+  textType: { label: 'Texto', text: (value) => legalTextTitle(String(value)) },
+  textVersion: plain('Versión del texto'),
+  representsChurch: { label: 'Declaró que actúa en nombre de la iglesia', text: YES_NO },
   flag: { label: 'Función', text: (value) => flagLabel(String(value)) },
   enabled: { label: 'Encendida', text: YES_NO },
   operator: plain('Operador'),

@@ -23,6 +23,12 @@ enum ChurchStatus {
   WITHDRAWN
 }
 
+enum LegalTextType {
+  TERMS
+  ALFOLI_NOTICE
+  CHURCH_NOTICE
+}
+
 model Church {
   id                 String              @id @db.Uuid
   name               String
@@ -542,17 +548,21 @@ model Invitation {
   @@map("invitations")
 }
 
-/// The treasurer's acceptance of the privacy notice (spec #1, story 6). It is a
-/// log: append-only (the app role has no UPDATE or DELETE), one row per user
-/// and notice version. Holds ids only, no personal data.
+/// The treasurer's acceptance of a legal text (spec #1, story 6; spec #371). It
+/// is a log: append-only (the app role has no UPDATE or DELETE), one row per
+/// user and notice version. The rows of the provisional notice have no text
+/// type. Holds ids only, no personal data.
 model PrivacyAcceptance {
-  id            String   @id @db.Uuid
-  churchId      String   @map("church_id") @db.Uuid
-  userId        String   @map("user_id")
-  noticeVersion String   @map("notice_version")
-  acceptedAt    DateTime @default(now()) @map("accepted_at") @db.Timestamptz(3)
-  church        Church   @relation(fields: [churchId], references: [id], onDelete: Restrict, onUpdate: Restrict)
-  user          User     @relation(fields: [userId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  id               String         @id @db.Uuid
+  churchId         String         @map("church_id") @db.Uuid
+  userId           String         @map("user_id")
+  noticeVersion    String         @map("notice_version")
+  textType         LegalTextType? @map("text_type")
+  textVersion      String?        @map("text_version")
+  representsChurch Boolean        @default(false) @map("represents_church")
+  acceptedAt       DateTime       @default(now()) @map("accepted_at") @db.Timestamptz(3)
+  church           Church         @relation(fields: [churchId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  user             User           @relation(fields: [userId], references: [id], onDelete: Restrict, onUpdate: Restrict)
 
   @@unique([churchId, userId, noticeVersion])
   @@map("privacy_acceptances")

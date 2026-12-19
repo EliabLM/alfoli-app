@@ -2,6 +2,7 @@ import type { FlagKeyOf, FlagRegistry, ChurchKeyOf, PublicKeyOf } from './flags'
 
 export const FLAGS = {
   'church-details': { description: 'Datos de la iglesia', scope: 'church' },
+  'legal-texts': { description: 'Textos legales definitivos y su aceptación', scope: 'church' },
 } as const satisfies FlagRegistry;
 
 export type FlagKey = FlagKeyOf<typeof FLAGS>;

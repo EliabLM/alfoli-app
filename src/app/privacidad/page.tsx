@@ -5,8 +5,10 @@ import { Alert } from '@/components/ui/alert';
 import { mustAcceptPrivacyNotice, PRIVACY_NOTICE } from '@/domain/privacy';
 import { getCurrentChurch } from '@/server/current';
 import { getDb } from '@/server/db';
+import { flags } from '@/server/flags';
 import { acceptedPrivacyVersion } from '@/server/privacy';
 import { AcceptForm } from './accept-form';
+import { LegalTextsPage } from './legal-texts-page';
 
 export const metadata: Metadata = { title: 'Aviso de privacidad' };
 
@@ -15,6 +17,7 @@ export default async function PrivacyPage() {
   if (!current) redirect('/login');
   const { user, church } = current;
   if (!church) redirect('/');
+  if ((await flags.enabledFor(getDb(), church.id)).has('legal-texts')) return <LegalTextsPage user={user} />;
   const accepted = await acceptedPrivacyVersion(getDb(), church.id, user.id);
   if (!mustAcceptPrivacyNotice(church.role, accepted)) redirect('/');
 

@@ -1,5 +1,6 @@
 import { describeAction, describeChanges, flagLabel, describeReversal, openingSnapshot, type ActionLabel, type AuditSnapshot, type Change } from '@/domain/audit';
 import { entitiesOf, offeredAuditFilters, type AuditFilters } from '@/domain/audit-filters';
+import { legalTextTitle } from '@/domain/legal-texts';
 import { instantRange } from '@/domain/date-filters';
 import { pageFrom, pageSize, type Page, type PageRequest } from '@/domain/pagination';
 import { balancesDate } from '@/domain/reconciliation';
@@ -90,7 +91,10 @@ async function toRows(tx: Tx, logs: Log[]): Promise<AuditRow[]> {
       const member = typeof subject.memberId === 'string' ? names[subject.memberId] : undefined;
       what = member ? `${subject.concept} · ${member}` : subject.concept;
     }
-    if (log.entity === 'PrivacyAcceptance') what = `Versión ${String(subject?.noticeVersion ?? '')}`;
+    if (log.entity === 'PrivacyAcceptance') {
+      what = `Versión ${String(subject?.noticeVersion ?? '')}`;
+      if (typeof subject?.textType === 'string') what = `${legalTextTitle(subject.textType)} · versión ${String(subject.textVersion ?? '')}`;
+    }
     if (log.entity === 'ChurchFeatureFlag') what = flagLabel(String(subject?.flag ?? ''));
     if (log.entity === 'User') what = personName.get(log.entityId) ?? GONE;
     return {

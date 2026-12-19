@@ -33,6 +33,15 @@ describe('navigationFor', () => {
     expect(on.find((item) => item.label === 'Datos de la iglesia')).toMatchObject({ href: '/iglesia', group: 'La iglesia' });
   });
 
+  it.each(['TREASURER', 'PASTOR'] as const)('%s ve «Textos legales» en el grupo de la iglesia solo con el flag legal-texts', (role) => {
+    const off = navigationFor(role, new Set(['church-details'])).more.map((item) => item.label);
+    const on = navigationFor(role, new Set(['church-details', 'legal-texts'])).more;
+
+    expect(off).not.toContain('Textos legales');
+    expect(on.map((item) => item.label).slice(-3)).toEqual(['Datos de la iglesia', 'Textos legales', 'Bitácora']);
+    expect(on.find((item) => item.label === 'Textos legales')).toMatchObject({ href: '/textos-legales', group: 'La iglesia' });
+  });
+
   it('a user without a church has no sections', () => {
     expect(navigationFor(null)).toEqual({ tabs: [], more: [] });
   });

@@ -28,6 +28,7 @@ describe('describeAction', () => {
     const written = [
       'church.created',
       'privacy.accepted',
+      'legal.accepted',
       'church.detailsChanged',
       'fund.created', 'fund.renamed', 'fund.activated', 'fund.deactivated', 'fund.restricted', 'fund.unrestricted', 'fund.deleted',
       'ministry.created', 'ministry.renamed', 'ministry.activated', 'ministry.deactivated', 'ministry.deleted',
@@ -378,6 +379,22 @@ describe('accepting the privacy notice', () => {
     });
     expect(describeChanges(null, { noticeVersion: '2026-12-provisional' }, {})).toEqual([
       { field: 'Versión del aviso', before: null, after: '2026-12-provisional' },
+    ]);
+  });
+});
+
+describe('accepting a legal text', () => {
+  it('reads as accepting a legal text, with its type, version and declaration', () => {
+    expect(describeAction({ action: 'legal.accepted' })).toMatchObject({
+      sentence: 'aceptó un texto legal',
+      title: 'Texto legal aceptado',
+      tone: 'create',
+      icon: 'check',
+    });
+    expect(describeChanges(null, { textType: 'TERMS', textVersion: '1', representsChurch: true }, {})).toEqual([
+      { field: 'Texto', before: null, after: 'Términos de servicio y contrato de transmisión' },
+      { field: 'Versión del texto', before: null, after: '1' },
+      { field: 'Declaró que actúa en nombre de la iglesia', before: null, after: 'Sí' },
     ]);
   });
 });
