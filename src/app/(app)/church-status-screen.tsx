@@ -6,6 +6,7 @@ import { SignOutButton } from './sign-out-button';
 export type ChurchStatusScreenProps = {
   status: 'PENDING' | 'WITHDRAWN';
   churchName: string;
+  registeredOn: string | null;
   withdrawnOn: string | null;
   purgeOn: string | null;
 };

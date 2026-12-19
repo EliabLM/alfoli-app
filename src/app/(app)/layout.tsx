@@ -21,6 +21,7 @@ export default async function AppLayout({ children }: Readonly<{ children: React
       <ChurchStatusScreen
         status={church.status}
         churchName={church.name}
+        registeredOn={null}
         withdrawnOn={withdrawnAt && longDayLabel(localDate(withdrawnAt))}
         purgeOn={withdrawnAt && longDayLabel(purgeDate(withdrawnAt))}
       />
