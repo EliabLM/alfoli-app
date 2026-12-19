@@ -5,6 +5,8 @@ import type { FundLedgerRow } from './fund-ledger';
 import { FUND_SIDES, type FundLedgerFilters } from './fund-ledger-filters';
 import type { LedgerRow } from './ledger';
 import { rowLegs, type FilterOptions, type LedgerFilters, type RowLeg } from './ledger-filters';
+import type { MemberFilters } from './member-filters';
+import type { Member, TitheFigures } from './members';
 import { formatPesos, groupPesos, type Cents } from './money';
 import { onlySet } from './query-filters';
 import { clockLabel, dayLabel, localDate, longDayLabel } from './time';
@@ -34,6 +36,12 @@ export type FundLedgerDownload = {
 
 export type DownloadRequest = LedgerDownload | FundLedgerDownload;
 
+export type MemberDownloadRow = Member & TitheFigures;
+
+export type MembersDownload = { table: 'MEMBERS'; rows: readonly MemberDownloadRow[]; filters: MemberFilters; claims: boolean };
+
+export type MemberSums = { tithes: number; total: Cents };
+
 export type TableSums = { income: Cents; expense: Cents; net: Cents };
 
 export type TableSheet = {
@@ -44,7 +52,7 @@ export type TableSheet = {
   rows: Cell[][];
   totals: Cell[];
   net: Cell[] | null;
-  sums: TableSums;
+  sums: TableSums | MemberSums;
   count: number;
 };
 
@@ -81,6 +89,31 @@ export type PrintedSheet = {
 };
 
 export type PrintDownload = { ok: true; sheet: PrintedSheet } | { ok: false; error: string };
+
+export type PrintedMember = {
+  name: string;
+  type: string;
+  tithes: string;
+  lastTithe: string;
+  total: string;
+  status: string;
+  mark: string | null;
+};
+
+export type PrintedMembersSheet = {
+  layout: 'MEMBERS';
+  name: string;
+  church: string;
+  short: string;
+  heading: string[];
+  note: null;
+  notice: string;
+  rows: PrintedMember[];
+  totals: { label: string; tithes: string; total: string };
+  count: number;
+};
+
+export type MembersPrintDownload = { ok: true; sheet: PrintedMembersSheet } | { ok: false; error: string };
 
 const TABLE_NAMES: Record<DownloadTable, string> = { LEDGER: 'Libro', FUND_LEDGER: 'Libro del fondo' };
 
@@ -347,9 +380,11 @@ function fundPrinted(request: FundLedgerDownload, context: DownloadContext): Pri
   return printedFrom(shared, context, TABLE_NAMES.FUND_LEDGER, 'FUND_LEDGER', rows);
 }
 
-export function tableSheet(request: DownloadRequest, destination: 'EXCEL', context: DownloadContext): TableDownload;
+export function tableSheet(request: DownloadRequest | MembersDownload, destination: 'EXCEL', context: DownloadContext): TableDownload;
+export function tableSheet(request: MembersDownload, destination: 'PRINT', context: DownloadContext): MembersPrintDownload;
 export function tableSheet(request: DownloadRequest, destination: 'PRINT', context: DownloadContext): PrintDownload;
-export function tableSheet(request: DownloadRequest, destination: Destination, context: DownloadContext): TableDownload | PrintDownload {
+export function tableSheet(request: DownloadRequest | MembersDownload, destination: Destination, context: DownloadContext): TableDownload | PrintDownload | MembersPrintDownload {
+  if (request.table === 'MEMBERS') throw new Error('not implemented');
   const count = request.rows.length;
   if (count > DOWNLOAD_LIMIT) {
     return { ok: false, error: `Son ${countOf(count, NOUNS[request.table])}; acote las fechas o los filtros para descargar hasta ${groupPesos(String(DOWNLOAD_LIMIT))}.` };
@@ -373,7 +408,8 @@ function ledgerSnapshot({ filters }: LedgerDownload, from: string | undefined, t
   };
 }
 
-export function downloadSnapshot(request: DownloadRequest): Record<string, SnapshotValue> {
+export function downloadSnapshot(request: DownloadRequest | MembersDownload): Record<string, SnapshotValue> {
+  if (request.table === 'MEMBERS') return {};
   const { from, to } = activeRange(request.filters);
   const values: Record<string, SnapshotValue | undefined> = {
     table: request.table,
