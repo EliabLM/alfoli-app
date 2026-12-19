@@ -551,7 +551,7 @@ export function ledger(
   const lineItemName = new Map((names.lineItems ?? []).map((item) => [item.id, item.name]));
   const memberName = new Map((names.members ?? []).map((member) => [member.id, member.name]));
 
-  const reversed = new Set(entries.map((entry) => entry.reversesId).filter(Boolean));
+  const reversedOn = new Map(entries.flatMap((entry) => (entry.reversesId ? [[entry.reversesId, entry.date] as const] : [])));
 
   let total = 0n;
   const rows = entries.filter(moves).sort(byRealDate).map((entry): LedgerRow => {
@@ -599,8 +599,9 @@ export function ledger(
       balance: total,
       reconciled,
       reversal: isReversal ? { reason: entry.reversalReason ?? '' } : null,
-      reversed: reversed.has(entry.id),
-      reversible: reconciled && !isReversal && !reversed.has(entry.id),
+      reversed: reversedOn.has(entry.id),
+      ...(reversedOn.has(entry.id) && { reversedOn: reversedOn.get(entry.id) }),
+      reversible: reconciled && !isReversal && !reversedOn.has(entry.id),
     };
   });
 
