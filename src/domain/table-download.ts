@@ -1,6 +1,8 @@
 import { churchFilePart, LEDGER_SHEET, ledgerCells, pesosCell, type Cell, type Column } from './church-export';
 import { activeRange, rangeTitle } from './date-filters';
 import type { EntryKind } from './entry-kinds';
+import type { FundLedgerRow } from './fund-ledger';
+import type { FundLedgerFilters } from './fund-ledger-filters';
 import type { LedgerRow } from './ledger';
 import { rowLegs, type FilterOptions, type LedgerFilters, type RowLeg } from './ledger-filters';
 import { formatPesos, groupPesos, type Cents } from './money';
@@ -9,7 +11,7 @@ import { clockLabel, dayLabel, localDate, longDayLabel } from './time';
 
 export const DOWNLOAD_LIMIT = 5_000;
 
-export type DownloadTable = 'LEDGER';
+export type DownloadTable = 'LEDGER' | 'FUND_LEDGER';
 
 export type Destination = 'EXCEL' | 'PRINT';
 
@@ -21,7 +23,16 @@ export type DownloadContext = {
 
 export type LedgerDownload = { table: 'LEDGER'; rows: readonly LedgerRow[]; filters: LedgerFilters; options: FilterOptions; fundId?: string };
 
-export type DownloadRequest = LedgerDownload;
+export type FundLedgerDownload = {
+  table: 'FUND_LEDGER';
+  fundId: string;
+  fundName: string;
+  rows: readonly FundLedgerRow[];
+  filters: FundLedgerFilters;
+  members: readonly { id: string; name: string }[];
+};
+
+export type DownloadRequest = LedgerDownload | FundLedgerDownload;
 
 export type TableSums = { income: Cents; expense: Cents; net: Cents };
 
@@ -32,6 +43,7 @@ export type TableSheet = {
   columns: readonly Column[];
   rows: Cell[][];
   totals: Cell[];
+  net: Cell[] | null;
   sums: TableSums;
   count: number;
 };
@@ -70,9 +82,12 @@ export type PrintedSheet = {
 
 export type PrintDownload = { ok: true; sheet: PrintedSheet } | { ok: false; error: string };
 
-const TABLE_NAMES: Record<DownloadTable, string> = { LEDGER: 'Libro' };
+const TABLE_NAMES: Record<DownloadTable, string> = { LEDGER: 'Libro', FUND_LEDGER: 'Libro del fondo' };
 
-const NOUNS: Record<DownloadTable, readonly [string, string]> = { LEDGER: ['movimiento', 'movimientos'] };
+const NOUNS: Record<DownloadTable, readonly [string, string]> = {
+  LEDGER: ['movimiento', 'movimientos'],
+  FUND_LEDGER: ['movimiento', 'movimientos'],
+};
 
 const EXTENSIONS = { EXCEL: '.xlsx' } as const;
 
@@ -111,7 +126,7 @@ export function filtersInWords(filters: LedgerFilters, options: FilterOptions): 
 
 const countOf = (count: number, [one, many]: readonly [string, string]) => `${groupPesos(String(count), { allowZero: true })} ${count === 1 ? one : many}`;
 
-function headingOf(request: DownloadRequest, count: number, { church, author, at }: DownloadContext): string[] {
+function headingOf(request: LedgerDownload, count: number, { church, author, at }: DownloadContext): string[] {
   const filters = filtersInWords(request.filters, request.options);
   return [
     [church.name, church.nit && `NIT ${church.nit}`, church.city].filter(Boolean).join(' · '),
@@ -121,7 +136,7 @@ function headingOf(request: DownloadRequest, count: number, { church, author, at
   ];
 }
 
-function fileNameOf(request: DownloadRequest, destination: 'EXCEL', churchName: string): string {
+function fileNameOf(request: LedgerDownload, destination: 'EXCEL', churchName: string): string {
   const { from, to } = activeRange(request.filters);
   const dates = from && to ? `-${from}-a-${to}` : from ? `-desde-${from}` : to ? `-hasta-${to}` : '';
   return `${churchFilePart(churchName)}-${TABLE_NAMES[request.table]}${dates}${EXTENSIONS[destination]}`;
@@ -153,7 +168,7 @@ function totalsOf(columns: readonly Column[], label: string, sums: TableSums): C
 
 type Prepared = { count: number; balance: boolean; lines: LedgerLine[]; sums: TableSums; heading: string[]; label: string };
 
-function prepare(request: DownloadRequest, context: DownloadContext): Prepared {
+function prepare(request: LedgerDownload, context: DownloadContext): Prepared {
   const count = request.rows.length;
   const lines = ledgerLines(request);
   const sums = lines.reduce<TableSums>(
@@ -170,7 +185,7 @@ function prepare(request: DownloadRequest, context: DownloadContext): Prepared {
   };
 }
 
-function excelSheet(request: DownloadRequest, context: DownloadContext, { count, balance, lines, sums, heading, label }: Prepared): TableSheet {
+function excelSheet(request: LedgerDownload, context: DownloadContext, { count, balance, lines, sums, heading, label }: Prepared): TableSheet {
   const columns = balance ? [...LEDGER_SHEET.columns, BALANCE] : LEDGER_SHEET.columns;
   return {
     name: TABLE_NAMES[request.table],
@@ -182,6 +197,7 @@ function excelSheet(request: DownloadRequest, context: DownloadContext, { count,
       return balance ? [...cells, closes ? pesosCell(row.balance) : null] : cells;
     }),
     totals: totalsOf(columns, label, sums),
+    net: null,
     sums,
     count,
   };
@@ -199,7 +215,7 @@ const detailOf = ({ type, ministryName, lineItemName }: LedgerRow): string | nul
 
 const optionalPesosText = (cents: Cents | null): string | null => (cents === null ? null : formatPesos(cents));
 
-function printedSheet(request: DownloadRequest, context: DownloadContext, { count, balance, lines, sums, heading, label }: Prepared): PrintedSheet {
+function printedSheet(request: LedgerDownload, context: DownloadContext, { count, balance, lines, sums, heading, label }: Prepared): PrintedSheet {
   const name = TABLE_NAMES[request.table];
   const filters = filtersInWords(request.filters, request.options);
   return {
@@ -230,6 +246,7 @@ function printedSheet(request: DownloadRequest, context: DownloadContext, { coun
 export function tableSheet(request: DownloadRequest, destination: 'EXCEL', context: DownloadContext): TableDownload;
 export function tableSheet(request: DownloadRequest, destination: 'PRINT', context: DownloadContext): PrintDownload;
 export function tableSheet(request: DownloadRequest, destination: Destination, context: DownloadContext): TableDownload | PrintDownload {
+  if (request.table === 'FUND_LEDGER') throw new Error('Sin hacer');
   const count = request.rows.length;
   const noun = NOUNS[request.table];
   if (count > DOWNLOAD_LIMIT) {
@@ -243,7 +260,9 @@ export function tableSheet(request: DownloadRequest, destination: Destination, c
 
 type SnapshotValue = string | string[];
 
-export function downloadSnapshot({ table, filters }: DownloadRequest): Record<string, SnapshotValue> {
+export function downloadSnapshot(request: DownloadRequest): Record<string, SnapshotValue> {
+  if (request.table === 'FUND_LEDGER') throw new Error('Sin hacer');
+  const { table, filters } = request;
   const { from, to } = activeRange(filters);
   const values: Record<string, SnapshotValue | undefined> = {
     table,
