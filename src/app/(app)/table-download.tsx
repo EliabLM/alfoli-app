@@ -3,12 +3,13 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { AlertTriangle, Download, Loader2, Printer, type LucideIcon } from 'lucide-react';
-import type { PrintedSheet } from '@/domain/table-download';
+import type { PrintedMembersSheet, PrintedSheet } from '@/domain/table-download';
 import { Button } from '@/components/ui/button';
 import { Toast } from '@/components/ui/toast';
 import { cn } from '@/lib/utils';
 import { FILE_FAILED, requestFile, type FileOutcome } from './file-request';
 import { LedgerPrintSheet } from './libro/ledger-print-sheet';
+import { MembersPrintSheet } from './miembros/members-print-sheet';
 import type { PrintOutcome } from './print-outcome';
 import { useWaiting } from './use-waiting';
 
@@ -16,9 +17,11 @@ type Outcome = { state: 'idle' } | FileOutcome;
 
 type Action = 'excel' | 'print';
 
+type AnyPrintedSheet = PrintedSheet | PrintedMembersSheet;
+
 type TableDownloadState = {
   outcome: Outcome;
-  sheet: PrintedSheet | undefined;
+  sheet: AnyPrintedSheet | undefined;
   busy: Record<Action, boolean>;
   download: () => void;
   print: (() => void) | undefined;
@@ -26,7 +29,7 @@ type TableDownloadState = {
   dismiss: () => void;
 };
 
-function usePrintedSheet(sheet: PrintedSheet | undefined, clear: () => void) {
+function usePrintedSheet(sheet: AnyPrintedSheet | undefined, clear: () => void) {
   useEffect(() => {
     if (!sheet) return;
     window.addEventListener('afterprint', clear, { once: true });
@@ -37,7 +40,7 @@ function usePrintedSheet(sheet: PrintedSheet | undefined, clear: () => void) {
 
 function useTableDownload(href: string, fileName: string, request: (() => Promise<PrintOutcome>) | undefined): TableDownloadState {
   const [outcome, setOutcome] = useState<Outcome>({ state: 'idle' });
-  const [sheet, setSheet] = useState<PrintedSheet>();
+  const [sheet, setSheet] = useState<AnyPrintedSheet>();
   const [downloading, runDownload] = useWaiting();
   const [printing, runPrint] = useWaiting();
   const last = useRef<Action>('excel');
@@ -143,7 +146,8 @@ export function TableDownload({ href, fileName, disabled, print, children }: Tab
       {children?.(<TableDownloadButtons state={state} disabled={disabled} />)}
       <TableDownloadButtons state={state} disabled={disabled} className="md:hidden" />
       <TableDownloadNotice state={state} className="md:mx-4 md:mt-3" />
-      {state.sheet && createPortal(<LedgerPrintSheet sheet={state.sheet} />, document.body)}
+      {state.sheet &&
+        createPortal(state.sheet.layout === 'MEMBERS' ? <MembersPrintSheet sheet={state.sheet} /> : <LedgerPrintSheet sheet={state.sheet} />, document.body)}
     </>
   );
 }
