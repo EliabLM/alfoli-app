@@ -22,6 +22,7 @@ import { cn } from '@/lib/utils';
 import { FilterBar, ListSection, NoResults, type Filter } from '../filter-bar';
 import { NotLoaded } from '../load-state';
 import { LoadMore, type Noun } from '../load-more';
+import type { PrintOutcome } from '../print-outcome';
 
 export type MemberActions = MemberFormActions & {
   page: (request: PagesRequest) => Promise<MemberBook>;
@@ -187,6 +188,8 @@ export function MembersView({
   actions,
   authorizationTemplate = true,
   claims = false,
+  downloadable = false,
+  print,
 }: {
   churchName: string;
   initial: MemberBook;
@@ -194,6 +197,8 @@ export function MembersView({
   actions: MemberActions;
   authorizationTemplate?: boolean;
   claims?: boolean;
+  downloadable?: boolean;
+  print?: (query: string) => Promise<PrintOutcome>;
 }) {
   const [form, setForm] = useState<FormTarget | null>(null);
   const [confirming, setConfirming] = useState<MemberSummary | null>(null);
