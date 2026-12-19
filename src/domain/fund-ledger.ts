@@ -153,7 +153,7 @@ export function fundLedger(
   openings: readonly Outflow[] = [],
 ): FundLedger {
   const titles = new Map(reconciliations.filter((item) => !item.opening).map((item) => [item.id, item.title]));
-  const reversed = new Set(entries.map((entry) => entry.reversesId).filter(Boolean));
+  const reversedOn = new Map(entries.flatMap((entry) => (entry.reversesId ? [[entry.reversesId, entry.date] as const] : [])));
   const movements: Movement[] = [];
 
   for (const entry of entries) {
@@ -178,8 +178,10 @@ export function fundLedger(
         in: net > 0n ? net : null,
         out: net < 0n ? -net : null,
         reconciled,
-        reversed: reversed.has(entry.id),
-        reversible: reconciled && !isReversal && !reversed.has(entry.id),
+        reversed: reversedOn.has(entry.id),
+        ...(reversedOn.has(entry.id) && { reversedOn: reversedOn.get(entry.id) }),
+        ...(entry.memberId ? { memberId: entry.memberId } : {}),
+        reversible: reconciled && !isReversal && !reversedOn.has(entry.id),
         reversal: isReversal ? { reason: entry.reversalReason ?? '' } : null,
       },
     });
