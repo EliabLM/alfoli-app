@@ -31,6 +31,7 @@ describe('describeAction', () => {
       'legal.accepted',
       'church.detailsChanged',
       'church.exported',
+      'church.legendDownloaded',
       'fund.created', 'fund.renamed', 'fund.activated', 'fund.deactivated', 'fund.restricted', 'fund.unrestricted', 'fund.deleted',
       'ministry.created', 'ministry.renamed', 'ministry.activated', 'ministry.deactivated', 'ministry.deleted',
       'lineItem.created', 'lineItem.renamed', 'lineItem.activated', 'lineItem.deactivated', 'lineItem.deleted',
@@ -637,6 +638,25 @@ describe('the reclamo en trámite mark in the audit log', () => {
     ]);
     expect(describeChanges({ claimSince: '2026-12-12' }, { claimSince: null }, {}, 'Member')).toEqual([
       { field: 'Reclamo en trámite desde', before: '12-dic-2026', after: null },
+    ]);
+  });
+});
+
+describe('downloading the legend of the envelope', () => {
+  it('reads as downloading the legend, with its kind and how', () => {
+    expect(describeAction({ action: 'church.legendDownloaded' })).toMatchObject({
+      sentence: 'descargó la leyenda del sobre',
+      title: 'Leyenda del sobre descargada',
+      tone: 'other',
+      icon: 'check',
+    });
+    expect(describeChanges(null, { legend: 'STAMP', legendFormat: 'PRINT' }, {})).toEqual([
+      { field: 'Leyenda', before: null, after: 'Sello' },
+      { field: 'Cómo', before: null, after: 'Impresa' },
+    ]);
+    expect(describeChanges(null, { legend: 'ENVELOPE', legendFormat: 'TEXT' }, {})).toEqual([
+      { field: 'Leyenda', before: null, after: 'Sobre' },
+      { field: 'Cómo', before: null, after: 'Texto descargado' },
     ]);
   });
 });
