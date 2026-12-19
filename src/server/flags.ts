@@ -175,6 +175,11 @@ export function createFlags<const R extends FlagRegistry>(registry: R) {
       if (!resolveFlag(registry, key, { general: general?.enabled })) throw new FlagOffError(key, PUBLIC_OFF);
     },
 
+    async publicEnabledIn(tx: Tx, key: PublicKeyOf<R>): Promise<boolean> {
+      const general = await tx.featureFlag.findUnique({ where: { key } });
+      return resolveFlag(registry, key, { general: general?.enabled });
+    },
+
     async isPublicEnabled(db: Db, key: PublicKeyOf<R>): Promise<boolean> {
       const general = await db.featureFlag.findUnique({ where: { key } });
       return resolveFlag(registry, key, { general: general?.enabled });
