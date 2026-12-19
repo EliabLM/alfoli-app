@@ -1,6 +1,8 @@
 import { ALFOLI_NOTICE_SOURCE } from './legal-text-sources/alfoli-notice';
 import { CHURCH_NOTICE_SOURCE } from './legal-text-sources/church-notice';
 import { TERMS_SOURCE } from './legal-text-sources/terms';
+import { ALFOLI_POLICY_SOURCE } from './legal-text-sources/alfoli-policy';
+import { CHURCH_POLICY_SOURCE } from './legal-text-sources/church-policy';
 
 export const LEGAL_TEXT_TYPES = ['TERMS', 'ALFOLI_NOTICE', 'CHURCH_NOTICE'] as const;
 
@@ -25,12 +27,22 @@ export type ChurchLegalData = {
 
 export type AlfoliContact = { address: string | null; city: string | null; phone: string | null; email: string | null };
 
-export type LegalFields = { church: ChurchLegalData; alfoli: AlfoliContact };
+export type PolicyLinks = { churchPolicy: string | null; alfoliPolicy: string | null };
 
-export type Segment = { text: string; bold?: boolean; kind?: 'church' | 'alfoli' | 'gap' };
+export type LegalFields = { church: ChurchLegalData | null; alfoli: AlfoliContact; links?: PolicyLinks };
+
+export type Segment = { text: string; bold?: boolean; kind?: 'church' | 'alfoli' | 'gap' | 'blank'; href?: string };
+
+export const POLICY_TYPES = ['ALFOLI_POLICY', 'CHURCH_POLICY'] as const;
+
+export type PolicyType = (typeof POLICY_TYPES)[number];
+
+export type RenderableText = LegalTextType | PolicyType;
+
+export type OutlineEntry = { id: string; title: string; level: 2 | 3 };
 
 export type LegalBlock =
-  | { kind: 'heading'; level: 1 | 2 | 3; segments: Segment[] }
+  | { kind: 'heading'; level: 1 | 2 | 3; segments: Segment[]; anchor?: string }
   | { kind: 'paragraph'; segments: Segment[] }
   | { kind: 'list'; ordered: boolean; items: Segment[][] };
 
@@ -40,7 +52,13 @@ export type LegalTextCard = { type: LegalTextType; title: string; summary: strin
 
 export type LegalAcceptancePlan = { ok: true; types: LegalTextType[]; representsChurch: boolean } | { ok: false; errors: string[] };
 
-const SOURCES: Record<LegalTextType, string> = { TERMS: TERMS_SOURCE, ALFOLI_NOTICE: ALFOLI_NOTICE_SOURCE, CHURCH_NOTICE: CHURCH_NOTICE_SOURCE };
+const SOURCES: Record<RenderableText, string> = {
+  TERMS: TERMS_SOURCE,
+  ALFOLI_NOTICE: ALFOLI_NOTICE_SOURCE,
+  CHURCH_NOTICE: CHURCH_NOTICE_SOURCE,
+  ALFOLI_POLICY: ALFOLI_POLICY_SOURCE,
+  CHURCH_POLICY: CHURCH_POLICY_SOURCE,
+};
 
 const SHORT_TITLES: Record<LegalTextType, string> = {
   TERMS: 'Términos de servicio y contrato de transmisión',
@@ -81,7 +99,27 @@ function fill(value: string | null, kind: 'church' | 'alfoli', label: string): S
   return value ? { text: value, kind } : gap(label);
 }
 
-function fieldOf(name: string, { church, alfoli }: LegalFields): Segment | null {
+const CHURCH_FIELDS = new Set([
+  'NOMBRE DE LA IGLESIA',
+  'CIUDAD',
+  'REPRESENTANTE LEGAL O PASTOR',
+  'CORREO DE LA IGLESIA',
+  'TELÉFONO DE LA IGLESIA',
+  'DIRECCIÓN DE LA IGLESIA',
+  'CONTACTO PARA CONSULTAS',
+]);
+
+const blank = (text: string): Segment => ({ text, kind: 'blank' });
+
+function link(url: string | null | undefined, kind: 'church' | 'alfoli', label: string): Segment {
+  return url ? { text: url, kind, href: url } : gap(label);
+}
+
+function fieldOf(name: string, { church, alfoli, links }: LegalFields): Segment | null {
+  if (!church) {
+    if (name === 'NIT [NIT, si tiene]') return blank('NIT [número, si lo tiene]');
+    return CHURCH_FIELDS.has(name) ? blank(`[${name.toLowerCase()}]`) : fieldOfAlfoli(name, alfoli, links);
+  }
   switch (name) {
     case 'NOMBRE DE LA IGLESIA':
       return { text: church.name, kind: 'church' };
@@ -99,8 +137,15 @@ function fieldOf(name: string, { church, alfoli }: LegalFields): Segment | null 
       return fill(church.address, 'church', 'dirección de la iglesia');
     case 'CONTACTO PARA CONSULTAS':
       return fill(church.contact || [church.email, church.phone].filter(Boolean).join(', ') || null, 'church', 'contacto para consultas');
+    default:
+      return fieldOfAlfoli(name, alfoli, links);
+  }
+}
+
+function fieldOfAlfoli(name: string, alfoli: AlfoliContact, links: PolicyLinks | undefined): Segment | null {
+  switch (name) {
     case 'DÓNDE CONSULTAR LA POLÍTICA':
-      return gap('dónde consultar la política');
+      return link(links?.churchPolicy, 'church', 'dónde consultar la política');
     case 'CORREO DE ELIAB':
       return fill(alfoli.email, 'alfoli', 'correo de Alfolí');
     case 'TELÉFONO DE ELIAB':
@@ -111,7 +156,7 @@ function fieldOf(name: string, { church, alfoli }: LegalFields): Segment | null 
       return fill(alfoli.city, 'alfoli', 'ciudad de Alfolí');
     case 'ENLACE A LA POLÍTICA DE ALFOLÍ':
     case 'ENLACE A LA POLÍTICA EN ALFOLÍ':
-      return gap('enlace a la política de Alfolí');
+      return link(links?.alfoliPolicy, 'alfoli', 'enlace a la política de Alfolí');
     default:
       return null;
   }
@@ -135,9 +180,10 @@ function inline(text: string, fields: LegalFields): Segment[] {
   return segments;
 }
 
-export function renderLegalText(type: LegalTextType, fields: LegalFields): LegalBlock[] {
+export function renderLegalText(type: RenderableText, fields: LegalFields): LegalBlock[] {
   const blocks: LegalBlock[] = [];
   let paragraph: string[] = [];
+  let sections = 0;
   const flush = () => {
     if (paragraph.length > 0) blocks.push({ kind: 'paragraph', segments: inline(paragraph.join(' '), fields) });
     paragraph = [];
@@ -148,7 +194,9 @@ export function renderLegalText(type: LegalTextType, fields: LegalFields): Legal
     const numbered = /^\d+\. (.+)$/.exec(line);
     if (heading) {
       flush();
-      blocks.push({ kind: 'heading', level: heading[1].length as 1 | 2 | 3, segments: inline(heading[2], fields) });
+      const level = heading[1].length as 1 | 2 | 3;
+      const anchor = level === 1 ? undefined : `seccion-${++sections}`;
+      blocks.push({ kind: 'heading', level, segments: inline(heading[2], fields), ...(anchor && { anchor }) });
     } else if (bullet || numbered) {
       flush();
       const ordered = Boolean(numbered);
@@ -161,6 +209,14 @@ export function renderLegalText(type: LegalTextType, fields: LegalFields): Legal
   }
   flush();
   return blocks;
+}
+
+export function outlineOf(blocks: LegalBlock[]): OutlineEntry[] {
+  return blocks.flatMap((block) =>
+    block.kind === 'heading' && block.anchor && block.level !== 1
+      ? [{ id: block.anchor, title: block.segments.map((segment) => segment.text).join(''), level: block.level }]
+      : [],
+  );
 }
 
 const LABELS: Record<LegalTextType, string> = {

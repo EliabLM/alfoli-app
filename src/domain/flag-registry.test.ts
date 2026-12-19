@@ -17,4 +17,9 @@ describe('the flags of production', () => {
       expect(['church', 'public'], key).toContain(flag.scope);
     }
   });
+
+  it('keep the public pages of the texts public and the legend of the envelope in the church', () => {
+    expect(declared['public-legal-pages']?.scope).toBe('public');
+    expect(declared['envelope-legend']?.scope).toBe('church');
+  });
 });

@@ -213,3 +213,31 @@ describe('readLegalTexts', () => {
     await expect(readLegalTexts(db, randomUUID())).rejects.toThrow(NotAllowedError);
   });
 });
+
+describe('the public addresses in the texts of a church', () => {
+  const publicIdOf = async (church: Church) => {
+    const client = await ownerPool.connect();
+    try {
+      await client.query('BEGIN');
+      await client.query(`SELECT set_config('app.church_id', $1, true)`, [church.churchId]);
+      const { rows: found } = await client.query<{ public_id: string }>(`SELECT public_id FROM churches WHERE id = $1`, [church.churchId]);
+      await client.query('COMMIT');
+      return found[0].public_id;
+    } finally {
+      client.release();
+    }
+  };
+
+  it('brings the short identifier of its own church, never of another', async () => {
+    const [idA, idB] = await Promise.all([publicIdOf(a), publicIdOf(b)]);
+    expect((await readLegalTexts(db, a.treasurerId)).publicId).toBe(idA);
+    expect((await readLegalTexts(db, b.pastorId)).publicId).toBe(idB);
+  });
+
+  it('says whether the public pages are on, so the texts only point to a page that exists', async () => {
+    expect((await readLegalTexts(db, a.treasurerId)).publicPages).toBe(false);
+    await flags.set(owner, { key: 'public-legal-pages', enabled: true, operator: 'ops' });
+    expect((await readLegalTexts(db, a.treasurerId)).publicPages).toBe(true);
+    expect((await readLegalTexts(db, a.pastorId)).publicPages).toBe(true);
+  });
+});

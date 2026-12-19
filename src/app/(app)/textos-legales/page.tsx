@@ -8,6 +8,7 @@ import { requireAppAccess } from '@/server/current';
 import { getDb } from '@/server/db';
 import { alfoliContact } from '@/server/legal-contact';
 import { readLegalTexts } from '@/server/legal-texts';
+import { publicBaseUrl } from '@/server/public-url';
 import { requireFlagOn } from '@/server/page-flags';
 
 export const metadata: Metadata = { title: 'Textos legales' };
@@ -24,7 +25,7 @@ export default async function LegalTextsReadPage() {
         mode="read"
         role={view.role}
         churchName={view.church.name}
-        cards={legalCardsOf(view, alfoliContact())}
+        cards={legalCardsOf(view, alfoliContact(), publicBaseUrl())}
         missingData={missingChurchData(view.church)}
         accept={acceptLegalTextsAction}
         understood={legalTextsUnderstoodAction}

@@ -22,6 +22,8 @@ export type LegalTextsView = {
   church: ChurchLegalData;
   accepted: AcceptedLegalText[];
   pending: LegalTextType[];
+  publicId: string;
+  publicPages: boolean;
 };
 
 export type LegalAcceptanceInput = { churchId: string; userId: string; types: LegalTextType[]; representsChurch: boolean };
@@ -85,9 +87,11 @@ export function readLegalTexts(db: Db, userId: string): Promise<LegalTextsView> 
     await flags.require(tx, churchId, 'legal-texts');
     const church = await tx.church.findUniqueOrThrow({
       where: { id: churchId },
-      select: { name: true, nit: true, city: true, address: true, phone: true, email: true, representative: true, contact: true },
+      select: { name: true, nit: true, city: true, address: true, phone: true, email: true, representative: true, contact: true, publicId: true },
     });
+    const { publicId, ...data } = church;
     const accepted = await loadAccepted(tx, userId);
-    return { churchId, role, church, accepted, pending: pendingLegalTexts(role, accepted) };
+    const publicPages = await flags.publicEnabledIn(tx, 'public-legal-pages');
+    return { churchId, role, church: data, accepted, pending: pendingLegalTexts(role, accepted), publicId, publicPages };
   });
 }

@@ -96,3 +96,23 @@ describe('filterNavigation', () => {
     expect(navigationFor('TREASURER', new Set()).tabs).toHaveLength(4);
   });
 });
+
+describe('la leyenda del sobre', () => {
+  const on = new Set(['church-details', 'legal-texts', 'envelope-legend']);
+
+  it('la ve el tesorero en el grupo de la iglesia solo con el flag envelope-legend', () => {
+    const labels = (enabled: ReadonlySet<string>) => navigationFor('TREASURER', enabled).more.map((item) => item.label);
+
+    expect(labels(new Set(['church-details', 'legal-texts']))).not.toContain('Leyenda del sobre');
+    expect(labels(on).slice(-4)).toEqual(['Datos de la iglesia', 'Textos legales', 'Leyenda del sobre', 'Bitácora']);
+    expect(navigationFor('TREASURER', on).more.find((item) => item.label === 'Leyenda del sobre')).toMatchObject({
+      href: '/leyenda',
+      group: 'La iglesia',
+      flag: 'envelope-legend',
+    });
+  });
+
+  it('no la ve el pastor, ni con el flag encendido', () => {
+    expect(navigationFor('PASTOR', on).more.map((item) => item.label)).not.toContain('Leyenda del sobre');
+  });
+});

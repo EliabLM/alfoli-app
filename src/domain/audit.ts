@@ -121,6 +121,8 @@ export function describeAction(entry: { action: string; before?: AuditSnapshot; 
       return label('cambió los datos de la iglesia', 'Datos de la iglesia cambiados', 'edit', 'edit');
     case 'church.exported':
       return label('descargó la copia en Excel', 'Copia en Excel descargada', 'other', 'check');
+    case 'church.legendDownloaded':
+      return label('descargó la leyenda del sobre', 'Leyenda del sobre descargada', 'other', 'check');
     case 'privacy.accepted':
       return label('aceptó el aviso de privacidad', 'Aviso de privacidad aceptado', 'create', 'check');
     case 'legal.accepted':
@@ -254,6 +256,8 @@ const FIELDS: Record<string, Field> = {
   noticeVersion: plain('Versión del aviso'),
   textType: { label: 'Texto', text: (value) => legalTextTitle(String(value)) },
   textVersion: plain('Versión del texto'),
+  legend: mapped('Leyenda', { ENVELOPE: 'Sobre', STAMP: 'Sello' }),
+  legendFormat: mapped('Cómo', { TEXT: 'Texto descargado', PRINT: 'Impresa' }),
   representsChurch: { label: 'Declaró que actúa en nombre de la iglesia', text: YES_NO },
   flag: { label: 'Función', text: (value) => flagLabel(String(value)) },
   enabled: { label: 'Encendida', text: YES_NO },
