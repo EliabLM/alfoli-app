@@ -1,4 +1,5 @@
 import { ENTRY_KINDS } from './entry-kinds';
+import { FUND_SIDES } from './fund-ledger-filters';
 import { centsFromDecimal, formatPesos } from './money';
 import { dayLabel } from './time';
 import { FLAGS } from './flag-registry';
@@ -76,7 +77,7 @@ const label = (sentence: string, title: string, tone: AuditTone, icon: AuditIcon
   icon,
 });
 
-const TABLE_NOUN: Record<string, string> = { LEDGER: 'el Libro' };
+const TABLE_NOUN: Record<string, string> = { LEDGER: 'el Libro', FUND_LEDGER: 'el Libro del fondo' };
 
 const CATALOGS: Record<string, Noun> = { fund: FUND, ministry: MINISTRY, lineItem: LINE_ITEM };
 
@@ -276,7 +277,11 @@ const FIELDS: Record<string, Field> = {
   enabled: { label: 'Encendida', text: YES_NO },
   operator: plain('Operador'),
   status: mapped('Estado', STATUS),
-  table: mapped('Tabla', { LEDGER: 'Libro' }),
+  table: mapped('Tabla', { LEDGER: 'Libro', FUND_LEDGER: 'Libro del fondo' }),
+  sides: {
+    label: 'Sentido',
+    text: (value) => (Array.isArray(value) ? value : [value]).map((side) => FUND_SIDES.find((item) => item.id === side)?.label ?? String(side)).join(', '),
+  },
   kinds: {
     label: 'Tipo',
     text: (value) => (Array.isArray(value) ? value : [value]).map((kind) => ENTRY_KINDS.find((item) => item.id === kind)?.name ?? String(kind)).join(', '),
