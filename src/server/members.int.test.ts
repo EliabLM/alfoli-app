@@ -48,7 +48,7 @@ describe('members', () => {
     await setMemberActive(db, a.treasurerId, id, true);
 
     expect(await listMembers(db, a.treasurerId)).toEqual([
-      { id, name: 'Ana Gómez Ruiz', type: 'FAMILY', active: true },
+      { id, name: 'Ana Gómez Ruiz', type: 'FAMILY', active: true, claimSince: null },
     ]);
     expect(await log(a.churchId)).toEqual([
       expect.objectContaining({ userId: a.treasurerId, action: 'member.created', entityId: id, before: null, after: { type: 'PERSON', active: true } }),
@@ -314,7 +314,7 @@ describe('a company (issue 336)', () => {
 
     expect(await listMemberSummaries(db, a.pastorId)).toEqual([
       { ...ana, titheCount: 0, lastTitheOn: null, total: 0n },
-      { id: company.id, name: 'Ferretería El Tornillo', type: 'COMPANY', active: true, titheCount: 1, lastTitheOn: '2026-12-06', total: 5_000_000n },
+      { id: company.id, name: 'Ferretería El Tornillo', type: 'COMPANY', active: true, claimSince: null, titheCount: 1, lastTitheOn: '2026-12-06', total: 5_000_000n },
       { ...galvis, titheCount: 0, lastTitheOn: null, total: 0n },
     ]);
     expect(await listMembers(db, a.treasurerId, { query: 'tornillo', activeOnly: true })).toEqual([company]);

@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import {
   planMemberActive,
+  planMemberClaim,
   planMemberUpdate,
   planNewMember,
   NO_TITHES,
@@ -14,16 +15,24 @@ import { memberPage, type MemberPage, type MemberPageRequest } from '@/domain/me
 import { memberHistoryPage, type FilteredHistory, type HistoryPageRequest } from '@/domain/member-history';
 import type { Page } from '@/domain/pagination';
 import { localDate } from '@/domain/time';
+import { flags } from '../flags';
 import type { Db } from '../db';
 import type { Tx } from '../tenancy';
-import { asTreasurer, changedFields, inChurchOf, orThrow, orTaken, TreasuryError, type WriteContext } from './context';
+import { asTreasurer, changedFields, inChurchOf, orThrow, orTaken, type WriteContext } from './context';
 
 const NAME_TAKEN = 'Ya hay un miembro con ese nombre.';
 
-const MEMBER_FIELDS = { id: true, name: true, type: true, active: true } as const;
+const MEMBER_FIELDS = { id: true, name: true, type: true, active: true, claimSince: true } as const;
+
+type MemberRow = { id: string; name: string; type: Member['type']; active: boolean; claimSince: Date | null };
+
+const toMember = ({ claimSince, ...rest }: MemberRow): Member => ({
+  ...rest,
+  claimSince: claimSince ? claimSince.toISOString().slice(0, 10) : null,
+});
 
 export async function loadMembers(tx: Tx): Promise<Member[]> {
-  const members = await tx.member.findMany({ select: MEMBER_FIELDS });
+  const members = (await tx.member.findMany({ select: MEMBER_FIELDS })).map(toMember);
   return members.sort((a, b) => a.name.localeCompare(b.name, 'es'));
 }
 
@@ -89,8 +98,8 @@ export function getMemberPage(db: Db, userId: string, request: MemberPageRequest
 export function createMember(db: Db, userId: string, input: { name: string; type: string }): Promise<Member> {
   return asTreasurer(db, userId, async ({ tx, churchId, log }) => {
     const { member: planned } = orThrow(planNewMember(await loadMembers(tx), input));
-    const member = await orTaken(NAME_TAKEN, () =>
-      tx.member.create({ data: { id: randomUUID(), churchId, ...planned }, select: MEMBER_FIELDS }),
+    const member = toMember(
+      await orTaken(NAME_TAKEN, () => tx.member.create({ data: { id: randomUUID(), churchId, ...planned }, select: MEMBER_FIELDS })),
     );
     await log({ action: 'member.created', entity: 'Member', entityId: member.id, after: memberSnapshot(member) });
     return member;
@@ -105,7 +114,9 @@ async function saveChange(
   const { before, after } = orThrow(result);
   const { data, previous } = changedFields(before, after);
   if (Object.keys(data).length === 0) return before;
-  const member = await orTaken(NAME_TAKEN, () => tx.member.update({ where: { id: before.id }, data, select: MEMBER_FIELDS }));
+  const member = toMember(
+    await orTaken(NAME_TAKEN, () => tx.member.update({ where: { id: before.id }, data, select: MEMBER_FIELDS })),
+  );
   await log({
     action: action(after),
     entity: 'Member',
@@ -116,15 +127,40 @@ async function saveChange(
   return member;
 }
 
+async function saveClaim({ tx, log }: WriteContext, result: MemberChangeResult): Promise<Member> {
+  const { before, after } = orThrow(result);
+  const [was, is] = [before.claimSince ?? null, after.claimSince ?? null];
+  if (was === is) return before;
+  const member = toMember(
+    await tx.member.update({
+      where: { id: before.id },
+      data: { claimSince: is ? new Date(`${is}T00:00:00Z`) : null },
+      select: MEMBER_FIELDS,
+    }),
+  );
+  await log({
+    action: is ? 'member.claimSet' : 'member.claimCleared',
+    entity: 'Member',
+    entityId: member.id,
+    before: { claimSince: was },
+    after: { claimSince: is },
+  });
+  return member;
+}
+
 export function updateMember(
   db: Db,
   userId: string,
   id: string,
   input: { name: string; type: string; claim?: boolean },
 ): Promise<Member> {
-  return asTreasurer(db, userId, async (context) =>
-    saveChange(context, planMemberUpdate(await loadMembers(context.tx), id, input), () => 'member.updated'),
-  );
+  return asTreasurer(db, userId, async (context) => {
+    const { claim } = input;
+    if (claim !== undefined) await flags.require(context.tx, context.churchId, 'member-claim');
+    const updated = await saveChange(context, planMemberUpdate(await loadMembers(context.tx), id, input), () => 'member.updated');
+    if (claim === undefined) return updated;
+    return saveClaim(context, planMemberClaim([updated], id, claim, localDate(new Date())));
+  });
 }
 
 export function setMemberActive(db: Db, userId: string, id: string, active: boolean): Promise<Member> {
@@ -136,8 +172,9 @@ export function setMemberActive(db: Db, userId: string, id: string, active: bool
 }
 
 export function setMemberClaim(db: Db, userId: string, id: string, claim: boolean): Promise<Member> {
-  return asTreasurer(db, userId, async () => {
-    throw new TreasuryError([`Sin implementar: ${id} ${claim} ${userId}`]);
+  return asTreasurer(db, userId, async (context) => {
+    await flags.require(context.tx, context.churchId, 'member-claim');
+    return saveClaim(context, planMemberClaim(await loadMembers(context.tx), id, claim, localDate(new Date())));
   });
 }
 
