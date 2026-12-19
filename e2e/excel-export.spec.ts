@@ -10,7 +10,7 @@ import { attemptTag, enterAsNewPastor, registerChurch, signInAndAccept } from '.
 
 const owner = createDb(process.env.DATABASE_URL!);
 
-const SHEETS = ['Libro', 'Miembros', 'Fondos', 'Ministerios', 'Rubros', 'Cuentas', 'Conciliaciones', 'Salidas', 'Bitácora'];
+const SHEETS = ['Libro', 'Miembros', 'Fondos', 'Ministerios', 'Rubros', 'Cuentas', 'Conciliaciones', 'Salidas', 'Totales', 'Bitácora'];
 
 async function churchIdOf(email: string): Promise<string> {
   const user = await owner.user.findUniqueOrThrow({ where: { email }, select: { id: true } });

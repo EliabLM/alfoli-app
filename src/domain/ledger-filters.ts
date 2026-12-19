@@ -33,13 +33,40 @@ export function filterRows(rows: readonly LedgerRow[], filters: LedgerFilters): 
   );
 }
 
-export function accountNet(row: LedgerRow, accountId: string): Cents {
-  if (row.transfer) {
-    if (!row.transfer.toAccountId) return 0n;
-    if (row.transfer.toAccountId === accountId) return row.amount;
-    return row.accountId === accountId ? -row.amount : 0n;
+export type RowLeg = {
+  fundId: string;
+  fundName: string;
+  accountId: string;
+  accountName: string;
+  income: Cents | null;
+  expense: Cents | null;
+  net: Cents;
+};
+
+function leg(fundId: string, fundName: string, accountId: string, accountName: string, net: Cents): RowLeg {
+  return {
+    fundId,
+    fundName,
+    accountId,
+    accountName,
+    income: net > 0n ? net : null,
+    expense: net < 0n ? -net : null,
+    net,
+  };
+}
+
+export function rowLegs(row: LedgerRow): RowLeg[] {
+  if (!row.transfer) {
+    return [{ fundId: row.fundId, fundName: row.fundName, accountId: row.accountId, accountName: row.accountName, income: row.income, expense: row.expense, net: row.net }];
   }
-  return row.accountId === accountId ? row.net : 0n;
+  const { toAccountId, toAccountName, toFundName } = row.transfer;
+  const out = leg(row.fundId, row.fundName, row.accountId, row.accountName, -row.amount);
+  if (toAccountId) return [out, leg(row.fundId, row.fundName, toAccountId, toAccountName ?? '', row.amount)];
+  return [out, leg(row.toFundId ?? row.fundId, toFundName ?? row.fundName, row.accountId, row.accountName, row.amount)];
+}
+
+export function accountNet(row: LedgerRow, accountId: string): Cents {
+  return rowLegs(row).reduce((sum, side) => (side.accountId === accountId ? sum + side.net : sum), 0n);
 }
 
 export type FilterOption = { id: string; name: string };
