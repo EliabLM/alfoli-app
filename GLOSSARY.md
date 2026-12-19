@@ -21,7 +21,7 @@ El `.xlsx` con todo lo que cumple los filtros de una tabla, no solo la página q
 _Avoid_: exportación, reporte
 
 **Hoja impresa**:
-Lo filtrado de una tabla en una hoja carta, en blanco y negro y sin el menú, para imprimirla o guardarla en PDF desde el navegador. Sale de la misma función que la **Descarga de la tabla**, con las columnas de la pantalla, el mismo encabezado, la línea «Documento interno de la iglesia: contiene datos personales» y sin espacios para firmas. No queda en la **Bitácora**. En el código será `PrintSheet`, el destino `PRINT` de `tableSheet`, que llega con el ticket #399.
+Lo filtrado de una tabla en una hoja carta, en blanco y negro y sin el menú, para imprimirla o guardarla en PDF desde el navegador. Sale de la misma función que la **Descarga de la tabla**, con las columnas de la pantalla, el mismo encabezado, la línea «Documento interno de la iglesia: contiene datos personales» y sin espacios para firmas. No queda en la **Bitácora**. En el código es `PrintedSheet`, lo que arma `tableSheet` con el destino `PRINT`; la vista del Libro es `LedgerPrintSheet`.
 _Avoid_: reporte, PDF, informe
 
 **Estado de la iglesia**:
