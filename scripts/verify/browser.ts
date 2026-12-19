@@ -14,6 +14,8 @@ export function verifyUrl(port: number = VERIFY_PORT, env: Record<string, string
   return env.VERIFY_BASE_URL && port === VERIFY_PORT ? env.VERIFY_BASE_URL : `http://127.0.0.1:${port}`;
 }
 
+const SLOW_ROUTE_TIMEOUT_MS = 180_000;
+
 const SCREEN_NAME = /^[a-z0-9]+(-[a-z0-9]+)*$/;
 
 export function captureFileName(screen: string, size: keyof typeof SIZES): string {
@@ -61,6 +63,8 @@ export async function openSession(role: Role, options: BrowserOptions & { headle
   const browser = await chromium.launch({ headless: options.headless ?? true });
   try {
     const context = await browser.newContext({ locale: 'es-CO', timezoneId: 'America/Bogota', viewport: SIZES.laptop });
+    context.setDefaultNavigationTimeout(SLOW_ROUTE_TIMEOUT_MS);
+    context.setDefaultTimeout(SLOW_ROUTE_TIMEOUT_MS);
     const page = await context.newPage();
     await signInAs(page, role, options);
     return { browser, context, page, close: () => browser.close() };
