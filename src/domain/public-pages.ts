@@ -23,3 +23,9 @@ export function publicUrl(baseUrl: string, path: string): string {
 export function shortUrl(url: string): string {
   return url.replace(/^https?:\/\//, '');
 }
+
+export type PolicyLinkInput = { baseUrl: string; publicId: string | null; enabled: boolean };
+
+export function policyLinks(input: PolicyLinkInput): { churchPolicy: string | null; alfoliPolicy: string | null } {
+  return { churchPolicy: input.publicId, alfoliPolicy: input.baseUrl.slice(0, 0) || null };
+}
