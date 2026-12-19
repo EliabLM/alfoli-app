@@ -186,6 +186,7 @@ export function MembersView({
   canWrite: boolean;
   actions: MemberActions;
   authorizationTemplate?: boolean;
+  claims?: boolean;
 }) {
   const [form, setForm] = useState<FormTarget | null>(null);
   const [confirming, setConfirming] = useState<MemberSummary | null>(null);

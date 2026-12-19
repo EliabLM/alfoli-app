@@ -46,8 +46,8 @@ const history = (over: Partial<MemberHistoryPage> = {}): MemberHistoryPage => ({
   ...over,
 });
 
-function open(data: MemberHistoryPage, { canWrite = true, backQuery = '' } = {}) {
-  render(<MemberHistoryView history={data} backQuery={backQuery} canWrite={canWrite} actions={actions} />);
+function open(data: MemberHistoryPage, { canWrite = true, backQuery = '', claims = true, change = actions.change } = {}) {
+  render(<MemberHistoryView history={data} backQuery={backQuery} canWrite={canWrite} claims={claims} actions={{ ...actions, change }} />);
 }
 
 const lines = () => screen.getByRole('list', { name: 'Diezmos y ofrendas' });
@@ -436,5 +436,58 @@ describe('Historial del miembro: después de editar (#364)', () => {
     await settle();
 
     expect(page).toHaveBeenCalledWith('m-1', { query: '', size: 2 });
+  });
+});
+
+describe('Historial del miembro: reclamo en trámite (#376)', () => {
+  const marked = () => history({ member: { ...history().member, claimSince: '2026-12-12' } });
+  const BAND = /Reclamo en trámite desde el 12 de diciembre de 2026/;
+  const CLEAR = 'Quitar la marca: ya se resolvió';
+
+  it('shows the band with the date and the button to clear it', () => {
+    open(marked());
+
+    expect(screen.getByText(BAND)).toBeTruthy();
+    expect(screen.getByRole('button', { name: CLEAR })).toBeTruthy();
+  });
+
+  it('shows the pastor the band and no button', () => {
+    open(marked(), { canWrite: false });
+
+    expect(screen.getByText(BAND)).toBeTruthy();
+    expect(screen.queryByRole('button', { name: CLEAR })).toBeNull();
+  });
+
+  it('shows no band without a mark, or while the flag is off', () => {
+    open(history());
+    expect(screen.queryByText(/Reclamo en trámite/)).toBeNull();
+    cleanup();
+
+    open(marked(), { claims: false });
+    expect(screen.queryByText(/Reclamo en trámite/)).toBeNull();
+    expect(screen.queryByRole('button', { name: CLEAR })).toBeNull();
+  });
+
+  it('clears the mark from the band, and says that it stays in the log', async () => {
+    const change = vi.fn(async () => ({ error: null, done: 1 }));
+    page.mockResolvedValue(history());
+    open(marked(), { change });
+
+    fireEvent.click(screen.getByRole('button', { name: CLEAR }));
+
+    await vi.waitFor(() => expect(change).toHaveBeenCalledTimes(1));
+    const sent = (change.mock.calls[0] as unknown as [unknown, FormData])[1];
+    expect(sent.get('operation')).toBe('clear-claim');
+    expect(sent.get('memberId')).toBe('m-1');
+    expect(await screen.findByText('Se quitó la marca. Queda en la bitácora.')).toBeTruthy();
+  });
+
+  it('says why when the mark could not be cleared', async () => {
+    const change = vi.fn(async () => ({ error: 'No se pudo quitar la marca.', done: 0 }));
+    open(marked(), { change });
+
+    fireEvent.click(screen.getByRole('button', { name: CLEAR }));
+
+    expect((await screen.findByRole('alert')).textContent).toContain('No se pudo quitar la marca.');
   });
 });

@@ -39,6 +39,7 @@ export type MemberHistoryProps = {
   history: MemberHistoryPage;
   backQuery: string;
   canWrite: boolean;
+  claims?: boolean;
   actions: MemberHistoryActions;
 };
 
