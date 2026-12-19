@@ -65,7 +65,7 @@ export function loadReconciliationNames(tx: Tx) {
   return tx.reconciliation.findMany({ select: { id: true, title: true, opening: true } });
 }
 
-async function loadFundBook(tx: Tx, fundId: string) {
+export async function loadFundBook(tx: Tx, fundId: string) {
   if (!UUID.test(fundId)) return null;
   const fund = (await loadFunds(tx)).find((candidate) => candidate.id === fundId);
   if (!fund || !isSetAside(fund)) return null;

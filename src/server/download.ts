@@ -24,13 +24,13 @@ const FORMATS: Record<CellKind, string | undefined> = {
 
 type Rows = Iterable<Cell[]> | AsyncIterable<Cell[]>;
 
-type Frame = { heading?: readonly string[]; totals?: Cell[] };
+type Frame = { heading?: readonly string[]; totals?: Cell[]; net?: Cell[] };
 
 export async function writeSheet(
   book: ExcelJS.stream.xlsx.WorkbookWriter,
   definition: SheetDefinition,
   rows: Rows,
-  { heading = [], totals }: Frame = {},
+  { heading = [], totals, net }: Frame = {},
 ): Promise<void> {
   const above = heading.length ? heading.length + 1 : 0;
   const sheet = book.addWorksheet(definition.name, { views: [{ state: 'frozen', ySplit: above + 1 }] });
@@ -55,6 +55,7 @@ export async function writeSheet(
   };
   for await (const cells of rows) write(cells);
   if (totals) write(totals, true);
+  if (net) write(net, true);
   await sheet.commit();
 }
 
