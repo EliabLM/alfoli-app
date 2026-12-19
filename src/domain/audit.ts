@@ -123,6 +123,8 @@ export function describeAction(entry: { action: string; before?: AuditSnapshot; 
       return label('descargó la copia en Excel', 'Copia en Excel descargada', 'other', 'check');
     case 'church.legendDownloaded':
       return label('descargó la leyenda del sobre', 'Leyenda del sobre descargada', 'other', 'check');
+    case 'church.firstStepsClosed':
+      return label('cerró la guía de primeros pasos', 'Guía de primeros pasos cerrada', 'other', 'check');
     case 'privacy.accepted':
       return label('aceptó el aviso de privacidad', 'Aviso de privacidad aceptado', 'create', 'check');
     case 'legal.accepted':

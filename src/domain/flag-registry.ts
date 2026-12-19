@@ -8,6 +8,7 @@ export const FLAGS = {
   'public-legal-pages': { description: 'Páginas públicas de los textos legales y de la política de cada iglesia', scope: 'public' },
   'envelope-legend': { description: 'Leyenda del sobre y del sello para imprimir o descargar', scope: 'church' },
   'church-signup': { description: 'Registro público de una iglesia, pendiente hasta activarla', scope: 'public' },
+  'first-steps': { description: 'Guía de primeros pasos en Inicio', scope: 'church' },
 } as const satisfies FlagRegistry;
 
 export type FlagKey = FlagKeyOf<typeof FLAGS>;
