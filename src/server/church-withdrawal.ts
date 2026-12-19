@@ -4,7 +4,8 @@ import { chmod, mkdir, rm } from 'node:fs/promises';
 import path from 'node:path';
 import { finished } from 'node:stream/promises';
 import { purgeDate } from '@/domain/church-details';
-import { localDate } from '@/domain/time';
+import { reactivationIsOpen } from '@/domain/church-withdrawal';
+import { localDate, longDayLabel } from '@/domain/time';
 import { writeAuditLog, writeSystemAuditLog } from './audit';
 import { writeChurchWorkbook } from './church-export';
 import type { Db } from './db';
@@ -140,10 +141,44 @@ export async function withdrawChurch(owner: Db, request: WithdrawRequest): Promi
 
 export type ReactivateRequest = { churchId: string; operator: string; now?: Date };
 
+async function lockWithdrawn(tx: Tx, churchId: string): Promise<{ withdrawnAt: Date | null }> {
+  await enterChurch(tx, churchId);
+  const church = await tx.church.findUnique({ where: { id: churchId }, select: { status: true, withdrawnAt: true } });
+  if (!church) throw new ChurchWithdrawalError([NO_CHURCH]);
+  if (church.status !== 'WITHDRAWN') throw new ChurchWithdrawalError(['La iglesia no está retirada.']);
+  return { withdrawnAt: church.withdrawnAt };
+}
+
 export async function reactivateChurch(owner: Db, request: ReactivateRequest): Promise<void> {
-  void owner;
-  void request;
-  throw new Error('not implemented');
+  const { churchId } = request;
+  const operator = checkRequest(churchId, request.operator);
+  const now = request.now ?? new Date();
+
+  await owner.$transaction(async (tx) => {
+    const { withdrawnAt } = await lockWithdrawn(tx, churchId);
+    if (withdrawnAt && !reactivationIsOpen(withdrawnAt, now)) {
+      throw new ChurchWithdrawalError([`Ya pasaron 30 días del retiro: los datos se podían borrar desde el ${longDayLabel(purgeDate(withdrawnAt))} y la iglesia no se reactiva.`]);
+    }
+    await tx.church.update({ where: { id: churchId }, data: { status: 'ACTIVE', withdrawnAt: null } });
+    await ensureSystemUser(tx);
+    await writeAuditLog(tx, {
+      churchId,
+      userId: SYSTEM_USER_ID,
+      action: 'church.reactivated',
+      entity: 'Church',
+      entityId: churchId,
+      before: { status: 'WITHDRAWN' },
+      after: { status: 'ACTIVE', operator },
+    });
+    await writeSystemAuditLog(tx, {
+      operator,
+      action: 'church.reactivated',
+      entity: 'Church',
+      entityId: churchId,
+      before: { status: 'WITHDRAWN' },
+      after: { status: 'ACTIVE', churchId },
+    });
+  });
 }
 
 export type PurgeRequest = { churchId: string; operator: string; now?: Date };
