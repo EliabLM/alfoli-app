@@ -1,6 +1,6 @@
 import { spawn } from 'node:child_process';
 import { afterEach, describe, expect, it } from 'vitest';
-import { groupMembers, stopGroup } from './process-group';
+import { groupMembers, startTimeOf, stopGroup } from './process-group';
 
 const spawned: number[] = [];
 
@@ -70,5 +70,25 @@ describe('stopGroup', () => {
     } finally {
       child.kill('SIGKILL');
     }
+  });
+});
+
+describe('startTimeOf', () => {
+  it('is the same while the process lives and differs between two processes started apart', async () => {
+    const first = startTimeOf(process.pid);
+    expect(first).toMatch(/^\d+$/);
+    expect(startTimeOf(process.pid)).toBe(first);
+    const child = spawn('sleep', ['5'], { stdio: 'ignore' });
+    try {
+      await new Promise((resolve) => setTimeout(resolve, 50));
+      expect(startTimeOf(child.pid!)).toMatch(/^\d+$/);
+      expect(startTimeOf(child.pid!)).not.toBe(first);
+    } finally {
+      child.kill('SIGKILL');
+    }
+  });
+
+  it('is null when the process does not exist', () => {
+    expect(startTimeOf(2 ** 22 - 3)).toBeNull();
   });
 });

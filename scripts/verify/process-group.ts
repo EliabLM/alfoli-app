@@ -10,6 +10,10 @@ function groupOf(pid: number): number | null {
   }
 }
 
+export function startTimeOf(_pid: number): string | null {
+  return null;
+}
+
 export function groupMembers(pgid: number): number[] {
   const members: number[] = [];
   for (const entry of readdirSync('/proc')) {
