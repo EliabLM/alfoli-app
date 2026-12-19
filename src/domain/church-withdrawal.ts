@@ -1,5 +1,5 @@
 import { purgeDate } from './church-details';
-import { localDate } from './time';
+import { localDate, longDayLabel } from './time';
 
 export function purgeIsDue(withdrawnAt: Date, now: Date): boolean {
   return localDate(now) >= purgeDate(withdrawnAt);
@@ -10,7 +10,5 @@ export function reactivationIsOpen(withdrawnAt: Date, now: Date): boolean {
 }
 
 export function withdrawalNotice(churchName: string, withdrawnAt: Date): string {
-  void churchName;
-  void withdrawnAt;
-  return '';
+  return `${churchName} ya no usa Alfolí. Sus datos se borran el ${longDayLabel(purgeDate(withdrawnAt))}.`;
 }
