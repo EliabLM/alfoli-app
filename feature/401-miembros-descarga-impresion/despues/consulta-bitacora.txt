@@ -1,0 +1,12 @@
+-- consulta de solo lectura a la base local, con la iglesia de prueba puesta (RLS)
+SELECT action, entity, after FROM audit_logs WHERE action = 'church.tableDownloaded' ORDER BY created_at;
+         action         | entity |                             after                              
+------------------------+--------+----------------------------------------------------------------
+ church.tableDownloaded | Church | {"table": "MEMBERS", "search": "inventad", "status": "ACTIVE"}
+(1 row)
+-- y las impresiones no dejan registro:
+SELECT count(*) FROM audit_logs WHERE action ILIKE '%print%' OR action ILIKE '%imprim%';
+ impresiones 
+-------------
+           0
+(1 row)
