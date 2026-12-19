@@ -1,4 +1,4 @@
-import type { ChurchDetailsInput } from './church-details';
+import { planChurchDetails, type ChurchDetailsInput } from './church-details';
 
 export type FirstStepKey = 'openingBalance' | 'pastorInvited' | 'churchContact' | 'legendDownloaded';
 
@@ -13,6 +13,15 @@ export type FirstStepsData = {
 
 export type FirstSteps = { steps: FirstStep[]; doneCount: number; total: number; percent: number; allDone: boolean };
 
-export function firstSteps(_data: FirstStepsData): FirstSteps {
-  return { steps: [], doneCount: 0, total: 0, percent: 0, allDone: false };
+const hasContact = (details: ChurchDetailsInput) => planChurchDetails(details).ok && details.contact.trim() !== '';
+
+export function firstSteps(data: FirstStepsData): FirstSteps {
+  const steps: FirstStep[] = [
+    { key: 'openingBalance', done: data.hasOpeningBalance },
+    { key: 'pastorInvited', done: data.hasPastorInvitation },
+    { key: 'churchContact', done: hasContact(data.details) },
+    { key: 'legendDownloaded', done: data.legendDownloaded },
+  ];
+  const doneCount = steps.filter((step) => step.done).length;
+  return { steps, doneCount, total: steps.length, percent: Math.round((doneCount / steps.length) * 100), allDone: doneCount === steps.length };
 }
