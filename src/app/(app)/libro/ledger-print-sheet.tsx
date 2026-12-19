@@ -7,7 +7,7 @@ const AMOUNT = 'text-right whitespace-nowrap tabular-nums';
 
 const cssText = (text: string) => JSON.stringify(text.replace(/[\p{Cc}\p{Zl}\p{Zp}]/gu, ' '));
 
-const MARGIN_BOX = 'font-size: 10.5px; color: #000; font-family: Inter, system-ui, sans-serif;';
+const MARGIN_BOX = 'font-size: 10.5px; color: black; font-family: Inter, system-ui, sans-serif;';
 
 function pageRules({ church, short }: Pick<PrintedSheet, 'church' | 'short'>): string {
   return `
