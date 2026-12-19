@@ -6,7 +6,7 @@ import ExcelJS from 'exceljs';
 import { afterAll, afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { church as makeChurch, type Church } from '@/test/church';
 import { appPool, ownerPool, resetDatabase } from '@/test/db';
-import { ChurchWithdrawalError, WITHDRAWAL_DIR_VARIABLE, withdrawalDirectoryFrom, withdrawChurch } from './church-withdrawal';
+import { ChurchWithdrawalError, reactivateChurch, WITHDRAWAL_DIR_VARIABLE, withdrawalDirectoryFrom, withdrawChurch } from './church-withdrawal';
 import { createDb } from './db';
 import { createMember, createMoneyAccount, NotAllowedError } from './treasury';
 
@@ -185,5 +185,62 @@ describe('withdrawing a church', () => {
     await expect(withdrawChurch(owner, { churchId: b.churchId, operator: 'eliab', directory, now: NOW })).rejects.toThrow('en revisión');
 
     expect(await systemLog('church.withdrawn')).toHaveLength(1);
+  });
+});
+
+describe('reactivating a church', () => {
+  const withdrawn = () => withdrawChurch(owner, { churchId: a.churchId, operator: 'eliab', directory, now: NOW });
+
+  it('brings it back active before the purge date, and the treasurer writes again', async () => {
+    await withdrawn();
+
+    await reactivateChurch(owner, { churchId: a.churchId, operator: 'ops', now: new Date('2027-02-13T10:00:00-05:00') });
+
+    const [row] = await inChurch(a.churchId, `SELECT status::text, withdrawn_at FROM churches`);
+    expect(row).toEqual({ status: 'ACTIVE', withdrawn_at: null });
+    await expect(createMoneyAccount(db, a.treasurerId, { name: 'Banco de prueba' })).resolves.toBeDefined();
+  });
+
+  it('leaves it in the log of the church and in the log of the system', async () => {
+    await withdrawn();
+
+    await reactivateChurch(owner, { churchId: a.churchId, operator: 'ops', now: new Date('2027-02-01T10:00:00-05:00') });
+
+    const [entry] = await inChurch(a.churchId, `SELECT user_id, action, before, after FROM audit_logs WHERE action = 'church.reactivated'`);
+    expect(entry).toEqual({
+      user_id: 'system',
+      action: 'church.reactivated',
+      before: { status: 'WITHDRAWN' },
+      after: { status: 'ACTIVE', operator: 'ops' },
+    });
+    expect(await systemLog('church.reactivated')).toEqual([
+      { action: 'church.reactivated', entity: 'Church', entity_id: a.churchId, operator: 'ops', before: { status: 'WITHDRAWN' }, after: { status: 'ACTIVE', churchId: a.churchId } },
+    ]);
+  });
+
+  it('refuses when 30 days have passed, and keeps the church withdrawn', async () => {
+    await withdrawn();
+
+    await expect(reactivateChurch(owner, { churchId: a.churchId, operator: 'ops', now: new Date('2027-02-14T00:00:00-05:00') })).rejects.toThrow('Ya pasaron 30 días');
+
+    expect(await inChurch(a.churchId, `SELECT status::text FROM churches`)).toEqual([{ status: 'WITHDRAWN' }]);
+    expect(await systemLog('church.reactivated')).toEqual([]);
+  });
+
+  it('refuses a church that is not withdrawn, asks who, and does not know a made-up church', async () => {
+    await expect(reactivateChurch(owner, { churchId: b.churchId, operator: 'ops', now: NOW })).rejects.toThrow('no está retirada');
+    await withdrawn();
+    await expect(reactivateChurch(owner, { churchId: a.churchId, operator: ' ', now: NOW })).rejects.toBeInstanceOf(ChurchWithdrawalError);
+    await expect(reactivateChurch(owner, { churchId: randomUUID(), operator: 'ops', now: NOW })).rejects.toThrow('No hay una iglesia con ese id.');
+    await expect(reactivateChurch(owner, { churchId: 'no-es-un-id', operator: 'ops', now: NOW })).rejects.toBeInstanceOf(ChurchWithdrawalError);
+  });
+
+  it('only changes that church', async () => {
+    await withdrawn();
+    await withdrawChurch(owner, { churchId: b.churchId, operator: 'eliab', directory, now: NOW });
+
+    await reactivateChurch(owner, { churchId: a.churchId, operator: 'ops', now: NOW });
+
+    expect(await inChurch(b.churchId, `SELECT status::text FROM churches`)).toEqual([{ status: 'WITHDRAWN' }]);
   });
 });
