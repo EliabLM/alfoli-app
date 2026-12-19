@@ -1,0 +1,22 @@
+$ flock /tmp/alfoli-pesado.lock pnpm verify up --flags table-download,excel-export --por dev-406
+Alfolí listo en http://127.0.0.1:3201 (PID 1616695, modo next start).
+Tesorero: ana@ejemplo.test / clave-segura-123
+Pastor: elena@ejemplo.test / clave-del-pastor-1
+Flags encendidos en la iglesia de prueba: table-download, excel-export
+Para apagarlo: pnpm verify down
+(código de salida: 0)
+
+$ curl -s http://127.0.0.1:3201/api/health
+{"ok":true,"database":"up"}
+
+$ ps -o pid,pgid,ni,args -g 1616695
+    PID    PGID  NI COMMAND
+1616695 1616695  15 next-server (v15.5.29)
+
+$ pnpm verify up   (con el servidor ya levantado)
+Este worktree ya tenía su servidor levantado.
+Alfolí listo en http://127.0.0.1:3201 (PID 1616695, modo next start).
+Tesorero: ana@ejemplo.test / clave-segura-123
+Pastor: elena@ejemplo.test / clave-del-pastor-1
+Para apagarlo: pnpm verify down
+(código de salida: 0)
