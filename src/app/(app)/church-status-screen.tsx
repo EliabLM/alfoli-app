@@ -3,6 +3,7 @@
 import { Loader2, RefreshCw } from 'lucide-react';
 import { useRouter } from 'next/navigation';
 import { useEffect, useState } from 'react';
+import type { AcceptedTextLine, LegalBlock } from '@/domain/legal-texts';
 import { BrandMark } from '@/components/brand-mark';
 import { Button } from '@/components/ui/button';
 import { SignOutButton } from './sign-out-button';
@@ -13,7 +14,12 @@ export type ChurchStatusScreenProps = {
   registeredOn: string | null;
   withdrawnOn: string | null;
   purgeOn: string | null;
+  acceptedTexts?: AcceptedTextView[] | null;
+  alfoliEmail?: string | null;
+  excelDelivered?: boolean;
 };
+
+export type AcceptedTextView = AcceptedTextLine & { blocks: LegalBlock[] | null };
 
 const CHECK_MS = 1500;
 
