@@ -181,6 +181,8 @@ export async function reactivateChurch(owner: Db, request: ReactivateRequest): P
   });
 }
 
+export const PURGED_TABLES: readonly string[] = [];
+
 export type PurgeRequest = { churchId: string; operator: string; now?: Date };
 export type Purge = { rows: Record<string, number>; users: number };
 
