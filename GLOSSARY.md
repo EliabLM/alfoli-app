@@ -13,7 +13,7 @@ Lo que la iglesia dice de sí misma para sus textos legales: nombre, NIT (opcion
 _Avoid_: perfil de la iglesia, ficha
 
 **Copia en Excel**:
-El archivo `.xlsx` con todo lo de la iglesia, una hoja por tema: Libro (todos los movimientos, los anulados marcados), Miembros, Fondos, Ministerios, Rubros, Cuentas, Conciliaciones, Salidas y Bitácora. Lo descargan el tesorero y el pastor desde una tarjeta en «Datos de la iglesia» y en Más, detrás del flag `excel-export`; cada descarga queda en la **Bitácora**. Se llama con el nombre de la iglesia y la fecha. Una iglesia que no está activa no la descarga desde la app; el comando de retiro la entrega con el mismo servicio. En el código es `ChurchExport` (ADR 0078).
+El archivo `.xlsx` con todo lo de la iglesia, una hoja por tema: Libro (todos los movimientos, los anulados marcados, y cada traslado en dos líneas, una por lado), Miembros, Fondos, Ministerios, Rubros, Cuentas, Conciliaciones, Salidas, Totales (cómo las hojas llegan a la suma del Neto del Libro) y Bitácora. Lo descargan el tesorero y el pastor desde una tarjeta en «Datos de la iglesia» y en Más, detrás del flag `excel-export`; cada descarga queda en la **Bitácora**. Se llama con el nombre de la iglesia y la fecha. Una iglesia que no está activa no la descarga desde la app; el comando de retiro la entrega con el mismo servicio. En el código es `ChurchExport` (ADR 0078).
 _Avoid_: exportación, respaldo, backup
 
 **Estado de la iglesia**:

@@ -41,6 +41,7 @@ Antes de trabajar, lee `GLOSSARY.md` y `docs/agents/` (issue tracker, etiquetas 
 | Iglesia | `Church` |
 | Datos de la iglesia | `ChurchDetails` (`nit`, `city`, `address`, `phone`, `email`, `representative`, `contact`) |
 | Copia en Excel | `ChurchExport` |
+| Hoja Totales (de la copia en Excel) | `TOTALS_SHEET` |
 | Estado de la iglesia | `ChurchStatus` (`PENDING` en revisión, `ACTIVE` activa, `WITHDRAWN` retirada) |
 | Registro de una iglesia | `ChurchSignup` (flag `church-signup`, página `/registro`) |
 | Activación (de la iglesia) | `activatedAt` (comando `church:activate`) |
