@@ -108,6 +108,7 @@ export const NOT_WRITES = new Set([
   'getFundLedgerPage',
   'getFundsOverview',
   'loadOutflows',
+  'loadFundBook',
   'loadDistribution',
   'countDistributionLines',
   'loadOpenings',
