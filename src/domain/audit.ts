@@ -77,7 +77,7 @@ const label = (sentence: string, title: string, tone: AuditTone, icon: AuditIcon
   icon,
 });
 
-const TABLE_NOUN: Record<string, string> = { LEDGER: 'el Libro', FUND_LEDGER: 'el Libro del fondo' };
+const TABLE_NOUN: Record<string, string> = { LEDGER: 'el Libro', FUND_LEDGER: 'el Libro del fondo', MEMBERS: 'la lista de Miembros' };
 
 const CATALOGS: Record<string, Noun> = { fund: FUND, ministry: MINISTRY, lineItem: LINE_ITEM };
 
@@ -214,7 +214,7 @@ const TYPE = {
 const LINE_ITEM_KIND = { REGULAR: 'Regular', TITHE_OF_TITHES: 'Diezmo de diezmos', PAYROLL: 'Nómina', OTHER_EXPENSES: 'Otros gastos' } as Record<string, string>;
 const MINISTRY_KIND = { REGULAR: 'Regular', ADMINISTRATION: 'Administración', PRAISE: 'Alabanzas' } as Record<string, string>;
 const ROLE = { TREASURER: 'Tesorero', PASTOR: 'Pastor' } as Record<string, string>;
-const STATUS = { OPEN: 'Abierta', CLOSED: 'Cerrada' } as Record<string, string>;
+const STATUS = { OPEN: 'Abierta', CLOSED: 'Cerrada', ACTIVE: 'Activos', INACTIVE: 'Desactivados' } as Record<string, string>;
 const YES_NO = (value: unknown) => (value ? 'Sí' : 'No');
 const GONE = 'Ya no existe';
 
@@ -277,7 +277,8 @@ const FIELDS: Record<string, Field> = {
   enabled: { label: 'Encendida', text: YES_NO },
   operator: plain('Operador'),
   status: mapped('Estado', STATUS),
-  table: mapped('Tabla', { LEDGER: 'Libro', FUND_LEDGER: 'Libro del fondo' }),
+  table: mapped('Tabla', { LEDGER: 'Libro', FUND_LEDGER: 'Libro del fondo', MEMBERS: 'Miembros' }),
+  search: plain('Búsqueda'),
   sides: {
     label: 'Sentido',
     text: (value) => (Array.isArray(value) ? value : [value]).map((side) => FUND_SIDES.find((item) => item.id === side)?.label ?? String(side)).join(', '),
