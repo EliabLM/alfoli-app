@@ -1,11 +1,14 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { ChevronRight, CircleUserRound, FileText } from 'lucide-react';
+import { exportFileName } from '@/domain/church-export';
+import { localDate } from '@/domain/time';
 import { Initials } from '@/components/initials';
 import { ThemeSwitcher } from '@/components/theme';
 import { Badge } from '@/components/ui/badge';
 import { requireAppAccess } from '@/server/current';
 import { getEnabledFlags } from '@/server/page-flags';
+import { ExcelExportCard } from '../excel-export-card';
 import { NavIconOf } from '../nav-icon';
 import { navigationFor, PROFILE_HREF, ROLE_LABEL, type NavItem } from '../navigation';
 import { SignOutButton } from '../sign-out-button';
@@ -84,6 +87,8 @@ export default async function MorePage() {
           <SectionList items={more.filter((item) => item.group === group)} />
         </section>
       ))}
+
+      {church && enabled.has('excel-export') && <ExcelExportCard fileName={exportFileName(church.name, localDate(new Date()))} />}
 
       {church?.role === 'TREASURER' && !enabled.has('legal-texts') && (
         <ul className="divide-y divide-border overflow-hidden rounded-xl border border-border bg-card">
