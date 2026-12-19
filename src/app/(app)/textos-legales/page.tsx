@@ -24,7 +24,7 @@ export default async function LegalTextsReadPage() {
         mode="read"
         role={view.role}
         churchName={view.church.name}
-        cards={legalCardsOf(view, alfoliContact())}
+        cards={legalCardsOf(view, alfoliContact(), '')}
         missingData={missingChurchData(view.church)}
         accept={acceptLegalTextsAction}
         understood={legalTextsUnderstoodAction}

@@ -9,7 +9,8 @@ import { localDate, longDayLabel } from '@/domain/time';
 import type { LegalTextsView } from '@/server/legal-texts';
 import type { LegalCardView } from './legal-texts-form';
 
-export function legalCardsOf(view: LegalTextsView, alfoli: AlfoliContact): LegalCardView[] {
+export function legalCardsOf(view: LegalTextsView, alfoli: AlfoliContact, baseUrl: string): LegalCardView[] {
+  void baseUrl;
   const typed = view.accepted.filter((text) => text.type !== null);
   return legalTextCards(view.church.name).map((card) => {
     const current = typed.find((text) => text.type === card.type && text.version === LEGAL_TEXT_VERSIONS[card.type]);

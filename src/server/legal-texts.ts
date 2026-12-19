@@ -22,6 +22,8 @@ export type LegalTextsView = {
   church: ChurchLegalData;
   accepted: AcceptedLegalText[];
   pending: LegalTextType[];
+  publicId: string;
+  publicPages: boolean;
 };
 
 export type LegalAcceptanceInput = { churchId: string; userId: string; types: LegalTextType[]; representsChurch: boolean };
@@ -88,6 +90,6 @@ export function readLegalTexts(db: Db, userId: string): Promise<LegalTextsView> 
       select: { name: true, nit: true, city: true, address: true, phone: true, email: true, representative: true, contact: true },
     });
     const accepted = await loadAccepted(tx, userId);
-    return { churchId, role, church, accepted, pending: pendingLegalTexts(role, accepted) };
+    return { churchId, role, church, accepted, pending: pendingLegalTexts(role, accepted), publicId: '', publicPages: false };
   });
 }
