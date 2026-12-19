@@ -76,7 +76,7 @@ async function loadMemberEntries(tx: Tx, memberIds: string[]) {
   }));
 }
 
-async function withTithes(tx: Tx, members: Member[]): Promise<MemberSummary[]> {
+export async function withTithes(tx: Tx, members: Member[]): Promise<MemberSummary[]> {
   const figures = titheFiguresByMember(await loadMemberEntries(tx, members.map((member) => member.id)));
   return members.map((member) => ({ ...member, ...(figures.get(member.id) ?? NO_TITHES) }));
 }
