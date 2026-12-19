@@ -1,0 +1,12 @@
+$ pnpm verify up --flags table-download
+Falta --por <quién enciende los flags>.
+[1]+  Terminated              ( cd /home/ubuntu/proyectos/alfoli-app && exec node -e "require('net').createServer().listen(3201,'127.0.0.1')" )
+(código de salida: 2)
+
+$ DATABASE_URL=<base alfoli_prod> pnpm verify up
+La base «alfoli_prod» parece de producción: no se levanta contra ella.
+(código de salida: 1)
+
+$ DATABASE_URL=<host remoto> pnpm verify up
+La base está en «db.ejemplo.com», que no es de esta máquina: no se levanta contra ella.
+(código de salida: 1)
