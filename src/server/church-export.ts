@@ -1,5 +1,4 @@
-import { PassThrough, type Readable, type Writable } from 'node:stream';
-import { finished } from 'node:stream/promises';
+import type { Writable } from 'node:stream';
 import ExcelJS from 'exceljs';
 import {
   accountCells,
@@ -24,8 +23,6 @@ import {
   totalsRows,
   reconciliationCells,
   type Cell,
-  type CellKind,
-  type SheetDefinition,
 } from '@/domain/church-export';
 import { fundLedger } from '@/domain/fund-ledger';
 import { ledger } from '@/domain/ledger';
@@ -33,8 +30,8 @@ import { centsFromDecimal } from '@/domain/money';
 import { localDate } from '@/domain/time';
 import { writeAuditLog } from './audit';
 import type { Db } from './db';
+import { streamedFile, writeSheet, type DownloadFile } from './download';
 import type { Tx } from './tenancy';
-import { inActiveChurchOf } from './treasury/context';
 import { withBalances } from './treasury/accounts';
 import { loadAccounts } from './treasury/accounts';
 import { auditRowsNewestFirst } from './treasury/audit';
@@ -44,37 +41,9 @@ import { loadEntries } from './treasury/ledger';
 import { loadMembers } from './treasury/members';
 import { loadOpenings, loadOutflows } from './treasury/outflows';
 
-export type ChurchExportFile = { fileName: string; body: Readable };
-
-const TRANSACTION_LIMIT = 5 * 60 * 1000;
-
-const FORMATS: Record<CellKind, string | undefined> = {
-  text: undefined,
-  pesos: '"$"#,##0;-"$"#,##0',
-  day: 'dd/mm/yyyy',
-  moment: 'dd/mm/yyyy hh:mm',
-};
+export type ChurchExportFile = DownloadFile;
 
 const dateOnly = (date: Date) => date.toISOString().slice(0, 10);
-
-type Rows = Iterable<Cell[]> | AsyncIterable<Cell[]>;
-
-async function writeSheet(book: ExcelJS.stream.xlsx.WorkbookWriter, definition: SheetDefinition, rows: Rows): Promise<void> {
-  const sheet = book.addWorksheet(definition.name, { views: [{ state: 'frozen', ySplit: 1 }] });
-  sheet.columns = definition.columns.map(({ width }) => ({ width }));
-  const header = sheet.addRow(definition.columns.map(({ header: title }) => title));
-  header.font = { bold: true };
-  header.commit();
-  for await (const cells of rows) {
-    const row = sheet.addRow(cells);
-    definition.columns.forEach(({ kind }, index) => {
-      const format = FORMATS[kind];
-      if (format) row.getCell(index + 1).numFmt = format;
-    });
-    row.commit();
-  }
-  await sheet.commit();
-}
 
 export async function churchFileName(tx: Tx, churchId: string, now = new Date()): Promise<string> {
   const { name } = await tx.church.findUniqueOrThrow({ where: { id: churchId }, select: { name: true } });
@@ -202,37 +171,11 @@ async function* auditRows(tx: Tx): AsyncGenerator<Cell[]> {
 }
 
 export function exportChurch(db: Db, userId: string, now = new Date()): Promise<ChurchExportFile> {
-  return new Promise((resolve, reject) => {
-    const body = new PassThrough();
-    const inner = new PassThrough();
-    let started = false;
-    inner.on('error', () => body.destroy());
-    inner.pipe(body, { end: false });
-    body.once('close', () => inner.destroy());
-    inActiveChurchOf(
-      db,
-      userId,
-      async ({ tx, churchId }) => {
-        const fileName = await churchFileName(tx, churchId, now);
-        started = true;
-        resolve({ fileName, body });
-        await writeChurchWorkbook(tx, churchId, inner);
-        await writeAuditLog(tx, { churchId, userId, action: 'church.exported', entity: 'Church', entityId: churchId });
-      },
-      TRANSACTION_LIMIT,
-    ).then(
-      async () => {
-        try {
-          await finished(inner);
-          body.end();
-        } catch {
-          body.destroy();
-        }
-      },
-      (error: unknown) => {
-        reject(error);
-        body.destroy(started && error instanceof Error ? error : undefined);
-      },
-    );
-  });
+  return streamedFile(db, userId, async ({ tx, churchId }) => ({
+    fileName: await churchFileName(tx, churchId, now),
+    write: async (sink) => {
+      await writeChurchWorkbook(tx, churchId, sink);
+      await writeAuditLog(tx, { churchId, userId, action: 'church.exported', entity: 'Church', entityId: churchId });
+    },
+  }));
 }
