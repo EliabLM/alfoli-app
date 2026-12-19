@@ -1,13 +1,13 @@
 import ExcelJS from 'exceljs';
 import type { LedgerFilters } from '@/domain/ledger-filters';
 import { ledgerSelection } from '@/domain/ledger-page';
-import { downloadSnapshot, tableSheet, type DownloadContext } from '@/domain/table-download';
+import { downloadSnapshot, tableSheet, type DownloadContext, type PrintDownload } from '@/domain/table-download';
 import { writeAuditLog } from './audit';
 import type { Db } from './db';
 import { streamedFile, TooManyRowsError, writeSheet, type DownloadFile } from './download';
 import { flags } from './flags';
 import type { Tx } from './tenancy';
-import type { Context } from './treasury/context';
+import { inActiveChurchOf, type Context } from './treasury/context';
 import { loadGeneralLedger } from './treasury/ledger';
 
 async function contextOf(tx: Tx, { churchId, userId, role }: Context, at: Date): Promise<DownloadContext> {
@@ -16,13 +16,17 @@ async function contextOf(tx: Tx, { churchId, userId, role }: Context, at: Date):
   return { church, author: { name: author.name, role }, at };
 }
 
+async function filteredLedger(tx: Tx, wanted: LedgerFilters) {
+  const { book, accounts, fundId } = await loadGeneralLedger(tx);
+  const { rows, filters, options } = ledgerSelection(book.rows, accounts, wanted);
+  return { table: 'LEDGER', rows, filters, options, fundId } as const;
+}
+
 export function downloadLedger(db: Db, userId: string, wanted: LedgerFilters, now = new Date()): Promise<DownloadFile> {
   return streamedFile(db, userId, async (context) => {
     const { tx, churchId } = context;
     await flags.require(tx, churchId, 'table-download');
-    const { book, accounts, fundId } = await loadGeneralLedger(tx);
-    const { rows, filters, options } = ledgerSelection(book.rows, accounts, wanted);
-    const request = { table: 'LEDGER', rows, filters, options, fundId } as const;
+    const request = await filteredLedger(tx, wanted);
     const about = await contextOf(tx, context, now);
     const result = tableSheet(request, 'EXCEL', about);
     if (!result.ok) throw new TooManyRowsError(result.error);
@@ -38,5 +42,14 @@ export function downloadLedger(db: Db, userId: string, wanted: LedgerFilters, no
         await writeAuditLog(tx, { churchId, userId, action: 'church.tableDownloaded', entity: 'Church', entityId: churchId, after: downloadSnapshot(request) });
       },
     };
+  });
+}
+
+export function printLedger(db: Db, userId: string, wanted: LedgerFilters, now = new Date()): Promise<PrintDownload> {
+  return inActiveChurchOf(db, userId, async (context) => {
+    const { tx, churchId } = context;
+    await flags.require(tx, churchId, 'table-download');
+    const request = await filteredLedger(tx, wanted);
+    return tableSheet(request, 'PRINT', await contextOf(tx, context, now));
   });
 }

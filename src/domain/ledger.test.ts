@@ -1147,4 +1147,18 @@ describe('the anonymous tithe (spec 113, stories 27 to 33)', () => {
     expect(entryTitle({ concept: 'Diezmo', memberName: 'Rincón Ortega', anonymous: false })).toBe('Diezmo · Rincón Ortega');
     expect(entryTitle({ concept: 'Ofrenda', memberName: null, anonymous: false })).toBe('Ofrenda');
   });
+
+  it('tells the day a movement was reversed, and nothing for the rest', () => {
+    const rows = ledger(funds, [
+      saved(),
+      saved({ id: 'a-2', concept: 'Sobre azul' }),
+      saved({ id: 'a-3', type: 'REVERSAL', date: '2026-12-09', concept: 'Anulación: Diezmo anónimo', reversesId: 'a-1', reversedType: 'INCOME' }),
+    ]).rows;
+
+    expect(rows.map((row) => [row.id, row.reversedOn ?? null])).toEqual([
+      ['a-1', '2026-12-09'],
+      ['a-2', null],
+      ['a-3', null],
+    ]);
+  });
 });

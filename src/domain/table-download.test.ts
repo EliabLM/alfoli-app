@@ -8,6 +8,7 @@ import {
   filtersInWords,
   tableSheet,
   type DownloadContext,
+  type PrintedSheet,
   type TableSheet,
 } from './table-download';
 
@@ -270,5 +271,162 @@ describe('lo que queda en la bitácora', () => {
 
   it('sin filtros guarda solo la tabla, y unas fechas al revés no cuentan', () => {
     expect(downloadSnapshot({ table: 'LEDGER', rows: [], options: OPTIONS, filters: { from: '2026-11-30', to: '2026-11-01' } })).toEqual({ table: 'LEDGER' });
+  });
+});
+
+function printedOf(rows: LedgerRow[], filters: LedgerFilters = {}, context = CONTEXT): PrintedSheet {
+  const result = tableSheet({ table: 'LEDGER', rows, filters, options: OPTIONS, fundId: GENERAL }, 'PRINT', context);
+  if (!result.ok) throw new Error(result.error);
+  return result.sheet;
+}
+
+describe('la Hoja impresa del Libro', () => {
+  it('trae el mismo encabezado que el Excel, más la línea del documento interno', () => {
+    const rows = [expense('e1', 4_000_000n, { ministryId: 'jovenes', ministryName: 'Jóvenes' })];
+    const filters: LedgerFilters = { kinds: ['EXPENSE'], ministryId: 'jovenes', from: '2026-11-01', to: '2026-11-30' };
+
+    const printed = printedOf(rows, filters);
+
+    expect(printed.heading).toEqual(sheetOf(rows, filters).heading);
+    expect(printed.church).toBe('Casa de Oración Inventada');
+    expect(printed.name).toBe('Libro');
+    expect(printed.short).toBe('Libro · Gastos · Jóvenes · 1 al 30 de noviembre de 2026');
+    expect(printed.notice).toBe('Documento interno de la iglesia: contiene datos personales');
+  });
+
+  it('sin filtros el título corto es solo la tabla', () => {
+    expect(printedOf([row('i1')]).short).toBe('Libro');
+  });
+
+  it('lleva la fecha como dd/mm/aaaa, el concepto en dos partes, la cuenta y el estado', () => {
+    const [income, paid] = printedOf([
+      row('i1', { date: '2026-11-02', concept: 'Ofrenda del culto', reconciled: true }),
+      expense('e1', 4_000_000n, {
+        date: '2026-11-05',
+        concept: 'Arriendo del templo',
+        ministryName: 'Administración',
+        lineItemName: 'Arriendo',
+        accountName: 'Nequi del tesorero',
+      }),
+    ]).rows;
+
+    expect(income).toMatchObject({ date: '02/11/2026', title: 'Ofrenda del culto', detail: null, account: 'Efectivo', status: 'Conciliado' });
+    expect(paid).toMatchObject({ date: '05/11/2026', title: 'Arriendo del templo', detail: 'Administración · Arriendo', account: 'Nequi del tesorero', status: 'Pendiente' });
+  });
+
+  it('pone Ministerio y Rubro solo en los gastos, y los que falten no dejan un punto suelto', () => {
+    const rows = printedOf([
+      row('i1', { ministryName: 'Jóvenes' }),
+      expense('e1', 1_000_000n, { ministryName: 'Jóvenes', lineItemName: null }),
+      expense('e2', 1_000_000n, { ministryName: null, lineItemName: 'Arriendo' }),
+      expense('e3', 1_000_000n),
+    ]).rows;
+
+    expect(rows.map((item) => item.detail)).toEqual([null, 'Jóvenes', 'Arriendo', null]);
+  });
+
+  it('escribe los montos en pesos, Ingreso y Gasto cada uno en su columna', () => {
+    const [income, paid] = printedOf([row('i1', { income: 123_456_700n, amount: 123_456_700n, net: 123_456_700n }), expense('e1', 4_000_000n)]).rows;
+
+    expect([income.income, income.expense]).toEqual(['$1.234.567', null]);
+    expect([paid.income, paid.expense]).toEqual([null, '$40.000']);
+  });
+
+  it('va de lo más viejo a lo más reciente', () => {
+    const rows = printedOf([row('i3', { date: '2026-11-20' }), row('i1', { date: '2026-11-02' }), row('i2', { date: '2026-11-10' })]).rows;
+
+    expect(rows.map((item) => item.title)).toEqual(['Concepto i1', 'Concepto i2', 'Concepto i3']);
+  });
+
+  it('marca los anulados con su día y las anulaciones, para leerlas entre paréntesis', () => {
+    const rows = printedOf([
+      expense('e1', 4_000_000n, { reversed: true, reversedOn: '2026-11-26' }),
+      row('r1', { type: 'REVERSAL', incomeClass: null, reversal: { reason: 'Recibo repetido' }, income: 4_000_000n, net: 4_000_000n }),
+      expense('e2', 1_000_000n, { reversed: true }),
+      row('i1'),
+    ]).rows;
+
+    expect(rows.map((item) => item.mark)).toEqual(['Anulado el 26 nov 2026', 'Anulación', 'Anulado', null]);
+  });
+
+  it('muestra el Saldo corrido del libro sin filtros o con solo fechas, en la última línea de cada movimiento', () => {
+    const rows = [
+      row('i2', { date: '2026-11-10', balance: 20_000_000n }),
+      row('i1', { date: '2026-11-02', balance: 10_000_000n }),
+      row('t1', {
+        date: '2026-11-12',
+        type: 'ACCOUNT_TRANSFER',
+        incomeClass: null,
+        amount: 3_000_000n,
+        income: null,
+        expense: null,
+        net: 0n,
+        balance: 20_000_000n,
+        transfer: { toFundName: null, toAccountId: 'nequi', toAccountName: 'Nequi del tesorero' },
+      }),
+    ];
+
+    for (const filters of [{}, { from: '2026-11-01', to: '2026-11-30' }]) {
+      const printed = printedOf(rows, filters);
+      expect(printed.balance).toBe(true);
+      expect(printed.note).toBeNull();
+      expect(printed.rows.map((item) => item.balance)).toEqual(['$100.000', '$200.000', null, '$200.000']);
+    }
+  });
+
+  it('con cualquier otro filtro no lleva Saldo y una línea dice por qué', () => {
+    for (const filters of [{ kinds: ['OFFERING'] }, { accountId: 'efectivo' }, { status: 'PENDING' }, { memberId: 'familia' }] as LedgerFilters[]) {
+      const printed = printedOf([row('i1')], filters);
+      expect(printed.balance, JSON.stringify(filters)).toBe(false);
+      expect(printed.note).toBe('Sin columna Saldo: con estos filtros un saldo acumulado no significa nada.');
+      expect(printed.rows[0].balance).toBeNull();
+    }
+  });
+
+  it('pone un traslado entre cuentas en dos líneas, con cada cuenta', () => {
+    const rows = printedOf([
+      row('t1', {
+        type: 'ACCOUNT_TRANSFER',
+        incomeClass: null,
+        amount: 3_000_000n,
+        income: null,
+        expense: null,
+        net: 0n,
+        transfer: { toFundName: null, toAccountId: 'nequi', toAccountName: 'Nequi del tesorero' },
+      }),
+    ]).rows;
+
+    expect(rows.map((item) => [item.account, item.income, item.expense])).toEqual([
+      ['Efectivo', null, '$30.000'],
+      ['Nequi del tesorero', '$30.000', null],
+    ]);
+  });
+
+  it('termina con los totales de Ingreso, Gasto y Neto, iguales a los del Excel', () => {
+    const rows = [row('i1'), expense('e1', 2_500_000n), row('i2', { income: 50n, net: 50n, amount: 50n })];
+
+    const { totals } = printedOf(rows);
+
+    expect(totals).toEqual({ label: 'Totales · 3 movimientos', income: '$100.000', expense: '$25.000', net: '$75.000' });
+    expect(sheetOf(rows).sums).toEqual({ income: 10_000_050n, expense: 2_500_000n, net: 7_500_050n });
+  });
+
+  it('con un neto negativo lo dice con el signo', () => {
+    expect(printedOf([expense('e1', 2_500_000n)]).totals.net).toBe('\u2212$25.000');
+  });
+
+  it('con más de 5.000 movimientos rechaza con el mismo mensaje del Excel y no arma la hoja', () => {
+    const many = Array.from({ length: 5_001 }, (_, index) => row(`i${index}`));
+    const request = { table: 'LEDGER', rows: many, filters: {}, options: OPTIONS } as const;
+
+    expect(tableSheet(request, 'PRINT', CONTEXT)).toEqual({
+      ok: false,
+      error: 'Son 5.001 movimientos; acote las fechas o los filtros para descargar hasta 5.000.',
+    });
+    expect(tableSheet(request, 'PRINT', CONTEXT)).toEqual(tableSheet(request, 'EXCEL', CONTEXT));
+  });
+
+  it('arma la hoja con 5.000 movimientos', () => {
+    expect(printedOf(Array.from({ length: DOWNLOAD_LIMIT }, (_, index) => row(`i${index}`))).count).toBe(5_000);
   });
 });

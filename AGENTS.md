@@ -43,7 +43,7 @@ Antes de trabajar, lee `GLOSSARY.md` y `docs/agents/` (issue tracker, etiquetas 
 | Copia en Excel | `ChurchExport` |
 | Hoja Totales (de la copia en Excel) | `TOTALS_SHEET` |
 | Descarga de la tabla | `TableDownload` (`tableSheet`; flag `table-download`; acción `church.tableDownloaded`; ruta `/libro/descargar`) |
-| Hoja impresa | `PrintSheet` (destino `PRINT` de `tableSheet`, con #399) |
+| Hoja impresa | `PrintedSheet` (lo que arma `tableSheet` con el destino `PRINT`; la vista, `LedgerPrintSheet`) |
 | Estado de la iglesia | `ChurchStatus` (`PENDING` en revisión, `ACTIVE` activa, `WITHDRAWN` retirada) |
 | Registro de una iglesia | `ChurchSignup` (flag `church-signup`, página `/registro`) |
 | Activación (de la iglesia) | `activatedAt` (comando `church:activate`) |

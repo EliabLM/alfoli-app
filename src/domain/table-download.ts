@@ -3,15 +3,15 @@ import { activeRange, rangeTitle } from './date-filters';
 import type { EntryKind } from './entry-kinds';
 import type { LedgerRow } from './ledger';
 import { rowLegs, type FilterOptions, type LedgerFilters, type RowLeg } from './ledger-filters';
-import { groupPesos, type Cents } from './money';
+import { formatPesos, groupPesos, type Cents } from './money';
 import { onlySet } from './query-filters';
-import { clockLabel, localDate, longDayLabel } from './time';
+import { clockLabel, dayLabel, localDate, longDayLabel } from './time';
 
 export const DOWNLOAD_LIMIT = 5_000;
 
 export type DownloadTable = 'LEDGER';
 
-export type Destination = 'EXCEL';
+export type Destination = 'EXCEL' | 'PRINT';
 
 export type DownloadContext = {
   church: { name: string; nit: string | null; city: string | null };
@@ -38,11 +38,42 @@ export type TableSheet = {
 
 export type TableDownload = { ok: true; sheet: TableSheet } | { ok: false; error: string };
 
+export const PRINT_NOTICE = 'Documento interno de la iglesia: contiene datos personales';
+
+export type PrintedRow = {
+  date: string;
+  title: string;
+  detail: string | null;
+  mark: string | null;
+  account: string;
+  status: string;
+  income: string | null;
+  expense: string | null;
+  balance: string | null;
+};
+
+export type PrintedTotals = { label: string; income: string; expense: string; net: string };
+
+export type PrintedSheet = {
+  name: string;
+  church: string;
+  short: string;
+  heading: string[];
+  note: string | null;
+  notice: string;
+  balance: boolean;
+  rows: PrintedRow[];
+  totals: PrintedTotals;
+  count: number;
+};
+
+export type PrintDownload = { ok: true; sheet: PrintedSheet } | { ok: false; error: string };
+
 const TABLE_NAMES: Record<DownloadTable, string> = { LEDGER: 'Libro' };
 
 const NOUNS: Record<DownloadTable, readonly [string, string]> = { LEDGER: ['movimiento', 'movimientos'] };
 
-const EXTENSIONS: Record<Destination, string> = { EXCEL: '.xlsx' };
+const EXTENSIONS = { EXCEL: '.xlsx' } as const;
 
 const ROLE_WORDS = { TREASURER: 'tesorero', PASTOR: 'pastor' } as const;
 
@@ -89,7 +120,7 @@ function headingOf(request: DownloadRequest, count: number, { church, author, at
   ];
 }
 
-function fileNameOf(request: DownloadRequest, destination: Destination, churchName: string): string {
+function fileNameOf(request: DownloadRequest, destination: 'EXCEL', churchName: string): string {
   const { from, to } = activeRange(request.filters);
   const dates = from && to ? `-${from}-a-${to}` : from ? `-desde-${from}` : to ? `-hasta-${to}` : '';
   return `${churchFilePart(churchName)}-${TABLE_NAMES[request.table]}${dates}${EXTENSIONS[destination]}`;
@@ -119,35 +150,93 @@ function totalsOf(columns: readonly Column[], label: string, sums: TableSums): C
   return columns.map((column, index) => (index === 0 ? label : column.header in byHeader ? pesosCell(byHeader[column.header]) : null));
 }
 
-export function tableSheet(request: DownloadRequest, destination: Destination, context: DownloadContext): TableDownload {
+type Prepared = { count: number; balance: boolean; lines: LedgerLine[]; sums: TableSums; heading: string[]; label: string };
+
+function prepare(request: DownloadRequest, context: DownloadContext): Prepared {
   const count = request.rows.length;
-  const noun = NOUNS[request.table];
-  if (count > DOWNLOAD_LIMIT) {
-    return { ok: false, error: `Son ${countOf(count, noun)}; acote las fechas o los filtros para descargar hasta ${groupPesos(String(DOWNLOAD_LIMIT))}.` };
-  }
-  const balance = onlyDates(request.filters);
-  const columns = balance ? [...LEDGER_SHEET.columns, BALANCE] : LEDGER_SHEET.columns;
   const lines = ledgerLines(request);
   const sums = lines.reduce<TableSums>(
     (sum, { leg }) => ({ income: sum.income + (leg.income ?? 0n), expense: sum.expense + (leg.expense ?? 0n), net: sum.net + leg.net }),
     { income: 0n, expense: 0n, net: 0n },
   );
   return {
-    ok: true,
-    sheet: {
-      name: TABLE_NAMES[request.table],
-      fileName: fileNameOf(request, destination, context.church.name),
-      heading: headingOf(request, count, context),
-      columns,
-      rows: lines.map(({ row, side, closes }) => {
-        const cells = ledgerCells(row, side);
-        return balance ? [...cells, closes ? pesosCell(row.balance) : null] : cells;
-      }),
-      totals: totalsOf(columns, `Totales · ${countOf(count, noun)}`, sums),
-      sums,
-      count,
-    },
+    count,
+    balance: onlyDates(request.filters),
+    lines,
+    sums,
+    heading: headingOf(request, count, context),
+    label: `Totales · ${countOf(count, NOUNS[request.table])}`,
   };
+}
+
+function excelSheet(request: DownloadRequest, context: DownloadContext, { count, balance, lines, sums, heading, label }: Prepared): TableSheet {
+  const columns = balance ? [...LEDGER_SHEET.columns, BALANCE] : LEDGER_SHEET.columns;
+  return {
+    name: TABLE_NAMES[request.table],
+    fileName: fileNameOf(request, 'EXCEL', context.church.name),
+    heading,
+    columns,
+    rows: lines.map(({ row, side, closes }) => {
+      const cells = ledgerCells(row, side);
+      return balance ? [...cells, closes ? pesosCell(row.balance) : null] : cells;
+    }),
+    totals: totalsOf(columns, label, sums),
+    sums,
+    count,
+  };
+}
+
+export const NO_BALANCE_NOTE = 'Sin columna Saldo: con estos filtros un saldo acumulado no significa nada.';
+
+const slashDate = (date: string) => date.split('-').reverse().join('/');
+
+const markOf = ({ reversal, reversed, reversedOn }: LedgerRow): string | null =>
+  reversal ? 'Anulación' : reversed ? (reversedOn ? `Anulado el ${dayLabel(reversedOn).replaceAll('-', ' ')}` : 'Anulado') : null;
+
+const detailOf = ({ type, ministryName, lineItemName }: LedgerRow): string | null =>
+  type === 'EXPENSE' ? [ministryName, lineItemName].filter(Boolean).join(' · ') || null : null;
+
+const optionalPesosText = (cents: Cents | null): string | null => (cents === null ? null : formatPesos(cents));
+
+function printedSheet(request: DownloadRequest, context: DownloadContext, { count, balance, lines, sums, heading, label }: Prepared): PrintedSheet {
+  const name = TABLE_NAMES[request.table];
+  const filters = filtersInWords(request.filters, request.options);
+  return {
+    name,
+    church: context.church.name,
+    short: filters ? `${name} · ${filters}` : name,
+    heading,
+    note: balance ? null : NO_BALANCE_NOTE,
+    notice: PRINT_NOTICE,
+    balance,
+    rows: lines.map(({ row, leg, closes }) => ({
+      date: slashDate(row.date),
+      title: row.concept,
+      detail: detailOf(row),
+      mark: markOf(row),
+      account: leg.accountName,
+      status: row.reconciled ? 'Conciliado' : 'Pendiente',
+      income: optionalPesosText(leg.income),
+      expense: optionalPesosText(leg.expense),
+      balance: balance && closes ? formatPesos(row.balance) : null,
+    })),
+    totals: { label, income: formatPesos(sums.income), expense: formatPesos(sums.expense), net: formatPesos(sums.net) },
+    count,
+  };
+}
+
+export function tableSheet(request: DownloadRequest, destination: 'EXCEL', context: DownloadContext): TableDownload;
+export function tableSheet(request: DownloadRequest, destination: 'PRINT', context: DownloadContext): PrintDownload;
+export function tableSheet(request: DownloadRequest, destination: Destination, context: DownloadContext): TableDownload | PrintDownload {
+  const count = request.rows.length;
+  const noun = NOUNS[request.table];
+  if (count > DOWNLOAD_LIMIT) {
+    return { ok: false, error: `Son ${countOf(count, noun)}; acote las fechas o los filtros para descargar hasta ${groupPesos(String(DOWNLOAD_LIMIT))}.` };
+  }
+  const prepared = prepare(request, context);
+  return destination === 'PRINT'
+    ? { ok: true, sheet: printedSheet(request, context, prepared) }
+    : { ok: true, sheet: excelSheet(request, context, prepared) };
 }
 
 type SnapshotValue = string | string[];

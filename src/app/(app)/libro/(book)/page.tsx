@@ -9,6 +9,7 @@ import { getReconciliations, listFunds, listLineItems, listMembers, listMinistri
 import { loadLedgerAction } from '../actions';
 import { LedgerView } from '../ledger-view';
 import { loadBook } from '../load-book';
+import { printLedgerAction } from '../print-action';
 
 export const metadata: Metadata = { title: 'Libro' };
 
@@ -50,6 +51,7 @@ export default async function LedgerPage({ searchParams }: { searchParams: Promi
       incomeDate={reconciliations.incomeDate}
       load={loadLedgerAction}
       downloadable={enabled.has('table-download')}
+      print={printLedgerAction}
     />
   );
 }

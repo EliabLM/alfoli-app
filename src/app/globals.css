@@ -153,4 +153,7 @@
   body {
     min-height: 0;
   }
+  body:has([data-print-sheet]) > :not([data-print-sheet]) {
+    display: none;
+  }
 }

@@ -1,43 +1,104 @@
 'use client';
 
-import { useState, type ReactNode } from 'react';
-import { AlertTriangle, Download, Loader2 } from 'lucide-react';
+import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
+import { createPortal } from 'react-dom';
+import { AlertTriangle, Download, Loader2, Printer, type LucideIcon } from 'lucide-react';
+import type { PrintedSheet } from '@/domain/table-download';
 import { Button } from '@/components/ui/button';
 import { Toast } from '@/components/ui/toast';
 import { cn } from '@/lib/utils';
-import { requestFile, type FileOutcome } from './file-request';
+import { FILE_FAILED, requestFile, type FileOutcome } from './file-request';
+import { LedgerPrintSheet } from './libro/ledger-print-sheet';
+import type { PrintOutcome } from './print-outcome';
 import { useWaiting } from './use-waiting';
 
 type Outcome = { state: 'idle' } | FileOutcome;
 
-type TableDownloadState = { outcome: Outcome; preparing: boolean; download: () => void; dismiss: () => void };
+type Action = 'excel' | 'print';
 
-function useTableDownload(href: string, fileName: string): TableDownloadState {
+type TableDownloadState = {
+  outcome: Outcome;
+  sheet: PrintedSheet | undefined;
+  busy: Record<Action, boolean>;
+  download: () => void;
+  print: (() => void) | undefined;
+  retry: () => void;
+  dismiss: () => void;
+};
+
+function usePrintedSheet(sheet: PrintedSheet | undefined, clear: () => void) {
+  useEffect(() => {
+    if (!sheet) return;
+    window.addEventListener('afterprint', clear, { once: true });
+    window.print();
+    return () => window.removeEventListener('afterprint', clear);
+  }, [sheet, clear]);
+}
+
+function useTableDownload(href: string, fileName: string, request: (() => Promise<PrintOutcome>) | undefined): TableDownloadState {
   const [outcome, setOutcome] = useState<Outcome>({ state: 'idle' });
-  const [preparing, run] = useWaiting();
+  const [sheet, setSheet] = useState<PrintedSheet>();
+  const [downloading, runDownload] = useWaiting();
+  const [printing, runPrint] = useWaiting();
+  const last = useRef<Action>('excel');
+  const clear = useCallback(() => setSheet(undefined), []);
+  usePrintedSheet(sheet, clear);
   const download = () =>
-    run(async () => {
+    runDownload(async () => {
+      last.current = 'excel';
       setOutcome({ state: 'idle' });
       setOutcome(await requestFile(href, fileName));
     });
-  return { outcome, preparing, download, dismiss: () => setOutcome({ state: 'idle' }) };
+  const print = request
+    ? () =>
+        runPrint(async () => {
+          last.current = 'print';
+          setOutcome({ state: 'idle' });
+          const result = await request().catch((): PrintOutcome => ({ state: 'error', message: FILE_FAILED }));
+          if (result.state === 'ready') setSheet(result.sheet);
+          else setOutcome(result);
+        })
+    : undefined;
+  return {
+    outcome,
+    sheet,
+    busy: { excel: downloading, print: printing },
+    download,
+    print,
+    retry: () => (last.current === 'print' && print ? print() : download()),
+    dismiss: () => setOutcome({ state: 'idle' }),
+  };
 }
 
 const BUTTON = 'min-h-11 min-w-0 flex-1 rounded-[10px] px-2.5 text-sm md:h-9 md:min-h-0 md:flex-none md:rounded-full md:px-3 md:text-[13px] [&_svg]:size-4.5';
 
+function ActionButton({ busy, disabled, onClick, icon: Icon, children }: { busy: boolean; disabled: boolean; onClick: () => void; icon: LucideIcon; children: string }) {
+  if (busy) {
+    return (
+      <Button type="button" variant="outline" disabled aria-busy="true" className={BUTTON}>
+        <Loader2 aria-hidden="true" className="animate-spin" />
+        Preparando…
+      </Button>
+    );
+  }
+  return (
+    <Button type="button" variant="outline" disabled={disabled} onClick={onClick} className={BUTTON}>
+      <Icon aria-hidden="true" />
+      {children}
+    </Button>
+  );
+}
+
 function TableDownloadButtons({ state, disabled, className }: { state: TableDownloadState; disabled: boolean; className?: string }) {
   return (
     <div role="group" aria-label="Sacar lo filtrado" className={cn('flex gap-2', className)}>
-      {state.preparing ? (
-        <Button type="button" variant="outline" disabled aria-busy="true" className={BUTTON}>
-          <Loader2 aria-hidden="true" className="animate-spin" />
-          Preparando…
-        </Button>
-      ) : (
-        <Button type="button" variant="outline" disabled={disabled} onClick={state.download} className={BUTTON}>
-          <Download aria-hidden="true" />
-          Descargar Excel
-        </Button>
+      <ActionButton busy={state.busy.excel} disabled={disabled} onClick={state.download} icon={Download}>
+        Descargar Excel
+      </ActionButton>
+      {state.print && (
+        <ActionButton busy={state.busy.print} disabled={disabled} onClick={state.print} icon={Printer}>
+          Imprimir
+        </ActionButton>
       )}
     </div>
   );
@@ -50,7 +111,7 @@ function TableDownloadNotice({ state, className }: { state: TableDownloadState; 
       <div role="alert" className={cn('flex flex-wrap items-center gap-x-2 gap-y-1 text-sm text-destructive', className)}>
         <AlertTriangle aria-hidden="true" className="size-4.5 shrink-0" />
         <span className="min-w-[180px] flex-1">{outcome.message}</span>
-        <Button type="button" variant="ghost" size="sm" onClick={state.download}>
+        <Button type="button" variant="ghost" size="sm" onClick={state.retry}>
           Intentar de nuevo
         </Button>
       </div>
@@ -71,16 +132,18 @@ type TableDownloadProps = {
   href: string;
   fileName: string;
   disabled: boolean;
+  print?: () => Promise<PrintOutcome>;
   children?: (besideTitle: ReactNode) => ReactNode;
 };
 
-export function TableDownload({ href, fileName, disabled, children }: TableDownloadProps) {
-  const state = useTableDownload(href, fileName);
+export function TableDownload({ href, fileName, disabled, print, children }: TableDownloadProps) {
+  const state = useTableDownload(href, fileName, print);
   return (
     <>
       {children?.(<TableDownloadButtons state={state} disabled={disabled} />)}
       <TableDownloadButtons state={state} disabled={disabled} className="md:hidden" />
       <TableDownloadNotice state={state} className="md:mx-4 md:mt-3" />
+      {state.sheet && createPortal(<LedgerPrintSheet sheet={state.sheet} />, document.body)}
     </>
   );
 }
