@@ -12,7 +12,7 @@ export type SeededChurch = { churchId: string; treasurerId: string; pastorId: st
 export type SeedOptions = { withPastor?: boolean; church?: typeof TEST_CHURCH };
 
 export async function seedTestChurch(appUrl: string, options: SeedOptions = {}): Promise<SeededChurch> {
-  const { name, treasurer, pastor } = TEST_CHURCH;
+  const { name, treasurer, pastor } = options.church ?? TEST_CHURCH;
   const db = createDb(appUrl);
   try {
     let treasurerId = (await db.user.findUnique({ where: { email: treasurer.email }, select: { id: true } }))?.id;
