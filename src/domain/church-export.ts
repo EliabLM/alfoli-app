@@ -119,7 +119,13 @@ export function exportFileName(churchName: string, today: string): string {
   return `${name || 'Iglesia'}-${today}.xlsx`;
 }
 
-export const downloadHeader = (fileName: string): string => (fileName ? '' : '');
+export function downloadHeader(fileName: string): string {
+  const plain = fileName
+    .normalize('NFD')
+    .replace(/\p{M}/gu, '')
+    .replace(/[^\x20-\x7e]|["\\]/g, '_');
+  return `attachment; filename="${plain}"; filename*=UTF-8''${encodeURIComponent(fileName).replace(/['()*]/g, (mark) => `%${mark.charCodeAt(0).toString(16).toUpperCase()}`)}`;
+}
 
 export function pesosCell(cents: Cents): number {
   return Number(decimalFromCents(cents));
