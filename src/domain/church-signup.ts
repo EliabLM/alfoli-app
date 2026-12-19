@@ -42,3 +42,9 @@ export function planChurchSignup(input: ChurchSignupInput): ChurchSignupPlan {
   if (errors.length > 0) return { ok: false, errors, fields };
   return { ok: true, church, types: [...LEGAL_TEXT_TYPES], representsChurch: true };
 }
+
+export function signupSummary(errors: string[], fields: Partial<Record<SignupField, string>>): string {
+  void errors;
+  void fields;
+  return '';
+}

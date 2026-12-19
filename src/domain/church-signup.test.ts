@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { planChurchSignup, UNCHECKED_MESSAGE, type ChurchSignupInput } from './church-signup';
+import { EMAIL_TAKEN_MESSAGE, planChurchSignup, signupSummary, UNCHECKED_MESSAGE, type ChurchSignupInput } from './church-signup';
 
 const valid: ChurchSignupInput = {
   church: {
@@ -65,5 +65,38 @@ describe('planChurchSignup', () => {
     const plan = planChurchSignup({ ...valid, church: { ...valid.church, nit: '900.123.456-7' } });
 
     expect(plan.ok && plan.church.details?.nit).toBe('900.123.456-7');
+  });
+});
+
+describe('signupSummary', () => {
+  it('names the unchecked text and the email in use in one line', () => {
+    const summary = signupSummary(['Falta marcar: Aviso de privacidad de Alfolí.', EMAIL_TAKEN_MESSAGE], {
+      ALFOLI_NOTICE: UNCHECKED_MESSAGE,
+      email: EMAIL_TAKEN_MESSAGE,
+    });
+
+    expect(summary).toBe('Falta: marcar el aviso de Alfolí y usar otro correo.');
+  });
+
+  it('lists several texts and keeps the other problems after them', () => {
+    const summary = signupSummary(['La clave debe tener al menos 8 caracteres.', 'Falta marcar: x.'], {
+      TERMS: UNCHECKED_MESSAGE,
+      ALFOLI_NOTICE: UNCHECKED_MESSAGE,
+      CHURCH_NOTICE: UNCHECKED_MESSAGE,
+    });
+
+    expect(summary).toBe(
+      'Falta: marcar los términos y el contrato, el aviso de Alfolí y el aviso de la iglesia. La clave debe tener al menos 8 caracteres.',
+    );
+  });
+
+  it('says only the email when that is all', () => {
+    expect(signupSummary([EMAIL_TAKEN_MESSAGE], { email: EMAIL_TAKEN_MESSAGE })).toBe('Falta: usar otro correo.');
+  });
+
+  it('keeps the data problems as they are when nothing is unchecked', () => {
+    expect(signupSummary(['Escriba la ciudad de la iglesia.', 'La clave debe tener al menos 8 caracteres.'], {})).toBe(
+      'Escriba la ciudad de la iglesia. La clave debe tener al menos 8 caracteres.',
+    );
   });
 });
