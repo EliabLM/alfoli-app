@@ -2,7 +2,7 @@
 
 import { Loader2, RefreshCw } from 'lucide-react';
 import { useRouter } from 'next/navigation';
-import { useTransition } from 'react';
+import { useEffect, useState } from 'react';
 import { BrandMark } from '@/components/brand-mark';
 import { Button } from '@/components/ui/button';
 import { SignOutButton } from './sign-out-button';
@@ -15,12 +15,23 @@ export type ChurchStatusScreenProps = {
   purgeOn: string | null;
 };
 
+const CHECK_MS = 1500;
+
 function CheckAgainButton() {
   const router = useRouter();
-  const [checking, startChecking] = useTransition();
+  const [checking, setChecking] = useState(false);
+  useEffect(() => {
+    if (!checking) return;
+    const timer = setTimeout(() => setChecking(false), CHECK_MS);
+    return () => clearTimeout(timer);
+  }, [checking]);
+  const check = () => {
+    setChecking(true);
+    router.refresh();
+  };
 
   return (
-    <Button type="button" size="lg" disabled={checking} onClick={() => startChecking(() => router.refresh())}>
+    <Button type="button" size="lg" disabled={checking} onClick={check}>
       {checking ? <Loader2 aria-hidden="true" className="animate-spin" /> : <RefreshCw aria-hidden="true" />}
       {checking ? 'Revisando…' : 'Revisar de nuevo'}
     </Button>
