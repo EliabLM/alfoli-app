@@ -14,6 +14,7 @@ import { Alert } from '@/components/ui/alert';
 import { Card } from '@/components/ui/card';
 import { FilterBar, ListSection, NoResults } from '../filter-bar';
 import { NotLoaded } from '../load-state';
+import type { PrintOutcome } from '../print-outcome';
 import { TableDownload } from '../table-download';
 import { LoadMore } from '../load-more';
 import { usePages, type PagesRequest } from '../use-pages';
@@ -43,6 +44,7 @@ export function LedgerView({
   incomeDate,
   load,
   downloadable = false,
+  print,
 }: {
   churchName: string;
   lastReconciliation: string;
@@ -56,6 +58,7 @@ export function LedgerView({
   incomeDate: string;
   load: (request: PagesRequest) => Promise<LedgerBook>;
   downloadable?: boolean;
+  print?: (query: string) => Promise<PrintOutcome>;
 }) {
   const params = useSearchParams();
   const pathname = usePathname();
@@ -170,7 +173,10 @@ export function LedgerView({
           )}
           <ListSection titleId="ledger-title">
             {downloadable ? (
-              <TableDownload href={`/libro/descargar${query ? `?${query}` : ''}`} fileName={`${churchName}-Libro.xlsx`} disabled={waiting || total === 0}>
+              <TableDownload href={`/libro/descargar${query ? `?${query}` : ''}`} fileName={`${churchName}-Libro.xlsx`}
+                disabled={waiting || total === 0}
+                print={print && (() => print(query))}
+              >
                 {filterBar}
               </TableDownload>
             ) : (
