@@ -1,0 +1,8 @@
+SELECT date, income_class, concept, amount FROM entries ORDER BY date
+
+date       | income_class | concept                         | amount
+-----------+--------------+---------------------------------+----------
+2026-12-06 | OFFERING     | Ofrenda de la mañana            | 250000.00
+2026-12-13 | OFFERING     | Ofrenda de la reunión           | 80000.00
+2026-12-14 | OFFERING     | Ofrenda de la escuela dominical | 45000.00
+(3 filas)
