@@ -24,6 +24,10 @@ _Avoid_: administrador, contador, usuario
 Persona, familia o empresa que aparece en el catálogo de la iglesia para registrar sus diezmos y, cuando se indica, sus ofrendas. Se anota tal como va en el libro: «García Pérez» si es familia, «Ana Gómez» si es persona, «Ferretería El Tornillo S.A.S.» si es empresa. El nombre de una persona o una familia sigue las mismas reglas que el de un usuario; el de una empresa admite además números, punto y «&». Es único en la iglesia, sin contar mayúsculas ni tildes, esté activo o desactivado. Dos familias con el mismo apellido se distinguen en el nombre: «Rincón Ortega Lucía» y «Rincón Ortega Marta».
 _Avoid_: donante, feligrés, usuario
 
+**Reclamo en trámite**:
+Marca que el tesorero pone a un **Miembro** cuando reclama por sus datos, y quita cuando se resuelve (Ley 1581 de 2012, art. 15). Guarda desde qué día está (`claimSince`); poner y quitar queda en la **Bitácora**. Se ve en la lista de Miembros y en su historial; los pastores la ven y no la cambian. Va detrás del flag `member-claim`.
+_Avoid_: queja, denuncia
+
 **Historial del miembro**:
 Todo lo que un miembro ha dado: sus diezmos y las ofrendas que llevan su nombre, cada uno con su fecha, monto, cuenta y quincena (o «Pendiente»), con el total de diezmos, el de ofrendas y el total. Lo anulado sigue a la vista, marcado, y no suma. Se puede ver por año y por mes, según la fecha del movimiento.
 _Avoid_: estado de cuenta, extracto, certificado
