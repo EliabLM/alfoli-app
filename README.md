@@ -37,6 +37,7 @@ Copia `.env.example` a `.env` y pon tus valores; los comandos de Prisma y los sc
 | `pnpm lint:prune` | Baja la base de comentarios (`eslint-suppressions.json`) después de borrar alguno |
 | `pnpm lint:baseline origin/main` | Falla si el total de esa base sube frente a un commit; el CI lo corre contra `main` |
 | `pnpm verify up` / `pnpm verify down` | Levanta la app del worktree en el puerto 3201 con la iglesia de prueba, o la apaga por PID (ver «Verificar un cambio» abajo) |
+| `pnpm verify capture` / `compare` / `query` | Saca capturas con un guion, las saca de antes y después, o corre una consulta de solo lectura (ver «Verificar un cambio» abajo) |
 | `pnpm test` | Pruebas unitarias y de componentes (Vitest; las `*.test.tsx` corren en jsdom) |
 | `pnpm db:migrate` | Aplica las migraciones |
 | `pnpm test:integration` | Migraciones y pruebas contra PostgreSQL 17 real (vacía la base) |
@@ -71,4 +72,21 @@ await close();
 ```
 
   `openSession('pastor')` entra como el pastor de la iglesia de prueba; `signInAs(page, role)` entra en una página que ya tienes; `captureBoth` saca la página completa a 1366 y a 390 px. Guarda el guion como `.mts` (fuera del worktree no hay `package.json` con `"type": "module"`, y sin eso no admite `await` en la raíz) y córrelo con `pnpm exec tsx --tsconfig tsconfig.json <tu-guion>.mts` desde el worktree.
+- **Capturas con nombre y carpeta:** dentro del guion, `captureBoth(page, evidenceDirectory(), 'libro')` deja `libro-laptop-1366.png` y `libro-celular-390.png`; `verifyUrl()` da la dirección del servidor. El guion no sabe de puertos ni de carpetas.
+
+```ts
+import { captureBoth, evidenceDirectory, openSession, verifyUrl } from '/ruta/del/worktree/scripts/verify/browser';
+
+const { page, close } = await openSession('treasurer');
+try {
+  await page.goto(`${verifyUrl()}/libro`);
+  await captureBoth(page, evidenceDirectory(), 'libro');
+} finally {
+  await close();
+}
+```
+
+- **Correr el guion:** con el servidor arriba (`up`), `pnpm verify capture <guion>` deja las capturas en `.verify/evidencia` (ignorada por git) o en `--salida <carpeta>`.
+- **Antes y después:** `flock /tmp/alfoli-pesado.lock pnpm verify compare <commit-base> <guion> --salida <carpeta> --flags … --por <tu-nombre>` crea un worktree temporal del commit base en `/tmp`, levanta su servidor y saca las capturas en `<carpeta>/antes`, lo apaga por PID y borra el worktree, y luego hace lo mismo con este worktree en `<carpeta>/despues`. Nunca hay dos servidores a la vez; si el guion falla no queda nada vivo. El commit base se levanta con `next dev` (no hace build) y el comando lo avisa; no lleva su propio `flock`, envuélvelo tú una sola vez. Lee ADR [0087](docs/adr/0087-las-capturas-y-la-consulta-salen-del-mismo-comando.md).
+- **Consultar la base:** `pnpm verify query "SELECT concept, amount FROM entries ORDER BY date" --salida <carpeta>/consulta.txt` corre la consulta con el rol de la app dentro de una transacción de solo lectura, sobre la iglesia de prueba (o `--iglesia <id>`), la imprime como texto y, con `--salida`, la guarda junto a la consulta. Solo acepta una sentencia, se niega a escribir y usa la misma base local que `up`; no imprime credenciales.
 - **Su prueba** (`scripts/verify/verify.int.test.ts`) arranca el comando, espera la respuesta, lo apaga y comprueba que no queda ningún proceso vivo. Corre en el CI con las de integración; en el VPS córrela una sola vez.
