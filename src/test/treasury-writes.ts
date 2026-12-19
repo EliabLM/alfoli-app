@@ -55,6 +55,7 @@ export function treasuryWrites(db: Db): Record<string, (userId: string) => Promi
         contact: '',
       }),
     deleteOutflow: (u) => treasury.deleteOutflow(db, u, ID),
+    closeFirstSteps: (u) => treasury.closeFirstSteps(db, u),
     saveDistribution: (u) => treasury.saveDistribution(db, u, { reconciliationId: ID, lines: [] }),
   };
 }
@@ -98,6 +99,7 @@ export const NOT_WRITES = new Set([
   'loadMinutes',
   'getHome',
   'getChurchDetails',
+  'getFirstSteps',
   'listAuditLog',
   'auditRowsNewestFirst',
   'getAuditEntry',
