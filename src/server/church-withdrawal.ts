@@ -181,7 +181,63 @@ export async function reactivateChurch(owner: Db, request: ReactivateRequest): P
   });
 }
 
-export const PURGED_TABLES: readonly string[] = [];
+export const PURGED_TABLES = [
+  'entries',
+  'reconciliation_attendees',
+  'reconciliation_real_money',
+  'distribution_parts',
+  'distribution_lines',
+  'reconciliations',
+  'fund_entries',
+  'submissions',
+  'line_items',
+  'ministries',
+  'funds',
+  'money_accounts',
+  'members',
+  'audit_logs',
+  'privacy_acceptances',
+  'invitations',
+  'church_feature_flags',
+  'memberships',
+] as const;
+
+const LOCK_TIMEOUT = '15s';
+
+async function guardTriggers(tx: Tx): Promise<{ table: string; name: string }[]> {
+  return tx.$queryRaw<{ table: string; name: string }[]>`
+    SELECT c.relname AS "table", t.tgname AS name
+    FROM pg_trigger t JOIN pg_class c ON c.oid = t.tgrelid
+    WHERE NOT t.tgisinternal AND t.tgenabled = 'O' AND c.relname = ANY(${[...PURGED_TABLES, 'churches']})`;
+}
+
+async function setTriggers(tx: Tx, triggers: { table: string; name: string }[], state: 'ENABLE' | 'DISABLE'): Promise<void> {
+  for (const { table, name } of triggers) {
+    await tx.$executeRawUnsafe(`ALTER TABLE "${table}" ${state} TRIGGER "${name}"`);
+  }
+}
+
+async function deleteChurchRows(tx: Tx, churchId: string): Promise<Record<string, number>> {
+  await tx.$executeRawUnsafe(`SET LOCAL lock_timeout = '${LOCK_TIMEOUT}'`);
+  const triggers = await guardTriggers(tx);
+  await setTriggers(tx, triggers, 'DISABLE');
+  const reversals = await tx.$executeRaw`DELETE FROM entries WHERE church_id = ${churchId}::uuid AND reverses_id IS NOT NULL`;
+  const rows: Record<string, number> = {};
+  for (const table of PURGED_TABLES) {
+    rows[table] = await tx.$executeRawUnsafe(`DELETE FROM "${table}" WHERE church_id = $1::uuid`, churchId);
+  }
+  rows.entries += reversals;
+  rows.churches = await tx.$executeRaw`DELETE FROM churches WHERE id = ${churchId}::uuid`;
+  await setTriggers(tx, triggers, 'ENABLE');
+  return rows;
+}
+
+async function deleteUsers(tx: Tx, userIds: string[]): Promise<void> {
+  if (userIds.length === 0) return;
+  const emails = (await tx.user.findMany({ where: { id: { in: userIds } }, select: { email: true } })).map((row) => row.email);
+  await tx.verification.deleteMany({ where: { OR: [{ identifier: { in: emails } }, { value: { in: userIds } }] } });
+  await tx.user.deleteMany({ where: { id: { in: userIds } } });
+}
 
 export type PurgeRequest = { churchId: string; operator: string; now?: Date };
 export type Purge = { rows: Record<string, number>; users: number };
@@ -190,14 +246,27 @@ export async function purgeChurch(owner: Db, request: PurgeRequest): Promise<Pur
   const { churchId } = request;
   const operator = checkRequest(churchId, request.operator);
   const now = request.now ?? new Date();
-  void operator;
 
-  return owner.$transaction(async (tx) => {
-    const { withdrawnAt } = await lockWithdrawn(tx, churchId);
-    if (!withdrawnAt) throw new ChurchWithdrawalError(['La iglesia retirada no tiene fecha de retiro: no se sabe desde cuándo se puede borrar.']);
-    if (!purgeIsDue(withdrawnAt, now)) {
-      throw new ChurchWithdrawalError([`Todavía no pasan 30 días del retiro: los datos se pueden borrar desde el ${longDayLabel(purgeDate(withdrawnAt))}.`]);
-    }
-    throw new Error('not implemented');
-  });
+  return owner.$transaction(
+    async (tx) => {
+      const { withdrawnAt } = await lockWithdrawn(tx, churchId);
+      if (!withdrawnAt) throw new ChurchWithdrawalError(['La iglesia retirada no tiene fecha de retiro: no se sabe desde cuándo se puede borrar.']);
+      if (!purgeIsDue(withdrawnAt, now)) {
+        throw new ChurchWithdrawalError([`Todavía no pasan 30 días del retiro: los datos se pueden borrar desde el ${longDayLabel(purgeDate(withdrawnAt))}.`]);
+      }
+      const userIds = await usersOnlyIn(tx, churchId);
+      const rows = await deleteChurchRows(tx, churchId);
+      await deleteUsers(tx, userIds);
+      await writeSystemAuditLog(tx, {
+        operator,
+        action: 'church.purged',
+        entity: 'Church',
+        entityId: churchId,
+        before: { status: 'WITHDRAWN' },
+        after: { churchId, users: userIds.length, rows },
+      });
+      return { rows, users: userIds.length };
+    },
+    { timeout: TRANSACTION_LIMIT },
+  );
 }
