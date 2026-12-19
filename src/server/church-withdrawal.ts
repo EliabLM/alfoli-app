@@ -4,7 +4,7 @@ import { chmod, mkdir, rm } from 'node:fs/promises';
 import path from 'node:path';
 import { finished } from 'node:stream/promises';
 import { purgeDate } from '@/domain/church-details';
-import { reactivationIsOpen } from '@/domain/church-withdrawal';
+import { purgeIsDue, reactivationIsOpen } from '@/domain/church-withdrawal';
 import { localDate, longDayLabel } from '@/domain/time';
 import { writeAuditLog, writeSystemAuditLog } from './audit';
 import { writeChurchWorkbook } from './church-export';
@@ -187,7 +187,17 @@ export type PurgeRequest = { churchId: string; operator: string; now?: Date };
 export type Purge = { rows: Record<string, number>; users: number };
 
 export async function purgeChurch(owner: Db, request: PurgeRequest): Promise<Purge> {
-  void owner;
-  void request;
-  throw new Error('not implemented');
+  const { churchId } = request;
+  const operator = checkRequest(churchId, request.operator);
+  const now = request.now ?? new Date();
+  void operator;
+
+  return owner.$transaction(async (tx) => {
+    const { withdrawnAt } = await lockWithdrawn(tx, churchId);
+    if (!withdrawnAt) throw new ChurchWithdrawalError(['La iglesia retirada no tiene fecha de retiro: no se sabe desde cuándo se puede borrar.']);
+    if (!purgeIsDue(withdrawnAt, now)) {
+      throw new ChurchWithdrawalError([`Todavía no pasan 30 días del retiro: los datos se pueden borrar desde el ${longDayLabel(purgeDate(withdrawnAt))}.`]);
+    }
+    throw new Error('not implemented');
+  });
 }
