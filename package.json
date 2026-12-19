@@ -23,6 +23,7 @@
     "church:reactivate": "tsx --tsconfig tsconfig.json scripts/church-reactivate.ts",
     "church:purge": "tsx --tsconfig tsconfig.json scripts/church-purge.ts",
     "flags": "tsx --tsconfig tsconfig.json scripts/flags.ts",
+    "verify": "tsx --tsconfig tsconfig.json scripts/verify/cli.ts",
     "test": "vitest run --project unit --project component",
     "test:integration": "prisma migrate deploy && vitest run --project integration",
     "test:e2e": "playwright test"
