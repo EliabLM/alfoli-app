@@ -4,13 +4,11 @@ import { ledgerSelection } from '@/domain/ledger-page';
 import { downloadSnapshot, tableSheet, type DownloadContext } from '@/domain/table-download';
 import { writeAuditLog } from './audit';
 import type { Db } from './db';
-import { streamedFile, writeSheet, type DownloadFile } from './download';
+import { streamedFile, TooManyRowsError, writeSheet, type DownloadFile } from './download';
 import { flags } from './flags';
 import type { Tx } from './tenancy';
 import type { Context } from './treasury/context';
 import { loadGeneralLedger } from './treasury/ledger';
-
-export class TooManyRowsError extends Error {}
 
 async function contextOf(tx: Tx, { churchId, userId, role }: Context, at: Date): Promise<DownloadContext> {
   const church = await tx.church.findUniqueOrThrow({ where: { id: churchId }, select: { name: true, nit: true, city: true } });

@@ -5,6 +5,8 @@ import type { Cell, CellKind, SheetDefinition } from '@/domain/church-export';
 import type { Db } from './db';
 import { inActiveChurchOf, type Context } from './treasury/context';
 
+export class TooManyRowsError extends Error {}
+
 export type DownloadFile = { fileName: string; body: Readable };
 
 export type PreparedFile = { fileName: string; write: (sink: Writable) => Promise<void> };
