@@ -26,6 +26,7 @@ export type DownloadRequest = LedgerDownload;
 export type TableSums = { income: Cents; expense: Cents; net: Cents };
 
 export type TableSheet = {
+  name: string;
   fileName: string;
   heading: string[];
   columns: readonly Column[];
@@ -134,6 +135,7 @@ export function tableSheet(request: DownloadRequest, destination: Destination, c
   return {
     ok: true,
     sheet: {
+      name: TABLE_NAMES[request.table],
       fileName: fileNameOf(request, destination, context.church.name),
       heading: headingOf(request, count, context),
       columns,
@@ -148,9 +150,11 @@ export function tableSheet(request: DownloadRequest, destination: Destination, c
   };
 }
 
-export function downloadSnapshot({ table, filters }: DownloadRequest): Record<string, unknown> {
+type SnapshotValue = string | string[];
+
+export function downloadSnapshot({ table, filters }: DownloadRequest): Record<string, SnapshotValue> {
   const { from, to } = activeRange(filters);
-  return onlySet({
+  const values: Record<string, SnapshotValue | undefined> = {
     table,
     kinds: filters.kinds?.length ? filters.kinds : undefined,
     accountId: filters.accountId,
@@ -160,5 +164,6 @@ export function downloadSnapshot({ table, filters }: DownloadRequest): Record<st
     entryStatus: filters.status,
     from,
     to,
-  });
+  };
+  return Object.fromEntries(Object.entries(values).filter((entry): entry is [string, SnapshotValue] => entry[1] !== undefined));
 }

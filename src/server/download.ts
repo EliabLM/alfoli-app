@@ -20,20 +20,37 @@ const FORMATS: Record<CellKind, string | undefined> = {
 
 type Rows = Iterable<Cell[]> | AsyncIterable<Cell[]>;
 
-export async function writeSheet(book: ExcelJS.stream.xlsx.WorkbookWriter, definition: SheetDefinition, rows: Rows): Promise<void> {
-  const sheet = book.addWorksheet(definition.name, { views: [{ state: 'frozen', ySplit: 1 }] });
+type Frame = { heading?: readonly string[]; totals?: Cell[] };
+
+export async function writeSheet(
+  book: ExcelJS.stream.xlsx.WorkbookWriter,
+  definition: SheetDefinition,
+  rows: Rows,
+  { heading = [], totals }: Frame = {},
+): Promise<void> {
+  const above = heading.length ? heading.length + 1 : 0;
+  const sheet = book.addWorksheet(definition.name, { views: [{ state: 'frozen', ySplit: above + 1 }] });
   sheet.columns = definition.columns.map(({ width }) => ({ width }));
+  heading.forEach((line, index) => {
+    const row = sheet.addRow([line]);
+    row.font = { bold: index === 0, size: index === 0 ? 14 : 11 };
+    row.commit();
+  });
+  if (above) sheet.addRow([]).commit();
   const header = sheet.addRow(definition.columns.map(({ header: title }) => title));
   header.font = { bold: true };
   header.commit();
-  for await (const cells of rows) {
+  const write = (cells: Cell[], bold = false) => {
     const row = sheet.addRow(cells);
     definition.columns.forEach(({ kind }, index) => {
       const format = FORMATS[kind];
-      if (format) row.getCell(index + 1).numFmt = format;
+      if (format && typeof cells[index] !== 'string') row.getCell(index + 1).numFmt = format;
     });
+    if (bold) row.font = { bold: true };
     row.commit();
-  }
+  };
+  for await (const cells of rows) write(cells);
+  if (totals) write(totals, true);
   await sheet.commit();
 }
 

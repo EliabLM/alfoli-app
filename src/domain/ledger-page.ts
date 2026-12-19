@@ -19,6 +19,14 @@ export type LedgerPage = Omit<Ledger, 'rows'> & {
   summary: RangeSummary | null;
 };
 
+export type LedgerSelection = { rows: LedgerRow[]; filters: LedgerFilters; options: FilterOptions };
+
+export function ledgerSelection(rows: readonly LedgerRow[], accounts: readonly MoneyAccount[], wanted: LedgerFilters): LedgerSelection {
+  const options = filterOptions(rows, accounts);
+  const filters = offeredFilters(wanted, options);
+  return { rows: filterRows(rows, filters), filters, options };
+}
+
 export function ledgerPage(
   { rows, ...figures }: Ledger,
   entries: readonly Entry[],
@@ -26,9 +34,9 @@ export function ledgerPage(
   { filters: wanted = {}, after, size, showing }: LedgerPageRequest = {},
 ): LedgerPage {
   const positions = new Map(entries.map((entry) => [entry.id, entryPosition(entry)]));
-  const options = filterOptions(rows, accounts);
-  const filters = offeredFilters(wanted, options);
-  const shown = filterRows(rows, filters).reverse();
+  const selection = ledgerSelection(rows, accounts, wanted);
+  const { options, filters } = selection;
+  const shown = selection.rows.reverse();
   return {
     ...figures,
     page: pageOf(shown, (row) => positions.get(row.id) ?? '', { after, size: sizeDownTo(shown, showing, size) }),

@@ -195,16 +195,24 @@ async function recordOnce<T extends Entry>(
 
 type BookFigures = { overdrawnAccounts: string[]; accounts: MoneyAccount[]; titheTotals: TitheTotals };
 
-async function loadBook(tx: Tx): Promise<{ entries: Entry[]; book: Ledger; figures: BookFigures }> {
+export type GeneralLedger = { funds: Awaited<ReturnType<typeof loadFunds>>; accounts: MoneyAccount[]; entries: Entry[]; book: Ledger; fundId: string | undefined };
+
+export async function loadGeneralLedger(tx: Tx): Promise<GeneralLedger> {
   const funds = await loadFunds(tx);
   const accounts = await loadAccounts(tx);
   const entries = await loadEntries(tx);
+  const fundId = generalFund(funds)?.id;
   const book = ledger(funds, entries, {
     ...(await loadEntryCatalogs(tx)),
     members: await loadMembers(tx),
     accounts,
-    fundId: generalFund(funds)?.id,
+    fundId,
   });
+  return { funds, accounts, entries, book, fundId };
+}
+
+async function loadBook(tx: Tx): Promise<{ entries: Entry[]; book: Ledger; figures: BookFigures }> {
+  const { funds, accounts, entries, book } = await loadGeneralLedger(tx);
   const lastClosed = await tx.reconciliation.findFirst({
     where: { status: 'CLOSED' },
     orderBy: [{ closedAt: 'desc' }, { openedAt: 'desc' }],
