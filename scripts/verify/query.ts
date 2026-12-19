@@ -19,3 +19,12 @@ export function formatTable(result: QueryResult): string {
   const count = result.rows.length === 1 ? '(1 fila)' : `(${result.rows.length} filas)`;
   return [line(result.columns), rule, ...body.map(line), count].join('\n');
 }
+
+export type QueryOptions = { churchId?: string };
+
+export async function runReadOnlyQuery(appUrl: string, sql: string, options: QueryOptions = {}): Promise<QueryResult> {
+  void appUrl;
+  void sql;
+  void options;
+  return { columns: [], rows: [] };
+}
