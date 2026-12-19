@@ -7,6 +7,8 @@ import { inActiveChurchOf, type Context } from './treasury/context';
 
 export class TooManyRowsError extends Error {}
 
+export class NotFoundError extends Error {}
+
 export type DownloadFile = { fileName: string; body: Readable };
 
 export type PreparedFile = { fileName: string; write: (sink: Writable) => Promise<void> };

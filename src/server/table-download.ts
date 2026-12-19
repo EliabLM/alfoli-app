@@ -1,4 +1,5 @@
 import ExcelJS from 'exceljs';
+import type { FundLedgerFilters } from '@/domain/fund-ledger-filters';
 import type { LedgerFilters } from '@/domain/ledger-filters';
 import { ledgerSelection } from '@/domain/ledger-page';
 import { downloadSnapshot, tableSheet, type DownloadContext, type PrintDownload } from '@/domain/table-download';
@@ -52,4 +53,12 @@ export function printLedger(db: Db, userId: string, wanted: LedgerFilters, now =
     const request = await filteredLedger(tx, wanted);
     return tableSheet(request, 'PRINT', await contextOf(tx, context, now));
   });
+}
+
+export function downloadFundLedger(db: Db, userId: string, fundId: string, wanted: FundLedgerFilters, now = new Date()): Promise<DownloadFile> {
+  throw new Error('Sin hacer');
+}
+
+export function printFundLedger(db: Db, userId: string, fundId: string, wanted: FundLedgerFilters, now = new Date()): Promise<PrintDownload> {
+  throw new Error('Sin hacer');
 }
