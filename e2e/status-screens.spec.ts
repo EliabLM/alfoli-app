@@ -55,7 +55,7 @@ test('a withdrawn church is told its Excel was delivered and the email to ask fo
   await expect(page.getByText(/Excel/)).toHaveCount(0);
   await expect(page.getByRole('link')).toHaveCount(0);
 
-  await flags.set(owner, { key: 'church-withdrawal', enabled: true, churchId, operator: 'e2e' });
+  await flags.set(owner, { key: 'church-details', enabled: true, churchId, operator: 'e2e' });
   await page.reload();
 
   await expect(page.getByText('Alfolí le entregó su libro completo en Excel.')).toBeVisible();

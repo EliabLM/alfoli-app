@@ -52,23 +52,29 @@ describe('what the withdrawn screen adds', () => {
   });
 
   it('is the delivered Excel and the email of Alfolí when the flag of the church is on', async () => {
-    await flags.set(owner, { key: 'church-withdrawal', enabled: true, churchId: a.churchId, operator: 'test' });
+    await flags.set(owner, { key: 'church-details', enabled: true, churchId: a.churchId, operator: 'test' });
 
     expect(await statusScreenExtras(db, a.treasurerId, env)).toEqual({ acceptedTexts: null, alfoliEmail: 'alfoli@ejemplo.test', excelDelivered: true });
     expect(await statusScreenExtras(db, a.pastorId, env)).toMatchObject({ alfoliEmail: 'alfoli@ejemplo.test', excelDelivered: true });
   });
 
   it('has no email line when the variable is empty or missing, but keeps the Excel line', async () => {
-    await flags.set(owner, { key: 'church-withdrawal', enabled: true, operator: 'test' });
+    await flags.set(owner, { key: 'church-details', enabled: true, operator: 'test' });
 
     expect(await statusScreenExtras(db, a.treasurerId, { ALFOLI_LEGAL_EMAIL: '  ' })).toMatchObject({ alfoliEmail: null, excelDelivered: true });
     expect(await statusScreenExtras(db, a.treasurerId, {})).toMatchObject({ alfoliEmail: null, excelDelivered: true });
   });
 
+  it('is not behind the flag of the notice at the sign-in, which keeps the church out of this screen', async () => {
+    await flags.set(owner, { key: 'church-withdrawal', enabled: true, churchId: a.churchId, operator: 'test' });
+
+    expect(await statusScreenExtras(db, a.treasurerId, env)).toEqual({ acceptedTexts: null, alfoliEmail: null, excelDelivered: false });
+  });
+
   it('is nothing with the flag off or on only for another church', async () => {
     expect(await statusScreenExtras(db, a.treasurerId, env)).toEqual({ acceptedTexts: null, alfoliEmail: null, excelDelivered: false });
 
-    await flags.set(owner, { key: 'church-withdrawal', enabled: true, churchId: b.churchId, operator: 'test' });
+    await flags.set(owner, { key: 'church-details', enabled: true, churchId: b.churchId, operator: 'test' });
 
     expect(await statusScreenExtras(db, a.treasurerId, env)).toEqual({ acceptedTexts: null, alfoliEmail: null, excelDelivered: false });
   });
