@@ -11,7 +11,7 @@ export const DOWNLOAD_LIMIT = 5_000;
 
 export type DownloadTable = 'LEDGER';
 
-export type Destination = 'EXCEL';
+export type Destination = 'EXCEL' | 'PRINT';
 
 export type DownloadContext = {
   church: { name: string; nit: string | null; city: string | null };
@@ -38,11 +38,42 @@ export type TableSheet = {
 
 export type TableDownload = { ok: true; sheet: TableSheet } | { ok: false; error: string };
 
+export const PRINT_NOTICE = 'Documento interno de la iglesia: contiene datos personales';
+
+export type PrintedRow = {
+  date: string;
+  title: string;
+  detail: string | null;
+  mark: string | null;
+  account: string;
+  status: string;
+  income: string | null;
+  expense: string | null;
+  balance: string | null;
+};
+
+export type PrintedTotals = { label: string; income: string; expense: string; net: string };
+
+export type PrintedSheet = {
+  name: string;
+  church: string;
+  short: string;
+  heading: string[];
+  note: string | null;
+  notice: string;
+  balance: boolean;
+  rows: PrintedRow[];
+  totals: PrintedTotals;
+  count: number;
+};
+
+export type PrintDownload = { ok: true; sheet: PrintedSheet } | { ok: false; error: string };
+
 const TABLE_NAMES: Record<DownloadTable, string> = { LEDGER: 'Libro' };
 
 const NOUNS: Record<DownloadTable, readonly [string, string]> = { LEDGER: ['movimiento', 'movimientos'] };
 
-const EXTENSIONS: Record<Destination, string> = { EXCEL: '.xlsx' };
+const EXTENSIONS: Record<Destination, string> = { EXCEL: '.xlsx', PRINT: '' };
 
 const ROLE_WORDS = { TREASURER: 'tesorero', PASTOR: 'pastor' } as const;
 
@@ -119,7 +150,10 @@ function totalsOf(columns: readonly Column[], label: string, sums: TableSums): C
   return columns.map((column, index) => (index === 0 ? label : column.header in byHeader ? pesosCell(byHeader[column.header]) : null));
 }
 
-export function tableSheet(request: DownloadRequest, destination: Destination, context: DownloadContext): TableDownload {
+export function tableSheet(request: DownloadRequest, destination: 'EXCEL', context: DownloadContext): TableDownload;
+export function tableSheet(request: DownloadRequest, destination: 'PRINT', context: DownloadContext): PrintDownload;
+export function tableSheet(request: DownloadRequest, destination: Destination, context: DownloadContext): TableDownload | PrintDownload {
+  if (destination === 'PRINT') throw new Error('Sin hacer');
   const count = request.rows.length;
   const noun = NOUNS[request.table];
   if (count > DOWNLOAD_LIMIT) {
