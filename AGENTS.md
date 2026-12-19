@@ -146,5 +146,7 @@ Antes de trabajar, lee `GLOSSARY.md` y `docs/agents/` (issue tracker, etiquetas 
 | Bitácora del sistema | `SystemAuditLog` |
 | Operador | `operator` (de `SystemAuditLog` y de `FlagChange`) |
 | Servidor de verificación | `verify` (comando `pnpm verify up` y `pnpm verify down`; puerto `VERIFY_PORT`) |
+| Capturas de antes y después | `compare` (comando `pnpm verify compare`; carpetas `antes/` y `despues/`; variables `VERIFY_OUT` y `VERIFY_BASE_URL`) |
+| Consulta de solo lectura | `runReadOnlyQuery` (comando `pnpm verify query`) |
 
 Si necesitas un término que no está en la tabla, agrégalo aquí y en `GLOSSARY.md` en el mismo PR.

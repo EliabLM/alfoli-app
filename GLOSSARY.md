@@ -351,3 +351,11 @@ _Avoid_: datos de Eliab
 **Servidor de verificación**:
 La app levantada desde un worktree para verla funcionar antes de abrir el PR: en el puerto 3201, con la iglesia de prueba y los flags que el dev pida, contra una base de esta máquina. Se levanta con `pnpm verify up` y se apaga por PID con `pnpm verify down` (ADR 0086). En el código es `verify` (`scripts/verify`).
 _Avoid_: entorno de pruebas, staging
+
+**Capturas de antes y después**:
+Las capturas de página completa, en laptop (1366 px) y celular (390 px), de una pantalla que el PR cambia: las de antes salen del commit base en un worktree temporal y las de después, de la rama, nunca con dos servidores a la vez. Las saca `pnpm verify compare` y quedan en `antes/` y `despues/`, en una carpeta ignorada por git (ADR 0087). En el código es `compare`.
+_Avoid_: screenshots, diff visual
+
+**Consulta de solo lectura**:
+Una consulta a la base de esta máquina, con el rol de la app y dentro de una transacción de solo lectura, cuyo resultado se guarda como texto para la evidencia del PR. Se corre con `pnpm verify query`. En el código es `runReadOnlyQuery`.
+_Avoid_: dump, volcado
