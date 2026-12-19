@@ -2,7 +2,9 @@ import { cookies } from 'next/headers';
 import { purgeDate } from '@/domain/church-details';
 import { localDate, longDayLabel } from '@/domain/time';
 import { isSidebarOpen, SIDEBAR_COOKIE } from '@/lib/sidebar-state';
+import { statusScreenExtras } from '@/server/church-status-screen';
 import { requireAppAccess } from '@/server/current';
+import { getDb } from '@/server/db';
 import { getEnabledFlags } from '@/server/page-flags';
 import { BottomBar } from './app-nav';
 import { ChurchStatusScreen } from './church-status-screen';
@@ -17,6 +19,7 @@ export default async function AppLayout({ children }: Readonly<{ children: React
   const { user, church } = await requireAppAccess();
   if (church && church.status !== 'ACTIVE') {
     const { withdrawnAt } = church;
+    const { acceptedTexts, alfoliEmail, excelDelivered } = await statusScreenExtras(getDb(), user.id);
     return (
       <ChurchStatusScreen
         status={church.status}
@@ -24,6 +27,9 @@ export default async function AppLayout({ children }: Readonly<{ children: React
         registeredOn={longDayLabel(localDate(church.createdAt))}
         withdrawnOn={withdrawnAt && longDayLabel(localDate(withdrawnAt))}
         purgeOn={withdrawnAt && longDayLabel(purgeDate(withdrawnAt))}
+        acceptedTexts={acceptedTexts}
+        alfoliEmail={alfoliEmail}
+        excelDelivered={excelDelivered}
       />
     );
   }
