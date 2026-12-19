@@ -4,6 +4,7 @@ import { appPool, ownerPool, resetDatabase } from '@/test/db';
 import { activateChurch, ChurchActivationError, listPendingChurches } from './church-activation';
 import { createChurch, findChurchOfUser } from './churches';
 import { createDb } from './db';
+import { flags } from './flags';
 import { createMoneyAccount, NotAllowedError } from './treasury';
 
 const db = createDb(process.env.DATABASE_URL_APP!);
@@ -41,10 +42,12 @@ async function inChurch<T = Record<string, unknown>>(churchId: string, sql: stri
   }
 }
 
-const systemLog = async () => (await ownerPool.query(`SELECT action, entity, entity_id, operator, before, after FROM system_audit_logs ORDER BY seq`)).rows;
+const systemLog = async () =>
+  (await ownerPool.query(`SELECT action, entity, entity_id, operator, before, after FROM system_audit_logs WHERE action = 'church.activated' ORDER BY seq`)).rows;
 
 beforeEach(async () => {
   await resetDatabase();
+  await flags.set(owner, { key: 'legal-texts', enabled: true, operator: 'test' });
 });
 
 describe('listing the churches that wait', () => {

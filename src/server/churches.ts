@@ -1,10 +1,13 @@
 import { randomUUID } from 'node:crypto';
+import { Prisma } from '@/generated/prisma/client';
 import { hashPassword } from 'better-auth/crypto';
 import type { ChurchStatus } from '@/domain/church-details';
 import { planNewChurch, type NewChurchInput } from '@/domain/church';
 import type { LegalTextType } from '@/domain/legal-texts';
 import { writeAuditLog } from './audit';
 import type { Db } from './db';
+import { flags } from './flags';
+import { recordLegalAcceptance } from './legal-texts';
 import { enterChurch } from './tenancy';
 import { inChurchOf, NotAllowedError } from './treasury';
 
@@ -15,6 +18,13 @@ export class NewChurchError extends Error {
   }
 }
 
+export class EmailTakenError extends NewChurchError {
+  constructor(readonly email: string) {
+    super([`Ya existe un usuario con el correo ${email}.`]);
+    this.name = 'EmailTakenError';
+  }
+}
+
 export type SignupAcceptance = { types: LegalTextType[]; representsChurch: boolean };
 
 export async function createChurch(
@@ -22,10 +32,10 @@ export async function createChurch(
   input: NewChurchInput,
   options: { signup?: SignupAcceptance } = {},
 ): Promise<{ churchId: string; userId: string }> {
-  void options;
   const result = planNewChurch(input);
   if (!result.ok) throw new NewChurchError(result.errors);
   const { plan } = result;
+  const { signup } = options;
 
   const churchId = randomUUID();
   const userId = randomUUID();
@@ -33,20 +43,31 @@ export async function createChurch(
 
   await db.$transaction(async (tx) => {
     const existing = await tx.user.findUnique({ where: { email: plan.treasurer.email }, select: { id: true } });
-    if (existing) throw new NewChurchError([`Ya existe un usuario con el correo ${plan.treasurer.email}.`]);
+    if (existing) throw new EmailTakenError(plan.treasurer.email);
 
-    await tx.user.create({
-      data: {
-        id: userId,
-        name: plan.treasurer.name,
-        email: plan.treasurer.email,
-        accounts: { create: { id: randomUUID(), accountId: userId, providerId: 'credential', password: passwordHash } },
-      },
-    });
+    try {
+      await tx.user.create({
+        data: {
+          id: userId,
+          name: plan.treasurer.name,
+          email: plan.treasurer.email,
+          accounts: { create: { id: randomUUID(), accountId: userId, providerId: 'credential', password: passwordHash } },
+        },
+      });
+    } catch (error) {
+      if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2002') throw new EmailTakenError(plan.treasurer.email);
+      throw error;
+    }
 
     await enterChurch(tx, churchId);
     await tx.church.create({
-      data: { id: churchId, name: plan.churchName, status: 'ACTIVE', activatedAt: new Date(), ...plan.details },
+      data: {
+        id: churchId,
+        name: plan.churchName,
+        status: signup ? 'PENDING' : 'ACTIVE',
+        activatedAt: signup ? null : new Date(),
+        ...plan.details,
+      },
     });
     await tx.membership.create({ data: { id: randomUUID(), churchId, userId, role: 'TREASURER' } });
     const funds = plan.funds.map((fund) => ({ id: randomUUID(), churchId, ...fund }));
@@ -80,8 +101,13 @@ export async function createChurch(
         ministries: plan.ministries.map((ministry) => ministry.name),
         accounts: plan.accounts.map((account) => account.name),
         lineItems: plan.lineItems.map((lineItem) => lineItem.name),
+        ...(signup && { status: 'PENDING' }),
       },
     });
+    if (signup) {
+      await flags.require(tx, churchId, 'legal-texts');
+      await recordLegalAcceptance(tx, { churchId, userId, types: signup.types, representsChurch: signup.representsChurch });
+    }
   });
 
   return { churchId, userId };
