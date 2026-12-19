@@ -91,7 +91,7 @@ test('the treasurer of a church in review opens the three texts they accepted, w
   await expect(list.getByText(/^Versión 1 · Aceptado el \d{1,2} de \w+ de \d{4}$/)).toHaveCount(3);
   await expectNoSidewaysScroll(page);
 
-  await list.getByRole('button', { name: /Leer el texto completo: Aviso de privacidad de Alfolí/ }).click();
+  await list.getByRole('button', { name: /Leer el texto completo.*Aviso de privacidad de Alfolí/ }).click();
   await expect(page.getByRole('dialog', { name: 'Aviso de privacidad de Alfolí' })).toContainText('alfoli@ejemplo.test');
   await page.getByRole('button', { name: 'Volver' }).click();
   await expect(page.getByRole('dialog', { name: 'Textos que aceptó' })).toBeVisible();
