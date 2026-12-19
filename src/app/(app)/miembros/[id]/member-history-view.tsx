@@ -17,7 +17,7 @@ import {
 import { MEMBER_TYPE_LABELS } from '@/domain/members';
 import { formatPesos } from '@/domain/money';
 import { fortnightName } from '@/domain/reconciliation';
-import { dayLabel } from '@/domain/time';
+import { dayLabel, longDayLabel } from '@/domain/time';
 import type { MemberHistoryPage } from '@/server/treasury';
 import { Alert } from '@/components/ui/alert';
 import { Badge } from '@/components/ui/badge';
@@ -27,6 +27,9 @@ import { Select } from '@/components/ui/select';
 import { Toast } from '@/components/ui/toast';
 import { cn } from '@/lib/utils';
 import { LoadMore, type Noun } from '../../load-more';
+import { orOffline } from '../../or-offline';
+import { useFormAction } from '../../use-form-action';
+import { useOnAccepted } from '../../use-on-answer';
 import { NotLoaded } from '../../load-state';
 import { usePages, type PagesRequest } from '../../use-pages';
 import { Avatar, ConfirmDeactivate, MemberSheet, type MemberFormActions } from '../member-form';
@@ -273,6 +276,43 @@ function PeriodFields({
   );
 }
 
+function ClaimBand({
+  member,
+  canWrite,
+  change,
+  onCleared,
+}: {
+  member: MemberHistoryPage['member'];
+  canWrite: boolean;
+  change: MemberFormActions['change'];
+  onCleared: () => void;
+}) {
+  const [state, submit, pending] = useFormAction(orOffline(change), { form: 'member-change' });
+  useOnAccepted(state, onCleared);
+  if (!member.claimSince) return null;
+  return (
+    <Alert variant="warning">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <span className="font-semibold">Reclamo en trámite desde el {longDayLabel(member.claimSince)}</span>
+        {canWrite && (
+          <form action={submit} className="flex flex-col gap-1.5">
+            <input type="hidden" name="memberId" value={member.id} />
+            <input type="hidden" name="operation" value="clear-claim" />
+            <Button type="submit" variant="outline" disabled={pending}>
+              Quitar la marca: ya se resolvió
+            </Button>
+            {state.error && (
+              <span role="alert" className="text-[13px] text-destructive">
+                {state.error}
+              </span>
+            )}
+          </form>
+        )}
+      </div>
+    </Alert>
+  );
+}
+
 const LINES: Noun = ['línea', 'líneas'];
 
 function useHistoryFilters(backQuery: string) {
@@ -293,7 +333,7 @@ function useHistoryFilters(backQuery: string) {
   return { asked: current.asked, query: historyFiltersToQuery(current.asked), change };
 }
 
-export function MemberHistoryView({ history, backQuery, canWrite, actions }: MemberHistoryProps) {
+export function MemberHistoryView({ history, backQuery, canWrite, claims = false, actions }: MemberHistoryProps) {
   const [editing, setEditing] = useState(false);
   const [confirming, setConfirming] = useState(false);
   const [toast, setToast] = useState<string | null>(null);
@@ -343,6 +383,10 @@ export function MemberHistoryView({ history, backQuery, canWrite, actions }: Mem
           </div>
         </div>
       </header>
+
+      {claims && (
+        <ClaimBand member={member} canWrite={canWrite} change={actions.change} onCleared={() => done('Se quitó la marca. Queda en la bitácora.')} />
+      )}
 
       {!member.active && (
         <Alert variant="info">
@@ -395,6 +439,7 @@ export function MemberHistoryView({ history, backQuery, canWrite, actions }: Mem
           onClose={() => setEditing(false)}
           onSaved={(message) => done(message)}
           onDeactivate={() => setConfirming(true)}
+          claims={claims}
         />
       )}
       {confirming && (

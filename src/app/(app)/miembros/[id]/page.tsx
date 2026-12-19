@@ -3,6 +3,7 @@ import { notFound, redirect } from 'next/navigation';
 import { memberFiltersToQuery, readMemberFilters } from '@/domain/member-filters';
 import { queryFromPage } from '@/domain/query-filters';
 import { requireAppAccess } from '@/server/current';
+import { getEnabledFlags } from '@/server/page-flags';
 import { changeMemberAction, createMemberAction, loadMembersAction, updateMemberAction } from '../actions';
 import { loadMemberHistoryAction } from './actions';
 import { loadMemberHistory } from './load-history';
@@ -31,6 +32,7 @@ export default async function MemberHistoryPage({
         history={history}
         backQuery={backQuery}
         canWrite={current.church.role === 'TREASURER'}
+        claims={(await getEnabledFlags()).has('member-claim')}
         actions={{ create: createMemberAction, update: updateMemberAction, change: changeMemberAction, load: loadMembersAction, page: loadMemberHistoryAction }}
       />
     </main>

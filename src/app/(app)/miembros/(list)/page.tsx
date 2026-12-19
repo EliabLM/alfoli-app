@@ -12,6 +12,7 @@ export const metadata: Metadata = { title: 'Miembros' };
 export default async function MiembrosPage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   const current = await requireAppAccess();
   if (!current.church) redirect('/');
+  const enabled = await getEnabledFlags();
   const book = await loadMembers(current.user.id, { query: queryFromPage(await searchParams) });
 
   return (
@@ -20,7 +21,8 @@ export default async function MiembrosPage({ searchParams }: { searchParams: Pro
         churchName={current.church.name}
         initial={book}
         canWrite={current.church.role === 'TREASURER'}
-        authorizationTemplate={!(await getEnabledFlags()).has('legal-texts')}
+        authorizationTemplate={!enabled.has('legal-texts')}
+        claims={enabled.has('member-claim')}
         actions={{ create: createMemberAction, update: updateMemberAction, change: changeMemberAction, load: loadMembersAction, page: loadMembersPageAction }}
       />
     </main>
