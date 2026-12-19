@@ -42,6 +42,8 @@ export type FundLedgerRow = {
   balance: Cents;
   reconciled: boolean;
   reversed: boolean;
+  reversedOn?: string;
+  memberId?: string;
   reversible: boolean;
   reversal: { reason: string } | null;
   reconciliationTitle?: string;

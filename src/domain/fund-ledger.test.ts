@@ -155,6 +155,22 @@ describe('fundLedger', () => {
     expect(row('e-rev')).toMatchObject({ reconciled: false, reversal: { reason: 'Se registró en el fondo equivocado' } });
   });
 
+  it('says the day an entry was reversed, only on the reversed one (issue 400)', () => {
+    const row = (id: string) => book.rows.find((candidate) => candidate.id === id)!;
+    expect(row('e-old').reversedOn).toBe('2026-12-05');
+    expect('reversedOn' in row('e-t2')).toBe(false);
+    expect('reversedOn' in row('o-leader')).toBe(false);
+  });
+
+  it('keeps the member of an entry that has one, and nothing on the rest (issue 400)', () => {
+    const tithe = entry('e-member', { type: 'INCOME', concept: 'Diezmo', amount: 1_000_000n, incomeClass: 'TITHE', memberId: 'p-1' });
+    const withMember = fundLedger(titheOfTithes, [tithe, firstTransfer], [leader]);
+    const row = (id: string) => withMember.rows.find((candidate) => candidate.id === id)!;
+    expect(row('e-member').memberId).toBe('p-1');
+    expect('memberId' in row('e-t1')).toBe(false);
+    expect('memberId' in row('o-leader')).toBe(false);
+  });
+
   it('leaves out the other funds and what does not move the fund money, like a transfer between accounts', () => {
     expect(book.rows.map((row) => row.id)).not.toContain('e-offering');
     expect(book.rows.map((row) => row.id)).not.toContain('e-acc');
