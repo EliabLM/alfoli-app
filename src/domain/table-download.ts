@@ -45,8 +45,8 @@ export type PrintedRow = {
   title: string;
   detail: string | null;
   mark: string | null;
-  account: string;
-  status: string;
+  account: string | null;
+  status: string | null;
   income: string | null;
   expense: string | null;
   balance: string | null;
@@ -55,6 +55,7 @@ export type PrintedRow = {
 export type PrintedTotals = { label: string; income: string; expense: string; net: string };
 
 export type PrintedSheet = {
+  layout: DownloadTable;
   name: string;
   church: string;
   short: string;
@@ -202,6 +203,7 @@ function printedSheet(request: DownloadRequest, context: DownloadContext, { coun
   const name = TABLE_NAMES[request.table];
   const filters = filtersInWords(request.filters, request.options);
   return {
+    layout: request.table,
     name,
     church: context.church.name,
     short: filters ? `${name} · ${filters}` : name,

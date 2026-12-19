@@ -19,6 +19,7 @@ const line = (extra: Partial<PrintedRow>): PrintedRow => ({
 });
 
 const SHEET: PrintedSheet = {
+  layout: 'LEDGER',
   name: 'Libro',
   church: 'Casa de Oración Inventada',
   short: 'Libro · 1 al 30 de noviembre de 2026',
