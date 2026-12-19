@@ -5,6 +5,7 @@ import {
   auditCells,
   changesText,
   dayCell,
+  downloadHeader,
   EXPORT_SHEETS,
   exportFileName,
   fundCells,
@@ -60,6 +61,18 @@ describe('el nombre del archivo', () => {
 
   it('usa un nombre general si no queda nada', () => {
     expect(exportFileName('///', '2026-12-18')).toBe('Iglesia-2026-12-18.xlsx');
+  });
+});
+
+describe('el encabezado de la descarga', () => {
+  it('da el nombre tal cual y una copia sin tildes para los navegadores viejos', () => {
+    expect(downloadHeader('Casa-de-Oración-2026-12-18.xlsx')).toBe(
+      `attachment; filename="Casa-de-Oracion-2026-12-18.xlsx"; filename*=UTF-8''Casa-de-Oraci%C3%B3n-2026-12-18.xlsx`,
+    );
+  });
+
+  it('no deja pasar comillas ni saltos de línea', () => {
+    expect(downloadHeader('A"b\nc.xlsx')).toBe(`attachment; filename="A_b_c.xlsx"; filename*=UTF-8''A%22b%0Ac.xlsx`);
   });
 });
 

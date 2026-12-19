@@ -119,6 +119,8 @@ export function exportFileName(churchName: string, today: string): string {
   return `${name || 'Iglesia'}-${today}.xlsx`;
 }
 
+export const downloadHeader = (fileName: string): string => (fileName ? '' : '');
+
 export function pesosCell(cents: Cents): number {
   return Number(decimalFromCents(cents));
 }
