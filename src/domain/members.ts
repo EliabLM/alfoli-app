@@ -25,6 +25,7 @@ export type Member = {
   name: string;
   type: MemberType;
   active: boolean;
+  claimSince?: string | null;
 };
 
 export type NewMember = { name: string; type: MemberType; active: true };
@@ -108,6 +109,19 @@ export function planMemberActive(members: readonly Member[], id: string, active:
   const member = findMember(members, id);
   if (!member) return reject('El miembro no existe.');
   return { ok: true, before: member, after: { ...member, active } };
+}
+
+export function planMemberClaim(
+  members: readonly Member[],
+  id: string,
+  claim: boolean,
+  today: string,
+): MemberChangeResult {
+  void members;
+  void id;
+  void claim;
+  void today;
+  return reject('');
 }
 
 export function memberInitialsOf(name: string): string {

@@ -33,7 +33,7 @@ describe('describeAction', () => {
       'fund.created', 'fund.renamed', 'fund.activated', 'fund.deactivated', 'fund.restricted', 'fund.unrestricted', 'fund.deleted',
       'ministry.created', 'ministry.renamed', 'ministry.activated', 'ministry.deactivated', 'ministry.deleted',
       'lineItem.created', 'lineItem.renamed', 'lineItem.activated', 'lineItem.deactivated', 'lineItem.deleted',
-      'member.created', 'member.updated', 'member.activated', 'member.deactivated',
+      'member.created', 'member.updated', 'member.activated', 'member.deactivated', 'member.claimSet', 'member.claimCleared',
       'invitation.created', 'invitation.resent', 'invitation.accepted',
       'reconciliation.opened', 'reconciliation.closed', 'reconciliation.realMoneyNoted',
       'reconciliation.titheTransferAdjusted', 'reconciliation.countedCashNoted',
@@ -47,6 +47,18 @@ describe('describeAction', () => {
       expect(label.title, action).not.toBe('Cambio registrado');
     }
     expect(describeAction({ action: 'member.deactivated' }).sentence).toBe('desactivó un miembro');
+    expect(describeAction({ action: 'member.claimSet' })).toMatchObject({
+      sentence: 'marcó un miembro con reclamo en trámite',
+      title: 'Reclamo en trámite marcado',
+      tone: 'edit',
+      icon: 'user',
+    });
+    expect(describeAction({ action: 'member.claimCleared' })).toMatchObject({
+      sentence: 'quitó el reclamo en trámite de un miembro',
+      title: 'Reclamo en trámite quitado',
+      tone: 'edit',
+      icon: 'user',
+    });
     expect(describeAction({ action: 'lineItem.renamed' }).sentence).toBe('renombró un rubro');
     expect(describeAction({ action: 'invitation.created' }).sentence).toBe('invitó a un pastor');
     expect(describeAction({ action: 'reconciliation.closed' }).sentence).toBe('cerró una conciliación');
@@ -603,6 +615,17 @@ describe('a flag change in the log of a church', () => {
       { field: 'Teléfono', before: 'b', after: null },
       { field: 'Correo', before: 'c', after: null },
       { field: 'Representante legal o pastor responsable', before: 'd', after: null },
+    ]);
+  });
+});
+
+describe('the reclamo en trámite mark in the audit log', () => {
+  it('reads the date the mark starts from, and the date it was cleared from', () => {
+    expect(describeChanges({ claimSince: null }, { claimSince: '2026-12-12' }, {}, 'Member')).toEqual([
+      { field: 'Reclamo en trámite desde', before: null, after: '12-dic-2026' },
+    ]);
+    expect(describeChanges({ claimSince: '2026-12-12' }, { claimSince: null }, {}, 'Member')).toEqual([
+      { field: 'Reclamo en trámite desde', before: '12-dic-2026', after: null },
     ]);
   });
 });

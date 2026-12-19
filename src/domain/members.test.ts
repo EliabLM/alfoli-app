@@ -3,6 +3,7 @@ import {
   MAX_MEMBER_NAME_LENGTH,
   memberInitialsOf,
   planMemberActive,
+  planMemberClaim,
   planMemberUpdate,
   findSameName,
   planNewMember,
@@ -492,5 +493,46 @@ describe('titheFiguresByMember', () => {
     ]);
 
     expect(figures.size).toBe(0);
+  });
+});
+
+describe('planMemberClaim', () => {
+  const claimed = member({ id: 'c', name: 'Cruz Ortiz', type: 'FAMILY', claimSince: '2026-12-12' });
+
+  it('marks a member from today', () => {
+    expect(planMemberClaim([galvis], 'g', true, '2026-12-20')).toEqual({
+      ok: true,
+      before: galvis,
+      after: { ...galvis, claimSince: '2026-12-20' },
+    });
+  });
+
+  it('keeps the date a member has been marked since when it is marked again', () => {
+    expect(planMemberClaim([claimed], 'c', true, '2026-12-20')).toEqual({ ok: true, before: claimed, after: claimed });
+  });
+
+  it('clears the mark', () => {
+    expect(planMemberClaim([claimed], 'c', false, '2026-12-20')).toEqual({
+      ok: true,
+      before: claimed,
+      after: { ...claimed, claimSince: null },
+    });
+  });
+
+  it('leaves a member with no mark as it is when it is cleared', () => {
+    const result = planMemberClaim([galvis], 'g', false, '2026-12-20');
+    expect(result).toMatchObject({ ok: true });
+    expect(result.ok && result.after.claimSince).toBeFalsy();
+  });
+
+  it('refuses a member that does not exist', () => {
+    expect(planMemberClaim([galvis], 'zz', true, '2026-12-20')).toEqual({ ok: false, errors: ['El miembro no existe.'] });
+  });
+
+  it('keeps the mark when the member is renamed or deactivated', () => {
+    const renamed = planMemberUpdate([claimed], 'c', { name: 'Cruz Ortiz Díaz', type: 'FAMILY' });
+    expect(renamed.ok && renamed.after.claimSince).toBe('2026-12-12');
+    const deactivated = planMemberActive([claimed], 'c', false);
+    expect(deactivated.ok && deactivated.after.claimSince).toBe('2026-12-12');
   });
 });
