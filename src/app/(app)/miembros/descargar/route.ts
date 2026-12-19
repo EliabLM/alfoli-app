@@ -1,4 +1,9 @@
+import { readMemberFilters } from '@/domain/member-filters';
+import { getDb } from '@/server/db';
+import { downloadMembers } from '@/server/table-download';
+import { fileResponse } from '../../file-response';
+
 export async function POST(request: Request): Promise<Response> {
-  void request;
-  return new Response(null, { status: 501 });
+  const filters = readMemberFilters(new URL(request.url).searchParams);
+  return fileResponse('table-download', (userId) => downloadMembers(getDb(), userId, filters));
 }
