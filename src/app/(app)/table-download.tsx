@@ -6,6 +6,7 @@ import { Button } from '@/components/ui/button';
 import { Toast } from '@/components/ui/toast';
 import { cn } from '@/lib/utils';
 import { requestFile, type FileOutcome } from './file-request';
+import type { PrintOutcome } from './print-outcome';
 import { useWaiting } from './use-waiting';
 
 type Outcome = { state: 'idle' } | FileOutcome;
@@ -71,10 +72,12 @@ type TableDownloadProps = {
   href: string;
   fileName: string;
   disabled: boolean;
+  print?: () => Promise<PrintOutcome>;
   children?: (besideTitle: ReactNode) => ReactNode;
 };
 
-export function TableDownload({ href, fileName, disabled, children }: TableDownloadProps) {
+export function TableDownload({ href, fileName, disabled, print, children }: TableDownloadProps) {
+  void print;
   const state = useTableDownload(href, fileName);
   return (
     <>
