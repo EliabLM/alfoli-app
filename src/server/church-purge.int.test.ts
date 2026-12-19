@@ -207,6 +207,17 @@ describe('purging a withdrawn church after 30 days', () => {
     expect(JSON.stringify(entry)).not.toMatch(/ejemplo\.test|Iglesia A/);
   });
 
+  it('puts back every trigger that guards the closed meetings and the reversals', async () => {
+    await withdraw(a);
+
+    await purgeChurch(owner, { churchId: a.churchId, operator: 'eliab', now: DUE });
+
+    const { rows } = await ownerPool.query(`SELECT c.relname AS "table", t.tgname AS name, t.tgenabled::text AS enabled FROM pg_trigger t JOIN pg_class c ON c.oid = t.tgrelid WHERE NOT t.tgisinternal AND t.tgenabled <> 'O'`);
+    expect(rows).toEqual([]);
+    const { rows: guards } = await ownerPool.query(`SELECT 1 FROM pg_trigger WHERE tgname = 'entries_reconciled_frozen' AND tgenabled = 'O'`);
+    expect(guards).toHaveLength(1);
+  });
+
   it('cannot be run twice', async () => {
     await withdraw(a);
     await purgeChurch(owner, { churchId: a.churchId, operator: 'eliab', now: DUE });
