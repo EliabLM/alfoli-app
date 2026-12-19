@@ -32,6 +32,7 @@ describe('describeAction', () => {
       'church.detailsChanged',
       'church.exported',
       'church.legendDownloaded',
+      'church.firstStepsClosed',
       'fund.created', 'fund.renamed', 'fund.activated', 'fund.deactivated', 'fund.restricted', 'fund.unrestricted', 'fund.deleted',
       'ministry.created', 'ministry.renamed', 'ministry.activated', 'ministry.deactivated', 'ministry.deleted',
       'lineItem.created', 'lineItem.renamed', 'lineItem.activated', 'lineItem.deactivated', 'lineItem.deleted',
@@ -658,5 +659,16 @@ describe('downloading the legend of the envelope', () => {
       { field: 'Leyenda', before: null, after: 'Sobre' },
       { field: 'Cómo', before: null, after: 'Texto descargado' },
     ]);
+  });
+});
+
+describe('closing the first steps', () => {
+  it('reads as closing the guide', () => {
+    expect(describeAction({ action: 'church.firstStepsClosed' })).toMatchObject({
+      sentence: 'cerró la guía de primeros pasos',
+      title: 'Guía de primeros pasos cerrada',
+      tone: 'other',
+      icon: 'check',
+    });
   });
 });

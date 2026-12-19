@@ -22,4 +22,8 @@ describe('the flags of production', () => {
     expect(declared['public-legal-pages']?.scope).toBe('public');
     expect(declared['envelope-legend']?.scope).toBe('church');
   });
+
+  it('keep the first steps as a flag of the church', () => {
+    expect(declared['first-steps']?.scope).toBe('church');
+  });
 });
