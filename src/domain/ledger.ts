@@ -447,6 +447,7 @@ export type LedgerRow = {
   reconciled: boolean;
   reversal: { reason: string } | null;
   reversed: boolean;
+  reversedOn?: string | null;
   reversible: boolean;
 };
 
