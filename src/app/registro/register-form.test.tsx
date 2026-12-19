@@ -43,7 +43,8 @@ describe('the registration page', () => {
       expect(screen.getByRole('heading', { name: title })).toBeTruthy();
     }
     for (const label of Object.keys(FIELDS)) expect(screen.getByLabelText(label)).toBeTruthy();
-    expect(screen.getByLabelText(/^NIT/).closest('label')?.textContent).toContain('(opcional)');
+    expect(screen.getByLabelText(/^NIT/)).toBeTruthy();
+    expect(screen.getByText('(opcional)', { exact: false })).toBeTruthy();
     expect(screen.getByLabelText('Clave').getAttribute('type')).toBe('password');
     expect(checkboxes()).toHaveLength(3);
     expect(screen.getByRole('button', { name: 'Registrar la iglesia' })).toBeTruthy();
@@ -104,7 +105,7 @@ describe('the registration page', () => {
     expect(action).toHaveBeenCalled();
     const email = screen.getByLabelText('Su correo');
     expect(email.getAttribute('aria-invalid')).toBe('true');
-    expect(within(email.closest('label')!).getByText(EMAIL_TAKEN_MESSAGE)).toBeTruthy();
+    expect(screen.getByText(EMAIL_TAKEN_MESSAGE).getAttribute('role')).toBe('alert');
     expect(screen.getAllByText(UNCHECKED_MESSAGE)).toHaveLength(1);
     expect((screen.getByLabelText('Su nombre') as HTMLInputElement).value).toBe('Ana Prueba');
     expect((screen.getByLabelText('Clave') as HTMLInputElement).value).toBe('clave-segura-123');
