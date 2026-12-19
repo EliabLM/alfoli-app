@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { hashPassword } from 'better-auth/crypto';
 import type { ChurchStatus } from '@/domain/church-details';
 import { planNewChurch, type NewChurchInput } from '@/domain/church';
+import type { LegalTextType } from '@/domain/legal-texts';
 import { writeAuditLog } from './audit';
 import type { Db } from './db';
 import { enterChurch } from './tenancy';
@@ -14,7 +15,14 @@ export class NewChurchError extends Error {
   }
 }
 
-export async function createChurch(db: Db, input: NewChurchInput): Promise<{ churchId: string; userId: string }> {
+export type SignupAcceptance = { types: LegalTextType[]; representsChurch: boolean };
+
+export async function createChurch(
+  db: Db,
+  input: NewChurchInput,
+  options: { signup?: SignupAcceptance } = {},
+): Promise<{ churchId: string; userId: string }> {
+  void options;
   const result = planNewChurch(input);
   if (!result.ok) throw new NewChurchError(result.errors);
   const { plan } = result;
