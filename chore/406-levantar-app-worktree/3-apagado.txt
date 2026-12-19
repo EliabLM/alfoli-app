@@ -1,0 +1,7 @@
+$ pnpm verify down
+Servidor apagado (PID 1616695 y sus hijos). No queda ningún proceso vivo.
+procesos vivos del grupo 1616695: 0
+respuesta en el puerto 3201: 000  (000 = nadie responde)
+
+$ pnpm verify down   (otra vez)
+No hay un servidor de verificación levantado en este worktree.
