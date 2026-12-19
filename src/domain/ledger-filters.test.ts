@@ -9,6 +9,7 @@ import {
   filtersToQuery,
   offeredFilters,
   readFilters,
+  rowLegs,
   type LedgerFilters,
 } from './ledger-filters';
 
@@ -125,6 +126,49 @@ describe('accountNet: what a row moves in the account the book is filtered by', 
   it('is zero for a transfer between funds, which stays in its account, and for another account', () => {
     expect(accountNet(row('to building'), 'a-ef')).toBe(0n);
     expect(accountNet(row('offering'), 'a-np')).toBe(0n);
+  });
+});
+
+describe('rowLegs: the sides of a row, each with its sign and its column', () => {
+  const sides = (...extra: Entry[]) =>
+    ledger(funds, extra, { accounts }).rows.map((row) =>
+      rowLegs(row).map((leg) => [leg.fundName, leg.accountName, leg.income, leg.expense, leg.net]),
+    );
+
+  it('is one side with the income, the expense and the net of the row for a movement that is not a transfer', () => {
+    expect(sides(entry('i'), entry('e', { type: 'EXPENSE' }), entry('o', { type: 'OPENING_BALANCE' }))).toEqual([
+      [['Ofrendas', 'Efectivo', 1_000_00n, null, 1_000_00n]],
+      [['Ofrendas', 'Efectivo', null, 1_000_00n, -1_000_00n]],
+      [['Ofrendas', 'Efectivo', null, null, 1_000_00n]],
+    ]);
+  });
+
+  it('is an expense out of the origin fund and an income into the destination fund for a transfer to a fund', () => {
+    expect(sides(entry('t', { type: 'FUND_TRANSFER', toFundId: 'f-pt' }))).toEqual([
+      [
+        ['Ofrendas', 'Efectivo', null, 1_000_00n, -1_000_00n],
+        ['Protemplo', 'Efectivo', 1_000_00n, null, 1_000_00n],
+      ],
+    ]);
+  });
+
+  it('is an expense out of the origin account and an income into the destination account for a transfer between accounts', () => {
+    expect(sides(entry('t', { type: 'ACCOUNT_TRANSFER', toAccountId: 'a-nt' }))).toEqual([
+      [
+        ['Ofrendas', 'Efectivo', null, 1_000_00n, -1_000_00n],
+        ['Ofrendas', 'Nequi del tesorero', 1_000_00n, null, 1_000_00n],
+      ],
+    ]);
+  });
+
+  it('goes back the other way for the reversal of a transfer', () => {
+    const reversal = entry('t', { type: 'REVERSAL', reversedType: 'FUND_TRANSFER', toFundId: 'f-pt', reversesId: 'x', reversalReason: 'Error' });
+    expect(sides(reversal)).toEqual([
+      [
+        ['Protemplo', 'Efectivo', null, 1_000_00n, -1_000_00n],
+        ['Ofrendas', 'Efectivo', 1_000_00n, null, 1_000_00n],
+      ],
+    ]);
   });
 });
 

@@ -33,6 +33,21 @@ export function filterRows(rows: readonly LedgerRow[], filters: LedgerFilters): 
   );
 }
 
+export type RowLeg = {
+  fundId: string;
+  fundName: string;
+  accountId: string;
+  accountName: string;
+  income: Cents | null;
+  expense: Cents | null;
+  net: Cents;
+};
+
+export function rowLegs(row: LedgerRow): RowLeg[] {
+  void row;
+  return [];
+}
+
 export function accountNet(row: LedgerRow, accountId: string): Cents {
   if (row.transfer) {
     if (!row.transfer.toAccountId) return 0n;
