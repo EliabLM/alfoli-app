@@ -25,19 +25,29 @@ export async function getCurrentChurch(): Promise<{ user: CurrentUser; church: C
   return { user, church: await findChurchOfUser(getDb(), user.id) };
 }
 
-export async function requireAppAccess(): Promise<{ user: CurrentUser; church: ChurchOfUser | null }> {
+export type AppAccess =
+  | { ok: true; user: CurrentUser; church: ChurchOfUser | null }
+  | { ok: false; redirectTo: '/login' | '/privacidad' };
+
+export async function appAccess(): Promise<AppAccess> {
   const current = await getCurrentChurch();
-  if (!current) redirect('/login');
+  if (!current) return { ok: false, redirectTo: '/login' };
   const { user, church } = current;
   if (church?.status === 'ACTIVE') {
     if ((await flags.enabledFor(getDb(), church.id)).has('legal-texts')) {
       const accepted = await acceptedLegalTexts(getDb(), church.id, user.id);
       const seenToken = (await cookies()).get(LEGAL_SEEN_COOKIE)?.value ?? null;
-      if (mustVisitLegalTexts({ role: church.role, accepted, seenToken, userId: user.id })) redirect('/privacidad');
+      if (mustVisitLegalTexts({ role: church.role, accepted, seenToken, userId: user.id })) return { ok: false, redirectTo: '/privacidad' };
     } else {
       const accepted = await acceptedPrivacyVersion(getDb(), church.id, user.id);
-      if (mustAcceptPrivacyNotice(church.role, accepted)) redirect('/privacidad');
+      if (mustAcceptPrivacyNotice(church.role, accepted)) return { ok: false, redirectTo: '/privacidad' };
     }
   }
-  return { user, church };
+  return { ok: true, user, church };
+}
+
+export async function requireAppAccess(): Promise<{ user: CurrentUser; church: ChurchOfUser | null }> {
+  const access = await appAccess();
+  if (!access.ok) redirect(access.redirectTo);
+  return { user: access.user, church: access.church };
 }

@@ -40,6 +40,7 @@ Antes de trabajar, lee `GLOSSARY.md` y `docs/agents/` (issue tracker, etiquetas 
 | --- | --- |
 | Iglesia | `Church` |
 | Datos de la iglesia | `ChurchDetails` (`nit`, `city`, `address`, `phone`, `email`, `representative`, `contact`) |
+| Copia en Excel | `ChurchExport` |
 | Estado de la iglesia | `ChurchStatus` (`PENDING` en revisión, `ACTIVE` activa, `WITHDRAWN` retirada) |
 | Tesorero | `Treasurer` |
 | Pastor | `Pastor` |

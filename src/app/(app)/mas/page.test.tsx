@@ -141,3 +141,29 @@ describe('Más y «La iglesia»', () => {
   });
 });
 
+
+describe('Más y la copia en Excel', () => {
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date('2026-12-18T15:00:00Z'));
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  it('no muestra la tarjeta mientras el flag excel-export está apagado', async () => {
+    await renderMore('TREASURER');
+
+    expect(screen.queryByRole('region', { name: 'Copia de todo en Excel' })).toBeNull();
+  });
+
+  it.each(['TREASURER', 'PASTOR'] as const)('con el flag encendido ofrece la tarjeta con el nombre del archivo, antes de cerrar sesión (%s)', async (role) => {
+    enabled.flags = new Set(['excel-export']);
+    await renderMore(role);
+
+    const card = screen.getByRole('region', { name: 'Copia de todo en Excel' });
+    expect(within(card).getByText(/Se llama Iglesia-de-Prueba-2026-12-18\.xlsx\./)).toBeTruthy();
+    expect(within(card).getByRole('button', { name: 'Descargar Excel' })).toBeTruthy();
+    expect(precedes(card, screen.getByRole('button', { name: 'Cerrar sesión' }))).toBe(true);
+  });
+});

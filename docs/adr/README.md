@@ -42,6 +42,7 @@ Busca la zona que vas a tocar y lee sus ADR antes de cambiar código. Un ADR pue
 - [0075](0075-lo-nuevo-llega-apagado-por-iglesia.md): Lo nuevo llega apagado por iglesia
 - [0076](0076-una-iglesia-que-no-esta-activa-no-escribe.md): Una iglesia que no está activa no escribe
 - [0077](0077-iglesia-responsable-alfoli-encargado-aceptacion-en-pantalla.md): Iglesia responsable, Alfolí encargado, aceptación en pantalla
+- [0078](0078-la-copia-en-excel-es-una-lectura-que-queda-en-la-bitacora.md): La copia en Excel es una lectura que queda en la bitácora
 
 ## Servidor y base de datos
 
@@ -97,6 +98,7 @@ Busca la zona que vas a tocar y lee sus ADR antes de cambiar código. Un ADR pue
 - [0075](0075-lo-nuevo-llega-apagado-por-iglesia.md): Lo nuevo llega apagado por iglesia
 - [0076](0076-una-iglesia-que-no-esta-activa-no-escribe.md): Una iglesia que no está activa no escribe
 - [0077](0077-iglesia-responsable-alfoli-encargado-aceptacion-en-pantalla.md): Iglesia responsable, Alfolí encargado, aceptación en pantalla
+- [0078](0078-la-copia-en-excel-es-una-lectura-que-queda-en-la-bitacora.md): La copia en Excel es una lectura que queda en la bitácora
 
 ## Pantallas de Conciliación y Libro
 
@@ -236,6 +238,7 @@ El resto de `src/app`
 - [0075](0075-lo-nuevo-llega-apagado-por-iglesia.md): Lo nuevo llega apagado por iglesia
 - [0076](0076-una-iglesia-que-no-esta-activa-no-escribe.md): Una iglesia que no está activa no escribe
 - [0077](0077-iglesia-responsable-alfoli-encargado-aceptacion-en-pantalla.md): Iglesia responsable, Alfolí encargado, aceptación en pantalla
+- [0078](0078-la-copia-en-excel-es-una-lectura-que-queda-en-la-bitacora.md): La copia en Excel es una lectura que queda en la bitácora
 
 ## Componentes compartidos
 

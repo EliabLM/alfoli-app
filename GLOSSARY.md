@@ -12,6 +12,10 @@ _Avoid_: cliente, organización, tenant, empresa
 Lo que la iglesia dice de sí misma para sus textos legales: nombre, NIT (opcional), ciudad, dirección, teléfono, correo, representante legal o pastor responsable y contacto para consultas y reclamos (opcional). Los edita el tesorero en una pantalla que ve también el pastor, solo para leer. Cada cambio queda en la **Bitácora**. En el código son `ChurchDetails`, con `nit`, `city`, `address`, `phone`, `email`, `representative` y `contact`.
 _Avoid_: perfil de la iglesia, ficha
 
+**Copia en Excel**:
+El archivo `.xlsx` con todo lo de la iglesia, una hoja por tema: Libro (todos los movimientos, los anulados marcados), Miembros, Fondos, Ministerios, Rubros, Cuentas, Conciliaciones, Salidas y Bitácora. Lo descargan el tesorero y el pastor desde una tarjeta en «Datos de la iglesia» y en Más, detrás del flag `excel-export`; cada descarga queda en la **Bitácora**. Se llama con el nombre de la iglesia y la fecha. Una iglesia que no está activa no la descarga desde la app; el comando de retiro la entrega con el mismo servicio. En el código es `ChurchExport` (ADR 0078).
+_Avoid_: exportación, respaldo, backup
+
 **Estado de la iglesia**:
 En qué punto está la iglesia ante Alfolí: **en revisión** (`PENDING`), a la espera de que Alfolí la active; **activa** (`ACTIVE`), la única que escribe; o **retirada** (`WITHDRAWN`), que ya no usa Alfolí y cuyos datos se borran 30 días después. Las dos últimas, sin activar, solo leen: un rechazo dice «Su iglesia está en revisión: todavía no puede registrar nada.» o «Esta iglesia ya no usa Alfolí.». En el código es `ChurchStatus`.
 _Avoid_: suspendida, inactiva, bloqueada
