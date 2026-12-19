@@ -90,6 +90,7 @@ test('a church registers itself, waits in review and enters Inicio once it is ac
   await expect(page.getByText('Falta: usar otro correo.')).toBeVisible();
   await expect(page.getByText('Ese correo ya tiene cuenta en Alfolí. Entre con él o use otro.')).toBeVisible();
   await expect(page.getByLabel('Su correo', { exact: true })).toHaveAttribute('aria-invalid', 'true');
+  for (const box of await page.getByRole('checkbox').all()) await expect(box).toBeChecked();
   await expect(page).toHaveURL(/\/registro$/);
   await expectNoSidewaysScroll(page);
 

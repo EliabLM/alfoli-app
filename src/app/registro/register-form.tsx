@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, type ReactNode } from 'react';
+import { useRef, useState, type ReactNode } from 'react';
 import Link from 'next/link';
 import { Eye, EyeOff, Loader2 } from 'lucide-react';
 import { BrandMark } from '@/components/brand-mark';
@@ -130,6 +130,13 @@ export function RegisterForm({ action, alfoli }: RegisterFormProps) {
   const [shown, setShown] = useState(false);
   const [reading, setReading] = useState<LegalTextType | null>(null);
   const [sentEmail, setSentEmail] = useState<string | null>(null);
+
+  const lastAnswer = useRef(answered);
+  const round = useRef(0);
+  if (lastAnswer.current !== answered) {
+    lastAnswer.current = answered;
+    round.current += 1;
+  }
 
   const fields = answered.fields ?? {};
   const emailError = fields.email && sentEmail === values.email ? fields.email : undefined;
@@ -263,6 +270,7 @@ export function RegisterForm({ action, alfoli }: RegisterFormProps) {
               <div key={type} className="flex flex-col gap-0.5 rounded-[10px] bg-muted px-3 py-2.5">
                 <label className="flex min-h-11 items-start gap-3 text-[15px] leading-[21px]">
                   <Checkbox
+                    key={round.current}
                     name="text"
                     value={type}
                     checked={checked.has(type)}
