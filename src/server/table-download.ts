@@ -2,7 +2,8 @@ import ExcelJS from 'exceljs';
 import { filterFundRows, type FundLedgerFilters } from '@/domain/fund-ledger-filters';
 import type { LedgerFilters } from '@/domain/ledger-filters';
 import { ledgerSelection } from '@/domain/ledger-page';
-import { downloadSnapshot, tableSheet, type DownloadContext, type PrintDownload } from '@/domain/table-download';
+import type { MemberFilters } from '@/domain/member-filters';
+import { downloadSnapshot, tableSheet, type DownloadContext, type MembersPrintDownload, type PrintDownload } from '@/domain/table-download';
 import { writeAuditLog } from './audit';
 import type { Db } from './db';
 import { NotFoundError, streamedFile, TooManyRowsError, writeSheet, type DownloadFile, type PreparedFile } from './download';
@@ -85,4 +86,12 @@ export function printFundLedger(db: Db, userId: string, fundId: string, wanted: 
     const request = await filteredFundLedger(tx, fundId, wanted);
     return tableSheet(request, 'PRINT', await contextOf(tx, context, now));
   });
+}
+
+export function downloadMembers(db: Db, userId: string, wanted: MemberFilters, now = new Date()): Promise<DownloadFile> {
+  return Promise.reject(new Error(`not implemented ${String(db)} ${userId} ${JSON.stringify(wanted)} ${now.toISOString()}`));
+}
+
+export function printMembers(db: Db, userId: string, wanted: MemberFilters, now = new Date()): Promise<MembersPrintDownload> {
+  return Promise.reject(new Error(`not implemented ${String(db)} ${userId} ${JSON.stringify(wanted)} ${now.toISOString()}`));
 }
