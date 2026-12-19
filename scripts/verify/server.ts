@@ -76,9 +76,9 @@ function migrate(root: string, ownerUrl: string): void {
 }
 
 function serverEnv(appUrl: string, port: number): NodeJS.ProcessEnv {
-  const env = Object.fromEntries(Object.entries(process.env).filter(([key]) => key !== 'DATABASE_URL' && key !== 'NODE_ENV'));
-  return {
-    ...env,
+  const env: NodeJS.ProcessEnv = {
+    ...process.env,
+    DATABASE_URL: undefined,
     DATABASE_URL_APP: appUrl,
     BETTER_AUTH_SECRET: 'verify-only-secret-not-for-any-deployment',
     BETTER_AUTH_URL: `http://127.0.0.1:${port}`,
@@ -91,6 +91,8 @@ function serverEnv(appUrl: string, port: number): NodeJS.ProcessEnv {
     ALFOLI_LEGAL_PHONE: '601 000 0000',
     ALFOLI_LEGAL_EMAIL: 'alfoli@ejemplo.test',
   };
+  Reflect.deleteProperty(env, 'NODE_ENV');
+  return env;
 }
 
 function tail(path: string, lines: number): string {
