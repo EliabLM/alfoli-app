@@ -119,6 +119,8 @@ export function describeAction(entry: { action: string; before?: AuditSnapshot; 
       return label('creó la iglesia', 'Iglesia creada', 'create', 'check');
     case 'church.detailsChanged':
       return label('cambió los datos de la iglesia', 'Datos de la iglesia cambiados', 'edit', 'edit');
+    case 'church.exported':
+      return label('descargó la copia en Excel', 'Copia en Excel descargada', 'other', 'check');
     case 'privacy.accepted':
       return label('aceptó el aviso de privacidad', 'Aviso de privacidad aceptado', 'create', 'check');
     case 'legal.accepted':
