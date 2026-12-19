@@ -361,9 +361,10 @@ type BarProps = BarPlace & {
   noun: Noun;
   waiting: boolean;
   onClear: () => void;
+  besideTitle?: ReactNode;
 };
 
-export function FilterBar({ title, titleId, inline, groupLabel, sheetTitle, filters, shown, total, noun, waiting, onClear }: BarProps) {
+export function FilterBar({ title, titleId, inline, groupLabel, sheetTitle, filters, shown, total, noun, waiting, onClear, besideTitle }: BarProps) {
   const [sheet, setSheet] = useState(false);
   const applied = appliedOf(filters);
   const count = applied.length;
@@ -379,7 +380,7 @@ export function FilterBar({ title, titleId, inline, groupLabel, sheetTitle, filt
   return (
     <div className="sticky top-0 z-20 -mx-4 flex flex-col gap-1 bg-background px-4 py-1.5 md:static md:mx-0 md:border-b md:border-border md:bg-transparent md:py-3">
       <div className="flex flex-wrap items-center gap-2">
-        <h2 id={titleId} className={cn('mr-auto font-sans text-lg font-semibold md:mr-2', inline && 'sr-only md:not-sr-only')}>
+        <h2 id={titleId} className={cn('mr-auto font-sans text-lg font-semibold md:mr-2', inline && 'sr-only md:not-sr-only', besideTitle && 'md:order-1 md:mr-auto')}>
           {title}
         </h2>
         {inline ? (
@@ -389,7 +390,7 @@ export function FilterBar({ title, titleId, inline, groupLabel, sheetTitle, filt
           })
         ) : (
           <>
-            <div role="group" aria-label={groupLabel} className="hidden flex-wrap gap-2 md:flex">
+            <div role="group" aria-label={groupLabel} className={cn('hidden flex-wrap gap-2 md:flex', besideTitle && 'md:order-3 md:basis-full')}>
               {filters.map((filter) =>
                 filter.type === 'options' && filter.direct ? (
                   <DirectOptions key={filter.key} filter={filter} />
@@ -415,6 +416,7 @@ export function FilterBar({ title, titleId, inline, groupLabel, sheetTitle, filt
             </Button>
           </>
         )}
+        {besideTitle && <div className="hidden md:order-2 md:flex">{besideTitle}</div>}
       </div>
       {count > 0 && (
         <div role="group" aria-label="Filtros puestos" className="flex flex-wrap items-center gap-x-2">

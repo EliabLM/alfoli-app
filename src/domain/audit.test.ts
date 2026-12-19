@@ -31,6 +31,7 @@ describe('describeAction', () => {
       'legal.accepted',
       'church.detailsChanged',
       'church.exported',
+      'church.tableDownloaded',
       'church.legendDownloaded',
       'church.firstStepsClosed',
       'fund.created', 'fund.renamed', 'fund.activated', 'fund.deactivated', 'fund.restricted', 'fund.unrestricted', 'fund.deleted',
@@ -603,6 +604,43 @@ describe('a flag change in the log of a church', () => {
       tone: 'other',
       icon: 'check',
     });
+  });
+
+  it('describes the download of a filtered table, with its table and filters in words (issue 398)', () => {
+    expect(describeAction({ action: 'church.tableDownloaded', after: { table: 'LEDGER' } })).toMatchObject({
+      sentence: 'descargó el Libro en Excel',
+      badge: 'Descargó el Libro en Excel',
+      title: 'Tabla descargada en Excel',
+      tone: 'other',
+      icon: 'check',
+    });
+    expect(describeAction({ action: 'church.tableDownloaded' }).sentence).toBe('descargó una tabla en Excel');
+    expect(
+      describeChanges(
+        null,
+        {
+          table: 'LEDGER',
+          kinds: ['TITHE', 'EXPENSE'],
+          accountId: 'c1',
+          ministryId: 'm1',
+          memberId: 'p1',
+          entryStatus: 'PENDING',
+          from: '2026-11-01',
+          to: '2026-11-30',
+        },
+        { c1: 'Nequi', m1: 'Jóvenes', p1: 'Familia Inventada' },
+        'Church',
+      ),
+    ).toEqual([
+      { field: 'Tabla', before: null, after: 'Libro' },
+      { field: 'Tipo', before: null, after: 'Diezmo, Gasto' },
+      { field: 'Cuenta', before: null, after: 'Nequi' },
+      { field: 'Ministerio', before: null, after: 'Jóvenes' },
+      { field: 'Miembro', before: null, after: 'Familia Inventada' },
+      { field: 'Estado', before: null, after: 'Pendientes' },
+      { field: 'Desde', before: null, after: '1-nov-2026' },
+      { field: 'Hasta', before: null, after: '30-nov-2026' },
+    ]);
   });
 
   it('describes the withdrawal and the reactivation of a church (issue 380)', () => {

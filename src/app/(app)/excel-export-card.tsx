@@ -5,34 +5,8 @@ import { Download, FileSpreadsheet, Loader2 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { Toast } from '@/components/ui/toast';
-import { saveFile } from './download-file';
+import { requestFile } from './file-request';
 import { useWaiting } from './use-waiting';
-
-const FAILED = 'No pudimos preparar el archivo. Intente de nuevo.';
-
-const LIMIT = 120_000;
-
-const NAME_OF_FILE = /filename\*=UTF-8''([^;]+)/i;
-
-function nameIn(disposition: string | null, fallback: string): string {
-  const encoded = disposition?.match(NAME_OF_FILE)?.[1];
-  if (!encoded) return fallback;
-  try {
-    return decodeURIComponent(encoded);
-  } catch {
-    return fallback;
-  }
-}
-
-async function reasonOf(answer: Response): Promise<string> {
-  if (answer.status !== 403) return FAILED;
-  try {
-    const { error } = (await answer.json()) as { error?: unknown };
-    return typeof error === 'string' && error ? error : FAILED;
-  } catch {
-    return FAILED;
-  }
-}
 
 type Outcome = { state: 'idle' } | { state: 'done'; name: string } | { state: 'error'; message: string };
 
@@ -43,18 +17,8 @@ export function ExcelExportCard({ fileName }: { fileName: string }) {
   const download = () =>
     run(async () => {
       setOutcome({ state: 'idle' });
-      try {
-        const answer = await fetch('/exportar', { method: 'POST', signal: AbortSignal.timeout(LIMIT) });
-        if (!answer.ok) {
-          setOutcome({ state: 'error', message: await reasonOf(answer) });
-          return;
-        }
-        const name = nameIn(answer.headers.get('content-disposition'), fileName);
-        saveFile(await answer.blob(), name);
-        setOutcome({ state: 'done', name });
-      } catch {
-        setOutcome({ state: 'error', message: FAILED });
-      }
+      const result = await requestFile('/exportar', fileName);
+      setOutcome(result.state === 'done' ? result : { state: 'error', message: result.message });
     });
 
   return (

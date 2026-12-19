@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { usePathname, useSearchParams } from 'next/navigation';
 import { BookOpen } from 'lucide-react';
 import { activeRange } from '@/domain/date-filters';
@@ -14,6 +14,7 @@ import { Alert } from '@/components/ui/alert';
 import { Card } from '@/components/ui/card';
 import { FilterBar, ListSection, NoResults } from '../filter-bar';
 import { NotLoaded } from '../load-state';
+import { TableDownload } from '../table-download';
 import { LoadMore } from '../load-more';
 import { usePages, type PagesRequest } from '../use-pages';
 import type { AccountOption } from './account-picker';
@@ -41,6 +42,7 @@ export function LedgerView({
   today,
   incomeDate,
   load,
+  downloadable = false,
 }: {
   churchName: string;
   lastReconciliation: string;
@@ -53,6 +55,7 @@ export function LedgerView({
   today: string;
   incomeDate: string;
   load: (request: PagesRequest) => Promise<LedgerBook>;
+  downloadable?: boolean;
 }) {
   const params = useSearchParams();
   const pathname = usePathname();
@@ -94,6 +97,22 @@ export function LedgerView({
 
   const clear = () => setFilters({});
   const query = filtersToQuery(filters);
+
+  const filterBar = (besideTitle?: ReactNode) => (
+    <FilterBar
+      title="Movimientos"
+      titleId="ledger-title"
+      groupLabel="Filtros del libro"
+      sheetTitle="Filtrar el libro"
+      filters={ledgerFilterFields(options, filters, setFilters, today)}
+      shown={rows.length}
+      total={total}
+      noun={MOVEMENTS}
+      waiting={waiting}
+      onClear={clear}
+      besideTitle={besideTitle}
+    />
+  );
 
   const page = (
     <main className="mx-auto flex max-w-[1240px] flex-col gap-4 px-4 pt-4 pb-24 md:gap-5 md:px-8 md:pt-7 md:pb-12">
@@ -150,18 +169,13 @@ export function LedgerView({
             />
           )}
           <ListSection titleId="ledger-title">
-            <FilterBar
-              title="Movimientos"
-              titleId="ledger-title"
-              groupLabel="Filtros del libro"
-              sheetTitle="Filtrar el libro"
-              filters={ledgerFilterFields(options, filters, setFilters, today)}
-              shown={rows.length}
-              total={total}
-              noun={MOVEMENTS}
-              waiting={waiting}
-              onClear={clear}
-            />
+            {downloadable ? (
+              <TableDownload href={`/libro/descargar${query ? `?${query}` : ''}`} fileName={`${churchName}-Libro.xlsx`} disabled={waiting || total === 0}>
+                {filterBar}
+              </TableDownload>
+            ) : (
+              filterBar()
+            )}
             {total === 0 && !waiting ? (
               <NoResults title="Ningún movimiento coincide con los filtros." onClear={clear} />
             ) : (

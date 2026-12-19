@@ -1,0 +1,169 @@
+import { churchFilePart, LEDGER_SHEET, ledgerCells, pesosCell, type Cell, type Column } from './church-export';
+import { activeRange, rangeTitle } from './date-filters';
+import type { EntryKind } from './entry-kinds';
+import type { LedgerRow } from './ledger';
+import { rowLegs, type FilterOptions, type LedgerFilters, type RowLeg } from './ledger-filters';
+import { groupPesos, type Cents } from './money';
+import { onlySet } from './query-filters';
+import { clockLabel, localDate, longDayLabel } from './time';
+
+export const DOWNLOAD_LIMIT = 5_000;
+
+export type DownloadTable = 'LEDGER';
+
+export type Destination = 'EXCEL';
+
+export type DownloadContext = {
+  church: { name: string; nit: string | null; city: string | null };
+  author: { name: string; role: 'TREASURER' | 'PASTOR' };
+  at: Date;
+};
+
+export type LedgerDownload = { table: 'LEDGER'; rows: readonly LedgerRow[]; filters: LedgerFilters; options: FilterOptions; fundId?: string };
+
+export type DownloadRequest = LedgerDownload;
+
+export type TableSums = { income: Cents; expense: Cents; net: Cents };
+
+export type TableSheet = {
+  name: string;
+  fileName: string;
+  heading: string[];
+  columns: readonly Column[];
+  rows: Cell[][];
+  totals: Cell[];
+  sums: TableSums;
+  count: number;
+};
+
+export type TableDownload = { ok: true; sheet: TableSheet } | { ok: false; error: string };
+
+const TABLE_NAMES: Record<DownloadTable, string> = { LEDGER: 'Libro' };
+
+const NOUNS: Record<DownloadTable, readonly [string, string]> = { LEDGER: ['movimiento', 'movimientos'] };
+
+const EXTENSIONS: Record<Destination, string> = { EXCEL: '.xlsx' };
+
+const ROLE_WORDS = { TREASURER: 'tesorero', PASTOR: 'pastor' } as const;
+
+const KIND_PLURALS: Record<EntryKind, string> = {
+  TITHE: 'diezmos',
+  ANONYMOUS_TITHE: 'diezmos anónimos',
+  OFFERING: 'ofrendas',
+  EXPENSE: 'gastos',
+  ACCOUNT_TRANSFER: 'traslados entre cuentas',
+  FUND_TRANSFER: 'traslados a un fondo',
+  REVERSAL: 'anulaciones',
+};
+
+const STATUS_WORDS = { PENDING: 'Pendientes', RECONCILED: 'Conciliados' } as const;
+
+const capital = (text: string) => text.charAt(0).toLocaleUpperCase('es') + text.slice(1);
+
+const nameIn = (items: readonly { id: string; name: string }[], id: string | undefined) => (id && items.find((item) => item.id === id)?.name) || undefined;
+
+export function filtersInWords(filters: LedgerFilters, options: FilterOptions): string {
+  const kinds = filters.kinds?.length ? capital(new Intl.ListFormat('es', { type: 'conjunction' }).format(filters.kinds.map((kind) => KIND_PLURALS[kind]))) : undefined;
+  return [
+    kinds,
+    nameIn(options.accounts, filters.accountId),
+    nameIn(options.ministries, filters.ministryId),
+    nameIn(options.lineItems, filters.lineItemId),
+    nameIn(options.members, filters.memberId),
+    filters.status && STATUS_WORDS[filters.status],
+    rangeTitle(activeRange(filters)) || undefined,
+  ]
+    .filter(Boolean)
+    .join(' · ');
+}
+
+const countOf = (count: number, [one, many]: readonly [string, string]) => `${groupPesos(String(count), { allowZero: true })} ${count === 1 ? one : many}`;
+
+function headingOf(request: DownloadRequest, count: number, { church, author, at }: DownloadContext): string[] {
+  const filters = filtersInWords(request.filters, request.options);
+  return [
+    [church.name, church.nit && `NIT ${church.nit}`, church.city].filter(Boolean).join(' · '),
+    TABLE_NAMES[request.table],
+    `Filtros: ${filters || 'ninguno'}`,
+    `Generada el ${longDayLabel(localDate(at))} a las ${clockLabel(at)} por ${author.name}, ${ROLE_WORDS[author.role]} · ${countOf(count, NOUNS[request.table])}, de la más vieja a la más reciente.`,
+  ];
+}
+
+function fileNameOf(request: DownloadRequest, destination: Destination, churchName: string): string {
+  const { from, to } = activeRange(request.filters);
+  const dates = from && to ? `-${from}-a-${to}` : from ? `-desde-${from}` : to ? `-hasta-${to}` : '';
+  return `${churchFilePart(churchName)}-${TABLE_NAMES[request.table]}${dates}${EXTENSIONS[destination]}`;
+}
+
+function onlyDates(filters: LedgerFilters): boolean {
+  return Object.entries(onlySet(filters)).every(([key, value]) => key === 'from' || key === 'to' || (Array.isArray(value) && value.length === 0));
+}
+
+const byDate = (a: LedgerRow, b: LedgerRow) => (a.date < b.date ? -1 : a.date > b.date ? 1 : 0);
+
+type LedgerLine = { row: LedgerRow; side: number; leg: RowLeg; closes: boolean };
+
+function ledgerLines({ rows, filters, fundId }: LedgerDownload): LedgerLine[] {
+  return [...rows].sort(byDate).flatMap((row) => {
+    const kept = rowLegs(row)
+      .map((leg, side) => ({ row, side, leg }))
+      .filter(({ leg }) => (!fundId || leg.fundId === fundId) && (!filters.accountId || leg.accountId === filters.accountId));
+    return kept.map((line, index) => ({ ...line, closes: index === kept.length - 1 }));
+  });
+}
+
+const BALANCE: Column = { header: 'Saldo', width: 16, kind: 'pesos' };
+
+function totalsOf(columns: readonly Column[], label: string, sums: TableSums): Cell[] {
+  const byHeader: Record<string, Cents> = { Ingreso: sums.income, Gasto: sums.expense, Neto: sums.net };
+  return columns.map((column, index) => (index === 0 ? label : column.header in byHeader ? pesosCell(byHeader[column.header]) : null));
+}
+
+export function tableSheet(request: DownloadRequest, destination: Destination, context: DownloadContext): TableDownload {
+  const count = request.rows.length;
+  const noun = NOUNS[request.table];
+  if (count > DOWNLOAD_LIMIT) {
+    return { ok: false, error: `Son ${countOf(count, noun)}; acote las fechas o los filtros para descargar hasta ${groupPesos(String(DOWNLOAD_LIMIT))}.` };
+  }
+  const balance = onlyDates(request.filters);
+  const columns = balance ? [...LEDGER_SHEET.columns, BALANCE] : LEDGER_SHEET.columns;
+  const lines = ledgerLines(request);
+  const sums = lines.reduce<TableSums>(
+    (sum, { leg }) => ({ income: sum.income + (leg.income ?? 0n), expense: sum.expense + (leg.expense ?? 0n), net: sum.net + leg.net }),
+    { income: 0n, expense: 0n, net: 0n },
+  );
+  return {
+    ok: true,
+    sheet: {
+      name: TABLE_NAMES[request.table],
+      fileName: fileNameOf(request, destination, context.church.name),
+      heading: headingOf(request, count, context),
+      columns,
+      rows: lines.map(({ row, side, closes }) => {
+        const cells = ledgerCells(row, side);
+        return balance ? [...cells, closes ? pesosCell(row.balance) : null] : cells;
+      }),
+      totals: totalsOf(columns, `Totales · ${countOf(count, noun)}`, sums),
+      sums,
+      count,
+    },
+  };
+}
+
+type SnapshotValue = string | string[];
+
+export function downloadSnapshot({ table, filters }: DownloadRequest): Record<string, SnapshotValue> {
+  const { from, to } = activeRange(filters);
+  const values: Record<string, SnapshotValue | undefined> = {
+    table,
+    kinds: filters.kinds?.length ? filters.kinds : undefined,
+    accountId: filters.accountId,
+    ministryId: filters.ministryId,
+    lineItemId: filters.lineItemId,
+    memberId: filters.memberId,
+    entryStatus: filters.status,
+    from,
+    to,
+  };
+  return Object.fromEntries(Object.entries(values).filter((entry): entry is [string, SnapshotValue] => entry[1] !== undefined));
+}

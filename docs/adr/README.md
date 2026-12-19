@@ -47,6 +47,7 @@ Busca la zona que vas a tocar y lee sus ADR antes de cambiar código. Un ADR pue
 - [0080](0080-el-registro-de-una-iglesia-es-un-alta-propia-con-limite.md): El registro de una iglesia es un alta propia, con límite por IP
 - [0081](0081-los-primeros-pasos-se-marcan-con-los-datos-y-la-guia-se-cierra-a-mano.md): Los primeros pasos se marcan con los datos y la guía se cierra a mano
 - [0082](0082-el-borrado-de-una-iglesia-es-una-transaccion-del-dueno.md): El borrado de una iglesia es una transacción del dueño
+- [0085](0085-la-descarga-de-una-tabla-sale-de-una-sola-funcion.md): La descarga de una tabla sale de una sola función del dominio
 
 ## Servidor y base de datos
 
@@ -107,6 +108,7 @@ Busca la zona que vas a tocar y lee sus ADR antes de cambiar código. Un ADR pue
 - [0080](0080-el-registro-de-una-iglesia-es-un-alta-propia-con-limite.md): El registro de una iglesia es un alta propia, con límite por IP
 - [0081](0081-los-primeros-pasos-se-marcan-con-los-datos-y-la-guia-se-cierra-a-mano.md): Los primeros pasos se marcan con los datos y la guía se cierra a mano
 - [0082](0082-el-borrado-de-una-iglesia-es-una-transaccion-del-dueno.md): El borrado de una iglesia es una transacción del dueño
+- [0085](0085-la-descarga-de-una-tabla-sale-de-una-sola-funcion.md): La descarga de una tabla sale de una sola función del dominio
 
 ## Pantallas de Conciliación y Libro
 
@@ -157,6 +159,7 @@ Busca la zona que vas a tocar y lee sus ADR antes de cambiar código. Un ADR pue
 - [0070](0070-ningun-guardado-espera-sin-limite.md): Ningún guardado espera sin límite
 - [0074](0074-la-ofrenda-puede-llevar-miembro.md): La ofrenda puede llevar miembro
 - [0077](0077-iglesia-responsable-alfoli-encargado-aceptacion-en-pantalla.md): Iglesia responsable, Alfolí encargado, aceptación en pantalla
+- [0085](0085-la-descarga-de-una-tabla-sale-de-una-sola-funcion.md): La descarga de una tabla sale de una sola función del dominio
 
 ## Pantalla Fondos
 
@@ -251,6 +254,7 @@ El resto de `src/app`
 - [0080](0080-el-registro-de-una-iglesia-es-un-alta-propia-con-limite.md): El registro de una iglesia es un alta propia, con límite por IP
 - [0081](0081-los-primeros-pasos-se-marcan-con-los-datos-y-la-guia-se-cierra-a-mano.md): Los primeros pasos se marcan con los datos y la guía se cierra a mano
 - [0082](0082-el-borrado-de-una-iglesia-es-una-transaccion-del-dueno.md): El borrado de una iglesia es una transacción del dueño
+- [0085](0085-la-descarga-de-una-tabla-sale-de-una-sola-funcion.md): La descarga de una tabla sale de una sola función del dominio
 
 ## Componentes compartidos
 

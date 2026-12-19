@@ -76,6 +76,7 @@ export const NOT_WRITES = new Set([
   'lockReconciliation',
   'loadReconciliations',
   'loadEntries',
+  'loadGeneralLedger',
   'loadEntryCatalogs',
   'loadFunds',
   'loadMembers',

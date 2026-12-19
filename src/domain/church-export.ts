@@ -121,9 +121,12 @@ export const EXPORT_SHEETS: readonly SheetDefinition[] = [
 
 const FORBIDDEN_IN_FILE_NAMES = /[\\/:*?"<>|\u0000-\u001f]/g;
 
+export function churchFilePart(churchName: string): string {
+  return churchName.replace(FORBIDDEN_IN_FILE_NAMES, ' ').replace(/\s+/g, '-').replace(/^[-.]+|[-.]+$/g, '') || 'Iglesia';
+}
+
 export function exportFileName(churchName: string, today: string): string {
-  const name = churchName.replace(FORBIDDEN_IN_FILE_NAMES, ' ').replace(/\s+/g, '-').replace(/^[-.]+|[-.]+$/g, '');
-  return `${name || 'Iglesia'}-${today}.xlsx`;
+  return `${churchFilePart(churchName)}-${today}.xlsx`;
 }
 
 export function downloadHeader(fileName: string): string {

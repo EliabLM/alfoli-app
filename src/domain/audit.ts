@@ -1,3 +1,4 @@
+import { ENTRY_KINDS } from './entry-kinds';
 import { centsFromDecimal, formatPesos } from './money';
 import { dayLabel } from './time';
 import { FLAGS } from './flag-registry';
@@ -75,6 +76,8 @@ const label = (sentence: string, title: string, tone: AuditTone, icon: AuditIcon
   icon,
 });
 
+const TABLE_NOUN: Record<string, string> = { LEDGER: 'el Libro' };
+
 const CATALOGS: Record<string, Noun> = { fund: FUND, ministry: MINISTRY, lineItem: LINE_ITEM };
 
 export function describeAction(entry: { action: string; before?: AuditSnapshot; after?: AuditSnapshot }): ActionLabel {
@@ -121,6 +124,10 @@ export function describeAction(entry: { action: string; before?: AuditSnapshot; 
       return label('cambió los datos de la iglesia', 'Datos de la iglesia cambiados', 'edit', 'edit');
     case 'church.exported':
       return label('descargó la copia en Excel', 'Copia en Excel descargada', 'other', 'check');
+    case 'church.tableDownloaded': {
+      const table = TABLE_NOUN[String(entry.after?.table)] ?? 'una tabla';
+      return label(`descargó ${table} en Excel`, 'Tabla descargada en Excel', 'other', 'check');
+    }
     case 'church.withdrawn':
       return label('retiró la iglesia de Alfolí', 'Iglesia retirada', 'edit', 'edit');
     case 'church.reactivated':
@@ -269,6 +276,14 @@ const FIELDS: Record<string, Field> = {
   enabled: { label: 'Encendida', text: YES_NO },
   operator: plain('Operador'),
   status: mapped('Estado', STATUS),
+  table: mapped('Tabla', { LEDGER: 'Libro' }),
+  kinds: {
+    label: 'Tipo',
+    text: (value) => (Array.isArray(value) ? value : [value]).map((kind) => ENTRY_KINDS.find((item) => item.id === kind)?.name ?? String(kind)).join(', '),
+  },
+  entryStatus: mapped('Estado', { PENDING: 'Pendientes', RECONCILED: 'Conciliados' }),
+  from: { label: 'Desde', text: (value) => dayLabel(String(value).slice(0, 10)) },
+  to: { label: 'Hasta', text: (value) => dayLabel(String(value).slice(0, 10)) },
   title: plain('Título'),
   fortnight: { label: 'Quincena', text: (value) => dayLabel(String(value).slice(0, 10)) },
   balancesDate: { label: 'Fecha de los saldos', text: (value) => dayLabel(String(value).slice(0, 10)) },
