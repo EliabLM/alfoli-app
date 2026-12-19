@@ -121,6 +121,10 @@ export function describeAction(entry: { action: string; before?: AuditSnapshot; 
       return label('cambió los datos de la iglesia', 'Datos de la iglesia cambiados', 'edit', 'edit');
     case 'church.exported':
       return label('descargó la copia en Excel', 'Copia en Excel descargada', 'other', 'check');
+    case 'church.withdrawn':
+      return label('retiró la iglesia de Alfolí', 'Iglesia retirada', 'edit', 'edit');
+    case 'church.reactivated':
+      return label('reactivó la iglesia', 'Iglesia reactivada', 'edit', 'check');
     case 'church.legendDownloaded':
       return label('descargó la leyenda del sobre', 'Leyenda del sobre descargada', 'other', 'check');
     case 'church.firstStepsClosed':
