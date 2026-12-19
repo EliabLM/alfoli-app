@@ -14,3 +14,4 @@ export * from './home';
 export * from './outflows';
 export * from './fund-catalog';
 export * from './church-details';
+export * from './first-steps';

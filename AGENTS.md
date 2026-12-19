@@ -129,6 +129,7 @@ Antes de trabajar, lee `GLOSSARY.md` y `docs/agents/` (issue tracker, etiquetas 
 | Identificador corto (de la iglesia) | `publicId` (de `Church`) |
 | Página pública | `PublicDocument` (`TERMS`, `ALFOLI` y `CHURCH_POLICY`) |
 | Leyenda del sobre | `EnvelopeLegend` (`ENVELOPE` el sobre, `STAMP` el sello; `legendDownloadedAt`) |
+| Primeros pasos | `FirstSteps` (flag `first-steps`; `firstStepsClosedAt` de `Church`; acción `church.firstStepsClosed`) |
 | Flag | `Flag` (declarado en `FLAGS`) |
 | Alcance (del flag) | `scope` (`church` o `public`) |
 | Valor general (del flag) | `general` (de `FlagValues`; tabla `FeatureFlag`) |

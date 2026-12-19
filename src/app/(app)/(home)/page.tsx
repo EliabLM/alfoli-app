@@ -1,9 +1,12 @@
 import { BrandMark } from '@/components/brand-mark';
 import { requireAppAccess } from '@/server/current';
 import { getDb } from '@/server/db';
-import { getHome } from '@/server/treasury';
+import { getEnabledFlags } from '@/server/page-flags';
+import { getFirstSteps, getHome } from '@/server/treasury';
 import { ROLE_LABEL } from '../navigation';
+import { closeFirstStepsAction } from './actions';
 import { BalancesBlock } from './balances';
+import { FirstStepsCard } from './first-steps-card';
 import { LastMeetingBlock } from './last-meeting';
 import { NextMeetingBlock } from './next-meeting';
 import { TrendBlock } from './trend';
@@ -18,6 +21,8 @@ export default async function HomePage() {
     );
   }
   const { nextMeeting, balances, lastMeeting, trend, canWrite } = await getHome(getDb(), user.id);
+  const firstSteps = await getFirstSteps(getDb(), user.id);
+  const enabled = await getEnabledFlags();
 
   return (
     <main className="mx-auto flex max-w-[1120px] flex-col gap-3.5 px-4 pt-4 pb-6 md:gap-5 md:px-10 md:pt-8 md:pb-14">
@@ -30,6 +35,7 @@ export default async function HomePage() {
           </span>
         </div>
       </header>
+      <FirstStepsCard view={firstSteps} enabled={enabled} close={closeFirstStepsAction} />
       <div className="grid items-start gap-3.5 md:grid-cols-[repeat(auto-fill,minmax(420px,1fr))] md:gap-5">
         <NextMeetingBlock nextMeeting={nextMeeting} canWrite={canWrite} />
         <BalancesBlock balances={balances} />

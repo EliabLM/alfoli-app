@@ -310,6 +310,10 @@ _Avoid_: sitio web, landing
 El texto que va impreso en el sobre del diezmo para que el miembro autorice, con una casilla, que se use su nombre. Tiene dos versiones: el sobre (6 líneas) y el sello (4 líneas), con los datos de la iglesia y la dirección de su política. La descarga o imprime el tesorero, detrás del flag `envelope-legend`, y queda en la **Bitácora**. En el código es `EnvelopeLegend` (ADR 0079).
 _Avoid_: plantilla de autorización, formulario del sobre
 
+**Primeros pasos**:
+La guía corta de Inicio para una iglesia recién activada: registrar el saldo inicial, invitar a los pastores, completar el contacto de la iglesia y descargar la leyenda del sobre. Cada paso se marca solo, a partir de los datos. La ve solo el tesorero, detrás del flag `first-steps`, y no vuelve cuando la cierra. En el código es `FirstSteps` (ADR 0081).
+_Avoid_: tutorial, lista de tareas
+
 **Contacto de Alfolí**:
 Dirección, ciudad, teléfono y correo de Alfolí como responsable y encargado de los datos. Salen de las variables de entorno `ALFOLI_LEGAL_`, nunca del repo. En el código es `AlfoliContact`.
 _Avoid_: datos de Eliab
