@@ -26,7 +26,9 @@ import {
   recordExpense,
   recordIncome,
   recordOutflow,
+  listLineItems,
   reverseEntry,
+  saveDistribution,
 } from './treasury';
 
 const db = createDb(process.env.DATABASE_URL_APP!);
@@ -189,6 +191,82 @@ describe('exportChurch', () => {
     const outflows = 6_000_000n;
     expect(sheetTotal).toBe(appBook.total + overview.total + outflows);
     expect(typeof rows[0][net]).toBe('number');
+  });
+
+  it('gives every transfer its amount, one line for each side, and the sheet Totales reaches the same number', async () => {
+    const { general, building } = await scenario({ church: a, tag: 'Alfa' });
+    await recordIncome(db, a.treasurerId, {
+      date: '2026-12-13',
+      concept: '',
+      amount: '500.000',
+      fundId: general.id,
+      incomeClass: 'TITHE',
+      accountId: a.cashId,
+      anonymous: true,
+    });
+    const second = await openReconciliation(db, a.treasurerId, new Date('2026-12-17T20:00:00Z'));
+    const items = new Map((await listLineItems(db, a.treasurerId)).map((item) => [item.name, item.id]));
+    const line = (name: string, amount: string) => ({
+      id: randomUUID(),
+      lineItemId: items.get(name)!,
+      concept: '',
+      ministryId: null,
+      parts: [{ accountId: a.cashId, amount }],
+    });
+    await saveDistribution(db, a.treasurerId, {
+      reconciliationId: second.id,
+      lines: [line('Diezmo de diezmos', '50.000'), line(building.name, '20.000')],
+    });
+    await closeReconciliation(db, a.treasurerId, { reconciliationId: second.id, attendeeIds: [a.treasurerId] });
+    const toBuilding = (await getLedger(db, a.treasurerId)).rows.find((row) => row.transfer?.toFundName === building.name)!;
+    await reverseEntry(db, a.treasurerId, toBuilding.id, { reason: 'Se trasladó de más' }, new Date('2026-12-17T22:00:00Z'));
+    const accounts = new Map((await getAccountCatalog(db, a.treasurerId)).accounts.map((account) => [account.id, account.name]));
+
+    const { book } = await download(a.treasurerId);
+
+    const rows = body(book, 'Libro');
+    const [type, fund, account, income, expense, net, concept] = ['Tipo', 'Fondo', 'Cuenta', 'Ingreso', 'Gasto', 'Neto', 'Concepto'].map((header) =>
+      columnOf('Libro', header),
+    );
+    const pesos = (value: unknown) => (value === undefined || value === null ? null : cents(value));
+    const transfers = rows.filter((row) => row[type] === 'Traslado a un fondo' || row[type] === 'Traslado entre cuentas');
+    expect(transfers.every((row) => pesos(row[income]) !== null || pesos(row[expense]) !== null)).toBe(true);
+
+    const betweenAccounts = rows
+      .filter((row) => row[type] === 'Traslado entre cuentas')
+      .map((row) => [row[account], pesos(row[income]), pesos(row[expense]), cents(row[net])]);
+    expect(betweenAccounts).toEqual([
+      [accounts.get(a.cashId), null, 3_000_000n, -3_000_000n],
+      [accounts.get(a.nequiId), 3_000_000n, null, 3_000_000n],
+    ]);
+    const reason = columnOf('Libro', 'Motivo de la anulación');
+    const toFund = (kind: string) =>
+      rows
+        .filter((row) => row[type] === kind && (kind === 'Anulación' ? row[reason] === 'Se trasladó de más' : row[concept] === toBuilding.concept))
+        .map((row) => [row[fund], pesos(row[income]), pesos(row[expense]), cents(row[net])]);
+    expect(toFund('Traslado a un fondo')).toEqual([
+      [general.name, null, 2_000_000n, -2_000_000n],
+      [building.name, 2_000_000n, null, 2_000_000n],
+    ]);
+    expect(toFund('Anulación')).toEqual([
+      [building.name, null, 2_000_000n, -2_000_000n],
+      [general.name, 2_000_000n, null, 2_000_000n],
+    ]);
+
+    const sheetTotal = rows.reduce((sum, row) => sum + cents(row[net]), 0n);
+    const incomes = rows.reduce((sum, row) => sum + (pesos(row[income]) ?? 0n), 0n);
+    const expenses = rows.reduce((sum, row) => sum + (pesos(row[expense]) ?? 0n), 0n);
+    expect(incomes - expenses).toBe(sheetTotal);
+    const appBook = await getLedger(db, a.treasurerId);
+    const overview = await getFundsOverview(db, a.treasurerId);
+    const outflows = body(book, 'Salidas').reduce((sum, row) => sum + cents(row[columnOf('Salidas', 'Monto')]), 0n);
+    expect(outflows).toBe(6_000_000n);
+    expect(sheetTotal).toBe(appBook.total + overview.total + outflows);
+
+    const totals = new Map(body(book, 'Totales').map((row) => [row[0] as string, cents(row[1])]));
+    expect(totals.get('Saldo de los fondos')).toBe(appBook.total + overview.total);
+    expect(totals.get('Salidas de los fondos')).toBe(outflows);
+    expect(totals.get('Suma de la columna Neto del Libro')).toBe(sheetTotal);
   });
 
   it('writes the funds with their balance as the app shows it, and the rest of the sheets', async () => {
