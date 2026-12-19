@@ -31,14 +31,14 @@ function details(tag: string) {
 }
 
 async function fill(page: Page, data: ReturnType<typeof details>, email = data.email) {
-  await page.getByLabel('Nombre de la iglesia').fill(data.church);
-  await page.getByLabel('Ciudad').fill('Ciudad de Prueba');
-  await page.getByLabel('Teléfono').fill('300 000 0000');
-  await page.getByLabel('Dirección').fill('Calle 1 # 2-3');
-  await page.getByLabel('Correo de la iglesia').fill('iglesia@ejemplo.test');
-  await page.getByLabel('Representante legal o pastor responsable').fill('Pastor Ejemplo');
-  await page.getByLabel('Su nombre').fill(data.treasurer);
-  await page.getByLabel('Su correo').fill(email);
+  await page.getByLabel('Nombre de la iglesia', { exact: true }).fill(data.church);
+  await page.getByLabel('Ciudad', { exact: true }).fill('Ciudad de Prueba');
+  await page.getByLabel('Teléfono', { exact: true }).fill('300 000 0000');
+  await page.getByLabel('Dirección', { exact: true }).fill('Calle 1 # 2-3');
+  await page.getByLabel('Correo de la iglesia', { exact: true }).fill('iglesia@ejemplo.test');
+  await page.getByLabel('Representante legal o pastor responsable', { exact: true }).fill('Pastor Ejemplo');
+  await page.getByLabel('Su nombre', { exact: true }).fill(data.treasurer);
+  await page.getByLabel('Su correo', { exact: true }).fill(email);
   await page.getByLabel('Clave', { exact: true }).fill(data.password);
 }
 
@@ -77,17 +77,23 @@ test('a church registers itself, waits in review and enters Inicio once it is ac
   await page.getByRole('checkbox').nth(2).check();
   await page.getByRole('button', { name: 'Registrar la iglesia' }).click();
 
-  await expect(page.getByText('Falta: marcar el aviso de Alfolí y usar otro correo.')).toBeVisible();
+  await expect(page.getByText('Falta: marcar el aviso de Alfolí.')).toBeVisible();
   await expect(page.getByText('Marque esta casilla para terminar.')).toHaveCount(1);
-  await expect(page.getByText('Ese correo ya tiene cuenta en Alfolí. Entre con él o use otro.')).toBeVisible();
-  await expect(page.getByLabel('Su correo')).toHaveAttribute('aria-invalid', 'true');
-  await expect(page.getByLabel('Nombre de la iglesia')).toHaveValue(data.church);
+  await expect(page.getByLabel('Nombre de la iglesia', { exact: true })).toHaveValue(data.church);
   await expect(page.getByLabel('Clave', { exact: true })).toHaveValue(data.password);
   await expect(page).toHaveURL(/\/registro$/);
   await expectNoSidewaysScroll(page);
 
-  await page.getByLabel('Su correo').fill(data.email);
   await page.getByRole('checkbox').nth(1).check();
+  await expect(page.getByText('Marque esta casilla para terminar.')).toHaveCount(0);
+  await page.getByRole('button', { name: 'Registrar la iglesia' }).click();
+  await expect(page.getByText('Falta: usar otro correo.')).toBeVisible();
+  await expect(page.getByText('Ese correo ya tiene cuenta en Alfolí. Entre con él o use otro.')).toBeVisible();
+  await expect(page.getByLabel('Su correo', { exact: true })).toHaveAttribute('aria-invalid', 'true');
+  await expect(page).toHaveURL(/\/registro$/);
+  await expectNoSidewaysScroll(page);
+
+  await page.getByLabel('Su correo', { exact: true }).fill(data.email);
   await page.getByRole('button', { name: 'Registrar la iglesia' }).click();
 
   await expect(page).toHaveURL(/\/$/);
