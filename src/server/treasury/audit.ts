@@ -128,6 +128,19 @@ async function deletedTitles(tx: Tx, ids: string[]): Promise<Record<string, stri
   );
 }
 
+const EXPORT_BATCH = 500;
+
+export async function* auditRowsNewestFirst(tx: Tx, batch = EXPORT_BATCH): AsyncGenerator<AuditRow> {
+  let before: bigint | undefined;
+  for (;;) {
+    const logs = await loadLogs(tx, before === undefined ? {} : { seq: { lt: before } }, batch);
+    if (logs.length === 0) return;
+    yield* await toRows(tx, logs);
+    if (logs.length < batch) return;
+    before = logs[logs.length - 1].seq;
+  }
+}
+
 const auditWhere = ({ userId, topics, ...range }: AuditFilters): Prisma.AuditLogWhereInput => ({
   ...(userId && { userId }),
   ...(topics && { entity: { in: entitiesOf(topics) } }),

@@ -99,6 +99,7 @@ export const NOT_WRITES = new Set([
   'getHome',
   'getChurchDetails',
   'listAuditLog',
+  'auditRowsNewestFirst',
   'getAuditEntry',
   'getFundLedger',
   'getFundLedgerPage',

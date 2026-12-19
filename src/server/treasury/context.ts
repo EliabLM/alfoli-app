@@ -31,7 +31,7 @@ export class EarlierSubmissionError extends TreasuryError {
 
 export type Context = { tx: Tx; churchId: string; userId: string; role: MembershipRole };
 
-export function inChurchOf<T>(db: Db, userId: string, fn: (context: Context) => Promise<T>): Promise<T> {
+export function inChurchOf<T>(db: Db, userId: string, fn: (context: Context) => Promise<T>, timeout?: number): Promise<T> {
   return db.$transaction(async (tx) => {
     await tx.$executeRaw`SELECT set_config('app.user_id', ${userId}, true)`;
     const membership = await tx.membership.findFirst({
@@ -42,7 +42,7 @@ export function inChurchOf<T>(db: Db, userId: string, fn: (context: Context) => 
     if (!membership) throw new NotAllowedError('Su usuario no pertenece a ninguna iglesia.');
     await enterChurch(tx, membership.churchId);
     return fn({ tx, churchId: membership.churchId, userId, role: membership.role });
-  });
+  }, timeout === undefined ? undefined : { timeout });
 }
 
 export async function requireActiveChurch(tx: Tx, churchId: string): Promise<void> {
@@ -51,11 +51,16 @@ export async function requireActiveChurch(tx: Tx, churchId: string): Promise<voi
   if (rejection) throw new NotAllowedError(rejection);
 }
 
-export function inActiveChurchOf<T>(db: Db, userId: string, fn: (context: Context) => Promise<T>): Promise<T> {
-  return inChurchOf(db, userId, async (context) => {
-    await requireActiveChurch(context.tx, context.churchId);
-    return fn(context);
-  });
+export function inActiveChurchOf<T>(db: Db, userId: string, fn: (context: Context) => Promise<T>, timeout?: number): Promise<T> {
+  return inChurchOf(
+    db,
+    userId,
+    async (context) => {
+      await requireActiveChurch(context.tx, context.churchId);
+      return fn(context);
+    },
+    timeout,
+  );
 }
 
 export type WriteContext = {
