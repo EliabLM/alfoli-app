@@ -45,6 +45,7 @@ Busca la zona que vas a tocar y lee sus ADR antes de cambiar código. Un ADR pue
 - [0078](0078-la-copia-en-excel-es-una-lectura-que-queda-en-la-bitacora.md): La copia en Excel es una lectura que queda en la bitácora
 - [0079](0079-las-paginas-publicas-buscan-la-iglesia-por-su-identificador-corto.md): Las páginas públicas buscan la iglesia por su identificador corto
 - [0080](0080-el-registro-de-una-iglesia-es-un-alta-propia-con-limite.md): El registro de una iglesia es un alta propia, con límite por IP
+- [0081](0081-los-primeros-pasos-se-marcan-con-los-datos-y-la-guia-se-cierra-a-mano.md): Los primeros pasos se marcan con los datos y la guía se cierra a mano
 
 ## Servidor y base de datos
 
@@ -103,6 +104,7 @@ Busca la zona que vas a tocar y lee sus ADR antes de cambiar código. Un ADR pue
 - [0078](0078-la-copia-en-excel-es-una-lectura-que-queda-en-la-bitacora.md): La copia en Excel es una lectura que queda en la bitácora
 - [0079](0079-las-paginas-publicas-buscan-la-iglesia-por-su-identificador-corto.md): Las páginas públicas buscan la iglesia por su identificador corto
 - [0080](0080-el-registro-de-una-iglesia-es-un-alta-propia-con-limite.md): El registro de una iglesia es un alta propia, con límite por IP
+- [0081](0081-los-primeros-pasos-se-marcan-con-los-datos-y-la-guia-se-cierra-a-mano.md): Los primeros pasos se marcan con los datos y la guía se cierra a mano
 
 ## Pantallas de Conciliación y Libro
 
@@ -245,6 +247,7 @@ El resto de `src/app`
 - [0078](0078-la-copia-en-excel-es-una-lectura-que-queda-en-la-bitacora.md): La copia en Excel es una lectura que queda en la bitácora
 - [0079](0079-las-paginas-publicas-buscan-la-iglesia-por-su-identificador-corto.md): Las páginas públicas buscan la iglesia por su identificador corto
 - [0080](0080-el-registro-de-una-iglesia-es-un-alta-propia-con-limite.md): El registro de una iglesia es un alta propia, con límite por IP
+- [0081](0081-los-primeros-pasos-se-marcan-con-los-datos-y-la-guia-se-cierra-a-mano.md): Los primeros pasos se marcan con los datos y la guía se cierra a mano
 
 ## Componentes compartidos
 
