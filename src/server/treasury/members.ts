@@ -16,7 +16,7 @@ import type { Page } from '@/domain/pagination';
 import { localDate } from '@/domain/time';
 import type { Db } from '../db';
 import type { Tx } from '../tenancy';
-import { asTreasurer, changedFields, inChurchOf, orThrow, orTaken, type WriteContext } from './context';
+import { asTreasurer, changedFields, inChurchOf, orThrow, orTaken, TreasuryError, type WriteContext } from './context';
 
 const NAME_TAKEN = 'Ya hay un miembro con ese nombre.';
 
@@ -120,7 +120,7 @@ export function updateMember(
   db: Db,
   userId: string,
   id: string,
-  input: { name: string; type: string },
+  input: { name: string; type: string; claim?: boolean },
 ): Promise<Member> {
   return asTreasurer(db, userId, async (context) =>
     saveChange(context, planMemberUpdate(await loadMembers(context.tx), id, input), () => 'member.updated'),
@@ -133,6 +133,12 @@ export function setMemberActive(db: Db, userId: string, id: string, active: bool
       after.active ? 'member.activated' : 'member.deactivated',
     ),
   );
+}
+
+export function setMemberClaim(db: Db, userId: string, id: string, claim: boolean): Promise<Member> {
+  return asTreasurer(db, userId, async () => {
+    throw new TreasuryError([`Sin implementar: ${id} ${claim} ${userId}`]);
+  });
 }
 
 export type MemberHistoryRequest = Pick<HistoryPageRequest, 'filters' | 'after' | 'size'> & { now?: Date };
