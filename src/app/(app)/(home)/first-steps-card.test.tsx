@@ -101,7 +101,7 @@ describe('la tarjeta de primeros pasos', () => {
 
     fireEvent.click(screen.getByRole('button', { name: 'Cerrar la guía de primeros pasos' }));
 
-    await screen.findByText('Cerró la guía. No vuelve a aparecer.');
+    await screen.findByText('Cerró la guía. No volverá a aparecer.');
     expect(close).toHaveBeenCalledTimes(1);
     expect(screen.queryByRole('region', { name: 'Primeros pasos' })).toBeNull();
   });
@@ -113,6 +113,6 @@ describe('la tarjeta de primeros pasos', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Cerrar la guía de primeros pasos' }));
 
     await waitFor(() => expect(card.getByRole('alert').textContent).toBe('Solo el tesorero puede hacer cambios.'));
-    expect(screen.queryByText('Cerró la guía. No vuelve a aparecer.')).toBeNull();
+    expect(screen.queryByText('Cerró la guía. No volverá a aparecer.')).toBeNull();
   });
 });

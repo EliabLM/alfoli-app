@@ -88,7 +88,7 @@ test('closing the guide removes it for good and leaves it in the log', async ({ 
 
   await guide(page).getByRole('button', { name: 'Cerrar la guía de primeros pasos' }).click();
 
-  await expect(page.getByRole('status')).toHaveText('Cerró la guía. No vuelve a aparecer.');
+  await expect(page.getByRole('status')).toHaveText('Cerró la guía. No volverá a aparecer.');
   await expect(guide(page)).toHaveCount(0);
   await page.reload();
   await expect(page.getByRole('heading', { name: church.name })).toBeVisible();

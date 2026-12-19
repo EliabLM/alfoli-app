@@ -55,7 +55,7 @@ export function FirstStepsCard({ view, enabled, close }: FirstStepsCardProps) {
   const [justClosed, setJustClosed] = useState(false);
   useOnAccepted(state, () => setJustClosed(true));
 
-  if (justClosed) return <SavedToast onDone={() => setJustClosed(false)}>Cerró la guía. No vuelve a aparecer.</SavedToast>;
+  if (justClosed) return <SavedToast onDone={() => setJustClosed(false)}>Cerró la guía. No volverá a aparecer.</SavedToast>;
   if (!view) return null;
 
   return (
