@@ -1,11 +1,10 @@
+import { purgeDate } from './church-details';
+import { localDate } from './time';
+
 export function purgeIsDue(withdrawnAt: Date, now: Date): boolean {
-  void withdrawnAt;
-  void now;
-  return false;
+  return localDate(now) >= purgeDate(withdrawnAt);
 }
 
 export function reactivationIsOpen(withdrawnAt: Date, now: Date): boolean {
-  void withdrawnAt;
-  void now;
-  return false;
+  return !purgeIsDue(withdrawnAt, now);
 }
