@@ -4,6 +4,7 @@ import { queryFromPage } from '@/domain/query-filters';
 import { dayLabel, localDate } from '@/domain/time';
 import { requireAppAccess } from '@/server/current';
 import { getDb } from '@/server/db';
+import { getEnabledFlags } from '@/server/page-flags';
 import { getReconciliations, listFunds, listLineItems, listMembers, listMinistries } from '@/server/treasury';
 import { loadLedgerAction } from '../actions';
 import { LedgerView } from '../ledger-view';
@@ -18,13 +19,14 @@ export default async function LedgerPage({ searchParams }: { searchParams: Promi
   const query = queryFromPage(await searchParams);
   const db = getDb();
   const userId = current.user.id;
-  const [book, funds, reconciliations, ministries, lineItems, members] = await Promise.all([
+  const [book, funds, reconciliations, ministries, lineItems, members, enabled] = await Promise.all([
     loadBook(userId, { query }),
     listFunds(db, userId),
     getReconciliations(db, userId),
     listMinistries(db, userId, { activeOnly: true }),
     listLineItems(db, userId, { activeOnly: true }),
     canWrite ? listMembers(db, userId) : Promise.resolve([]),
+    getEnabledFlags(),
   ]);
   const options = (items: { id: string; name: string }[]) => items.map(({ id, name }) => ({ id, name }));
   const today = localDate(new Date());
@@ -47,6 +49,7 @@ export default async function LedgerPage({ searchParams }: { searchParams: Promi
       today={today}
       incomeDate={reconciliations.incomeDate}
       load={loadLedgerAction}
+      downloadable={enabled.has('table-download')}
     />
   );
 }
