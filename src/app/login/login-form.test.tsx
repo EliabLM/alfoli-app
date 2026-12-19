@@ -3,10 +3,17 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { LoginForm } from './login-form';
 
 const signIn = vi.hoisted(() => vi.fn());
-vi.mock('@/lib/auth-client', () => ({ authClient: { signIn: { email: signIn } } }));
-vi.mock('next/navigation', () => ({ useRouter: () => ({ replace: vi.fn(), refresh: vi.fn() }) }));
+const signOut = vi.hoisted(() => vi.fn());
+const notice = vi.hoisted(() => vi.fn());
+const replace = vi.hoisted(() => vi.fn());
+vi.mock('@/lib/auth-client', () => ({ authClient: { signIn: { email: signIn }, signOut } }));
+vi.mock('next/navigation', () => ({ useRouter: () => ({ replace, refresh: vi.fn() }) }));
+vi.mock('./actions', () => ({ withdrawalNoticeAction: notice }));
 
-afterEach(cleanup);
+afterEach(() => {
+  cleanup();
+  vi.clearAllMocks();
+});
 
 async function enterWith(status: number) {
   signIn.mockResolvedValue({ error: { status } });
@@ -47,5 +54,49 @@ describe('LoginForm sin conexión (issue 308)', () => {
 
     expect((await screen.findByRole('alert')).textContent).toBe('No pudimos entrar. Revise la conexión e intente de nuevo.');
     expect(screen.getByRole<HTMLButtonElement>('button', { name: 'Entrar' }).disabled).toBe(false);
+  });
+});
+
+describe('LoginForm con una iglesia retirada (issue 380)', () => {
+  const WITHDRAWN = 'Iglesia Monte de Prueba ya no usa Alfolí. Sus datos se borran el 14 de febrero de 2027.';
+
+  async function enterCorrectly() {
+    signIn.mockResolvedValue({ error: null });
+    signOut.mockResolvedValue({});
+    render(<LoginForm />);
+    fireEvent.change(screen.getByLabelText('Correo'), { target: { value: 'ana@ejemplo.test' } });
+    fireEvent.change(screen.getByLabelText('Clave'), { target: { value: 'clave-inventada-1' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Entrar' }));
+  }
+
+  it('shows the notice with the day of the deletion, closes the session and keeps the email', async () => {
+    notice.mockResolvedValue(WITHDRAWN);
+
+    await enterCorrectly();
+
+    expect((await screen.findByRole('alert')).textContent).toBe(WITHDRAWN);
+    expect(signOut).toHaveBeenCalledTimes(1);
+    expect(replace).not.toHaveBeenCalled();
+    expect(screen.getByLabelText<HTMLInputElement>('Correo').value).toBe('ana@ejemplo.test');
+    expect(screen.getByRole<HTMLButtonElement>('button', { name: 'Entrar' }).disabled).toBe(false);
+  });
+
+  it('goes to the app as always when there is no notice', async () => {
+    notice.mockResolvedValue(null);
+
+    await enterCorrectly();
+
+    await vi.waitFor(() => expect(replace).toHaveBeenCalledWith('/'));
+    expect(signOut).not.toHaveBeenCalled();
+    expect(screen.queryByRole('alert')).toBeNull();
+  });
+
+  it('goes to the app if the check fails, so the withdrawn screen still shows', async () => {
+    notice.mockRejectedValue(new Error('sin conexión'));
+
+    await enterCorrectly();
+
+    await vi.waitFor(() => expect(replace).toHaveBeenCalledWith('/'));
+    expect(signOut).not.toHaveBeenCalled();
   });
 });
