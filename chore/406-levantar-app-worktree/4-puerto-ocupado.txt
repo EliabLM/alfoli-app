@@ -1,0 +1,5 @@
+(otro proceso, PID 1626052, tiene el 3201 desde otro directorio)
+$ pnpm verify up
+El puerto 3201 ya lo tiene el proceso 1626052 (node -e require('net').createServer().listen(3201,'127.0.0.1')), del worktree /home/ubuntu/proyectos/alfoli-app. No lo apagué: si es tuyo, apágalo con «pnpm verify down» desde ese worktree.
+(código de salida: 3)
+el proceso 1626052 sigue vivo: sí
