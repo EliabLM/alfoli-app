@@ -42,8 +42,8 @@ Antes de trabajar, lee `GLOSSARY.md` y `docs/agents/` (issue tracker, etiquetas 
 | Datos de la iglesia | `ChurchDetails` (`nit`, `city`, `address`, `phone`, `email`, `representative`, `contact`) |
 | Copia en Excel | `ChurchExport` |
 | Hoja Totales (de la copia en Excel) | `TOTALS_SHEET` |
-| Descarga de la tabla | `TableDownload` (`tableSheet`; flag `table-download`; acción `church.tableDownloaded`; rutas `/libro/descargar` y `/fondos/[id]/descargar`) |
-| Hoja impresa | `PrintedSheet` (lo que arma `tableSheet` con el destino `PRINT`; la vista, `LedgerPrintSheet`, del Libro y del Libro del fondo) |
+| Descarga de la tabla | `TableDownload` (`tableSheet`; flag `table-download`; acción `church.tableDownloaded`; rutas `/libro/descargar`, `/fondos/[id]/descargar` y `/miembros/descargar`) |
+| Hoja impresa | `PrintedSheet` (lo que arma `tableSheet` con el destino `PRINT`; la vista, `LedgerPrintSheet`, del Libro y del Libro del fondo; la de Miembros, `PrintedMembersSheet` y `MembersPrintSheet`) |
 | Estado de la iglesia | `ChurchStatus` (`PENDING` en revisión, `ACTIVE` activa, `WITHDRAWN` retirada) |
 | Registro de una iglesia | `ChurchSignup` (flag `church-signup`, página `/registro`) |
 | Activación (de la iglesia) | `activatedAt` (comando `church:activate`) |

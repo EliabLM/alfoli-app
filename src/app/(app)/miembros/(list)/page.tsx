@@ -5,6 +5,7 @@ import { requireAppAccess } from '@/server/current';
 import { getEnabledFlags } from '@/server/page-flags';
 import { changeMemberAction, createMemberAction, loadMembersAction, loadMembersPageAction, updateMemberAction } from '../actions';
 import { loadMembers } from '../load-members';
+import { printMembersAction } from '../print-action';
 import { MembersView } from '../members-view';
 
 export const metadata: Metadata = { title: 'Miembros' };
@@ -23,6 +24,8 @@ export default async function MiembrosPage({ searchParams }: { searchParams: Pro
         canWrite={current.church.role === 'TREASURER'}
         authorizationTemplate={!enabled.has('legal-texts')}
         claims={enabled.has('member-claim')}
+        downloadable={enabled.has('table-download')}
+        print={printMembersAction}
         actions={{ create: createMemberAction, update: updateMemberAction, change: changeMemberAction, load: loadMembersAction, page: loadMembersPageAction }}
       />
     </main>

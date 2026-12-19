@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { memberPage } from './member-page';
+import { memberPage, memberSelection } from './member-page';
 import type { Member } from './members';
 
 const member = (name: string, active = true): Member => ({ id: name, name, type: 'PERSON', active });
@@ -69,5 +69,24 @@ describe('memberPage', () => {
     for (const after of ['nada', '{}', '[1,2]', 'null']) {
       expect(names(memberPage(many, { after }).page.rows)).toEqual(names(many.slice(0, 30)));
     }
+  });
+});
+
+describe('memberSelection', () => {
+  const some = [member('Ana Inventada'), member('Ana Beltrán', false), member('Pedro Ríos')];
+
+  it('gives everyone who meets the search and the status, in the order of the list and with no page', () => {
+    expect(names(memberSelection(many))).toEqual(names(many));
+    expect(names(memberSelection(some, { search: 'ana' }))).toEqual(['Ana Beltrán', 'Ana Inventada']);
+    expect(names(memberSelection(some, { search: 'ana', status: 'ACTIVE' }))).toEqual(['Ana Inventada']);
+    expect(names(memberSelection(some, { status: 'INACTIVE' }))).toEqual(['Ana Beltrán']);
+  });
+
+  it('is the same as what the pages add up to', () => {
+    const filters = { search: 'persona a' };
+    const first = memberPage(shuffled, { filters });
+    const second = memberPage(shuffled, { filters, after: first.page.nextCursor! });
+    const third = memberPage(shuffled, { filters, after: second.page.nextCursor! });
+    expect(names(memberSelection(shuffled, filters))).toEqual(names([...first.page.rows, ...second.page.rows, ...third.page.rows]));
   });
 });

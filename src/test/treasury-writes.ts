@@ -85,6 +85,7 @@ export const NOT_WRITES = new Set([
   'listLineItems',
   'listMembers',
   'listMemberSummaries',
+  'withTithes',
   'getMemberPage',
   'getMemberHistory',
   'listTeam',

@@ -1,15 +1,15 @@
 import type { PrintedRow, PrintedSheet } from '@/domain/table-download';
 import { cn } from '@/lib/utils';
 
-const CELL = 'border-b border-border px-1.5 py-1 align-top';
-const HEAD = 'border-b-[1.5px] border-foreground px-1.5 py-1 text-left align-bottom font-semibold';
-const AMOUNT = 'text-right whitespace-nowrap tabular-nums';
+export const CELL = 'border-b border-border px-1.5 py-1 align-top';
+export const HEAD = 'border-b-[1.5px] border-foreground px-1.5 py-1 text-left align-bottom font-semibold';
+export const AMOUNT = 'text-right whitespace-nowrap tabular-nums';
 
 const cssText = (text: string) => JSON.stringify(text.replace(/[\p{Cc}\p{Zl}\p{Zp}]/gu, ' '));
 
 const MARGIN_BOX = 'font-size: 10.5px; color: black; font-family: Inter, system-ui, sans-serif;';
 
-function pageRules({ church, short }: Pick<PrintedSheet, 'church' | 'short'>): string {
+export function pageRules({ church, short }: Pick<PrintedSheet, 'church' | 'short'>): string {
   return `
 @page {
   @top-left { content: ${cssText(`${short} · sigue`)}; ${MARGIN_BOX} vertical-align: bottom; padding-bottom: 3mm; }
@@ -42,8 +42,25 @@ const LAYOUTS = {
   FUND_LEDGER: { account: false, income: 'Entra', expense: 'Sale', net: 'Neto (entra − sale)', amount: 'w-[92px]', balance: 'w-[100px]' },
 } as const;
 
-export function LedgerPrintSheet({ sheet }: { sheet: PrintedSheet }) {
+type Heading = { heading: string[]; note: string | null; notice: string };
+
+export function SheetHeader({ sheet }: { sheet: Heading }) {
   const [churchLine, table, filters, generated] = sheet.heading;
+  return (
+    <header className="flex flex-col gap-[3px] border-b-2 border-foreground pb-2.5">
+      <span className="text-[11px] tracking-wide uppercase">{churchLine}</span>
+      <h1 className="font-serif text-2xl leading-[30px] font-semibold">{table}</h1>
+      <span className="text-[13px]">
+        <b>Filtros:</b> {filters.replace(/^Filtros:\s*/, '')}
+      </span>
+      <span>{generated}</span>
+      {sheet.note && <i>{sheet.note}</i>}
+      <span className="mt-1.5 self-start border border-foreground px-2 py-[3px] font-bold">{sheet.notice}</span>
+    </header>
+  );
+}
+
+export function LedgerPrintSheet({ sheet }: { sheet: PrintedSheet }) {
   const { balance, totals } = sheet;
   const layout = LAYOUTS[sheet.layout];
   const lead = layout.account ? 4 : 2;
@@ -51,16 +68,7 @@ export function LedgerPrintSheet({ sheet }: { sheet: PrintedSheet }) {
   return (
     <article aria-label="Hoja impresa" data-print-sheet className="hidden bg-background text-[11.5px] leading-4 text-foreground print:block">
       <style>{pageRules(sheet)}</style>
-      <header className="flex flex-col gap-[3px] border-b-2 border-foreground pb-2.5">
-        <span className="text-[11px] tracking-wide uppercase">{churchLine}</span>
-        <h1 className="font-serif text-2xl leading-[30px] font-semibold">{table}</h1>
-        <span className="text-[13px]">
-          <b>Filtros:</b> {filters.replace(/^Filtros:\s*/, '')}
-        </span>
-        <span>{generated}</span>
-        {sheet.note && <i>{sheet.note}</i>}
-        <span className="mt-1.5 self-start border border-foreground px-2 py-[3px] font-bold">{sheet.notice}</span>
-      </header>
+      <SheetHeader sheet={sheet} />
       <table className="mt-3.5 w-full table-fixed border-collapse">
         <thead>
           <tr>

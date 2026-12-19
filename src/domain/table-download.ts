@@ -5,6 +5,8 @@ import type { FundLedgerRow } from './fund-ledger';
 import { FUND_SIDES, type FundLedgerFilters } from './fund-ledger-filters';
 import type { LedgerRow } from './ledger';
 import { rowLegs, type FilterOptions, type LedgerFilters, type RowLeg } from './ledger-filters';
+import type { MemberFilters } from './member-filters';
+import { MEMBER_TYPE_LABELS, type Member, type TitheFigures } from './members';
 import { formatPesos, groupPesos, type Cents } from './money';
 import { onlySet } from './query-filters';
 import { clockLabel, dayLabel, localDate, longDayLabel } from './time';
@@ -34,6 +36,12 @@ export type FundLedgerDownload = {
 
 export type DownloadRequest = LedgerDownload | FundLedgerDownload;
 
+export type MemberDownloadRow = Member & TitheFigures;
+
+export type MembersDownload = { table: 'MEMBERS'; rows: readonly MemberDownloadRow[]; filters: MemberFilters; claims: boolean };
+
+export type MemberSums = { tithes: number; total: Cents };
+
 export type TableSums = { income: Cents; expense: Cents; net: Cents };
 
 export type TableSheet = {
@@ -44,7 +52,7 @@ export type TableSheet = {
   rows: Cell[][];
   totals: Cell[];
   net: Cell[] | null;
-  sums: TableSums;
+  sums: TableSums | MemberSums;
   count: number;
 };
 
@@ -82,12 +90,41 @@ export type PrintedSheet = {
 
 export type PrintDownload = { ok: true; sheet: PrintedSheet } | { ok: false; error: string };
 
+export type PrintedMember = {
+  name: string;
+  type: string;
+  tithes: string;
+  lastTithe: string;
+  total: string;
+  status: string;
+  mark: string | null;
+};
+
+export type PrintedMembersSheet = {
+  layout: 'MEMBERS';
+  name: string;
+  church: string;
+  short: string;
+  heading: string[];
+  note: null;
+  notice: string;
+  rows: PrintedMember[];
+  totals: { label: string; tithes: string; total: string };
+  count: number;
+};
+
+export type MembersPrintDownload = { ok: true; sheet: PrintedMembersSheet } | { ok: false; error: string };
+
 const TABLE_NAMES: Record<DownloadTable, string> = { LEDGER: 'Libro', FUND_LEDGER: 'Libro del fondo' };
+
+const MEMBERS_NAME = 'Miembros';
 
 const NOUNS: Record<DownloadTable, readonly [string, string]> = {
   LEDGER: ['movimiento', 'movimientos'],
   FUND_LEDGER: ['movimiento', 'movimientos'],
 };
+
+const MEMBER_NOUN = ['miembro', 'miembros'] as const;
 
 const EXTENSIONS = { EXCEL: '.xlsx' } as const;
 
@@ -139,14 +176,21 @@ const titleOf = (request: DownloadRequest): string =>
 
 const countOf = (count: number, [one, many]: readonly [string, string]) => `${groupPesos(String(count), { allowZero: true })} ${count === 1 ? one : many}`;
 
-function headingOf(request: DownloadRequest, count: number, { church, author, at }: DownloadContext): string[] {
-  const filters = wordsOf(request);
+type HeadingParts = { title: string; words: string; count: number; noun: readonly [string, string]; order: string };
+
+function headingFrom({ title, words, count, noun, order }: HeadingParts, { church, author, at }: DownloadContext): string[] {
   return [
     [church.name, church.nit && `NIT ${church.nit}`, church.city].filter(Boolean).join(' · '),
-    titleOf(request),
-    `Filtros: ${filters || 'ninguno'}`,
-    `Generada el ${longDayLabel(localDate(at))} a las ${clockLabel(at)} por ${author.name}, ${ROLE_WORDS[author.role]} · ${countOf(count, NOUNS[request.table])}, de la más vieja a la más reciente.`,
+    title,
+    `Filtros: ${words || 'ninguno'}`,
+    `Generada el ${longDayLabel(localDate(at))} a las ${clockLabel(at)} por ${author.name}, ${ROLE_WORDS[author.role]} · ${countOf(count, noun)}${order}`,
   ];
+}
+
+const ORDER = ', de la más vieja a la más reciente.';
+
+function headingOf(request: DownloadRequest, count: number, context: DownloadContext): string[] {
+  return headingFrom({ title: titleOf(request), words: wordsOf(request), count, noun: NOUNS[request.table], order: ORDER }, context);
 }
 
 function fileNameOf(request: DownloadRequest, destination: 'EXCEL', churchName: string): string {
@@ -347,13 +391,102 @@ function fundPrinted(request: FundLedgerDownload, context: DownloadContext): Pri
   return printedFrom(shared, context, TABLE_NAMES.FUND_LEDGER, 'FUND_LEDGER', rows);
 }
 
-export function tableSheet(request: DownloadRequest, destination: 'EXCEL', context: DownloadContext): TableDownload;
+const MEMBER_STATUS_WORDS = { ACTIVE: 'Activos', INACTIVE: 'Desactivados' } as const;
+
+function memberFiltersInWords({ search, status }: MemberFilters): string {
+  return [search?.trim() && `Búsqueda «${search.trim()}»`, status && MEMBER_STATUS_WORDS[status]].filter(Boolean).join(' · ');
+}
+
+const CLAIM_MARK = 'Reclamo en trámite';
+
+const MEMBER_COLUMNS: readonly Column[] = [
+  { header: 'Nombre', width: 34, kind: 'text' },
+  { header: 'Tipo', width: 12, kind: 'text' },
+  { header: 'Diezmos', width: 10, kind: 'text' },
+  { header: 'Último diezmo', width: 15, kind: 'day' },
+  { header: 'Total', width: 16, kind: 'pesos' },
+  { header: 'Estado', width: 14, kind: 'text' },
+];
+
+const CLAIM_COLUMN: Column = { header: CLAIM_MARK, width: 20, kind: 'text' };
+
+type MemberParts = { count: number; sums: MemberSums; label: string; words: string };
+
+function memberParts({ rows, filters }: MembersDownload): MemberParts {
+  const count = rows.length;
+  return {
+    count,
+    sums: { tithes: rows.reduce((sum, { titheCount }) => sum + titheCount, 0), total: rows.reduce((sum, { total }) => sum + total, 0n) },
+    label: `Totales · ${countOf(count, MEMBER_NOUN)}`,
+    words: memberFiltersInWords(filters),
+  };
+}
+
+const memberHeading = ({ count, words }: MemberParts, context: DownloadContext) =>
+  headingFrom({ title: MEMBERS_NAME, words, count, noun: MEMBER_NOUN, order: '.' }, context);
+
+function membersExcel(request: MembersDownload, context: DownloadContext): TableSheet {
+  const parts = memberParts(request);
+  const columns = request.claims ? [...MEMBER_COLUMNS, CLAIM_COLUMN] : MEMBER_COLUMNS;
+  const totals: Cell[] = columns.map((item) =>
+    item.header === 'Nombre' ? parts.label : item.header === 'Diezmos' ? parts.sums.tithes : item.header === 'Total' ? pesosCell(parts.sums.total) : null,
+  );
+  return {
+    name: MEMBERS_NAME,
+    fileName: `${churchFilePart(context.church.name)}-${MEMBERS_NAME}${EXTENSIONS.EXCEL}`,
+    heading: memberHeading(parts, context),
+    columns,
+    rows: request.rows.map((member) => [
+      member.name,
+      MEMBER_TYPE_LABELS[member.type],
+      member.titheCount,
+      member.lastTitheOn ? dayCell(member.lastTitheOn) : null,
+      pesosCell(member.total),
+      member.active ? 'Activo' : 'Desactivado',
+      ...(request.claims ? [member.claimSince ? 'Sí' : null] : []),
+    ]),
+    totals,
+    net: null,
+    sums: parts.sums,
+    count: parts.count,
+  };
+}
+
+const NOTHING = '—';
+
+function membersPrinted(request: MembersDownload, context: DownloadContext): PrintedMembersSheet {
+  const parts = memberParts(request);
+  return {
+    layout: 'MEMBERS',
+    name: MEMBERS_NAME,
+    church: context.church.name,
+    short: parts.words ? `${MEMBERS_NAME} · ${parts.words}` : MEMBERS_NAME,
+    heading: memberHeading(parts, context),
+    note: null,
+    notice: PRINT_NOTICE,
+    rows: request.rows.map((member) => ({
+      name: member.name,
+      type: MEMBER_TYPE_LABELS[member.type],
+      tithes: String(member.titheCount),
+      lastTithe: member.lastTitheOn ? slashDate(member.lastTitheOn) : NOTHING,
+      total: member.total === 0n ? NOTHING : formatPesos(member.total),
+      status: member.active ? 'Activo' : 'Desactivado',
+      mark: request.claims && member.claimSince ? CLAIM_MARK : null,
+    })),
+    totals: { label: parts.label, tithes: String(parts.sums.tithes), total: formatPesos(parts.sums.total) },
+    count: parts.count,
+  };
+}
+
+export function tableSheet(request: DownloadRequest | MembersDownload, destination: 'EXCEL', context: DownloadContext): TableDownload;
+export function tableSheet(request: MembersDownload, destination: 'PRINT', context: DownloadContext): MembersPrintDownload;
 export function tableSheet(request: DownloadRequest, destination: 'PRINT', context: DownloadContext): PrintDownload;
-export function tableSheet(request: DownloadRequest, destination: Destination, context: DownloadContext): TableDownload | PrintDownload {
+export function tableSheet(request: DownloadRequest | MembersDownload, destination: Destination, context: DownloadContext): TableDownload | PrintDownload | MembersPrintDownload {
   const count = request.rows.length;
   if (count > DOWNLOAD_LIMIT) {
-    return { ok: false, error: `Son ${countOf(count, NOUNS[request.table])}; acote las fechas o los filtros para descargar hasta ${groupPesos(String(DOWNLOAD_LIMIT))}.` };
+    return { ok: false, error: `Son ${countOf(count, request.table === 'MEMBERS' ? MEMBER_NOUN : NOUNS[request.table])}; acote las fechas o los filtros para descargar hasta ${groupPesos(String(DOWNLOAD_LIMIT))}.` };
   }
+  if (request.table === 'MEMBERS') return destination === 'PRINT' ? { ok: true, sheet: membersPrinted(request, context) } : { ok: true, sheet: membersExcel(request, context) };
   if (destination === 'PRINT') return { ok: true, sheet: request.table === 'LEDGER' ? ledgerPrinted(request, context) : fundPrinted(request, context) };
   return { ok: true, sheet: request.table === 'LEDGER' ? ledgerExcel(request, context) : fundExcel(request, context) };
 }
@@ -373,7 +506,11 @@ function ledgerSnapshot({ filters }: LedgerDownload, from: string | undefined, t
   };
 }
 
-export function downloadSnapshot(request: DownloadRequest): Record<string, SnapshotValue> {
+export function downloadSnapshot(request: DownloadRequest | MembersDownload): Record<string, SnapshotValue> {
+  if (request.table === 'MEMBERS') {
+    const { search, status } = request.filters;
+    return Object.fromEntries(Object.entries({ table: request.table, search: search?.trim() || undefined, status }).filter((entry): entry is [string, string] => entry[1] !== undefined));
+  }
   const { from, to } = activeRange(request.filters);
   const values: Record<string, SnapshotValue | undefined> = {
     table: request.table,

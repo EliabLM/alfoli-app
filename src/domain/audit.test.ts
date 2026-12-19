@@ -665,6 +665,20 @@ describe('a flag change in the log of a church', () => {
     ]);
   });
 
+  it('describes the download of the list of members, with its search and status in words (issue 401)', () => {
+    expect(describeAction({ action: 'church.tableDownloaded', after: { table: 'MEMBERS' } })).toMatchObject({
+      sentence: 'descargó la lista de Miembros en Excel',
+      badge: 'Descargó la lista de Miembros en Excel',
+      title: 'Tabla descargada en Excel',
+    });
+    expect(describeChanges(null, { table: 'MEMBERS', search: 'ana', status: 'ACTIVE' }, {}, 'Church')).toEqual([
+      { field: 'Tabla', before: null, after: 'Miembros' },
+      { field: 'Búsqueda', before: null, after: 'ana' },
+      { field: 'Estado', before: null, after: 'Activos' },
+    ]);
+    expect(describeChanges(null, { table: 'MEMBERS', status: 'INACTIVE' }, {}, 'Church')[1]).toEqual({ field: 'Estado', before: null, after: 'Desactivados' });
+  });
+
   it('describes the withdrawal and the reactivation of a church (issue 380)', () => {
     expect(describeAction({ action: 'church.withdrawn' })).toMatchObject({
       sentence: 'retiró la iglesia de Alfolí',
