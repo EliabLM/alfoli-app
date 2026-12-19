@@ -44,6 +44,6 @@ export async function statusScreenExtras(db: Db, userId: string, env: Env = proc
     if (!enabled.has('legal-texts')) return NOTHING;
     return { ...NOTHING, acceptedTexts: await acceptedTextsOf(db, userId, env) };
   }
-  if (!enabled.has('church-withdrawal')) return NOTHING;
+  if (!enabled.has('church-details')) return NOTHING;
   return { ...NOTHING, alfoliEmail: readAlfoliContact(env).contact.email, excelDelivered: true };
 }
