@@ -1,7 +1,7 @@
 import ExcelJS from 'exceljs';
 import type { LedgerFilters } from '@/domain/ledger-filters';
 import { ledgerSelection } from '@/domain/ledger-page';
-import { downloadSnapshot, tableSheet, type DownloadContext } from '@/domain/table-download';
+import { downloadSnapshot, tableSheet, type DownloadContext, type PrintDownload } from '@/domain/table-download';
 import { writeAuditLog } from './audit';
 import type { Db } from './db';
 import { streamedFile, TooManyRowsError, writeSheet, type DownloadFile } from './download';
@@ -39,4 +39,12 @@ export function downloadLedger(db: Db, userId: string, wanted: LedgerFilters, no
       },
     };
   });
+}
+
+export function printLedger(db: Db, userId: string, wanted: LedgerFilters, now = new Date()): Promise<PrintDownload> {
+  void db;
+  void userId;
+  void wanted;
+  void now;
+  return Promise.reject(new Error('Sin hacer'));
 }

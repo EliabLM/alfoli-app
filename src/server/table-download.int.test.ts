@@ -8,7 +8,7 @@ import { auditLog, church as makeChurch, type Church } from '@/test/church';
 import { appPool, ownerPool, resetDatabase } from '@/test/db';
 import { createDb } from './db';
 import { flags } from './flags';
-import { downloadLedger } from './table-download';
+import { downloadLedger, printLedger } from './table-download';
 import {
   closeReconciliation,
   createMinistry,
@@ -298,5 +298,118 @@ describe('downloadLedger', () => {
     for (const church of [a, b]) {
       expect((await auditLog(church.churchId)).filter((entry) => entry.action === 'church.tableDownloaded')).toEqual([]);
     }
+  });
+});
+
+describe('printLedger', () => {
+  const printed = async (userId: string, filters: Parameters<typeof printLedger>[2] = {}) => {
+    const result = await printLedger(db, userId, filters, NOW);
+    if (!result.ok) throw new Error(result.error);
+    return result.sheet;
+  };
+
+  it('gives every movement that meets the filters, oldest first, with the reversals marked and nothing of another church', async () => {
+    const { youth } = await scenario(a, 'Alfa');
+    await scenario(b, 'Beta');
+
+    const sheet = await printed(a.treasurerId, { ministryId: youth.id, ...NOVEMBER });
+
+    expect(sheet.heading).toEqual([
+      'Iglesia A',
+      'Libro',
+      'Filtros: Jóvenes Alfa · 1 al 30 de noviembre de 2026',
+      `Generada el 18 de diciembre de 2026 a las 10:00 a. m. por Tesorero Iglesia A, tesorero · ${ROUTINE + 2} movimientos, de la más vieja a la más reciente.`,
+    ]);
+    expect(sheet.rows).toHaveLength(ROUTINE + 2);
+    expect(sheet.rows.filter((row) => row.title.includes('Beta'))).toEqual([]);
+    const days = sheet.rows.map((row) => row.date.split('/').reverse().join('-'));
+    expect(days).toEqual([...days].sort());
+    expect(days[0]).toBe('2026-11-03');
+    expect(sheet.rows.map((row) => row.mark).filter(Boolean)).toEqual(['Anulado el 20 nov 2026', 'Anulación']);
+    expect(sheet.balance).toBe(false);
+    expect(sheet.note).not.toBeNull();
+
+    const page = await getLedgerPage(db, a.treasurerId, { filters: { ministryId: youth.id, ...NOVEMBER } });
+    expect(page.page.total).toBe(sheet.rows.length);
+    expect(page.page.rows.length).toBe(30);
+  });
+
+  it('says the same as the Excel of the same filters: the rows and the totals', async () => {
+    const { youth } = await scenario(a, 'Alfa');
+    const filters = { ministryId: youth.id, ...NOVEMBER };
+
+    const sheet = await printed(a.treasurerId, filters);
+    const file = await download(a.treasurerId, filters);
+
+    expect(sheet.rows.map((row) => row.title)).toEqual(cell(file, 'Concepto'));
+    expect(sheet.heading).toEqual(file.heading);
+    const money = (text: string) => centsFromDecimal(text.replace('$', '').replaceAll('.', '') + '.00');
+    const at = (header: string) => cents(file.totals[file.headers.indexOf(header)]);
+    expect([money(sheet.totals.income), money(sheet.totals.expense)]).toEqual([at('Ingreso'), at('Gasto')]);
+    expect(sheet.totals.label).toBe(file.totals[0]);
+  });
+
+  it('shows the Saldo of the screen with no filters, and the pastor prints the same rows', async () => {
+    await scenario(a, 'Alfa');
+
+    const treasurer = await printed(a.treasurerId, NOVEMBER);
+    const pastor = await printed(a.pastorId, NOVEMBER);
+
+    expect(treasurer.balance).toBe(true);
+    expect(treasurer.rows.at(-1)!.balance).not.toBeNull();
+    expect(pastor.rows).toEqual(treasurer.rows);
+    expect(pastor.heading[3]).toContain('por Pastor Iglesia A, pastor');
+  });
+
+  it('leaves nothing in the log: seeing the sheet is seeing the screen', async () => {
+    await scenario(a, 'Alfa');
+    const before = await auditLog(a.churchId);
+
+    await printed(a.treasurerId, { kinds: ['EXPENSE'] });
+    await printed(a.pastorId, {});
+
+    expect(await auditLog(a.churchId)).toEqual(before);
+    expect(before.some((entry) => entry.action === 'church.tableDownloaded')).toBe(false);
+  });
+
+  it('refuses more than 5.000 movements with the message of the Excel, and no sheet', async () => {
+    const { general } = await scenario(a, 'Alfa');
+    await inChurchOf(db, a.treasurerId, ({ tx, churchId }) =>
+      tx.entry.createMany({
+        data: Array.from({ length: 5_000 }, (_, index) => ({
+          id: randomUUID(),
+          churchId,
+          type: 'INCOME' as const,
+          incomeClass: 'OFFERING' as const,
+          date: new Date(Date.UTC(2026, 9, 1 + (index % 28))),
+          concept: `Ofrenda ${index}`,
+          amount: '1000.00',
+          fundId: general.id,
+          accountId: a.cashId,
+          recordedBy: a.treasurerId,
+        })),
+      }),
+    );
+
+    await expect(printLedger(db, a.treasurerId, { kinds: ['OFFERING'] }, NOW)).resolves.toEqual({
+      ok: false,
+      error: 'Son 5.001 movimientos; acote las fechas o los filtros para descargar hasta 5.000.',
+    });
+  });
+
+  it('refuses with the flag off and a church that is not active', async () => {
+    await flags.set(owner, { key: 'table-download', enabled: false, churchId: a.churchId, operator: 'ops' });
+    await expect(printLedger(db, a.treasurerId, {}, NOW)).rejects.toBeInstanceOf(NotAllowedError);
+
+    const client = await ownerPool.connect();
+    try {
+      await client.query('BEGIN');
+      await client.query(`SELECT set_config('app.church_id', $1, true)`, [b.churchId]);
+      await client.query(`UPDATE churches SET status = 'PENDING' WHERE id = $1`, [b.churchId]);
+      await client.query('COMMIT');
+    } finally {
+      client.release();
+    }
+    await expect(printLedger(db, b.pastorId, {}, NOW)).rejects.toThrow('Su iglesia está en revisión: todavía no puede registrar nada.');
   });
 });
