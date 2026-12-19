@@ -36,9 +36,39 @@ Copia `.env.example` a `.env` y pon tus valores; los comandos de Prisma y los sc
 | `pnpm lint` | ESLint, tipos y la comprobación de que la regla sin comentarios sigue activa |
 | `pnpm lint:prune` | Baja la base de comentarios (`eslint-suppressions.json`) después de borrar alguno |
 | `pnpm lint:baseline origin/main` | Falla si el total de esa base sube frente a un commit; el CI lo corre contra `main` |
+| `pnpm verify up` / `pnpm verify down` | Levanta la app del worktree en el puerto 3201 con la iglesia de prueba, o la apaga por PID (ver «Verificar un cambio» abajo) |
 | `pnpm test` | Pruebas unitarias y de componentes (Vitest; las `*.test.tsx` corren en jsdom) |
 | `pnpm db:migrate` | Aplica las migraciones |
 | `pnpm test:integration` | Migraciones y pruebas contra PostgreSQL 17 real (vacía la base) |
 | `pnpm build && pnpm test:e2e` | E2E con Playwright (vacía la base) |
 | `docker build --build-arg NODE_VERSION="$(cat .nvmrc)" .` | Imagen de producción (la construye CI; ver [`docs/deployment/coolify.md`](docs/deployment/coolify.md)) |
 | `pnpm church:create --iglesia "<nombre>" --nombre "<tesorero>" --correo <correo>` | Da de alta una iglesia activa y su tesorero; pide la clave sin mostrarla. Acepta los datos de la iglesia con `--ciudad --direccion --telefono --correo-iglesia --representante` (juntos), `--nit` y `--contacto` |
+
+## Verificar un cambio
+
+Antes de abrir un PR, levanta tu cambio y recórrelo (ADR [0086](docs/adr/0086-la-app-se-verifica-en-su-worktree-con-un-solo-comando.md)). Lo que se ve no lo dicen las pruebas.
+
+```bash
+set -a; . ./.env; set +a
+flock /tmp/alfoli-pesado.lock pnpm verify up --flags table-download,excel-export --por <tu-nombre>
+pnpm verify down
+```
+
+- **Qué hace `up`:** aplica las migraciones, siembra la iglesia de prueba con su tesorero y su pastor, enciende los flags de `--flags` en esa iglesia (`--por` queda en la bitácora) y espera a que `/api/health` responda. Imprime la dirección (`http://127.0.0.1:3201`), el PID y los correos y claves de prueba.
+- **La base:** `DATABASE_URL` y `DATABASE_URL_APP` del entorno o del `.env` del worktree; en el VPS, tu base temporal. Se niega si el host no es de esta máquina o si el nombre de la base trae `prod` o `live`.
+- **Puerto 3201:** si otro proceso lo tiene, `up` dice cuál y de qué worktree, y no lo apaga. `--puerto <n>` cambia el puerto.
+- **Apagar:** `pnpm verify down` manda la señal al grupo del PID guardado en `.verify/server.json` (fuera de git) y no termina mientras quede un proceso vivo. Nunca uses `pkill` ni `killall`.
+- **`next start` o `next dev`:** si el worktree tiene un build (`.next/BUILD_ID`) usa `next start`, que es lo liviano; si no, `next dev`, que compila cada ruta la primera vez que se pide. Los dos van con `nice -n 15`. En el VPS, que tiene 2 núcleos y sirve producción, corre `up` con `flock /tmp/alfoli-pesado.lock` como arriba, y haz el build, si lo quieres, con el mismo `flock` y `nice -n 15`.
+- **Entrar y capturar con Playwright:** escribe tu recorrido fuera del repo y llama al ayudante.
+
+```ts
+import { captureBoth, openSession } from '/ruta/del/worktree/scripts/verify/browser';
+
+const { page, close } = await openSession('treasurer');
+await page.goto('http://127.0.0.1:3201/libro');
+await captureBoth(page, '/tmp/evidencia/despues', 'libro');
+await close();
+```
+
+  `openSession('pastor')` entra como el pastor de la iglesia de prueba; `signInAs(page, role)` entra en una página que ya tienes; `captureBoth` saca la página completa a 1366 y a 390 px. Córrelo con `pnpm exec tsx --tsconfig tsconfig.json <tu-guion>.ts` desde el worktree.
+- **Su prueba** (`scripts/verify/verify.int.test.ts`) arranca el comando, espera la respuesta, lo apaga y comprueba que no queda ningún proceso vivo. Corre en el CI con las de integración; en el VPS córrela una sola vez.

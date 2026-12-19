@@ -347,3 +347,7 @@ _Avoid_: tutorial, lista de tareas
 **Contacto de Alfolí**:
 Dirección, ciudad, teléfono y correo de Alfolí como responsable y encargado de los datos. Salen de las variables de entorno `ALFOLI_LEGAL_`, nunca del repo. En el código es `AlfoliContact`.
 _Avoid_: datos de Eliab
+
+**Servidor de verificación**:
+La app levantada desde un worktree para verla funcionar antes de abrir el PR: en el puerto 3201, con la iglesia de prueba y los flags que el dev pida, contra una base de esta máquina. Se levanta con `pnpm verify up` y se apaga por PID con `pnpm verify down` (ADR 0086). En el código es `verify` (`scripts/verify`).
+_Avoid_: entorno de pruebas, staging
