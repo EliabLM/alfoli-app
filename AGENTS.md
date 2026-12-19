@@ -26,7 +26,7 @@ Antes de trabajar, lee `GLOSSARY.md` y `docs/agents/` (issue tracker, etiquetas 
   - **UI:** páginas de Next que solo hablan con el servicio. Sin lógica de dinero.
 - **Libro:** un movimiento pendiente se edita y se borra. Uno conciliado solo se anula, con motivo, y la anulación nace pendiente. Una conciliación cerrada no se reabre (ADR 0002). Los saldos se calculan, no se guardan. Las diferencias y los avisos de fondos nunca bloquean.
 - **Bitácora:** append-only. El rol de la app no tiene `UPDATE` ni `DELETE` sobre ella.
-- **Aviso de privacidad:** toda página nueva va dentro de `src/app/(app)/`, cuyo `layout.tsx` exige el aviso aceptado; toda server action que escriba comprueba también el aviso, porque el layout no la protege.
+- **Aviso de privacidad:** toda página nueva va dentro de `src/app/(app)/`, cuyo `layout.tsx` exige el aviso aceptado (salvo las que no tienen sesión: ingreso, invitación, registro y las públicas); toda server action que escriba comprueba también el aviso, porque el layout no la protege.
 - **Flags:** todo ticket que agrega una función visible o una acción nueva la declara en `src/domain/flag-registry.ts`, la rechaza en el servicio con `flags.require` (o `flags.requirePublic`) y la esconde en la UI (`flag` en `navigation.ts`, `requireFlagOn`, `getEnabledFlags`). Se encienden y apagan con `scripts/flags.ts`, que deja la bitácora. El registro de producción no lleva flags de prueba: las pruebas arman el suyo con `createFlags`. Cómo, con ejemplos: ADR 0075.
 - **Estado de la iglesia:** solo una iglesia `ACTIVE` escribe. Toda escritura de un servicio pasa por `asTreasurer`, `inActiveChurchOf` o `requireActiveChurch`, que la rechaza si está en revisión o retirada (ADR 0076).
 - **Pastores:** solo leen, con detalle.
@@ -42,6 +42,9 @@ Antes de trabajar, lee `GLOSSARY.md` y `docs/agents/` (issue tracker, etiquetas 
 | Datos de la iglesia | `ChurchDetails` (`nit`, `city`, `address`, `phone`, `email`, `representative`, `contact`) |
 | Copia en Excel | `ChurchExport` |
 | Estado de la iglesia | `ChurchStatus` (`PENDING` en revisión, `ACTIVE` activa, `WITHDRAWN` retirada) |
+| Registro de una iglesia | `ChurchSignup` (flag `church-signup`, página `/registro`) |
+| Activación (de la iglesia) | `activatedAt` (comando `church:activate`) |
+| Límite de intentos | `AttemptLimiter` (por IP, en memoria) |
 | Tesorero | `Treasurer` |
 | Pastor | `Pastor` |
 | Miembro | `Member` |

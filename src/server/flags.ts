@@ -53,7 +53,7 @@ async function requireChurch(tx: Tx, churchId: string): Promise<void> {
   if (!(await tx.church.findUnique({ where: { id: churchId }, select: { id: true } }))) throw new FlagChangeError([NO_CHURCH]);
 }
 
-async function ensureSystemUser(tx: Tx): Promise<void> {
+export async function ensureSystemUser(tx: Tx): Promise<void> {
   await tx.user.upsert({
     where: { id: SYSTEM_USER_ID },
     update: {},

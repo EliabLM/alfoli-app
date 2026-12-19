@@ -1,8 +1,10 @@
 # Nadie se registra solo
 
+El registro público de una iglesia ([0080](0080-el-registro-de-una-iglesia-es-un-alta-propia-con-limite.md)) es un alta propia que reúsa la creación de iglesia: el registro abierto de Better Auth sigue apagado y la iglesia nace en revisión.
+
 No hay registro abierto (`disableSignUp`). Un usuario nace de dos formas:
 
-- **El tesorero, con su iglesia,** por el comando `scripts/create-church.ts`. La iglesia, el tesorero y los catálogos iniciales se crean en una transacción. Así se da de alta al piloto sin construir un registro abierto.
+- **El tesorero, con su iglesia,** por el registro público (0080) o por el comando `scripts/create-church.ts`. La iglesia, el tesorero y los catálogos iniciales se crean en una transacción. Así se da de alta al piloto sin construir un registro abierto.
 - **El pastor, por invitación.** El tesorero la crea con el correo y le entrega el enlace. El pastor escribe su nombre y su clave y entra a la iglesia.
 
 En los dos casos la app escribe la credencial igual que Better Auth, para que después se entre con correo y clave.

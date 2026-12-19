@@ -17,6 +17,8 @@
     "postinstall": "prisma generate",
     "db:migrate": "prisma migrate deploy",
     "church:create": "tsx --tsconfig tsconfig.json scripts/create-church.ts",
+    "church:pending": "tsx --tsconfig tsconfig.json scripts/church-pending.ts",
+    "church:activate": "tsx --tsconfig tsconfig.json scripts/church-activate.ts",
     "flags": "tsx --tsconfig tsconfig.json scripts/flags.ts",
     "test": "vitest run --project unit --project component",
     "test:integration": "prisma migrate deploy && vitest run --project integration",

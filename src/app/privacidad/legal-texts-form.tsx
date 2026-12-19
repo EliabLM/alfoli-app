@@ -82,7 +82,7 @@ function heading(props: LegalTextsFormProps, pending: LegalCardView[]): { title:
   };
 }
 
-function Reader({ card, onClose }: { card: LegalCardView; onClose: () => void }) {
+export function Reader({ card, onClose }: { card: Pick<LegalCardView, 'title' | 'version' | 'blocks'>; onClose: () => void }) {
   return (
     <Dialog open onOpenChange={(open) => !open && onClose()}>
       <DialogContent className="h-[calc(100dvh-1.5rem)] max-h-none content-start grid-rows-[auto_minmax(0,1fr)_auto] sm:h-[85dvh] sm:max-w-2xl" closeLabel="Cerrar el texto">

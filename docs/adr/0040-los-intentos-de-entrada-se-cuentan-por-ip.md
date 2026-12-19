@@ -8,4 +8,6 @@ Si hay otro proxy delante, `AUTH_TRUSTED_PROXIES` lleva sus IPs o rangos CIDR, s
 
 `AUTH_SIGN_IN_MAX_ATTEMPTS` sube el límite solo para las pruebas E2E. Todas entran desde una sola IP y la cuenta solo se olvida tras 60 segundos sin intentos, así que el valor de Playwright alcanza para la suite completa y para `--repeat-each`.
 
+El registro de una iglesia lee la IP igual y tiene su propio contador ([0080](0080-el-registro-de-una-iglesia-es-un-alta-propia-con-limite.md)).
+
 Aplica a: `src/server/auth.ts`, `src/server/trusted-proxies.ts` y `playwright.config.ts`.
