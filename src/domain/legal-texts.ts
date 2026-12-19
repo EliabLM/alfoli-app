@@ -1,6 +1,8 @@
 import { ALFOLI_NOTICE_SOURCE } from './legal-text-sources/alfoli-notice';
 import { CHURCH_NOTICE_SOURCE } from './legal-text-sources/church-notice';
 import { TERMS_SOURCE } from './legal-text-sources/terms';
+import { ALFOLI_POLICY_SOURCE } from './legal-text-sources/alfoli-policy';
+import { CHURCH_POLICY_SOURCE } from './legal-text-sources/church-policy';
 
 export const LEGAL_TEXT_TYPES = ['TERMS', 'ALFOLI_NOTICE', 'CHURCH_NOTICE'] as const;
 
@@ -25,12 +27,22 @@ export type ChurchLegalData = {
 
 export type AlfoliContact = { address: string | null; city: string | null; phone: string | null; email: string | null };
 
-export type LegalFields = { church: ChurchLegalData; alfoli: AlfoliContact };
+export type PolicyLinks = { churchPolicy: string | null; alfoliPolicy: string | null };
 
-export type Segment = { text: string; bold?: boolean; kind?: 'church' | 'alfoli' | 'gap' };
+export type LegalFields = { church: ChurchLegalData | null; alfoli: AlfoliContact; links?: PolicyLinks };
+
+export type Segment = { text: string; bold?: boolean; kind?: 'church' | 'alfoli' | 'gap' | 'blank'; href?: string };
+
+export const POLICY_TYPES = ['ALFOLI_POLICY', 'CHURCH_POLICY'] as const;
+
+export type PolicyType = (typeof POLICY_TYPES)[number];
+
+export type RenderableText = LegalTextType | PolicyType;
+
+export type OutlineEntry = { id: string; title: string; level: 2 | 3 };
 
 export type LegalBlock =
-  | { kind: 'heading'; level: 1 | 2 | 3; segments: Segment[] }
+  | { kind: 'heading'; level: 1 | 2 | 3; segments: Segment[]; anchor?: string }
   | { kind: 'paragraph'; segments: Segment[] }
   | { kind: 'list'; ordered: boolean; items: Segment[][] };
 
@@ -40,7 +52,13 @@ export type LegalTextCard = { type: LegalTextType; title: string; summary: strin
 
 export type LegalAcceptancePlan = { ok: true; types: LegalTextType[]; representsChurch: boolean } | { ok: false; errors: string[] };
 
-const SOURCES: Record<LegalTextType, string> = { TERMS: TERMS_SOURCE, ALFOLI_NOTICE: ALFOLI_NOTICE_SOURCE, CHURCH_NOTICE: CHURCH_NOTICE_SOURCE };
+const SOURCES: Record<RenderableText, string> = {
+  TERMS: TERMS_SOURCE,
+  ALFOLI_NOTICE: ALFOLI_NOTICE_SOURCE,
+  CHURCH_NOTICE: CHURCH_NOTICE_SOURCE,
+  ALFOLI_POLICY: ALFOLI_POLICY_SOURCE,
+  CHURCH_POLICY: CHURCH_POLICY_SOURCE,
+};
 
 const SHORT_TITLES: Record<LegalTextType, string> = {
   TERMS: 'Términos de servicio y contrato de transmisión',
@@ -81,7 +99,10 @@ function fill(value: string | null, kind: 'church' | 'alfoli', label: string): S
   return value ? { text: value, kind } : gap(label);
 }
 
-function fieldOf(name: string, { church, alfoli }: LegalFields): Segment | null {
+const NO_CHURCH: ChurchLegalData = { name: '', nit: null, city: null, address: null, phone: null, email: null, representative: null, contact: null };
+
+function fieldOf(name: string, { church: given, alfoli }: LegalFields): Segment | null {
+  const church = given ?? NO_CHURCH;
   switch (name) {
     case 'NOMBRE DE LA IGLESIA':
       return { text: church.name, kind: 'church' };
@@ -135,7 +156,7 @@ function inline(text: string, fields: LegalFields): Segment[] {
   return segments;
 }
 
-export function renderLegalText(type: LegalTextType, fields: LegalFields): LegalBlock[] {
+export function renderLegalText(type: RenderableText, fields: LegalFields): LegalBlock[] {
   const blocks: LegalBlock[] = [];
   let paragraph: string[] = [];
   const flush = () => {
@@ -161,6 +182,10 @@ export function renderLegalText(type: LegalTextType, fields: LegalFields): Legal
   }
   flush();
   return blocks;
+}
+
+export function outlineOf(blocks: LegalBlock[]): OutlineEntry[] {
+  return [];
 }
 
 const LABELS: Record<LegalTextType, string> = {
