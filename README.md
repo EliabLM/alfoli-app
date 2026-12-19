@@ -70,5 +70,5 @@ await captureBoth(page, '/tmp/evidencia/despues', 'libro');
 await close();
 ```
 
-  `openSession('pastor')` entra como el pastor de la iglesia de prueba; `signInAs(page, role)` entra en una página que ya tienes; `captureBoth` saca la página completa a 1366 y a 390 px. Córrelo con `pnpm exec tsx --tsconfig tsconfig.json <tu-guion>.ts` desde el worktree.
+  `openSession('pastor')` entra como el pastor de la iglesia de prueba; `signInAs(page, role)` entra en una página que ya tienes; `captureBoth` saca la página completa a 1366 y a 390 px. Guarda el guion como `.mts` (fuera del worktree no hay `package.json` con `"type": "module"`, y sin eso no admite `await` en la raíz) y córrelo con `pnpm exec tsx --tsconfig tsconfig.json <tu-guion>.mts` desde el worktree.
 - **Su prueba** (`scripts/verify/verify.int.test.ts`) arranca el comando, espera la respuesta, lo apaga y comprueba que no queda ningún proceso vivo. Corre en el CI con las de integración; en el VPS córrela una sola vez.
