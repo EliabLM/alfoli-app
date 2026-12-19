@@ -2,12 +2,13 @@
 
 import Link from 'next/link';
 import { usePathname, useSearchParams } from 'next/navigation';
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useState, type ReactNode } from 'react';
 import { ChevronRight, Download, Pencil, Plus, Users } from 'lucide-react';
 import { memberFiltersToQuery, readMemberFilters, type MemberFilters, type MemberStatus } from '@/domain/member-filters';
 import type { MemberCounts } from '@/domain/member-page';
 import { MEMBER_TYPE_LABELS } from '@/domain/members';
 import { formatPesos } from '@/domain/money';
+import { withQuery } from '@/domain/query-filters';
 import { dayLabel } from '@/domain/time';
 import type { MemberSummary } from '@/server/treasury';
 import { usePages, type PagesRequest } from '../use-pages';
@@ -21,6 +22,7 @@ import { Toast } from '@/components/ui/toast';
 import { cn } from '@/lib/utils';
 import { FilterBar, ListSection, NoResults, type Filter } from '../filter-bar';
 import { NotLoaded } from '../load-state';
+import { TableDownload } from '../table-download';
 import { LoadMore, type Noun } from '../load-more';
 import type { PrintOutcome } from '../print-outcome';
 
@@ -219,6 +221,20 @@ export function MembersView({
     setConfirming(null);
   };
   const addNew = () => openForm({ member: null, name: '' });
+  const filterBar = (besideTitle?: ReactNode) => (
+    <FilterBar
+      inline
+      title="Lista"
+      titleId="members-title"
+      filters={filterFields(filters, book.counts)}
+      shown={rows.length}
+      total={total}
+      noun={MEMBERS}
+      waiting={waiting}
+      onClear={filters.clear}
+      besideTitle={besideTitle}
+    />
+  );
   const edit = canWrite ? (member: MemberSummary) => openForm({ member }) : null;
 
   return (
@@ -283,17 +299,18 @@ export function MembersView({
       ) : (
         <>
           <ListSection titleId="members-title">
-            <FilterBar
-              inline
-              title="Lista"
-              titleId="members-title"
-              filters={filterFields(filters, book.counts)}
-              shown={rows.length}
-              total={total}
-              noun={MEMBERS}
-              waiting={waiting}
-              onClear={filters.clear}
-            />
+            {downloadable ? (
+              <TableDownload
+                href={withQuery('/miembros/descargar', filters.query)}
+                fileName={`${churchName}-Miembros.xlsx`}
+                disabled={waiting || total === 0}
+                print={print && (() => print(filters.query))}
+              >
+                {filterBar}
+              </TableDownload>
+            ) : (
+              filterBar()
+            )}
             {total === 0 && !waiting ? (
               <NoResults title={NOBODY} onClear={filters.clear}>
                 {text && canWrite && (
