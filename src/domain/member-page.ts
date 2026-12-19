@@ -21,20 +21,22 @@ function readPosition(position: string): { name: string; id: string } | null {
   }
 }
 
+function searched(members: readonly Member[], { search = '', status }: MemberFilters) {
+  const found = searchMembers(members, search);
+  return { found, shown: status ? found.filter((member) => member.active === (status === 'ACTIVE')) : found };
+}
+
 export function memberSelection(members: readonly Member[], filters: MemberFilters = {}): Member[] {
-  void members;
-  void filters;
-  return [];
+  return searched(members, filters).shown;
 }
 
 export function memberPage(
   members: readonly Member[],
   { filters = {}, after, size = 0, showing }: MemberPageRequest = {},
 ): MemberPage {
-  const { search = '', status } = filters;
-  const found = searchMembers(members, search);
+  const { search = '' } = filters;
+  const { found, shown } = searched(members, filters);
   const active = found.filter((member) => member.active).length;
-  const shown = status ? found.filter((member) => member.active === (status === 'ACTIVE')) : found;
   const downToSaved = showing ? shown.findIndex((member) => member.id === showing) + 1 : 0;
   const compare = compareBySearch(search);
   const cursor = after ? readPosition(after) : null;
