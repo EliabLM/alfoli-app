@@ -21,6 +21,12 @@ function readPosition(position: string): { name: string; id: string } | null {
   }
 }
 
+export function memberSelection(members: readonly Member[], filters: MemberFilters = {}): Member[] {
+  void members;
+  void filters;
+  return [];
+}
+
 export function memberPage(
   members: readonly Member[],
   { filters = {}, after, size = 0, showing }: MemberPageRequest = {},
