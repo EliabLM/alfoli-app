@@ -10,7 +10,16 @@ export function Segments({ segments }: { segments: Segment[] }) {
           segment.bold && 'font-semibold',
           segment.kind === 'church' && 'font-medium text-primary',
           segment.kind === 'gap' && 'rounded bg-warning-soft px-1 text-warning',
+          segment.kind === 'blank' && 'text-muted-foreground italic',
+          segment.href && 'break-words underline underline-offset-2',
         );
+        if (segment.href) {
+          return (
+            <a key={index} href={segment.href} data-field={segment.kind} className={className}>
+              {segment.text}
+            </a>
+          );
+        }
         if (segment.bold) return <strong key={index} className={className}>{segment.text}</strong>;
         if (!segment.kind) return <Fragment key={index}>{segment.text}</Fragment>;
         return (
