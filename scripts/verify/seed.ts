@@ -9,7 +9,9 @@ import { acceptInvitation, invitePastor } from '@/server/treasury';
 
 export type SeededChurch = { churchId: string; treasurerId: string; pastorId: string | null };
 
-export async function seedTestChurch(appUrl: string, options: { withPastor?: boolean } = {}): Promise<SeededChurch> {
+export type SeedOptions = { withPastor?: boolean; church?: typeof TEST_CHURCH };
+
+export async function seedTestChurch(appUrl: string, options: SeedOptions = {}): Promise<SeededChurch> {
   const { name, treasurer, pastor } = TEST_CHURCH;
   const db = createDb(appUrl);
   try {

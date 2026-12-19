@@ -59,6 +59,28 @@ describe('seedTestChurch', () => {
   });
 });
 
+describe('seedTestChurch with another church', () => {
+  it('seeds that church with its own treasurer and pastor, apart from the test church', async () => {
+    const own = {
+      name: 'Iglesia Propia a',
+      treasurer: { name: 'Marta Propia', email: 'tesorero-propio@ejemplo.test', password: 'clave-segura-123' },
+      pastor: { name: 'Pablo Propio', email: 'pastor-propio@ejemplo.test', password: 'clave-del-pastor-1' },
+    };
+    const base = await seedTestChurch(appUrl, { withPastor: true });
+
+    const mine = await seedTestChurch(appUrl, { withPastor: true, church: own });
+
+    expect(mine.churchId).not.toBe(base.churchId);
+    const { rows } = await ownerPool.query(`SELECT name FROM churches WHERE id = $1`, [mine.churchId]);
+    expect(rows).toEqual([{ name: own.name }]);
+    const roles = await asApp({ churchId: mine.churchId }, (client) => client.query(`SELECT user_id, role::text AS role FROM memberships ORDER BY role`));
+    expect(roles.rows).toEqual([
+      { user_id: mine.pastorId, role: 'PASTOR' },
+      { user_id: mine.treasurerId, role: 'TREASURER' },
+    ]);
+  });
+});
+
 describe('enableChurchFlags', () => {
   it('turns the flags on in that church only, with the operator in the audit log', async () => {
     const { churchId } = await seedTestChurch(appUrl);
