@@ -605,6 +605,20 @@ describe('a flag change in the log of a church', () => {
     });
   });
 
+  it('describes the withdrawal and the reactivation of a church (issue 380)', () => {
+    expect(describeAction({ action: 'church.withdrawn' })).toMatchObject({
+      sentence: 'retiró la iglesia de Alfolí',
+      badge: 'Retiró la iglesia de Alfolí',
+      title: 'Iglesia retirada',
+      tone: 'edit',
+    });
+    expect(describeAction({ action: 'church.reactivated' })).toMatchObject({
+      sentence: 'reactivó la iglesia',
+      title: 'Iglesia reactivada',
+      tone: 'edit',
+    });
+  });
+
   it('describes a change of the details of the church (issue 373)', () => {
     expect(describeAction({ action: 'church.detailsChanged' })).toMatchObject({
       sentence: 'cambió los datos de la iglesia',
