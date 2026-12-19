@@ -10,7 +10,7 @@ import {
   FUNDS_SHEET,
   fundCells,
   LEDGER_SHEET,
-  ledgerCells,
+  ledgerSheetRows,
   LINE_ITEMS_SHEET,
   lineItemCells,
   MEMBERS_SHEET,
@@ -20,6 +20,8 @@ import {
   OUTFLOWS_SHEET,
   outflowCells,
   RECONCILIATIONS_SHEET,
+  TOTALS_SHEET,
+  totalsRows,
   reconciliationCells,
   type Cell,
   type CellKind,
@@ -94,17 +96,14 @@ export async function writeChurchWorkbook(tx: Tx, churchId: string, sink: Writab
   book.title = name;
 
   const libro = ledger(funds, entries, { ministries, lineItems, members, accounts });
-  await writeSheet(book, LEDGER_SHEET, libro.rows.map(ledgerCells));
+  await writeSheet(book, LEDGER_SHEET, libro.rows.flatMap(ledgerSheetRows));
   await writeSheet(
     book,
     MEMBERS_SHEET,
     members.map((member) => memberCells({ ...member, claimSince: member.claimSince ?? null })),
   );
-  await writeSheet(
-    book,
-    FUNDS_SHEET,
-    funds.map((fund) => fundCells({ ...fund, balance: fundLedger(fund, entries, outflows, [], openings).balance })),
-  );
+  const fundRows = funds.map((fund) => ({ ...fund, balance: fundLedger(fund, entries, outflows, [], openings).balance }));
+  await writeSheet(book, FUNDS_SHEET, fundRows.map(fundCells));
   await writeSheet(
     book,
     MINISTRIES_SHEET,
@@ -133,6 +132,15 @@ export async function writeChurchWorkbook(tx: Tx, churchId: string, sink: Writab
   );
   await writeSheet(book, RECONCILIATIONS_SHEET, await reconciliationRows(tx));
   await writeSheet(book, OUTFLOWS_SHEET, await outflowRows(tx, fundName));
+  await writeSheet(
+    book,
+    TOTALS_SHEET,
+    totalsRows({
+      funds: fundRows.reduce((sum, fund) => sum + fund.balance, 0n),
+      outflows: outflows.reduce((sum, outflow) => sum + outflow.amount, 0n),
+      book: libro.rows.reduce((sum, row) => sum + row.net, 0n),
+    }),
+  );
   await writeSheet(book, AUDIT_SHEET, auditRows(tx));
   await book.commit();
 }

@@ -4,6 +4,7 @@ import type { FundKind } from './funds';
 import type { LineItemKind, LineItemType } from './line-items';
 import type { LedgerRow } from './ledger';
 import { MEMBER_TYPE_LABELS, type MemberType } from './members';
+import { rowLegs } from './ledger-filters';
 import { decimalFromCents, type Cents } from './money';
 
 export type CellKind = 'text' | 'pesos' | 'day' | 'moment';
@@ -114,6 +115,7 @@ export const EXPORT_SHEETS: readonly SheetDefinition[] = [
   ACCOUNTS_SHEET,
   RECONCILIATIONS_SHEET,
   OUTFLOWS_SHEET,
+  TOTALS_SHEET,
   AUDIT_SHEET,
 ];
 
@@ -156,22 +158,23 @@ const yesNo = (value: boolean) => (value ? 'Sí' : 'No');
 
 const entryKindName = (kind: EntryKind): string => ENTRY_KINDS.find((item) => item.id === kind)?.name ?? '';
 
-export function ledgerCells(row: LedgerRow): Cell[] {
+export function ledgerCells(row: LedgerRow, side = 0): Cell[] {
   const kind = entryKind(row);
-  const destination = row.transfer ? (row.transfer.toFundName ?? row.transfer.toAccountName) : null;
+  const leg = rowLegs(row)[side];
+  const destination = row.transfer && side === 0 ? (row.transfer.toFundName ?? row.transfer.toAccountName) : null;
   return [
     dayCell(row.date),
     row.type === 'OPENING_BALANCE' ? 'Saldo inicial' : kind ? entryKindName(kind) : '',
     row.concept,
-    row.fundName,
-    row.accountName,
+    leg.fundName,
+    leg.accountName,
     destination,
     row.ministryName,
     row.lineItemName,
     row.memberName,
-    optionalPesos(row.income),
-    optionalPesos(row.expense),
-    pesosCell(row.net),
+    optionalPesos(leg.income),
+    optionalPesos(leg.expense),
+    pesosCell(leg.net),
     row.reconciled ? 'Conciliado' : 'Pendiente',
     row.reversal ? 'Anulación' : row.reversed ? 'Anulado después' : null,
     row.reversal ? row.reversal.reason : null,
@@ -181,14 +184,16 @@ export function ledgerCells(row: LedgerRow): Cell[] {
 
 export type TotalsSheetRow = { funds: Cents; outflows: Cents; book: Cents };
 
-export function totalsRows(totals: TotalsSheetRow): Cell[][] {
-  void totals;
-  return [];
+export function totalsRows({ funds, outflows, book }: TotalsSheetRow): Cell[][] {
+  return [
+    ['Saldo de los fondos', pesosCell(funds)],
+    ['Salidas de los fondos', pesosCell(outflows)],
+    ['Suma de la columna Neto del Libro', pesosCell(book)],
+  ];
 }
 
 export function ledgerSheetRows(row: LedgerRow): Cell[][] {
-  void row;
-  return [];
+  return rowLegs(row).map((_, side) => ledgerCells(row, side));
 }
 
 export type MemberSheetRow = { name: string; type: MemberType; active: boolean; claimSince: string | null };
