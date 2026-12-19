@@ -7,6 +7,7 @@ import { getDb } from '@/server/db';
 import { LEGAL_SEEN_COOKIE } from '@/server/legal-seen';
 import { alfoliContact } from '@/server/legal-contact';
 import { readLegalTexts } from '@/server/legal-texts';
+import { publicBaseUrl } from '@/server/public-url';
 import { acceptLegalTextsAction, legalTextsUnderstoodAction } from './actions';
 import { legalCardsOf } from './legal-cards';
 import { LegalTextsForm } from './legal-texts-form';
@@ -25,7 +26,7 @@ export async function LegalTextsPage({ user }: { user: CurrentUser }) {
         mode={mode}
         role={view.role}
         churchName={view.church.name}
-        cards={legalCardsOf(view, alfoliContact(), '')}
+        cards={legalCardsOf(view, alfoliContact(), publicBaseUrl())}
         missingData={missingChurchData(view.church)}
         accept={acceptLegalTextsAction}
         understood={legalTextsUnderstoodAction}
