@@ -28,6 +28,7 @@ import { AmountField } from '../../libro/entry-form';
 import { NotLoaded } from '../../load-state';
 import { LoadMore, type Noun } from '../../load-more';
 import { NOT_DELETED, orOffline } from '../../or-offline';
+import type { PrintOutcome } from '../../print-outcome';
 import { useFormAction } from '../../use-form-action';
 import { useOnAccepted } from '../../use-on-answer';
 import { useSendOnce } from '../../use-send-once';
@@ -44,6 +45,8 @@ export type FundLedgerViewProps = {
   canWrite: boolean;
   today: string;
   actions: OutflowActions;
+  downloadable?: boolean;
+  print?: (query: string) => Promise<PrintOutcome>;
 };
 
 const MOVEMENTS: Noun = ['movimiento', 'movimientos'];
