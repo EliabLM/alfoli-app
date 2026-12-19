@@ -113,12 +113,12 @@ export async function createChurch(
   return { churchId, userId };
 }
 
-export type ChurchOfUser = { id: string; name: string; role: 'TREASURER' | 'PASTOR'; status: ChurchStatus; withdrawnAt: Date | null };
+export type ChurchOfUser = { id: string; name: string; role: 'TREASURER' | 'PASTOR'; status: ChurchStatus; createdAt: Date; withdrawnAt: Date | null };
 
 export async function findChurchOfUser(db: Db, userId: string): Promise<ChurchOfUser | null> {
   try {
     return await inChurchOf(db, userId, async ({ tx, churchId, role }) => {
-      const church = await tx.church.findUniqueOrThrow({ where: { id: churchId }, select: { id: true, name: true, status: true, withdrawnAt: true } });
+      const church = await tx.church.findUniqueOrThrow({ where: { id: churchId }, select: { id: true, name: true, status: true, createdAt: true, withdrawnAt: true } });
       return { ...church, role };
     });
   } catch (error) {
