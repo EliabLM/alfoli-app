@@ -20,6 +20,18 @@ _Avoid_: exportación, respaldo, backup
 En qué punto está la iglesia ante Alfolí: **en revisión** (`PENDING`), a la espera de que Alfolí la active; **activa** (`ACTIVE`), la única que escribe; o **retirada** (`WITHDRAWN`), que ya no usa Alfolí y cuyos datos se borran 30 días después. Las dos últimas, sin activar, solo leen: un rechazo dice «Su iglesia está en revisión: todavía no puede registrar nada.» o «Esta iglesia ya no usa Alfolí.». En el código es `ChurchStatus`.
 _Avoid_: suspendida, inactiva, bloqueada
 
+**Registro de una iglesia**:
+La página pública en que el tesorero registra su iglesia y se registra él, acepta los tres **Textos legales** y declara que actúa en nombre del representante legal o pastor responsable. La iglesia nace **en revisión** y el tesorero entra a la app viendo «Su iglesia está en revisión». Un correo que ya tiene cuenta no puede registrar otra iglesia, y cada IP tiene un **Límite de intentos**. Va detrás del flag `church-signup`. En el código es `ChurchSignup` (ADR 0080).
+_Avoid_: alta, inscripción, onboarding
+
+**Activación**:
+El paso con que Alfolí pasa una iglesia de **en revisión** a **activa**, con el comando `church:activate`, después de cobrar y verificarla. Llena la fecha de activación (`activatedAt`) y queda en la **Bitácora** de la iglesia, escrita por el usuario Sistema, y en la **Bitácora del sistema**. `church:pending` lista las que esperan.
+_Avoid_: aprobación, habilitación
+
+**Límite de intentos**:
+Cuántas veces seguidas puede una IP intentar registrar una iglesia antes de que se le diga «Demasiados intentos desde esta conexión». Son 5 por hora, cuentan los intentos que llegan a la base y empiezan de cero al reiniciar la app. En el código es `AttemptLimiter`.
+_Avoid_: bloqueo, captcha
+
 **Tesorero**:
 La persona que lleva los libros de la iglesia y registra los movimientos. En v1 es el único rol que escribe; normalmente es un voluntario, no un contador.
 _Avoid_: administrador, contador, usuario

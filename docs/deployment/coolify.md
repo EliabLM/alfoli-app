@@ -66,6 +66,26 @@ docker exec <contenedor> node_modules/.bin/tsx --tsconfig tsconfig.json scripts/
 - El comando necesita `DATABASE_URL` (el rol dueño), porque el rol de la app no puede escribir el valor general. El contenedor la conserva en su configuración: el arranque solo la quita del proceso del servidor, y un `docker exec` hereda el entorno del contenedor. Si el comando dice que falta, el entorno del contenedor no la trae.
 - Salida: `0` si salió bien, `1` si rechazó el cambio (clave o iglesia que no existe) y `2` si faltó algún dato.
 
+## 4.2. Registro de iglesias: pendientes y activación
+
+Una iglesia nueva se registra sola en `/registro` y queda **en revisión** hasta que Alfolí la activa (ADR 0080). Los comandos corren desde fuera del contenedor, con `docker exec` (Ops), y usan `DATABASE_URL`, el rol dueño, como `flags.ts`:
+
+```
+docker exec <contenedor> node_modules/.bin/tsx --tsconfig tsconfig.json scripts/church-pending.ts
+docker exec <contenedor> node_modules/.bin/tsx --tsconfig tsconfig.json scripts/church-activate.ts --iglesia <id> --por <quién>
+```
+
+- `church-pending` imprime una línea por iglesia pendiente, con campos separados por tabulador: id, fecha de registro (hora de Bogotá, `AAAA-MM-DD`), nombre, ciudad y representante. Sin pendientes dice `No hay iglesias pendientes.`. Sale con `0`.
+- `church-activate` pasa la iglesia a activa y llena su fecha de activación. `--iglesia` (el id de la lista) y `--por` (`eliab`, `ops`) son obligatorios; sin ellos sale con `2` y no escribe nada. Una id que no existe o una iglesia retirada se rechaza (`1`); activar una que ya está activa no cambia nada. El tesorero que está en la pantalla «Su iglesia está en revisión» toca «Revisar de nuevo» o entra otra vez, y llega a Inicio.
+- La activación queda en la bitácora de la iglesia (escrita por «Sistema», con el operador en el registro) y en la bitácora del sistema.
+- Cobrar y verificar a la iglesia se hace antes de activarla: Alfolí no cobra por su cuenta.
+
+**Qué suma Ops a su chequeo diario:** correr `church-pending` y, si imprime iglesias, avisar a Eliab por Telegram con la cantidad y el nombre y la ciudad de cada una (el id no hace falta en el aviso). Si dice `No hay iglesias pendientes.`, no avisa. Quien activa es Eliab o quien él diga, con `--por`.
+
+**Encender el registro** (orden): `flags on legal-texts --por <quién>` para todas las iglesias (sin él el registro no puede guardar la aceptación y rechaza), después `flags on public-legal-pages --por <quién>` (los enlaces a términos y aviso en el ingreso) y por último `flags on church-signup --por <quién>`. Apagar `church-signup` cierra `/registro` (404) y quita «Registrar una iglesia» del ingreso; las iglesias ya registradas siguen.
+
+**Límite de intentos:** 5 por hora y por IP, contados en memoria (empiezan de cero al reiniciar). `SIGNUP_MAX_ATTEMPTS` cambia el máximo. La IP sale de `X-Forwarded-For` con las mismas reglas de la sección 5: si hay otro proxy delante de Traefik, `AUTH_TRUSTED_PROXIES` debe llevarlo, o todos los registros compartirían un solo cubo.
+
 ## 5. Límite de intentos de entrada y proxies
 
 El límite de 5 intentos por minuto e IP usa `X-Forwarded-For`. Si el encabezado no trae exactamente una IP, Better Auth usa un solo cubo para todos y un tercero podría dejar fuera al tesorero. Traefik, como único proxy delante de la app, pone una sola IP, y en ese caso no hace falta configurar nada.
