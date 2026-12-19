@@ -1,3 +1,6 @@
+import pg from 'pg';
+import { assertSafeDatabase } from './guard';
+
 export type QueryResult = { columns: string[]; rows: unknown[][] };
 
 function cell(value: unknown): string {
@@ -22,9 +25,20 @@ export function formatTable(result: QueryResult): string {
 
 export type QueryOptions = { churchId?: string };
 
+const STATEMENT_TIMEOUT_MS = 15_000;
+
 export async function runReadOnlyQuery(appUrl: string, sql: string, options: QueryOptions = {}): Promise<QueryResult> {
-  void appUrl;
-  void sql;
-  void options;
-  return { columns: [], rows: [] };
+  assertSafeDatabase(appUrl);
+  const client = new pg.Client({ connectionString: appUrl });
+  await client.connect();
+  try {
+    await client.query('BEGIN READ ONLY');
+    await client.query(`SET LOCAL statement_timeout = ${STATEMENT_TIMEOUT_MS}`);
+    await client.query(`SELECT set_config('app.church_id', $1, true)`, [options.churchId ?? '']);
+    const result = await client.query({ name: 'verify-read-only-query', text: sql, rowMode: 'array' });
+    return { columns: result.fields.map((field) => field.name), rows: result.rows as unknown[][] };
+  } finally {
+    await client.query('ROLLBACK').catch(() => undefined);
+    await client.end();
+  }
 }
