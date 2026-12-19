@@ -2,6 +2,7 @@ import { redirect } from 'next/navigation';
 import { BrandMark } from '@/components/brand-mark';
 import { getCurrentUser } from '@/server/current';
 import { LoginForm } from './login-form';
+import { SignupOffer } from './signup-offer';
 
 export default async function LoginPage() {
   if (await getCurrentUser()) redirect('/');
@@ -14,6 +15,7 @@ export default async function LoginPage() {
       </div>
       <p className="mt-2 text-muted-foreground">Contabilidad para su iglesia</p>
       <LoginForm />
+      <SignupOffer />
     </main>
   );
 }

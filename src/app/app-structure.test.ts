@@ -2,7 +2,7 @@ import { readdirSync } from 'node:fs';
 import { join, relative, sep } from 'node:path';
 import { describe, expect, it } from 'vitest';
 
-const OUTSIDE_THE_GATE = ['login/page.tsx', 'privacidad/page.tsx', 'invitacion/[token]/page.tsx'];
+const OUTSIDE_THE_GATE = ['login/page.tsx', 'privacidad/page.tsx', 'invitacion/[token]/page.tsx', 'registro/page.tsx'];
 
 function pages(dir: string): string[] {
   return readdirSync(dir, { withFileTypes: true }).flatMap((entry) => {
