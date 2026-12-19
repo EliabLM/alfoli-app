@@ -1,5 +1,6 @@
 import { ALFOLI_NOTICE_SOURCE } from './legal-text-sources/alfoli-notice';
 import { CHURCH_NOTICE_SOURCE } from './legal-text-sources/church-notice';
+import { localDate, longDayLabel } from './time';
 import { TERMS_SOURCE } from './legal-text-sources/terms';
 import { ALFOLI_POLICY_SOURCE } from './legal-text-sources/alfoli-policy';
 import { CHURCH_POLICY_SOURCE } from './legal-text-sources/church-policy';
@@ -265,4 +266,28 @@ export function legalSeenToken(userId: string): string {
 export function mustVisitLegalTexts(input: { role: LegalRole; accepted: AcceptedText[]; seenToken: string | null; userId: string }): boolean {
   if (input.role === 'TREASURER') return pendingLegalTexts('TREASURER', input.accepted).length > 0;
   return input.seenToken !== legalSeenToken(input.userId);
+}
+
+export type AcceptanceRecord = { type: LegalTextType | null; version: string | null; acceptedAt: Date };
+
+export type AcceptedTextLine = { type: LegalTextType; title: string; version: string; acceptedOn: string; readable: boolean; currentVersion: string };
+
+export function acceptedTextLines(accepted: AcceptanceRecord[], churchName: string): AcceptedTextLine[] {
+  const cards = legalTextCards(churchName);
+  return cards.flatMap((card) => {
+    const latest = accepted
+      .filter((record) => record.type === card.type && record.version !== null)
+      .sort((a, b) => b.acceptedAt.getTime() - a.acceptedAt.getTime())[0];
+    if (!latest?.version) return [];
+    return [
+      {
+        type: card.type,
+        title: card.title,
+        version: latest.version,
+        acceptedOn: longDayLabel(localDate(latest.acceptedAt)),
+        readable: latest.version === card.version,
+        currentVersion: card.version,
+      },
+    ];
+  });
 }

@@ -294,6 +294,9 @@ _Avoid_: términos y condiciones, política de datos
 Cada uno de los tres textos que el tesorero acepta al entrar: los términos de servicio con el contrato de transmisión (`TERMS`), el aviso de privacidad de Alfolí (`ALFOLI_NOTICE`) y el aviso de privacidad de la iglesia (`CHURCH_NOTICE`). Cada uno tiene su versión; si cambia uno solo, solo se pide ese. Los de la iglesia se llenan con sus **Datos de la iglesia**. El pastor los lee con «Entendido» y no acepta nada. Reemplaza al **Aviso de privacidad** provisional cuando el flag `legal-texts` está encendido. En el código es `LegalText` (ADR 0077).
 _Avoid_: términos y condiciones (solo para uno de los tres), contrato
 
+**Textos aceptados**:
+Lo que el tesorero de una iglesia en revisión abre con «Ver los textos que aceptó»: los tres **Textos legales** con la versión y el día en que los aceptó al registrarse. Solo los ve el tesorero de esa iglesia, detrás del flag `legal-texts`. Si la versión que aceptó ya no está en el repo, se muestra cuál aceptó y no se inventa el texto. En el código es `acceptedTextLines`.
+
 **Declaración de representación**:
 Lo que el tesorero declara al marcar la casilla de los términos: que actúa en nombre y con permiso del representante legal o pastor responsable. Queda en la aceptación de `TERMS`, con su fecha. En el código es `representsChurch`.
 _Avoid_: poder, firma

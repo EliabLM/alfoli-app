@@ -124,6 +124,7 @@ Antes de trabajar, lee `GLOSSARY.md` y `docs/agents/` (issue tracker, etiquetas 
 | Envío | `Submission` |
 | Aviso de privacidad | `PrivacyNotice` |
 | Texto legal | `LegalText` (`TERMS` términos y contrato, `ALFOLI_NOTICE` aviso de Alfolí, `CHURCH_NOTICE` aviso de la iglesia; cada uno con su versión) |
+| Textos aceptados (de la iglesia en revisión) | `acceptedTextLines` (`statusScreenExtras`; flag `legal-texts`) |
 | Declaración de representación | `representsChurch` (de la aceptación de `TERMS`) |
 | Contacto de Alfolí | `AlfoliContact` (variables `ALFOLI_LEGAL_`) |
 | Identificador corto (de la iglesia) | `publicId` (de `Church`) |
