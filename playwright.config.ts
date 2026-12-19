@@ -22,6 +22,7 @@ export default defineConfig({
     timeout: 120_000,
     env: {
       AUTH_SIGN_IN_MAX_ATTEMPTS: '1000',
+      SIGNUP_MAX_ATTEMPTS: '1000',
       ALFOLI_LEGAL_ADDRESS: 'Carrera 9 # 8-7',
       ALFOLI_LEGAL_CITY: 'Villa Ejemplo',
       ALFOLI_LEGAL_PHONE: '601 000 0000',
