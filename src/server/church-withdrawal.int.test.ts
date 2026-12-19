@@ -118,7 +118,7 @@ describe('withdrawing a church', () => {
     });
     expect(text).toContain('Familia Ejemplo Alfa');
     expect(text).not.toContain('Familia Ejemplo Beta');
-    expect(text).toContain('church.withdrawn');
+    expect(text.some((cell) => typeof cell === 'string' && cell.includes('etiró la iglesia'))).toBe(true);
   });
 
   it('tightens a directory that already exists with looser permissions', async () => {
