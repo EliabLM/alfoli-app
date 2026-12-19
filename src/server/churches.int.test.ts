@@ -30,6 +30,7 @@ describe('createChurch', () => {
       name: 'Iglesia Monte de Prueba',
       role: 'TREASURER',
       status: 'ACTIVE',
+      createdAt: expect.any(Date),
       withdrawnAt: null,
     });
     const catalogs = await asApp({ churchId }, async (client) => ({
