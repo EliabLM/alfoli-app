@@ -8,3 +8,9 @@ export function purgeIsDue(withdrawnAt: Date, now: Date): boolean {
 export function reactivationIsOpen(withdrawnAt: Date, now: Date): boolean {
   return !purgeIsDue(withdrawnAt, now);
 }
+
+export function withdrawalNotice(churchName: string, withdrawnAt: Date): string {
+  void churchName;
+  void withdrawnAt;
+  return '';
+}

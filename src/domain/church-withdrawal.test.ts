@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { purgeIsDue, reactivationIsOpen } from './church-withdrawal';
+import { purgeIsDue, reactivationIsOpen, withdrawalNotice } from './church-withdrawal';
 
 const WITHDRAWN_AT = new Date('2027-01-15T15:00:00-05:00');
 
@@ -28,5 +28,13 @@ describe('the 30 days after a withdrawal', () => {
   it('is open for the reactivation on the same day of the withdrawal', () => {
     expect(reactivationIsOpen(WITHDRAWN_AT, new Date('2027-01-15T16:00:00-05:00'))).toBe(true);
     expect(purgeIsDue(WITHDRAWN_AT, new Date('2027-01-15T16:00:00-05:00'))).toBe(false);
+  });
+});
+
+describe('the notice when someone from a withdrawn church signs in', () => {
+  it('says the church no longer uses Alfolí and the day its data is deleted', () => {
+    expect(withdrawalNotice('Iglesia Monte de Prueba', WITHDRAWN_AT)).toBe(
+      'Iglesia Monte de Prueba ya no usa Alfolí. Sus datos se borran el 14 de febrero de 2027.',
+    );
   });
 });
