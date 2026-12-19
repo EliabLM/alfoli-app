@@ -64,7 +64,7 @@ async function usersOnlyIn(tx: Tx, churchId: string): Promise<string[]> {
   return candidates.filter((id) => !kept.has(id));
 }
 
-async function writeWorkbookFile(tx: Tx, churchId: string, directory: string, now: Date): Promise<string> {
+async function writeWorkbookFile(tx: Tx, churchId: string, directory: string, now: Date, onCreated: (filePath: string) => void): Promise<string> {
   try {
     await mkdir(directory, { recursive: true, mode: 0o700 });
     await chmod(directory, 0o700);
@@ -78,6 +78,7 @@ async function writeWorkbookFile(tx: Tx, churchId: string, directory: string, no
   } catch {
     throw new ChurchWithdrawalError(['No se pudo crear el archivo Excel del retiro: ya existe o la carpeta no deja escribir.']);
   }
+  onCreated(filePath);
   await chmod(filePath, 0o600);
   await writeChurchWorkbook(tx, churchId, sink);
   await finished(sink);
@@ -124,9 +125,9 @@ export async function withdrawChurch(owner: Db, request: WithdrawRequest): Promi
         });
         await tx.session.deleteMany({ where: { userId: { in: await usersOnlyIn(tx, churchId) } } });
 
-        const filePath = path.join(directory, `${churchId}-${localDate(now)}.xlsx`);
-        created = filePath;
-        await writeWorkbookFile(tx, churchId, directory, now);
+        const filePath = await writeWorkbookFile(tx, churchId, directory, now, (file) => {
+          created = file;
+        });
         return { filePath, purgeOn: purgeDate(now) };
       },
       { timeout: TRANSACTION_LIMIT },
