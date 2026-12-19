@@ -215,15 +215,15 @@ describe('purging a withdrawn church after 30 days', () => {
     expect(await systemLog()).toHaveLength(1);
   });
 
-  it('is one transaction: if the end fails, every row and user is still there', async () => {
+  it('is one transaction: if the last write fails, every row and user is still there', async () => {
     await withdraw(a);
     const before = await rowsOf(a.churchId);
     await ownerPool.query(`CREATE FUNCTION purge_fails() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN RAISE EXCEPTION 'purge failed on purpose'; END $$`);
-    await ownerPool.query(`CREATE TRIGGER purge_fails BEFORE DELETE ON churches FOR EACH ROW EXECUTE FUNCTION purge_fails()`);
+    await ownerPool.query(`CREATE TRIGGER purge_fails BEFORE INSERT ON system_audit_logs FOR EACH ROW EXECUTE FUNCTION purge_fails()`);
     try {
       await expect(purgeChurch(owner, { churchId: a.churchId, operator: 'eliab', now: DUE })).rejects.toThrow('purge failed on purpose');
     } finally {
-      await ownerPool.query(`DROP TRIGGER purge_fails ON churches`);
+      await ownerPool.query(`DROP TRIGGER purge_fails ON system_audit_logs`);
       await ownerPool.query(`DROP FUNCTION purge_fails()`);
     }
 
