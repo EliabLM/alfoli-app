@@ -40,6 +40,8 @@ model Church {
   email              String?
   representative     String?
   contact            String?
+  publicId           String              @unique @default(dbgenerated("generate_church_public_id()")) @map("public_id")
+  legendDownloadedAt DateTime?           @map("legend_downloaded_at") @db.Timestamptz(3)
   activatedAt        DateTime?           @map("activated_at") @db.Timestamptz(3)
   withdrawnAt        DateTime?           @map("withdrawn_at") @db.Timestamptz(3)
   createdAt          DateTime            @default(now()) @map("created_at") @db.Timestamptz(3)
