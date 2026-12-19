@@ -1,0 +1,23 @@
+-- flags encendidos en la iglesia de prueba
+[
+  { key: 'excel-export', enabled: true },
+  { key: 'table-download', enabled: true }
+]
+-- miembros de la iglesia de prueba
+[
+  { email: 'ana@ejemplo.test', role: 'TREASURER' },
+  { email: 'elena@ejemplo.test', role: 'PASTOR' }
+]
+-- bitácora del sistema
+[
+  {
+    action: 'flag.enabled',
+    entity_id: 'table-download',
+    operator: 'dev-406'
+  },
+  {
+    action: 'flag.enabled',
+    entity_id: 'excel-export',
+    operator: 'dev-406'
+  }
+]
