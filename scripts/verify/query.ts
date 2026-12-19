@@ -26,6 +26,12 @@ export function formatTable(result: QueryResult): string {
 export type QueryOptions = { churchId?: string };
 
 const STATEMENT_TIMEOUT_MS = 15_000;
+const DATE_OID = 1082;
+
+const types = {
+  getTypeParser: ((oid: number, format?: string) =>
+    oid === DATE_OID ? (value: string) => value : pg.types.getTypeParser(oid, format as 'text')) as typeof pg.types.getTypeParser,
+};
 
 export async function runReadOnlyQuery(appUrl: string, sql: string, options: QueryOptions = {}): Promise<QueryResult> {
   assertSafeDatabase(appUrl);
@@ -35,7 +41,7 @@ export async function runReadOnlyQuery(appUrl: string, sql: string, options: Que
     await client.query('BEGIN READ ONLY');
     await client.query(`SET LOCAL statement_timeout = ${STATEMENT_TIMEOUT_MS}`);
     await client.query(`SELECT set_config('app.church_id', $1, true)`, [options.churchId ?? '']);
-    const result = await client.query({ name: 'verify-read-only-query', text: sql, rowMode: 'array' });
+    const result = await client.query({ name: 'verify-read-only-query', text: sql, rowMode: 'array', types });
     return { columns: result.fields.map((field) => field.name), rows: result.rows as unknown[][] };
   } finally {
     await client.query('ROLLBACK').catch(() => undefined);
