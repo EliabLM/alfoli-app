@@ -30,6 +30,7 @@ describe('describeAction', () => {
       'privacy.accepted',
       'legal.accepted',
       'church.detailsChanged',
+      'church.exported',
       'fund.created', 'fund.renamed', 'fund.activated', 'fund.deactivated', 'fund.restricted', 'fund.unrestricted', 'fund.deleted',
       'ministry.created', 'ministry.renamed', 'ministry.activated', 'ministry.deactivated', 'ministry.deleted',
       'lineItem.created', 'lineItem.renamed', 'lineItem.activated', 'lineItem.deactivated', 'lineItem.deleted',
@@ -590,6 +591,16 @@ describe('a flag change in the log of a church', () => {
       { field: 'Función', before: null, after: 'some-flag' },
       { field: 'Operador', before: null, after: 'ops' },
     ]);
+  });
+
+  it('describes the download of the copy in Excel (issue 379)', () => {
+    expect(describeAction({ action: 'church.exported' })).toMatchObject({
+      sentence: 'descargó la copia en Excel',
+      badge: 'Descargó la copia en Excel',
+      title: 'Copia en Excel descargada',
+      tone: 'other',
+      icon: 'check',
+    });
   });
 
   it('describes a change of the details of the church (issue 373)', () => {
