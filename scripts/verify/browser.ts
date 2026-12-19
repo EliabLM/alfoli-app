@@ -16,6 +16,8 @@ export function verifyUrl(port: number = VERIFY_PORT, env: Record<string, string
 
 const SLOW_ROUTE_TIMEOUT_MS = 180_000;
 
+const HIDE_DEV_OVERLAY = 'nextjs-portal { display: none !important; }';
+
 const SCREEN_NAME = /^[a-z0-9]+(-[a-z0-9]+)*$/;
 
 export function captureFileName(screen: string, size: keyof typeof SIZES): string {
@@ -48,7 +50,7 @@ export async function captureBoth(page: Page, directory: string, name: string): 
     for (const [size, viewport] of Object.entries(SIZES)) {
       await page.setViewportSize(viewport);
       const file = join(directory, captureFileName(name, size as keyof typeof SIZES));
-      await page.screenshot({ path: file, fullPage: true, scale: 'css' });
+      await page.screenshot({ path: file, fullPage: true, scale: 'css', style: HIDE_DEV_OVERLAY });
       files.push(file);
     }
   } finally {
