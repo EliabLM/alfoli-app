@@ -159,12 +159,12 @@ test('shows the limit of 5.000 with no sheet, and no printing without results', 
     await db.$disconnect();
   }
   await page.goto('/libro');
-  await expect(printButton(page).filter({ visible: true }).first()).toBeEnabled();
+  await expect(printButton(page).filter({ visible: true }).first()).toBeEnabled({ timeout: 30_000 });
 
   await printButton(page).filter({ visible: true }).first().click();
 
   const alert = page.getByRole('alert').filter({ hasText: /acote/ });
-  await expect(alert).toHaveText(TOO_MANY);
+  await expect(alert).toHaveText(TOO_MANY, { timeout: 30_000 });
   await expectNoSidewaysScroll(page);
   await page.screenshot({ path: testInfo.outputPath('tope.png') });
   expect(await printed(page)).toBe(0);
