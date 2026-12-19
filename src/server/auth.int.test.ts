@@ -36,4 +36,18 @@ describe('sign in', () => {
 
     await expect(attempt).rejects.toMatchObject({ statusCode: 400 });
   });
+
+  it('does not create an account through the HTTP route either, with the registration open', async () => {
+    const response = await auth.handler(
+      new Request('http://127.0.0.1:3000/api/auth/sign-up/email', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json', origin: 'http://127.0.0.1:3000' },
+        body: JSON.stringify({ name: 'Intruso', email: 'intruso@ejemplo.test', password: 'clave-segura-123' }),
+      }),
+    );
+
+    expect(response.status).toBeGreaterThanOrEqual(400);
+    const { rows } = await ownerPool.query(`SELECT 1 FROM users WHERE email = 'intruso@ejemplo.test'`);
+    expect(rows).toEqual([]);
+  });
 });
