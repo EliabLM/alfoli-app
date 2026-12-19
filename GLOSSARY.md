@@ -279,7 +279,7 @@ Los dos niveles de un flag. El valor de la iglesia manda sobre el general; sin n
 _Avoid_: global, por defecto
 
 **Bitácora del sistema**:
-La bitácora de lo que no es de ninguna iglesia: un cambio general de un flag y, más adelante, el borrado de una iglesia. No tiene iglesia, solo la escribe y la lee el dueño de la base, y cada registro dice qué **Operador** lo hizo. Un cambio de un flag en una iglesia queda además en la **Bitácora** de esa iglesia. En el código es `SystemAuditLog`.
+La bitácora de lo que no es de ninguna iglesia: un cambio general de un flag, y el retiro, la reactivación y el borrado de una iglesia. No tiene iglesia, solo la escribe y la lee el dueño de la base, y cada registro dice qué **Operador** lo hizo. Un cambio de un flag en una iglesia queda además en la **Bitácora** de esa iglesia. En el código es `SystemAuditLog`.
 _Avoid_: log del sistema, bitácora global
 
 **Operador**:
@@ -309,6 +309,25 @@ _Avoid_: sitio web, landing
 **Leyenda del sobre**:
 El texto que va impreso en el sobre del diezmo para que el miembro autorice, con una casilla, que se use su nombre. Tiene dos versiones: el sobre (6 líneas) y el sello (4 líneas), con los datos de la iglesia y la dirección de su política. La descarga o imprime el tesorero, detrás del flag `envelope-legend`, y queda en la **Bitácora**. En el código es `EnvelopeLegend` (ADR 0079).
 _Avoid_: plantilla de autorización, formulario del sobre
+
+**Retiro**:
+El paso con que Alfolí saca a una iglesia de la app cuando ella lo pide, con el comando `church:withdraw`. La iglesia pasa a **retirada**, con su fecha, y su libro completo queda en un Excel en una carpeta del servidor que solo lee el dueño del proceso (`ALFOLI_WITHDRAWAL_DIR`), para que Alfolí se lo entregue. Sus usuarios ya no entran ni escriben. Queda en la **Bitácora** de la iglesia y en la **Bitácora del sistema**. En el código es `Withdrawal` (ADR 0082).
+_Avoid_: baja, cierre de la iglesia
+
+**Reactivación**:
+Devolver a **activa** una iglesia retirada, con `church:reactivate`, mientras no pasen los 30 días. Pasados, la iglesia no se reactiva. En el código es `reactivateChurch`.
+_Avoid_: reapertura
+
+**Borrado**:
+El paso con que Alfolí borra todos los datos de una iglesia retirada, bitácora incluida, y sus usuarios que no tengan otra iglesia, con `church:purge`. Se niega si la iglesia no está retirada o si no llegó la **Fecha del borrado**. Queda en la **Bitácora del sistema**. En el código es `purgeChurch` (ADR 0082).
+_Avoid_: eliminación, depuración
+
+**Fecha del borrado**:
+El día del retiro más 30 días, en hora de Bogotá. Desde ese día el **Borrado** puede correr y la **Reactivación** ya no. La ve la iglesia retirada en su pantalla y en el **Aviso al entrar**. En el código es `purgeDate`.
+
+**Aviso al entrar**:
+La frase «<iglesia> ya no usa Alfolí. Sus datos se borran el <fecha>.» que ve en el ingreso quien acierta su correo y su clave siendo de una iglesia retirada; se cierra la sesión que abrió. Va detrás del flag `church-withdrawal`; sin él, entra y ve la pantalla de la iglesia retirada. En el código es `WithdrawalNotice`.
+_Avoid_: mensaje de bloqueo
 
 **Primeros pasos**:
 La guía corta de Inicio para una iglesia recién activada: registrar el saldo inicial, invitar a los pastores, completar el contacto de la iglesia y descargar la leyenda del sobre. Cada paso se marca solo, a partir de los datos. La ve solo el tesorero, detrás del flag `first-steps`, y no vuelve cuando la cierra. En el código es `FirstSteps` (ADR 0081).

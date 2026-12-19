@@ -46,10 +46,11 @@ Busca la zona que vas a tocar y lee sus ADR antes de cambiar código. Un ADR pue
 - [0079](0079-las-paginas-publicas-buscan-la-iglesia-por-su-identificador-corto.md): Las páginas públicas buscan la iglesia por su identificador corto
 - [0080](0080-el-registro-de-una-iglesia-es-un-alta-propia-con-limite.md): El registro de una iglesia es un alta propia, con límite por IP
 - [0081](0081-los-primeros-pasos-se-marcan-con-los-datos-y-la-guia-se-cierra-a-mano.md): Los primeros pasos se marcan con los datos y la guía se cierra a mano
+- [0082](0082-el-borrado-de-una-iglesia-es-una-transaccion-del-dueno.md): El borrado de una iglesia es una transacción del dueño
 
 ## Servidor y base de datos
 
-`src/server`, `prisma`, `scripts/create-church.ts`, `scripts/church-pending.ts`, `scripts/church-activate.ts`, `scripts/flags.ts` y `src/instrumentation.ts`
+`src/server`, `prisma`, `scripts/create-church.ts`, `scripts/church-pending.ts`, `scripts/church-activate.ts`, `scripts/church-command.ts`, `scripts/church-withdraw.ts`, `scripts/church-reactivate.ts`, `scripts/church-purge.ts`, `scripts/flags.ts` y `src/instrumentation.ts`
 
 - [0001](0001-sin-partida-doble-en-v1.md): Sin partida doble en v1
 - [0002](0002-el-corte-es-la-reunion.md): El corte de la conciliación es la reunión, no una fecha
@@ -105,6 +106,7 @@ Busca la zona que vas a tocar y lee sus ADR antes de cambiar código. Un ADR pue
 - [0079](0079-las-paginas-publicas-buscan-la-iglesia-por-su-identificador-corto.md): Las páginas públicas buscan la iglesia por su identificador corto
 - [0080](0080-el-registro-de-una-iglesia-es-un-alta-propia-con-limite.md): El registro de una iglesia es un alta propia, con límite por IP
 - [0081](0081-los-primeros-pasos-se-marcan-con-los-datos-y-la-guia-se-cierra-a-mano.md): Los primeros pasos se marcan con los datos y la guía se cierra a mano
+- [0082](0082-el-borrado-de-una-iglesia-es-una-transaccion-del-dueno.md): El borrado de una iglesia es una transacción del dueño
 
 ## Pantallas de Conciliación y Libro
 
@@ -248,6 +250,7 @@ El resto de `src/app`
 - [0079](0079-las-paginas-publicas-buscan-la-iglesia-por-su-identificador-corto.md): Las páginas públicas buscan la iglesia por su identificador corto
 - [0080](0080-el-registro-de-una-iglesia-es-un-alta-propia-con-limite.md): El registro de una iglesia es un alta propia, con límite por IP
 - [0081](0081-los-primeros-pasos-se-marcan-con-los-datos-y-la-guia-se-cierra-a-mano.md): Los primeros pasos se marcan con los datos y la guía se cierra a mano
+- [0082](0082-el-borrado-de-una-iglesia-es-una-transaccion-del-dueno.md): El borrado de una iglesia es una transacción del dueño
 
 ## Componentes compartidos
 

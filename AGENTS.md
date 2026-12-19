@@ -130,6 +130,11 @@ Antes de trabajar, lee `GLOSSARY.md` y `docs/agents/` (issue tracker, etiquetas 
 | Página pública | `PublicDocument` (`TERMS`, `ALFOLI` y `CHURCH_POLICY`) |
 | Leyenda del sobre | `EnvelopeLegend` (`ENVELOPE` el sobre, `STAMP` el sello; `legendDownloadedAt`) |
 | Primeros pasos | `FirstSteps` (flag `first-steps`; `firstStepsClosedAt` de `Church`; acción `church.firstStepsClosed`) |
+| Retiro (de una iglesia) | `Withdrawal` (comando `church:withdraw`; acción `church.withdrawn`; variable `ALFOLI_WITHDRAWAL_DIR`) |
+| Reactivación | `reactivateChurch` (comando `church:reactivate`; acción `church.reactivated`) |
+| Borrado (de una iglesia) | `purgeChurch` (comando `church:purge`; registro `church.purged` de `SystemAuditLog`; `PURGED_TABLES`) |
+| Fecha del borrado | `purgeDate` (el día del retiro más `PURGE_AFTER_DAYS`) |
+| Aviso al entrar (de la iglesia retirada) | `WithdrawalNotice` (flag `church-withdrawal`; `withdrawalNoticeOf`) |
 | Flag | `Flag` (declarado en `FLAGS`) |
 | Alcance (del flag) | `scope` (`church` o `public`) |
 | Valor general (del flag) | `general` (de `FlagValues`; tabla `FeatureFlag`) |
