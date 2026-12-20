@@ -48,6 +48,8 @@ Antes de trabajar, lee `GLOSSARY.md` y `docs/agents/` (issue tracker, etiquetas 
 | Registro de una iglesia | `ChurchSignup` (flag `church-signup`, página `/registro`) |
 | Activación (de la iglesia) | `activatedAt` (comando `church:activate`) |
 | Límite de intentos | `AttemptLimiter` (por IP, en memoria) |
+| Restablecimiento de la clave | `PasswordReset` (`requestPasswordReset`, `resetPassword`; flag `password-reset`; páginas `/olvide-mi-clave` y `/clave-nueva/[token]`) |
+| Enlace para restablecer | `ResetLink` (`issueResetLink`, `resetLinkUsable`; hash del token en `verifications`) |
 | Tesorero | `Treasurer` |
 | Pastor | `Pastor` |
 | Miembro | `Member` |
