@@ -1,0 +1,40 @@
+# Revisa que el cuerpo del PR traiga la evidencia que toca según el tipo de su
+# título. La regla vive en scripts/ci/pr-evidence.ts; aquí solo se llama. Editar
+# solo el cuerpo lo vuelve a correr. El título, el cuerpo y el autor llegan al
+# script por variables de entorno, nunca dentro de `run`. Su nombre es estable:
+# con él se protege `main`.
+
+name: Evidencia del PR
+
+on:
+  pull_request:
+    types: [opened, edited, reopened, synchronize]
+
+concurrency:
+  group: evidencia-pr-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  evidencia-pr:
+    name: evidencia-pr
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: |
+            .nvmrc
+            scripts/ci
+          sparse-checkout-cone-mode: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: '.nvmrc'
+      - name: Comprobar la evidencia del PR
+        env:
+          PR_TITLE: ${{ github.event.pull_request.title }}
+          PR_BODY: ${{ github.event.pull_request.body }}
+          PR_AUTHOR: ${{ github.event.pull_request.user.login }}
+        run: node scripts/ci/check-pr-evidence.ts

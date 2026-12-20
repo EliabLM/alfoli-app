@@ -359,3 +359,7 @@ _Avoid_: screenshots, diff visual
 **Consulta de solo lectura**:
 Una consulta a la base de esta máquina, con el rol de la app y dentro de una transacción de solo lectura, cuyo resultado se guarda como texto para la evidencia del PR. Se corre con `pnpm verify query`. En el código es `runReadOnlyQuery`.
 _Avoid_: dump, volcado
+
+**Evidencia del PR**:
+Lo que el cuerpo de un PR debe traer según el tipo de su título: «Cómo se probó» siempre; en `feat`, `fix`, `hotfix`, `refactor` y `perf`, además «Evidencia» (una imagen o `Sin cambio visible: <motivo>`) y «RED → GREEN». Lo revisa el check `evidencia-pr`, que llama a `checkPrEvidence`; Dependabot queda exento (ADR 0088). En el código es `PrEvidence` (`scripts/ci`).
+_Avoid_: checklist del PR, plantilla de PR
