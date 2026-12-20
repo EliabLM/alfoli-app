@@ -49,7 +49,7 @@ function isOurs(state: State): boolean {
   return startTimeOf(state.pid) === state.startTime && groupMembers(state.pid).length > 0;
 }
 
-function databaseUrls(root: string): { owner: string; app: string } {
+export function databaseUrls(root: string): { owner: string; app: string } {
   const fromFile = existsSync(join(root, '.env')) ? parseEnv(readFileSync(join(root, '.env'), 'utf8')) : {};
   const owner = process.env.DATABASE_URL ?? fromFile.DATABASE_URL ?? '';
   const app = process.env.DATABASE_URL_APP ?? fromFile.DATABASE_URL_APP ?? '';

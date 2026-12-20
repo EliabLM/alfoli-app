@@ -24,7 +24,7 @@ test('the helper signs in as the treasurer and as the pastor and captures at bot
     await expect(page.getByRole('main').getByText(`${church.treasurer.name} · Tesorero`)).toBeVisible();
     const before = page.viewportSize();
     const files = await captureBoth(page, directory, 'inicio');
-    expect(files.map((file) => file.slice(directory.length + 1))).toEqual(['inicio-laptop.png', 'inicio-celular.png']);
+    expect(files.map((file) => file.slice(directory.length + 1))).toEqual(['inicio-laptop-1366.png', 'inicio-celular-390.png']);
     expect(files.map(pngWidth)).toEqual([SIZES.laptop.width, SIZES.celular.width]);
     expect(page.viewportSize()).toEqual(before);
 

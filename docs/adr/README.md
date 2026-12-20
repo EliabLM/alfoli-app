@@ -292,3 +292,4 @@ Los archivos de configuración de la raíz, `scripts`, `src/test` y las pruebas
 - [0075](0075-lo-nuevo-llega-apagado-por-iglesia.md): Lo nuevo llega apagado por iglesia
 - [0084](0084-el-cliente-compila-sin-concatenar-modulos.md): El cliente compila sin concatenar módulos
 - [0086](0086-la-app-se-verifica-en-su-worktree-con-un-solo-comando.md): La app se verifica en su worktree con un solo comando
+- [0087](0087-las-capturas-y-la-consulta-salen-del-mismo-comando.md): Las capturas y la consulta de la evidencia salen del mismo comando
