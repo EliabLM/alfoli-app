@@ -51,3 +51,26 @@ describe('sign in', () => {
     expect(rows).toEqual([]);
   });
 });
+
+describe('the password reset of Better Auth', () => {
+  const call = (path: string, init: RequestInit = {}) =>
+    auth.handler(
+      new Request(`http://127.0.0.1:3000/api/auth${path}`, {
+        ...init,
+        headers: { 'content-type': 'application/json', origin: 'http://127.0.0.1:3000' },
+      }),
+    );
+
+  it('does not exist: Alfolí has its own, behind its flag', async () => {
+    const answers = await Promise.all([
+      call('/request-password-reset', { method: 'POST', body: JSON.stringify({ email: treasurer.email }) }),
+      call('/forget-password', { method: 'POST', body: JSON.stringify({ email: treasurer.email }) }),
+      call('/reset-password', { method: 'POST', body: JSON.stringify({ token: 'inventado', newPassword: 'otra-clave-123' }) }),
+      call('/reset-password/inventado?callbackURL=/'),
+    ]);
+
+    expect(answers.map((answer) => answer.status)).toEqual([404, 404, 404, 404]);
+    const { rows } = await ownerPool.query(`SELECT 1 FROM verifications`);
+    expect(rows).toEqual([]);
+  });
+});
