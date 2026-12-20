@@ -1,12 +1,16 @@
+import { randomUUID } from 'node:crypto';
 import { expect, test, type Locator, type Page, type TestInfo } from '@playwright/test';
+import { createDb, type Db } from '../src/server/db';
+import { inChurchOf, listFunds, listMoneyAccounts } from '../src/server/treasury';
 import { showPart } from './count-page';
 import { entryLine, openRecord, pickFund } from './ledger-page';
-import { registerChurch, signInAndAccept } from './own-church';
+import { attemptTag, registerChurch, signInAndAccept } from './own-church';
 import { slowAnswers } from './slow-answers';
 import { openWithProposal } from './open-reconciliation';
 
 const LAST_YEAR = '2025-10-30';
 const UNSURE = 'No sabemos si se guardó.';
+const HISTORY = 150;
 
 async function fresh(page: Page, testInfo: TestInfo, kind: string) {
   const church = registerChurch(kind, `Rosa ${kind}`, `${testInfo.project.name} ${testInfo.retry} ${Date.now()}`);
@@ -56,6 +60,68 @@ test('varios diezmos seguidos, con fecha de otro año y un miembro recién cread
   await page.goto('/libro');
   await expect(lines(page)).toHaveCount(4);
   await expect(entryLine(page, 'Marta Inventada').filter({ visible: true })).toHaveCount(1);
+});
+
+async function withTreasurer<T>(email: string, fn: (db: Db, userId: string) => Promise<T>): Promise<T> {
+  const db = createDb(process.env.DATABASE_URL_APP!);
+  try {
+    const { id: userId } = await db.user.findUniqueOrThrow({ where: { email }, select: { id: true } });
+    return await fn(db, userId);
+  } finally {
+    await db.$disconnect();
+  }
+}
+
+const seedNewerHistory = (email: string) =>
+  withTreasurer(email, async (db, userId) => {
+    const fundId = (await listFunds(db, userId)).find((fund) => fund.kind === 'GENERAL')!.id;
+    const accountId = (await listMoneyAccounts(db, userId)).find((account) => account.name === 'Efectivo')!.id;
+    await inChurchOf(db, userId, ({ tx, churchId }) =>
+      tx.entry.createMany({
+        data: Array.from({ length: HISTORY }, (_, index) => ({
+          id: randomUUID(),
+          churchId,
+          type: 'INCOME' as const,
+          incomeClass: 'OFFERING' as const,
+          date: new Date(Date.UTC(2025, 10, 1 + index * 2)),
+          concept: `Ofrenda de historial ${index + 1}`,
+          amount: `${index + 1}000.00`,
+          fundId,
+          accountId,
+          recordedBy: userId,
+        })),
+      }),
+    );
+  });
+
+const tithesOn = (email: string, date: string) =>
+  withTreasurer(email, (db, userId) =>
+    inChurchOf(db, userId, ({ tx }) => tx.entry.count({ where: { date: new Date(`${date}T00:00:00Z`), concept: 'Diezmo anónimo' } })),
+  );
+
+test('varios diezmos seguidos con fecha de otro año, con el libro lleno de movimientos más nuevos (issue 338)', async ({ page }, testInfo) => {
+  test.slow();
+  const church = registerChurch('ConHistorial', 'Rosa ConHistorial', attemptTag(testInfo));
+  await signInAndAccept(page, church);
+  await seedNewerHistory(church.email);
+  const reports: string[] = [];
+  page.on('request', (request) => {
+    if (new URL(request.url()).pathname === '/api/save-reports') reports.push(request.postData() ?? '');
+  });
+  await page.goto('/libro');
+  const form = await openRecord(page, 'Ingreso');
+  await pickFund(form, 'Diezmo');
+  await form.getByLabel('Fecha', { exact: true }).fill(LAST_YEAR);
+
+  for (const amount of ['31000', '32000', '33000', '34000']) {
+    await tithe(form, amount);
+    await saveAndGoOn(form);
+    await expect(form.getByRole('alert')).toHaveCount(0);
+  }
+
+  expect(await page.evaluate(() => localStorage.getItem('alfoli-save-reports'))).toBeNull();
+  expect(reports).toEqual([]);
+  expect(await tithesOn(church.email, LAST_YEAR)).toBe(4);
 });
 
 test('un guardado sin respuesta avisa, conserva lo escrito y al repetirlo no duplica (issue 338)', async ({ page }, testInfo) => {
