@@ -16,11 +16,11 @@ const UNREACHABLE = 'No pudimos entrar. Revise la conexión e intente de nuevo.'
 const MISMATCH = 'El correo o la clave no coinciden. Revíselos e intente de nuevo.';
 
 export function LoginForm({ notice: given }: { notice?: string } = {}) {
-  void given;
   const router = useRouter();
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
+  const [changed, setChanged] = useState(given ?? null);
   const hydrated = useHydrated();
 
   const invalid = error === MISMATCH || undefined;
@@ -31,6 +31,7 @@ export function LoginForm({ notice: given }: { notice?: string } = {}) {
     setPending(true);
     setError(null);
     setNotice(null);
+    setChanged(null);
     const answer = await authClient.signIn
       .email({ email: String(form.get('email')).trim(), password: String(form.get('password')) })
       .catch(() => null);
@@ -62,6 +63,7 @@ export function LoginForm({ notice: given }: { notice?: string } = {}) {
 
   return (
     <form method="post" onSubmit={onSubmit} className="mt-8 space-y-4">
+      {changed && <Alert role="status">{changed}</Alert>}
       {notice && <Alert role="alert">{notice}</Alert>}
       <div className="flex flex-col gap-1.5">
         <Label htmlFor="email">Correo</Label>
