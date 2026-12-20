@@ -37,8 +37,16 @@ El paso con que Alfolí pasa una iglesia de **en revisión** a **activa**, con e
 _Avoid_: aprobación, habilitación
 
 **Límite de intentos**:
-Cuántas veces seguidas puede una IP intentar registrar una iglesia antes de que se le diga «Demasiados intentos desde esta conexión». Son 5 por hora, cuentan los intentos que llegan a la base y empiezan de cero al reiniciar la app. En el código es `AttemptLimiter`.
+Cuántas veces seguidas se puede intentar algo abierto a cualquiera antes de que la app lo frene. En el **Registro de una iglesia**, 5 por hora por IP, que cuentan los intentos que llegan a la base, y al pasarlos se dice «Demasiados intentos desde esta conexión». En el **Restablecimiento de la clave**, 3 pedidos por hora por correo y 10 por IP, y al pasarlos se responde lo mismo de siempre sin enviar nada. Empiezan de cero al reiniciar la app. En el código es `AttemptLimiter`.
 _Avoid_: bloqueo, captcha
+
+**Restablecimiento de la clave**:
+El camino con que un tesorero o un pastor que olvidó su clave pone una nueva sin pasar por nadie: con «¿Olvidó su clave?» en el ingreso escribe su correo, le llega un **Enlace para restablecer**, pone la clave nueva con las reglas de siempre, se cierran todas sus sesiones y vuelve al ingreso con «Su clave cambió. Ingrese con la nueva.». Le llega además el aviso «Su clave de Alfolí cambió». La pantalla responde siempre «Si ese correo tiene cuenta en Alfolí, le llegará un enlace en unos minutos»: no dice si el correo tiene cuenta, y a un usuario cuya iglesia está retirada no le envía nada. El cambio queda en la **Bitácora** de su iglesia («Ana Gómez cambió su clave con el enlace del correo»); el pedido, no. Va detrás del flag `password-reset` (ADR 0089).
+_Avoid_: recuperar la contraseña, resetear
+
+**Enlace para restablecer**:
+El enlace que lleva a poner una clave nueva. Sirve una sola vez, vence en una hora y deja de servir cuando se pide otro. Llega por correo, desde `no-responder@posagil.com`, o lo genera un **Operador** con el comando `user:reset-password` para entregarlo a mano cuando el correo no llega; el comando queda en la **Bitácora del sistema**. No es el enlace de una invitación.
+_Avoid_: token, código, clave temporal
 
 **Tesorero**:
 La persona que lleva los libros de la iglesia y registra los movimientos. En v1 es el único rol que escribe; normalmente es un voluntario, no un contador.
