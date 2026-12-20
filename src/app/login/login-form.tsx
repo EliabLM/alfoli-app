@@ -15,7 +15,8 @@ import { withdrawalNoticeAction } from './actions';
 const UNREACHABLE = 'No pudimos entrar. Revise la conexión e intente de nuevo.';
 const MISMATCH = 'El correo o la clave no coinciden. Revíselos e intente de nuevo.';
 
-export function LoginForm() {
+export function LoginForm({ notice: given }: { notice?: string } = {}) {
+  void given;
   const router = useRouter();
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);

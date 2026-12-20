@@ -1,5 +1,6 @@
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { PASSWORD_CHANGED } from '@/domain/password-reset';
 import { LoginForm } from './login-form';
 
 const signIn = vi.hoisted(() => vi.fn());
@@ -98,5 +99,19 @@ describe('LoginForm con una iglesia retirada (issue 380)', () => {
 
     await vi.waitFor(() => expect(replace).toHaveBeenCalledWith('/'));
     expect(signOut).not.toHaveBeenCalled();
+  });
+});
+
+describe('LoginForm after the password changed (issue 415)', () => {
+  it('says the password changed and to enter with the new one', () => {
+    render(<LoginForm notice={PASSWORD_CHANGED} />);
+
+    expect(screen.getByRole('status').textContent).toBe('Su clave cambió. Ingrese con la nueva.');
+  });
+
+  it('says nothing without a notice', () => {
+    render(<LoginForm />);
+
+    expect(screen.queryByRole('status')).toBeNull();
   });
 });
