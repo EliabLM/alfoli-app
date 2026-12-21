@@ -1,0 +1,7 @@
+SELECT u.email, count(v.id) AS enlaces_vivos FROM users u LEFT JOIN verifications v ON v.value = u.id AND v.identifier LIKE '%-reset:%' WHERE u.email IN ('ana@ejemplo.test','elena@ejemplo.test') GROUP BY u.email ORDER BY u.email
+
+email              | enlaces_vivos
+-------------------+--------------
+ana@ejemplo.test   | 1
+elena@ejemplo.test | 1
+(2 filas)
