@@ -1,6 +1,6 @@
 import type { MemberFilters } from './member-filters';
 import { compareBySearch, searchMembers, type Member } from './members';
-import { pageOf, type Page, type PageRequest, type Saved } from './pagination';
+import { pageOf, savedBelow, type Page, type PageRequest, type Saved } from './pagination';
 
 export type MemberPageRequest = PageRequest & { filters?: MemberFilters; showing?: string };
 
@@ -32,22 +32,25 @@ export function memberSelection(members: readonly Member[], filters: MemberFilte
 
 export function memberPage(
   members: readonly Member[],
-  { filters = {}, after, size = 0, showing }: MemberPageRequest = {},
+  { filters = {}, after, size, showing }: MemberPageRequest = {},
 ): MemberPage {
   const { search = '' } = filters;
   const { found, shown } = searched(members, filters);
   const active = found.filter((member) => member.active).length;
-  const downToSaved = showing ? shown.findIndex((member) => member.id === showing) + 1 : 0;
   const compare = compareBySearch(search);
   const cursor = after ? readPosition(after) : null;
 
+  const page = pageOf(
+    shown,
+    memberPosition,
+    { after: cursor ? after : undefined, size },
+    (member) => compare(member, cursor!) > 0,
+  );
+  const saved = savedBelow(shown, showing, page);
+
   return {
-    page: pageOf(
-      shown,
-      memberPosition,
-      { after: cursor ? after : undefined, size: Math.max(size, downToSaved) },
-      (member) => compare(member, cursor!) > 0,
-    ),
+    page,
+    ...(saved && { saved }),
     counts: { all: found.length, active, inactive: found.length - active },
     memberCount: members.length,
   };

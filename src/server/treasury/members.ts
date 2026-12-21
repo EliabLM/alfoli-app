@@ -90,9 +90,14 @@ export type MemberSummaryPage = Omit<MemberPage, 'page' | 'saved'> & { page: Pag
 export function getMemberPage(db: Db, userId: string, request: MemberPageRequest = {}): Promise<MemberSummaryPage> {
   return inChurchOf(db, userId, async ({ tx }) => {
     const revision = await tx.auditLog.count();
-    const { page, saved: _saved, ...figures } = memberPage(await loadMembers(tx), request);
-    void _saved;
-    return { ...figures, revision, page: { ...page, rows: await withTithes(tx, page.rows) } };
+    const { page, saved, ...figures } = memberPage(await loadMembers(tx), request);
+    const rows = await withTithes(tx, saved ? [...page.rows, saved.row] : page.rows);
+    return {
+      ...figures,
+      revision,
+      page: { ...page, rows: rows.slice(0, page.rows.length) },
+      ...(saved && { saved: { ...saved, row: rows[page.rows.length] } }),
+    };
   });
 }
 
