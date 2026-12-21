@@ -588,3 +588,44 @@ describe('the link handed out by the operator', () => {
     expect(await storedLinks()).toEqual([]);
   });
 });
+
+const systemRows = async () =>
+  (await ownerPool.query(`SELECT * FROM system_audit_logs WHERE action = 'user.resetLinkIssued'`)).rows;
+
+describe('the record of a link handed out', () => {
+  it('goes to the system audit log with the operator, the user and the time, without the link', async () => {
+    const token = await handedToken();
+
+    const rows = await systemRows();
+    expect(rows).toHaveLength(1);
+    expect(rows[0]).toMatchObject({ operator: 'ops-prueba', entity: 'User', entity_id: treasurerId, before: null, after: null });
+    expect(rows[0].created_at).toBeInstanceOf(Date);
+    expect(JSON.stringify(rows)).not.toContain(token);
+    expect(JSON.stringify(rows)).not.toContain((await storedLinks())[0].identifier.split(':')[1]);
+    expect(await auditRows()).toEqual([]);
+  });
+
+  it('is not written when nothing is generated', async () => {
+    await handOut('nadie@ejemplo.test');
+    await setStatus('WITHDRAWN');
+    await handOut();
+
+    expect(await systemRows()).toEqual([]);
+  });
+
+  it('goes with the link in one transaction: without the record the previous link still serves', async () => {
+    const mailed = await linkFor();
+    await ownerPool.query(`
+      CREATE OR REPLACE FUNCTION refuse_record() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN RAISE EXCEPTION 'no record'; END $$;
+      CREATE TRIGGER refuse_record BEFORE INSERT ON system_audit_logs FOR EACH ROW EXECUTE FUNCTION refuse_record();
+    `);
+    try {
+      await expect(handOut()).rejects.toThrow();
+    } finally {
+      await ownerPool.query(`DROP TRIGGER refuse_record ON system_audit_logs; DROP FUNCTION refuse_record();`);
+    }
+
+    expect(await resetLinkUsable(db, mailed, clock)).toBe(true);
+    expect(await storedLinks()).toHaveLength(1);
+  });
+});
