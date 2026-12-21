@@ -97,6 +97,7 @@ describe('filling the church notice', () => {
     const text = plain(notice());
     expect(text).toContain('Copia en el dispositivo.');
     expect(text).toContain('modo sin conexión');
+    expect(text).toContain('en el dispositivo de quien lo use, tesorero o pastor, una copia');
     expect(text).toContain('una copia de los datos de la iglesia, incluidos los nombres de los miembros y los montos');
     expect(text).toContain('lo que está Sin enviar');
     expect(text).toContain('Se borran al cerrar sesión.');
