@@ -167,7 +167,7 @@ describe('los filtros del libro del fondo (issue 262)', () => {
 });
 
 describe('guardar con la lista cargada (issue 262)', () => {
-  it('al registrar pide tantas filas como había, baja hasta la guardada y muestra el saldo nuevo', async () => {
+  it('al registrar pide tantas filas como había y por la guardada, y muestra el saldo nuevo', async () => {
     const view = await loadedTwoPages();
     fill();
     submit();
