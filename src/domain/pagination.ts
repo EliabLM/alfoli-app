@@ -35,13 +35,13 @@ export function sizeDownTo(newestFirst: readonly { id: string }[], showing: stri
 }
 
 export function savedBelow<T extends { id: string }>(ordered: readonly T[], showing: string | undefined, page: Page<T>): Saved<T> | undefined {
-  void ordered;
-  void showing;
-  void page;
-  return undefined;
+  const position = showing ? ordered.findIndex((row) => row.id === showing) : -1;
+  return position >= page.rows.length ? { row: ordered[position], position } : undefined;
 }
 
 export function placeSaved<T extends { id: string }>(rows: T[], saved?: Saved<T>): Placed<T> {
-  void saved;
-  return { listed: rows, shown: rows.length };
+  if (!saved || rows.some((row) => row.id === saved.row.id)) return { listed: rows, shown: rows.length };
+  const skipped = saved.position - rows.length;
+  const apart = { shown: rows.length + 1, apartId: saved.row.id };
+  return skipped > 0 ? { ...apart, listed: rows, further: { row: saved.row, skipped } } : { ...apart, listed: [...rows, saved.row] };
 }
