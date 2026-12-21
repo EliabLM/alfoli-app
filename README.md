@@ -96,3 +96,5 @@ try {
 ### Evidencia en el PR
 
 El check `evidencia-pr` (ADR [0088](docs/adr/0088-la-evidencia-del-pr-se-revisa-con-una-funcion-pura.md)) revisa el cuerpo del PR según el tipo del título. `feat`, `fix`, `hotfix`, `refactor` y `perf` piden las secciones «Cómo se probó», «Evidencia» (una imagen o `Sin cambio visible: <motivo>`) y «RED → GREEN»; `chore`, `docs`, `ci`, `test` y `build`, solo «Cómo se probó». Si falla, el resumen del job dice qué falta: edita el cuerpo y se vuelve a correr, sin commit. Para probar un cuerpo antes de abrir el PR: `PR_TITLE="feat: x" PR_BODY="$(cat cuerpo.md)" PR_AUTHOR=yo node scripts/ci/check-pr-evidence.ts`.
+
+El mismo check falla si una línea de un commit del PR, asunto o cuerpo, pasa de 72 caracteres. Quedan fuera las líneas `Co-Authored-By:`, un enlace solo en su línea, los merges y Dependabot; una tilde o un emoji cuentan como uno. El error dice el commit y la línea: corrige con `git commit --amend` o `git rebase -i origin/main` y sube con `git push --force-with-lease`. Para probarlo antes de subir: `BASE_SHA=$(git rev-parse origin/main) HEAD_SHA=$(git rev-parse HEAD) node scripts/ci/check-commit-lines.ts`.
