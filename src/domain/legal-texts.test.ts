@@ -288,7 +288,7 @@ describe('acceptedTextLines', () => {
   it('lists the three texts with the version and the day the treasurer accepted them', () => {
     const lines = acceptedTextLines(
       [
-        { type: 'CHURCH_NOTICE', version: '1', acceptedAt: at('2026-12-18T15:00:00-05:00') },
+        { type: 'CHURCH_NOTICE', version: '2', acceptedAt: at('2026-12-18T15:00:00-05:00') },
         { type: 'TERMS', version: '1', acceptedAt: at('2026-12-18T15:00:00-05:00') },
         { type: 'ALFOLI_NOTICE', version: '1', acceptedAt: at('2026-12-18T15:00:00-05:00') },
       ],
@@ -301,7 +301,8 @@ describe('acceptedTextLines', () => {
       'Aviso de privacidad de Alfolí',
       'Aviso de privacidad de Casa de Oración Ejemplo',
     ]);
-    expect(lines.every((line) => line.version === '1' && line.acceptedOn === '18 de diciembre de 2026')).toBe(true);
+    expect(lines.map((line) => line.version)).toEqual(['1', '1', '2']);
+    expect(lines.every((line) => line.acceptedOn === '18 de diciembre de 2026')).toBe(true);
     expect(lines.every((line) => line.readable)).toBe(true);
   });
 
