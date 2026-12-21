@@ -43,6 +43,7 @@ describe('describeAction', () => {
       'reconciliation.titheTransferAdjusted', 'reconciliation.countedCashNoted',
       'reconciliation.distributionLineAdded', 'reconciliation.distributionLineChanged', 'reconciliation.distributionLineRemoved',
       'user.passwordChanged',
+      'user.passwordReset',
       'user.nameChanged',
     ];
     for (const action of written) {
@@ -454,6 +455,16 @@ describe('a change of password (ALF-96)', () => {
       tone: 'edit',
     });
     expect(summarizeChanges([], 'user.passwordChanged')).toBe('Sin datos de la clave');
+  });
+
+  it('says when it was done with the link of the mail, also without any datum of the password', () => {
+    expect(describeAction({ action: 'user.passwordReset' })).toMatchObject({
+      sentence: 'cambió su clave con el enlace del correo',
+      badge: 'Cambió su clave con el enlace del correo',
+      title: 'Clave cambiada',
+      tone: 'edit',
+    });
+    expect(summarizeChanges([], 'user.passwordReset')).toBe('Sin datos de la clave');
   });
 });
 
