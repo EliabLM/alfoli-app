@@ -1,0 +1,5 @@
+{
+  "extends": "./tsconfig.json",
+  "compilerOptions": { "plugins": [{ "name": "next" }] },
+  "exclude": ["node_modules", ".claude", "e2e", "scripts/verify", "**/*.test.ts", "**/*.test.tsx", "playwright.config.ts"]
+}
