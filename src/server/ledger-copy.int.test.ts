@@ -73,6 +73,8 @@ describe('the part of the Copia guardada that comes with a page of the Libro', (
     const pastor = (await getLedgerPage(db, a.pastorId, { copy: true })).copy!;
 
     expect(pastor.rows.map(({ id }) => id)).toEqual(treasurer.rows.map(({ id }) => id));
-    expect((await getLedgerPage(db, b.pastorId, { copy: true })).copy!.rows).toHaveLength(3);
+    const other = (await getLedgerPage(db, b.pastorId, { copy: true })).copy!.rows;
+    expect(other).toHaveLength(8);
+    expect(other.every((row) => row.concept.startsWith('Iglesia B'))).toBe(true);
   });
 });

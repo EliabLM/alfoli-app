@@ -22,7 +22,7 @@ import {
 } from '@/domain/ledger';
 import { ledgerPage, type LedgerPage, type LedgerPageRequest } from '@/domain/ledger-page';
 import { centsFromDecimal, decimalFromCents } from '@/domain/money';
-import type { LedgerCopy } from '@/domain/saved-copy';
+import { ledgerCopyPart, type LedgerCopy } from '@/domain/saved-copy';
 import { localDate } from '@/domain/time';
 import { cashAccount, type MoneyAccount } from '@/domain/accounts';
 import { accountWarnings, overdrawnAccounts, type Warning } from '@/domain/warnings';
@@ -248,7 +248,9 @@ export function getLedgerPage(db: Db, userId: string, request: LedgerPageRequest
   return inChurchOf(db, userId, async ({ tx }) => {
     const revision = await tx.auditLog.count();
     const { entries, book, figures } = await loadBook(tx);
-    return { ...ledgerPage(book, entries, figures.accounts, request), ...figures, revision };
+    const page = ledgerPage(book, entries, figures.accounts, request);
+    const shown = page.saved ? [...page.page.rows, page.saved.row] : page.page.rows;
+    return { ...page, ...figures, revision, ...(request.copy && { copy: ledgerCopyPart(book, entries, shown, revision) }) };
   });
 }
 
