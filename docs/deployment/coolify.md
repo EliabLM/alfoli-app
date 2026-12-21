@@ -135,6 +135,23 @@ Cuando una iglesia deja Alfolí (ADR 0082) se le entrega su libro y 30 días des
 
 **Aviso al entrar:** el flag `church-withdrawal` (se enciende con `flags on church-withdrawal --por <quién>`, en general o por iglesia) hace que quien acierta su correo y su clave siendo de una iglesia retirada vea en el ingreso «<iglesia> ya no usa Alfolí. Sus datos se borran el <fecha>.» y no entre. Apagado, entra y ve la pantalla «<iglesia> ya no usa Alfolí», con la misma fecha. Los comandos de esta sección no dependen del flag.
 
+## 4.4. Entregar a mano el enlace para restablecer la clave
+
+Cuando el correo del **Enlace para restablecer** no llega (ADR 0089), el Operador lo genera y lo entrega a mano. El comando corre desde fuera del contenedor, con `docker exec` (Ops):
+
+```
+docker exec <contenedor> node_modules/.bin/tsx --tsconfig tsconfig.json scripts/user-reset-password.ts --correo <correo> --por <quién>
+```
+
+- Imprime un enlace igual al del correo: sirve una sola vez, vence en una hora y anula el anterior. No pide ni muestra ninguna clave.
+- **El enlace es una llave de la cuenta.** Entregarlo solo a la persona dueña de ese correo, después de confirmar que es ella (por ejemplo, devolviendo la llamada a un número que ya se conozca), y por un canal seguro y privado: nunca en un grupo, en un issue ni en un chat con un bot. No guardar la salida en un archivo.
+- `--correo` y `--por` (`eliab`, `ops`) son obligatorios. Usa `DATABASE_URL` (el rol dueño) y `BETTER_AUTH_URL`, la misma dirección de los correos; sin alguna de las dos no genera nada.
+- Con un correo sin cuenta, o de una iglesia retirada, dice por qué y no genera nada.
+- Queda en la bitácora del sistema (`system_audit_logs`, acción `user.resetLinkIssued`) quién lo corrió, para qué usuario (su id) y a qué hora, sin el enlace.
+- El **Límite de intentos** del pedido por la pantalla no aplica al comando.
+- Con el flag `password-reset` apagado genera el enlace y advierte que la pantalla no abrirá hasta encenderlo (`flags on password-reset --por <quién>`); el enlace sigue venciendo a la hora indicada.
+- Salida: `0` si imprimió el enlace, `1` si no hay a quién dárselo y `2` si faltó algún dato.
+
 ## 5. Límite de intentos de entrada y proxies
 
 El límite de 5 intentos por minuto e IP usa `X-Forwarded-For`. Si el encabezado no trae exactamente una IP, Better Auth usa un solo cubo para todos y un tercero podría dejar fuera al tesorero. Traefik, como único proxy delante de la app, pone una sola IP, y en ese caso no hace falta configurar nada.

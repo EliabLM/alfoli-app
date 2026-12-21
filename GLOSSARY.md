@@ -45,7 +45,7 @@ El camino con que un tesorero o un pastor que olvidó su clave pone una nueva si
 _Avoid_: recuperar la contraseña, resetear
 
 **Enlace para restablecer**:
-El enlace que lleva a poner una clave nueva. Sirve una sola vez, vence en una hora y deja de servir cuando se pide otro. Llega por correo, desde `no-responder@posagil.com`, o lo genera un **Operador** con el comando `user:reset-password` para entregarlo a mano cuando el correo no llega; el comando queda en la **Bitácora del sistema**. No es el enlace de una invitación. En el código es `ResetLink` (`issueResetLink`, `resetLinkUsable`); la base guarda solo el hash de su token, en `verifications` (ADR 0090).
+El enlace que lleva a poner una clave nueva. Sirve una sola vez, vence en una hora y deja de servir cuando se pide otro. Llega por correo, desde `no-responder@posagil.com`, o lo genera un **Operador** con el comando `user:reset-password` para entregarlo a mano cuando el correo no llega; el comando queda en la **Bitácora del sistema**. No es el enlace de una invitación. En el código es `ResetLink` (`issueResetLink`, `resetLinkUsable`; a mano, `handOutResetLink`); la base guarda solo el hash de su token, en `verifications` (ADR 0090).
 _Avoid_: token, código, clave temporal
 
 **Tesorero**:
@@ -295,7 +295,7 @@ Los dos niveles de un flag. El valor de la iglesia manda sobre el general; sin n
 _Avoid_: global, por defecto
 
 **Bitácora del sistema**:
-La bitácora de lo que no es de ninguna iglesia: un cambio general de un flag, y el retiro, la reactivación y el borrado de una iglesia. No tiene iglesia, solo la escribe y la lee el dueño de la base, y cada registro dice qué **Operador** lo hizo. Un cambio de un flag en una iglesia queda además en la **Bitácora** de esa iglesia. En el código es `SystemAuditLog`.
+La bitácora de lo que no es de ninguna iglesia: un cambio general de un flag, el retiro, la reactivación y el borrado de una iglesia, y el **Enlace para restablecer** entregado a mano. No tiene iglesia, solo la escribe y la lee el dueño de la base, y cada registro dice qué **Operador** lo hizo. Un cambio de un flag en una iglesia queda además en la **Bitácora** de esa iglesia. En el código es `SystemAuditLog`.
 _Avoid_: log del sistema, bitácora global
 
 **Operador**:
