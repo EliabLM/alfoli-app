@@ -1,7 +1,7 @@
 import type { MoneyAccount } from './accounts';
 import type { Entry, Ledger, LedgerRow } from './ledger';
 import { filterOptions, filterRows, offeredFilters, type FilterOptions, type LedgerFilters } from './ledger-filters';
-import { pageOf, sizeDownTo, type Page, type PageRequest, type Saved } from './pagination';
+import { pageOf, type Page, type PageRequest, type Saved } from './pagination';
 import { rangeSummary, type RangeSummary } from './range-summary';
 
 export function entryPosition({ date, recordedAt, id }: Pick<Entry, 'id' | 'date' | 'recordedAt'>): string {
@@ -38,9 +38,12 @@ export function ledgerPage(
   const selection = ledgerSelection(rows, accounts, wanted);
   const { options, filters } = selection;
   const shown = selection.rows.reverse();
+  const page = pageOf(shown, (row) => positions.get(row.id) ?? '', { after, size });
+  const position = showing ? shown.findIndex((row) => row.id === showing) : -1;
   return {
     ...figures,
-    page: pageOf(shown, (row) => positions.get(row.id) ?? '', { after, size: sizeDownTo(shown, showing, size) }),
+    page,
+    ...(position >= page.rows.length && { saved: { row: shown[position], position } }),
     entryCount: rows.length,
     pendingCount: rows.filter((row) => !row.reconciled).length,
     options,
