@@ -2,12 +2,13 @@ import type { FundLedger } from './fund-ledger';
 import { filterFundRows, type FundLedgerFilters } from './fund-ledger-filters';
 import type { Entry } from './ledger';
 import { entryPosition } from './ledger-page';
-import { pageOf, sizeDownTo, type Page, type PageRequest } from './pagination';
+import { pageOf, sizeDownTo, type Page, type PageRequest, type Saved } from './pagination';
 
 export type FundLedgerPageRequest = PageRequest & { filters?: FundLedgerFilters; showing?: string };
 
 export type FundLedgerPage = Omit<FundLedger, 'rows'> & {
   page: Page<FundLedger['rows'][number]>;
+  saved?: Saved<FundLedger['rows'][number]>;
   movementCount: number;
   filters: FundLedgerFilters;
 };

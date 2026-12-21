@@ -3,7 +3,7 @@ import { afterAll, beforeEach, describe, expect, it } from 'vitest';
 import { appPool, ownerPool, resetDatabase } from '@/test/db';
 import { church as makeChurch, type Church } from '@/test/church';
 import { createDb } from './db';
-import { createFund, deleteOutflow, getFundLedgerPage, inChurchOf, listFunds, recordOutflow } from './treasury';
+import { createFund, deleteOutflow, getFundLedger, getFundLedgerPage, inChurchOf, listFunds, recordOutflow } from './treasury';
 
 const db = createDb(process.env.DATABASE_URL_APP!);
 
@@ -82,6 +82,30 @@ describe('getFundLedgerPage (issue 262)', () => {
     expect(second.revision).toBeGreaterThan(first.revision);
     expect(second.page.rows[0].concept).toBe(name(40));
     expect((await page({ showing: saved.id }))!.page.rows[0].concept).toBe('Nueva');
+  });
+
+  it('after saving with an old date, sends no more rows than a normal load, and that row with its balance (#431)', async () => {
+    const normal = (await page())!;
+    const saved = await recordOutflow(db, a.treasurerId, building.id, { date: '2025-10-30', concept: 'De otro año', amount: '7.000' });
+
+    const reload = (await page({ size: normal.page.rows.length, showing: saved.id }))!;
+    const { rows } = (await getFundLedger(db, a.treasurerId, building.id))!;
+
+    expect(reload.page.rows).toHaveLength(30);
+    expect(reload.page.rows).toEqual(rows.slice(0, 30));
+    expect(reload.saved).toEqual({ row: rows.find((row) => row.id === saved.id), position: rows.length - 1 });
+  });
+
+  it('never sends the saved row of another church or of another fund (#431)', async () => {
+    const other = await createFund(db, a.treasurerId, { name: 'Misiones' });
+    const { rows } = (await getFundLedger(db, a.treasurerId, building.id))!;
+    const oldest = rows.at(-1)!.id;
+
+    expect((await page({ showing: oldest }))!.saved?.row.id).toBe(oldest);
+    for (const [userId, fundId] of [[b.treasurerId, theirs.id], [b.pastorId, theirs.id], [a.treasurerId, other.id]]) {
+      expect((await page({ showing: oldest }, userId, fundId))!.saved).toBeUndefined();
+    }
+    expect(await page({ showing: oldest }, b.treasurerId)).toBeNull();
   });
 
   it('is read the same by the pastor, and never shows the fund of another church', async () => {

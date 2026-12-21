@@ -64,9 +64,19 @@ describe('el libro del fondo por páginas (issue 262)', () => {
     expect(page().filters).toEqual({});
   });
 
-  it('trae al menos las filas que se veían, y baja hasta la que se acaba de guardar', () => {
+  it('trae las filas que se veían y, si lo guardado queda más abajo, solo esa fila aparte (#431)', () => {
     expect(page({ size: 60 }).page.rows).toHaveLength(60);
-    expect(page({ showing: 'salida-10' }).page.rows.at(-1)!.id).toBe('salida-10');
+
+    const reload = page({ showing: 'salida-10' });
+
+    expect(reload.page.rows).toHaveLength(30);
+    expect(reload.saved).toEqual({ row: book.rows.find((row) => row.id === 'salida-10'), position: 60 });
+  });
+
+  it('no la manda aparte si ya va en la página, ni si los filtros la dejan fuera', () => {
+    expect(page({ showing: 'salida-70' }).saved).toBeUndefined();
+    expect(page({ showing: 'salida-10', filters: { sides: ['IN'] } }).saved).toBeUndefined();
     expect(page({ showing: 'salida-10', filters: { sides: ['IN'] } }).page.rows).toHaveLength(1);
+    expect(page({ showing: 'de-otro-fondo' }).saved).toBeUndefined();
   });
 });
