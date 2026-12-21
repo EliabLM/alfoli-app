@@ -53,7 +53,7 @@ Busca la zona que vas a tocar y lee sus ADR antes de cambiar código. Un ADR pue
 
 ## Servidor y base de datos
 
-`src/server`, `prisma`, `scripts/create-church.ts`, `scripts/church-pending.ts`, `scripts/church-activate.ts`, `scripts/church-command.ts`, `scripts/church-withdraw.ts`, `scripts/church-reactivate.ts`, `scripts/church-purge.ts`, `scripts/flags.ts` y `src/instrumentation.ts`
+`src/server`, `prisma`, `scripts/create-church.ts`, `scripts/church-pending.ts`, `scripts/church-activate.ts`, `scripts/church-command.ts`, `scripts/church-withdraw.ts`, `scripts/church-reactivate.ts`, `scripts/church-purge.ts`, `scripts/user-reset-password.ts`, `scripts/flags.ts` y `src/instrumentation.ts`
 
 - [0001](0001-sin-partida-doble-en-v1.md): Sin partida doble en v1
 - [0002](0002-el-corte-es-la-reunion.md): El corte de la conciliación es la reunión, no una fecha

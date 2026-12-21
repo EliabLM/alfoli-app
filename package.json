@@ -22,6 +22,7 @@
     "church:withdraw": "tsx --tsconfig tsconfig.json scripts/church-withdraw.ts",
     "church:reactivate": "tsx --tsconfig tsconfig.json scripts/church-reactivate.ts",
     "church:purge": "tsx --tsconfig tsconfig.json scripts/church-purge.ts",
+    "user:reset-password": "tsx --tsconfig tsconfig.json scripts/user-reset-password.ts",
     "flags": "tsx --tsconfig tsconfig.json scripts/flags.ts",
     "verify": "tsx --tsconfig tsconfig.json scripts/verify/cli.ts",
     "test": "vitest run --project unit --project component",

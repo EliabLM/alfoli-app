@@ -9,13 +9,14 @@ import {
   resetLinkMail,
   type NewPasswordErrors,
 } from '@/domain/password-reset';
-import { writeAuditLog } from './audit';
+import { normalizeEmail } from '@/domain/team';
+import { writeAuditLog, writeSystemAuditLog } from './audit';
 import { createAttemptLimiter, maxAttemptsFrom, type AttemptLimiter } from './attempt-limit';
 import { findChurchOfUser } from './churches';
 import type { Db } from './db';
 import { flags } from './flags';
 import type { Mailer } from './mailer';
-import { enterChurch } from './tenancy';
+import { enterChurch, type Tx } from './tenancy';
 
 export type ResetLimits = { byEmail: AttemptLimiter; byIp: AttemptLimiter };
 
@@ -72,10 +73,23 @@ async function churchThatResets(db: Db, userId: string): Promise<string | null> 
   return church !== null && church.status !== 'WITHDRAWN' ? church.id : null;
 }
 
-export async function issueResetLink(db: Db, email: string, now: Date): Promise<IssuedLink> {
+async function accountThatResets(db: Db, email: string) {
   const user = await db.user.findUnique({ where: { email }, select: { id: true, email: true, name: true } });
-  if (!user) return { ok: false, reason: 'no-account' };
-  if (!(await churchThatResets(db, user.id))) return { ok: false, reason: 'withdrawn' };
+  const church = user ? await findChurchOfUser(db, user.id) : null;
+  if (!user || !church) return { ok: false, reason: 'no-account' } as const;
+  if (church.status === 'WITHDRAWN') return { ok: false, reason: 'withdrawn' } as const;
+  return { ok: true, user } as const;
+}
+
+export async function issueResetLink(
+  db: Db,
+  email: string,
+  now: Date,
+  record?: (tx: Tx, userId: string) => Promise<void>,
+): Promise<IssuedLink> {
+  const account = await accountThatResets(db, email);
+  if (!account.ok) return account;
+  const { user } = account;
 
   const token = randomBytes(32).toString('base64url');
   const expiresAt = resetLinkExpiry(now);
@@ -83,8 +97,27 @@ export async function issueResetLink(db: Db, email: string, now: Date): Promise<
     await tx.$queryRaw`SELECT id FROM users WHERE id = ${user.id} FOR UPDATE`;
     await tx.verification.deleteMany({ where: { value: user.id, identifier: { startsWith: IDENTIFIER_PREFIX } } });
     await tx.verification.create({ data: { id: randomUUID(), identifier: identifierOf(token), value: user.id, expiresAt } });
+    await record?.(tx, user.id);
   });
   return { ok: true, userId: user.id, email: user.email, name: user.name, token, expiresAt };
+}
+
+export type HandedLink =
+  | { ok: true; url: string; email: string; expiresAt: Date; screenOpen: boolean }
+  | { ok: false; reason: 'no-app-url' | 'no-account' | 'withdrawn' };
+
+export async function handOutResetLink(
+  owner: Db,
+  request: { email: string; operator: string; appUrl: string },
+  now: Date,
+): Promise<HandedLink> {
+  if (!request.appUrl) return { ok: false, reason: 'no-app-url' };
+  const screenOpen = await flags.isPublicEnabled(owner, 'password-reset');
+  const issued = await issueResetLink(owner, normalizeEmail(request.email), now, (tx, userId) =>
+    writeSystemAuditLog(tx, { operator: request.operator, action: 'user.resetLinkIssued', entity: 'User', entityId: userId }),
+  );
+  if (!issued.ok) return issued;
+  return { ok: true, url: resetLinkUrl(request.appUrl, issued.token), email: issued.email, expiresAt: issued.expiresAt, screenOpen };
 }
 
 function logFailure(event: string, error: unknown) {

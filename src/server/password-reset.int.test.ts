@@ -5,11 +5,12 @@ import { ownerPool, appPool, asApp, resetDatabase } from '@/test/db';
 import { auth } from './auth';
 import { createChurch } from './churches';
 import { createDb } from './db';
-import { createFlags, FlagOffError } from './flags';
+import { createFlags, ensureSystemUser, FlagOffError } from './flags';
 import type { Mailer } from './mailer';
 import { acceptInvitation, invitePastor, listAuditLog } from './treasury';
 import {
   createResetLimits,
+  handOutResetLink,
   requestPasswordReset,
   resetLinkUsable,
   resetPassword,
@@ -524,5 +525,130 @@ describe('the change of password in the Bitácora', () => {
     expect(tasks).toEqual([]);
     await expect(signIn(treasurer.password)).resolves.toBeTruthy();
     expect(await resetLinkUsable(db, token, clock)).toBe(true);
+  });
+});
+
+const handOut = (email = treasurer.email) => handOutResetLink(owner, { email, operator: 'ops-prueba', appUrl: `${APP_URL}/` }, clock);
+
+async function handedToken(email = treasurer.email) {
+  const handed = await handOut(email);
+  if (!handed.ok) throw new Error(handed.reason);
+  return handed.url.split('/clave-nueva/')[1];
+}
+
+const storedLinks = async () => (await ownerPool.query(`SELECT * FROM verifications`)).rows;
+
+describe('the link handed out by the operator', () => {
+  it('is on the address of the app, changes the password once and expires in one hour', async () => {
+    clock = new Date('2026-12-20T20:05:00Z');
+
+    const handed = await handOut('  ANA@ejemplo.test ');
+
+    expect(handed).toMatchObject({ ok: true, email: treasurer.email, expiresAt: new Date('2026-12-20T21:05:00Z') });
+    const url = handed.ok ? handed.url : '';
+    expect(url.startsWith(`${APP_URL}/clave-nueva/`)).toBe(true);
+    const token = url.split('/clave-nueva/')[1];
+    expect(sent).toEqual([]);
+    expect(await change(token)).toEqual({ ok: true });
+    expect(await change(token)).toEqual({ ok: false, unusable: true });
+    await expect(signIn(NEW_PASSWORD)).resolves.toBeDefined();
+  });
+
+  it('replaces the link that was sent by mail', async () => {
+    const mailed = await linkFor();
+
+    const handed = await handedToken();
+
+    expect(await resetLinkUsable(db, mailed, clock)).toBe(false);
+    expect(await resetLinkUsable(db, handed, clock)).toBe(true);
+  });
+
+  it('is not stopped by the limit of the screen', async () => {
+    for (let attempt = 0; attempt < 5; attempt += 1) await handedToken();
+
+    expect(await storedLinks()).toHaveLength(1);
+  });
+
+  it('says there is no account, and stores nothing, for an unknown email', async () => {
+    expect(await handOut('nadie@ejemplo.test')).toEqual({ ok: false, reason: 'no-account' });
+    expect(await storedLinks()).toEqual([]);
+  });
+
+  it('treats a user without a church as an email without an account', async () => {
+    await owner.$transaction(ensureSystemUser);
+
+    expect(await handOut('sistema@alfoli.invalid')).toEqual({ ok: false, reason: 'no-account' });
+    expect(await storedLinks()).toEqual([]);
+  });
+
+  it('says the church is withdrawn, and stores nothing', async () => {
+    await setStatus('WITHDRAWN');
+
+    expect(await handOut()).toEqual({ ok: false, reason: 'withdrawn' });
+    expect(await storedLinks()).toEqual([]);
+  });
+});
+
+const systemRows = async () =>
+  (await ownerPool.query(`SELECT * FROM system_audit_logs WHERE action = 'user.resetLinkIssued'`)).rows;
+
+describe('the record of a link handed out', () => {
+  it('goes to the system audit log with the operator, the user and the time, without the link', async () => {
+    const token = await handedToken();
+
+    const rows = await systemRows();
+    expect(rows).toHaveLength(1);
+    expect(rows[0]).toMatchObject({ operator: 'ops-prueba', entity: 'User', entity_id: treasurerId, before: null, after: null });
+    expect(rows[0].created_at).toBeInstanceOf(Date);
+    expect(JSON.stringify(rows)).not.toContain(token);
+    expect(JSON.stringify(rows)).not.toContain((await storedLinks())[0].identifier.split(':')[1]);
+    expect(await auditRows()).toEqual([]);
+  });
+
+  it('is not written when nothing is generated', async () => {
+    await handOut('nadie@ejemplo.test');
+    await setStatus('WITHDRAWN');
+    await handOut();
+
+    expect(await systemRows()).toEqual([]);
+  });
+
+  it('goes with the link in one transaction: without the record the previous link still serves', async () => {
+    const mailed = await linkFor();
+    await ownerPool.query(`
+      CREATE OR REPLACE FUNCTION refuse_record() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN RAISE EXCEPTION 'no record'; END $$;
+      CREATE TRIGGER refuse_record BEFORE INSERT ON system_audit_logs FOR EACH ROW EXECUTE FUNCTION refuse_record();
+    `);
+    try {
+      await expect(handOut()).rejects.toThrow();
+    } finally {
+      await ownerPool.query(`DROP TRIGGER refuse_record ON system_audit_logs; DROP FUNCTION refuse_record();`);
+    }
+
+    expect(await resetLinkUsable(db, mailed, clock)).toBe(true);
+    expect(await storedLinks()).toHaveLength(1);
+  });
+});
+
+describe('what the operator is told before handing out the link', () => {
+  it('says the address of the app is missing, and generates nothing', async () => {
+    const mailed = await linkFor();
+
+    expect(await handOutResetLink(owner, { email: treasurer.email, operator: 'ops-prueba', appUrl: '' }, clock)).toEqual({
+      ok: false,
+      reason: 'no-app-url',
+    });
+    expect(await resetLinkUsable(db, mailed, clock)).toBe(true);
+    expect(await systemRows()).toEqual([]);
+  });
+
+  it('says whether the screen of the link opens, and generates it either way', async () => {
+    expect(await handOut()).toMatchObject({ ok: true, screenOpen: true });
+
+    await flags.set(owner, { key: 'password-reset', enabled: false, operator: 'test' });
+
+    expect(await handOut()).toMatchObject({ ok: true, screenOpen: false });
+    expect(await storedLinks()).toHaveLength(1);
+    expect(await systemRows()).toHaveLength(2);
   });
 });
