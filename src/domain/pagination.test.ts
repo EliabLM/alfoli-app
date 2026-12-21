@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { PAGE_SIZE, pageFrom, pageOf, pageSize } from './pagination';
+import { PAGE_SIZE, pageFrom, pageOf, pageSize, placeSaved, savedBelow } from './pagination';
 
 const position = (item: number) => String(item).padStart(4, '0');
 const newestFirst = (from: number, to: number) => Array.from({ length: from - to + 1 }, (_, index) => from - index);
@@ -77,5 +77,42 @@ describe('pageOf with another order', () => {
 
     expect(first.rows).toEqual(oldestFirst.slice(0, 30));
     expect(second).toEqual({ rows: oldestFirst.slice(30, 60), total: 75, nextCursor: '0060' });
+  });
+});
+
+const item = (id: number) => ({ id: String(id) });
+const items = newestFirst(75, 1).map(item);
+const firstPage = () => pageOf(items, (row) => row.id.padStart(4, '0'));
+
+describe('savedBelow', () => {
+  it('gives the row just saved and where it goes, only when the page does not reach it', () => {
+    expect(savedBelow(items, '10', firstPage())).toEqual({ row: item(10), position: 65 });
+    expect(savedBelow(items, '46', firstPage())).toBeUndefined();
+    expect(savedBelow(items, '45', firstPage())).toEqual({ row: item(45), position: 30 });
+  });
+
+  it('gives nothing without a saved row, or when it is not in the list', () => {
+    expect(savedBelow(items, undefined, firstPage())).toBeUndefined();
+    expect(savedBelow(items, 'otro', firstPage())).toBeUndefined();
+  });
+});
+
+describe('placeSaved', () => {
+  const { rows } = firstPage();
+
+  it('leaves the rows as they are without a saved row', () => {
+    expect(placeSaved(rows)).toEqual({ listed: rows, shown: 30 });
+  });
+
+  it('keeps it apart, saying how many are missing between, when there is a gap', () => {
+    expect(placeSaved(rows, { row: item(10), position: 65 })).toEqual({ listed: rows, further: { row: item(10), skipped: 35 }, shown: 31, apartId: '10' });
+  });
+
+  it('puts it right under the rows when nothing is missing between', () => {
+    expect(placeSaved(rows, { row: item(45), position: 30 })).toEqual({ listed: [...rows, item(45)], shown: 31, apartId: '45' });
+  });
+
+  it('does not repeat it once the rows reach it', () => {
+    expect(placeSaved(rows, { row: item(46), position: 29 })).toEqual({ listed: rows, shown: 30 });
   });
 });

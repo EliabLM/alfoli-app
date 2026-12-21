@@ -167,7 +167,7 @@ describe('los filtros del libro del fondo (issue 262)', () => {
 });
 
 describe('guardar con la lista cargada (issue 262)', () => {
-  it('al registrar pide tantas filas como había, baja hasta la guardada y muestra el saldo nuevo', async () => {
+  it('al registrar pide tantas filas como había y por la guardada, y muestra el saldo nuevo', async () => {
     const view = await loadedTwoPages();
     fill();
     submit();
@@ -227,5 +227,66 @@ describe('guardar con la lista cargada (issue 262)', () => {
     press('Intentar de nuevo');
     await view.asked[1].reply(many());
     expect(shown()).toHaveLength(30);
+  });
+});
+
+describe('lo guardado que queda más abajo de lo que hay en pantalla (#431)', () => {
+  const justSaved = { ...row(1), id: 'o-new' };
+  const saved = { row: justSaved, position: 69 };
+  const note = 'Entre los de arriba y el que guardó hay 39 movimientos sin cargar.';
+  const item = (name: string) => list().getByRole('listitem', { name });
+  const highlighted = () => list().queryAllByRole('listitem').filter((line) => line.className.includes('bg-new-row')).map((line) => line.getAttribute('aria-label'));
+
+  async function afterSaving(answer = fundBook(rows(71, 30), { total: 72, movementCount: 72, nextCursor: 'c-30', saved })) {
+    const view = open();
+    await view.asked[0].reply(many());
+    fill();
+    submit();
+    await waitFor(() => expect(view.asked).toHaveLength(2));
+    await view.asked[1].reply(answer);
+    return view;
+  }
+
+  it('lo muestra resaltado al final, con su saldo, y dice cuántos faltan en medio', async () => {
+    await afterSaving();
+
+    expect(shown()).toHaveLength(31);
+    expect(shown().at(-1)).toBe('Salida 1');
+    expect(screen.getByText(note)).toBeTruthy();
+    expect(highlighted()).toEqual(['Salida 1']);
+    expect(item('Salida 1').textContent).toContain('$1.000');
+    expect(screen.getByText('31 de 72 movimientos', { selector: '[role="status"]' })).toBeTruthy();
+  });
+
+  it('«Cargar más» lo conserva y lo muestra una sola vez cuando llega a él', async () => {
+    const view = await afterSaving();
+
+    press('Cargar más');
+    await view.asked[2].reply(fundBook(rows(41, 30), { total: 72, movementCount: 72, nextCursor: 'c-60' }));
+    expect(shown()).toHaveLength(61);
+    expect(shown().at(-1)).toBe('Salida 1');
+
+    press('Cargar más');
+    await view.asked[3].reply(fundBook([...rows(11, 10), justSaved], { total: 72, movementCount: 72 }));
+    expect(shown().filter((name) => name === 'Salida 1')).toHaveLength(1);
+    expect(screen.queryByText(/sin cargar/)).toBeNull();
+    expect(highlighted()).toEqual(['Salida 1']);
+  });
+
+  it('resalta lo guardado que sí cabe en la página', async () => {
+    const page = [{ ...row(72), id: 'o-new' }, ...rows(71, 29)];
+    await afterSaving(fundBook(page, { total: 72, movementCount: 72, nextCursor: 'c-30' }));
+
+    expect(highlighted()).toEqual(['Salida 72']);
+    expect(screen.queryByText(/sin cargar/)).toBeNull();
+  });
+
+  it('sigue pidiéndolo después de borrar otra salida', async () => {
+    const view = await afterSaving();
+
+    fireEvent.click(within(item('Salida 71')).getByRole('button', { name: 'Borrar' }));
+
+    await waitFor(() => expect(view.asked).toHaveLength(3));
+    expect(view.asked[2].request).toEqual({ query: '', size: 30, showing: 'o-new' });
   });
 });

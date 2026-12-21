@@ -4,17 +4,14 @@ import { ArrowDown, ArrowLeftRight, ArrowUp, Pencil, Undo2, Wallet } from 'lucid
 import { entryTitle, ledgerByDay, type LedgerDay, type LedgerRow } from '@/domain/ledger';
 import { accountNet } from '@/domain/ledger-filters';
 import { formatPesos } from '@/domain/money';
+import type { Further } from '@/domain/pagination';
 import { withQuery } from '@/domain/query-filters';
 import { dayLabel } from '@/domain/time';
 import { Badge } from '@/components/ui/badge';
 import { Card } from '@/components/ui/card';
 import { cn } from '@/lib/utils';
-import { countOf } from '../load-more';
+import { gapNote } from '../load-more';
 import { MOVEMENTS } from './filters';
-
-export type Further = { row: LedgerRow; skipped: number };
-
-const gapNote = (skipped: number): string => `Entre los de arriba y el que guardó hay ${countOf(skipped, MOVEMENTS)} sin cargar.`;
 
 export const accountText = (row: LedgerRow): string =>
   row.transfer?.toAccountName ? `${row.accountName} → ${row.transfer.toAccountName}` : row.accountName;
@@ -164,7 +161,7 @@ export function EntriesByDay({
 }: ListProps & {
   days: LedgerDay[];
   today: string;
-  further?: Further;
+  further?: Further<LedgerRow>;
   busy?: boolean;
 }) {
   return (
@@ -174,7 +171,7 @@ export function EntriesByDay({
       ))}
       {further && (
         <>
-          <p className="text-center text-sm text-muted-foreground">{gapNote(further.skipped)}</p>
+          <p className="text-center text-sm text-muted-foreground">{gapNote(further.skipped, MOVEMENTS)}</p>
           <DaySection day={ledgerByDay([further.row])[0]} headingId="further-day" today={today} {...list} />
         </>
       )}
@@ -192,7 +189,7 @@ export function EntriesTable({
   busy = false,
 }: ListProps & {
   rows: LedgerRow[];
-  further?: Further;
+  further?: Further<LedgerRow>;
   busy?: boolean;
 }) {
   return (
@@ -260,7 +257,7 @@ export function EntriesTable({
               <Fragment key={row.id}>
                 <tr className="border-b border-border">
                   <td colSpan={7} className="px-3 py-3 text-center text-muted-foreground">
-                    {gapNote(further.skipped)}
+                    {gapNote(further.skipped, MOVEMENTS)}
                   </td>
                 </tr>
                 {line}

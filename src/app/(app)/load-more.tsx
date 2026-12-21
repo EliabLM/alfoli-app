@@ -9,6 +9,8 @@ export const countOf = (count: number, [one, many]: Noun): string => `${count} $
 
 export const shownOf = (shown: number, total: number, noun: Noun): string => (total === 0 ? 'Sin resultados' : `${shown} de ${countOf(total, noun)}`);
 
+export const gapNote = (skipped: number, noun: Noun): string => `Entre los de arriba y el que guardó hay ${countOf(skipped, noun)} sin cargar.`;
+
 export function LoadMore({
   shown,
   total,

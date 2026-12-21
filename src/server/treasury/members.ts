@@ -13,7 +13,7 @@ import {
 import { centsFromDecimal, type Cents } from '@/domain/money';
 import { memberPage, type MemberPage, type MemberPageRequest } from '@/domain/member-page';
 import { memberHistoryPage, type FilteredHistory, type HistoryPageRequest } from '@/domain/member-history';
-import type { Page } from '@/domain/pagination';
+import type { Page, Saved } from '@/domain/pagination';
 import { localDate } from '@/domain/time';
 import { flags } from '../flags';
 import type { Db } from '../db';
@@ -85,13 +85,19 @@ export function listMemberSummaries(db: Db, userId: string): Promise<MemberSumma
   return inChurchOf(db, userId, async ({ tx }) => withTithes(tx, await loadMembers(tx)));
 }
 
-export type MemberSummaryPage = Omit<MemberPage, 'page'> & { page: Page<MemberSummary>; revision: number };
+export type MemberSummaryPage = Omit<MemberPage, 'page' | 'saved'> & { page: Page<MemberSummary>; saved?: Saved<MemberSummary>; revision: number };
 
 export function getMemberPage(db: Db, userId: string, request: MemberPageRequest = {}): Promise<MemberSummaryPage> {
   return inChurchOf(db, userId, async ({ tx }) => {
     const revision = await tx.auditLog.count();
-    const { page, ...figures } = memberPage(await loadMembers(tx), request);
-    return { ...figures, revision, page: { ...page, rows: await withTithes(tx, page.rows) } };
+    const { page, saved, ...figures } = memberPage(await loadMembers(tx), request);
+    const rows = await withTithes(tx, saved ? [...page.rows, saved.row] : page.rows);
+    return {
+      ...figures,
+      revision,
+      page: { ...page, rows: rows.slice(0, page.rows.length) },
+      ...(saved && { saved: { ...saved, row: rows[page.rows.length] } }),
+    };
   });
 }
 

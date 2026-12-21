@@ -8,8 +8,9 @@ import { activeRange } from '@/domain/date-filters';
 import { fundEntryQuery } from '@/domain/entry-return';
 import { fundFiltersToQuery, FUND_SIDES, readFundFilters, type FundLedgerFilters, type FundSide } from '@/domain/fund-ledger-filters';
 import { outflowInput, repeatOutflow, type FundLedgerRow, type OutflowInput } from '@/domain/fund-ledger';
-import { ledgerByDay } from '@/domain/ledger';
+import { ledgerByDay, type LedgerDay } from '@/domain/ledger';
 import { formatPesos, type Cents } from '@/domain/money';
+import { placeSaved } from '@/domain/pagination';
 import { withQuery } from '@/domain/query-filters';
 import { dayLabel } from '@/domain/time';
 import { Alert } from '@/components/ui/alert';
@@ -27,7 +28,7 @@ import type { FormState } from '../../form-state';
 import { dayTitle, EntryIcon } from '../../libro/entries';
 import { AmountField } from '../../libro/entry-form';
 import { NotLoaded } from '../../load-state';
-import { LoadMore, type Noun } from '../../load-more';
+import { gapNote, LoadMore, type Noun } from '../../load-more';
 import { NOT_DELETED, orOffline } from '../../or-offline';
 import type { PrintOutcome } from '../../print-outcome';
 import { useFormAction } from '../../use-form-action';
@@ -216,6 +217,7 @@ function Movement({
   canRecord,
   actions,
   linkQuery,
+  highlighted,
   onRepeat,
   onEdit,
   onDeleted,
@@ -226,6 +228,7 @@ function Movement({
   canRecord: boolean;
   actions: OutflowActions;
   linkQuery: string;
+  highlighted: boolean;
   onRepeat: () => void;
   onEdit: () => void;
   onDeleted: () => void;
@@ -243,7 +246,7 @@ function Movement({
   return (
     <li
       aria-label={row.concept}
-      className={cn('grid grid-cols-[auto_minmax(0,1fr)_auto] items-start gap-x-3 gap-y-1 border-b border-border px-4 py-3 last:border-b-0', COLUMNS, canWrite && WITH_ACTIONS, '@min-[40rem]:items-center')}
+      className={cn('grid grid-cols-[auto_minmax(0,1fr)_auto] items-start gap-x-3 gap-y-1 border-b border-border px-4 py-3 first:rounded-t-[inherit] last:rounded-b-[inherit] last:border-b-0', COLUMNS, canWrite && WITH_ACTIONS, '@min-[40rem]:items-center', highlighted && 'bg-new-row')}
     >
       <EntryIcon row={{ reversal: row.reversal, type: row.type === 'OUTFLOW' ? 'EXPENSE' : row.type, income: row.in, expense: row.out }} className="@min-[40rem]:hidden" />
       <span className="hidden whitespace-nowrap text-muted-foreground tabular-nums @min-[40rem]:col-start-1 @min-[40rem]:row-start-1 @min-[40rem]:block @min-[40rem]:text-sm">{dayLabel(row.date)}</span>
@@ -316,10 +319,13 @@ export function FundLedgerView({ fund, initial, load, canWrite, today, actions, 
   const [values, setValues] = useState<OutflowInput>(EMPTY(today));
   const [message, setMessage] = useState<Message | null>(null);
   const formRef = useRef<HTMLFormElement>(null);
+  const [newId, setNewId] = useState<string>();
   const canRecord = canWrite && fund.active;
   const current = status === 'ready';
   const { balance, negative, movementCount } = book;
   const { rows, total } = book.page;
+  const { listed, further, shown, apartId } = placeSaved(rows, book.saved);
+  const highlighted = apartId ?? newId;
   const range = activeRange(book.filters);
   const filtered = Boolean(range.from || range.to || book.filters.sides?.length);
 
@@ -356,7 +362,7 @@ export function FundLedgerView({ fund, initial, load, canWrite, today, actions, 
       groupLabel="Filtros del libro del fondo"
       sheetTitle="Filtrar el libro del fondo"
       filters={filters}
-      shown={rows.length}
+      shown={shown}
       total={total}
       noun={MOVEMENTS}
       waiting={waiting}
@@ -389,8 +395,37 @@ export function FundLedgerView({ fund, initial, load, canWrite, today, actions, 
         : { text: edited ? 'Se corrigió la salida.' : 'Se registró la salida.', warning: false },
     );
     startNew();
+    setNewId(state.savedId);
     reload(state.savedId);
   };
+  const daySection = (day: LedgerDay<FundLedgerRow>, headingId: string) => (
+    <section key={headingId} aria-labelledby={headingId} className="flex flex-col gap-1 @min-[40rem]:gap-0 @min-[40rem]:border-b @min-[40rem]:border-border @min-[40rem]:last:border-b-0">
+      <h3 id={headingId} className="font-sans text-xs font-semibold tracking-[.05em] text-muted-foreground uppercase @min-[40rem]:sr-only">
+        {dayTitle(day.date, today)}
+      </h3>
+      <ul className="rounded-xl border border-border bg-card @min-[40rem]:rounded-none @min-[40rem]:border-0">
+        {day.rows.map((row) => (
+          <Movement
+            key={row.id}
+            row={row}
+            fundId={fund.id}
+            canWrite={canWrite}
+            canRecord={canRecord}
+            actions={actions}
+            linkQuery={fundEntryQuery(fund.id, asked)}
+            highlighted={row.id === highlighted}
+            onRepeat={() => open({ kind: 'new' }, repeatOutflow(row, today))}
+            onEdit={() => open({ kind: 'edit', outflowId: row.id }, outflowInput(row))}
+            onDeleted={() => {
+              setMessage({ text: 'Se borró la salida.', warning: false });
+              if (mode.kind === 'edit' && mode.outflowId === row.id) startNew();
+              reload(newId);
+            }}
+          />
+        ))}
+      </ul>
+    </section>
+  );
 
   return (
     <main className="mx-auto max-w-6xl px-4 pt-6 pb-24 md:pt-8 md:pb-12">
@@ -472,40 +507,22 @@ export function FundLedgerView({ fund, initial, load, canWrite, today, actions, 
                         {canWrite && <span>Acciones</span>}
                       </div>
                       <div aria-busy={waiting} className={cn('flex flex-col gap-4 md:p-3 @min-[40rem]:gap-0 @min-[40rem]:p-0', waiting && 'opacity-60')}>
-                        {ledgerByDay([...rows].reverse()).map((day) => (
-                          <section key={day.date} aria-labelledby={`fund-day-${day.date}`} className="flex flex-col gap-1 @min-[40rem]:gap-0 @min-[40rem]:border-b @min-[40rem]:border-border @min-[40rem]:last:border-b-0">
-                            <h3 id={`fund-day-${day.date}`} className="font-sans text-xs font-semibold tracking-[.05em] text-muted-foreground uppercase @min-[40rem]:sr-only">
-                              {dayTitle(day.date, today)}
-                            </h3>
-                            <ul className="rounded-xl border border-border bg-card @min-[40rem]:rounded-none @min-[40rem]:border-0">
-                              {day.rows.map((row) => (
-                                <Movement
-                                  key={row.id}
-                                  row={row}
-                                  fundId={fund.id}
-                                  canWrite={canWrite}
-                                  canRecord={canRecord}
-                                  actions={actions}
-                                  linkQuery={fundEntryQuery(fund.id, asked)}
-                                  onRepeat={() => open({ kind: 'new' }, repeatOutflow(row, today))}
-                                  onEdit={() => open({ kind: 'edit', outflowId: row.id }, outflowInput(row))}
-                                  onDeleted={() => {
-                                    setMessage({ text: 'Se borró la salida.', warning: false });
-                                    if (mode.kind === 'edit' && mode.outflowId === row.id) startNew();
-                                    reload();
-                                  }}
-                                />
-                              ))}
-                            </ul>
-                          </section>
-                        ))}
+                        {ledgerByDay([...listed].reverse()).map((day) => daySection(day, `fund-day-${day.date}`))}
+                        {further && (
+                          <>
+                            <p className="text-center text-sm text-muted-foreground @min-[40rem]:border-b @min-[40rem]:border-border @min-[40rem]:px-3 @min-[40rem]:py-3">
+                              {gapNote(further.skipped, MOVEMENTS)}
+                            </p>
+                            {daySection(ledgerByDay([further.row])[0], 'fund-further-day')}
+                          </>
+                        )}
                       </div>
                     </div>
                   </div>
                 )}
                 {!waiting && (
                   <LoadMore
-                    shown={rows.length}
+                    shown={shown}
                     total={total}
                     noun={MOVEMENTS}
                     filtered={filtered}
