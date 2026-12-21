@@ -1,0 +1,107 @@
+import { createHash, randomBytes, randomUUID } from 'node:crypto';
+import { hashPassword } from 'better-auth/crypto';
+import {
+  isResetLinkUsable,
+  planNewPassword,
+  planResetRequest,
+  resetLinkExpiry,
+  resetLinkMail,
+  type NewPasswordErrors,
+} from '@/domain/password-reset';
+import { findChurchOfUser } from './churches';
+import type { Db } from './db';
+import { flags } from './flags';
+import type { Mailer } from './mailer';
+
+export type ResetDeps = { mailer: Mailer; appUrl: string; defer: (task: () => Promise<void>) => void; now?: () => Date };
+
+export type RequestAnswer = { ok: true } | { ok: false; error: string };
+
+export type IssuedLink =
+  | { ok: true; userId: string; email: string; name: string; token: string; expiresAt: Date }
+  | { ok: false; reason: 'no-account' | 'withdrawn' };
+
+const IDENTIFIER_PREFIX = 'password-reset:';
+
+const identifierOf = (token: string) => `${IDENTIFIER_PREFIX}${createHash('sha256').update(token).digest('hex')}`;
+
+export const resetLinkUrl = (appUrl: string, token: string) => `${appUrl.replace(/\/+$/, '')}/clave-nueva/${token}`;
+
+async function canReset(db: Db, userId: string): Promise<boolean> {
+  const church = await findChurchOfUser(db, userId);
+  return church !== null && church.status !== 'WITHDRAWN';
+}
+
+export async function issueResetLink(db: Db, email: string, now: Date): Promise<IssuedLink> {
+  const user = await db.user.findUnique({ where: { email }, select: { id: true, email: true, name: true } });
+  if (!user) return { ok: false, reason: 'no-account' };
+  if (!(await canReset(db, user.id))) return { ok: false, reason: 'withdrawn' };
+
+  const token = randomBytes(32).toString('base64url');
+  const expiresAt = resetLinkExpiry(now);
+  await db.$transaction(async (tx) => {
+    await tx.$queryRaw`SELECT id FROM users WHERE id = ${user.id} FOR UPDATE`;
+    await tx.verification.deleteMany({ where: { value: user.id, identifier: { startsWith: IDENTIFIER_PREFIX } } });
+    await tx.verification.create({ data: { id: randomUUID(), identifier: identifierOf(token), value: user.id, expiresAt } });
+  });
+  return { ok: true, userId: user.id, email: user.email, name: user.name, token, expiresAt };
+}
+
+function logFailure(event: string, error: unknown) {
+  const detail = error instanceof Error ? { error: error.name, message: error.message } : { error: 'unknown' };
+  console.error(JSON.stringify({ event, ...detail }));
+}
+
+export async function requestPasswordReset(db: Db, typedEmail: string, deps: ResetDeps): Promise<RequestAnswer> {
+  await flags.requirePublic(db, 'password-reset');
+  const plan = planResetRequest(typedEmail);
+  if (!plan.ok) return plan;
+
+  const now = deps.now?.() ?? new Date();
+  deps.defer(async () => {
+    try {
+      const issued = await issueResetLink(db, plan.email, now);
+      if (!issued.ok) return;
+      await deps.mailer.send(resetLinkMail({ to: issued.email, name: issued.name, url: resetLinkUrl(deps.appUrl, issued.token) }));
+    } catch (error) {
+      logFailure('password_reset_mail_failed', error);
+    }
+  });
+  return { ok: true };
+}
+
+async function findLink(db: Db, token: string) {
+  return db.verification.findFirst({ where: { identifier: identifierOf(token) }, select: { id: true, value: true, expiresAt: true } });
+}
+
+export async function resetLinkUsable(db: Db, token: string, now: Date): Promise<boolean> {
+  await flags.requirePublic(db, 'password-reset');
+  const link = await findLink(db, token);
+  return link !== null && isResetLinkUsable(link, now) && (await canReset(db, link.value));
+}
+
+export type ResetAnswer = { ok: true } | { ok: false; errors: NewPasswordErrors } | { ok: false; unusable: true };
+
+const UNUSABLE = { ok: false, unusable: true } as const;
+
+export async function resetPassword(db: Db, input: { token: string; next: string; repeated: string }, now: Date): Promise<ResetAnswer> {
+  await flags.requirePublic(db, 'password-reset');
+  const plan = planNewPassword(input);
+  if (!plan.ok) return plan;
+
+  const link = await findLink(db, input.token);
+  if (!link || !isResetLinkUsable(link, now) || !(await canReset(db, link.value))) return UNUSABLE;
+  const userId = link.value;
+  const passwordHash = await hashPassword(input.next);
+
+  return db.$transaction(async (tx) => {
+    const { count } = await tx.verification.deleteMany({ where: { id: link.id, expiresAt: { gt: now } } });
+    if (count !== 1) return UNUSABLE;
+    const updated = await tx.account.updateMany({ where: { userId, providerId: 'credential' }, data: { password: passwordHash } });
+    if (updated.count === 0) {
+      await tx.account.create({ data: { id: randomUUID(), userId, accountId: userId, providerId: 'credential', password: passwordHash } });
+    }
+    await tx.session.deleteMany({ where: { userId } });
+    return { ok: true as const };
+  });
+}

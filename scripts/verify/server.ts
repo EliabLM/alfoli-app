@@ -75,7 +75,7 @@ function migrate(root: string, ownerUrl: string): void {
   if (result.status !== 0) throw new VerifyError(`No se pudieron aplicar las migraciones:\n${result.stdout}${result.stderr}`);
 }
 
-function serverEnv(appUrl: string, port: number): NodeJS.ProcessEnv {
+function serverEnv(root: string, appUrl: string, port: number): NodeJS.ProcessEnv {
   const env: NodeJS.ProcessEnv = {
     ...process.env,
     DATABASE_URL: undefined,
@@ -90,6 +90,7 @@ function serverEnv(appUrl: string, port: number): NodeJS.ProcessEnv {
     ALFOLI_LEGAL_CITY: 'Villa Ejemplo',
     ALFOLI_LEGAL_PHONE: '601 000 0000',
     ALFOLI_LEGAL_EMAIL: 'alfoli@ejemplo.test',
+    ALFOLI_MAIL_LOG: join(root, '.verify', 'mail.log'),
   };
   Reflect.deleteProperty(env, 'NODE_ENV');
   return env;
@@ -166,7 +167,7 @@ export async function startServer(options: UpOptions): Promise<State> {
   const logFd = openSync(logFile(root), 'a');
   const child = spawn('nice', ['-n', NICE, bin, mode, '-H', '127.0.0.1', '-p', String(port)], {
     cwd: root,
-    env: serverEnv(urls.app, port),
+    env: serverEnv(root, urls.app, port),
     detached: true,
     stdio: ['ignore', logFd, logFd],
   });

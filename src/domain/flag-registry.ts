@@ -11,6 +11,7 @@ export const FLAGS = {
   'first-steps': { description: 'Guía de primeros pasos en Inicio', scope: 'church' },
   'church-withdrawal': { description: 'Aviso al entrar con la fecha del borrado, para una iglesia retirada', scope: 'church' },
   'table-download': { description: 'Descargar en Excel lo filtrado de una tabla', scope: 'church' },
+  'password-reset': { description: 'Restablecer la clave olvidada con un enlace por correo', scope: 'public' },
 } as const satisfies FlagRegistry;
 
 export type FlagKey = FlagKeyOf<typeof FLAGS>;

@@ -48,6 +48,8 @@ Busca la zona que vas a tocar y lee sus ADR antes de cambiar código. Un ADR pue
 - [0081](0081-los-primeros-pasos-se-marcan-con-los-datos-y-la-guia-se-cierra-a-mano.md): Los primeros pasos se marcan con los datos y la guía se cierra a mano
 - [0082](0082-el-borrado-de-una-iglesia-es-una-transaccion-del-dueno.md): El borrado de una iglesia es una transacción del dueño
 - [0085](0085-la-descarga-de-una-tabla-sale-de-una-sola-funcion.md): La descarga de una tabla sale de una sola función del dominio
+- [0089](0089-alfoli-envia-correos-con-resend-y-el-restablecimiento-no-revela-cuentas.md): Alfolí envía correos con Resend, y el restablecimiento no revela cuentas
+- [0090](0090-el-restablecimiento-es-un-servicio-propio-y-el-correo-sale-despues-de-responder.md): El restablecimiento de la clave es un servicio propio, y el correo sale después de responder
 
 ## Servidor y base de datos
 
@@ -109,6 +111,8 @@ Busca la zona que vas a tocar y lee sus ADR antes de cambiar código. Un ADR pue
 - [0081](0081-los-primeros-pasos-se-marcan-con-los-datos-y-la-guia-se-cierra-a-mano.md): Los primeros pasos se marcan con los datos y la guía se cierra a mano
 - [0082](0082-el-borrado-de-una-iglesia-es-una-transaccion-del-dueno.md): El borrado de una iglesia es una transacción del dueño
 - [0085](0085-la-descarga-de-una-tabla-sale-de-una-sola-funcion.md): La descarga de una tabla sale de una sola función del dominio
+- [0089](0089-alfoli-envia-correos-con-resend-y-el-restablecimiento-no-revela-cuentas.md): Alfolí envía correos con Resend, y el restablecimiento no revela cuentas
+- [0090](0090-el-restablecimiento-es-un-servicio-propio-y-el-correo-sale-despues-de-responder.md): El restablecimiento de la clave es un servicio propio, y el correo sale después de responder
 
 ## Pantallas de Conciliación y Libro
 
@@ -255,6 +259,8 @@ El resto de `src/app`
 - [0081](0081-los-primeros-pasos-se-marcan-con-los-datos-y-la-guia-se-cierra-a-mano.md): Los primeros pasos se marcan con los datos y la guía se cierra a mano
 - [0082](0082-el-borrado-de-una-iglesia-es-una-transaccion-del-dueno.md): El borrado de una iglesia es una transacción del dueño
 - [0085](0085-la-descarga-de-una-tabla-sale-de-una-sola-funcion.md): La descarga de una tabla sale de una sola función del dominio
+- [0089](0089-alfoli-envia-correos-con-resend-y-el-restablecimiento-no-revela-cuentas.md): Alfolí envía correos con Resend, y el restablecimiento no revela cuentas
+- [0090](0090-el-restablecimiento-es-un-servicio-propio-y-el-correo-sale-despues-de-responder.md): El restablecimiento de la clave es un servicio propio, y el correo sale después de responder
 
 ## Componentes compartidos
 
@@ -294,3 +300,4 @@ Los archivos de configuración de la raíz, `scripts`, `src/test` y las pruebas
 - [0086](0086-la-app-se-verifica-en-su-worktree-con-un-solo-comando.md): La app se verifica en su worktree con un solo comando
 - [0087](0087-las-capturas-y-la-consulta-salen-del-mismo-comando.md): Las capturas y la consulta de la evidencia salen del mismo comando
 - [0088](0088-la-evidencia-del-pr-se-revisa-con-una-funcion-pura.md): La evidencia del PR se revisa con una función pura que corre en Node sin instalar nada
+- [0090](0090-el-restablecimiento-es-un-servicio-propio-y-el-correo-sale-despues-de-responder.md): El restablecimiento de la clave es un servicio propio, y el correo sale después de responder
