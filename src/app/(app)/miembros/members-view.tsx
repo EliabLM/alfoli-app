@@ -2,12 +2,13 @@
 
 import Link from 'next/link';
 import { usePathname, useSearchParams } from 'next/navigation';
-import { useCallback, useEffect, useState, type ReactNode } from 'react';
+import { Fragment, useCallback, useEffect, useState, type ReactNode } from 'react';
 import { ChevronRight, Download, Pencil, Plus, Users } from 'lucide-react';
 import { memberFiltersToQuery, readMemberFilters, type MemberFilters, type MemberStatus } from '@/domain/member-filters';
 import type { MemberCounts } from '@/domain/member-page';
 import { MEMBER_TYPE_LABELS } from '@/domain/members';
 import { formatPesos } from '@/domain/money';
+import { placeSaved, type Further } from '@/domain/pagination';
 import { withQuery } from '@/domain/query-filters';
 import { dayLabel } from '@/domain/time';
 import type { MemberSummary } from '@/server/treasury';
@@ -23,7 +24,7 @@ import { cn } from '@/lib/utils';
 import { FilterBar, ListSection, NoResults, type Filter } from '../filter-bar';
 import { NotLoaded } from '../load-state';
 import { TableDownload } from '../table-download';
-import { LoadMore, type Noun } from '../load-more';
+import { gapNote, LoadMore, type Noun } from '../load-more';
 import type { PrintOutcome } from '../print-outcome';
 
 export type MemberActions = MemberFormActions & {
@@ -36,9 +37,11 @@ const historyPath = (id: string, query: string) => (query ? `/miembros/${id}?${q
 
 const CLAIM_BADGE = 'Reclamo en trámite';
 
-function MemberRow({ member, query, onEdit, claims }: { member: MemberSummary; query: string; onEdit: (() => void) | null; claims: boolean }) {
+type ListProps = { query: string; claims: boolean; newId?: string };
+
+function MemberRow({ member, query, onEdit, claims, newId }: ListProps & { member: MemberSummary; onEdit: (() => void) | null }) {
   return (
-    <li className="flex items-stretch">
+    <li className={cn('flex items-stretch first:rounded-t-[inherit] last:rounded-b-[inherit]', member.id === newId && 'bg-new-row')}>
       <Link
         href={historyPath(member.id, query)}
         className="flex min-h-16 min-w-0 flex-1 items-center gap-3 p-2.5 outline-none hover:bg-secondary focus-visible:ring-[3px] focus-visible:ring-ring/40"
@@ -71,7 +74,9 @@ function MemberRow({ member, query, onEdit, claims }: { member: MemberSummary; q
 const th = 'border-b border-border px-4 py-2.5 text-left text-xs font-semibold tracking-[.04em] whitespace-nowrap text-muted-foreground uppercase';
 const td = 'border-b border-border px-4 py-3 text-sm align-middle';
 
-function MembersTable({ members, query, onEdit, claims }: { members: MemberSummary[]; query: string; onEdit: ((member: MemberSummary) => void) | null; claims: boolean }) {
+type TableProps = ListProps & { members: MemberSummary[]; further?: Further<MemberSummary>; onEdit: ((member: MemberSummary) => void) | null };
+
+function MembersTable({ members, further, query, onEdit, claims, newId }: TableProps) {
   return (
     <table className="w-full border-collapse [&_tbody_tr:last-child_td]:border-b-0">
       <thead>
@@ -86,8 +91,9 @@ function MembersTable({ members, query, onEdit, claims }: { members: MemberSumma
         </tr>
       </thead>
       <tbody>
-        {members.map((member) => (
-          <tr key={member.id} className="relative hover:bg-secondary">
+        {(further ? [...members, further.row] : members).map((member) => {
+          const line = (
+          <tr key={member.id} className={cn('relative hover:bg-secondary', member.id === newId && 'bg-new-row')}>
             <td className={td}>
               <div className="flex items-center gap-3">
                 <Avatar name={member.name} active={member.active} />
@@ -117,7 +123,19 @@ function MembersTable({ members, query, onEdit, claims }: { members: MemberSumma
               </td>
             )}
           </tr>
-        ))}
+          );
+          if (member !== further?.row) return line;
+          return (
+            <Fragment key={member.id}>
+              <tr>
+                <td colSpan={onEdit ? 7 : 6} className={cn(td, 'text-center text-muted-foreground')}>
+                  {gapNote(further.skipped, MEMBERS)}
+                </td>
+              </tr>
+              {line}
+            </Fragment>
+          );
+        })}
       </tbody>
     </table>
   );
@@ -205,10 +223,17 @@ export function MembersView({
   const [form, setForm] = useState<FormTarget | null>(null);
   const [confirming, setConfirming] = useState<MemberSummary | null>(null);
   const [toast, setToast] = useState<string | null>(null);
+  const [newId, setNewId] = useState<string>();
   const filters = useMemberFilters();
   const { data: book, filtering, status, retry, reload, more, moreStatus } = usePages<MemberSummary, MemberBook>(initial, actions.page, filters.query);
   const waiting = filtering || filters.typing;
   const { rows, total } = book.page;
+  const { listed, further, shown, apartId } = placeSaved(rows, book.saved);
+  const highlighted = apartId ?? newId;
+  const showSaved = (savedId?: string) => {
+    setNewId(savedId);
+    reload(savedId);
+  };
   const filtered = Object.values(readMemberFilters(new URLSearchParams(book.query))).some((value) => value.trim());
   const hasMembers = book.memberCount > 0;
   const text = filters.text.trim();
@@ -227,7 +252,7 @@ export function MembersView({
       title="Lista"
       titleId="members-title"
       filters={filterFields(filters, book.counts)}
-      shown={rows.length}
+      shown={shown}
       total={total}
       noun={MEMBERS}
       waiting={waiting}
@@ -320,24 +345,30 @@ export function MembersView({
                 )}
               </NoResults>
             ) : (
-              rows.length > 0 && (
+              listed.length > 0 && (
                 <div aria-busy={waiting} className={cn(waiting && 'opacity-60')}>
                   <Card asChild className="md:hidden">
                     <ul className="divide-y divide-border">
-                      {rows.map((member) => (
-                        <MemberRow key={member.id} member={member} query={filters.query} onEdit={edit && (() => edit(member))} claims={claims} />
+                      {listed.map((member) => (
+                        <MemberRow key={member.id} member={member} query={filters.query} onEdit={edit && (() => edit(member))} claims={claims} newId={highlighted} />
                       ))}
+                      {further && (
+                        <>
+                          <li className="p-3 text-center text-sm text-muted-foreground">{gapNote(further.skipped, MEMBERS)}</li>
+                          <MemberRow member={further.row} query={filters.query} onEdit={edit && (() => edit(further.row))} claims={claims} newId={highlighted} />
+                        </>
+                      )}
                     </ul>
                   </Card>
                   <div className="hidden overflow-x-auto md:block">
-                    <MembersTable members={rows} query={filters.query} onEdit={edit} claims={claims} />
+                    <MembersTable members={listed} further={further} query={filters.query} onEdit={edit} claims={claims} newId={highlighted} />
                   </div>
                 </div>
               )
             )}
             {!waiting && (
               <LoadMore
-                shown={rows.length}
+                shown={shown}
                 total={total}
                 noun={MEMBERS}
                 filtered={filtered}
@@ -373,7 +404,7 @@ export function MembersView({
           onSaved={(message, savedId) => {
             closeAll();
             setToast(message);
-            reload(savedId);
+            showSaved(savedId);
           }}
           onDeactivate={setConfirming}
           claims={claims}
@@ -387,7 +418,7 @@ export function MembersView({
           onDone={(savedId) => {
             closeAll();
             setToast('Miembro desactivado. Su historial se conserva.');
-            reload(savedId);
+            showSaved(savedId);
           }}
         />
       )}
