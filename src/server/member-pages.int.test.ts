@@ -67,6 +67,23 @@ describe('getMemberPage', () => {
     expect((await getMemberPage(db, a.pastorId)).page.rows).toEqual([{ ...ana, titheCount: 2, lastTitheOn: '2026-12-06', total: 10_000_000n }]);
   });
 
+  it('after saving someone far down, sends no more rows than a normal load, and that member with the tithes (#431)', async () => {
+    const general = (await listFunds(db, a.treasurerId)).find((fund) => fund.kind === 'GENERAL')!;
+    await seed(a.treasurerId, 40);
+    const normal = await getMemberPage(db, a.treasurerId);
+    const saved = await createMember(db, a.treasurerId, { name: 'Zoila Prueba', type: 'PERSON' });
+    await recordIncome(db, a.treasurerId, { date: '2026-12-06', concept: '', amount: '50.000', fundId: general.id, incomeClass: 'TITHE', accountId: a.cashId, memberId: saved.id });
+
+    const reload = await getMemberPage(db, a.treasurerId, { size: normal.page.rows.length, showing: saved.id });
+
+    expect(reload.page.rows).toHaveLength(30);
+    expect(names(reload.page.rows)).toEqual(names(normal.page.rows));
+    expect(reload.saved).toEqual({ row: { ...saved, titheCount: 1, lastTitheOn: '2026-12-06', total: 5_000_000n }, position: 40 });
+    for (const userId of [b.treasurerId, b.pastorId]) {
+      expect((await getMemberPage(db, userId, { showing: saved.id })).saved).toBeUndefined();
+    }
+  });
+
   it('keeps one church apart from the other', async () => {
     await createMember(db, a.treasurerId, { name: 'Ana Prueba', type: 'PERSON' });
     const theirs = await createMember(db, b.treasurerId, { name: 'Caleb Prueba', type: 'PERSON' });
@@ -75,5 +92,6 @@ describe('getMemberPage', () => {
 
     expect(names(mine.page.rows)).toEqual(['Ana Prueba']);
     expect(mine.memberCount).toBe(1);
+    expect(mine.saved).toBeUndefined();
   });
 });

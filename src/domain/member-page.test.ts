@@ -57,12 +57,22 @@ describe('memberPage', () => {
     expect(found.page.total).toBe(1);
   });
 
-  it('gives as many as needed to reach the member just saved, unless the filters leave it out', () => {
+  it('gives the same page after saving and, if the member saved goes further down, only that one apart (#431)', () => {
     const last = many.at(-1)!;
 
-    expect(memberPage(many, { showing: last.id }).page.rows).toHaveLength(75);
-    expect(memberPage(many, { showing: last.id, filters: { status: 'INACTIVE' } }).page.rows).toEqual([]);
-    expect(memberPage(many, { showing: 'nobody' }).page.rows).toHaveLength(30);
+    const reload = memberPage(many, { showing: last.id });
+
+    expect(reload.page.rows).toHaveLength(30);
+    expect(reload.saved).toEqual({ row: last, position: 74 });
+    expect(memberPage(many, { showing: last.id, size: 60 }).page.rows).toHaveLength(60);
+  });
+
+  it('does not send it apart when it is in the page, when the filters leave it out or when it is nobody', () => {
+    const last = many.at(-1)!;
+
+    expect(memberPage(many, { showing: many[0].id }).saved).toBeUndefined();
+    expect(memberPage(many, { showing: last.id, filters: { status: 'INACTIVE' } }).saved).toBeUndefined();
+    expect(memberPage(many, { showing: 'nobody' }).saved).toBeUndefined();
   });
 
   it('starts from the top with a cursor it cannot read', () => {

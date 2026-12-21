@@ -1,12 +1,12 @@
 import type { MemberFilters } from './member-filters';
 import { compareBySearch, searchMembers, type Member } from './members';
-import { pageOf, type Page, type PageRequest } from './pagination';
+import { pageOf, type Page, type PageRequest, type Saved } from './pagination';
 
 export type MemberPageRequest = PageRequest & { filters?: MemberFilters; showing?: string };
 
 export type MemberCounts = { all: number; active: number; inactive: number };
 
-export type MemberPage = { page: Page<Member>; counts: MemberCounts; memberCount: number };
+export type MemberPage = { page: Page<Member>; saved?: Saved<Member>; counts: MemberCounts; memberCount: number };
 
 const memberPosition = ({ name, id }: Member): string => JSON.stringify([name, id]);
 
