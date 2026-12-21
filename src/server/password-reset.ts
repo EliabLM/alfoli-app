@@ -103,8 +103,8 @@ export async function issueResetLink(
 }
 
 export type HandedLink =
-  | { ok: true; url: string; email: string; expiresAt: Date }
-  | { ok: false; reason: 'no-account' | 'withdrawn' };
+  | { ok: true; url: string; email: string; expiresAt: Date; screenOpen: boolean }
+  | { ok: false; reason: 'no-app-url' | 'no-account' | 'withdrawn' };
 
 export async function handOutResetLink(
   owner: Db,
@@ -115,7 +115,7 @@ export async function handOutResetLink(
     writeSystemAuditLog(tx, { operator: request.operator, action: 'user.resetLinkIssued', entity: 'User', entityId: userId }),
   );
   if (!issued.ok) return issued;
-  return { ok: true, url: resetLinkUrl(request.appUrl, issued.token), email: issued.email, expiresAt: issued.expiresAt };
+  return { ok: true, url: resetLinkUrl(request.appUrl, issued.token), email: issued.email, expiresAt: issued.expiresAt, screenOpen: true };
 }
 
 function logFailure(event: string, error: unknown) {

@@ -629,3 +629,26 @@ describe('the record of a link handed out', () => {
     expect(await storedLinks()).toHaveLength(1);
   });
 });
+
+describe('what the operator is told before handing out the link', () => {
+  it('says the address of the app is missing, and generates nothing', async () => {
+    const mailed = await linkFor();
+
+    expect(await handOutResetLink(owner, { email: treasurer.email, operator: 'ops-prueba', appUrl: '' }, clock)).toEqual({
+      ok: false,
+      reason: 'no-app-url',
+    });
+    expect(await resetLinkUsable(db, mailed, clock)).toBe(true);
+    expect(await systemRows()).toEqual([]);
+  });
+
+  it('says whether the screen of the link opens, and generates it either way', async () => {
+    expect(await handOut()).toMatchObject({ ok: true, screenOpen: true });
+
+    await flags.set(owner, { key: 'password-reset', enabled: false, operator: 'test' });
+
+    expect(await handOut()).toMatchObject({ ok: true, screenOpen: false });
+    expect(await storedLinks()).toHaveLength(1);
+    expect(await systemRows()).toHaveLength(2);
+  });
+});
