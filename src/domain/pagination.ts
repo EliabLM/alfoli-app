@@ -30,10 +30,6 @@ export function pageOf<T>(
   return pageFrom(left, ordered.length, positionOf, size);
 }
 
-export function sizeDownTo(newestFirst: readonly { id: string }[], showing: string | undefined, size = 0): number {
-  return Math.max(size, showing ? newestFirst.findIndex((row) => row.id === showing) + 1 : 0);
-}
-
 export function savedBelow<T extends { id: string }>(ordered: readonly T[], showing: string | undefined, page: Page<T>): Saved<T> | undefined {
   const position = showing ? ordered.findIndex((row) => row.id === showing) : -1;
   return position >= page.rows.length ? { row: ordered[position], position } : undefined;
