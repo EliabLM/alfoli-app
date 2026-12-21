@@ -6,6 +6,16 @@ Estos pasos los hace Eliab u `ops`; el desarrollo no toca Coolify ni los secreto
 
 ## 1. Imagen en GHCR
 
+Cuándo se construye y cuándo se publica (ADR 0091):
+
+| Cuándo | Workflow | Se construye | Se publica en GHCR |
+| --- | --- | --- | --- |
+| Cada PR | `CI`, trabajo `imagen` | Sí; si falla, el check obligatorio de `main` sale en rojo | No |
+| Push a `main` (fusión de un PR) | `Imagen` (y `CI`, sin publicar) | Sí | Sí, `latest` y el SHA |
+| `Imagen` lanzado a mano (`workflow_dispatch`) | `Imagen` | Sí | Solo si se lanza desde `main` |
+
+Si `Imagen` falla en `main`, no hay imagen nueva y `latest` sigue siendo la anterior: antes de desplegar, confirmar que la corrida de ese commit salió en verde.
+
 1. Fusionar el PR en `main`; el workflow publica la imagen.
 2. El paquete nace privado. En GitHub, Packages, `alfoli-app`, Package settings: déjalo privado y da acceso de lectura al token que usa Coolify, o hazlo público (el repo ya lo es y la imagen no lleva secretos).
 
