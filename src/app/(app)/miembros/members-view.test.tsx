@@ -295,7 +295,7 @@ describe('Miembros: search, state and «Cargar más» (#261)', () => {
     expect(screen.getByText('5 miembros. No hay más.')).toBeTruthy();
   });
 
-  it('after saving asks for as many as there were, down to the member saved', async () => {
+  it('after saving asks for as many as there were, and for the member saved', async () => {
     const update = async () => ({ error: null, done: 1, savedId: 'Persona b' });
     const asked = open(bookOf(members(0, 3)), { update });
 
@@ -327,6 +327,58 @@ describe('Miembros: search, state and «Cargar más» (#261)', () => {
 
     expect(await within(form).findByRole('button', { name: 'Volver a activarlo' })).toBeTruthy();
     expect(within(form).getByText('Desactivado · 2 diezmos')).toBeTruthy();
+  });
+});
+
+describe('Miembros: lo guardado que queda más abajo de lo que hay en pantalla (#431)', () => {
+  const far = summary('Persona z');
+  const note = 'Entre los de arriba y el que guardó hay 17 miembros sin cargar.';
+  const rows = () => screen.getAllByRole('row').slice(1);
+  const cards = () => screen.getAllByRole('listitem');
+  const highlighted = (lines: HTMLElement[]) =>
+    lines.filter((line) => line.className.includes('bg-new-row')).map((line) => line.textContent?.match(/Persona [a-z]/)?.[0]);
+
+  async function afterSaving(answer: MemberBook) {
+    const update = async () => ({ error: null, done: 1, savedId: 'Persona z' });
+    const asked = open(bookOf(members(0, 3), { total: 20, nextCursor: 'c-3' }), { update });
+    press('Editar Persona b');
+    await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Guardar cambios' })));
+    await asked[0].reply(answer);
+    return asked;
+  }
+
+  const apart = () => bookOf(members(0, 3), { total: 21, nextCursor: 'c-3', saved: { row: far, position: 20 } });
+
+  it('lo muestra resaltado al final, en la tabla y en el celular, y dice cuántos faltan en medio', async () => {
+    await afterSaving(apart());
+
+    expect(listed()).toEqual(['Persona a', 'Persona b', 'Persona c', undefined, 'Persona z']);
+    expect(rows().at(-2)!.textContent).toBe(note);
+    expect(highlighted(rows())).toEqual(['Persona z']);
+    expect(cards().at(-2)!.textContent).toBe(note);
+    expect(highlighted(cards())).toEqual(['Persona z']);
+    expect(screen.getByText('4 de 21 miembros', { selector: '[role="status"]' })).toBeTruthy();
+  });
+
+  it('«Cargar más» lo conserva y lo muestra una sola vez cuando llega a él', async () => {
+    const asked = await afterSaving(apart());
+
+    press('Cargar más');
+    await asked[1].reply(bookOf(members(3, 3), { total: 21, nextCursor: 'c-6' }));
+    expect(listed()).toEqual(['Persona a', 'Persona b', 'Persona c', 'Persona d', 'Persona e', 'Persona f', undefined, 'Persona z']);
+
+    press('Cargar más');
+    await asked[2].reply(bookOf([...members(6, 2), far], { total: 21 }));
+    expect(listed().filter((name) => name === 'Persona z')).toHaveLength(1);
+    expect(screen.queryByText(/sin cargar/)).toBeNull();
+    expect(highlighted(rows())).toEqual(['Persona z']);
+  });
+
+  it('resalta a quien guardó cuando sí cabe en la página', async () => {
+    await afterSaving(bookOf([...members(0, 2), far], { total: 3 }));
+
+    expect(highlighted(rows())).toEqual(['Persona z']);
+    expect(highlighted(cards())).toEqual(['Persona z']);
   });
 });
 
