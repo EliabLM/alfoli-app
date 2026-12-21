@@ -1,0 +1,7 @@
+SELECT u.email, (SELECT count(*) FROM verifications v WHERE v.value = u.id AND v.identifier LIKE '%-reset:%') AS enlaces_vivos, (SELECT to_char(max(v.expires_at) AT TIME ZONE 'America/Bogota', 'HH24:MI') FROM verifications v WHERE v.value = u.id AND v.identifier LIKE '%-reset:%') AS vence, (SELECT bool_and(length(v.identifier) = 79) FROM verifications v WHERE v.value = u.id AND v.identifier LIKE '%-reset:%') AS solo_hash, (SELECT count(*) FROM sessions s WHERE s.user_id = u.id) AS sesiones, to_char(a.updated_at AT TIME ZONE 'America/Bogota', 'HH24:MI') AS clave_cambiada, to_char(now() AT TIME ZONE 'America/Bogota', 'HH24:MI') AS ahora FROM users u JOIN accounts a ON a.user_id = u.id AND a.provider_id = 'credential' WHERE u.email IN ('ana@ejemplo.test', 'elena@ejemplo.test') ORDER BY u.email
+
+email              | enlaces_vivos | vence | solo_hash | sesiones | clave_cambiada | ahora
+-------------------+---------------+-------+-----------+----------+----------------+------
+ana@ejemplo.test   | 0             | NULL  | NULL      | 0        | 19:38          | 19:38
+elena@ejemplo.test | 1             | 20:38 | true      | 1        | 19:37          | 19:38
+(2 filas)
