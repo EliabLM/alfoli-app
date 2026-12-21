@@ -24,6 +24,8 @@ export default defineConfig({
     env: {
       AUTH_SIGN_IN_MAX_ATTEMPTS: '1000',
       SIGNUP_MAX_ATTEMPTS: '1000',
+      PASSWORD_RESET_MAX_ATTEMPTS_PER_EMAIL: '2',
+      PASSWORD_RESET_MAX_ATTEMPTS_PER_IP: '4',
       ALFOLI_LEGAL_ADDRESS: 'Carrera 9 # 8-7',
       ALFOLI_LEGAL_CITY: 'Villa Ejemplo',
       ALFOLI_LEGAL_PHONE: '601 000 0000',

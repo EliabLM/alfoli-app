@@ -1,3 +1,4 @@
+import { randomInt } from 'node:crypto';
 import { expect, test, type Page } from '@playwright/test';
 import { FLAGS } from '../src/domain/flag-registry';
 import { createDb } from '../src/server/db';
@@ -13,6 +14,12 @@ const setReset = (enabled: boolean) => flags.set(owner, { key: 'password-reset',
 
 const ANSWER = 'Si ese correo tiene cuenta en Alfolí, le llegará un enlace en unos minutos.';
 const NEW_PASSWORD = 'clave-nueva-segura-456';
+
+const anyIp = () => `10.${randomInt(256)}.${randomInt(256)}.${randomInt(1, 255)}`;
+
+const comeFromAnotherConnection = (page: Page) => page.setExtraHTTPHeaders({ 'x-forwarded-for': anyIp() });
+
+test.beforeEach(({ page }) => comeFromAnotherConnection(page));
 
 test.afterAll(async () => {
   await setReset(false);
@@ -94,4 +101,42 @@ test('a treasurer who forgot the password asks for the link, puts a new one and 
   await expect(page.getByRole('heading', { name: 'Este enlace ya no sirve' })).toBeVisible();
   await page.getByRole('link', { name: 'Pedir otro enlace' }).click();
   await expect(page).toHaveURL(/\/olvide-mi-clave$/);
+});
+
+test('past the limit for an email the screen says the same, nothing is sent and the last link still works', async ({ page }, testInfo) => {
+  test.slow();
+  await setReset(true);
+  const tag = attemptTag(testInfo);
+  const church = registerChurch('Tope de correo', `Ana Tope ${tag}`, tag);
+  const neighbour = registerChurch('Vecina del tope', `Eva Vecina ${tag}`, tag);
+
+  const before = mailsTo(church.email).length;
+  await askForLink(page, church.email);
+  await nextMailTo(church.email, before);
+  await askForLink(page, church.email);
+  const last = await nextMailTo(church.email, before + 1);
+  await askForLink(page, church.email);
+  const beforeNeighbour = mailsTo(neighbour.email).length;
+  await askForLink(page, neighbour.email);
+  await nextMailTo(neighbour.email, beforeNeighbour);
+
+  expect(mailsTo(church.email)).toHaveLength(before + 2);
+  await page.goto(linkIn(last));
+  await expect(page.getByRole('heading', { name: 'Ponga una clave nueva' })).toBeVisible();
+});
+
+test('past the limit for a connection nothing is sent, whatever the email, and another connection still gets the link', async ({ page }, testInfo) => {
+  test.slow();
+  await setReset(true);
+  const tag = attemptTag(testInfo);
+  const church = registerChurch('Tope de conexión', `Ana Conexión ${tag}`, tag);
+
+  const before = mailsTo(church.email).length;
+  for (const guess of ['uno', 'dos', 'tres', 'cuatro']) await askForLink(page, `${guess}-${church.email}`);
+  await askForLink(page, church.email);
+  await comeFromAnotherConnection(page);
+  await askForLink(page, church.email);
+  await nextMailTo(church.email, before);
+
+  expect(mailsTo(church.email)).toHaveLength(before + 1);
 });
