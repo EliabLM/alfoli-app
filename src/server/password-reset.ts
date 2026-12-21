@@ -10,13 +10,13 @@ import {
   type NewPasswordErrors,
 } from '@/domain/password-reset';
 import { normalizeEmail } from '@/domain/team';
-import { writeAuditLog } from './audit';
+import { writeAuditLog, writeSystemAuditLog } from './audit';
 import { createAttemptLimiter, maxAttemptsFrom, type AttemptLimiter } from './attempt-limit';
 import { findChurchOfUser } from './churches';
 import type { Db } from './db';
 import { flags } from './flags';
 import type { Mailer } from './mailer';
-import { enterChurch } from './tenancy';
+import { enterChurch, type Tx } from './tenancy';
 
 export type ResetLimits = { byEmail: AttemptLimiter; byIp: AttemptLimiter };
 
@@ -81,7 +81,12 @@ async function accountThatResets(db: Db, email: string) {
   return { ok: true, user } as const;
 }
 
-export async function issueResetLink(db: Db, email: string, now: Date): Promise<IssuedLink> {
+export async function issueResetLink(
+  db: Db,
+  email: string,
+  now: Date,
+  record?: (tx: Tx, userId: string) => Promise<void>,
+): Promise<IssuedLink> {
   const account = await accountThatResets(db, email);
   if (!account.ok) return account;
   const { user } = account;
@@ -92,6 +97,7 @@ export async function issueResetLink(db: Db, email: string, now: Date): Promise<
     await tx.$queryRaw`SELECT id FROM users WHERE id = ${user.id} FOR UPDATE`;
     await tx.verification.deleteMany({ where: { value: user.id, identifier: { startsWith: IDENTIFIER_PREFIX } } });
     await tx.verification.create({ data: { id: randomUUID(), identifier: identifierOf(token), value: user.id, expiresAt } });
+    await record?.(tx, user.id);
   });
   return { ok: true, userId: user.id, email: user.email, name: user.name, token, expiresAt };
 }
@@ -105,7 +111,9 @@ export async function handOutResetLink(
   request: { email: string; operator: string; appUrl: string },
   now: Date,
 ): Promise<HandedLink> {
-  const issued = await issueResetLink(owner, normalizeEmail(request.email), now);
+  const issued = await issueResetLink(owner, normalizeEmail(request.email), now, (tx, userId) =>
+    writeSystemAuditLog(tx, { operator: request.operator, action: 'user.resetLinkIssued', entity: 'User', entityId: userId }),
+  );
   if (!issued.ok) return issued;
   return { ok: true, url: resetLinkUrl(request.appUrl, issued.token), email: issued.email, expiresAt: issued.expiresAt };
 }
