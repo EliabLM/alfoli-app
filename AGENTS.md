@@ -32,7 +32,7 @@ Antes de trabajar, lee `GLOSSARY.md` y `docs/agents/` (issue tracker, etiquetas 
 - **Pastores:** solo leen, con detalle.
 - **Datos:** el repo es público. Nada de nombres de miembros, montos ni datos reales de la iglesia piloto en código, pruebas, issues o PR. Los datos de prueba son inventados.
 - **TDD estricto** (skill `tdd`): commit `test` en RED antes del `feat`/`fix`, con la evidencia RED → GREEN en el PR.
-- **Git:** ramas `<tipo>/<n>-<tema>` desde `main`, commits en Conventional Commits en español, PR con `Closes #n`. Los agentes nunca fusionan PR ni hacen push a `main`.
+- **Git:** ramas `<tipo>/<n>-<tema>` desde `main`, commits en Conventional Commits en español con líneas de 72 caracteres como máximo (el check `evidencia-pr` las revisa, ADR 0088), PR con `Closes #n`. Los agentes nunca fusionan PR ni hacen push a `main`.
 
 ## Términos del dominio
 
@@ -150,6 +150,6 @@ Antes de trabajar, lee `GLOSSARY.md` y `docs/agents/` (issue tracker, etiquetas 
 | Servidor de verificación | `verify` (comando `pnpm verify up` y `pnpm verify down`; puerto `VERIFY_PORT`) |
 | Capturas de antes y después | `compare` (comando `pnpm verify compare`; carpetas `antes/` y `despues/`; variables `VERIFY_OUT` y `VERIFY_BASE_URL`) |
 | Consulta de solo lectura | `runReadOnlyQuery` (comando `pnpm verify query`) |
-| Evidencia del PR | `PrEvidence` (`checkPrEvidence`; check `evidencia-pr`; `scripts/ci`) |
+| Evidencia del PR | `PrEvidence` (`checkPrEvidence`; `checkCommitLines`, las líneas de commit; check `evidencia-pr`; `scripts/ci`) |
 
 Si necesitas un término que no está en la tabla, agrégalo aquí y en `GLOSSARY.md` en el mismo PR.

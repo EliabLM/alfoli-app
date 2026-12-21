@@ -369,5 +369,5 @@ Una consulta a la base de esta máquina, con el rol de la app y dentro de una tr
 _Avoid_: dump, volcado
 
 **Evidencia del PR**:
-Lo que el cuerpo de un PR debe traer según el tipo de su título: «Cómo se probó» siempre; en `feat`, `fix`, `hotfix`, `refactor` y `perf`, además «Evidencia» (una imagen o `Sin cambio visible: <motivo>`) y «RED → GREEN». Lo revisa el check `evidencia-pr`, que llama a `checkPrEvidence`; Dependabot queda exento (ADR 0088). En el código es `PrEvidence` (`scripts/ci`).
+Lo que el cuerpo de un PR debe traer según el tipo de su título: «Cómo se probó» siempre; en `feat`, `fix`, `hotfix`, `refactor` y `perf`, además «Evidencia» (una imagen o `Sin cambio visible: <motivo>`) y «RED → GREEN». Lo revisa el check `evidencia-pr`, que llama a `checkPrEvidence`; Dependabot queda exento (ADR 0088). El mismo check rechaza las líneas de commit de más de 72 caracteres, con `checkCommitLines`. En el código es `PrEvidence` (`scripts/ci`).
 _Avoid_: checklist del PR, plantilla de PR
