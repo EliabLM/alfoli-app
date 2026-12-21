@@ -183,6 +183,8 @@ export function describeAction(entry: { action: string; before?: AuditSnapshot; 
       return label('apagó una función', 'Función apagada', 'edit', 'edit');
     case 'user.passwordChanged':
       return label('cambió su clave', 'Clave cambiada', 'edit', 'edit');
+    case 'user.passwordReset':
+      return label('cambió su clave con el enlace del correo', 'Clave cambiada', 'edit', 'edit');
     case 'user.nameChanged':
       return label('cambió su nombre', 'Nombre cambiado', 'edit', 'edit');
   }
@@ -374,7 +376,7 @@ export function describeReversal(after: AuditSnapshot): Change[] {
 
 export function summarizeChanges(all: readonly Change[], action?: string): string {
   const changes = all.filter((change) => change.before === null || change.before !== change.after);
-  if (action === 'user.passwordChanged') return 'Sin datos de la clave';
+  if (action === 'user.passwordChanged' || action === 'user.passwordReset') return 'Sin datos de la clave';
   if (changes.length === 0) return 'Sin datos que mostrar';
   if (action === 'user.nameChanged') return `Antes: ${changes[0].before} · Después: ${changes[0].after}`;
   if (changes.every((change) => change.before === null)) {
