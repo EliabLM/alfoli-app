@@ -84,14 +84,29 @@ test('a treasurer who forgot the password asks for the link, puts a new one and 
   await expect(page.getByText('La clave nueva debe tener al menos 8 caracteres.')).toBeVisible();
   await page.getByLabel('Clave nueva', { exact: true }).fill(NEW_PASSWORD);
   await page.getByLabel('Repita la clave nueva').fill(NEW_PASSWORD);
+  const beforeNotice = mailsTo(church.email).length;
   await page.getByRole('button', { name: 'Guardar la clave' }).click();
 
   await expect(page).toHaveURL(/\/login\?clave=nueva$/);
+  const notice = await nextMailTo(church.email, beforeNotice);
+  expect(notice.subject).toBe('Su clave de Alfolí cambió');
+  expect(notice.text).toMatch(
+    /^Hola, Ana\. La clave de su cuenta en Alfolí cambió el \d{1,2} de \p{L}+ de \d{4} a las? \d{1,2}:\d{2} [ap]\. m\. \(hora de Colombia\) y se cerraron sus sesiones abiertas\. Si no fue usted, escriba a alfoli@ejemplo\.test\.$/u,
+  );
   await expect(page.getByRole('status')).toHaveText('Su clave cambió. Ingrese con la nueva.');
   await signIn(page, church.email, church.password);
   await expect(page.locator('form').getByRole('alert')).toHaveText('El correo o la clave no coinciden. Revíselos e intente de nuevo.');
   await signIn(page, church.email, NEW_PASSWORD);
   await expect(page.getByRole('heading', { name: church.name })).toBeVisible();
+  await page.goto('/bitacora?sobre=usuarios');
+  const record = page
+    .locator('li, tr')
+    .filter({ hasText: church.treasurer })
+    .filter({ hasText: /cambió su clave con el enlace del correo/i })
+    .filter({ visible: true });
+  await expect(record).toHaveCount(1);
+  await expect(record).toContainText('Sin datos de la clave');
+  await expectNoSidewaysScroll(page);
 
   await other.goto('/');
   await expect(other).toHaveURL(/\/login$/);

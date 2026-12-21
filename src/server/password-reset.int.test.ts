@@ -1,17 +1,19 @@
 import { afterAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { FLAGS } from '@/domain/flag-registry';
 import type { Mail } from '@/domain/password-reset';
-import { ownerPool, appPool, resetDatabase } from '@/test/db';
+import { ownerPool, appPool, asApp, resetDatabase } from '@/test/db';
 import { auth } from './auth';
 import { createChurch } from './churches';
 import { createDb } from './db';
 import { createFlags, FlagOffError } from './flags';
 import type { Mailer } from './mailer';
+import { acceptInvitation, invitePastor, listAuditLog } from './treasury';
 import {
   createResetLimits,
   requestPasswordReset,
   resetLinkUsable,
   resetPassword,
+  type NoticeDeps,
   type ResetDeps,
   type ResetLimits,
 } from './password-reset';
@@ -25,6 +27,7 @@ const treasurer = { name: 'Ana Prueba', email: 'ana@ejemplo.test', password: 'cl
 const NEW_PASSWORD = 'otra-clave-segura-456';
 
 let churchId: string;
+let treasurerId: string;
 let sent: Mail[];
 let tasks: (() => Promise<void>)[];
 let clock: Date;
@@ -43,6 +46,13 @@ const deps = (overrides: Partial<ResetDeps> = {}): ResetDeps => ({
   limits,
   defer: (task) => tasks.push(task),
   now: () => clock,
+  ...overrides,
+});
+
+const notice = (overrides: Partial<NoticeDeps> = {}): NoticeDeps => ({
+  mailer,
+  contactEmail: 'alfoli@ejemplo.test',
+  defer: (task) => tasks.push(task),
   ...overrides,
 });
 
@@ -84,7 +94,7 @@ afterAll(async () => {
 
 beforeEach(async () => {
   await resetDatabase();
-  ({ churchId } = await createChurch(db, { churchName: 'Iglesia Monte de Prueba', treasurer }));
+  ({ churchId, userId: treasurerId } = await createChurch(db, { churchName: 'Iglesia Monte de Prueba', treasurer }));
   await flags.set(owner, { key: 'password-reset', enabled: true, operator: 'test' });
   sent = [];
   tasks = [];
@@ -178,12 +188,12 @@ describe('the reset link', () => {
     const token = tokenOf(sent[0]);
     expect(await resetLinkUsable(db, token, clock)).toBe(true);
 
-    expect(await resetPassword(db, { token, next: NEW_PASSWORD, repeated: NEW_PASSWORD }, clock)).toEqual({ ok: true });
+    expect(await resetPassword(db, { token, next: NEW_PASSWORD, repeated: NEW_PASSWORD }, clock, notice())).toEqual({ ok: true });
 
     await expect(signIn(treasurer.password)).rejects.toMatchObject({ statusCode: 401 });
     await expect(signIn(NEW_PASSWORD)).resolves.toMatchObject({ user: { email: treasurer.email } });
     expect(await resetLinkUsable(db, token, clock)).toBe(false);
-    expect(await resetPassword(db, { token, next: 'tercera-clave-789', repeated: 'tercera-clave-789' }, clock)).toEqual({
+    expect(await resetPassword(db, { token, next: 'tercera-clave-789', repeated: 'tercera-clave-789' }, clock, notice())).toEqual({
       ok: false,
       unusable: true,
     });
@@ -194,7 +204,7 @@ describe('the reset link', () => {
     await signIn(treasurer.password);
     await askForLink();
 
-    await resetPassword(db, { token: tokenOf(sent[0]), next: NEW_PASSWORD, repeated: NEW_PASSWORD }, clock);
+    await resetPassword(db, { token: tokenOf(sent[0]), next: NEW_PASSWORD, repeated: NEW_PASSWORD }, clock, notice());
 
     const { rows } = await ownerPool.query(`SELECT 1 FROM sessions`);
     expect(rows).toEqual([]);
@@ -208,7 +218,7 @@ describe('the reset link', () => {
     const later = new Date(clock.getTime() + 60 * 60 * 1000);
 
     expect(await resetLinkUsable(db, token, later)).toBe(false);
-    expect(await resetPassword(db, { token, next: NEW_PASSWORD, repeated: NEW_PASSWORD }, later)).toEqual({ ok: false, unusable: true });
+    expect(await resetPassword(db, { token, next: NEW_PASSWORD, repeated: NEW_PASSWORD }, later, notice())).toEqual({ ok: false, unusable: true });
     await expect(signIn(treasurer.password)).resolves.toBeTruthy();
   });
 
@@ -218,12 +228,12 @@ describe('the reset link', () => {
     const [old, recent] = sent.map(tokenOf);
 
     expect(await resetLinkUsable(db, old, clock)).toBe(false);
-    expect(await resetPassword(db, { token: recent, next: NEW_PASSWORD, repeated: NEW_PASSWORD }, clock)).toEqual({ ok: true });
+    expect(await resetPassword(db, { token: recent, next: NEW_PASSWORD, repeated: NEW_PASSWORD }, clock, notice())).toEqual({ ok: true });
   });
 
   it('does not serve with a made-up token', async () => {
     expect(await resetLinkUsable(db, 'inventado', clock)).toBe(false);
-    expect(await resetPassword(db, { token: 'inventado', next: NEW_PASSWORD, repeated: NEW_PASSWORD }, clock)).toEqual({
+    expect(await resetPassword(db, { token: 'inventado', next: NEW_PASSWORD, repeated: NEW_PASSWORD }, clock, notice())).toEqual({
       ok: false,
       unusable: true,
     });
@@ -233,7 +243,7 @@ describe('the reset link', () => {
     await askForLink();
     const token = tokenOf(sent[0]);
 
-    expect(await resetPassword(db, { token, next: 'corta', repeated: 'corta' }, clock)).toEqual({
+    expect(await resetPassword(db, { token, next: 'corta', repeated: 'corta' }, clock, notice())).toEqual({
       ok: false,
       errors: { next: 'La clave nueva debe tener al menos 8 caracteres.' },
     });
@@ -246,14 +256,14 @@ describe('the reset link', () => {
     await setStatus('WITHDRAWN');
 
     expect(await resetLinkUsable(db, token, clock)).toBe(false);
-    expect(await resetPassword(db, { token, next: NEW_PASSWORD, repeated: NEW_PASSWORD }, clock)).toEqual({ ok: false, unusable: true });
+    expect(await resetPassword(db, { token, next: NEW_PASSWORD, repeated: NEW_PASSWORD }, clock, notice())).toEqual({ ok: false, unusable: true });
   });
 
   it('is refused with the flag off', async () => {
     await askForLink();
     await flags.set(owner, { key: 'password-reset', enabled: false, operator: 'test' });
 
-    await expect(resetPassword(db, { token: tokenOf(sent[0]), next: NEW_PASSWORD, repeated: NEW_PASSWORD }, clock)).rejects.toBeInstanceOf(
+    await expect(resetPassword(db, { token: tokenOf(sent[0]), next: NEW_PASSWORD, repeated: NEW_PASSWORD }, clock, notice())).rejects.toBeInstanceOf(
       FlagOffError,
     );
     await expect(resetLinkUsable(db, tokenOf(sent[0]), clock)).rejects.toBeInstanceOf(FlagOffError);
@@ -371,5 +381,148 @@ describe('the attempt limit for asking the link', () => {
     const { keys, counting } = spent();
     await askForLink('otra@ejemplo.test', { limits: { byEmail: counting, byIp: limits.byIp } });
     expect(keys).toEqual([]);
+  });
+});
+
+const change = (token: string, overrides: Partial<NoticeDeps> = {}) =>
+  resetPassword(db, { token, next: NEW_PASSWORD, repeated: NEW_PASSWORD }, clock, notice(overrides));
+
+async function linkFor(email = treasurer.email) {
+  await askForLink(email);
+  return tokenOf(sent.at(-1)!);
+}
+
+const auditRows = (church = churchId) =>
+  asApp({ churchId: church }, async (client) => (await client.query(`SELECT * FROM audit_logs WHERE action <> 'church.created'`)).rows);
+
+describe('the notice that the password changed', () => {
+  it('goes out after the change, with the date and time of Colombia and the contact of Alfolí', async () => {
+    clock = new Date('2026-12-20T20:05:00Z');
+    const token = await linkFor();
+    sent = [];
+
+    expect(await change(token)).toEqual({ ok: true });
+    expect(sent).toEqual([]);
+    await runDeferred();
+
+    expect(sent).toHaveLength(1);
+    expect(sent[0].to).toBe(treasurer.email);
+    expect(sent[0].subject).toBe('Su clave de Alfolí cambió');
+    expect(sent[0].text).toBe(
+      'Hola, Ana. La clave de su cuenta en Alfolí cambió el 20 de diciembre de 2026 a las 3:05 p. m. (hora de Colombia) ' +
+        'y se cerraron sus sesiones abiertas. Si no fue usted, escriba a alfoli@ejemplo.test.',
+    );
+    expect(JSON.stringify(sent[0])).not.toContain(token);
+  });
+
+  it('goes out without the line of the contact when Alfolí has none', async () => {
+    const token = await linkFor();
+    sent = [];
+
+    await change(token, { contactEmail: null });
+    await runDeferred();
+
+    expect(sent[0].text).toMatch(/y se cerraron sus sesiones abiertas\.$/);
+  });
+
+  it('leaves the password changed when it cannot be sent, and says so in the server log without the link', async () => {
+    const token = await linkFor();
+    const errors = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    try {
+      const failing: Mailer = { send: async () => Promise.reject(new Error('Resend refused the mail with status 500')) };
+
+      expect(await change(token, { mailer: failing })).toEqual({ ok: true });
+      await runDeferred();
+
+      await expect(signIn(NEW_PASSWORD)).resolves.toBeTruthy();
+      expect(errors).toHaveBeenCalledOnce();
+      const line = String(errors.mock.calls[0][0]);
+      expect(line).toContain('password_changed_mail_failed');
+      expect(line).not.toContain(token);
+      expect(line).not.toContain('clave-nueva');
+    } finally {
+      errors.mockRestore();
+    }
+  });
+
+  it('is not sent when the link does not serve or the password is refused', async () => {
+    const token = await linkFor();
+    sent = [];
+
+    await resetPassword(db, { token, next: 'corta', repeated: 'corta' }, clock, notice());
+    await change('inventado');
+
+    expect(tasks).toEqual([]);
+  });
+});
+
+describe('the change of password in the Bitácora', () => {
+  it('is not written when only the link is asked for', async () => {
+    await askForLink();
+
+    expect(await auditRows()).toEqual([]);
+  });
+
+  it('is written in «Usuarios y equipo» with the name of the user, without the link nor the password', async () => {
+    const token = await linkFor();
+
+    await change(token);
+
+    const { rows } = await listAuditLog(db, treasurerId, { filters: { topics: ['users'] } });
+    expect(rows[0]).toMatchObject({
+      who: { name: 'Ana Prueba', role: 'TREASURER' },
+      action: 'user.passwordReset',
+      entity: 'User',
+      label: { sentence: 'cambió su clave con el enlace del correo' },
+      what: 'Ana Prueba',
+      changes: [],
+    });
+    const raw = JSON.stringify((await auditRows()).map((row) => ({ ...row, seq: String(row.seq) })));
+    expect(raw).not.toContain(token);
+    expect(raw).not.toContain(NEW_PASSWORD);
+  });
+
+  it('is written once, and only in the church of the user', async () => {
+    const other = await createChurch(db, {
+      churchName: 'Iglesia Vecina de Prueba',
+      treasurer: { name: 'Eva Vecina', email: 'eva@ejemplo.test', password: 'clave-segura-123' },
+    });
+    const invitation = await invitePastor(db, treasurerId, { email: 'elena@ejemplo.test' });
+    const pastor = await acceptInvitation(db, invitation.token, { name: 'Elena Prueba', password: 'clave-del-pastor-1' });
+
+    const token = await linkFor(pastor.email);
+    await change(token);
+    await change(token);
+
+    const written = (await auditRows()).filter((row) => row.action === 'user.passwordReset');
+    expect(written).toHaveLength(1);
+    expect(written[0]).toMatchObject({ church_id: churchId, user_id: pastor.userId, entity_id: pastor.userId, before: null, after: null });
+    expect(await auditRows(other.churchId)).toEqual([]);
+  });
+
+  it('is written for a church still in review', async () => {
+    await setStatus('PENDING');
+    const token = await linkFor();
+
+    expect(await change(token)).toEqual({ ok: true });
+
+    expect((await auditRows()).map((row) => row.action)).toEqual(['user.passwordReset']);
+  });
+
+  it('goes with the change in one transaction: without the record the password does not change', async () => {
+    const token = await linkFor();
+    sent = [];
+    await ownerPool.query(`CREATE FUNCTION refuse_audit() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN RAISE EXCEPTION 'refused'; END $$`);
+    await ownerPool.query(`CREATE TRIGGER refuse_audit BEFORE INSERT ON audit_logs FOR EACH ROW EXECUTE FUNCTION refuse_audit()`);
+    try {
+      await expect(change(token)).rejects.toThrow();
+    } finally {
+      await ownerPool.query(`DROP TRIGGER refuse_audit ON audit_logs`);
+      await ownerPool.query(`DROP FUNCTION refuse_audit()`);
+    }
+
+    expect(tasks).toEqual([]);
+    await expect(signIn(treasurer.password)).resolves.toBeTruthy();
+    expect(await resetLinkUsable(db, token, clock)).toBe(true);
   });
 });

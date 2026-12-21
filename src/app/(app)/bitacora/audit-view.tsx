@@ -36,6 +36,8 @@ const BADGE: Record<AuditTone, 'reconciled' | 'info' | 'negative' | 'restricted'
   other: 'restricted',
 };
 
+const ACTIONS_WITH_SUMMARY = new Set(['user.nameChanged', 'user.passwordChanged', 'user.passwordReset']);
+
 function byDay(items: AuditItem[]): { day: string; dayText: string; items: AuditItem[] }[] {
   const days: { day: string; dayText: string; items: AuditItem[] }[] = [];
   for (const item of items) {
@@ -65,7 +67,7 @@ function AuditList({ items, today, query, busy }: { items: AuditItem[]; today: s
                       <span className="text-[15px] leading-[1.35]">
                         <b className="font-semibold">{item.who}</b> {item.sentence}
                       </span>
-                      {item.action === 'user.nameChanged' || item.action === 'user.passwordChanged' ? (
+                      {ACTIONS_WITH_SUMMARY.has(item.action) ? (
                         <span className="text-[13px] break-words text-muted-foreground">{item.summary}</span>
                       ) : (
                         <span className="truncate text-[13px] text-muted-foreground">{item.what}</span>
