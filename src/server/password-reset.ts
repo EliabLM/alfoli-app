@@ -87,6 +87,18 @@ export async function issueResetLink(db: Db, email: string, now: Date): Promise<
   return { ok: true, userId: user.id, email: user.email, name: user.name, token, expiresAt };
 }
 
+export type HandedLink =
+  | { ok: true; url: string; email: string; expiresAt: Date }
+  | { ok: false; reason: 'no-account' | 'withdrawn' };
+
+export async function handOutResetLink(
+  _owner: Db,
+  _request: { email: string; operator: string; appUrl: string },
+  _now: Date,
+): Promise<HandedLink> {
+  throw new Error('not implemented');
+}
+
 function logFailure(event: string, error: unknown) {
   const detail = error instanceof Error ? { error: error.name, message: error.message } : { error: 'unknown' };
   console.error(JSON.stringify({ event, ...detail }));
