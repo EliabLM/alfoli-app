@@ -1,7 +1,7 @@
 # Pruebas en cada PR y en cada push a main, en paralelo: lint y tipos, unitarias
 # e integración (PostgreSQL 17 real, con el rol de la app y RLS forzado) en un
 # trabajo, y build y E2E con Playwright repartidos en 4, cada uno con su base.
-# El último trabajo resume los demás y su nombre es estable: con él se protege
+# Otro construye la imagen de producción, sin publicarla. El último trabajo resume los demás y su nombre es estable: con él se protege
 # `main`. Credenciales sintéticas solo para CI; nada real.
 
 name: CI
@@ -128,12 +128,24 @@ jobs:
             test-results/
           retention-days: 7
 
+  # La imagen se construye como en main, con lo que deja fuera .dockerignore: el
+  # build del trabajo E2E tiene el repo entero y no ve esos fallos. No publica.
+  imagen:
+    name: Imagen linux/arm64 (sin publicar)
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/build-image
+        with:
+          push: 'false'
+
   # El check obligatorio de `main`. Corre siempre, porque un check saltado
   # contaría como aprobado, y solo pasa si todos los trabajos anteriores pasaron.
   # Un trabajo nuevo debe quedar en `needs` y en la comprobación.
   pruebas:
     name: Alfolí lint, build, unitarias, integración y E2E (PostgreSQL 17)
-    needs: [verificacion, e2e]
+    needs: [verificacion, e2e, imagen]
     if: ${{ always() }}
     runs-on: ubuntu-latest
     timeout-minutes: 5
@@ -142,7 +154,9 @@ jobs:
         env:
           VERIFICACION: ${{ needs.verificacion.result }}
           E2E: ${{ needs.e2e.result }}
+          IMAGEN: ${{ needs.imagen.result }}
         run: |
           echo "verificacion: $VERIFICACION"
           echo "e2e: $E2E"
-          test "$VERIFICACION" = success && test "$E2E" = success
+          echo "imagen: $IMAGEN"
+          test "$VERIFICACION" = success && test "$E2E" = success && test "$IMAGEN" = success
