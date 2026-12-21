@@ -1,8 +1,9 @@
 # Revisa que el cuerpo del PR traiga la evidencia que toca según el tipo de su
-# título. La regla vive en scripts/ci/pr-evidence.ts; aquí solo se llama. Editar
-# solo el cuerpo lo vuelve a correr. El título, el cuerpo y el autor llegan al
-# script por variables de entorno, nunca dentro de `run`. Su nombre es estable:
-# con él se protege `main`.
+# título, y que ninguna línea de sus commits pase de 72 caracteres. Las reglas
+# viven en scripts/ci/pr-evidence.ts y scripts/ci/commit-lines.ts; aquí solo se
+# llaman. Editar solo el cuerpo lo vuelve a correr. Los datos del PR llegan a los
+# scripts por variables de entorno, nunca dentro de `run`. El nombre del check es
+# estable: con él se protege `main`.
 
 name: Evidencia del PR
 
@@ -23,13 +24,15 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
+          fetch-depth: 0
+          persist-credentials: false
           sparse-checkout: |
             .nvmrc
             scripts/ci
           sparse-checkout-cone-mode: false
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with:
           node-version-file: '.nvmrc'
       - name: Comprobar la evidencia del PR
@@ -38,3 +41,10 @@ jobs:
           PR_BODY: ${{ github.event.pull_request.body }}
           PR_AUTHOR: ${{ github.event.pull_request.user.login }}
         run: node scripts/ci/check-pr-evidence.ts
+      - name: Comprobar las líneas de los commits
+        if: ${{ !cancelled() }}
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          BASE_REF: ${{ github.event.pull_request.base.ref }}
+        run: node scripts/ci/check-commit-lines.ts
