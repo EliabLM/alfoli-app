@@ -111,11 +111,13 @@ export async function handOutResetLink(
   request: { email: string; operator: string; appUrl: string },
   now: Date,
 ): Promise<HandedLink> {
+  if (!request.appUrl) return { ok: false, reason: 'no-app-url' };
+  const screenOpen = await flags.isPublicEnabled(owner, 'password-reset');
   const issued = await issueResetLink(owner, normalizeEmail(request.email), now, (tx, userId) =>
     writeSystemAuditLog(tx, { operator: request.operator, action: 'user.resetLinkIssued', entity: 'User', entityId: userId }),
   );
   if (!issued.ok) return issued;
-  return { ok: true, url: resetLinkUrl(request.appUrl, issued.token), email: issued.email, expiresAt: issued.expiresAt, screenOpen: true };
+  return { ok: true, url: resetLinkUrl(request.appUrl, issued.token), email: issued.email, expiresAt: issued.expiresAt, screenOpen };
 }
 
 function logFailure(event: string, error: unknown) {
