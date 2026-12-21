@@ -50,3 +50,12 @@ describe('la publicación en GHCR', () => {
     expect(job(publish(), 'image')).toContain('packages: write');
   });
 });
+
+describe('las acciones de Docker', () => {
+  it('van fijadas por SHA completo, con la versión en un comentario', () => {
+    const uses = [ci(), publish(), action()].join('\n').match(/uses: docker\/.*$/gm) ?? [];
+
+    expect(uses).toHaveLength(3);
+    for (const line of uses) expect(line).toMatch(/^uses: docker\/[\w-]+@[0-9a-f]{40} # v\d+\.\d+\.\d+$/);
+  });
+});
