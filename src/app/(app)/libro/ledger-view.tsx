@@ -70,6 +70,12 @@ export function LedgerView({
     reload(entryId);
   };
   const { rows, total } = book.page;
+  const apart = book.saved && !rows.some((row) => row.id === book.saved?.row.id) ? book.saved : undefined;
+  const skipped = apart ? apart.position - rows.length : 0;
+  const further = apart && skipped > 0 ? { row: apart.row, skipped } : undefined;
+  const listed = apart && !further ? [...rows, apart.row] : rows;
+  const shown = rows.length + (apart ? 1 : 0);
+  const highlighted = apart?.row.id ?? newId;
   const empty = book.entryCount === 0;
   const current = status === 'ready';
   const reloading = { status, retry };
@@ -108,7 +114,7 @@ export function LedgerView({
       groupLabel="Filtros del libro"
       sheetTitle="Filtrar el libro"
       filters={ledgerFilterFields(options, filters, setFilters, today)}
-      shown={rows.length}
+      shown={shown}
       total={total}
       noun={MOVEMENTS}
       waiting={waiting}
@@ -187,20 +193,21 @@ export function LedgerView({
             ) : (
               <>
                 <EntriesByDay
-                  days={ledgerByDay([...rows].reverse())}
+                  days={ledgerByDay([...listed].reverse())}
+                  further={further}
                   today={today}
                   canWrite={canWrite}
-                  newId={newId}
+                  newId={highlighted}
                   accountId={book.filters.accountId}
                   query={query}
                   busy={waiting}
                 />
-                <EntriesTable rows={rows} canWrite={canWrite} newId={newId} accountId={book.filters.accountId} query={query} busy={waiting} />
+                <EntriesTable rows={listed} further={further} canWrite={canWrite} newId={highlighted} accountId={book.filters.accountId} query={query} busy={waiting} />
               </>
             )}
             {!waiting && (
               <LoadMore
-                shown={rows.length}
+                shown={shown}
                 total={total}
                 noun={MOVEMENTS}
                 filtered={filtering}

@@ -102,6 +102,21 @@ describe('the book, page by page', () => {
     expect(page.rows.at(-1)).toEqual(oldest);
   });
 
+  it('after saving with an old date, sends no more rows than a normal load, and that entry with its balance', async () => {
+    const normal = await getLedgerPage(db, a.treasurerId);
+    const saved = await recordIncome(db, a.treasurerId, { date: '2025-10-30', concept: 'Ofrenda de otro año', amount: '7.000', fundId: a.generalId, incomeClass: 'OFFERING', accountId: a.cashId });
+
+    const reload = await getLedgerPage(db, a.treasurerId, { size: normal.page.rows.length, showing: saved.id });
+    const { rows } = await getLedger(db, a.treasurerId);
+
+    expect(reload.page.rows).toHaveLength(normal.page.rows.length);
+    expect(reload.saved).toEqual({ row: rows.find((row) => row.id === saved.id), position: rows.length - 1 });
+    expect(reload.page.rows).toEqual([...rows].reverse().slice(0, 30));
+    for (const userId of [b.treasurerId, b.pastorId]) {
+      expect((await getLedgerPage(db, userId, { showing: saved.id })).saved).toBeUndefined();
+    }
+  });
+
   it('is the same for the pastor, and another church never gets into it', async () => {
     expect(await allPages(a.pastorId, {})).toEqual(await allPages(a.treasurerId, {}));
 

@@ -271,3 +271,40 @@ describe('LedgerView: editing and reversing from the filtered book (issue 319)',
     expect(new Set(links())).toEqual(new Set(['/libro/e-2/editar', '/libro/e-1/anular']));
   });
 });
+
+describe('LedgerView: the entry just saved, further down than what is on screen (#421)', () => {
+  const saved = { row: row(1), position: 49 };
+  const lines = () => table().getAllByRole('row');
+
+  it('shows it highlighted under the page, and says how many are not loaded between them', () => {
+    open(book({ saved }));
+
+    expect(lines()).toHaveLength(33);
+    expect(lines().at(-2)!.textContent).toBe('Entre los de arriba y el que guardó hay 19 movimientos sin cargar.');
+    expect(lines().at(-1)!.textContent).toContain('Ofrenda 1');
+    expect(lines().at(-1)!.textContent).toContain('$1.000');
+    expect(lines().at(-1)!.className).toContain('bg-new-row');
+    const card = table().getAllByRole('listitem').at(-1)!;
+    expect(card.textContent).toContain('Ofrenda 1');
+    expect(card.className).toContain('bg-new-row');
+    expect(table().getByText('31 de 50 movimientos', { selector: '[role="status"]' })).toBeTruthy();
+  });
+
+  it('says nothing of a gap when it comes right after the page', () => {
+    open(book({ saved: { row: row(20), position: 30 } }));
+
+    expect(lines()).toHaveLength(32);
+    expect(table().queryByText(/sin cargar/)).toBeNull();
+  });
+
+  it('shows it only once, in its place, when the pages reach it', async () => {
+    const { asked } = open(book({ saved }));
+
+    fireEvent.click(table().getByRole('button', { name: 'Cargar más' }));
+    await asked[0].reply(book({ page: { rows: Array.from({ length: 20 }, (_, index) => row(20 - index)), total: 50, nextCursor: null } }));
+
+    expect(lines()).toHaveLength(51);
+    expect(table().queryByText(/sin cargar/)).toBeNull();
+    expect(table().getByText('50 movimientos. No hay más.')).toBeTruthy();
+  });
+});

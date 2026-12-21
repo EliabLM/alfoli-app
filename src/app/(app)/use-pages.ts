@@ -1,10 +1,10 @@
 'use client';
 
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { PAGE_SIZE, type Page } from '@/domain/pagination';
+import { PAGE_SIZE, type Page, type Saved } from '@/domain/pagination';
 import { useReloadable } from './use-reloadable';
 
-export type Paged<T> = { page: Page<T>; query: string; revision: number };
+export type Paged<T> = { page: Page<T>; saved?: Saved<T>; query: string; revision: number };
 
 export type PagesRequest = { query: string; after?: string; size?: number; showing?: string };
 
@@ -44,8 +44,9 @@ export function usePages<T, P extends Paged<T>>(initial: P, load: (request: Page
     load({ query, after }).then(
       (next) =>
         unlessLate(() => {
-          if (next.revision !== data.revision) ask({ query, size: rows.length + PAGE_SIZE });
-          else setLonger({ first, data: { ...next, page: { ...next.page, rows: [...rows, ...next.page.rows] } } });
+          const { showing } = before;
+          if (next.revision !== data.revision) ask({ query, size: rows.length + PAGE_SIZE, ...(showing && { showing }) });
+          else setLonger({ first, data: { ...next, saved: data.saved, page: { ...next.page, rows: [...rows, ...next.page.rows] } } });
         }),
       () => unlessLate(() => setAsking({ under: data, status: 'failed' })),
     );

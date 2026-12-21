@@ -1,6 +1,7 @@
+import { Fragment } from 'react';
 import Link from 'next/link';
 import { ArrowDown, ArrowLeftRight, ArrowUp, Pencil, Undo2, Wallet } from 'lucide-react';
-import { entryTitle, type LedgerDay, type LedgerRow } from '@/domain/ledger';
+import { entryTitle, ledgerByDay, type LedgerDay, type LedgerRow } from '@/domain/ledger';
 import { accountNet } from '@/domain/ledger-filters';
 import { formatPesos } from '@/domain/money';
 import { withQuery } from '@/domain/query-filters';
@@ -8,6 +9,12 @@ import { dayLabel } from '@/domain/time';
 import { Badge } from '@/components/ui/badge';
 import { Card } from '@/components/ui/card';
 import { cn } from '@/lib/utils';
+import { countOf } from '../load-more';
+import { MOVEMENTS } from './filters';
+
+export type Further = { row: LedgerRow; skipped: number };
+
+const gapNote = (skipped: number): string => `Entre los de arriba y el que guardó hay ${countOf(skipped, MOVEMENTS)} sin cargar.`;
 
 export const accountText = (row: LedgerRow): string =>
   row.transfer?.toAccountName ? `${row.accountName} → ${row.transfer.toAccountName}` : row.accountName;
@@ -82,103 +89,110 @@ export function signedAmount(row: LedgerRow, accountId?: string): string {
   return formatPesos(net < 0n ? net : row.amount);
 }
 
+type ListProps = { canWrite: boolean; newId?: string; accountId?: string; query?: string };
+
+function DaySection({ day, headingId, today, canWrite, newId, accountId, query }: ListProps & { day: LedgerDay; headingId: string; today: string }) {
+  return (
+    <section aria-labelledby={headingId} className="flex flex-col gap-1">
+      <h3 id={headingId} className="font-sans text-xs font-semibold tracking-[.05em] text-muted-foreground uppercase">
+        {dayTitle(day.date, today)}
+      </h3>
+      <Card asChild>
+        <ul className="px-3.5">
+          {day.rows.map((row) => {
+            const action = rowAction(row, canWrite, query);
+            const content = (
+              <>
+                <EntryIcon row={row} />
+                <span className="flex min-w-0 flex-1 flex-col gap-0.5">
+                  <span className="truncate text-[15px] font-semibold">{entryTitle(row)}</span>
+                  <span className="truncate text-[13px] text-muted-foreground">{entryDetail(row)}</span>
+                  {row.reversal && <span className="text-[13px] break-words text-muted-foreground">Motivo: {row.reversal.reason}</span>}
+                  <span className="self-start empty:hidden">
+                    <ReversedBadge row={row} />
+                  </span>
+                  <span className="sr-only">{status(row)}</span>
+                </span>
+                <span className="flex shrink-0 flex-col items-end gap-0.5">
+                  <span
+                    className={cn(
+                      'text-[15px] font-bold tabular-nums',
+                      (row.income !== null || (accountMove(row, accountId) ?? 0n) > 0n) && 'text-income',
+                      moves(row) && accountMove(row, accountId) === null && 'font-semibold text-muted-foreground',
+                    )}
+                  >
+                    {signedAmount(row, accountId)}
+                  </span>
+                  <span className="text-xs text-muted-foreground tabular-nums">Saldo {formatPesos(row.balance)}</span>
+                </span>
+              </>
+            );
+            return (
+              <li
+                key={row.id}
+                className={cn(
+                  'border-t border-border first:rounded-t-[inherit] first:border-t-0 last:rounded-b-[inherit]',
+                  row.id === newId && '-mx-3.5 bg-new-row px-3.5',
+                )}
+              >
+                {action ? (
+                  <Link
+                    href={action.href}
+                    aria-label={action.label}
+                    className="flex items-center gap-3 py-3 outline-none focus-visible:ring-[3px] focus-visible:ring-ring/40"
+                  >
+                    {content}
+                  </Link>
+                ) : (
+                  <div className="flex items-center gap-3 py-3">{content}</div>
+                )}
+              </li>
+            );
+          })}
+        </ul>
+      </Card>
+    </section>
+  );
+}
+
 export function EntriesByDay({
   days,
   today,
-  canWrite,
-  newId,
-  accountId,
-  query,
+  further,
   busy = false,
-}: {
+  ...list
+}: ListProps & {
   days: LedgerDay[];
   today: string;
-  canWrite: boolean;
-  newId?: string;
-  accountId?: string;
-  query?: string;
+  further?: Further;
   busy?: boolean;
 }) {
   return (
     <div aria-busy={busy} className={cn('flex flex-col gap-4 md:hidden', busy && 'opacity-60')}>
       {days.map((day) => (
-        <section key={day.date} aria-labelledby={`day-${day.date}`} className="flex flex-col gap-1">
-          <h3 id={`day-${day.date}`} className="font-sans text-xs font-semibold tracking-[.05em] text-muted-foreground uppercase">
-            {dayTitle(day.date, today)}
-          </h3>
-          <Card asChild>
-            <ul className="px-3.5">
-              {day.rows.map((row) => {
-                const action = rowAction(row, canWrite, query);
-                const content = (
-                  <>
-                    <EntryIcon row={row} />
-                    <span className="flex min-w-0 flex-1 flex-col gap-0.5">
-                      <span className="truncate text-[15px] font-semibold">{entryTitle(row)}</span>
-                      <span className="truncate text-[13px] text-muted-foreground">{entryDetail(row)}</span>
-                      {row.reversal && <span className="text-[13px] break-words text-muted-foreground">Motivo: {row.reversal.reason}</span>}
-                      <span className="self-start empty:hidden">
-                        <ReversedBadge row={row} />
-                      </span>
-                      <span className="sr-only">{status(row)}</span>
-                    </span>
-                    <span className="flex shrink-0 flex-col items-end gap-0.5">
-                      <span
-                        className={cn(
-                          'text-[15px] font-bold tabular-nums',
-                          (row.income !== null || (accountMove(row, accountId) ?? 0n) > 0n) && 'text-income',
-                          moves(row) && accountMove(row, accountId) === null && 'font-semibold text-muted-foreground',
-                        )}
-                      >
-                        {signedAmount(row, accountId)}
-                      </span>
-                      <span className="text-xs text-muted-foreground tabular-nums">Saldo {formatPesos(row.balance)}</span>
-                    </span>
-                  </>
-                );
-                return (
-                  <li
-                    key={row.id}
-                    className={cn(
-                      'border-t border-border first:rounded-t-[inherit] first:border-t-0 last:rounded-b-[inherit]',
-                      row.id === newId && '-mx-3.5 bg-new-row px-3.5',
-                    )}
-                  >
-                    {action ? (
-                      <Link
-                        href={action.href}
-                        aria-label={action.label}
-                        className="flex items-center gap-3 py-3 outline-none focus-visible:ring-[3px] focus-visible:ring-ring/40"
-                      >
-                        {content}
-                      </Link>
-                    ) : (
-                      <div className="flex items-center gap-3 py-3">{content}</div>
-                    )}
-                  </li>
-                );
-              })}
-            </ul>
-          </Card>
-        </section>
+        <DaySection key={day.date} day={day} headingId={`day-${day.date}`} today={today} {...list} />
       ))}
+      {further && (
+        <>
+          <p className="text-center text-sm text-muted-foreground">{gapNote(further.skipped)}</p>
+          <DaySection day={ledgerByDay([further.row])[0]} headingId="further-day" today={today} {...list} />
+        </>
+      )}
     </div>
   );
 }
 
 export function EntriesTable({
   rows,
+  further,
   canWrite,
   newId,
   accountId,
   query,
   busy = false,
-}: {
+}: ListProps & {
   rows: LedgerRow[];
-  canWrite: boolean;
-  newId?: string;
-  accountId?: string;
-  query?: string;
+  further?: Further;
   busy?: boolean;
 }) {
   return (
@@ -196,12 +210,12 @@ export function EntriesTable({
           </tr>
         </thead>
         <tbody>
-          {rows.map((row) => {
+          {(further ? [...rows, further.row] : rows).map((row) => {
             const action = rowAction(row, canWrite, query);
             const move = accountMove(row, accountId);
             const income = move !== null ? (move > 0n ? move : null) : row.income;
             const expense = move !== null ? (move < 0n ? -move : null) : row.expense;
-            return (
+            const line = (
               <tr key={row.id} className={cn('border-b border-border last:border-b-0', row.id === newId && 'bg-new-row')}>
                 <td className="px-3 py-3 whitespace-nowrap text-muted-foreground tabular-nums">{dayLabel(row.date)}</td>
                 <td className="px-3 py-3">
@@ -240,6 +254,17 @@ export function EntriesTable({
                 </td>
                 <td className="px-3 py-3 text-right whitespace-nowrap tabular-nums">{formatPesos(row.balance)}</td>
               </tr>
+            );
+            if (row !== further?.row) return line;
+            return (
+              <Fragment key={row.id}>
+                <tr className="border-b border-border">
+                  <td colSpan={7} className="px-3 py-3 text-center text-muted-foreground">
+                    {gapNote(further.skipped)}
+                  </td>
+                </tr>
+                {line}
+              </Fragment>
             );
           })}
         </tbody>
