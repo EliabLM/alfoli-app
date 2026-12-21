@@ -6,7 +6,7 @@ export type AttemptLimiter = { hit(key: string): AttemptVerdict };
 
 const MAX_KEYS = 10_000;
 
-export function createAttemptLimiter(options: { max: number; windowMs: number; now?: () => number }): AttemptLimiter {
+export function createAttemptLimiter(options: { max: number; windowMs: number; maxKeys?: number; now?: () => number }): AttemptLimiter {
   const { max, windowMs, now = Date.now } = options;
   const windows = new Map<string, { startedAt: number; count: number }>();
 

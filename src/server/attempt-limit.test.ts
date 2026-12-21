@@ -48,6 +48,31 @@ describe('createAttemptLimiter', () => {
   });
 });
 
+describe('the memory of createAttemptLimiter', () => {
+  it('forgets the oldest key once it holds its maximum, even with every window open', () => {
+    const limiter = createAttemptLimiter({ max: 1, windowMs: 60_000, maxKeys: 2, now: clock().now });
+    for (const key of ['uno', 'dos', 'tres']) limiter.hit(key);
+
+    expect(limiter.hit('tres').allowed).toBe(false);
+    expect(limiter.hit('dos').allowed).toBe(false);
+    expect(limiter.hit('uno').allowed).toBe(true);
+  });
+
+  it('counts a key that starts a new window as the newest one', () => {
+    const time = clock();
+    const limiter = createAttemptLimiter({ max: 1, windowMs: 60_000, maxKeys: 2, now: time.now });
+    limiter.hit('uno');
+    time.advance(30_000);
+    limiter.hit('dos');
+    time.advance(31_000);
+    limiter.hit('uno');
+    limiter.hit('tres');
+
+    expect(limiter.hit('uno').allowed).toBe(false);
+    expect(limiter.hit('dos').allowed).toBe(true);
+  });
+});
+
 describe('clientIp', () => {
   const headers = (forwarded: string | null) => ({ get: (name: string) => (name.toLowerCase() === 'x-forwarded-for' ? forwarded : null) });
 
