@@ -42,7 +42,7 @@ describe('a button that needs the network', () => {
     expect(button.getAttribute('aria-describedby')).toBe(screen.getByText('Necesita conexión').closest('[id]')!.id);
 
     network(true);
-    expect(button.disabled).toBe(false);
+    expect((screen.getByRole('button', { name: 'Descargar Excel' }) as HTMLButtonElement).disabled).toBe(false);
     expect(screen.queryByText('Necesita conexión')).toBeNull();
   });
 
