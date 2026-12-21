@@ -61,3 +61,7 @@ export function resetLinkMail({ to, name, url }: { to: string; name: string; url
     ].join('\n'),
   };
 }
+
+export function passwordChangedMail({ to }: { to: string; name: string; at: Date; contactEmail: string | null }): Mail {
+  return { to, subject: '', text: '', html: '' };
+}
