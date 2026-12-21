@@ -282,6 +282,14 @@ _Avoid_: borrado, reverso, corrección
 Cada vez que un formulario manda a registrar plata. Repetir un envío que no tuvo respuesta no la registra dos veces; dos registros iguales hechos a propósito son dos envíos.
 _Avoid_: petición, solicitud, transacción
 
+**Sin enviar**:
+Lo que el tesorero hizo en un dispositivo sin conexión, o con una señal que no respondió, y todavía no llegó al servidor: un **Envío**, un miembro nuevo o un cambio de la conciliación abierta. Se corrige o se borra en ese dispositivo y se envía solo al volver la red, en el orden en que se hizo. Las cifras del dispositivo ya lo suman, con una marca. Si el servidor lo rechaza, sigue sin enviar con su motivo, hasta que el tesorero lo corrija o lo descarte. Mientras un dispositivo tenga algo sin enviar, desde ahí no se cierra la conciliación. No es un **Pendiente**: un pendiente ya está en el libro. Va detrás del flag `offline-mode`.
+_Avoid_: pendiente, en cola, borrador, offline
+
+**Copia guardada**:
+Lo que el dispositivo guarda para abrir Alfolí sin conexión: los catálogos, los pendientes, los saldos, la conciliación abierta con su reparto, la última acta cerrada y lo que se abrió con red. Cada pantalla dice de qué hora es. Se borra al cerrar sesión.
+_Avoid_: caché, copia local, respaldo
+
 **Flag**:
 Interruptor que deja una función nueva apagada hasta que se enciende. Se declara en un solo registro del código, con su clave en inglés, su descripción en español y su **Alcance**, y se enciende o apaga con un comando, sin panel. Ante la iglesia se llama «función»: «Sistema encendió una función». Está apagado mientras nadie diga lo contrario. En el código es `Flag`.
 _Avoid_: feature toggle, interruptor, bandera
