@@ -4,7 +4,7 @@ export const CHURCH_NOTICE_SOURCE = `# Aviso de privacidad de [NOMBRE DE LA IGLE
 
 **Qué datos y para qué.** Guardamos el nombre de quien da diezmos u ofrendas, el monto y la fecha de cada aporte. Los usamos solo para llevar la contabilidad de la iglesia: el libro, el cuadre de cada reunión, los informes a los pastores y los soportes. Solo los ven el tesorero y los pastores. Los guardamos en la app Alfolí, que los trata por cuenta de la iglesia, con servidor en Bogotá y copias cifradas en Bogotá y en la Unión Europea. No los entregamos a terceros sin su autorización. (Decreto 1074 de 2015, art. 2.2.2.25.3.3 num. 2; Ley 1581 de 2012, art. 6 lit. c)
 
-**Copia en el dispositivo.** Si la iglesia usa el modo sin conexión, Alfolí guarda en el dispositivo del tesorero una copia de los datos de la iglesia, incluidos los nombres de los miembros y los montos, y lo que está Sin enviar. Se borran al cerrar sesión. La copia no tiene cifrado propio: cuide el bloqueo del dispositivo.
+**Copia en el dispositivo.** Si la iglesia usa el modo sin conexión, Alfolí guarda en el dispositivo de quien lo use, tesorero o pastor, una copia de los datos de la iglesia, incluidos los nombres de los miembros y los montos, y lo que está Sin enviar. Se borran al cerrar sesión. La copia no tiene cifrado propio: cuide el bloqueo del dispositivo.
 
 **Son datos sensibles y darlos es voluntario.** Revelan sus convicciones religiosas. Usted no está obligado a autorizar su uso. Si no autoriza, su aporte se recibe igual y se registra sin su nombre. (Ley 1581 de 2012, arts. 5 y 12 lit. b; Decreto 1074 de 2015, arts. 2.2.2.25.2.3 y 2.2.2.25.3.3)
 
