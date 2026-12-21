@@ -86,6 +86,33 @@ describe('usePages: after saving', () => {
   });
 });
 
+describe('usePages: the row just saved, further down than what is on screen', () => {
+  const saved = { row: 3, position: 97 };
+
+  async function afterSaving() {
+    const view = setup();
+    act(() => view.result.current.reload('e-old'));
+    await view.asked[0].reply({ ...answer(), saved });
+    act(() => view.result.current.more());
+    return view;
+  }
+
+  it('is still there with more rows on screen', async () => {
+    const { asked, result } = await afterSaving();
+    await asked[1].reply(answer({ from: 70 }));
+
+    expect(result.current.data.page.rows).toHaveLength(60);
+    expect(result.current.data.saved).toEqual(saved);
+  });
+
+  it('is asked for again if something changed since the last page', async () => {
+    const { asked } = await afterSaving();
+    await asked[1].reply(answer({ from: 70, revision: 2 }));
+
+    expect(asked[2].request).toEqual({ query: '', size: 60, showing: 'e-old' });
+  });
+});
+
 describe('usePages: another filter', () => {
   const expense = { query: 'tipo=gasto', total: 35 };
 

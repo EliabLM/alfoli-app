@@ -1,10 +1,10 @@
 'use client';
 
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { PAGE_SIZE, type Page } from '@/domain/pagination';
+import { PAGE_SIZE, type Page, type Saved } from '@/domain/pagination';
 import { useReloadable } from './use-reloadable';
 
-export type Paged<T> = { page: Page<T>; query: string; revision: number };
+export type Paged<T> = { page: Page<T>; saved?: Saved<T>; query: string; revision: number };
 
 export type PagesRequest = { query: string; after?: string; size?: number; showing?: string };
 
