@@ -301,3 +301,4 @@ Los archivos de configuración de la raíz, `scripts`, `src/test` y las pruebas
 - [0087](0087-las-capturas-y-la-consulta-salen-del-mismo-comando.md): Las capturas y la consulta de la evidencia salen del mismo comando
 - [0088](0088-la-evidencia-del-pr-se-revisa-con-una-funcion-pura.md): La evidencia del PR se revisa con una función pura que corre en Node sin instalar nada
 - [0090](0090-el-restablecimiento-es-un-servicio-propio-y-el-correo-sale-despues-de-responder.md): El restablecimiento de la clave es un servicio propio, y el correo sale después de responder
+- [0091](0091-la-imagen-se-construye-en-cada-pr.md): La imagen se construye en cada PR, y su build no revisa las pruebas
