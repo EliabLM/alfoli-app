@@ -12,3 +12,4 @@ playwright-report/
 coverage/
 
 .verify/
+.e2e/

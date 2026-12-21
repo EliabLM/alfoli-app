@@ -56,6 +56,7 @@ pnpm verify down
 ```
 
 - **Qué hace `up`:** aplica las migraciones, siembra la iglesia de prueba con su tesorero y su pastor, enciende los flags de `--flags` en esa iglesia (`--por` queda en la bitácora) y espera a que `/api/health` responda. Imprime la dirección (`http://127.0.0.1:3201`), el PID y los correos y claves de prueba.
+- **Los correos** no salen: cada uno queda en `.verify/server.log` y en `.verify/mail.log` como una línea `mail_outbox`, con el enlace (ADR [0090](docs/adr/0090-el-restablecimiento-es-un-servicio-propio-y-el-correo-sale-despues-de-responder.md)).
 - **La base:** `DATABASE_URL` y `DATABASE_URL_APP` del entorno o del `.env` del worktree; en el VPS, tu base temporal. Se niega si el host no es de esta máquina o si el nombre de la base trae `prod` o `live`.
 - **Puerto 3201:** si otro proceso lo tiene, `up` dice cuál y de qué worktree, y no lo apaga. `--puerto <n>` cambia el puerto.
 - **Apagar:** `pnpm verify down` manda la señal al grupo del PID guardado en `.verify/server.json` (fuera de git) y no termina mientras quede un proceso vivo. Nunca uses `pkill` ni `killall`.

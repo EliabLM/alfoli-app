@@ -1,4 +1,5 @@
 import { defineConfig, devices } from '@playwright/test';
+import { MAIL_LOG } from './e2e/mail-log';
 
 const baseURL = process.env.E2E_BASE_URL ?? 'http://127.0.0.1:3000';
 
@@ -27,6 +28,7 @@ export default defineConfig({
       ALFOLI_LEGAL_CITY: 'Villa Ejemplo',
       ALFOLI_LEGAL_PHONE: '601 000 0000',
       ALFOLI_LEGAL_EMAIL: 'alfoli@ejemplo.test',
+      ALFOLI_MAIL_LOG: MAIL_LOG,
     },
   },
 });

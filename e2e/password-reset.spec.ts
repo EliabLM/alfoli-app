@@ -71,11 +71,11 @@ test('a treasurer who forgot the password asks for the link, puts a new one and 
 
   await page.goto(link);
   await expect(page.getByRole('heading', { name: 'Ponga una clave nueva' })).toBeVisible();
-  await page.getByLabel('Clave nueva').fill('corta');
+  await page.getByLabel('Clave nueva', { exact: true }).fill('corta');
   await page.getByLabel('Repita la clave nueva').fill('corta');
   await page.getByRole('button', { name: 'Guardar la clave' }).click();
   await expect(page.getByText('La clave nueva debe tener al menos 8 caracteres.')).toBeVisible();
-  await page.getByLabel('Clave nueva').fill(NEW_PASSWORD);
+  await page.getByLabel('Clave nueva', { exact: true }).fill(NEW_PASSWORD);
   await page.getByLabel('Repita la clave nueva').fill(NEW_PASSWORD);
   await page.getByRole('button', { name: 'Guardar la clave' }).click();
 
