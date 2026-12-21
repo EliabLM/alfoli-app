@@ -1,5 +1,5 @@
 import { EMAIL_TAKEN_MESSAGE, planChurchSignup, type ChurchSignupInput, type SignupField } from '@/domain/church-signup';
-import { createAttemptLimiter, type AttemptLimiter } from './attempt-limit';
+import { createAttemptLimiter, maxAttemptsFrom, type AttemptLimiter } from './attempt-limit';
 import { createChurch, EmailTakenError } from './churches';
 import type { Db } from './db';
 import { flags } from './flags';
@@ -26,15 +26,10 @@ export type SignupContext = { ip: string; limiter?: AttemptLimiter };
 const DEFAULT_MAX_ATTEMPTS = 5;
 const WINDOW_MS = 60 * 60 * 1000;
 
-function maxAttempts(): number {
-  const value = Number(process.env.SIGNUP_MAX_ATTEMPTS);
-  return Number.isInteger(value) && value > 0 ? value : DEFAULT_MAX_ATTEMPTS;
-}
-
 const globalForLimiter = globalThis as unknown as { alfoliSignupLimiter?: AttemptLimiter };
 
 function signupLimiter(): AttemptLimiter {
-  globalForLimiter.alfoliSignupLimiter ??= createAttemptLimiter({ max: maxAttempts(), windowMs: WINDOW_MS });
+  globalForLimiter.alfoliSignupLimiter ??= createAttemptLimiter({ max: maxAttemptsFrom(process.env.SIGNUP_MAX_ATTEMPTS, DEFAULT_MAX_ATTEMPTS), windowMs: WINDOW_MS });
   return globalForLimiter.alfoliSignupLimiter;
 }
 

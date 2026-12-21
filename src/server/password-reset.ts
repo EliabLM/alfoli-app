@@ -8,7 +8,7 @@ import {
   resetLinkMail,
   type NewPasswordErrors,
 } from '@/domain/password-reset';
-import { createAttemptLimiter, type AttemptLimiter } from './attempt-limit';
+import { createAttemptLimiter, maxAttemptsFrom, type AttemptLimiter } from './attempt-limit';
 import { findChurchOfUser } from './churches';
 import type { Db } from './db';
 import { flags } from './flags';
@@ -32,14 +32,34 @@ export type IssuedLink =
   | { ok: false; reason: 'no-account' | 'withdrawn' };
 
 const IDENTIFIER_PREFIX = 'password-reset:';
+const MAX_PER_EMAIL = 3;
+const MAX_PER_IP = 10;
+const LIMIT_WINDOW_MS = 60 * 60 * 1000;
 
-const identifierOf = (token: string) => `${IDENTIFIER_PREFIX}${createHash('sha256').update(token).digest('hex')}`;
+const sha256 = (value: string) => createHash('sha256').update(value).digest('hex');
+
+const identifierOf = (token: string) => `${IDENTIFIER_PREFIX}${sha256(token)}`;
 
 export const resetLinkUrl = (appUrl: string, token: string) => `${appUrl.replace(/\/+$/, '')}/clave-nueva/${token}`;
 
 export function createResetLimits(env: Record<string, string | undefined> = process.env, now?: () => number): ResetLimits {
-  const unlimited = createAttemptLimiter({ max: Number.MAX_SAFE_INTEGER, windowMs: env === process.env ? 1 : 2, now });
-  return { byEmail: unlimited, byIp: unlimited };
+  const limiter = (value: string | undefined, fallback: number) =>
+    createAttemptLimiter({ max: maxAttemptsFrom(value, fallback), windowMs: LIMIT_WINDOW_MS, now });
+  return {
+    byEmail: limiter(env.PASSWORD_RESET_MAX_ATTEMPTS_PER_EMAIL, MAX_PER_EMAIL),
+    byIp: limiter(env.PASSWORD_RESET_MAX_ATTEMPTS_PER_IP, MAX_PER_IP),
+  };
+}
+
+const globalForLimits = globalThis as unknown as { alfoliResetLimits?: ResetLimits };
+
+function resetLimits(): ResetLimits {
+  globalForLimits.alfoliResetLimits ??= createResetLimits();
+  return globalForLimits.alfoliResetLimits;
+}
+
+function withinLimits(limits: ResetLimits, ip: string, email: string): boolean {
+  return limits.byIp.hit(ip).allowed && limits.byEmail.hit(sha256(email)).allowed;
 }
 
 async function canReset(db: Db, userId: string): Promise<boolean> {
@@ -71,6 +91,7 @@ export async function requestPasswordReset(db: Db, typedEmail: string, deps: Res
   await flags.requirePublic(db, 'password-reset');
   const plan = planResetRequest(typedEmail);
   if (!plan.ok) return plan;
+  if (!withinLimits(deps.limits ?? resetLimits(), deps.ip, plan.email)) return { ok: true };
 
   const now = deps.now?.() ?? new Date();
   deps.defer(async () => {
