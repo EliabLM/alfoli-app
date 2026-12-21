@@ -1,7 +1,7 @@
 import type { MoneyAccount } from './accounts';
 import type { Entry, Ledger, LedgerRow } from './ledger';
 import { filterOptions, filterRows, offeredFilters, type FilterOptions, type LedgerFilters } from './ledger-filters';
-import { pageOf, sizeDownTo, type Page, type PageRequest } from './pagination';
+import { pageOf, sizeDownTo, type Page, type PageRequest, type Saved } from './pagination';
 import { rangeSummary, type RangeSummary } from './range-summary';
 
 export function entryPosition({ date, recordedAt, id }: Pick<Entry, 'id' | 'date' | 'recordedAt'>): string {
@@ -12,6 +12,7 @@ export type LedgerPageRequest = PageRequest & { filters?: LedgerFilters; showing
 
 export type LedgerPage = Omit<Ledger, 'rows'> & {
   page: Page<LedgerRow>;
+  saved?: Saved<LedgerRow>;
   entryCount: number;
   pendingCount: number;
   options: FilterOptions;

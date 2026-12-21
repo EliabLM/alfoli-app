@@ -4,6 +4,8 @@ export type Page<T> = { rows: T[]; total: number; nextCursor: string | null };
 
 export type PageRequest = { after?: string; size?: number };
 
+export type Saved<T> = { row: T; position: number };
+
 export function pageSize(size?: number): number {
   return Math.max(PAGE_SIZE, Math.trunc(size ?? 0) || 0);
 }

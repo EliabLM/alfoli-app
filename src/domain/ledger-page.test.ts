@@ -189,16 +189,27 @@ describe('ledgerPage', () => {
     expect(page.total).toBe(200);
   });
 
-  it('reaches down to the entry just saved, if the filters let it through', () => {
+  it('keeps the page size after saving, and brings the entry just saved apart if it is further down', () => {
     const book = whole();
-    const old = [...book.rows].reverse().findIndex((row) => row.memberId === 'm-1' && row.date < '2026-04-01');
-    const showing = [...book.rows].reverse()[old].id;
-    const shown = (filters: LedgerFilters) => ledgerPage(book, entries, accounts, { filters, showing }).page.rows;
+    const newestFirst = [...book.rows].reverse();
+    const old = newestFirst.findIndex((row) => row.memberId === 'm-1' && row.date < '2026-04-01');
+    const showing = newestFirst[old].id;
+    const asked = (filters: LedgerFilters) => ledgerPage(book, entries, accounts, { filters, showing });
 
     expect(old).toBeGreaterThan(30);
-    expect(shown({})).toHaveLength(old + 1);
-    expect(shown({}).at(-1)?.id).toBe(showing);
-    expect(shown({ accountId: 'a-nt' })).toHaveLength(30);
+    expect(asked({}).page.rows.map((row) => row.id)).toEqual(newestFirst.slice(0, 30).map((row) => row.id));
+    expect(asked({}).saved).toEqual({ row: newestFirst[old], position: old });
+    expect(asked({ accountId: 'a-nt' }).saved).toBeUndefined();
+    expect(asked({ accountId: 'a-nt' }).page.rows).toHaveLength(30);
+  });
+
+  it('brings nothing apart when the entry just saved is on the page, or does not exist', () => {
+    const book = whole();
+    const newest = [...book.rows].reverse()[29];
+
+    expect(ledgerPage(book, entries, accounts, { showing: newest.id }).saved).toBeUndefined();
+    expect(ledgerPage(book, entries, accounts, { showing: newest.id }).page.rows.at(-1)).toEqual(newest);
+    expect(ledgerPage(book, entries, accounts, { showing: 'e-borrado' }).saved).toBeUndefined();
     expect(ledgerPage(book, entries, accounts, { showing: 'e-borrado' }).page.rows).toHaveLength(30);
   });
 });
