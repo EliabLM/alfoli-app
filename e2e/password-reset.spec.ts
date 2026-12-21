@@ -99,8 +99,13 @@ test('a treasurer who forgot the password asks for the link, puts a new one and 
   await signIn(page, church.email, NEW_PASSWORD);
   await expect(page.getByRole('heading', { name: church.name })).toBeVisible();
   await page.goto('/bitacora?sobre=usuarios');
-  await expect(page.getByText(`${church.treasurer} cambió su clave con el enlace del correo`).filter({ visible: true })).toBeVisible();
-  await expect(page.getByText('Sin datos de la clave').filter({ visible: true })).toBeVisible();
+  const record = page
+    .locator('li, tr')
+    .filter({ hasText: church.treasurer })
+    .filter({ hasText: /cambió su clave con el enlace del correo/i })
+    .filter({ visible: true });
+  await expect(record).toHaveCount(1);
+  await expect(record).toContainText('Sin datos de la clave');
   await expectNoSidewaysScroll(page);
 
   await other.goto('/');
