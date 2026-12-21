@@ -8,12 +8,22 @@ import {
   resetLinkMail,
   type NewPasswordErrors,
 } from '@/domain/password-reset';
+import { createAttemptLimiter, type AttemptLimiter } from './attempt-limit';
 import { findChurchOfUser } from './churches';
 import type { Db } from './db';
 import { flags } from './flags';
 import type { Mailer } from './mailer';
 
-export type ResetDeps = { mailer: Mailer; appUrl: string; defer: (task: () => Promise<void>) => void; now?: () => Date };
+export type ResetLimits = { byEmail: AttemptLimiter; byIp: AttemptLimiter };
+
+export type ResetDeps = {
+  mailer: Mailer;
+  appUrl: string;
+  ip: string;
+  limits?: ResetLimits;
+  defer: (task: () => Promise<void>) => void;
+  now?: () => Date;
+};
 
 export type RequestAnswer = { ok: true } | { ok: false; error: string };
 
@@ -26,6 +36,11 @@ const IDENTIFIER_PREFIX = 'password-reset:';
 const identifierOf = (token: string) => `${IDENTIFIER_PREFIX}${createHash('sha256').update(token).digest('hex')}`;
 
 export const resetLinkUrl = (appUrl: string, token: string) => `${appUrl.replace(/\/+$/, '')}/clave-nueva/${token}`;
+
+export function createResetLimits(env: Record<string, string | undefined> = process.env, now?: () => number): ResetLimits {
+  const unlimited = createAttemptLimiter({ max: Number.MAX_SAFE_INTEGER, windowMs: env === process.env ? 1 : 2, now });
+  return { byEmail: unlimited, byIp: unlimited };
+}
 
 async function canReset(db: Db, userId: string): Promise<boolean> {
   const church = await findChurchOfUser(db, userId);

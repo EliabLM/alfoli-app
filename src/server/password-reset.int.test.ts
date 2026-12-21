@@ -7,7 +7,14 @@ import { createChurch } from './churches';
 import { createDb } from './db';
 import { createFlags, FlagOffError } from './flags';
 import type { Mailer } from './mailer';
-import { requestPasswordReset, resetLinkUsable, resetPassword, type ResetDeps } from './password-reset';
+import {
+  createResetLimits,
+  requestPasswordReset,
+  resetLinkUsable,
+  resetPassword,
+  type ResetDeps,
+  type ResetLimits,
+} from './password-reset';
 
 const db = createDb(process.env.DATABASE_URL_APP!);
 const owner = createDb(process.env.DATABASE_URL!);
@@ -21,6 +28,7 @@ let churchId: string;
 let sent: Mail[];
 let tasks: (() => Promise<void>)[];
 let clock: Date;
+let limits: ResetLimits;
 
 const mailer: Mailer = {
   send: async (mail) => {
@@ -31,6 +39,8 @@ const mailer: Mailer = {
 const deps = (overrides: Partial<ResetDeps> = {}): ResetDeps => ({
   mailer,
   appUrl: APP_URL,
+  ip: '203.0.113.7',
+  limits,
   defer: (task) => tasks.push(task),
   now: () => clock,
   ...overrides,
@@ -79,6 +89,7 @@ beforeEach(async () => {
   sent = [];
   tasks = [];
   clock = new Date();
+  limits = createResetLimits({}, () => clock.getTime());
 });
 
 describe('asking for the reset link', () => {
@@ -246,5 +257,119 @@ describe('the reset link', () => {
       FlagOffError,
     );
     await expect(resetLinkUsable(db, tokenOf(sent[0]), clock)).rejects.toBeInstanceOf(FlagOffError);
+  });
+});
+
+describe('the attempt limit for asking the link', () => {
+  const HOUR_MS = 60 * 60 * 1000;
+  const spent = () => {
+    const keys: string[] = [];
+    const counting: ResetLimits['byEmail'] = {
+      hit: (key) => {
+        keys.push(key);
+        return { allowed: true };
+      },
+    };
+    return { keys, counting };
+  };
+
+  async function exhaustIp(ip: string, times = 10) {
+    for (let guess = 0; guess < times; guess += 1) await askForLink(`nadie-${guess}@ejemplo.test`, { ip });
+  }
+
+  it('sends nothing on the fourth request for an email within the hour, answers the same and keeps the last link', async () => {
+    for (let attempt = 0; attempt < 3; attempt += 1) await askForLink();
+    const token = tokenOf(sent[2]);
+
+    const answer = await requestPasswordReset(db, ' ANA@ejemplo.test', deps({ ip: '198.51.100.9' }));
+
+    expect(answer).toEqual({ ok: true });
+    expect(tasks).toEqual([]);
+    expect(await resetLinkUsable(db, token, clock)).toBe(true);
+  });
+
+  it('sends nothing on the eleventh request from an address within the hour, whatever the email', async () => {
+    await exhaustIp('203.0.113.7', 9);
+    await askForLink();
+    expect(sent).toHaveLength(1);
+
+    expect(await requestPasswordReset(db, treasurer.email, deps())).toEqual({ ok: true });
+    expect(tasks).toEqual([]);
+
+    await askForLink(treasurer.email, { ip: '198.51.100.9' });
+    expect(sent).toHaveLength(2);
+  });
+
+  it('sends again once the hour is over', async () => {
+    await exhaustIp('203.0.113.7');
+    for (let attempt = 0; attempt < 4; attempt += 1) await askForLink(treasurer.email, { ip: '198.51.100.9' });
+    expect(sent).toHaveLength(3);
+
+    clock = new Date(clock.getTime() + HOUR_MS);
+    await askForLink();
+
+    expect(sent).toHaveLength(4);
+  });
+
+  it('does not spend the email when the address is already stopped', async () => {
+    await exhaustIp('203.0.113.7');
+    for (let attempt = 0; attempt < 3; attempt += 1) await askForLink();
+
+    for (let attempt = 0; attempt < 3; attempt += 1) await askForLink(treasurer.email, { ip: '198.51.100.9' });
+
+    expect(sent).toHaveLength(3);
+  });
+
+  it('spends the address even when the email is already stopped', async () => {
+    for (let attempt = 0; attempt < 10; attempt += 1) await askForLink();
+
+    await askForLink('nadie@ejemplo.test');
+    const { keys, counting } = spent();
+    await askForLink('nadie@ejemplo.test', { limits: { byEmail: counting, byIp: limits.byIp } });
+    expect(keys).toEqual([]);
+
+    await askForLink('nadie@ejemplo.test', { ip: '198.51.100.9', limits: { byEmail: counting, byIp: limits.byIp } });
+    expect(keys).toHaveLength(1);
+  });
+
+  it('spends nothing for an empty or misspelled email, nor with the flag off', async () => {
+    const byEmail = spent();
+    const byIp = spent();
+    const counting = { byEmail: byEmail.counting, byIp: byIp.counting };
+
+    await askForLink('   ', { limits: counting });
+    await askForLink('ana@ejemplo', { limits: counting });
+    await flags.set(owner, { key: 'password-reset', enabled: false, operator: 'test' });
+    await expect(askForLink(treasurer.email, { limits: counting })).rejects.toBeInstanceOf(FlagOffError);
+
+    expect([...byEmail.keys, ...byIp.keys]).toEqual([]);
+
+    await flags.set(owner, { key: 'password-reset', enabled: true, operator: 'test' });
+    await askForLink(treasurer.email, { limits: counting });
+    expect([byEmail.keys.length, byIp.keys]).toEqual([1, ['203.0.113.7']]);
+  });
+
+  it('counts the email by a fingerprint of fixed size, not by what was typed', async () => {
+    const { keys, counting } = spent();
+
+    await askForLink(`${'a'.repeat(5000)}@ejemplo.test`, { limits: { byEmail: counting, byIp: limits.byIp } });
+
+    expect(keys).toHaveLength(1);
+    expect(keys[0]).toMatch(/^[0-9a-f]{64}$/);
+  });
+
+  it('takes its two maximums from the environment', async () => {
+    limits = createResetLimits(
+      { PASSWORD_RESET_MAX_ATTEMPTS_PER_EMAIL: '1', PASSWORD_RESET_MAX_ATTEMPTS_PER_IP: '2' },
+      () => clock.getTime(),
+    );
+    await askForLink();
+    await askForLink(treasurer.email, { ip: '198.51.100.9' });
+    expect(sent).toHaveLength(1);
+
+    await askForLink('nadie@ejemplo.test');
+    const { keys, counting } = spent();
+    await askForLink('otra@ejemplo.test', { limits: { byEmail: counting, byIp: limits.byIp } });
+    expect(keys).toEqual([]);
   });
 });

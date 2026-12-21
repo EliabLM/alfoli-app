@@ -12,6 +12,7 @@ export async function requestResetAction(_state: FormState, form: FormData): Pro
     const answer = await requestPasswordReset(getDb(), String(form.get('email') ?? ''), {
       mailer: getMailer(),
       appUrl: process.env.BETTER_AUTH_URL ?? '',
+      ip: 'unknown',
       defer: (task) => after(task),
     });
     if (!answer.ok) return { error: answer.error, done: 0, fields: { email: answer.error } };
