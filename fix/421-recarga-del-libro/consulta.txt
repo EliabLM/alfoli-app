@@ -1,0 +1,7 @@
+SELECT date, concept, amount, (SELECT count(*) FROM entries) AS total_movimientos FROM entries WHERE concept LIKE 'Fecha %' ORDER BY date
+
+date       | concept           | amount   | total_movimientos
+-----------+-------------------+----------+------------------
+2025-10-30 | Fecha de otro año | 12000.00 | 402
+2026-12-19 | Fecha reciente    | 12000.00 | 402
+(2 filas)
