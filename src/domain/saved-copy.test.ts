@@ -68,7 +68,7 @@ describe('the Libro built from the Copia guardada', () => {
   const everything = ledgerCopyPart(book, entries, book.rows, 7);
 
   it('is the same page the server gives when the copy has the whole book, without the summary of a range', () => {
-    for (const request of [{}, { filters: { status: 'pending' as const } }, { filters: { accountId: 'a-nt' } }, { after: firstPage.nextCursor! }]) {
+    for (const request of [{}, { filters: { status: 'PENDING' as const } }, { filters: { accountId: 'a-nt' } }, { after: firstPage.nextCursor! }]) {
       expect(savedLedgerPage(everything, accounts, request)).toEqual({ ...ledgerPage(book, entries, accounts, request), summary: null });
     }
     expect(savedLedgerPage(everything, accounts, { filters: { from: '2026-03-01', to: '2026-06-30' } }).summary).toBeNull();
@@ -82,9 +82,7 @@ describe('the Libro built from the Copia guardada', () => {
     expect(page.byAccount).toEqual(server.byAccount);
     expect(page.pendingCount).toBe(server.pendingCount);
     expect(page.page.rows.every((row) => !row.reconciled)).toBe(true);
-    expect(page.page.rows.map(({ balance }) => balance)).toEqual(
-      server.page.rows.filter((row) => !row.reconciled).slice(0, page.page.rows.length).map(({ balance }) => balance),
-    );
+    expect(page.page.rows).toEqual(ledgerPage(book, entries, accounts, { filters: { status: 'PENDING' } }).page.rows);
   });
 });
 
