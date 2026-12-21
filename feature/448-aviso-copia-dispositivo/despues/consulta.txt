@@ -1,0 +1,10 @@
+SELECT text_type, text_version, represents_church FROM privacy_acceptances ORDER BY text_type, text_version
+
+text_type     | text_version | represents_church
+--------------+--------------+------------------
+TERMS         | 1            | true
+ALFOLI_NOTICE | 1            | false
+CHURCH_NOTICE | 1            | false
+CHURCH_NOTICE | 2            | false
+NULL          | NULL         | false
+(5 filas)
