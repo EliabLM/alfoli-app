@@ -26,4 +26,8 @@ describe('the flags of production', () => {
   it('keep the first steps as a flag of the church', () => {
     expect(declared['first-steps']?.scope).toBe('church');
   });
+
+  it('declare the offline mode as a flag of the church', () => {
+    expect(declared['offline-mode']).toEqual({ description: 'Usar Alfolí sin conexión y enviar al volver la red', scope: 'church' });
+  });
 });
