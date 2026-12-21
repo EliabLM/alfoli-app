@@ -44,8 +44,9 @@ export function usePages<T, P extends Paged<T>>(initial: P, load: (request: Page
     load({ query, after }).then(
       (next) =>
         unlessLate(() => {
-          if (next.revision !== data.revision) ask({ query, size: rows.length + PAGE_SIZE });
-          else setLonger({ first, data: { ...next, page: { ...next.page, rows: [...rows, ...next.page.rows] } } });
+          const { showing } = before;
+          if (next.revision !== data.revision) ask({ query, size: rows.length + PAGE_SIZE, ...(showing && { showing }) });
+          else setLonger({ first, data: { ...next, saved: data.saved, page: { ...next.page, rows: [...rows, ...next.page.rows] } } });
         }),
       () => unlessLate(() => setAsking({ under: data, status: 'failed' })),
     );
