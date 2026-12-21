@@ -6,6 +6,10 @@ export type PageRequest = { after?: string; size?: number };
 
 export type Saved<T> = { row: T; position: number };
 
+export type Further<T> = { row: T; skipped: number };
+
+export type Placed<T> = { listed: T[]; further?: Further<T>; shown: number; apartId?: string };
+
 export function pageSize(size?: number): number {
   return Math.max(PAGE_SIZE, Math.trunc(size ?? 0) || 0);
 }
@@ -28,4 +32,16 @@ export function pageOf<T>(
 
 export function sizeDownTo(newestFirst: readonly { id: string }[], showing: string | undefined, size = 0): number {
   return Math.max(size, showing ? newestFirst.findIndex((row) => row.id === showing) + 1 : 0);
+}
+
+export function savedBelow<T extends { id: string }>(ordered: readonly T[], showing: string | undefined, page: Page<T>): Saved<T> | undefined {
+  void ordered;
+  void showing;
+  void page;
+  return undefined;
+}
+
+export function placeSaved<T extends { id: string }>(rows: T[], saved?: Saved<T>): Placed<T> {
+  void saved;
+  return { listed: rows, shown: rows.length };
 }
