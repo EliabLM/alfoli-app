@@ -25,6 +25,8 @@ export type ResetDeps = {
   now?: () => Date;
 };
 
+export type NoticeDeps = Pick<ResetDeps, 'mailer' | 'defer'> & { contactEmail: string | null };
+
 export type RequestAnswer = { ok: true } | { ok: false; error: string };
 
 export type IssuedLink =
@@ -120,7 +122,12 @@ export type ResetAnswer = { ok: true } | { ok: false; errors: NewPasswordErrors 
 
 const UNUSABLE = { ok: false, unusable: true } as const;
 
-export async function resetPassword(db: Db, input: { token: string; next: string; repeated: string }, now: Date): Promise<ResetAnswer> {
+export async function resetPassword(
+  db: Db,
+  input: { token: string; next: string; repeated: string },
+  now: Date,
+  notice: NoticeDeps,
+): Promise<ResetAnswer> {
   await flags.requirePublic(db, 'password-reset');
   const plan = planNewPassword(input);
   if (!plan.ok) return plan;
