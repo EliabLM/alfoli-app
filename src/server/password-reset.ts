@@ -9,6 +9,7 @@ import {
   resetLinkMail,
   type NewPasswordErrors,
 } from '@/domain/password-reset';
+import { normalizeEmail } from '@/domain/team';
 import { writeAuditLog } from './audit';
 import { createAttemptLimiter, maxAttemptsFrom, type AttemptLimiter } from './attempt-limit';
 import { findChurchOfUser } from './churches';
@@ -72,10 +73,18 @@ async function churchThatResets(db: Db, userId: string): Promise<string | null> 
   return church !== null && church.status !== 'WITHDRAWN' ? church.id : null;
 }
 
-export async function issueResetLink(db: Db, email: string, now: Date): Promise<IssuedLink> {
+async function accountThatResets(db: Db, email: string) {
   const user = await db.user.findUnique({ where: { email }, select: { id: true, email: true, name: true } });
-  if (!user) return { ok: false, reason: 'no-account' };
-  if (!(await churchThatResets(db, user.id))) return { ok: false, reason: 'withdrawn' };
+  const church = user ? await findChurchOfUser(db, user.id) : null;
+  if (!user || !church) return { ok: false, reason: 'no-account' } as const;
+  if (church.status === 'WITHDRAWN') return { ok: false, reason: 'withdrawn' } as const;
+  return { ok: true, user } as const;
+}
+
+export async function issueResetLink(db: Db, email: string, now: Date): Promise<IssuedLink> {
+  const account = await accountThatResets(db, email);
+  if (!account.ok) return account;
+  const { user } = account;
 
   const token = randomBytes(32).toString('base64url');
   const expiresAt = resetLinkExpiry(now);
@@ -92,11 +101,13 @@ export type HandedLink =
   | { ok: false; reason: 'no-account' | 'withdrawn' };
 
 export async function handOutResetLink(
-  _owner: Db,
-  _request: { email: string; operator: string; appUrl: string },
-  _now: Date,
+  owner: Db,
+  request: { email: string; operator: string; appUrl: string },
+  now: Date,
 ): Promise<HandedLink> {
-  throw new Error('not implemented');
+  const issued = await issueResetLink(owner, normalizeEmail(request.email), now);
+  if (!issued.ok) return issued;
+  return { ok: true, url: resetLinkUrl(request.appUrl, issued.token), email: issued.email, expiresAt: issued.expiresAt };
 }
 
 function logFailure(event: string, error: unknown) {
