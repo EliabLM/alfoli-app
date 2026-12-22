@@ -1,6 +1,6 @@
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import type { Entry } from '@/domain/ledger';
+import type { Entry, IncomeInput } from '@/domain/ledger';
 import type { Member } from '@/domain/members';
 import type { Unsent, UnsentAnswer } from '@/domain/unsent';
 import type { AccountOption } from '../libro/account-picker';
@@ -104,7 +104,7 @@ describe('the Sin enviar screen with what the server refused (issue 442)', () =>
   });
 
   it('shows what still waits apart, without refusing it', async () => {
-    saved.lists = new Map([[OWNER, [item(1, { errors: [REASON] }), item(2, { input: { ...item(2).input, accountId: 'a-ef' } })]]]);
+    saved.lists = new Map([[OWNER, [item(1, { errors: [REASON] }), item(2, { input: { ...(item(2).input as IncomeInput), accountId: 'a-ef' } })]]]);
     vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false);
     show();
 

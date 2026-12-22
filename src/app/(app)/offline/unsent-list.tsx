@@ -91,6 +91,7 @@ export function unsentSummary(item: StoredUnsent, { funds, accounts, members, li
     };
   }
   if (item.kind === 'MEETING') return meetingSummary(item.input, accountName, whenLabel(item));
+  if (item.kind === 'MEMBER') return { who: item.input.name, amount: '', tone: 'neutral' as const, detail: 'Miembro nuevo' };
   const { input } = item;
   const member = members.find((candidate) => candidate.id === input.memberId);
   const kind = CLASS_LABEL[input.incomeClass as keyof typeof CLASS_LABEL] ?? 'Ingreso';

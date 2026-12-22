@@ -56,6 +56,8 @@ async function saveUnsent(db: Db, userId: string, item: Unsent): Promise<UnsentA
       return sent((await recordExpense(db, userId, { ...item.input, submissionId }, recorded)).id);
     case 'ACCOUNT_TRANSFER':
       return sent((await recordAccountTransfer(db, userId, { ...item.input, submissionId }, recorded)).id);
+    case 'MEMBER':
+      throw new Error('Not implemented');
     case 'OUTFLOW': {
       const { fundId, ...input } = item.input;
       return sent((await recordOutflow(db, userId, fundId, { ...input, submissionId }, recorded)).id);

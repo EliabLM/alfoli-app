@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { MoneyAccount } from './accounts';
 import type { Fund } from './funds';
-import type { Entry } from './ledger';
+import type { Entry, IncomeInput } from './ledger';
 import type { Member } from './members';
 import { correctUnsent, discardUnsent, planUnsent, unsentCounts, type UnsentItem } from './unsent';
 
@@ -40,7 +40,7 @@ describe('what the server refused stays in Sin enviar (issue 442)', () => {
   });
 
   it('corrects a refused item in its place: same submission id, new entry, and the reason is gone', () => {
-    const items = [item(1), item(2, { errors: [REASON], input: { ...item(2).input, accountId: 'a-ne' } }), item(3)];
+    const items = [item(1), item(2, { errors: [REASON], input: { ...(item(2).input as IncomeInput), accountId: 'a-ne' } }), item(3)];
 
     const corrected = correctUnsent(items, items[1].submissionId, catalogs, { ...items[1].input, accountId: 'a-bc', amount: '50.000' });
 

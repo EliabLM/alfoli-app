@@ -38,11 +38,13 @@ export type UnsentAccountTransfer = UnsentBase & { kind: 'ACCOUNT_TRANSFER'; inp
 
 export type UnsentOutflow = UnsentBase & { kind: 'OUTFLOW'; input: OutflowInput & { fundId: string } };
 
+export type UnsentMember = UnsentBase & { kind: 'MEMBER'; input: { name: string; type: string } };
+
 export type UnsentEntryItem = UnsentIncome | UnsentExpense | UnsentAccountTransfer;
 
-export type Unsent = UnsentEntryItem | UnsentOutflow | UnsentMeeting;
+export type Unsent = UnsentEntryItem | UnsentOutflow | UnsentMeeting | UnsentMember;
 
-export type UnsentItem = Unsent & { entry?: Entry; outflow?: Outflow; errors?: string[] };
+export type UnsentItem = Unsent & { entry?: Entry; outflow?: Outflow; member?: Member; errors?: string[] };
 
 export type UnsentInput = Exclude<Unsent, UnsentMeeting>['input'];
 
@@ -150,6 +152,7 @@ export function correctUnsent(items: readonly UnsentItem[], submissionId: string
   void outflow;
   const corrected = { ...kept, input } as Unsent;
   if (corrected.kind === 'MEETING') return { ok: false, errors: [CORRECTED_ON_ITS_SCREEN] };
+  if (corrected.kind === 'MEMBER') return { ok: false, errors: [] };
   if (corrected.kind === 'OUTFLOW') {
     const planned = planUnsentOutflow(catalogs.funds, corrected);
     if (!planned.ok) return planned;
@@ -166,7 +169,7 @@ export function discardUnsent(items: readonly UnsentItem[], submissionId: string
 
 export function unsentEntries(catalogs: UnsentCatalogs, items: readonly Unsent[]): Entry[] {
   return items.flatMap((item) => {
-    if (item.kind === 'OUTFLOW' || item.kind === 'MEETING') return [];
+    if (item.kind === 'OUTFLOW' || item.kind === 'MEETING' || item.kind === 'MEMBER') return [];
     const planned = planUnsent(catalogs, item);
     return planned.ok ? [planned.entry] : [];
   });

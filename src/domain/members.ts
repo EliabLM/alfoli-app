@@ -26,6 +26,7 @@ export type Member = {
   type: MemberType;
   active: boolean;
   claimSince?: string | null;
+  unsent?: boolean;
 };
 
 export type NewMember = { name: string; type: MemberType; active: true };
