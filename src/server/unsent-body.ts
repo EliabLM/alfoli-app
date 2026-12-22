@@ -1,3 +1,4 @@
+import type { DistributionLineInput } from '@/domain/distribution';
 import type { Unsent } from '@/domain/unsent';
 import type { MeetingPart } from '@/domain/unsent-meeting';
 
@@ -6,6 +7,24 @@ const text = (value: unknown) => (typeof value === 'string' ? value : '');
 const flag = (value: unknown) => value === true;
 
 const time = (value: unknown) => new Date(value instanceof Date ? value : text(value));
+
+const UNREADABLE = { part: 'UNREADABLE' as 'OPEN', title: '' };
+
+const isObject = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null && !Array.isArray(value);
+
+function lineFromBrowser(raw: unknown): DistributionLineInput {
+  const line = isObject(raw) ? raw : {};
+  return {
+    id: text(line.id),
+    lineItemId: text(line.lineItemId),
+    concept: text(line.concept),
+    ministryId: text(line.ministryId) || null,
+    parts: (Array.isArray(line.parts) ? line.parts : []).map((part) => {
+      const one = isObject(part) ? part : {};
+      return { accountId: text(one.accountId), amount: text(one.amount) };
+    }),
+  };
+}
 
 function partFromBrowser(input: Record<string, unknown>): MeetingPart {
   const part = text(input.part);
@@ -16,6 +35,8 @@ function partFromBrowser(input: Record<string, unknown>): MeetingPart {
       return { part, amount: text(input.amount) };
     case 'REAL_MONEY':
       return { part, accountId: text(input.accountId), amount: text(input.amount), note: text(input.note) };
+    case 'DISTRIBUTION':
+      return Array.isArray(input.lines) ? { part, lines: input.lines.map(lineFromBrowser) } : UNREADABLE;
     default:
       return { part: part as 'OPEN' | 'TITLE', title: text(input.title) };
   }
@@ -73,8 +94,6 @@ function unsentFromBrowser(item: Unsent): Unsent {
 }
 
 export type UnsentBody = { item: Unsent; owner: string };
-
-const isObject = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null && !Array.isArray(value);
 
 export function parseUnsentBody(raw: string): UnsentBody | null {
   let parsed: unknown;
