@@ -16,7 +16,7 @@ import { centsFromDecimal, decimalFromCents } from '@/domain/money';
 import type { Warning } from '@/domain/warnings';
 import type { Db } from '../db';
 import type { Tx } from '../tenancy';
-import { asTreasurer, inChurchOf, orThrow, TreasuryError } from './context';
+import { asTreasurer, inChurchOf, orThrow, TreasuryError, type Recorded } from './context';
 import { loadFunds, lockFund } from './funds';
 import { loadEntries } from './ledger';
 import { claimSubmission, savedBefore, type Submitted } from './submissions';
@@ -108,6 +108,7 @@ export function recordOutflow(
   userId: string,
   fundId: string,
   input: OutflowInput & Submitted,
+  recorded: Recorded = {},
 ): Promise<Outflow & { warnings: Warning[] }> {
   return asTreasurer(db, userId, async (context) => {
     const { tx, churchId, log } = context;
@@ -136,7 +137,7 @@ export function recordOutflow(
     });
     await log({ action: 'outflow.created', entity: 'Outflow', entityId: row.id, after: outflowSnapshot(outflow) });
     return { ...toOutflow(row), warnings };
-  });
+  }, recorded);
 }
 
 export function editOutflow(db: Db, userId: string, outflowId: string, input: OutflowInput): Promise<Outflow & { warnings: Warning[] }> {

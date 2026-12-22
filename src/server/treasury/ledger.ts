@@ -312,8 +312,16 @@ async function withAccountWarnings(tx: Tx, saved: Entry, others: Entry[]): Promi
   return { ...saved, warnings: accountWarnings({ ...(await loadMovementCatalogs(tx)), entries: others }, saved) };
 }
 
-export function recordExpense(db: Db, userId: string, input: ExpenseInput & Submitted): Promise<Entry & { warnings: Warning[] }> {
-  return asTreasurer(db, userId, (context) =>
+export function recordExpense(
+  db: Db,
+  userId: string,
+  input: ExpenseInput & Submitted,
+  recorded: Recorded = {},
+): Promise<Entry & { warnings: Warning[] }> {
+  return asTreasurer(
+    db,
+    userId,
+    (context) =>
     recordOnce(
       context,
       'expense',
@@ -328,6 +336,7 @@ export function recordExpense(db: Db, userId: string, input: ExpenseInput & Subm
       },
       (saved, others) => withAccountWarnings(context.tx, saved, others),
     ),
+    recorded,
   );
 }
 
@@ -335,8 +344,12 @@ export function recordAccountTransfer(
   db: Db,
   userId: string,
   input: AccountTransferInput & Submitted,
+  recorded: Recorded = {},
 ): Promise<Entry & { warnings: Warning[] }> {
-  return asTreasurer(db, userId, (context) =>
+  return asTreasurer(
+    db,
+    userId,
+    (context) =>
     recordOnce(
       context,
       'accountTransfer',
@@ -350,6 +363,7 @@ export function recordAccountTransfer(
       },
       (saved, others) => withAccountWarnings(context.tx, saved, others),
     ),
+    recorded,
   );
 }
 
