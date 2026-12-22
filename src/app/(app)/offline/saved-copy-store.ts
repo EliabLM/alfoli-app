@@ -111,7 +111,11 @@ export async function clearCopies(): Promise<void> {
   });
 }
 
-export async function leaveSavedCopy(): Promise<void> {
+export async function leaveSavedCopy(owner?: string): Promise<void> {
   leaving = true;
-  await clearSavedCopy();
+  if (!(await copyDatabaseExists())) return;
+  await clearCopies();
+  if (owner) await withStore('readwrite', async (store) => void store.delete(owner), UNSENT_STORE);
+  const left = await withStore('readonly', (store) => request(store.count()), UNSENT_STORE);
+  if (left === 0) await clearSavedCopy();
 }
