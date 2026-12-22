@@ -1,7 +1,7 @@
 import type { Unsent, UnsentAnswer } from '@/domain/unsent';
 import type { Db } from '../db';
 import { flags } from '../flags';
-import { inChurchOf, NotAllowedError, TreasuryError } from './context';
+import { inActiveChurchOf, NotAllowedError, TreasuryError } from './context';
 import { recordIncome } from './ledger';
 
 export type { UnsentAnswer };
@@ -13,7 +13,7 @@ const readable = (item: Unsent) => item.kind === 'INCOME' && item.deviceAt insta
 export async function receiveUnsent(db: Db, userId: string, item: Unsent): Promise<UnsentAnswer> {
   if (!readable(item)) return { sent: false, errors: [APP_UPDATED] };
   try {
-    await inChurchOf(db, userId, ({ tx, churchId }) => flags.require(tx, churchId, 'offline-mode'));
+    await inActiveChurchOf(db, userId, ({ tx, churchId }) => flags.require(tx, churchId, 'offline-mode'));
     const entry = await recordIncome(db, userId, { ...item.input, submissionId: item.submissionId }, { deviceAt: item.deviceAt });
     return { sent: true, entryId: entry.id };
   } catch (error) {
