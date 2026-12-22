@@ -1,0 +1,7 @@
+{
+  "copias (llaves)": [
+    "actual",
+    "d47e927a-0192-473f-8ece-7f6734050ebc:9c96b4c6-c271-424c-8a47-1ad210c6bf12"
+  ],
+  "sin-enviar": {}
+}
