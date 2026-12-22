@@ -50,7 +50,7 @@ export function DiscardUnsentSheet({
   const summary = item && unsentSummary(item, catalogs);
   return (
     <Sheet open={item !== null} onOpenChange={(open) => !open && onClose()}>
-      <SheetContent>
+      <SheetContent className="top-auto rounded-t-2xl md:top-0 md:rounded-none">
         <SheetHeader>
           <SheetTitle>¿Descartar el registro?</SheetTitle>
         </SheetHeader>
@@ -60,7 +60,7 @@ export function DiscardUnsentSheet({
               <b>{summary.who}</b> · {summary.detail.split(' · ')[0]} · {summary.amount}
             </p>
           )}
-          <SheetDescription>No llegó al libro. Si lo descarta, no se podrá recuperar.</SheetDescription>
+          <SheetDescription className="not-sr-only text-[15px]">No llegó al libro. Si lo descarta, no se podrá recuperar.</SheetDescription>
           <div className="flex flex-col gap-2.5">
             <Button variant="destructive" size="lg" onClick={() => item && onDiscard(item)}>
               Descartar
