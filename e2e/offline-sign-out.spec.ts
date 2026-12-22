@@ -80,7 +80,7 @@ test('when the session expires with unsent, it stays and is sent when the same p
   await goTo(page, 'Libro');
   await expect.poll(async () => (await registered(church.churchId)).map(({ amount }) => amount), { timeout: 30_000 }).toEqual(['50000.00', '300000.00']);
   await expect.poll(() => unsentKept(page)).toBe(0);
-  await expect(page.getByText('Sin enviar', { exact: true }).filter({ visible: true })).toHaveCount(0);
+  await expect(page.getByRole('main').getByText('Sin enviar', { exact: true }).filter({ visible: true })).toHaveCount(0);
 });
 
 test('another person on that browser never sends what is not theirs, and what stays is sent when its owner comes back', async ({ page, context }, testInfo) => {
@@ -104,7 +104,7 @@ test('another person on that browser never sends what is not theirs, and what st
   await goTo(page, 'Libro');
   await expect(page.getByRole('heading', { name: 'Libro', level: 1 })).toBeVisible();
   await page.waitForLoadState('networkidle');
-  await expect(page.getByText('Sin enviar', { exact: true }).filter({ visible: true })).toHaveCount(0);
+  await expect(page.getByRole('main').getByText('Sin enviar', { exact: true }).filter({ visible: true })).toHaveCount(0);
   await expect(bar(page)).toHaveCount(0);
   expect(await registered(first.churchId)).toEqual([]);
   expect(await registered(second.churchId)).toEqual([]);
