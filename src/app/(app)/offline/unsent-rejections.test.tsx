@@ -44,6 +44,10 @@ const rejected = (index: number, accountId: string): StoredUnsent => ({
 let last: ReturnType<typeof useUnsent>;
 let result: unknown;
 
+beforeEach(() => {
+  result = undefined;
+});
+
 function Screen() {
   last = useUnsent();
   return (
@@ -97,7 +101,7 @@ describe('correct and discard what the server refused (issue 442)', () => {
 
     await vi.waitFor(() => expect(send).toHaveBeenCalledTimes(1));
     expect(send).toHaveBeenCalledWith(expect.objectContaining({ submissionId: rejected(1, 'a-ne').submissionId, input: expect.objectContaining({ accountId: 'a-ef' }) }));
-    expect(result).toMatchObject({ ok: true });
+    await vi.waitFor(() => expect(result).toMatchObject({ ok: true }));
     await vi.waitFor(() => expect(saved.lists.get(OWNER)).toEqual([rejected(2, 'a-ne')]));
     expect(send).toHaveBeenCalledTimes(1);
   });
@@ -109,7 +113,7 @@ describe('correct and discard what the server refused (issue 442)', () => {
 
     fireEvent.click(screen.getByText('corregir mal'));
 
-    expect(result).toEqual({ ok: false, errors: ['La cuenta «Nequi del pastor» está desactivada: reactívela o elija otra.'] });
+    await vi.waitFor(() => expect(result).toEqual({ ok: false, errors: [REASON] }));
     expect(shown()).toBe('a-ne!,a-ne!');
     expect(send).not.toHaveBeenCalled();
   });
