@@ -3,6 +3,7 @@
 import { useEffect, useState } from 'react';
 import { differenceLabel, REAL_MONEY_MISSING, type AccountDifference } from '@/domain/reconciliation';
 import type { CloseBlock } from '@/domain/unsent-meeting';
+import { OnlineButton } from '../offline/needs-connection';
 import { useNeedsConnection } from '../offline/offline-mode';
 import { CloseBlockNote, PartMark, useKeepPart } from './meeting-parts';
 import type { FormState } from '../form-state';
@@ -23,9 +24,9 @@ export function OpenOpeningBalancesForm() {
   return (
     <form action={action} className="space-y-3">
       <FormError error={state.error} />
-      <Button size="lg" type="submit" disabled={pending} className="w-full sm:w-auto">
+      <OnlineButton size="lg" type="submit" disabled={pending} className="w-full sm:w-auto" noteClassName="w-full sm:w-auto">
         {pending ? 'Abriendo…' : 'Cargar saldos iniciales'}
-      </Button>
+      </OnlineButton>
     </form>
   );
 }
