@@ -449,6 +449,7 @@ export type LedgerRow = {
   reversed: boolean;
   reversedOn?: string | null;
   reversible: boolean;
+  unsent?: true;
 };
 
 export type Ledger = {
