@@ -1,0 +1,7 @@
+SELECT e.type, e.concept, e.amount, a.action, a.device_at IS NOT NULL AS hora_del_dispositivo, count(*) OVER () AS movimientos FROM entries e JOIN audit_logs a ON a.entity_id = e.id AND a.action = 'entry.created' WHERE e.concept NOT LIKE 'Refrigerio%' ORDER BY e.amount
+
+type   | concept                          | amount    | action        | hora_del_dispositivo | movimientos
+-------+----------------------------------+-----------+---------------+----------------------+------------
+INCOME | Diezmo anónimo                   | 50000.00  | entry.created | true                 | 2
+INCOME | Ofrenda de la noche ruta-estable | 300000.00 | entry.created | true                 | 2
+(2 filas)
