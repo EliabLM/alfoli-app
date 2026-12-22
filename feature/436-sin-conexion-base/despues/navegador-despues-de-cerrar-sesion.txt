@@ -1,0 +1,4 @@
+service workers: http://127.0.0.1:3201/sw.js
+cachés: alfoli-app-YFAcV6K3X_z1QjNEgtqBg
+  alfoli-app-YFAcV6K3X_z1QjNEgtqBg: 44 archivos; fuera de /_next/static: /sin-conexion
+bases IndexedDB: ninguna
