@@ -1,19 +1,16 @@
 import { randomUUID } from 'node:crypto';
-import type { MoneyAccount } from '@/domain/accounts';
-import type { CatalogItem } from '@/domain/catalog';
 import {
   availableMoney,
   distributionLineSnapshot,
   distributionTemplate,
   isLineId,
   planDistribution,
-  type AvailableMoney,
   type DistributionLine,
   type DistributionLineInput,
+  type OpenDistribution,
 } from '@/domain/distribution';
 import type { Fund } from '@/domain/funds';
 import type { Entry } from '@/domain/ledger';
-import type { LineItem } from '@/domain/line-items';
 import { centsFromDecimal, decimalFromCents, type Cents } from '@/domain/money';
 import type { Reconciliation } from '@/domain/reconciliation';
 import { titheProposal } from '@/domain/tithe-of-tithes';
@@ -24,19 +21,7 @@ import { loadEntryCatalogs } from './catalogs';
 import { asTreasurer, orThrow, type WriteContext } from './context';
 import { lockReconciliation } from './reconciliations';
 
-export type DistributionLineItem = LineItem & { toFundName: string | null };
-
-export type OpenDistribution = {
-  saved: boolean;
-  fromPrevious: boolean;
-  lines: DistributionLine[];
-  tithes: Cents;
-  titheProposal: Cents;
-  available: AvailableMoney[];
-  lineItems: DistributionLineItem[];
-  ministries: CatalogItem[];
-  accounts: MoneyAccount[];
-};
+export type { DistributionLineItem, OpenDistribution } from '@/domain/distribution';
 
 const LINE_FIELDS = {
   id: true,

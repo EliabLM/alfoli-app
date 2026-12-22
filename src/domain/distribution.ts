@@ -23,6 +23,22 @@ export type AvailableMoney = {
   available: Cents;
 };
 
+export type DistributionLineItem = LineItem & { toFundName: string | null };
+
+export type OpenDistribution = {
+  saved: boolean;
+  fromPrevious: boolean;
+  lines: DistributionLine[];
+  tithes: Cents;
+  titheProposal: Cents;
+  available: AvailableMoney[];
+  lineItems: DistributionLineItem[];
+  ministries: CatalogItem[];
+  accounts: MoneyAccount[];
+};
+
+export type DistributionBase = Pick<OpenDistribution, 'saved' | 'fromPrevious' | 'lineItems' | 'ministries' | 'accounts'>;
+
 export type AccountLeft = AvailableMoney & { distributed: Cents; left: Cents };
 
 export type Overdraft = { accountId: string; missing: Cents; message: string };
@@ -412,4 +428,37 @@ export function distributionEntries(
     if (refused) return refused;
   }
   return { ok: true, entries };
+}
+
+export function generalBalances(funds: readonly Fund[], entries: readonly Entry[]): Map<string, Cents> {
+  return new Map();
+}
+
+export function availableFrom(
+  balances: ReadonlyMap<string, Cents>,
+  accounts: readonly MoneyAccount[],
+  lines: readonly Pick<DistributionLine, 'parts'>[] = [],
+): AvailableMoney[] {
+  return [];
+}
+
+export function openDistribution(
+  base: DistributionBase,
+  lines: DistributionLine[],
+  balances: ReadonlyMap<string, Cents>,
+  entries: readonly Entry[],
+): OpenDistribution {
+  return { ...base, lines, tithes: 0n, titheProposal: 0n, available: [] };
+}
+
+export function withTitheProposal(
+  lines: readonly DistributionLine[],
+  lineItems: readonly Pick<LineItem, 'id' | 'kind'>[],
+  proposal: Cents,
+): DistributionLine[] {
+  return [...lines];
+}
+
+export function distributionText(lines: readonly DistributionLine[]): string {
+  return '';
 }
