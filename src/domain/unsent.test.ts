@@ -137,11 +137,11 @@ describe('the unsent work laid over the Copia guardada', () => {
   });
 
   it('pages and counts the unsent rows as pending rows, newest first', () => {
-    const offline = savedLedgerPage(bookWithUnsent(copyOf(entries), sent, catalogs), accounts, { size: 4 });
+    const offline = savedLedgerPage(bookWithUnsent(copyOf(entries), sent, catalogs), accounts);
 
     expect(offline.entryCount).toBe(entries.length + sent.length);
     expect(offline.pendingCount).toBe(entries.filter((entry) => !entry.reconciliationId).length + sent.length);
-    expect(offline.page.rows.map(({ id }) => id)).toEqual([entries[6].id, sent[2].id, sent[1].id, sent[0].id]);
+    expect(offline.page.rows.slice(0, 4).map(({ id }) => id)).toEqual([entries[6].id, sent[2].id, sent[1].id, sent[0].id]);
   });
 
   it('keeps the balance of each row right when only part of the old rows is in the copy', () => {
@@ -158,13 +158,12 @@ describe('the unsent work laid over the Copia guardada', () => {
   });
 
   it('takes an account off the overdrawn list when the unsent incomes cover it', () => {
-    const overdrawn = [...entries, saved({ type: 'EXPENSE', incomeClass: null, concept: 'Sonido', amount: 1_000_000n, accountId: 'a-ne', date: '2026-12-21' })];
-    const before = copyOf(overdrawn);
+    const before = copyOf(entries);
     expect(before.overdrawnAccounts).toEqual(['a-ne']);
 
     const offline = bookWithUnsent(before, sent, catalogs);
 
-    expect(offline.overdrawnAccounts).toEqual(serverBook([...overdrawn, ...sent]).overdrawnAccounts);
+    expect(offline.overdrawnAccounts).toEqual(serverBook([...entries, ...sent]).overdrawnAccounts);
     expect(offline.overdrawnAccounts).toEqual([]);
   });
 

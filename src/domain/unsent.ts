@@ -1,10 +1,12 @@
 import type { MoneyAccount } from './accounts';
 import type { Fund, Rejection } from './funds';
-import type { Home } from './home';
-import type { Entry, IncomeInput } from './ledger';
+import { pendingCountText, type Home } from './home';
+import { accountBalances, bookAmount, generalFund, incomeKind, ledger, planIncome, type Entry, type IncomeInput, type Ledger, type LedgerRow } from './ledger';
+import { entryPosition } from './ledger-page';
+import type { Cents } from './money';
 import type { Member } from './members';
 import type { LedgerCopy } from './saved-copy';
-import type { TitheTotals } from './tithe-of-tithes';
+import { titheTotals, type TitheTotals } from './tithe-of-tithes';
 
 export type UnsentIncome = { kind: 'INCOME'; submissionId: string; deviceAt: Date; appVersion: string; input: IncomeInput };
 
@@ -15,25 +17,134 @@ export type UnsentCatalogs = { funds: readonly Fund[]; accounts: readonly MoneyA
 export type UnsentBook = LedgerCopy & { overdrawnAccounts: string[]; accounts: MoneyAccount[]; titheTotals: TitheTotals };
 
 export function planUnsent(catalogs: UnsentCatalogs, item: Unsent): { ok: true; entry: Entry } | Rejection {
-  void catalogs;
-  void item;
-  return { ok: false, errors: [] };
+  const planned = planIncome(catalogs, item.input);
+  if (!planned.ok) return planned;
+  return { ok: true, entry: { ...planned.entry, id: item.submissionId, recordedAt: item.deviceAt, reconciliationId: null } };
 }
 
 export function unsentEntries(catalogs: UnsentCatalogs, items: readonly Unsent[]): Entry[] {
-  void catalogs;
-  void items;
-  return [];
+  return items.flatMap((item) => {
+    const planned = planUnsent(catalogs, item);
+    return planned.ok ? [planned.entry] : [];
+  });
+}
+
+const sum = (amounts: Iterable<Cents>): Cents => [...amounts].reduce((total, amount) => total + amount, 0n);
+
+function byAccountWith(byAccount: Ledger['byAccount'], accounts: readonly MoneyAccount[], change: ReadonlyMap<string, Cents>): Ledger['byAccount'] {
+  const before = new Map(byAccount.map((item) => [item.accountId, item.balance]));
+  const balance = (id: string) => (before.get(id) ?? 0n) + (change.get(id) ?? 0n);
+  return [...accounts.filter((account) => account.active), ...accounts.filter((account) => !account.active)]
+    .filter((account) => account.active || balance(account.id) !== 0n)
+    .map((account) => ({ accountId: account.id, name: account.name, active: account.active, balance: balance(account.id) }));
+}
+
+function inOrder<Row extends { id: string }>(rows: readonly Row[], positionOf: (row: Row) => string): Row[] {
+  return [...rows].sort((a, b) => {
+    const [first, second] = [positionOf(a), positionOf(b)];
+    return first < second ? -1 : first > second ? 1 : 0;
+  });
+}
+
+function rowsWith(saved: readonly LedgerRow[], added: readonly LedgerRow[], positionOf: (row: LedgerRow) => string, total: Cents): LedgerRow[] {
+  let earlier = 0n;
+  const rows = inOrder([...saved, ...added], positionOf).map((row) => {
+    if (row.unsent) {
+      earlier += row.net;
+      return row;
+    }
+    return earlier === 0n ? row : { ...row, balance: row.balance + earlier };
+  });
+  let after = total;
+  for (let index = rows.length - 1; index >= 0; index -= 1) {
+    if (rows[index].unsent) rows[index] = { ...rows[index], balance: after };
+    after -= rows[index].net;
+  }
+  return rows;
 }
 
 export function bookWithUnsent<B extends UnsentBook>(book: B, entries: readonly Entry[], catalogs: UnsentCatalogs): B {
-  void entries;
-  void catalogs;
-  return book;
+  if (entries.length === 0) return book;
+  const fundId = generalFund(catalogs.funds)?.id;
+  const added = ledger(catalogs.funds, entries, { accounts: catalogs.accounts, members: catalogs.members, fundId }).rows.map(
+    (row): LedgerRow => ({ ...row, unsent: true }),
+  );
+  const positions = { ...book.positions, ...Object.fromEntries(entries.map((entry) => [entry.id, entryPosition(entry)])) };
+  const positionOf = (row: LedgerRow) => positions[row.id] ?? `${row.date} `;
+  const total = book.total + sum(added.map((row) => row.net));
+  const change = accountBalances(entries, fundId);
+  const byAccount = byAccountWith(book.byAccount, book.accounts, change);
+  const balance = new Map(byAccount.map((item) => [item.accountId, item.balance]));
+  const more = titheTotals(catalogs.funds, entries, null, book.accounts).fortnight;
+  const { fortnight } = book.titheTotals;
+  const rows = rowsWith(book.rows, added, positionOf, total);
+  const shown = new Map(rows.map((row) => [row.id, row]));
+  const earlier = (row: LedgerRow) => sum(added.filter((item) => positionOf(item) < positionOf(row)).map((item) => item.net));
+  const related = inOrder(
+    [
+      ...book.relatedParty.rows.map((row) => shown.get(row.id) ?? { ...row, balance: row.balance + earlier(row) }),
+      ...rows.filter((row) => row.unsent && row.relatedParty),
+    ],
+    positionOf,
+  );
+  return {
+    ...book,
+    rows,
+    positions,
+    byAccount,
+    total,
+    relatedParty: {
+      rows: related,
+      total: book.relatedParty.total - sum(added.filter((row) => row.relatedParty).map((row) => row.net)),
+    },
+    overdrawnAccounts: book.accounts.filter((account) => (balance.get(account.id) ?? 0n) < 0n).map((account) => account.id),
+    titheTotals: {
+      ...book.titheTotals,
+      fortnight: {
+        total: fortnight.total + more.total,
+        envelopes: fortnight.envelopes + more.envelopes,
+        transfers: fortnight.transfers + more.transfers,
+        reversals: fortnight.reversals + more.reversals,
+      },
+    },
+  };
 }
 
+const incomesOf = (entries: readonly Entry[], kind: 'TITHE' | 'OFFERING') =>
+  entries.filter((entry) => (entry.type === 'INCOME' || entry.reversedType === 'INCOME') && incomeKind(entry) === kind);
+
 export function homeWithUnsent(view: Home, entries: readonly Entry[], accounts: readonly MoneyAccount[]): Home {
-  void entries;
-  void accounts;
-  return view;
+  if (entries.length === 0) return view;
+  const change = accountBalances(entries);
+  const { general } = view.balances;
+  const listed = new Set(general.byAccount.map((item) => item.accountId));
+  const byAccount = [
+    ...general.byAccount.map((item) => ({ ...item, balance: item.balance + (change.get(item.accountId) ?? 0n) })),
+    ...accounts
+      .filter((account) => !listed.has(account.id) && (change.get(account.id) ?? 0n) !== 0n)
+      .map((account) => ({ accountId: account.id, name: account.name, balance: change.get(account.id) ?? 0n })),
+  ];
+
+  const { nextMeeting } = view;
+  const tithes = incomesOf(entries, 'TITHE');
+  const offerings = incomesOf(entries, 'OFFERING');
+  const counts = {
+    tithes: nextMeeting.counts.tithes + tithes.filter((entry) => entry.type === 'INCOME').length,
+    offerings: nextMeeting.counts.offerings + offerings.filter((entry) => entry.type === 'INCOME').length,
+  };
+  const registered = nextMeeting.pending !== null || tithes.length + offerings.length > 0;
+  const pendingTithes = (nextMeeting.pending?.tithes ?? 0n) + sum(tithes.map(bookAmount));
+  const pendingOfferings = (nextMeeting.pending?.offerings ?? 0n) + sum(offerings.map(bookAmount));
+  return {
+    ...view,
+    balances: { ...view.balances, general: { total: general.total + sum(change.values()), byAccount } },
+    nextMeeting: {
+      ...nextMeeting,
+      counts,
+      pending: registered
+        ? { tithes: pendingTithes, offerings: pendingOfferings, total: pendingTithes + pendingOfferings, count: pendingCountText(counts.tithes, counts.offerings) }
+        : null,
+      nextStep: registered ? null : nextMeeting.nextStep,
+    },
+  };
 }

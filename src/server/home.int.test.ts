@@ -141,6 +141,7 @@ describe('the home page of a church', () => {
         pending: null,
         open: null,
         nextStep: 'Registre los diezmos de la quincena y haga el primer conteo.',
+        counts: { tithes: 0, offerings: 0 },
       },
     });
   });
