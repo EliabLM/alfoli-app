@@ -16,7 +16,13 @@ import { ThisDevice } from './record-unsent';
 import { useUnsent } from './unsent';
 import type { StoredUnsent } from './unsent-store';
 
-export type UnsentCatalogs = { funds: FundOption[]; accounts: AccountOption[]; members: Member[] };
+export type UnsentCatalogs = {
+  funds: FundOption[];
+  accounts: AccountOption[];
+  members: Member[];
+  ministries?: { id: string; name: string }[];
+  lineItems?: { id: string; name: string }[];
+};
 
 const CLASS_LABEL = { TITHE: 'Diezmo', OFFERING: 'Ofrenda' } as const;
 
