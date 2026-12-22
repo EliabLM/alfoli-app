@@ -1,0 +1,6 @@
+SELECT e.id, e.type, e.concept, e.amount, a.action, a.device_at, (SELECT count(*) FROM entries) AS movimientos_en_el_libro FROM entries e JOIN audit_logs a ON a.entity_id = e.id AND a.action = 'entry.created'
+
+id                                   | type   | concept           | amount   | action        | device_at                | movimientos_en_el_libro
+-------------------------------------+--------+-------------------+----------+---------------+--------------------------+------------------------
+011bc441-bc88-469b-aaf7-54641ba5f350 | INCOME | Ofrenda del culto | 46000.00 | entry.created | 2026-12-20T14:40:00.000Z | 1
+(1 fila)
