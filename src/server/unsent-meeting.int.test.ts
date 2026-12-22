@@ -112,6 +112,14 @@ describe('opening the reconciliation without connection (issue 443)', () => {
     await receive(meeting(randomUUID(), { part: 'OPEN', title: 'Reunión del celular' }));
     expect((await reconciliationRows(a.churchId))[0]).toMatchObject({ id: open.id, title: 'Reunión del celular' });
   });
+
+  it('refuses an opening whose id is already taken in another church, without trying again forever', { timeout: 10_000 }, async () => {
+    const { id } = await openReconciliation(db, b.treasurerId);
+
+    expect(await receive(meeting(id, { part: 'OPEN', title: '' }))).toEqual({ sent: false, errors: ['La conciliación no existe.'] });
+    expect(await reconciliationRows(a.churchId)).toEqual([]);
+    expect(await reconciliationRows(b.churchId)).toMatchObject([{ id, status: 'OPEN' }]);
+  });
 });
 
 describe('each part noted without connection (issue 443)', () => {
