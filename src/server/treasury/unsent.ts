@@ -1,7 +1,7 @@
 import type { Unsent, UnsentAnswer } from '@/domain/unsent';
 import type { Db } from '../db';
 import { flags } from '../flags';
-import { inChurchOf, TreasuryError } from './context';
+import { inChurchOf, NotAllowedError, TreasuryError } from './context';
 import { recordIncome } from './ledger';
 
 export type { UnsentAnswer };
@@ -17,7 +17,7 @@ export async function receiveUnsent(db: Db, userId: string, item: Unsent): Promi
     const entry = await recordIncome(db, userId, { ...item.input, submissionId: item.submissionId }, { deviceAt: item.deviceAt });
     return { sent: true, entryId: entry.id };
   } catch (error) {
-    if (error instanceof TreasuryError) return { sent: false, errors: error.errors };
+    if (error instanceof TreasuryError && !(error instanceof NotAllowedError)) return { sent: false, errors: error.errors };
     throw error;
   }
 }
