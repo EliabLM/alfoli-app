@@ -11,6 +11,7 @@ import {
   getLedger,
   listAuditLog,
   listFunds,
+  NotAllowedError,
   receiveUnsent,
   recordIncome,
   setMoneyAccountActive,
@@ -107,14 +108,14 @@ describe('receiving what was recorded without connection (issue 437)', () => {
   });
 
   it('refuses it for a pastor, for a church without the flag and for a church that is not active', async () => {
-    expect(await receiveUnsent(db, a.pastorId, tithe())).toEqual({ sent: false, errors: ['Solo el tesorero puede hacer cambios.'] });
+    await expect(receiveUnsent(db, a.pastorId, tithe())).rejects.toBeInstanceOf(NotAllowedError);
 
     await flags.set(owner, { key: 'offline-mode', enabled: false, churchId: a.churchId, operator: 'prueba' });
-    expect(await receiveUnsent(db, a.treasurerId, tithe())).toMatchObject({ sent: false });
+    await expect(receiveUnsent(db, a.treasurerId, tithe())).rejects.toBeInstanceOf(NotAllowedError);
     await flags.set(owner, { key: 'offline-mode', enabled: true, churchId: a.churchId, operator: 'prueba' });
 
     await withdraw(a.churchId);
-    expect(await receiveUnsent(db, a.treasurerId, tithe())).toMatchObject({ sent: false });
+    await expect(receiveUnsent(db, a.treasurerId, tithe())).rejects.toBeInstanceOf(NotAllowedError);
     expect((await getLedger(db, a.treasurerId)).rows).toEqual([]);
   });
 
