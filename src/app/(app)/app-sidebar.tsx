@@ -68,7 +68,7 @@ const FOOT_ICON_BUTTON =
 
 function Foot({ user, roleLabel }: { user: { name: string; email: string }; roleLabel: string | null }) {
   const { open } = useSidebar();
-  const signOut = useSignOut();
+  const { signOut, notice } = useSignOut();
   const theme = useThemeCycle();
   const onProfile = isActive(usePathname(), PROFILE_HREF);
   const current = onProfile ? 'page' : undefined;
@@ -133,6 +133,7 @@ function Foot({ user, roleLabel }: { user: { name: string; email: string }; role
           </SidebarTooltip>
         </div>
       )}
+      {notice}
     </div>
   );
 }
