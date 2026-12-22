@@ -26,7 +26,7 @@ Antes de trabajar, lee `GLOSSARY.md` y `docs/agents/` (issue tracker, etiquetas 
   - **UI:** páginas de Next que solo hablan con el servicio. Sin lógica de dinero.
 - **Libro:** un movimiento pendiente se edita y se borra. Uno conciliado solo se anula, con motivo, y la anulación nace pendiente. Una conciliación cerrada no se reabre (ADR 0002). Los saldos se calculan, no se guardan. Las diferencias y los avisos de fondos nunca bloquean.
 - **Bitácora:** append-only. El rol de la app no tiene `UPDATE` ni `DELETE` sobre ella.
-- **Aviso de privacidad:** toda página nueva va dentro de `src/app/(app)/`, cuyo `layout.tsx` exige el aviso aceptado (salvo las que no tienen sesión: ingreso, invitación, registro y las públicas); toda server action que escriba comprueba también el aviso, porque el layout no la protege.
+- **Aviso de privacidad:** toda página nueva va dentro de `src/app/(app)/`, cuyo `layout.tsx` exige el aviso aceptado (salvo las que no tienen sesión: ingreso, invitación, registro, las públicas y la página sin red, que solo lee la Copia guardada, ADR 0093); toda server action que escriba comprueba también el aviso, porque el layout no la protege.
 - **Flags:** todo ticket que agrega una función visible o una acción nueva la declara en `src/domain/flag-registry.ts`, la rechaza en el servicio con `flags.require` (o `flags.requirePublic`) y la esconde en la UI (`flag` en `navigation.ts`, `requireFlagOn`, `getEnabledFlags`). Se encienden y apagan con `scripts/flags.ts`, que deja la bitácora. El registro de producción no lleva flags de prueba: las pruebas arman el suyo con `createFlags`. Cómo, con ejemplos: ADR 0075.
 - **Estado de la iglesia:** solo una iglesia `ACTIVE` escribe. Toda escritura de un servicio pasa por `asTreasurer`, `inActiveChurchOf` o `requireActiveChurch`, que la rechaza si está en revisión o retirada (ADR 0076).
 - **Pastores:** solo leen, con detalle.
@@ -150,6 +150,9 @@ Antes de trabajar, lee `GLOSSARY.md` y `docs/agents/` (issue tracker, etiquetas 
 | Servidor de verificación | `verify` (comando `pnpm verify up` y `pnpm verify down`; puerto `VERIFY_PORT`) |
 | Capturas de antes y después | `compare` (comando `pnpm verify compare`; carpetas `antes/` y `despues/`; variables `VERIFY_OUT` y `VERIFY_BASE_URL`) |
 | Consulta de solo lectura | `runReadOnlyQuery` (comando `pnpm verify query`) |
+| Copia guardada | `SavedCopy` (IndexedDB `alfoli-copia`; `LedgerCopy`, `ledgerCopyPart`, `savedLedgerPage`, `copyTimeLabel`; flag `offline-mode`; página `/sin-conexion`, service worker `/sw.js`) |
+| Barra «Sin conexión» | `ConnectionBar` |
+| Necesita conexión | `NEEDS_CONNECTION` (`OnlineButton`, `OnlineLinkButton`, `OnlineLink`) |
 | Evidencia del PR | `PrEvidence` (`checkPrEvidence`; `checkCommitLines`, las líneas de commit; check `evidencia-pr`; `scripts/ci`) |
 
 Si necesitas un término que no está en la tabla, agrégalo aquí y en `GLOSSARY.md` en el mismo PR.

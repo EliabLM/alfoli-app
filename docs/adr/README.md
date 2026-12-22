@@ -50,6 +50,7 @@ Busca la zona que vas a tocar y lee sus ADR antes de cambiar código. Un ADR pue
 - [0085](0085-la-descarga-de-una-tabla-sale-de-una-sola-funcion.md): La descarga de una tabla sale de una sola función del dominio
 - [0089](0089-alfoli-envia-correos-con-resend-y-el-restablecimiento-no-revela-cuentas.md): Alfolí envía correos con Resend, y el restablecimiento no revela cuentas
 - [0090](0090-el-restablecimiento-es-un-servicio-propio-y-el-correo-sale-despues-de-responder.md): El restablecimiento de la clave es un servicio propio, y el correo sale después de responder
+- [0093](0093-la-copia-guardada-vive-en-indexeddb-y-el-service-worker-solo-guarda-la-app.md): La Copia guardada vive en IndexedDB por usuario, y el service worker solo guarda la app
 
 ## Servidor y base de datos
 
@@ -114,6 +115,7 @@ Busca la zona que vas a tocar y lee sus ADR antes de cambiar código. Un ADR pue
 - [0089](0089-alfoli-envia-correos-con-resend-y-el-restablecimiento-no-revela-cuentas.md): Alfolí envía correos con Resend, y el restablecimiento no revela cuentas
 - [0090](0090-el-restablecimiento-es-un-servicio-propio-y-el-correo-sale-despues-de-responder.md): El restablecimiento de la clave es un servicio propio, y el correo sale después de responder
 - [0092](0092-sin-conexion-se-registra-y-se-concilia-en-el-dispositivo.md): Sin conexión se registra y se concilia en el dispositivo; cerrar pide red
+- [0093](0093-la-copia-guardada-vive-en-indexeddb-y-el-service-worker-solo-guarda-la-app.md): La Copia guardada vive en IndexedDB por usuario, y el service worker solo guarda la app
 
 ## Pantallas de Conciliación y Libro
 
@@ -166,6 +168,7 @@ Busca la zona que vas a tocar y lee sus ADR antes de cambiar código. Un ADR pue
 - [0077](0077-iglesia-responsable-alfoli-encargado-aceptacion-en-pantalla.md): Iglesia responsable, Alfolí encargado, aceptación en pantalla
 - [0085](0085-la-descarga-de-una-tabla-sale-de-una-sola-funcion.md): La descarga de una tabla sale de una sola función del dominio
 - [0092](0092-sin-conexion-se-registra-y-se-concilia-en-el-dispositivo.md): Sin conexión se registra y se concilia en el dispositivo; cerrar pide red
+- [0093](0093-la-copia-guardada-vive-en-indexeddb-y-el-service-worker-solo-guarda-la-app.md): La Copia guardada vive en IndexedDB por usuario, y el service worker solo guarda la app
 
 ## Pantalla Fondos
 
@@ -200,6 +203,7 @@ Busca la zona que vas a tocar y lee sus ADR antes de cambiar código. Un ADR pue
 - [0070](0070-ningun-guardado-espera-sin-limite.md): Ningún guardado espera sin límite
 - [0077](0077-iglesia-responsable-alfoli-encargado-aceptacion-en-pantalla.md): Iglesia responsable, Alfolí encargado, aceptación en pantalla
 - [0092](0092-sin-conexion-se-registra-y-se-concilia-en-el-dispositivo.md): Sin conexión se registra y se concilia en el dispositivo; cerrar pide red
+- [0093](0093-la-copia-guardada-vive-en-indexeddb-y-el-service-worker-solo-guarda-la-app.md): La Copia guardada vive en IndexedDB por usuario, y el service worker solo guarda la app
 
 ## Las demás pantallas y el marco de la app
 
@@ -265,6 +269,7 @@ El resto de `src/app`
 - [0089](0089-alfoli-envia-correos-con-resend-y-el-restablecimiento-no-revela-cuentas.md): Alfolí envía correos con Resend, y el restablecimiento no revela cuentas
 - [0090](0090-el-restablecimiento-es-un-servicio-propio-y-el-correo-sale-despues-de-responder.md): El restablecimiento de la clave es un servicio propio, y el correo sale después de responder
 - [0092](0092-sin-conexion-se-registra-y-se-concilia-en-el-dispositivo.md): Sin conexión se registra y se concilia en el dispositivo; cerrar pide red
+- [0093](0093-la-copia-guardada-vive-en-indexeddb-y-el-service-worker-solo-guarda-la-app.md): La Copia guardada vive en IndexedDB por usuario, y el service worker solo guarda la app
 
 ## Componentes compartidos
 
