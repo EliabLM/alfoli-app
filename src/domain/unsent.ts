@@ -289,3 +289,9 @@ function homeWithEntries(view: Home, entries: readonly Entry[], accounts: readon
     },
   };
 }
+
+export type UnsentFigures = { income: Cents; expense: Cents; net: Cents; outflow: Cents; byAccount: Map<string, Cents> };
+
+export function unsentFigures(entries: readonly Entry[], outflows: readonly Outflow[] = []): UnsentFigures {
+  return { income: 0n, expense: 0n, net: 0n, outflow: 0n, byAccount: new Map() };
+}

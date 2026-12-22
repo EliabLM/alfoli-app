@@ -1,6 +1,7 @@
 import Link from 'next/link';
 import { ChevronRight } from 'lucide-react';
 import type { Balances } from '@/domain/home';
+import type { UnsentFigures } from '@/domain/unsent';
 import { formatPesos } from '@/domain/money';
 import { cn } from '@/lib/utils';
 
@@ -33,7 +34,7 @@ function General({ general: { total, byAccount } }: Pick<Balances, 'general'>) {
   );
 }
 
-export function BalancesBlock({ balances: { general, funds, openingNote } }: { balances: Balances }) {
+export function BalancesBlock({ balances: { general, funds, openingNote } }: { balances: Balances; unsent?: UnsentFigures }) {
   return (
     <section aria-labelledby="balances" className="flex flex-col gap-3 rounded-2xl border border-border bg-card p-4">
       <div className="flex items-baseline justify-between gap-2">

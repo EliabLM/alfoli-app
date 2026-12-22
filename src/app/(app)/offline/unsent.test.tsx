@@ -156,3 +156,28 @@ describe('lo Sin enviar (issue 437)', () => {
     expect(new Set(given).size).toBe(1);
   });
 });
+
+describe('«Enviando…» por fila (issue 438)', () => {
+  it('says which one is being sent now, and only that one', async () => {
+    vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(true);
+    let answer: (value: UnsentAnswer) => void = () => undefined;
+    const send = vi.fn<(sent: Unsent) => Promise<UnsentAnswer>>(() => new Promise((resolve) => (answer = resolve)));
+    const seen: (string | undefined)[] = [];
+    function Probe() {
+      seen.push(useUnsent().sending?.current);
+      return null;
+    }
+    render(
+      <OfflineModeProvider enabled owner={OWNER}>
+        <UnsentProvider send={send}>
+          <Probe />
+        </UnsentProvider>
+      </OfflineModeProvider>,
+    );
+
+    await vi.waitFor(() => expect(seen).toContain(item(1).submissionId));
+    expect(seen).not.toContain(item(2).submissionId);
+    await act(async () => answer({ sent: true, entryId: 'e-1' }));
+    await vi.waitFor(() => expect(seen).toContain(item(2).submissionId));
+  });
+});

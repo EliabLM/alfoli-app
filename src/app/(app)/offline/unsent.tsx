@@ -2,13 +2,14 @@
 
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { useRouter } from 'next/navigation';
+import type { Outflow } from '@/domain/fund-ledger';
 import type { Entry } from '@/domain/ledger';
 import type { IncomeInput } from '@/domain/ledger';
 import { correctUnsent, discardUnsent, type Unsent, type UnsentAnswer, type UnsentCatalogs } from '@/domain/unsent';
 import { useCopyOwner, useOnline } from './offline-mode';
 import { changeUnsent, readUnsent, type StoredUnsent } from './unsent-store';
 
-export type Sending = { done: number; total: number };
+export type Sending = { done: number; total: number; current?: string };
 
 type Send = (item: Unsent, owner: string) => Promise<UnsentAnswer>;
 
@@ -136,4 +137,7 @@ export function useUnsent(): UnsentWork {
   return useContext(UnsentContext);
 }
 
-export const unsentEntriesOf = (items: readonly StoredUnsent[]): Entry[] => items.filter((item) => !item.errors).map((item) => item.entry);
+export const unsentEntriesOf = (items: readonly StoredUnsent[]): Entry[] =>
+  items.flatMap((item) => (item.errors || !item.entry ? [] : [item.entry]));
+
+export const unsentOutflowsOf = (items: readonly StoredUnsent[]): Outflow[] => items.flatMap((item) => (item.errors || !item.outflow ? [] : [item.outflow]));

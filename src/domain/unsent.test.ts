@@ -16,6 +16,7 @@ import {
   planUnsent,
   planUnsentOutflow,
   unsentEntries,
+  unsentFigures,
   unsentOutflows,
   type Unsent,
   type UnsentAccountTransfer,
@@ -403,5 +404,30 @@ describe('unsent outflows of a set-aside fund', () => {
     });
 
     expect(homeWithUnsent(home(input([savedOutflow])), [], accounts, planned)).toEqual(home(input([savedOutflow, ...planned])));
+  });
+});
+
+describe('what the mark of Sin enviar adds up', () => {
+  it('gives the incomes, the expenses and the net, and leaves the transfers out of them', () => {
+    const figures = unsentFigures([...sent, ...movedEntries]);
+
+    expect(figures.income).toBe(12_000_000n + 41_200_000n + 5_000_000n);
+    expect(figures.expense).toBe(3_800_000n + 7_500_000n);
+    expect(figures.net).toBe(figures.income - figures.expense);
+    expect(figures.outflow).toBe(0n);
+  });
+
+  it('gives what each account takes in or gives out, with a transfer moving it from one to the other', () => {
+    const { byAccount } = unsentFigures([...sent, ...movedEntries]);
+
+    expect(byAccount.get('a-ef')).toBe(12_000_000n + 41_200_000n - 3_800_000n - 20_000_000n);
+    expect(byAccount.get('a-ne')).toBe(5_000_000n - 7_500_000n + 20_000_000n);
+  });
+
+  it('adds the outflows of the funds apart from the net of the book', () => {
+    const figures = unsentFigures([], planned);
+
+    expect(figures.outflow).toBe(9_000_000n + 60_000_000n);
+    expect(figures.net).toBe(0n);
   });
 });

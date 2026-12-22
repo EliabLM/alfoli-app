@@ -8,6 +8,7 @@ import { activeRange } from '@/domain/date-filters';
 import { fundEntryQuery } from '@/domain/entry-return';
 import { fundFiltersToQuery, FUND_SIDES, readFundFilters, type FundLedgerFilters, type FundSide } from '@/domain/fund-ledger-filters';
 import { outflowInput, repeatOutflow, type FundLedgerRow, type OutflowInput } from '@/domain/fund-ledger';
+import type { Fund } from '@/domain/funds';
 import { ledgerByDay, type LedgerDay } from '@/domain/ledger';
 import { formatPesos, type Cents } from '@/domain/money';
 import { placeSaved } from '@/domain/pagination';
@@ -41,7 +42,7 @@ type Action = (state: FormState, form: FormData) => Promise<FormState>;
 export type OutflowActions = { record: Action; edit: Action; remove: Action };
 
 export type FundLedgerViewProps = {
-  fund: { id: string; name: string; active: boolean };
+  fund: { id: string; name: string; active: boolean; kind?: Fund['kind'] };
   initial: FundBook;
   load: (request: PagesRequest) => Promise<FundBook>;
   canWrite: boolean;

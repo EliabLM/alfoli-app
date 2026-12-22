@@ -1,6 +1,7 @@
 import { cleanup, render, screen, within } from '@testing-library/react';
 import { afterEach, describe, expect, it } from 'vitest';
 import type { Balances } from '@/domain/home';
+import { unsentFigures } from '@/domain/unsent';
 import { BalancesBlock } from './balances';
 
 afterEach(cleanup);
@@ -80,5 +81,47 @@ describe('Saldos (issue 183)', () => {
     const block = show({ funds: [{ id: 'f-mi', name: 'Misiones', balance: -2_000_000n }] });
 
     expect(within(within(block).getByRole('list')).getByText('−$20.000').className).toContain('text-destructive');
+  });
+});
+
+describe('Saldos con lo Sin enviar (issue 438)', () => {
+  const entry = {
+    id: 'e-1',
+    type: 'INCOME' as const,
+    date: '2026-12-20',
+    concept: 'Ofrenda',
+    amount: 49_400_000n,
+    fundId: 'f-gn',
+    incomeClass: 'OFFERING' as const,
+    accountId: 'a-ef',
+    toAccountId: null,
+    toFundId: null,
+    memberId: null,
+    ministryId: null,
+    lineItemId: null,
+    relatedParty: false,
+    recordedAt: new Date('2026-12-20T15:00:00Z'),
+    reconciliationId: null,
+  };
+
+  it('says how much of the General total and of the account is unsent', () => {
+    render(<BalancesBlock balances={BALANCES} unsent={unsentFigures([entry])} />);
+    const block = screen.getByRole('region', { name: 'Saldos' });
+
+    expect(within(block).getByText('Incluye +$494.000 sin enviar')).toBeTruthy();
+    expect(within(block).getByText('+$494.000 sin enviar')).toBeTruthy();
+  });
+
+  it('says how much of a fund is unsent as an outflow', () => {
+    const outflow = { id: 'o-1', fundId: 'f-ni', date: '2026-12-20', concept: 'Pintura', amount: 9_000_000n, recordedAt: new Date('2026-12-20T15:00:00Z') };
+    render(<BalancesBlock balances={BALANCES} unsent={unsentFigures([], [outflow])} />);
+
+    expect(within(screen.getByRole('link', { name: /Gabinete infantil/ })).getByText('−$90.000 sin enviar')).toBeTruthy();
+  });
+
+  it('says nothing when nothing is unsent', () => {
+    render(<BalancesBlock balances={BALANCES} />);
+
+    expect(screen.queryByText(/sin enviar/)).toBeNull();
   });
 });
