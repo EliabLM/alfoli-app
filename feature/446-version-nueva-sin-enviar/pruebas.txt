@@ -11,5 +11,4 @@ e2e-ruta.txt:PW=0
   ✓  3 [laptop] › e2e/offline-sign-out.spec.ts:86:1 › another person on that browser never sends what is not theirs, and what stays is
   ✓  4 [laptop] › e2e/unsent-rejections.spec.ts:97:1 › what the server refuses stays with its reason, the rest is sent, and the menu c
   ✓  5 [laptop] › e2e/unsent-rejections.spec.ts:131:1 › discarding what was refused removes it from the device and never reaches the b
-  ✘  6 [laptop] › e2e/unsent-route.spec.ts:12:1 › what is Sin enviar goes to the route of the app and never through a Server Action (8
 PW=1
