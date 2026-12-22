@@ -190,7 +190,7 @@ describe('sending a member created without connection, before what uses it (issu
 
     const answer = await act(async () => last.correct(LOCAL, { funds: [], accounts: [], members: [] }, { name: 'Otro', type: 'PERSON' }));
 
-    expect(answer).toEqual({ ok: false, errors: ['Un miembro nuevo no se corrige: descártelo y créelo de nuevo.'] });
+    expect(answer).toEqual({ ok: false, errors: ['Un miembro nuevo no se puede corregir: descártelo y créalo de nuevo.'] });
     expect(saved.lists.get(OWNER)).toEqual([member({ errors: [REASON] })]);
   });
 });
@@ -321,7 +321,7 @@ describe('the Sin enviar screen with a member (issue 440)', () => {
     expect(await screen.findByText('No se pudo enviar (1)')).toBeTruthy();
     expect(screen.getByText(REASON)).toBeTruthy();
     expect(screen.getByText('Por enviar (1)')).toBeTruthy();
-    expect(screen.getByText('Espera a que se resuelva el miembro «Ríos Patiño».')).toBeTruthy();
+    expect(screen.getByText('En espera del miembro «Ríos Patiño».')).toBeTruthy();
     expect(screen.queryByRole('button', { name: 'Corregir y reenviar' })).toBeNull();
     expect(screen.getByRole('button', { name: 'Descartar' })).toBeTruthy();
   });
