@@ -1,0 +1,7 @@
+SELECT a.action, a.device_at IS NOT NULL AS sin_red, a.before->>'value' AS antes, a.after->>'value' AS despues FROM audit_logs a WHERE a.action IN ('reconciliation.joined', 'reconciliation.changeOverwritten') ORDER BY a.seq
+
+action                           | sin_red | antes      | despues
+---------------------------------+---------+------------+-----------
+reconciliation.joined            | true    | NULL       | NULL
+reconciliation.changeOverwritten | true    | $2.150.000 | $2.158.000
+(2 filas)
