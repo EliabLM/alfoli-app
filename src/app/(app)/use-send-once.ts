@@ -6,7 +6,7 @@ import { orOffline, UNSURE_IF_SAVED } from './or-offline';
 
 type Action = (state: FormState, form: FormData) => Promise<FormState>;
 
-export function useSendOnce(send: Action, onEarlier?: () => void): Action {
+export function useSendOnce(send: Action, onEarlier?: () => void, _keep?: Action): Action {
   const unanswered = useRef<string | null>(null);
   const ask = orOffline(send, UNSURE_IF_SAVED, UNSURE_IF_SAVED, (late) => {
     if (late.done) onEarlier?.();
