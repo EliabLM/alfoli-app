@@ -1,0 +1,34 @@
+{
+  "copias (llaves)": [
+    "actual",
+    "bfadb6ed-ee19-497b-bce0-98b05a2f810b:ce2f1b86-9ecd-44dc-b312-499cfa687f5a"
+  ],
+  "sin-enviar": {
+    "bfadb6ed-ee19-497b-bce0-98b05a2f810b:ce2f1b86-9ecd-44dc-b312-499cfa687f5a": [
+      {
+        "kind": "INCOME",
+        "submissionId": "3d41f4eb-0ffa-4bdf-86d5-932b2bbf242a",
+        "deviceAt": "2026-12-22T05:33:11.038Z",
+        "monto": "50.000",
+        "clase": "TITHE",
+        "concepto": "Diezmo anónimo"
+      },
+      {
+        "kind": "INCOME",
+        "submissionId": "ae1e22bb-1ef1-4a5e-90e3-d56505e2db11",
+        "deviceAt": "2026-12-22T05:33:12.613Z",
+        "monto": "300.000",
+        "clase": "OFFERING",
+        "concepto": "Ofrenda del culto"
+      },
+      {
+        "kind": "INCOME",
+        "submissionId": "790bc111-b739-4d87-880c-2940ef3ede25",
+        "deviceAt": "2026-12-22T05:33:14.104Z",
+        "monto": "120.000",
+        "clase": "TITHE",
+        "concepto": "Diezmo anónimo"
+      }
+    ]
+  }
+}
