@@ -1,4 +1,5 @@
+const IOS_DEVICE = /\b(iPhone|iPad|iPod)\b/;
+
 export function isIphone(userAgent: string): boolean {
-  void userAgent;
-  return false;
+  return IOS_DEVICE.test(userAgent);
 }
