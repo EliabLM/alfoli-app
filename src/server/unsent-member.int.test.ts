@@ -3,10 +3,10 @@ import { afterAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Unsent, UnsentMember } from '@/domain/unsent';
 import { POST } from '@/app/api/sin-enviar/route';
 import { church as makeChurch, type Church } from '@/test/church';
-import { appPool, ownerPool, resetDatabase } from '@/test/db';
+import { appPool, asApp, ownerPool, resetDatabase } from '@/test/db';
 import { createDb } from './db';
 import { flags } from './flags';
-import { createMember, getAuditEntry, listAuditLog, listFunds, listMembers, NotAllowedError, receiveUnsent, setMemberActive } from './treasury';
+import { createMember, listAuditLog, listFunds, listMembers, NotAllowedError, receiveUnsent, setMemberActive } from './treasury';
 
 const session = vi.hoisted(() => ({ userId: '' }));
 vi.mock('@/server/current', () => ({
@@ -63,8 +63,10 @@ describe('receiving a member created without connection (issue 440)', () => {
 
     expect(answer).toEqual({ sent: true, entryId: item.submissionId });
     expect(await listMembers(db, a.treasurerId)).toMatchObject([{ id: item.submissionId, name: 'Ríos Patiño', type: 'PERSON', active: true }]);
-    const created = (await listAuditLog(db, a.pastorId)).rows.find(({ action }) => action === 'member.created')!;
-    expect(await getAuditEntry(db, a.pastorId, created.id)).toMatchObject({ entityId: item.submissionId, deviceAt: new Date('2026-12-20T14:30:00Z') });
+    const logged = await asApp({ churchId: a.churchId }, async (client) =>
+      (await client.query(`SELECT entity_id AS "entityId", user_id AS "userId", device_at AS "deviceAt" FROM audit_logs WHERE action = 'member.created'`)).rows,
+    );
+    expect(logged).toEqual([{ entityId: item.submissionId, userId: a.treasurerId, deviceAt: new Date('2026-12-20T14:30:00Z') }]);
     expect(await receive(a, a.treasurerId, tithe(item.submissionId))).toEqual({ sent: true, entryId: expect.any(String) });
   });
 

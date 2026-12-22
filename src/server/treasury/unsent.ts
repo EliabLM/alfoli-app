@@ -4,6 +4,7 @@ import type { Db } from '../db';
 import { flags } from '../flags';
 import { inActiveChurchOf, inChurchOf, NotAllowedError, TreasuryError } from './context';
 import { recordAccountTransfer, recordExpense, recordIncome } from './ledger';
+import { recordMember } from './members';
 import { recordOutflow } from './outflows';
 import { noteAttendees, noteCountedCash, noteRealMoney, openFromDevice, renameReconciliation, resolveMeeting } from './reconciliations';
 
@@ -13,7 +14,7 @@ export const APP_UPDATED = 'La app se actualizó: revise y envíe otra vez.';
 
 export const NOT_YOURS = 'Este registro es de otra sesión: no se envía.';
 
-const KINDS: readonly string[] = ['INCOME', 'EXPENSE', 'ACCOUNT_TRANSFER', 'OUTFLOW'];
+const KINDS: readonly string[] = ['INCOME', 'EXPENSE', 'ACCOUNT_TRANSFER', 'OUTFLOW', 'MEMBER'];
 
 const MEETING_PARTS: readonly string[] = ['OPEN', 'TITLE', 'ATTENDEES', 'COUNTED_CASH', 'REAL_MONEY'];
 
@@ -57,7 +58,7 @@ async function saveUnsent(db: Db, userId: string, item: Unsent): Promise<UnsentA
     case 'ACCOUNT_TRANSFER':
       return sent((await recordAccountTransfer(db, userId, { ...item.input, submissionId }, recorded)).id);
     case 'MEMBER':
-      throw new Error('Not implemented');
+      return sent((await recordMember(db, userId, { ...item.input, id: submissionId }, recorded)).id);
     case 'OUTFLOW': {
       const { fundId, ...input } = item.input;
       return sent((await recordOutflow(db, userId, fundId, { ...input, submissionId }, recorded)).id);
