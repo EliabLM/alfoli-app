@@ -11,7 +11,7 @@ import { SavedToast, Toast } from '@/components/ui/toast';
 import type { FormState } from '../form-state';
 import type { Reloading } from '../use-reloadable';
 import { IphoneInstallNotice } from '../offline/iphone-install-notice';
-import { useNeedsConnection } from '../offline/offline-mode';
+import { useNeedsConnection, useOfflineMode } from '../offline/offline-mode';
 import { KeptUnsentNote, UnsentSaved, useRecordUnsent } from '../offline/record-unsent';
 import { useSendOnce } from '../use-send-once';
 import { recordExpenseAction, recordIncomeAction } from './actions';
@@ -48,9 +48,10 @@ function NewEntryForm({ onEarlier, ...props }: Omit<ComponentProps<typeof EntryF
   const funds = useMemo(() => props.funds.map(asFund), [props.funds]);
   const ministries = useMemo(() => asCatalog(props.ministries), [props.ministries]);
   const lineItems = useMemo(() => asCatalog(props.lineItems), [props.lineItems]);
-  const income = useSendOnce(recordIncomeAction, onEarlier);
-  const expense = useSendOnce(recordExpenseAction, onEarlier);
+  const keeping = useOfflineMode();
   const unsent = useRecordUnsent({ funds, accounts: props.accounts, members: props.members, ministries, lineItems });
+  const income = useSendOnce(recordIncomeAction, onEarlier, keeping ? unsent.INCOME : undefined);
+  const expense = useSendOnce(recordExpenseAction, onEarlier, keeping ? unsent.EXPENSE : undefined);
   const actions = { INCOME: offline ? unsent.INCOME : income, EXPENSE: offline ? unsent.EXPENSE : expense };
   return <EntryForm {...props} actions={actions} />;
 }

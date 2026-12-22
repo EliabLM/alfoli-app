@@ -2,7 +2,7 @@
 
 import { useMemo, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { formatPesos, parsePesos } from '@/domain/money';
-import { useNeedsConnection } from '../offline/offline-mode';
+import { useNeedsConnection, useOfflineMode } from '../offline/offline-mode';
 import { KeptUnsentNote, UnsentSaved, useRecordUnsent } from '../offline/record-unsent';
 import { useFormAction } from '../use-form-action';
 import { useOnAccepted } from '../use-on-answer';
@@ -35,7 +35,8 @@ export function AccountTransferForm({
   const offline = useNeedsConnection();
   const catalogFunds = useMemo(() => funds.map(asFund), [funds]);
   const unsent = useRecordUnsent({ funds: catalogFunds, accounts });
-  const send = useSendOnce(recordAccountTransferAction, onEarlier);
+  const keeping = useOfflineMode();
+  const send = useSendOnce(recordAccountTransferAction, onEarlier, keeping ? unsent.ACCOUNT_TRANSFER : undefined);
   const [state, action, pending] = useFormAction(offline ? unsent.ACCOUNT_TRANSFER : send, { form: 'account-transfer' });
   const [concept, setConcept] = useState('');
   const [amount, setAmount] = useState('');

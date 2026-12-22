@@ -30,7 +30,7 @@ import { dayTitle, EntryIcon, UnsentBadge } from '../../libro/entries';
 import { AmountField } from '../../libro/entry-form';
 import { useKeepFundCopy } from '../../offline/keep-copy';
 import { OnlineButton } from '../../offline/needs-connection';
-import { useNeedsConnection } from '../../offline/offline-mode';
+import { useNeedsConnection, useOfflineMode } from '../../offline/offline-mode';
 import { KeptUnsentNote, UnsentSaved, useRecordUnsentOutflow } from '../../offline/record-unsent';
 import { loadSavedFund } from '../../offline/saved-fund';
 import { unsentOutflowsOf, useUnsent } from '../../offline/unsent';
@@ -97,8 +97,9 @@ function OutflowForm({
 }) {
   const sent = useRef<Mode>(mode);
   const offline = useNeedsConnection();
-  const sendOnce = useSendOnce(actions.record, onEarlier);
+  const keeping = useOfflineMode();
   const unsent = useRecordUnsentOutflow(funds);
+  const sendOnce = useSendOnce(actions.record, onEarlier, keeping ? unsent : undefined);
   const record = offline ? unsent : sendOnce;
   const [state, submit, pending] = useFormAction((previous: FormState, form: FormData) => {
     sent.current = form.get('outflowId') ? { kind: 'edit', outflowId: String(form.get('outflowId')) } : { kind: 'new' };
