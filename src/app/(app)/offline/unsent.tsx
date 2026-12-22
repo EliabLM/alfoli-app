@@ -1,6 +1,6 @@
 'use client';
 
-import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { useRouter } from 'next/navigation';
 import type { Entry } from '@/domain/ledger';
 import type { Unsent, UnsentAnswer } from '@/domain/unsent';
@@ -42,7 +42,10 @@ export function UnsentProvider({ send, children }: { send?: Send; children: Reac
 
   useEffect(() => () => clearTimeout(retry.current), []);
 
+  const wasOnline = useRef(online);
   useEffect(() => {
+    if (online === wasOnline.current) return;
+    wasOnline.current = online;
     if (!online) return;
     failed.current = false;
     setAttempt((count) => count + 1);
@@ -51,7 +54,7 @@ export function UnsentProvider({ send, children }: { send?: Send; children: Reac
   useEffect(() => {
     if (!owner) return;
     let current = true;
-    readUnsent(owner).then((saved) => current && setItems(saved), ignore);
+    readUnsent(owner).then((saved) => current && setItems((shown) => (shown.length === 0 && saved.length === 0 ? shown : saved)), ignore);
     return () => {
       current = false;
     };
@@ -97,7 +100,8 @@ export function UnsentProvider({ send, children }: { send?: Send; children: Reac
     void sendInOrder();
   }, [owner, send, online, items, attempt, router]);
 
-  return <UnsentContext.Provider value={{ items, sending, record }}>{children}</UnsentContext.Provider>;
+  const work = useMemo(() => ({ items, sending, record }), [items, sending, record]);
+  return <UnsentContext.Provider value={work}>{children}</UnsentContext.Provider>;
 }
 
 export function useUnsent(): UnsentWork {
