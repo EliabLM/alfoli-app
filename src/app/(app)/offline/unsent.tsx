@@ -9,7 +9,7 @@ import { changeUnsent, readUnsent, type StoredUnsent } from './unsent-store';
 
 export type Sending = { done: number; total: number };
 
-type Send = (item: Unsent) => Promise<UnsentAnswer>;
+type Send = (item: Unsent, owner: string) => Promise<UnsentAnswer>;
 
 type UnsentWork = {
   items: StoredUnsent[];

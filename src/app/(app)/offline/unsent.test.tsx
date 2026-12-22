@@ -40,7 +40,7 @@ function network(online: boolean) {
   });
 }
 
-function show(send: (item: Unsent) => Promise<UnsentAnswer>) {
+function show(send: (item: Unsent, owner: string) => Promise<UnsentAnswer>) {
   render(
     <OfflineModeProvider enabled owner={OWNER}>
       <UnsentProvider send={send}>
@@ -114,6 +114,14 @@ describe('lo Sin enviar (issue 437)', () => {
     await act(async () => undefined);
     expect(send).toHaveBeenCalledTimes(1);
     expect(saved.lists.get(OWNER)).toHaveLength(3);
+  });
+
+  it('sends each one saying whose it is, the owner of the session', async () => {
+    const send = vi.fn<(sent: Unsent, owner: string) => Promise<UnsentAnswer>>(async () => ({ sent: true, entryId: 'e' }));
+    show(send);
+
+    await vi.waitFor(() => expect(send).toHaveBeenCalledTimes(3));
+    expect(send.mock.calls.map(([, whose]) => whose)).toEqual([OWNER, OWNER, OWNER]);
   });
 
   it('never sends what another person left on the device', async () => {
