@@ -281,7 +281,9 @@ describe('unsent expenses and account transfers', () => {
     expect(offline.rows.map(withoutMark)).toEqual(server.book.rows);
     expect(offline.byAccount).toEqual(server.book.byAccount);
     expect(offline.total).toEqual(server.book.total);
-    expect(offline.relatedParty).toEqual(server.book.relatedParty);
+    expect(offline.relatedParty.rows.map(withoutMark)).toEqual(server.book.relatedParty.rows);
+    expect(offline.relatedParty.total).toEqual(server.book.relatedParty.total);
+    expect(offline.relatedParty.rows.every((row) => row.unsent)).toBe(true);
     expect(offline.titheTotals).toEqual(server.titheTotals);
     expect(offline.overdrawnAccounts).toEqual(server.overdrawnAccounts);
     expect(offline.rows.filter((row) => row.unsent).map(({ id }) => id)).toEqual(movedEntries.map(({ id }) => id));
