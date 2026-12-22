@@ -278,4 +278,21 @@ describe('the open reconciliation without connection (issue 443)', () => {
     expect(send).toHaveBeenCalledTimes(1);
     expect(status()).toBe('Cuadra');
   });
+
+  it('asks for connection to load the opening balances, which are not noted without network', async () => {
+    vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false);
+    const initial = { ...meeting(null), canLoadOpening: true };
+    await act(async () => {
+      render(
+        <OfflineModeProvider enabled owner={OWNER} appVersion="build-1">
+          <UnsentProvider>
+            <ReconciliationView initial={initial} canWrite load={async () => initial} />
+          </UnsentProvider>
+        </OfflineModeProvider>,
+      );
+    });
+
+    expect(screen.getByRole<HTMLButtonElement>('button', { name: 'Cargar saldos iniciales' }).disabled).toBe(true);
+    expect(screen.getByRole<HTMLButtonElement>('button', { name: 'Abrir conciliación' }).disabled).toBe(false);
+  });
 });
