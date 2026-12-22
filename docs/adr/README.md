@@ -52,6 +52,7 @@ Busca la zona que vas a tocar y lee sus ADR antes de cambiar código. Un ADR pue
 - [0090](0090-el-restablecimiento-es-un-servicio-propio-y-el-correo-sale-despues-de-responder.md): El restablecimiento de la clave es un servicio propio, y el correo sale después de responder
 - [0093](0093-la-copia-guardada-vive-en-indexeddb-y-el-service-worker-solo-guarda-la-app.md): La Copia guardada vive en IndexedDB por usuario, y el service worker solo guarda la app
 - [0094](0094-lo-sin-enviar-vive-junto-a-la-copia-y-se-envia-uno-por-uno.md): Lo Sin enviar vive junto a la Copia guardada y se envía uno por uno con su identificador de envío
+- [0097](0097-lo-sin-enviar-se-corrige-y-se-borra-en-el-dispositivo-salvo-mientras-se-envia.md): Lo Sin enviar se corrige y se borra en el dispositivo, salvo lo que va en el envío en curso
 
 ## Servidor y base de datos
 
@@ -118,6 +119,7 @@ Busca la zona que vas a tocar y lee sus ADR antes de cambiar código. Un ADR pue
 - [0092](0092-sin-conexion-se-registra-y-se-concilia-en-el-dispositivo.md): Sin conexión se registra y se concilia en el dispositivo; cerrar pide red
 - [0093](0093-la-copia-guardada-vive-en-indexeddb-y-el-service-worker-solo-guarda-la-app.md): La Copia guardada vive en IndexedDB por usuario, y el service worker solo guarda la app
 - [0094](0094-lo-sin-enviar-vive-junto-a-la-copia-y-se-envia-uno-por-uno.md): Lo Sin enviar vive junto a la Copia guardada y se envía uno por uno con su identificador de envío
+- [0097](0097-lo-sin-enviar-se-corrige-y-se-borra-en-el-dispositivo-salvo-mientras-se-envia.md): Lo Sin enviar se corrige y se borra en el dispositivo, salvo lo que va en el envío en curso
 
 ## Pantallas de Conciliación y Libro
 
@@ -172,6 +174,7 @@ Busca la zona que vas a tocar y lee sus ADR antes de cambiar código. Un ADR pue
 - [0092](0092-sin-conexion-se-registra-y-se-concilia-en-el-dispositivo.md): Sin conexión se registra y se concilia en el dispositivo; cerrar pide red
 - [0093](0093-la-copia-guardada-vive-en-indexeddb-y-el-service-worker-solo-guarda-la-app.md): La Copia guardada vive en IndexedDB por usuario, y el service worker solo guarda la app
 - [0094](0094-lo-sin-enviar-vive-junto-a-la-copia-y-se-envia-uno-por-uno.md): Lo Sin enviar vive junto a la Copia guardada y se envía uno por uno con su identificador de envío
+- [0097](0097-lo-sin-enviar-se-corrige-y-se-borra-en-el-dispositivo-salvo-mientras-se-envia.md): Lo Sin enviar se corrige y se borra en el dispositivo, salvo lo que va en el envío en curso
 
 ## Pantalla Fondos
 
@@ -275,6 +278,7 @@ El resto de `src/app`
 - [0092](0092-sin-conexion-se-registra-y-se-concilia-en-el-dispositivo.md): Sin conexión se registra y se concilia en el dispositivo; cerrar pide red
 - [0093](0093-la-copia-guardada-vive-en-indexeddb-y-el-service-worker-solo-guarda-la-app.md): La Copia guardada vive en IndexedDB por usuario, y el service worker solo guarda la app
 - [0094](0094-lo-sin-enviar-vive-junto-a-la-copia-y-se-envia-uno-por-uno.md): Lo Sin enviar vive junto a la Copia guardada y se envía uno por uno con su identificador de envío
+- [0097](0097-lo-sin-enviar-se-corrige-y-se-borra-en-el-dispositivo-salvo-mientras-se-envia.md): Lo Sin enviar se corrige y se borra en el dispositivo, salvo lo que va en el envío en curso
 
 ## Componentes compartidos
 

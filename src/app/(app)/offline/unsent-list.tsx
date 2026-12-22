@@ -1,12 +1,12 @@
 'use client';
 
-import { useMemo, useState } from 'react';
-import { CircleAlert, Pencil, Trash2 } from 'lucide-react';
+import { useMemo, useState, type ReactNode } from 'react';
+import { Check, CircleAlert, CloudOff, Loader2, Pencil, Trash2 } from 'lucide-react';
 import type { ExpenseInput } from '@/domain/ledger';
 import type { Member } from '@/domain/members';
 import { formatPesos, parsePesos } from '@/domain/money';
 import { clockLabel } from '@/domain/time';
-import { unsentCounts, type UnsentAccountTransfer, type UnsentExpense, type UnsentIncome, type UnsentInput, type UnsentOutflow } from '@/domain/unsent';
+import type { UnsentAccountTransfer, UnsentExpense, UnsentIncome, UnsentInput, UnsentOutflow } from '@/domain/unsent';
 import { Button } from '@/components/ui/button';
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from '@/components/ui/sheet';
 import type { FormState } from '../form-state';
@@ -20,7 +20,8 @@ import { AmountField, asFund, EntryForm, type FundOption } from '../libro/entry-
 import { useFormAction } from '../use-form-action';
 import { useOnAccepted } from '../use-on-answer';
 import { expenseInput, incomeInput, outflowInput, ThisDevice, transferInput } from './record-unsent';
-import { useUnsent } from './unsent';
+import { UnsentChip } from './unsent-chip';
+import { useUnsent, useUnsentReady } from './unsent';
 import type { StoredUnsent } from './unsent-store';
 
 export type UnsentCatalogs = {
@@ -85,11 +86,17 @@ export function unsentSummary(item: StoredUnsent, { funds, accounts, members, li
 export function DiscardUnsentSheet({
   item,
   catalogs,
+  title = '¿Descartar el registro?',
+  confirm = 'Descartar',
+  description = 'No llegó al libro. Si lo descarta, no se podrá recuperar.',
   onClose,
   onDiscard,
 }: {
   item: StoredUnsent | null;
   catalogs: UnsentCatalogs;
+  title?: string;
+  confirm?: string;
+  description?: ReactNode;
   onClose: () => void;
   onDiscard: (item: StoredUnsent) => void;
 }) {
@@ -98,7 +105,7 @@ export function DiscardUnsentSheet({
     <Sheet open={item !== null} onOpenChange={(open) => !open && onClose()}>
       <SheetContent className="top-auto rounded-t-2xl md:top-0 md:rounded-none">
         <SheetHeader>
-          <SheetTitle>¿Descartar el registro?</SheetTitle>
+          <SheetTitle>{title}</SheetTitle>
         </SheetHeader>
         <div className="flex flex-col gap-4 px-4 pb-5 md:px-6">
           {summary && (
@@ -106,10 +113,10 @@ export function DiscardUnsentSheet({
               <b>{summary.who}</b> · {summary.detail.split(' · ')[0]} · {summary.amount}
             </p>
           )}
-          <SheetDescription className="not-sr-only text-[15px]">No llegó al libro. Si lo descarta, no se podrá recuperar.</SheetDescription>
+          <SheetDescription className="not-sr-only text-[15px]">{description}</SheetDescription>
           <div className="flex flex-col gap-2.5">
             <Button variant="destructive" size="lg" onClick={() => item && onDiscard(item)}>
-              Descartar
+              {confirm}
             </Button>
             <Button variant="outline" size="lg" onClick={onClose}>
               Cancelar
@@ -277,12 +284,14 @@ export function CorrectUnsentSheet({
   catalogs,
   title = 'Corregir y reenviar',
   submit = 'Reenviar',
+  description,
   onClose,
 }: {
   item: StoredUnsent | null;
   catalogs: UnsentCatalogs;
   title?: string;
   submit?: string;
+  description?: ReactNode;
   onClose: () => void;
 }) {
   return (
@@ -291,7 +300,13 @@ export function CorrectUnsentSheet({
         <SheetHeader>
           <SheetTitle>{title}</SheetTitle>
         </SheetHeader>
-        <SheetDescription className="px-4 pt-1 md:px-6">Se guarda en este <ThisDevice /> y se envía solo si hay red.</SheetDescription>
+        <SheetDescription className="px-4 pt-1 md:px-6">
+          {description ?? (
+            <>
+              Se guarda en este <ThisDevice /> y se envía solo si hay red.
+            </>
+          )}
+        </SheetDescription>
         {item?.kind === 'ACCOUNT_TRANSFER' && <TransferCorrection key={item.submissionId} item={item} catalogs={catalogs} submit={submit} onClose={onClose} />}
         {item?.kind === 'OUTFLOW' && <OutflowCorrection key={item.submissionId} item={item} catalogs={catalogs} submit={submit} onClose={onClose} />}
         {(item?.kind === 'INCOME' || item?.kind === 'EXPENSE') && <EntryCorrection item={item} catalogs={catalogs} title={title} submit={submit} onClose={onClose} />}
@@ -300,28 +315,77 @@ export function CorrectUnsentSheet({
   );
 }
 
-function Row({ item, catalogs, children }: { item: StoredUnsent; catalogs: UnsentCatalogs; children?: React.ReactNode }) {
+type Place = 'sent' | 'sending' | 'waiting';
+
+function Row({ item, catalogs, number, children }: { item: StoredUnsent; catalogs: UnsentCatalogs; number?: number; children?: React.ReactNode }) {
   const { who, amount, detail, tone } = unsentSummary(item, catalogs);
   return (
-    <li className="flex flex-col gap-2.5 border-t border-border px-4 py-3.5 first:border-t-0">
-      <div className="flex items-baseline justify-between gap-3">
-        <b className="text-[15px] break-words">{who}</b>
-        <span className={cn('font-semibold tabular-nums', tone === 'income' && 'text-income')}>{amount}</span>
+    <li className="flex gap-3 border-t border-border px-4 py-3.5 first:border-t-0">
+      {number !== undefined && (
+        <span aria-hidden="true" className="flex size-7 flex-none items-center justify-center rounded-full border border-border text-[13px] font-semibold">
+          {number}
+        </span>
+      )}
+      <div className="flex min-w-0 flex-1 flex-col gap-2.5">
+        <div className="flex items-baseline justify-between gap-3">
+          <b className="text-[15px] break-words">{who}</b>
+          <span className={cn('font-semibold tabular-nums', tone === 'income' && 'text-income')}>{amount}</span>
+        </div>
+        <p className="text-[13px] text-muted-foreground">{detail}</p>
+        {children}
       </div>
-      <p className="text-[13px] text-muted-foreground">{detail}</p>
-      {children}
     </li>
   );
 }
 
+const STATUS_CLASS = 'inline-flex w-fit items-center gap-1 rounded-full px-2.5 py-0.5 text-xs font-semibold';
+
+function SendingStatus({ place, refused }: { place: Place; refused: boolean }) {
+  if (refused) return <span className={cn(STATUS_CLASS, 'bg-destructive-soft text-destructive')}>No se envió</span>;
+  if (place === 'sent') {
+    return (
+      <span className={cn(STATUS_CLASS, 'bg-accent text-income')}>
+        <Check aria-hidden="true" className="size-3" />
+        Enviado
+      </span>
+    );
+  }
+  if (place === 'sending') {
+    return (
+      <span className={cn(STATUS_CLASS, 'bg-info-soft text-info')}>
+        <Loader2 aria-hidden="true" className="size-3 animate-spin motion-reduce:animate-none" />
+        Enviando…
+      </span>
+    );
+  }
+  return <span className={cn(STATUS_CLASS, 'bg-secondary text-muted-foreground')}>En espera</span>;
+}
+
+function EmptyList() {
+  return (
+    <div className="flex flex-col items-center gap-2 rounded-xl border border-border bg-card px-4 py-8 text-center">
+      <span className="flex size-12 items-center justify-center rounded-full bg-accent text-income">
+        <Check aria-hidden="true" className="size-6" />
+      </span>
+      <h2 className="font-sans text-[16px] font-semibold">Nada sin enviar</h2>
+      <p className="text-sm text-muted-foreground">
+        Todo lo hecho en este <ThisDevice /> ya llegó al libro.
+      </p>
+    </div>
+  );
+}
+
 export function UnsentList(catalogs: UnsentCatalogs) {
-  const { items, discard } = useUnsent();
+  const { items, sending, discard } = useUnsent();
+  const ready = useUnsentReady();
   const [correcting, setCorrecting] = useState<string | null>(null);
   const [discarding, setDiscarding] = useState<string | null>(null);
-  const { rejected, waiting } = unsentCounts(items);
-  const refused = items.filter((item) => item.errors);
+  const batch = sending?.batch ?? [];
+  const inBatch = new Set(batch.map(({ submissionId }) => submissionId));
+  const refused = items.filter((item) => item.errors && !inBatch.has(item.submissionId));
   const kept = items.filter((item) => !item.errors);
   const find = (id: string | null) => items.find((item) => item.submissionId === id) ?? null;
+  const placeOf = (index: number): Place => (!sending ? 'waiting' : index < sending.done ? 'sent' : index === sending.done ? 'sending' : 'waiting');
   return (
     <main className="mx-auto flex max-w-3xl flex-col gap-4 px-4 py-6 md:px-8 md:py-8">
       <header className="flex flex-col gap-1">
@@ -331,13 +395,13 @@ export function UnsentList(catalogs: UnsentCatalogs) {
         </p>
       </header>
 
-      {items.length === 0 && <p className="rounded-xl border border-border bg-card px-4 py-6 text-center text-muted-foreground">Nada sin enviar.</p>}
+      {ready && items.length === 0 && !sending && <EmptyList />}
 
-      {rejected > 0 && (
+      {refused.length > 0 && (
         <section aria-label="No se pudo enviar" className="overflow-hidden rounded-xl border border-destructive bg-card">
           <h2 className="flex items-center gap-2 border-b border-border px-4 py-3 font-sans text-[15px] font-semibold text-destructive">
             <CircleAlert aria-hidden="true" className="size-[18px]" />
-            {`No se pudo enviar (${rejected})`}
+            {`No se pudo enviar (${refused.length})`}
           </h2>
           <ul>
             {refused.map((item) => (
@@ -361,21 +425,77 @@ export function UnsentList(catalogs: UnsentCatalogs) {
         </section>
       )}
 
-      {waiting > 0 && (
-        <section aria-label="Esperando envío" className="overflow-hidden rounded-xl border border-border bg-card">
-          <h2 className="border-b border-border px-4 py-3 font-sans text-[15px] font-semibold">{`Esperando envío (${waiting})`}</h2>
+      {sending && (
+        <section aria-label="Enviando en orden" className="overflow-hidden rounded-xl border border-border bg-card">
+          <h2 className="px-4 pt-3 font-sans text-[15px] font-semibold">Enviando en orden</h2>
+          <p className="border-b border-border px-4 pb-3 text-[13px] text-muted-foreground">Del más viejo al más nuevo.</p>
           <ul>
-            {kept.map((item) => (
-              <Row key={item.submissionId} item={item} catalogs={catalogs} />
+            {batch.map((item, index) => (
+              <Row key={item.submissionId} item={item} catalogs={catalogs} number={index + 1}>
+                <SendingStatus place={placeOf(index)} refused={Boolean(find(item.submissionId)?.errors)} />
+              </Row>
             ))}
           </ul>
         </section>
       )}
 
-      <CorrectUnsentSheet item={find(correcting)} catalogs={catalogs} onClose={() => setCorrecting(null)} />
+      {!sending && kept.length > 0 && (
+        <section aria-label="Por enviar" className="overflow-hidden rounded-xl border border-border bg-card">
+          <h2 className="px-4 pt-3 font-sans text-[15px] font-semibold">{`Por enviar (${kept.length})`}</h2>
+          <p className="border-b border-border px-4 pb-3 text-[13px] text-muted-foreground">Del más viejo al más nuevo.</p>
+          <ul>
+            {kept.map((item, index) => (
+              <Row key={item.submissionId} item={item} catalogs={catalogs} number={index + 1}>
+                <UnsentChip className="w-fit">
+                  <CloudOff aria-hidden="true" className="size-3" />
+                  Sin enviar
+                </UnsentChip>
+                <div className="flex flex-wrap items-center gap-2">
+                  <Button variant="outline" onClick={() => setCorrecting(item.submissionId)}>
+                    <Pencil aria-hidden="true" />
+                    Corregir
+                  </Button>
+                  <Button variant="ghost" className="text-destructive hover:bg-destructive-soft" onClick={() => setDiscarding(item.submissionId)}>
+                    <Trash2 aria-hidden="true" />
+                    Borrar
+                  </Button>
+                </div>
+              </Row>
+            ))}
+          </ul>
+        </section>
+      )}
+
+      <CorrectUnsentSheet
+        item={find(correcting)}
+        catalogs={catalogs}
+        {...(find(correcting)?.errors
+          ? {}
+          : {
+              title: 'Corregir el registro',
+              submit: 'Guardar cambios',
+              description: (
+                <>
+                  Todavía no se ha enviado: el cambio se guarda en este <ThisDevice /> y se envía con lo demás.
+                </>
+              ),
+            })}
+        onClose={() => setCorrecting(null)}
+      />
       <DiscardUnsentSheet
         item={find(discarding)}
         catalogs={catalogs}
+        {...(find(discarding)?.errors
+          ? {}
+          : {
+              title: '¿Borrar este registro?',
+              confirm: 'Borrar',
+              description: (
+                <>
+                  Todavía no llegó al libro: se borra de este <ThisDevice /> y no se envía.
+                </>
+              ),
+            })}
         onClose={() => setDiscarding(null)}
         onDiscard={async (item) => {
           await discard(item.submissionId);
