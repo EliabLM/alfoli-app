@@ -6,7 +6,7 @@ import type { ExpenseInput } from '@/domain/ledger';
 import type { Member } from '@/domain/members';
 import { formatPesos, parsePesos } from '@/domain/money';
 import { clockLabel } from '@/domain/time';
-import { unsentCounts, type UnsentAccountTransfer, type UnsentExpense, type UnsentIncome, type UnsentInput, type UnsentOutflow } from '@/domain/unsent';
+import type { UnsentAccountTransfer, UnsentExpense, UnsentIncome, UnsentInput, UnsentOutflow } from '@/domain/unsent';
 import { Button } from '@/components/ui/button';
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from '@/components/ui/sheet';
 import type { FormState } from '../form-state';
