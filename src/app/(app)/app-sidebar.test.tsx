@@ -5,7 +5,8 @@ import { isSidebarOpen, SIDEBAR_COOKIE } from '@/lib/sidebar-state';
 import { AppSidebar } from './app-sidebar';
 import { navigationFor } from './navigation';
 
-const { location, router, signOut } = vi.hoisted(() => ({
+const { location, router, signOut, loadPage } = vi.hoisted(() => ({
+  loadPage: vi.fn(),
   location: { pathname: '/libro' },
   router: { replace: vi.fn(), refresh: vi.fn(), push: vi.fn(), prefetch: vi.fn() },
   signOut: vi.fn(async () => ({})),
@@ -14,6 +15,7 @@ const { location, router, signOut } = vi.hoisted(() => ({
 vi.mock('next/navigation', () => ({ usePathname: () => location.pathname, useRouter: () => router }));
 
 vi.mock('@/lib/auth-client', () => ({ authClient: { signOut } }));
+vi.mock('@/lib/load-page', () => ({ loadPage }));
 
 const USER = { name: 'Lucía Vargas', email: 'lucia.vargas@correo.com' };
 
@@ -216,7 +218,7 @@ describe('AppSidebar: the foot (ALF-35)', () => {
       fireEvent.click(foot().getByRole('button', { name: 'Cerrar sesión' }));
     });
     expect(signOut).toHaveBeenCalledOnce();
-    expect(router.replace).toHaveBeenCalledWith('/login');
+    expect(loadPage).toHaveBeenCalledWith('/login');
   });
 });
 
