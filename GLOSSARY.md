@@ -286,6 +286,10 @@ _Avoid_: petición, solicitud, transacción
 Lo que el tesorero hizo en un dispositivo sin conexión, o con una señal que no respondió, y todavía no llegó al servidor: un **Envío**, un miembro nuevo o un cambio de la conciliación abierta. Se corrige o se borra en ese dispositivo y se envía solo al volver la red, en el orden en que se hizo. Las cifras del dispositivo ya lo suman, con una marca. Si el servidor lo rechaza, sigue sin enviar con su motivo, hasta que el tesorero lo corrija o lo descarte. Mientras un dispositivo tenga algo sin enviar, desde ahí no se cierra la conciliación. No es un **Pendiente**: un pendiente ya está en el libro. Va detrás del flag `offline-mode`. En el código es `Unsent`, guardado en el almacén `sin-enviar` de la base `alfoli-copia`, y lo recibe `receiveUnsent` (ADR 0094).
 _Avoid_: pendiente, en cola, borrador, offline
 
+**Aviso al cerrar sesión**:
+Pregunta «¿Cerrar sesión?» que sale cuando el dispositivo tiene algo **Sin enviar** de quien cierra: dice cuántos son y que, si cierra, se borran y no llegan al libro. «Seguir en Alfolí» no borra nada; «Cerrar sesión y borrarlos» borra la **Copia guardada** y lo Sin enviar de esa persona. Si la sesión vence en vez de cerrarse, lo Sin enviar se conserva hasta que la misma persona vuelva a entrar; el servidor rechaza un envío cuyo dueño no es la sesión. En el código es `SignOutNotice` (`useSignOut`, `leaveSavedCopy`; ADR 0094).
+_Avoid_: confirmación de salida, advertencia de pérdida
+
 **Hora del dispositivo**:
 La hora en que el tesorero registró algo sin conexión, según el dispositivo. La Bitácora la guarda junto a la hora en que llegó al servidor y dice «Registrado sin conexión a las 9:40 a. m., enviado a las 12:15 p. m.». En el código es `deviceAt` (columna `device_at` de `audit_logs`).
 _Avoid_: hora local, hora offline
@@ -295,7 +299,7 @@ La app abierta desde el ícono de la pantalla de inicio, sin la barra del navega
 _Avoid_: PWA, app nativa
 
 **Copia guardada**:
-Lo que el dispositivo guarda para abrir Alfolí sin conexión: los catálogos, los pendientes, los saldos, la conciliación abierta con su reparto, la última acta cerrada y lo que se abrió con red. Cada pantalla dice de qué hora es. Se borra al cerrar sesión.
+Lo que el dispositivo guarda para abrir Alfolí sin conexión: los catálogos, los pendientes, los saldos, la conciliación abierta con su reparto, la última acta cerrada y lo que se abrió con red. Cada pantalla dice de qué hora es. Se borra al cerrar sesión, después del **Aviso al cerrar sesión** si hay algo **Sin enviar**.
 _Avoid_: caché, copia local, respaldo
 
 **Necesita conexión**:

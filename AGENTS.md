@@ -154,6 +154,7 @@ Antes de trabajar, lee `GLOSSARY.md` y `docs/agents/` (issue tracker, etiquetas 
 | Copia guardada | `SavedCopy` (IndexedDB `alfoli-copia`; `LedgerCopy`, `ledgerCopyPart`, `savedLedgerPage`, `copyTimeLabel`; flag `offline-mode`; página `/sin-conexion`, service worker `/sw.js`) |
 | Barra «Sin conexión» | `ConnectionBar` |
 | Sin enviar | `Unsent` (`planUnsent`, `bookWithUnsent`, `homeWithUnsent`; almacén `sin-enviar` de `alfoli-copia`, `UnsentProvider`; `sendUnsentAction`, `receiveUnsent`; ADR 0094) |
+| Aviso al cerrar sesión | `SignOutNotice` (`useSignOut`, `leaveSavedCopy`; el dueño del envío va a `receiveUnsent`; ADR 0094) |
 | Hora del dispositivo | `deviceAt` (columna `device_at` de `AuditLog`; `offlineNote`) |
 | Necesita conexión | `NEEDS_CONNECTION` (`OnlineButton`, `OnlineLinkButton`, `OnlineLink`) |
 | Evidencia del PR | `PrEvidence` (`checkPrEvidence`; `checkCommitLines`, las líneas de commit; check `evidencia-pr`; `scripts/ci`) |
