@@ -128,7 +128,7 @@ describe('the open reconciliation laid over the Copia guardada', () => {
     expect(view).toMatchObject({ id: open.id, title: open.title, attendeeIds: ['u-te'] });
     expect(view?.countedCash.counted).toBe(3_000_000n);
     expect(view?.differences).toEqual(accountDifferences(entries, accounts, open.noted, general.id));
-    expect(marks).toEqual({ opened: false, title: false, attendees: false, countedCash: false, realMoney: [], income: 0n, expense: 0n });
+    expect(marks).toEqual({ opened: false, title: false, attendees: false, countedCash: false, realMoney: [], distribution: false, income: 0n, expense: 0n, tithes: 0n });
   });
 
   it('takes each unsent part over the copy and marks it, with what the unsent entries add', () => {
@@ -142,7 +142,7 @@ describe('the open reconciliation laid over the Copia guardada', () => {
 
     expect(view).toMatchObject({ title: 'Reunión del domingo', attendeeIds: ['u-te', 'u-pa'] });
     expect(view?.differences.find((line) => line.accountId === 'a-ne')).toMatchObject({ real: 5_000_000n, note: 'Contado' });
-    expect(marks).toEqual({ opened: false, title: true, attendees: true, countedCash: false, realMoney: ['a-ne'], income: 53_200_000n, expense: 0n });
+    expect(marks).toEqual({ opened: false, title: true, attendees: true, countedCash: false, realMoney: ['a-ne'], distribution: false, income: 53_200_000n, expense: 0n, tithes: 12_000_000n });
   });
 
   it('opens it on the device when the copy has none, with the title and fortnight the server would give', () => {

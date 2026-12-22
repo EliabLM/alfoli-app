@@ -1,5 +1,6 @@
 import type { MoneyAccount } from './accounts';
 import { countedCashCheck, planCountedCash, type CountedCash } from './count';
+import type { DistributionLineInput, OpenDistribution } from './distribution';
 import { fortnightSummary, type FortnightSummary } from './fortnight-summary';
 import type { Fund, Rejection } from './funds';
 import { bookAmount, generalFund, type Entry } from './ledger';
@@ -28,7 +29,8 @@ export type MeetingPart =
   | { part: 'TITLE'; title: string }
   | { part: 'ATTENDEES'; attendeeIds: string[] }
   | { part: 'COUNTED_CASH'; amount: string }
-  | { part: 'REAL_MONEY'; accountId: string; amount: string; note: string };
+  | { part: 'REAL_MONEY'; accountId: string; amount: string; note: string }
+  | { part: 'DISTRIBUTION'; lines: DistributionLineInput[] };
 
 export type MeetingPartInput = MeetingPart & { reconciliationId: string; copyAt: Date };
 
@@ -36,7 +38,12 @@ export type UnsentMeeting = { kind: 'MEETING'; submissionId: string; deviceAt: D
 
 export type OpenCopy = Reconciliation & { attendeeIds: string[]; counted: Cents | null; noted: NotedMoney };
 
+export type DistributionCopy = Pick<OpenDistribution, 'saved' | 'fromPrevious' | 'lines' | 'lineItems' | 'ministries'> & {
+  balances: Record<string, Cents>;
+};
+
 export type MeetingCopy = {
+  distribution: DistributionCopy | null;
   open: OpenCopy | null;
   pending: Entry[];
   balances: Record<string, Cents>;
@@ -55,15 +62,26 @@ export type OpenMeeting = Reconciliation & {
   countedCash: CountedCash;
   summary: FortnightSummary;
   differences: AccountDifference[];
+  distribution: OpenDistribution | null;
 };
 
-export type MeetingMarks = { opened: boolean; title: boolean; attendees: boolean; countedCash: boolean; realMoney: string[]; income: Cents; expense: Cents };
+export type MeetingMarks = {
+  opened: boolean;
+  title: boolean;
+  attendees: boolean;
+  countedCash: boolean;
+  realMoney: string[];
+  distribution: boolean;
+  income: Cents;
+  expense: Cents;
+  tithes: Cents;
+};
 
 export type MeetingView = { open: OpenMeeting | null; marks: MeetingMarks };
 
 export type CloseBlock = 'OFFLINE' | 'SENDING' | 'REJECTED' | 'WAITING' | null;
 
-export type OverwrittenPart = MeetingPart['part'] | 'DISTRIBUTION';
+export type OverwrittenPart = MeetingPart['part'];
 
 export type Overwritten = { part: OverwrittenPart; changedAt: Date; before: string; after: string; account?: string };
 
@@ -75,6 +93,7 @@ export function meetingCopy(input: {
   people: readonly ChurchPerson[];
   open: OpenCopy | null;
   lastClosed: TitheTotals['previous']['closed'];
+  distribution?: OpenDistribution | null;
 }): MeetingCopy {
   const { entries, funds, accounts, members, people, open, lastClosed } = input;
   const compared = open ? comparedFund(open, funds) : generalFund(funds)?.id;
@@ -88,6 +107,7 @@ export function meetingCopy(input: {
     accounts: [...accounts],
     members: [...members],
     people: [...people],
+    distribution: null,
   };
 }
 
@@ -138,7 +158,7 @@ function withPart(open: OpenCopy, input: MeetingPart, accounts: readonly MoneyAc
   }
 }
 
-const NO_MARKS = { opened: false, title: false, attendees: false, countedCash: false, realMoney: [] as string[] };
+const NO_MARKS = { opened: false, title: false, attendees: false, countedCash: false, realMoney: [] as string[], distribution: false, tithes: 0n };
 
 export function meetingWithUnsent(copy: MeetingCopy, entries: readonly Entry[], parts: readonly UnsentMeeting[]): MeetingView {
   const amounts = entries.map(bookAmount);
@@ -168,6 +188,7 @@ export function meetingWithUnsent(copy: MeetingCopy, entries: readonly Entry[], 
       countedCash: countedCashCheck(copy.funds, pending, counted, copy.accounts),
       summary: { ...fresh, previous: copy.previous, total: fresh.fortnight + copy.previous.balance },
       differences: differencesFrom(book, copy.accounts, noted),
+      distribution: null,
     },
     marks: {
       opened: Boolean(opening),
@@ -175,6 +196,8 @@ export function meetingWithUnsent(copy: MeetingCopy, entries: readonly Entry[], 
       attendees: touched('ATTENDEES'),
       countedCash: touched('COUNTED_CASH'),
       realMoney: [...new Set(mine.flatMap((item) => (item.input.part === 'REAL_MONEY' ? [item.input.accountId] : [])))],
+      distribution: touched('DISTRIBUTION'),
+      tithes: 0n,
       ...moved,
     },
   };
@@ -196,6 +219,8 @@ export function planMeetingPart(copy: MeetingCopy, open: OpenMeeting | null, par
     }
     case 'ATTENDEES':
       return taken(planAttendees(open, copy.people, part.attendeeIds));
+    case 'DISTRIBUTION':
+      return { ok: true };
   }
 }
 

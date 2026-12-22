@@ -41,6 +41,8 @@ async function receiveMeeting(db: Db, userId: string, { input, deviceAt }: Unsen
         return noteCountedCash(db, userId, { ...target, amount: input.amount }, recorded);
       case 'REAL_MONEY':
         return noteRealMoney(db, userId, { ...target, accountId: input.accountId, amount: input.amount, note: input.note }, recorded);
+      case 'DISTRIBUTION':
+        return Promise.resolve(null);
     }
   };
   return { reconciliationId, overwritten: await save() };

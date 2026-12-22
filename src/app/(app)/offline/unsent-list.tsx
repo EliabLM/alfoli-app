@@ -59,6 +59,7 @@ function meetingSummary(input: MeetingPart, accountName: (id: string) => string 
   if (input.part === 'TITLE') return line('Título de la conciliación', '', input.title);
   if (input.part === 'ATTENDEES') return line('Presentes', '', input.attendeeIds.length === 1 ? '1 presente' : `${input.attendeeIds.length} presentes`);
   if (input.part === 'COUNTED_CASH') return line('Efectivo contado', pesos(input.amount));
+  if (input.part === 'DISTRIBUTION') return line('Conciliación', '');
   return line(`Plata real · ${accountName(input.accountId) ?? 'Cuenta'}`, pesos(input.amount));
 }
 
