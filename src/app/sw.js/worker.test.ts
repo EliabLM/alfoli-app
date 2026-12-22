@@ -182,6 +182,16 @@ describe('the service worker', () => {
     expect(world.skipWaiting).toHaveBeenCalled();
   });
 
+  it('does not take over by itself: a new version waits until the app asks for it', async () => {
+    world = startWorker('v4', [`${CACHE_PREFIX}v3`]);
+    await world.dispatch('install');
+    await world.dispatch('activate');
+
+    expect(world.skipWaiting).not.toHaveBeenCalled();
+    await world.dispatch('message', { data: 'otra-cosa' });
+    expect(world.skipWaiting).not.toHaveBeenCalled();
+  });
+
   it('is a script that stands alone, with its version', () => {
     expect(serviceWorkerScript('abc123')).toContain('"abc123"');
     expect(() => startWorker('otra')).not.toThrow();
