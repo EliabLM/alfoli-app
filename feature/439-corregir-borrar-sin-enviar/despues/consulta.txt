@@ -1,0 +1,7 @@
+SELECT concept, amount, type FROM entries WHERE type = 'INCOME' ORDER BY amount
+
+concept             | amount    | type
+--------------------+-----------+-------
+Ofrenda de la tarde | 38000.00  | INCOME
+Ofrenda del culto   | 450000.00 | INCOME
+(2 filas)
