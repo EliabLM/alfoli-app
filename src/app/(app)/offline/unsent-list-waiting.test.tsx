@@ -9,10 +9,13 @@ import { unsentEntriesOf, UnsentProvider, useUnsent } from './unsent';
 import { UnsentList } from './unsent-list';
 import type { StoredUnsent } from './unsent-store';
 
-const saved = vi.hoisted(() => ({ lists: new Map<string, StoredUnsent[]>() }));
+const saved = vi.hoisted(() => ({ lists: new Map<string, StoredUnsent[]>(), gate: Promise.resolve() as Promise<void> }));
 
 vi.mock('./unsent-store', () => ({
-  readUnsent: async (owner: string) => saved.lists.get(owner) ?? [],
+  readUnsent: async (owner: string) => {
+    await saved.gate;
+    return saved.lists.get(owner) ?? [];
+  },
   changeUnsent: async (owner: string, change: (items: StoredUnsent[]) => StoredUnsent[]) => {
     const next = change(saved.lists.get(owner) ?? []);
     saved.lists.set(owner, next);
@@ -77,6 +80,7 @@ type Send = (item: Unsent, owner?: string) => Promise<UnsentAnswer>;
 
 beforeEach(() => {
   online.value = false;
+  saved.gate = Promise.resolve();
   vi.spyOn(navigator, 'onLine', 'get').mockImplementation(() => online.value);
   saved.lists = new Map([[OWNER, [expense, income, transfer, outflow]]]);
 });
@@ -119,6 +123,22 @@ describe('the Sin enviar list without network (issue 439)', () => {
     expect(await screen.findByText('Nada sin enviar')).toBeTruthy();
     expect(paragraph(/Todo lo hecho en este .* ya llegó al libro\./)).toBeTruthy();
     expect(screen.queryByText(/Por enviar/)).toBeNull();
+  });
+
+  it('does not say Nada sin enviar before the device has answered what it keeps', async () => {
+    let answer!: () => void;
+    saved.gate = new Promise<void>((resolve) => {
+      answer = resolve;
+    });
+    show();
+
+    await act(async () => undefined);
+    expect(screen.queryByText('Nada sin enviar')).toBeNull();
+    expect(screen.queryByText('Por enviar (4)')).toBeNull();
+
+    await act(async () => answer());
+    expect(await screen.findByText('Por enviar (4)')).toBeTruthy();
+    expect(screen.queryByText('Nada sin enviar')).toBeNull();
   });
 
   it.each([
