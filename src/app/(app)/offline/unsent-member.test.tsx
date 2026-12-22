@@ -295,20 +295,23 @@ describe('the Sin enviar screen with a member (issue 440)', () => {
   const show = () =>
     render(
       <OfflineModeProvider enabled owner={OWNER}>
-        <UnsentProvider send={vi.fn(() => new Promise<UnsentAnswer>(() => undefined))}>
+        <UnsentProvider>
           <UnsentList {...catalogs} />
         </UnsentProvider>
       </OfflineModeProvider>,
     );
 
-  it('shows the new member by name, with its tithe naming it, in the order they will go', async () => {
+  it('shows the new member by name, with its tithe naming it, in the order they will go, and offers to delete it but not to correct it', async () => {
     saved.lists = new Map([[OWNER, [member(), tithe(LOCAL)]]]);
     show();
 
-    expect(await screen.findByText('Esperando envío (2)')).toBeTruthy();
+    expect(await screen.findByText('Por enviar (2)')).toBeTruthy();
     expect(screen.getByText('Miembro nuevo · Persona')).toBeTruthy();
-    const names = screen.getAllByRole('listitem').map((row) => row.querySelector('b')?.textContent);
-    expect(names).toEqual(['Ríos Patiño', 'Ríos Patiño']);
+    const rows = screen.getAllByRole('listitem');
+    expect(rows.map((row) => row.querySelector('b')?.textContent)).toEqual(['Ríos Patiño', 'Ríos Patiño']);
+    expect(within(rows[0]).queryByRole('button', { name: 'Corregir' })).toBeNull();
+    expect(within(rows[0]).getByRole('button', { name: 'Borrar' })).toBeTruthy();
+    expect(within(rows[1]).getByRole('button', { name: 'Corregir' })).toBeTruthy();
   });
 
   it('says what waits for a rejected member, and offers only to discard that member', async () => {
@@ -317,6 +320,7 @@ describe('the Sin enviar screen with a member (issue 440)', () => {
 
     expect(await screen.findByText('No se pudo enviar (1)')).toBeTruthy();
     expect(screen.getByText(REASON)).toBeTruthy();
+    expect(screen.getByText('Por enviar (1)')).toBeTruthy();
     expect(screen.getByText('Espera a que se resuelva el miembro «Ríos Patiño».')).toBeTruthy();
     expect(screen.queryByRole('button', { name: 'Corregir y reenviar' })).toBeNull();
     expect(screen.getByRole('button', { name: 'Descartar' })).toBeTruthy();
