@@ -125,3 +125,24 @@ describe('the book of the fund General (issue 173)', () => {
     expect(screen.getByText('−$100.000')).toBeTruthy();
   });
 });
+
+describe('what is unsent in the book (issue 437)', () => {
+  const unsent = row({ id: 'u1', type: 'INCOME', concept: 'Ofrenda del culto', income: 41_200_000n, expense: null, net: 41_200_000n, unsent: true });
+
+  it('is marked «Sin enviar» on a phone and does not open to edit', () => {
+    render(<EntriesByDay days={[{ date: '2026-12-05', rows: [unsent] }]} today="2026-12-09" canWrite />);
+
+    expect(screen.getAllByText('Sin enviar').length).toBeGreaterThan(0);
+    expect(screen.queryByText('Pendiente')).toBeNull();
+    expect(screen.queryByRole('link')).toBeNull();
+  });
+
+  it('is marked «Sin enviar» in its state on a desktop, without the link to edit', () => {
+    render(<EntriesTable rows={[unsent, row({})]} canWrite />);
+
+    const [, first, second] = screen.getAllByRole('row');
+    expect(within(first).getByText('Sin enviar')).toBeTruthy();
+    expect(within(first).queryByRole('link')).toBeNull();
+    expect(within(second).getByText('Pendiente')).toBeTruthy();
+  });
+});
