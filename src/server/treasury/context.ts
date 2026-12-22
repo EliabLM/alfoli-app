@@ -69,7 +69,7 @@ export type WriteContext = {
   log: (entry: Omit<AuditEntry, 'churchId' | 'userId'>) => Promise<void>;
 };
 
-export type Recorded = { deviceAt?: Date };
+export type Recorded = { deviceAt?: Date; copyAt?: Date };
 
 export function asTreasurer<T>(db: Db, userId: string, fn: (context: WriteContext) => Promise<T>, { deviceAt }: Recorded = {}): Promise<T> {
   return inActiveChurchOf(db, userId, async ({ tx, churchId, role }) => {

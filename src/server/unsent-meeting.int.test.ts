@@ -117,6 +117,7 @@ describe('opening the reconciliation without connection (issue 443)', () => {
 describe('each part noted without connection (issue 443)', () => {
   it('saves the title, the attendees, the counted cash and the real money, with the device time', async () => {
     const { id } = await openReconciliation(db, a.treasurerId);
+    const copyAt = new Date();
 
     for (const part of [
       { part: 'TITLE', title: 'Reunión del domingo' },
@@ -124,7 +125,7 @@ describe('each part noted without connection (issue 443)', () => {
       { part: 'COUNTED_CASH', amount: '2.158.000' },
       { part: 'REAL_MONEY', accountId: a.nequiId, amount: '400.000', note: 'Según el extracto' },
     ] satisfies MeetingPart[]) {
-      expect(await receive(meeting(id, part))).toEqual({ sent: true, entryId: id });
+      expect(await receive(meeting(id, part, copyAt))).toEqual({ sent: true, entryId: id });
     }
 
     const { open } = await getReconciliations(db, a.pastorId);

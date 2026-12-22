@@ -186,10 +186,10 @@ export function planClose(
     return reject(REAL_MONEY_MISSING);
   }
 
-  const attendees = [...new Set(attendeeIds.map((id) => id.trim()).filter(Boolean))];
+  const planned = planAttendees(reconciliation, people, attendeeIds);
+  if (!planned.ok) return planned;
+  const { attendeeIds: attendees, attendees: present } = planned;
   if (attendees.length === 0) return reject('Falta marcar quiénes estuvieron presentes en la reunión.');
-  const present = attendees.flatMap((id) => people.filter((person) => person.userId === id));
-  if (present.length !== attendees.length) return reject('Uno de los presentes no es de la iglesia.');
 
   const taken = pendingEntries(entries);
   const date = reconciliation.opening ? balancesDate(taken) : null;
@@ -201,6 +201,19 @@ export function planClose(
     fortnight: date ? fortnightOf(date) : reconciliation.fortnight,
     balancesDate: date,
   };
+}
+
+export function planAttendees(
+  reconciliation: Pick<Reconciliation, 'status'> | null,
+  people: readonly ChurchPerson[],
+  attendeeIds: readonly string[],
+): { ok: true; attendeeIds: string[]; attendees: Attendee[] } | Rejection {
+  const rejection = openRejection(reconciliation);
+  if (rejection) return rejection;
+  const attendees = [...new Set(attendeeIds.map((id) => id.trim()).filter(Boolean))];
+  const present = attendees.flatMap((id) => people.filter((person) => person.userId === id));
+  if (present.length !== attendees.length) return reject('Uno de los presentes no es de la iglesia.');
+  return { ok: true, attendeeIds: attendees, attendees: present.map(({ userId, name }) => ({ userId, name })) };
 }
 
 export type RealMoney = { amount: Cents; note: string | null };

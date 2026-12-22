@@ -10,8 +10,8 @@ import {
   comparedBalances,
   comparedFund,
   differencesFrom,
-  openRejection,
   pendingEntries,
+  planAttendees,
   planOpen,
   planRealMoney,
   planTitleChange,
@@ -180,8 +180,6 @@ export function meetingWithUnsent(copy: MeetingCopy, entries: readonly Entry[], 
   };
 }
 
-const NOT_OURS = 'Uno de los presentes no es de la iglesia.';
-
 export function planMeetingPart(copy: MeetingCopy, open: OpenMeeting | null, part: MeetingPart, now: Date): { ok: true } | Rejection {
   const taken = (planned: { ok: true } | Rejection): { ok: true } | Rejection => (planned.ok ? { ok: true } : planned);
   switch (part.part) {
@@ -196,12 +194,8 @@ export function planMeetingPart(copy: MeetingCopy, open: OpenMeeting | null, par
       const accounts = copy.accounts.map((account) => (listed.has(account.id) ? { ...account, active: true } : account));
       return taken(planRealMoney(open, part, accounts, []));
     }
-    case 'ATTENDEES': {
-      const rejection = openRejection(open);
-      if (rejection) return rejection;
-      const people = new Set(copy.people.map((person) => person.userId));
-      return part.attendeeIds.every((id) => people.has(id)) ? { ok: true } : { ok: false, errors: [NOT_OURS] };
-    }
+    case 'ATTENDEES':
+      return taken(planAttendees(open, copy.people, part.attendeeIds));
   }
 }
 
