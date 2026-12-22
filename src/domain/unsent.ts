@@ -41,7 +41,9 @@ export type UnsentEntryItem = UnsentIncome | UnsentExpense | UnsentAccountTransf
 
 export type Unsent = UnsentEntryItem | UnsentOutflow;
 
-export type UnsentItem = Unsent & { entry: Entry; errors?: string[] };
+export type UnsentItem = Unsent & { entry?: Entry; outflow?: Outflow; errors?: string[] };
+
+export type UnsentInput = Unsent['input'];
 
 export type UnsentCounts = { waiting: number; rejected: number; total: number };
 
@@ -74,26 +76,6 @@ export function planUnsent(catalogs: UnsentCatalogs, item: UnsentEntryItem): { o
   const planned = plannedEntry(catalogs, item);
   if (!planned.ok) return planned;
   return { ok: true, entry: { ...planned.entry, id: item.submissionId, recordedAt: item.deviceAt, reconciliationId: null } };
-}
-
-export function unsentCounts(items: readonly UnsentItem[]): UnsentCounts {
-  const rejected = items.filter((item) => item.errors).length;
-  return { waiting: items.length - rejected, rejected, total: items.length };
-}
-
-export function correctUnsent(items: readonly UnsentItem[], submissionId: string, catalogs: UnsentCatalogs, input: IncomeInput): Correction {
-  const current = items.find((item) => item.submissionId === submissionId);
-  if (!current) return { ok: false, errors: ['Ese registro ya no está sin enviar.'] };
-  const { errors, ...kept } = current;
-  void errors;
-  const corrected: Unsent = { ...kept, input };
-  const planned = planUnsent(catalogs, corrected);
-  if (!planned.ok) return planned;
-  return { ok: true, items: items.map((item) => (item === current ? { ...kept, input, entry: planned.entry } : item)) };
-}
-
-export function discardUnsent(items: readonly UnsentItem[], submissionId: string): UnsentItem[] {
-  return items.filter((item) => item.submissionId !== submissionId);
 }
 
 export function planUnsentOutflow(funds: readonly Fund[], item: UnsentOutflow): { ok: true; outflow: Outflow } | Rejection {
@@ -149,6 +131,33 @@ export function fundBookWithUnsent(copy: FundLedgerCopy, outflows: readonly Outf
   });
   const balance = copy.book.balance - removed;
   return { ...copy, sources, book: { rows: rows.reverse(), balance, negative: balance < 0n } };
+}
+
+export function unsentCounts(items: readonly UnsentItem[]): UnsentCounts {
+  const rejected = items.filter((item) => item.errors).length;
+  return { waiting: items.length - rejected, rejected, total: items.length };
+}
+
+export function correctUnsent(items: readonly UnsentItem[], submissionId: string, catalogs: UnsentCatalogs, input: UnsentInput): Correction {
+  const current = items.find((item) => item.submissionId === submissionId);
+  if (!current) return { ok: false, errors: ['Ese registro ya no está sin enviar.'] };
+  const { errors, entry, outflow, ...kept } = current;
+  void errors;
+  void entry;
+  void outflow;
+  const corrected = { ...kept, input } as Unsent;
+  if (corrected.kind === 'OUTFLOW') {
+    const planned = planUnsentOutflow(catalogs.funds, corrected);
+    if (!planned.ok) return planned;
+    return { ok: true, items: items.map((item) => (item === current ? { ...corrected, outflow: planned.outflow } : item)) };
+  }
+  const planned = planUnsent(catalogs, corrected);
+  if (!planned.ok) return planned;
+  return { ok: true, items: items.map((item) => (item === current ? { ...corrected, entry: planned.entry } : item)) };
+}
+
+export function discardUnsent(items: readonly UnsentItem[], submissionId: string): UnsentItem[] {
+  return items.filter((item) => item.submissionId !== submissionId);
 }
 
 export function unsentEntries(catalogs: UnsentCatalogs, items: readonly Unsent[]): Entry[] {

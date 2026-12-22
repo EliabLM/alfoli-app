@@ -100,7 +100,7 @@ describe('receiving what was recorded without connection (issue 437)', () => {
   });
 
   it('records once when the first send did arrive and the retry comes from Sin enviar (issue 441)', async () => {
-    const item = tithe();
+    const item = tithe() as UnsentIncome;
     const arrived = await recordIncome(db, a.treasurerId, { ...item.input, submissionId: item.submissionId });
 
     const retry = await receive(a, a.treasurerId, item);

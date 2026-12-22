@@ -4,8 +4,7 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useRef, use
 import { useRouter } from 'next/navigation';
 import type { Outflow } from '@/domain/fund-ledger';
 import type { Entry } from '@/domain/ledger';
-import type { IncomeInput } from '@/domain/ledger';
-import { correctUnsent, discardUnsent, type Unsent, type UnsentAnswer, type UnsentCatalogs } from '@/domain/unsent';
+import { correctUnsent, discardUnsent, type Unsent, type UnsentAnswer, type UnsentCatalogs, type UnsentInput } from '@/domain/unsent';
 import { useCopyOwner, useOnline } from './offline-mode';
 import { changeUnsent, readUnsent, type StoredUnsent } from './unsent-store';
 
@@ -17,9 +16,9 @@ type UnsentWork = {
   items: StoredUnsent[];
   sending: Sending | null;
   record: (item: Unsent, entry: Entry) => Promise<void>;
-  correct: (submissionId: string, catalogs: UnsentCatalogs, input: IncomeInput) => Promise<{ ok: true } | { ok: false; errors: string[] }>;
-  discard: (submissionId: string) => Promise<void>;
   recordOutflow: (item: Unsent, outflow: Outflow) => Promise<void>;
+  correct: (submissionId: string, catalogs: UnsentCatalogs, input: UnsentInput) => Promise<{ ok: true } | { ok: false; errors: string[] }>;
+  discard: (submissionId: string) => Promise<void>;
 };
 
 const UnsentContext = createContext<UnsentWork>({
@@ -28,11 +27,11 @@ const UnsentContext = createContext<UnsentWork>({
   record: async () => {
     throw new Error('Lo Sin enviar necesita el modo sin conexión.');
   },
-  correct: async () => ({ ok: false, errors: [] }),
-  discard: async () => undefined,
   recordOutflow: async () => {
     throw new Error('Lo Sin enviar necesita el modo sin conexión.');
   },
+  correct: async () => ({ ok: false, errors: [] }),
+  discard: async () => undefined,
 });
 
 const RETRY_AFTER = 30_000;
@@ -113,7 +112,7 @@ export function UnsentProvider({ send, children }: { send?: Send; children: Reac
   }, [owner, send, online, items, attempt, router]);
 
   const correct = useCallback(
-    async (submissionId: string, catalogs: UnsentCatalogs, input: IncomeInput): Promise<{ ok: true } | { ok: false; errors: string[] }> => {
+    async (submissionId: string, catalogs: UnsentCatalogs, input: UnsentInput): Promise<{ ok: true } | { ok: false; errors: string[] }> => {
       if (!owner) throw new Error('Lo Sin enviar necesita el modo sin conexión.');
       let refused: string[] | null = null;
       const next = await changeUnsent(owner, (list) => {
