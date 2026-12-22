@@ -46,11 +46,11 @@ const at = (index: number) => ({
   appVersion: 'build-1',
 });
 
-const entryOf = (index: number, amount: string) => ({ id: at(index).submissionId, amount }) as unknown as Entry;
+const entryOf = (index: number, amount: bigint) => ({ id: at(index).submissionId, amount }) as unknown as Entry;
 
-const expense = { ...at(1), kind: 'EXPENSE', input: { date: '2026-12-20', concept: 'Cuerdas de guitarra', amount: '30.000', fundId: 'f-gn', accountId: 'a-ef', ministryId: 'mi-1', lineItemId: 'r-1', relatedParty: false }, entry: entryOf(1, '30000') } as unknown as StoredUnsent;
-const income = { ...at(2), kind: 'INCOME', input: { date: '2026-12-20', concept: '', amount: '46.000', fundId: 'f-gn', incomeClass: 'TITHE', accountId: 'a-ef', memberId: 'm-1' }, entry: entryOf(2, '46000') } as unknown as StoredUnsent;
-const transfer = { ...at(3), kind: 'ACCOUNT_TRANSFER', input: { date: '2026-12-20', concept: 'Consignación', amount: '20.000', fundId: 'f-gn', fromAccountId: 'a-ef', toAccountId: 'a-bc' }, entry: entryOf(3, '20000') } as unknown as StoredUnsent;
+const expense = { ...at(1), kind: 'EXPENSE', input: { date: '2026-12-20', concept: 'Cuerdas de guitarra', amount: '30.000', fundId: 'f-gn', accountId: 'a-ef', ministryId: 'mi-1', lineItemId: 'r-1', relatedParty: false }, entry: entryOf(1, 3000000n) } as unknown as StoredUnsent;
+const income = { ...at(2), kind: 'INCOME', input: { date: '2026-12-20', concept: '', amount: '46.000', fundId: 'f-gn', incomeClass: 'TITHE', accountId: 'a-ef', memberId: 'm-1' }, entry: entryOf(2, 4600000n) } as unknown as StoredUnsent;
+const transfer = { ...at(3), kind: 'ACCOUNT_TRANSFER', input: { date: '2026-12-20', concept: 'Consignación', amount: '20.000', fundId: 'f-gn', fromAccountId: 'a-ef', toAccountId: 'a-bc' }, entry: entryOf(3, 2000000n) } as unknown as StoredUnsent;
 const outflow = { ...at(4), kind: 'OUTFLOW', input: { date: '2026-12-20', concept: 'Ayuda a la misión', amount: '15.000', fundId: 'f-mi' }, outflow: { id: at(4).submissionId, amount: '15000' } } as unknown as StoredUnsent;
 
 const online = vi.hoisted(() => ({ value: false }));
@@ -86,6 +86,9 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
+const paragraph = (pattern: RegExp, root: HTMLElement = document.body) =>
+  within(root).queryByText((_, element) => element?.tagName === 'P' && pattern.test(element.textContent ?? ''));
+
 const rowOf = (text: string | RegExp) => screen.getByText(text).closest('li')!;
 
 describe('the Sin enviar list without network (issue 439)', () => {
@@ -114,7 +117,7 @@ describe('the Sin enviar list without network (issue 439)', () => {
     show();
 
     expect(await screen.findByText('Nada sin enviar')).toBeTruthy();
-    expect(screen.getByText(/Todo lo hecho en este .* ya llegó al libro\./)).toBeTruthy();
+    expect(paragraph(/Todo lo hecho en este .* ya llegó al libro\./)).toBeTruthy();
     expect(screen.queryByText(/Por enviar/)).toBeNull();
   });
 
@@ -131,7 +134,7 @@ describe('the Sin enviar list without network (issue 439)', () => {
     fireEvent.click(within(await waitForRow(who)).getByRole('button', { name: 'Corregir' }));
 
     const sheet = await screen.findByRole('dialog', { name: 'Corregir el registro' });
-    expect(within(sheet).getByText(/Todavía no se ha enviado: el cambio se guarda en este .* y se envía con lo demás\./)).toBeTruthy();
+    expect(paragraph(/Todavía no se ha enviado: el cambio se guarda en este .* y se envía con lo demás\./, sheet)).toBeTruthy();
     const amount = within(sheet).getByRole('textbox', { name: 'Monto' }) as HTMLInputElement;
     expect(amount.value).toBe(before);
     fireEvent.change(amount, { target: { value: after } });
@@ -157,14 +160,14 @@ describe('the Sin enviar list without network (issue 439)', () => {
 
   it('a correction changes the figures that the book and the home add', async () => {
     show();
-    expect((await screen.findByLabelText('cifras')).textContent).toBe('30000,46000,20000');
+    expect((await screen.findByLabelText('cifras')).textContent).toBe('3000000,4600000,2000000');
     fireEvent.click(within(rowOf(/Familia Cano Parra/)).getByRole('button', { name: 'Corregir' }));
 
     const sheet = await screen.findByRole('dialog', { name: 'Corregir el registro' });
     fireEvent.change(within(sheet).getByRole('textbox', { name: 'Monto' }), { target: { value: '50.000' } });
     fireEvent.click(within(sheet).getByRole('button', { name: 'Guardar cambios' }));
 
-    await vi.waitFor(() => expect(screen.getByLabelText('cifras').textContent).toBe('30000,50000,20000'));
+    await vi.waitFor(() => expect(screen.getByLabelText('cifras').textContent).toBe('3000000,5000000,2000000'));
   });
 
   it('a correction that breaks a rule shows the reason and changes nothing', async () => {
@@ -180,17 +183,17 @@ describe('the Sin enviar list without network (issue 439)', () => {
   });
 
   it.each([
-    ['an income', /Familia Cano Parra/, 'INCOME', '30000,20000'],
-    ['an expense', /Cuerdas de guitarra/, 'EXPENSE', '46000,20000'],
-    ['an account transfer', /Efectivo → Bancolombia de prueba/, 'ACCOUNT_TRANSFER', '30000,46000'],
-    ['an outflow', /Ayuda a la misión/, 'OUTFLOW', '30000,46000,20000'],
+    ['an income', /Familia Cano Parra/, 'INCOME', '3000000,2000000'],
+    ['an expense', /Cuerdas de guitarra/, 'EXPENSE', '4600000,2000000'],
+    ['an account transfer', /Efectivo → Bancolombia de prueba/, 'ACCOUNT_TRANSFER', '3000000,4600000'],
+    ['an outflow', /Ayuda a la misión/, 'OUTFLOW', '3000000,4600000,2000000'],
   ] as const)('deleting %s asks first, takes it off the list and the figures and it is never sent', async (_name, who, kind, figures) => {
     const send = vi.fn<Send>(sentOk);
     show(send);
     fireEvent.click(within(await waitForRow(who)).getByRole('button', { name: 'Borrar' }));
 
     const sheet = await screen.findByRole('dialog', { name: '¿Borrar este registro?' });
-    expect(within(sheet).getByText(/Todavía no llegó al libro: se borra de este .* y no se envía\./)).toBeTruthy();
+    expect(paragraph(/Todavía no llegó al libro: se borra de este .* y no se envía\./, sheet)).toBeTruthy();
     fireEvent.click(within(sheet).getByRole('button', { name: 'Cancelar' }));
     await vi.waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
     expect(saved.lists.get(OWNER)).toHaveLength(4);
@@ -200,7 +203,7 @@ describe('the Sin enviar list without network (issue 439)', () => {
 
     await vi.waitFor(() => expect(saved.lists.get(OWNER)).toHaveLength(3));
     expect(saved.lists.get(OWNER)!.some((candidate) => candidate.kind === kind)).toBe(false);
-    expect(screen.getByText('Por enviar (3)')).toBeTruthy();
+    expect(await screen.findByText('Por enviar (3)')).toBeTruthy();
     expect(screen.getByLabelText('cifras').textContent).toBe(figures);
 
     online.value = true;

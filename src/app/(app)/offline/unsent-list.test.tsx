@@ -103,7 +103,8 @@ describe('the Sin enviar screen with what the server refused (issue 442)', () =>
 
   it('shows what still waits apart, without refusing it', async () => {
     saved.lists = new Map([[OWNER, [item(1, { errors: [REASON] }), item(2, { input: { ...item(2).input, accountId: 'a-ef' } })]]]);
-    show(vi.fn(() => new Promise<UnsentAnswer>(() => undefined)));
+    vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false);
+    show();
 
     expect(await screen.findByText('No se pudo enviar (1)')).toBeTruthy();
     expect(screen.getByText('Por enviar (1)')).toBeTruthy();
