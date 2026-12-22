@@ -1,6 +1,14 @@
 import type { MoneyAccount } from './accounts';
 import { countedCashCheck, planCountedCash, type CountedCash } from './count';
-import type { DistributionLineInput, OpenDistribution } from './distribution';
+import {
+  generalBalances,
+  openDistribution,
+  planDistribution,
+  withTitheProposal,
+  type DistributionCatalogs,
+  type DistributionLineInput,
+  type OpenDistribution,
+} from './distribution';
 import { fortnightSummary, type FortnightSummary } from './fortnight-summary';
 import type { Fund, Rejection } from './funds';
 import { bookAmount, generalFund, type Entry } from './ledger';
@@ -22,7 +30,7 @@ import {
   type Reconciliation,
 } from './reconciliation';
 import { clockLabel } from './time';
-import type { TitheTotals } from './tithe-of-tithes';
+import { takenTithes, titheProposal, type TitheTotals } from './tithe-of-tithes';
 
 export type MeetingPart =
   | { part: 'OPEN'; title: string }
@@ -95,7 +103,7 @@ export function meetingCopy(input: {
   lastClosed: TitheTotals['previous']['closed'];
   distribution?: OpenDistribution | null;
 }): MeetingCopy {
-  const { entries, funds, accounts, members, people, open, lastClosed } = input;
+  const { entries, funds, accounts, members, people, open, lastClosed, distribution } = input;
   const compared = open ? comparedFund(open, funds) : generalFund(funds)?.id;
   return {
     open,
@@ -107,7 +115,14 @@ export function meetingCopy(input: {
     accounts: [...accounts],
     members: [...members],
     people: [...people],
-    distribution: null,
+    distribution: distribution ? {
+      saved: distribution.saved,
+      fromPrevious: distribution.fromPrevious,
+      lines: distribution.lines,
+      lineItems: distribution.lineItems,
+      ministries: distribution.ministries,
+      balances: Object.fromEntries(generalBalances(funds, entries)),
+    } : null,
   };
 }
 
@@ -158,11 +173,30 @@ function withPart(open: OpenCopy, input: MeetingPart, accounts: readonly MoneyAc
   }
 }
 
-const NO_MARKS = { opened: false, title: false, attendees: false, countedCash: false, realMoney: [] as string[], distribution: false, tithes: 0n };
+function distributionOf(
+  copy: MeetingCopy,
+  open: Pick<OpenCopy, 'status' | 'opening'>,
+  all: readonly Entry[],
+  unsent: readonly Entry[],
+  parts: readonly UnsentMeeting[],
+): OpenDistribution | null {
+  const { distribution } = copy;
+  if (!distribution) return null;
+  const { saved, fromPrevious, lines, lineItems, ministries } = distribution;
+  const catalogs: DistributionCatalogs = { lineItems, accounts: copy.accounts, ministries };
+  const last = parts.findLast((item) => item.input.part === 'DISTRIBUTION');
+  const planned = last && last.input.part === 'DISTRIBUTION' ? planDistribution(open, saved ? lines : [], last.input.lines, catalogs) : null;
+  const shown = planned?.ok ? planned.lines : saved ? lines : withTitheProposal(lines, lineItems, titheProposal(all).proposal);
+  const balances = new Map(Object.entries(distribution.balances));
+  for (const [accountId, amount] of generalBalances(copy.funds, unsent)) balances.set(accountId, (balances.get(accountId) ?? 0n) + amount);
+  return openDistribution({ saved, fromPrevious, lineItems, ministries, accounts: copy.accounts }, shown, balances, all);
+}
+
+const NO_MARKS = { opened: false, title: false, attendees: false, countedCash: false, realMoney: [] as string[], distribution: false };
 
 export function meetingWithUnsent(copy: MeetingCopy, entries: readonly Entry[], parts: readonly UnsentMeeting[]): MeetingView {
   const amounts = entries.map(bookAmount);
-  const moved = { income: sum(amounts.filter((amount) => amount > 0n)), expense: -sum(amounts.filter((amount) => amount < 0n)) };
+  const moved = { income: sum(amounts.filter((amount) => amount > 0n)), expense: -sum(amounts.filter((amount) => amount < 0n)), tithes: takenTithes(entries) };
   const opening = copy.open ? undefined : parts.find(isOpening);
   const base = copy.open ?? (opening ? openedOnDevice(opening) : null);
   if (!base) return { open: null, marks: { ...NO_MARKS, ...moved } };
@@ -188,7 +222,7 @@ export function meetingWithUnsent(copy: MeetingCopy, entries: readonly Entry[], 
       countedCash: countedCashCheck(copy.funds, pending, counted, copy.accounts),
       summary: { ...fresh, previous: copy.previous, total: fresh.fortnight + copy.previous.balance },
       differences: differencesFrom(book, copy.accounts, noted),
-      distribution: null,
+      distribution: current.opening ? null : distributionOf(copy, current, all, entries, mine),
     },
     marks: {
       opened: Boolean(opening),
@@ -197,7 +231,6 @@ export function meetingWithUnsent(copy: MeetingCopy, entries: readonly Entry[], 
       countedCash: touched('COUNTED_CASH'),
       realMoney: [...new Set(mine.flatMap((item) => (item.input.part === 'REAL_MONEY' ? [item.input.accountId] : [])))],
       distribution: touched('DISTRIBUTION'),
-      tithes: 0n,
       ...moved,
     },
   };
@@ -219,8 +252,11 @@ export function planMeetingPart(copy: MeetingCopy, open: OpenMeeting | null, par
     }
     case 'ATTENDEES':
       return taken(planAttendees(open, copy.people, part.attendeeIds));
-    case 'DISTRIBUTION':
-      return { ok: true };
+    case 'DISTRIBUTION': {
+      const { distribution } = copy;
+      const catalogs: DistributionCatalogs = { lineItems: distribution?.lineItems ?? [], accounts: copy.accounts, ministries: distribution?.ministries ?? [] };
+      return taken(planDistribution(open, distribution?.saved ? distribution.lines : [], part.lines, catalogs));
+    }
   }
 }
 
@@ -261,8 +297,11 @@ const ENDINGS: Record<Gender, { stepped: string; kept: string; earlier: string; 
 };
 
 export function overwrittenText({ part, account, changedAt, before, after }: Overwritten): string {
+  const clock = clockLabel(changedAt);
+  if (part === 'DISTRIBUTION') {
+    return `El reparto que envió pisó uno hecho desde otro dispositivo a las ${clock}${clock.endsWith('.') ? '' : '.'} Quedó el suyo; el anterior está en la Bitácora.`;
+  }
   const [name, gender] = PART_NAMES[part](account);
   const { stepped, kept, earlier, is } = ENDINGS[gender];
-  const clock = clockLabel(changedAt);
   return `${name} que envió ${stepped} un cambio hecho desde otro dispositivo a las ${clock}${clock.endsWith('.') ? '' : '.'} ${kept}, ${after}; ${earlier}, ${before}, ${is} en la Bitácora.`;
 }
