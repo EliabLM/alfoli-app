@@ -218,7 +218,7 @@ export type AccountDifference = {
   note: string | null;
 };
 
-function compare(account: MoneyAccount, book: Map<string, Cents>, noted: NotedMoney): AccountDifference {
+function compare(account: MoneyAccount, book: ReadonlyMap<string, Cents>, noted: NotedMoney): AccountDifference {
   const { id: accountId, name, kind, active } = account;
   const expected = book.get(accountId) ?? 0n;
   const money = noted[accountId];
@@ -245,7 +245,14 @@ export function accountDifferences(
   noted: NotedMoney,
   fundId?: string,
 ): AccountDifference[] {
-  const book = accountBalances(fundId === undefined ? entries : beforeDistribution(entries, null), fundId);
+  return differencesFrom(comparedBalances(entries, fundId), accounts, noted);
+}
+
+export function comparedBalances(entries: readonly Entry[], fundId?: string): Map<string, Cents> {
+  return accountBalances(fundId === undefined ? entries : beforeDistribution(entries, null), fundId);
+}
+
+export function differencesFrom(book: ReadonlyMap<string, Cents>, accounts: readonly MoneyAccount[], noted: NotedMoney): AccountDifference[] {
   return accounts.filter((account) => account.active || book.get(account.id)).map((account) => compare(account, book, noted));
 }
 
