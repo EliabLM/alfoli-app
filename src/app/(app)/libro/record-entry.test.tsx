@@ -299,7 +299,7 @@ describe('registrar un ingreso sin red (issue 437)', () => {
 
     fireEvent.click(form.getByRole('button', { name: 'Guardar gasto' }));
 
-    expect(await screen.findAllByText('Elija el ministerio.')).not.toHaveLength(0);
+    expect(await screen.findAllByText('Elija el ministerio que gasta.')).not.toHaveLength(0);
     expect(saved.lists.get(OWNER) ?? []).toEqual([]);
   });
 
