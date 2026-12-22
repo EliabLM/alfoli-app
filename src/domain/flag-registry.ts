@@ -12,6 +12,7 @@ export const FLAGS = {
   'church-withdrawal': { description: 'Aviso al entrar con la fecha del borrado, para una iglesia retirada', scope: 'church' },
   'table-download': { description: 'Descargar en Excel lo filtrado de una tabla', scope: 'church' },
   'password-reset': { description: 'Restablecer la clave olvidada con un enlace por correo', scope: 'public' },
+  'offline-mode': { description: 'Usar Alfolí sin conexión y enviar al volver la red', scope: 'church' },
 } as const satisfies FlagRegistry;
 
 export type FlagKey = FlagKeyOf<typeof FLAGS>;

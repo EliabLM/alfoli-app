@@ -1,14 +1,15 @@
-import Link from 'next/link';
 import { AlertTriangle, ClipboardCheck, Plus } from 'lucide-react';
 import type { NextMeeting } from '@/domain/home';
 import { formatPesos } from '@/domain/money';
-import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
 import { RECORD_TITHE_PATH } from '../libro/record-tithe-path';
+import { NeedsConnectionNote, OnlineLinkButton } from '../offline/needs-connection';
 
 const RECONCILIATION_HREF = '/conciliacion';
 
 const BUTTON = 'h-11 flex-auto';
+
+const NOTE = 'next-meeting-needs-connection';
 
 function Figure({ label, amount, total = false }: { label: string; amount: bigint; total?: boolean }) {
   return (
@@ -22,12 +23,10 @@ function Figure({ label, amount, total = false }: { label: string; amount: bigin
 export function NextMeetingBlock({ nextMeeting, canWrite }: { nextMeeting: NextMeeting; canWrite: boolean }) {
   const { title, skippedWarning, pending, open, nextStep } = nextMeeting;
   const recordTithe = (
-    <Button asChild size="lg" variant={open ? 'outline' : 'default'} className={BUTTON}>
-      <Link href={RECORD_TITHE_PATH}>
-        <Plus aria-hidden="true" />
-        Registrar diezmo
-      </Link>
-    </Button>
+    <OnlineLinkButton href={RECORD_TITHE_PATH} note={NOTE} size="lg" variant={open ? 'outline' : 'default'} className={BUTTON}>
+      <Plus aria-hidden="true" />
+      Registrar diezmo
+    </OnlineLinkButton>
   );
 
   return (
@@ -72,19 +71,20 @@ export function NextMeetingBlock({ nextMeeting, canWrite }: { nextMeeting: NextM
         <div className="flex flex-wrap gap-2">
           {open ? (
             <>
-              <Button asChild size="lg" className={BUTTON}>
-                <Link href={RECONCILIATION_HREF}>Continuar</Link>
-              </Button>
+              <OnlineLinkButton href={RECONCILIATION_HREF} note={NOTE} size="lg" className={BUTTON}>
+                Continuar
+              </OnlineLinkButton>
               {recordTithe}
             </>
           ) : (
             <>
               {recordTithe}
-              <Button asChild size="lg" variant="outline" className={BUTTON}>
-                <Link href={RECONCILIATION_HREF}>Empezar conteo</Link>
-              </Button>
+              <OnlineLinkButton href={RECONCILIATION_HREF} note={NOTE} size="lg" variant="outline" className={BUTTON}>
+                Empezar conteo
+              </OnlineLinkButton>
             </>
           )}
+          <NeedsConnectionNote id={NOTE} className="w-full" />
         </div>
       )}
     </section>

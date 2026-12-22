@@ -3,7 +3,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ThemeProvider } from '@/components/theme';
 import MorePage from './page';
 
-const { router, signOut, requireAppAccess, enabled } = vi.hoisted(() => ({
+const { router, signOut, loadPage, requireAppAccess, enabled } = vi.hoisted(() => ({
+  loadPage: vi.fn(),
   enabled: { flags: new Set<string>() },
   router: { replace: vi.fn(), refresh: vi.fn(), push: vi.fn(), prefetch: vi.fn() },
   signOut: vi.fn(async () => ({})),
@@ -12,6 +13,7 @@ const { router, signOut, requireAppAccess, enabled } = vi.hoisted(() => ({
 
 vi.mock('next/navigation', () => ({ usePathname: () => '/mas', useRouter: () => router }));
 vi.mock('@/lib/auth-client', () => ({ authClient: { signOut } }));
+vi.mock('@/lib/load-page', () => ({ loadPage }));
 vi.mock('@/server/current', () => ({ requireAppAccess }));
 vi.mock('@/server/page-flags', () => ({ getEnabledFlags: async () => enabled.flags }));
 
@@ -100,7 +102,7 @@ describe('Más on a phone (ALF-36)', () => {
     });
 
     expect(signOut).toHaveBeenCalledOnce();
-    expect(router.replace).toHaveBeenCalledWith('/login');
+    expect(loadPage).toHaveBeenCalledWith('/login');
   });
 });
 

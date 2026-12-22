@@ -1,16 +1,16 @@
 'use client';
 
 import { LogOut } from 'lucide-react';
-import { useRouter } from 'next/navigation';
 import { Button } from '@/components/ui/button';
 import { authClient } from '@/lib/auth-client';
+import { loadPage } from '@/lib/load-page';
+import { leaveSavedCopy } from './offline/saved-copy-store';
 
 export function useSignOut(): () => Promise<void> {
-  const router = useRouter();
   return async function signOut() {
+    await leaveSavedCopy().catch(() => undefined);
     await authClient.signOut();
-    router.replace('/login');
-    router.refresh();
+    loadPage('/login');
   };
 }
 

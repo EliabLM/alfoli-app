@@ -28,17 +28,21 @@ export function ledgerSelection(rows: readonly LedgerRow[], accounts: readonly M
   return { rows: filterRows(rows, filters), filters, options };
 }
 
-export function ledgerPage(
+export function ledgerPage(book: Ledger, entries: readonly Entry[], accounts: readonly MoneyAccount[], request: LedgerPageRequest = {}): LedgerPage {
+  const positions = new Map(entries.map((entry) => [entry.id, entryPosition(entry)]));
+  return ledgerPageAt(book, (id) => positions.get(id) ?? '', accounts, request);
+}
+
+export function ledgerPageAt(
   { rows, ...figures }: Ledger,
-  entries: readonly Entry[],
+  positionOf: (id: string) => string,
   accounts: readonly MoneyAccount[],
   { filters: wanted = {}, after, size, showing }: LedgerPageRequest = {},
 ): LedgerPage {
-  const positions = new Map(entries.map((entry) => [entry.id, entryPosition(entry)]));
   const selection = ledgerSelection(rows, accounts, wanted);
   const { options, filters } = selection;
   const shown = selection.rows.reverse();
-  const page = pageOf(shown, (row) => positions.get(row.id) ?? '', { after, size });
+  const page = pageOf(shown, (row) => positionOf(row.id), { after, size });
   const saved = savedBelow(shown, showing, page);
   return {
     ...figures,

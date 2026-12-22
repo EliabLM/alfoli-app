@@ -1,0 +1,168 @@
+'use client';
+
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import Link from 'next/link';
+import { usePathname, useSearchParams } from 'next/navigation';
+import { CloudOff } from 'lucide-react';
+import { filtersToQuery, readFilters } from '@/domain/ledger-filters';
+import { copyTimeLabel, savedLedgerPage } from '@/domain/saved-copy';
+import { localDate } from '@/domain/time';
+import { Button } from '@/components/ui/button';
+import { HomeView } from '../(home)/home-view';
+import { BottomBar } from '../app-nav';
+import { AppSidebar } from '../app-sidebar';
+import { LedgerView } from '../libro/ledger-view';
+import type { LedgerBook } from '../libro/load-book';
+import { CreatedMembersProvider } from '../libro/member-catalog';
+import { ROLE_LABEL } from '../navigation';
+import type { PrintOutcome } from '../print-outcome';
+import type { PagesRequest } from '../use-pages';
+import { ConnectionBar } from './connection-bar';
+import { NEEDS_CONNECTION } from './needs-connection';
+import { OfflineModeProvider } from './offline-mode';
+import { readSavedCopy, type SavedCopy, type SavedLedger, type SavedSession } from './saved-copy-store';
+
+const HOME = '/';
+
+const HEALTH = '/api/health';
+
+const printNeedsConnection = async (): Promise<PrintOutcome> => ({ state: 'error', message: NEEDS_CONNECTION });
+const LEDGER = '/libro';
+
+function Missing({ title, text }: { title: string; text: string }) {
+  return (
+    <main className="mx-auto flex max-w-md flex-col items-center gap-3 px-5 py-16 text-center">
+      <div className="flex size-14 items-center justify-center rounded-2xl bg-warning-soft text-warning">
+        <CloudOff aria-hidden="true" className="size-7" />
+      </div>
+      <h1 className="text-[22px] font-semibold">{title}</h1>
+      <p className="text-[15px] leading-normal text-muted-foreground">{text}</p>
+    </main>
+  );
+}
+
+function NeedsConnectionScreen() {
+  return (
+    <main className="mx-auto flex max-w-md flex-col items-center gap-3 px-5 py-16 text-center">
+      <div className="flex size-14 items-center justify-center rounded-2xl bg-warning-soft text-warning">
+        <CloudOff aria-hidden="true" className="size-7" />
+      </div>
+      <h1 className="text-[22px] font-semibold">Esta pantalla necesita conexión</h1>
+      <p className="text-[15px] leading-normal text-muted-foreground">Sin conexión puede consultar el Inicio y el Libro, con la Copia guardada.</p>
+      <div className="mt-2 flex w-full gap-2">
+        <Button asChild variant="outline" className="flex-1">
+          <Link href={HOME}>Inicio</Link>
+        </Button>
+        <Button asChild className="flex-1">
+          <Link href={LEDGER}>Libro</Link>
+        </Button>
+      </div>
+    </main>
+  );
+}
+
+function OfflineLedger({ ledger, session, now }: { ledger: SavedLedger; session: SavedSession; now: Date }) {
+  const { book, savedAt, lastReconciliation, canWrite, funds, ministries, lineItems, members, incomeDate, downloadable } = ledger;
+  const params = useSearchParams();
+  const bookFor = useCallback(
+    ({ query, after, size, showing }: PagesRequest): LedgerBook => {
+      const filters = readFilters(new URLSearchParams(query));
+      const { overdrawnAccounts, accounts, titheTotals, revision } = book;
+      return { ...savedLedgerPage(book, accounts, { filters, after, size, showing }), overdrawnAccounts, accounts, titheTotals, revision, query: filtersToQuery(filters) };
+    },
+    [book],
+  );
+  const load = useCallback(async (request: PagesRequest) => bookFor(request), [bookFor]);
+  const [initialBook] = useState(() => bookFor({ query: filtersToQuery(readFilters(params)) }));
+  return (
+    <LedgerView
+      churchName={session.churchName}
+      lastReconciliation={lastReconciliation}
+      canWrite={canWrite}
+      initialBook={initialBook}
+      funds={funds}
+      ministries={ministries}
+      lineItems={lineItems}
+      members={members}
+      today={localDate(now)}
+      incomeDate={incomeDate}
+      load={load}
+      downloadable={downloadable}
+      print={downloadable ? printNeedsConnection : undefined}
+      copyTime={copyTimeLabel(savedAt, now)}
+    />
+  );
+}
+
+function Screen({ copy, session }: { copy: SavedCopy; session: SavedSession }) {
+  const pathname = usePathname();
+  const now = useMemo(() => new Date(), []);
+  if (pathname === HOME) {
+    if (!copy.home) return <Missing title="Sin conexión" text="Este dispositivo no guardó el Inicio. Ábralo con conexión para tenerlo sin ella." />;
+    return (
+      <HomeView
+        churchName={session.churchName}
+        who={`${session.user.name} · ${ROLE_LABEL[session.role]}`}
+        home={copy.home.home}
+        canWrite={copy.home.canWrite}
+        copyTime={copyTimeLabel(copy.home.savedAt, now)}
+      />
+    );
+  }
+  if (pathname === LEDGER) {
+    if (!copy.ledger) return <Missing title="Sin conexión" text="Este dispositivo no guardó el Libro. Ábralo con conexión para tenerlo sin ella." />;
+    return <OfflineLedger ledger={copy.ledger} session={session} now={now} />;
+  }
+  return <NeedsConnectionScreen />;
+}
+
+function openHere(event: MouseEvent) {
+  if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+  const link = (event.target as Element | null)?.closest?.('a[href]');
+  if (!(link instanceof HTMLAnchorElement) || link.target || link.origin !== window.location.origin) return;
+  event.preventDefault();
+  event.stopPropagation();
+  if (link.href !== window.location.href) window.history.pushState(null, '', link.href);
+}
+
+export function OfflineApp() {
+  const [copy, setCopy] = useState<SavedCopy | null>();
+  useEffect(() => {
+    readSavedCopy().then(setCopy, () => setCopy(null));
+    const back = () =>
+      fetch(HEALTH, { cache: 'no-store' }).then(
+        (answer) => answer.ok && window.location.reload(),
+        () => undefined,
+      );
+    window.addEventListener('online', back);
+    document.addEventListener('click', openHere, true);
+    return () => {
+      window.removeEventListener('online', back);
+      document.removeEventListener('click', openHere, true);
+    };
+  }, []);
+  if (copy === undefined) return null;
+  const session = copy?.session;
+  if (!copy || !session) {
+    return (
+      <OfflineModeProvider enabled>
+        <ConnectionBar />
+        <Missing title="Sin conexión" text="Este dispositivo no tiene una Copia guardada de Alfolí. Conéctese a internet y entre para usarla sin conexión." />
+      </OfflineModeProvider>
+    );
+  }
+  return (
+    <OfflineModeProvider enabled>
+      <div className="md:flex md:min-h-dvh">
+        <AppSidebar defaultOpen churchName={session.churchName} user={session.user} roleLabel={ROLE_LABEL[session.role]} items={[...session.tabs, ...session.more]} />
+        <div className="min-w-0 flex-1 pb-[calc(4.5rem+env(safe-area-inset-bottom))] md:pb-0">
+          <ConnectionBar />
+          <CreatedMembersProvider>
+            <Screen copy={copy} session={session} />
+          </CreatedMembersProvider>
+        </div>
+        <BottomBar tabs={session.tabs} more={session.more} />
+      </div>
+    </OfflineModeProvider>
+  );
+}

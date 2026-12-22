@@ -290,6 +290,10 @@ _Avoid_: pendiente, en cola, borrador, offline
 Lo que el dispositivo guarda para abrir Alfolí sin conexión: los catálogos, los pendientes, los saldos, la conciliación abierta con su reparto, la última acta cerrada y lo que se abrió con red. Cada pantalla dice de qué hora es. Se borra al cerrar sesión.
 _Avoid_: caché, copia local, respaldo
 
+**Necesita conexión**:
+Lo que dice, debajo de un botón apagado, lo que sin red no se puede hacer. El botón se ve, pero no se usa hasta que vuelve la red. Solo con el flag `offline-mode`.
+_Avoid_: no disponible, sin servicio
+
 **Flag**:
 Interruptor que deja una función nueva apagada hasta que se enciende. Se declara en un solo registro del código, con su clave en inglés, su descripción en español y su **Alcance**, y se enciende o apaga con un comando, sin panel. Ante la iglesia se llama «función»: «Sistema encendió una función». Está apagado mientras nadie diga lo contrario. En el código es `Flag`.
 _Avoid_: feature toggle, interruptor, bandera

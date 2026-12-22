@@ -1,8 +1,8 @@
 'use client';
 
-import { useEffect, useState, type ReactNode } from 'react';
+import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { usePathname, useSearchParams } from 'next/navigation';
-import { BookOpen } from 'lucide-react';
+import { BookOpen, Info } from 'lucide-react';
 import { activeRange } from '@/domain/date-filters';
 import { ledgerByDay } from '@/domain/ledger';
 import { filtersToQuery, offeredFilters, readFilters, type LedgerFilters } from '@/domain/ledger-filters';
@@ -18,6 +18,8 @@ import { NotLoaded } from '../load-state';
 import type { PrintOutcome } from '../print-outcome';
 import { TableDownload } from '../table-download';
 import { LoadMore } from '../load-more';
+import { CopyTime } from '../offline/copy-time';
+import { useKeepLedgerCopy } from '../offline/keep-copy';
 import { usePages, type PagesRequest } from '../use-pages';
 import type { AccountOption } from './account-picker';
 import { Balances, OverdrawnAccounts } from './balances';
@@ -46,6 +48,7 @@ export function LedgerView({
   load,
   downloadable = false,
   print,
+  copyTime,
 }: {
   churchName: string;
   lastReconciliation: string;
@@ -60,6 +63,7 @@ export function LedgerView({
   load: (request: PagesRequest) => Promise<LedgerBook>;
   downloadable?: boolean;
   print?: (query: string) => Promise<PrintOutcome>;
+  copyTime?: string;
 }) {
   const params = useSearchParams();
   const pathname = usePathname();
@@ -70,6 +74,11 @@ export function LedgerView({
     setNewId(entryId);
     reload(entryId);
   };
+  const screen = useMemo(
+    () => ({ lastReconciliation, canWrite, funds, ministries, lineItems, members, incomeDate, downloadable }),
+    [lastReconciliation, canWrite, funds, ministries, lineItems, members, incomeDate, downloadable],
+  );
+  useKeepLedgerCopy(book, screen);
   const { rows, total } = book.page;
   const { listed, further, shown, apartId } = placeSaved(rows, book.saved);
   const highlighted = apartId ?? newId;
@@ -127,6 +136,7 @@ export function LedgerView({
           <span className="text-[13px] text-muted-foreground md:hidden">{churchName}</span>
           <h1 className="text-[28px] leading-[34px] font-semibold md:text-[32px] md:leading-10">Libro</h1>
           <p className="text-sm text-muted-foreground [overflow-wrap:anywhere]">{lastReconciliation}</p>
+          {copyTime && <CopyTime label={copyTime} />}
         </div>
         {canWrite && <RecordButtons bookEmpty={current && empty} />}
       </header>
@@ -184,6 +194,12 @@ export function LedgerView({
               </TableDownload>
             ) : (
               filterBar()
+            )}
+            {copyTime && (
+              <p className="flex items-start gap-1.5 px-0.5 text-[13px] leading-5 text-muted-foreground md:px-4 md:pt-3">
+                <Info aria-hidden="true" className="mt-0.5 size-3.5 flex-none" />
+                Sin conexión, los filtros buscan en la Copia guardada.
+              </p>
             )}
             {total === 0 && !waiting ? (
               <NoResults title="Ningún movimiento coincide con los filtros." onClear={clear} />
