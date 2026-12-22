@@ -22,6 +22,7 @@ export function treasuryWrites(db: Db): Record<string, (userId: string) => Promi
     renameMoneyAccount: (u) => treasury.renameMoneyAccount(db, u, ID, 'Otra'),
     setMoneyAccountActive: (u) => treasury.setMoneyAccountActive(db, u, ID, false),
     createMember: (u) => treasury.createMember(db, u, { name: 'Otro', type: 'PERSON' }),
+    recordMember: (u) => treasury.recordMember(db, u, { id: ID, name: 'Otro', type: 'PERSON' }),
     updateMember: (u) => treasury.updateMember(db, u, ID, { name: 'Otro', type: 'PERSON' }),
     setMemberActive: (u) => treasury.setMemberActive(db, u, ID, false),
     setMemberClaim: (u) => treasury.setMemberClaim(db, u, ID, true),
