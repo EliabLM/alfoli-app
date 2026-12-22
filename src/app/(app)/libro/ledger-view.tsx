@@ -19,6 +19,7 @@ import type { PrintOutcome } from '../print-outcome';
 import { TableDownload } from '../table-download';
 import { LoadMore } from '../load-more';
 import { CopyTime } from '../offline/copy-time';
+import { unsentMembers } from '@/domain/unsent-member';
 import { useKeepLedgerCopy } from '../offline/keep-copy';
 import { useNeedsConnection } from '../offline/offline-mode';
 import { loadSavedLedger } from '../offline/saved-ledger';
@@ -42,8 +43,9 @@ function useUnsentLedger(load: (request: PagesRequest) => Promise<LedgerBook>) {
   const offline = useNeedsConnection();
   const { items } = useUnsent();
   const unsent = useMemo(() => unsentEntriesOf(items), [items]);
+  const waiting = useMemo(() => unsentMembers(items), [items]);
   const local = offline || unsent.length > 0;
-  const fromCopy = useCallback((request: PagesRequest) => loadSavedLedger(unsent, request), [unsent]);
+  const fromCopy = useCallback((request: PagesRequest) => loadSavedLedger(unsent, request, waiting), [unsent, waiting]);
   return { load: local ? fromCopy : load, key: unsent.map(({ id }) => id).join(' '), entries: unsent };
 }
 
