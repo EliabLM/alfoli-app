@@ -1,9 +1,10 @@
 'use client';
 
-import { createContext, useContext, type ReactNode } from 'react';
+import { createContext, useContext, type ReactNode, type RefObject } from 'react';
 import Link from 'next/link';
 import { CloudOff, Info, X } from 'lucide-react';
 import { auditFiltersToQuery } from '@/domain/audit-filters';
+import type { DistributionLineInput } from '@/domain/distribution';
 import { formatPesos } from '@/domain/money';
 import { withQuery } from '@/domain/query-filters';
 import { overwrittenText, type CloseBlock, type MeetingMarks, type MeetingPart } from '@/domain/unsent-meeting';
@@ -13,17 +14,35 @@ import { UnsentBadge } from '../libro/entries';
 import { useNeedsConnection } from '../offline/offline-mode';
 import { ThisDevice } from '../offline/record-unsent';
 import { useUnsent } from '../offline/unsent';
+import { saveDistributionAction } from './actions';
 
 type Action = (state: FormState, form: FormData) => Promise<FormState>;
 
 export type Keep = (part: MeetingPart) => Promise<FormState>;
 
-type Parts = { keep: Keep | null; marks: MeetingMarks | null };
+type Parts = { keep: Keep | null; marks: MeetingMarks | null; distributionSavedAt?: RefObject<Date | null> };
 
 const PartsContext = createContext<Parts>({ keep: null, marks: null });
 
-export function MeetingPartsProvider({ keep, marks, children }: Parts & { children: ReactNode }) {
-  return <PartsContext.Provider value={{ keep, marks }}>{children}</PartsContext.Provider>;
+export function MeetingPartsProvider({ keep, marks, distributionSavedAt, children }: Parts & { children: ReactNode }) {
+  return <PartsContext.Provider value={{ keep, marks, distributionSavedAt }}>{children}</PartsContext.Provider>;
+}
+
+export function useSaveDistribution(): (input: { reconciliationId: string; lines: DistributionLineInput[] }) => Promise<FormState> {
+  const { keep, distributionSavedAt } = useContext(PartsContext);
+  const offline = useNeedsConnection();
+  return async (input) => {
+    const part: MeetingPart = { part: 'DISTRIBUTION', lines: input.lines };
+    if (keep && offline) return keep(part);
+    try {
+      const answer = await saveDistributionAction(input);
+      if (!answer.error && distributionSavedAt) distributionSavedAt.current = new Date();
+      return answer;
+    } catch (error) {
+      if (keep) return keep(part);
+      throw error;
+    }
+  };
 }
 
 export function useMeetingMarks(): MeetingMarks | null {
@@ -60,6 +79,16 @@ export function UnsentAmount({ marks }: { marks: MeetingMarks | null }) {
         {`${parts.join(' ')} sin enviar`}
       </span>
     </p>
+  );
+}
+
+export function UnsentTithes({ tithes }: { tithes: bigint }) {
+  if (tithes === 0n) return null;
+  return (
+    <span className="inline-flex w-fit items-center gap-1 rounded-full border border-dashed border-warning/70 bg-warning-soft px-2.5 py-0.5 text-[13px] font-semibold text-warning">
+      <CloudOff aria-hidden="true" className="size-3.5" />
+      {`Incluye ${formatPesos(tithes)} en diezmos sin enviar`}
+    </span>
   );
 }
 

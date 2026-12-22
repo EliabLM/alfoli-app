@@ -23,15 +23,16 @@ import {
 } from '@/domain/distribution';
 import { formatPesos, groupPesos } from '@/domain/money';
 import { cn } from '@/lib/utils';
-import type { DistributionLineItem, OpenDistribution } from '@/server/treasury';
+import type { DistributionLineItem, OpenDistribution } from '@/domain/distribution';
 import { createFundAction } from '../fondos/actions';
 import { CreateFundDialog, type CreatedFund } from '../fondos/create-fund-dialog';
 import { NotLoaded } from '../load-state';
+import { OnlineButton } from '../offline/needs-connection';
 import { orOffline } from '../or-offline';
 import { reported } from '../save-reports';
 import type { Reloading } from '../use-reloadable';
-import { saveDistributionAction } from './actions';
 import { Block } from './block';
+import { PartMark, UnsentTithes, useMeetingMarks, useSaveDistribution } from './meeting-parts';
 import type { DraftLine, DraftPart } from './draft-line';
 import { useUnsavedStore, type UnsavedChange } from './unsaved-distribution';
 
@@ -76,9 +77,11 @@ function useDraftLines({ lines: fromServer }: OpenDistribution) {
 }
 
 function TitheProposal({ tithes, proposal, total, onUse }: { tithes: bigint; proposal: bigint; total: bigint; onUse: () => void }) {
+  const marks = useMeetingMarks();
   return (
     <div className="space-y-1.5 text-sm text-muted-foreground">
       <p>Propuesto: 10 % de los diezmos ({formatPesos(tithes)}), truncado a miles.</p>
+      {marks && <UnsentTithes tithes={marks.tithes} />}
       {total !== proposal && (
         <Button type="button" variant="outline" size="sm" onClick={onUse}>
           Usar {formatPesos(proposal)}
@@ -104,10 +107,11 @@ const OFFLINE = 'No pudimos guardar el reparto. Revise la conexión a internet; 
 
 const HELD_UNSAVED = 'El último cambio no se guardó; sigue aquí mientras no cierre la app.';
 
-type Saving = { state: 'idle' | 'pending' | 'saving' | 'saved' } | { state: 'failed'; error: string };
+type Saving = { state: 'idle' | 'pending' | 'saving' | 'saved' | 'kept' } | { state: 'failed'; error: string };
 
 function useAutosave(reconciliationId: string, saved: boolean, delay: number) {
   const store = useUnsavedStore();
+  const saveLines = useSaveDistribution();
   const [saving, setSaving] = useState<Saving>({
     state: saved ? 'saved' : 'idle',
   });
@@ -137,12 +141,12 @@ function useAutosave(reconciliationId: string, saved: boolean, delay: number) {
     running.current = (async () => {
       setSaving({ state: 'saving' });
       try {
-        const result = await reported('distribution', () => saveDistributionAction({ reconciliationId, lines: toInput(lines) }));
+        const result = await reported('distribution', () => saveLines({ reconciliationId, lines: toInput(lines) }));
         lastOk.current = !result.error;
         if (!result.error) confirmed.current = lines;
         if (!result.error && latest.current === lines) store?.drop(reconciliationId, changedAt.current);
         failure.current = result.error ?? '';
-        const upToDate = latest.current === lines ? 'saved' : 'pending';
+        const upToDate = latest.current !== lines ? 'pending' : result.unsent ? 'kept' : 'saved';
         setSaving(result.error ? { state: 'failed', error: result.error } : { state: upToDate });
       } catch {
         lastOk.current = false;
@@ -390,6 +394,7 @@ export function DistributionSection({
   beforeClose?: RefObject<(() => Promise<boolean>) | null>;
 }) {
   const id = useId();
+  const marks = useMeetingMarks();
   const { available, lineItems, ministries, accounts, fromPrevious, saved } = distribution;
   const { lines, setLines, keep } = useDraftLines(distribution);
   const [ministryOpen, setMinistryOpen] = useState<string | null>(null);
@@ -488,6 +493,7 @@ export function DistributionSection({
       title="Reparto"
       hint="Lo que deciden en la reunión con la plata del fondo General: cada línea es un pago o un traslado a un fondo."
     >
+      <PartMark shown={marks?.distribution} />
       <NotLoaded reloading={reloading} what="el reparto" detail={held || saving.state === 'failed' ? HELD_UNSAVED : 'Lo que ya llenó está guardado.'} />
       {current && (
         <div className="flex flex-col gap-3 xl:grid xl:grid-cols-[minmax(0,1fr)_22rem] xl:items-start xl:gap-x-6 xl:gap-y-0 2xl:grid-cols-[minmax(0,1fr)_19rem]">
@@ -788,10 +794,10 @@ export function DistributionSection({
                     <Plus aria-hidden="true" />
                     Agregar
                   </Button>
-                  <Button type="button" variant="outline" className="w-full sm:w-auto" onClick={() => setCreatingFund(true)}>
+                  <OnlineButton type="button" variant="outline" className="w-full sm:w-auto" onClick={() => setCreatingFund(true)}>
                     <Wallet aria-hidden="true" />
                     Crear fondo
-                  </Button>
+                  </OnlineButton>
                 </div>
                 {addMissing && (
                   <p role="alert" className="text-sm text-destructive">
@@ -842,6 +848,9 @@ export function DistributionSection({
                   </li>
                 ))}
               </ul>
+              {marks && (marks.income !== 0n || marks.expense !== 0n) && (
+                <p className="text-sm text-muted-foreground">Cuenta lo sin enviar de este dispositivo.</p>
+              )}
               {canWrite && <SaveStatus saving={saving} retry={retry} />}
             </section>
 
@@ -895,10 +904,11 @@ function SaveStatus({ saving, retry }: { saving: Saving; retry: () => void }) {
     pending: 'Hay cambios sin guardar',
     saving: 'Guardando…',
     saved: 'Guardado · la conciliación sigue abierta',
+    kept: 'Guardado en este dispositivo · se envía al volver la red',
   }[saving.state];
   return (
     <p role="status" className="flex items-center gap-1.5 text-sm text-muted-foreground">
-      {saving.state === 'saved' && <Check aria-hidden="true" className="size-4 text-primary" />}
+      {(saving.state === 'saved' || saving.state === 'kept') && <Check aria-hidden="true" className="size-4 text-primary" />}
       {text}
     </p>
   );
