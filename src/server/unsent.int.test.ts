@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { afterAll, beforeEach, describe, expect, it } from 'vitest';
-import type { Unsent } from '@/domain/unsent';
+import type { Unsent, UnsentIncome } from '@/domain/unsent';
 import { appPool, asApp, ownerPool, resetDatabase } from '@/test/db';
 import { addAccount, church as makeChurch, type Church } from '@/test/church';
 import { createDb } from './db';
@@ -152,7 +152,7 @@ describe('receiving what was recorded without connection (issue 437)', () => {
   });
 
   it('leaves the device time empty for what was recorded with connection', async () => {
-    await recordIncome(db, a.treasurerId, tithe().input);
+    await recordIncome(db, a.treasurerId, (tithe() as UnsentIncome).input);
 
     expect((await deviceTimes(a.churchId))[0].deviceAt).toBeNull();
     expect((await listAuditLog(db, a.pastorId)).rows[0]).toMatchObject({ deviceAt: null });

@@ -1,16 +1,42 @@
 import type { MoneyAccount } from './accounts';
+import type { CatalogItem } from './catalog';
+import type { FundLedgerCopy } from './saved-copy';
+import type { Outflow, OutflowInput } from './fund-ledger';
 import type { Fund, Rejection } from './funds';
 import { pendingCountText, type Home } from './home';
-import { accountBalances, bookAmount, generalFund, incomeKind, ledger, planIncome, type Entry, type IncomeInput, type Ledger, type LedgerRow } from './ledger';
+import {
+  accountBalances,
+  bookAmount,
+  generalFund,
+  incomeKind,
+  ledger,
+  planIncome,
+  type AccountTransferInput,
+  type Entry,
+  type ExpenseInput,
+  type IncomeInput,
+  type Ledger,
+  type LedgerRow,
+} from './ledger';
 import { entryPosition } from './ledger-page';
 import type { Cents } from './money';
 import type { Member } from './members';
 import type { LedgerCopy } from './saved-copy';
 import { titheTotals, type TitheTotals } from './tithe-of-tithes';
 
-export type UnsentIncome = { kind: 'INCOME'; submissionId: string; deviceAt: Date; appVersion: string; input: IncomeInput };
+type UnsentBase = { submissionId: string; deviceAt: Date; appVersion: string };
 
-export type Unsent = UnsentIncome;
+export type UnsentIncome = UnsentBase & { kind: 'INCOME'; input: IncomeInput };
+
+export type UnsentExpense = UnsentBase & { kind: 'EXPENSE'; input: ExpenseInput };
+
+export type UnsentAccountTransfer = UnsentBase & { kind: 'ACCOUNT_TRANSFER'; input: AccountTransferInput };
+
+export type UnsentOutflow = UnsentBase & { kind: 'OUTFLOW'; input: OutflowInput & { fundId: string } };
+
+export type UnsentEntryItem = UnsentIncome | UnsentExpense | UnsentAccountTransfer;
+
+export type Unsent = UnsentEntryItem | UnsentOutflow;
 
 export type UnsentItem = Unsent & { entry: Entry; errors?: string[] };
 
@@ -20,11 +46,18 @@ export type Correction = { ok: true; items: UnsentItem[] } | Rejection;
 
 export type UnsentAnswer = { sent: true; entryId: string } | { sent: false; errors: string[] };
 
-export type UnsentCatalogs = { funds: readonly Fund[]; accounts: readonly MoneyAccount[]; members: readonly Member[] };
+export type UnsentCatalogs = {
+  funds: readonly Fund[];
+  accounts: readonly MoneyAccount[];
+  members: readonly Member[];
+  ministries?: readonly CatalogItem[];
+  lineItems?: readonly CatalogItem[];
+};
 
 export type UnsentBook = LedgerCopy & { overdrawnAccounts: string[]; accounts: MoneyAccount[]; titheTotals: TitheTotals };
 
-export function planUnsent(catalogs: UnsentCatalogs, item: Unsent): { ok: true; entry: Entry } | Rejection {
+export function planUnsent(catalogs: UnsentCatalogs, item: UnsentEntryItem): { ok: true; entry: Entry } | Rejection {
+  if (item.kind !== 'INCOME') return { ok: false, errors: [] };
   const planned = planIncome(catalogs, item.input);
   if (!planned.ok) return planned;
   return { ok: true, entry: { ...planned.entry, id: item.submissionId, recordedAt: item.deviceAt, reconciliationId: null } };
@@ -50,8 +83,21 @@ export function discardUnsent(items: readonly UnsentItem[], submissionId: string
   return items.filter((item) => item.submissionId !== submissionId);
 }
 
+export function planUnsentOutflow(funds: readonly Fund[], item: UnsentOutflow): { ok: true; outflow: Outflow } | Rejection {
+  return { ok: false, errors: [] };
+}
+
+export function unsentOutflows(funds: readonly Fund[], items: readonly Unsent[]): Outflow[] {
+  return [];
+}
+
+export function fundBookWithUnsent(book: FundLedgerCopy, outflows: readonly Outflow[]): FundLedgerCopy {
+  return book;
+}
+
 export function unsentEntries(catalogs: UnsentCatalogs, items: readonly Unsent[]): Entry[] {
   return items.flatMap((item) => {
+    if (item.kind === 'OUTFLOW') return [];
     const planned = planUnsent(catalogs, item);
     return planned.ok ? [planned.entry] : [];
   });
@@ -141,7 +187,7 @@ export function bookWithUnsent<B extends UnsentBook>(book: B, entries: readonly 
 const incomesOf = (entries: readonly Entry[], kind: 'TITHE' | 'OFFERING') =>
   entries.filter((entry) => (entry.type === 'INCOME' || entry.reversedType === 'INCOME') && incomeKind(entry) === kind);
 
-export function homeWithUnsent(view: Home, entries: readonly Entry[], accounts: readonly MoneyAccount[]): Home {
+export function homeWithUnsent(view: Home, entries: readonly Entry[], accounts: readonly MoneyAccount[], outflows: readonly Outflow[] = []): Home {
   if (entries.length === 0) return view;
   const change = accountBalances(entries);
   const { general } = view.balances;

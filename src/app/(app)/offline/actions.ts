@@ -10,7 +10,7 @@ const text = (value: unknown) => (typeof value === 'string' ? value : '');
 function fromBrowser(item: Unsent): Unsent {
   const input = (item?.input ?? {}) as Record<string, unknown>;
   return {
-    kind: text(item?.kind) as Unsent['kind'],
+    kind: text(item?.kind),
     submissionId: text(item?.submissionId),
     deviceAt: new Date(item?.deviceAt instanceof Date ? item.deviceAt : text(item?.deviceAt)),
     appVersion: text(item?.appVersion),
@@ -24,7 +24,7 @@ function fromBrowser(item: Unsent): Unsent {
       memberId: text(input.memberId),
       anonymous: input.anonymous === true,
     },
-  };
+  } as Unsent;
 }
 
 export async function sendUnsentAction(item: Unsent, owner: string): Promise<UnsentAnswer> {

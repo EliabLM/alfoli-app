@@ -1,9 +1,21 @@
 import type { MoneyAccount } from './accounts';
+import { fundLedgerPage, type FundLedgerPage, type FundLedgerPageRequest } from './fund-ledger-page';
+import type { FundLedger } from './fund-ledger';
 import type { Entry, Ledger, LedgerRow } from './ledger';
 import { entryPosition, ledgerPageAt, type LedgerPage, type LedgerPageRequest } from './ledger-page';
 import { clockLabel, dayLabel, localDate } from './time';
 
 export type LedgerCopy = Omit<Ledger, 'rows'> & { revision: number; rows: LedgerRow[]; positions: Record<string, string> };
+
+export type FundLedgerCopy = { book: FundLedger; sources: Pick<Entry, 'id' | 'date' | 'recordedAt'>[]; revision: number };
+
+export function fundLedgerCopy(book: FundLedger, sources: readonly Pick<Entry, 'id' | 'date' | 'recordedAt'>[], revision: number): FundLedgerCopy {
+  return { book, sources: [], revision };
+}
+
+export function savedFundLedgerPage(copy: FundLedgerCopy, request: FundLedgerPageRequest = {}): FundLedgerPage {
+  return fundLedgerPage(copy.book, copy.sources, request);
+}
 
 export function ledgerCopyPart(book: Ledger, entries: readonly Entry[], shown: readonly LedgerRow[], revision: number): LedgerCopy {
   const wanted = new Set(shown.map(({ id }) => id));

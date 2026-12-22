@@ -2,13 +2,27 @@ import { describe, expect, it } from 'vitest';
 import type { MoneyAccount } from './accounts';
 import type { Fund } from './funds';
 import { home, type HomeInput } from './home';
+import { fundLedger, type FundLedgerRow, type Outflow } from './fund-ledger';
 import { ledger, type Entry, type LedgerRow } from './ledger';
 import type { Member } from './members';
 import { OPENING_TITLE, proposedTitle, type Reconciliation } from './reconciliation';
-import { ledgerCopyPart, savedLedgerPage } from './saved-copy';
+import { fundLedgerCopy, ledgerCopyPart, savedFundLedgerPage, savedLedgerPage } from './saved-copy';
 import { titheTotals } from './tithe-of-tithes';
 import { overdrawnAccounts } from './warnings';
-import { bookWithUnsent, homeWithUnsent, planUnsent, unsentEntries, type Unsent } from './unsent';
+import {
+  bookWithUnsent,
+  fundBookWithUnsent,
+  homeWithUnsent,
+  planUnsent,
+  planUnsentOutflow,
+  unsentEntries,
+  unsentOutflows,
+  type Unsent,
+  type UnsentAccountTransfer,
+  type UnsentExpense,
+  type UnsentIncome,
+  type UnsentOutflow,
+} from './unsent';
 
 const general: Fund = { id: 'f-gn', name: 'General', kind: 'GENERAL', active: true, restricted: false };
 const temple: Fund = { id: 'f-te', name: 'Protemplo', kind: 'REGULAR', active: true, restricted: false };
@@ -65,7 +79,7 @@ const entries: Entry[] = [
   saved({ date: '2026-12-21', concept: 'Ofrenda de la vigilia', amount: 6_000_000n }),
 ];
 
-const income = (submissionId: string, minute: number, input: Partial<Unsent['input']>): Unsent => ({
+const income = (submissionId: string, minute: number, input: Partial<UnsentIncome['input']>): UnsentIncome => ({
   kind: 'INCOME',
   submissionId,
   deviceAt: new Date(Date.UTC(2026, 11, 20, 14, minute)),
@@ -73,7 +87,7 @@ const income = (submissionId: string, minute: number, input: Partial<Unsent['inp
   input: { date: '2026-12-20', concept: '', amount: '', fundId: general.id, accountId: 'a-ef', ...input },
 });
 
-const unsent: Unsent[] = [
+const unsent: UnsentIncome[] = [
   income('00000000-0000-4000-8000-000000000001', 40, { incomeClass: 'TITHE', memberId: 'm-1', amount: '120.000' }),
   income('00000000-0000-4000-8000-000000000002', 47, { incomeClass: 'OFFERING', concept: 'Ofrenda del culto', amount: '412.000' }),
   income('00000000-0000-4000-8000-000000000003', 52, { incomeClass: 'TITHE', anonymous: true, amount: '50.000', accountId: 'a-ne' }),
@@ -205,5 +219,187 @@ describe('the unsent work laid over the Copia guardada', () => {
   it('leaves the copy as it was when nothing is unsent', () => {
     const copy = copyOf(entries);
     expect(bookWithUnsent(copy, [], catalogs)).toEqual(copy);
+  });
+});
+
+const ministries = [{ id: 'mi-1', name: 'Escuela dominical', active: true, protected: false }];
+const lineItems = [{ id: 'li-1', name: 'Servicios', active: true, protected: false }];
+const spending = { ...catalogs, ministries, lineItems };
+
+const at = (minute: number) => new Date(Date.UTC(2026, 11, 20, 15, minute));
+const base = (submissionId: string, minute: number) => ({ submissionId, deviceAt: at(minute), appVersion: 'build-1' });
+
+const expense = (id: string, minute: number, input: Partial<UnsentExpense['input']>): UnsentExpense => ({
+  kind: 'EXPENSE',
+  ...base(id, minute),
+  input: { date: '2026-12-20', concept: 'Refrigerio de la escuela', amount: '38.000', fundId: general.id, accountId: 'a-ef', memberId: '', incomeClass: '', ministryId: 'mi-1', lineItemId: 'li-1', relatedParty: false, ...input },
+});
+
+const accountTransfer = (id: string, minute: number, input: Partial<UnsentAccountTransfer['input']>): UnsentAccountTransfer => ({
+  kind: 'ACCOUNT_TRANSFER',
+  ...base(id, minute),
+  input: { date: '2026-12-20', concept: '', amount: '200.000', fundId: general.id, fromAccountId: 'a-ef', toAccountId: 'a-ne', ...input },
+});
+
+const outflow = (id: string, minute: number, input: Partial<UnsentOutflow['input']>): UnsentOutflow => ({
+  kind: 'OUTFLOW',
+  ...base(id, minute),
+  input: { fundId: temple.id, date: '2026-12-20', concept: 'Compra de pintura', amount: '90.000', ...input },
+});
+
+const spent: Unsent[] = [
+  expense('00000000-0000-4000-8000-000000000011', 41, {}),
+  expense('00000000-0000-4000-8000-000000000012', 43, { concept: 'Pago a un familiar', amount: '75.000', accountId: 'a-ne', relatedParty: true }),
+  accountTransfer('00000000-0000-4000-8000-000000000013', 45, {}),
+];
+
+const movedEntries = unsentEntries(spending, spent);
+
+describe('unsent expenses and account transfers', () => {
+  it('turns each one into the entry the server would save, with the submission id and the device time', () => {
+    expect(movedEntries).toMatchObject([
+      { id: spent[0].submissionId, type: 'EXPENSE', amount: 3_800_000n, ministryId: 'mi-1', lineItemId: 'li-1', accountId: 'a-ef', recordedAt: spent[0].deviceAt },
+      { id: spent[1].submissionId, type: 'EXPENSE', amount: 7_500_000n, relatedParty: true, accountId: 'a-ne' },
+      { id: spent[2].submissionId, type: 'ACCOUNT_TRANSFER', amount: 20_000_000n, accountId: 'a-ef', toAccountId: 'a-ne', concept: 'Traslado entre cuentas' },
+    ]);
+  });
+
+  it('refuses what the server would refuse, with the same reasons', () => {
+    const inactive = { ...spending, ministries: [{ ...ministries[0], active: false }] };
+    expect(planUnsent(inactive, spent[0] as UnsentExpense)).toEqual({ ok: false, errors: ['El ministerio «Escuela dominical» está inactivo: actívelo o elija otro.'] });
+    expect(planUnsent(spending, accountTransfer('t', 1, { toAccountId: 'a-ef' }))).toEqual({
+      ok: false,
+      errors: ['La cuenta de origen y la de destino deben ser distintas.'],
+    });
+    expect(unsentEntries(inactive, spent).map(({ id }) => id)).toEqual([spent[2].submissionId]);
+  });
+
+  it('gives every figure of the Libro the server gives with the same entries already saved', () => {
+    const server = serverBook([...entries, ...movedEntries]);
+    const offline = bookWithUnsent(copyOf(entries), movedEntries, spending);
+
+    expect(offline.rows.map(withoutMark)).toEqual(server.book.rows);
+    expect(offline.byAccount).toEqual(server.book.byAccount);
+    expect(offline.total).toEqual(server.book.total);
+    expect(offline.relatedParty).toEqual(server.book.relatedParty);
+    expect(offline.titheTotals).toEqual(server.titheTotals);
+    expect(offline.overdrawnAccounts).toEqual(server.overdrawnAccounts);
+    expect(offline.rows.filter((row) => row.unsent).map(({ id }) => id)).toEqual(movedEntries.map(({ id }) => id));
+  });
+
+  it('gives the Saldos of the Inicio the server gives with the same entries already saved', () => {
+    const input = (all: readonly Entry[]): HomeInput => ({
+      today: '2026-12-20',
+      funds,
+      entries: all,
+      reconciliations: [opening, closed],
+      lastMinutes: null,
+      recentMinutes: [],
+      accounts,
+      outflows: [],
+      openings: [],
+    });
+
+    expect(homeWithUnsent(home(input(entries)), movedEntries, accounts)).toEqual(home(input([...entries, ...movedEntries])));
+  });
+});
+
+const toTemple = saved({ type: 'FUND_TRANSFER', incomeClass: null, concept: 'Reparto', amount: 50_000_000n, toFundId: temple.id, date: '2026-12-06', reconciliationId: 'r-1', accountId: 'a-ef' });
+const bookEntries = [...entries, toTemple];
+const savedOutflow: Outflow = { id: 'o-001', fundId: temple.id, date: '2026-12-14', concept: 'Compra de cemento', amount: 12_000_000n, recordedAt: new Date(Date.UTC(2026, 11, 14, 16, 0)) };
+const sentOutflows = [outflow('00000000-0000-4000-8000-000000000021', 50, {}), outflow('00000000-0000-4000-8000-000000000022', 55, { concept: 'Pago de instalación', amount: '600.000' })];
+const planned = unsentOutflows(funds, sentOutflows);
+const names = [{ id: 'r-1', title: closed.title, opening: false }];
+
+const fundCopyOf = (all: readonly Entry[], outflows: readonly Outflow[]) =>
+  fundLedgerCopy(fundLedger(temple, all, outflows, names, []), [...all, ...outflows], 3);
+
+const withoutUnsent = (row: FundLedgerRow): FundLedgerRow => {
+  const plain = { ...row };
+  delete plain.unsent;
+  return plain;
+};
+
+describe('unsent outflows of a set-aside fund', () => {
+  it('turns each one into the outflow the server would save, with the submission id and the device time', () => {
+    expect(planned).toEqual([
+      { id: sentOutflows[0].submissionId, fundId: temple.id, date: '2026-12-20', concept: 'Compra de pintura', amount: 9_000_000n, recordedAt: sentOutflows[0].deviceAt },
+      { id: sentOutflows[1].submissionId, fundId: temple.id, date: '2026-12-20', concept: 'Pago de instalación', amount: 60_000_000n, recordedAt: sentOutflows[1].deviceAt },
+    ]);
+  });
+
+  it('refuses what the server would refuse, with the same reasons', () => {
+    expect(planUnsentOutflow([general, temple], outflow('x', 1, { fundId: general.id }))).toEqual({
+      ok: false,
+      errors: ['El fondo General no tiene salidas: lo que sale de él es un gasto del libro.'],
+    });
+    expect(planUnsentOutflow([{ ...temple, active: false }], sentOutflows[0])).toEqual({
+      ok: false,
+      errors: ['El fondo «Protemplo» está desactivado: reactívelo para registrar salidas.'],
+    });
+    expect(unsentOutflows([{ ...temple, active: false }], sentOutflows)).toEqual([]);
+  });
+
+  it('gives every figure of the libro del fondo the server gives with the same movements already saved', () => {
+    const server = fundLedger(temple, bookEntries, [savedOutflow, ...planned], names, []);
+    const offline = fundBookWithUnsent(fundCopyOf(bookEntries, [savedOutflow]), planned);
+
+    expect(offline.book.rows.map(withoutUnsent)).toEqual(server.rows);
+    expect(offline.book.balance).toBe(server.balance);
+    expect(offline.book.negative).toBe(server.negative);
+    expect(offline.book.negative).toBe(true);
+  });
+
+  it('marks the unsent rows, and only them, and pages them newest first', () => {
+    const offline = fundBookWithUnsent(fundCopyOf(bookEntries, [savedOutflow]), planned);
+    const page = savedFundLedgerPage(offline);
+
+    expect(offline.book.rows.filter((row) => row.unsent).map(({ id }) => id).sort()).toEqual(planned.map(({ id }) => id).sort());
+    expect(page.movementCount).toBe(2 + planned.length);
+    expect(page.page.rows.slice(0, 2).map(({ id }) => id)).toEqual([planned[1].id, planned[0].id]);
+  });
+
+  it('puts the unsent outflow in its place by date, between saved movements', () => {
+    const early = unsentOutflows(funds, [outflow('00000000-0000-4000-8000-000000000023', 5, { date: '2026-12-10', amount: '10.000' })]);
+    const server = fundLedger(temple, bookEntries, [savedOutflow, ...early], names, []);
+
+    const offline = fundBookWithUnsent(fundCopyOf(bookEntries, [savedOutflow]), early);
+
+    expect(offline.book.rows.map(withoutUnsent)).toEqual(server.rows);
+  });
+
+  it('takes the unsent outflows off the balance of the fund in the Saldos of the Inicio, as the server does', () => {
+    const input = (all: readonly Entry[], outflows: readonly Outflow[]): HomeInput => ({
+      today: '2026-12-20',
+      funds,
+      entries: all,
+      reconciliations: [opening, closed],
+      lastMinutes: null,
+      recentMinutes: [],
+      accounts,
+      outflows,
+      openings: [],
+    });
+
+    const offline = homeWithUnsent(home(input(bookEntries, [savedOutflow])), movedEntries, accounts, planned);
+
+    expect(offline).toEqual(home(input([...bookEntries, ...movedEntries], [savedOutflow, ...planned])));
+    expect(offline.balances.funds).toEqual([{ id: temple.id, name: temple.name, balance: 50_000_000n - 12_000_000n - 9_000_000n - 60_000_000n }]);
+  });
+
+  it('shows the outflows alone when there is nothing else unsent', () => {
+    const input = (outflows: readonly Outflow[]): HomeInput => ({
+      today: '2026-12-20',
+      funds,
+      entries: bookEntries,
+      reconciliations: [opening, closed],
+      lastMinutes: null,
+      recentMinutes: [],
+      accounts,
+      outflows,
+      openings: [],
+    });
+
+    expect(homeWithUnsent(home(input([savedOutflow])), [], accounts, planned)).toEqual(home(input([savedOutflow, ...planned])));
   });
 });

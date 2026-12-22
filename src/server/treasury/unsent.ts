@@ -10,10 +10,10 @@ export const APP_UPDATED = 'La app se actualizó: revise y envíe otra vez.';
 
 export const NOT_YOURS = 'Este registro es de otra sesión: no se envía.';
 
-const readable = (item: Unsent) => item.kind === 'INCOME' && item.deviceAt instanceof Date && !Number.isNaN(item.deviceAt.getTime());
+const readable = (item: Unsent) => item.deviceAt instanceof Date && !Number.isNaN(item.deviceAt.getTime());
 
 export async function receiveUnsent(db: Db, userId: string, item: Unsent, owner: string): Promise<UnsentAnswer> {
-  if (!readable(item)) return { sent: false, errors: [APP_UPDATED] };
+  if (item.kind !== 'INCOME' || !readable(item)) return { sent: false, errors: [APP_UPDATED] };
   try {
     await inActiveChurchOf(db, userId, async ({ tx, churchId }) => {
       await flags.require(tx, churchId, 'offline-mode');
