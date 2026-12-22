@@ -21,7 +21,7 @@ import { useFormAction } from '../use-form-action';
 import { useOnAccepted } from '../use-on-answer';
 import { expenseInput, incomeInput, outflowInput, ThisDevice, transferInput } from './record-unsent';
 import { UnsentChip } from './unsent-chip';
-import { useUnsent } from './unsent';
+import { useUnsent, useUnsentReady } from './unsent';
 import type { StoredUnsent } from './unsent-store';
 
 export type UnsentCatalogs = {
@@ -377,6 +377,7 @@ function EmptyList() {
 
 export function UnsentList(catalogs: UnsentCatalogs) {
   const { items, sending, discard } = useUnsent();
+  const ready = useUnsentReady();
   const [correcting, setCorrecting] = useState<string | null>(null);
   const [discarding, setDiscarding] = useState<string | null>(null);
   const batch = sending?.batch ?? [];
@@ -394,7 +395,7 @@ export function UnsentList(catalogs: UnsentCatalogs) {
         </p>
       </header>
 
-      {items.length === 0 && !sending && <EmptyList />}
+      {ready && items.length === 0 && !sending && <EmptyList />}
 
       {refused.length > 0 && (
         <section aria-label="No se pudo enviar" className="overflow-hidden rounded-xl border border-destructive bg-card">

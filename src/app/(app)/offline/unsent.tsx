@@ -36,6 +36,8 @@ const UnsentContext = createContext<UnsentWork>({
   discard: async () => false,
 });
 
+const UnsentReadyContext = createContext(true);
+
 const RETRY_AFTER = 30_000;
 
 const ignore = () => undefined;
@@ -45,6 +47,7 @@ export function UnsentProvider({ send, children }: { send?: Send; children: Reac
   const online = useOnline();
   const router = useRouter();
   const [items, setItems] = useState<StoredUnsent[]>([]);
+  const [loaded, setLoaded] = useState(false);
   const [sending, setSending] = useState<Sending | null>(null);
   const [attempt, setAttempt] = useState(0);
   const running = useRef(false);
@@ -66,7 +69,9 @@ export function UnsentProvider({ send, children }: { send?: Send; children: Reac
   useEffect(() => {
     if (!owner) return;
     let current = true;
-    readUnsent(owner).then((saved) => current && setItems((shown) => (shown.length === 0 && saved.length === 0 ? shown : saved)), ignore);
+    readUnsent(owner)
+      .then((saved) => current && setItems((shown) => (shown.length === 0 && saved.length === 0 ? shown : saved)), ignore)
+      .finally(() => current && setLoaded(true));
     return () => {
       current = false;
     };
@@ -142,8 +147,17 @@ export function UnsentProvider({ send, children }: { send?: Send; children: Reac
     },
     [owner],
   );
+  const ready = loaded || !owner;
   const work = useMemo(() => ({ items, sending, record, recordOutflow, correct, discard }), [items, sending, record, recordOutflow, correct, discard]);
-  return <UnsentContext.Provider value={work}>{children}</UnsentContext.Provider>;
+  return (
+    <UnsentContext.Provider value={work}>
+      <UnsentReadyContext.Provider value={ready}>{children}</UnsentReadyContext.Provider>
+    </UnsentContext.Provider>
+  );
+}
+
+export function useUnsentReady(): boolean {
+  return useContext(UnsentReadyContext);
 }
 
 export function useUnsent(): UnsentWork {

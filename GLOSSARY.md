@@ -294,6 +294,10 @@ _Avoid_: confirmación de salida, advertencia de pérdida
 Lo **Sin enviar** que el servidor no aceptó (una cuenta desactivada mientras tanto, por ejemplo). No se pierde ni se reintenta solo: queda en el dispositivo con su motivo en español hasta que el tesorero lo corrige y lo reenvía, o lo descarta. Un rechazado no frena lo que sigue. Cuenta en el contador del menú y en la barra roja «N registros no se pudieron enviar». En el código es un `Unsent` con `errors`; la pantalla es `/sin-enviar` (`UnsentList`) y las operaciones son `correctUnsent` y `discardUnsent` (ADR 0094).
 _Avoid_: fallido, con error, en cola
 
+**Por enviar**:
+La lista de lo **Sin enviar** que espera, en el orden en que se hizo, numerada, con Corregir y Borrar en cada fila. Corregir conserva el identificador de envío y cambia lo que se enviará y las cifras; Borrar lo quita del dispositivo y de las cifras, y no se envía. Mientras se envía, la lista dice «Enviando en orden» y cada fila, Enviado, Enviando… o En espera, y lo que va en ese envío no se corrige ni se borra hasta que termine. Lo ya enviado no se toca aquí: editar y anular piden conexión. En el código es `UnsentList` (sección «Por enviar»), `Sending.batch` y `SENDING_NOW` (ADR 0097).
+_Avoid_: cola, pendientes
+
 **Hora del dispositivo**:
 La hora en que el tesorero registró algo sin conexión, según el dispositivo. La Bitácora la guarda junto a la hora en que llegó al servidor y dice «Registrado sin conexión a las 9:40 a. m., enviado a las 12:15 p. m.». En el código es `deviceAt` (columna `device_at` de `audit_logs`).
 _Avoid_: hora local, hora offline
