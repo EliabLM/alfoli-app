@@ -6,6 +6,8 @@ import { Menu } from 'lucide-react';
 import { SidebarTooltip, useSidebar } from '@/components/ui/sidebar';
 import { cn } from '@/lib/utils';
 import { NavIconOf } from './nav-icon';
+import { UnsentBadge } from './offline/unsent-badge';
+import { UNSENT_HREF } from './offline/unsent-path';
 import { isActive, MORE_HREF, PROFILE_HREF, type NavItem } from './navigation';
 
 export function BottomBar({ tabs, more }: { tabs: NavItem[]; more: NavItem[] }) {
@@ -36,7 +38,10 @@ export function BottomBar({ tabs, more }: { tabs: NavItem[]; more: NavItem[] }) 
             item.active ? 'font-semibold text-primary' : 'text-muted-foreground',
           )}
         >
-          {item.icon ? <NavIconOf icon={item.icon} className="size-[22px]" /> : <Menu aria-hidden="true" className="size-[22px]" />}
+          <span className="relative">
+            {item.icon ? <NavIconOf icon={item.icon} className="size-[22px]" /> : <Menu aria-hidden="true" className="size-[22px]" />}
+            {!item.icon && <UnsentBadge className="absolute -top-1.5 -right-2.5" />}
+          </span>
           {item.label}
         </Link>
       ))}
@@ -57,13 +62,14 @@ export function SideMenu({ items }: { items: NavItem[] }) {
             href={item.href}
             aria-current={active ? 'page' : undefined}
             className={cn(
-              'flex h-11 flex-none items-center gap-3 rounded-lg text-[15px] outline-none focus-visible:ring-[3px] focus-visible:ring-ring/40',
+              'relative flex h-11 flex-none items-center gap-3 rounded-lg text-[15px] outline-none focus-visible:ring-[3px] focus-visible:ring-ring/40',
               open ? 'px-3' : 'mx-auto w-11 justify-center',
               active ? 'bg-accent font-semibold text-accent-foreground' : 'text-foreground hover:bg-secondary',
             )}
           >
             <NavIconOf icon={item.icon} className="size-5 flex-none" />
-            <span className={open ? undefined : 'sr-only'}>{item.label}</span>
+            <span className={open ? 'flex-1' : 'sr-only'}>{item.label}</span>
+            {item.href === UNSENT_HREF && <UnsentBadge className={open ? undefined : 'absolute top-0.5 right-0.5'} />}
           </Link>
           </SidebarTooltip>
         );

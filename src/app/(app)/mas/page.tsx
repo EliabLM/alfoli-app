@@ -11,6 +11,8 @@ import { getEnabledFlags } from '@/server/page-flags';
 import { ExcelExportCard } from '../excel-export-card';
 import { NavIconOf } from '../nav-icon';
 import { navigationFor, PROFILE_HREF, ROLE_LABEL, type NavItem } from '../navigation';
+import { UnsentBadge } from '../offline/unsent-badge';
+import { UNSENT_HREF } from '../offline/unsent-path';
 import { SignOutButton } from '../sign-out-button';
 
 export const metadata: Metadata = { title: 'Más' };
@@ -26,6 +28,7 @@ function SectionList({ items }: { items: NavItem[] }) {
           <Link href={item.href} className={ROW}>
             <NavIconOf icon={item.icon} className="size-5 text-muted-foreground" />
             <span className="flex-1">{item.label}</span>
+            {item.href === UNSENT_HREF && <UnsentBadge />}
             <ChevronRight aria-hidden="true" className="size-5 text-muted-foreground" />
           </Link>
         </li>
