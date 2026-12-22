@@ -12,6 +12,8 @@ export type UnsentIncome = { kind: 'INCOME'; submissionId: string; deviceAt: Dat
 
 export type Unsent = UnsentIncome;
 
+export type UnsentAnswer = { sent: true; entryId: string } | { sent: false; errors: string[] };
+
 export type UnsentCatalogs = { funds: readonly Fund[]; accounts: readonly MoneyAccount[]; members: readonly Member[] };
 
 export type UnsentBook = LedgerCopy & { overdrawnAccounts: string[]; accounts: MoneyAccount[]; titheTotals: TitheTotals };

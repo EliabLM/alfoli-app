@@ -1,10 +1,10 @@
-import type { Unsent } from '@/domain/unsent';
+import type { Unsent, UnsentAnswer } from '@/domain/unsent';
 import type { Db } from '../db';
 import { flags } from '../flags';
 import { inChurchOf, TreasuryError } from './context';
 import { recordIncome } from './ledger';
 
-export type UnsentAnswer = { sent: true; entryId: string } | { sent: false; errors: string[] };
+export type { UnsentAnswer };
 
 export const APP_UPDATED = 'La app se actualizó: revise y envíe otra vez.';
 
