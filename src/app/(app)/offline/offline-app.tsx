@@ -135,7 +135,15 @@ function Screen({ copy, session }: { copy: SavedCopy; session: SavedSession }) {
   if (pathname === UNSENT_HREF && session.role === 'TREASURER') {
     const { ledger } = copy;
     if (!ledger) return <Missing title="Sin conexión" text="Este dispositivo no guardó el Libro. Ábralo con conexión para corregir lo Sin enviar sin ella." />;
-    return <UnsentList funds={ledger.funds} accounts={ledger.book.accounts.map((account) => ({ ...account, balance: null }))} members={ledger.members} />;
+    return (
+      <UnsentList
+        funds={ledger.funds}
+        accounts={ledger.book.accounts.map((account) => ({ ...account, balance: null }))}
+        members={ledger.members}
+        ministries={ledger.ministries}
+        lineItems={ledger.lineItems}
+      />
+    );
   }
   const fundId = FUND_PATH.exec(pathname)?.[1];
   if (fundId) {
