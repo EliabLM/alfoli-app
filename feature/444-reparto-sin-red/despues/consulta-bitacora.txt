@@ -1,0 +1,12 @@
+SELECT action, device_at IS NOT NULL AS con_hora_del_dispositivo, after FROM audit_logs WHERE action LIKE 'reconciliation.distribution%' OR action = 'reconciliation.changeOverwritten' ORDER BY seq
+
+action                                 | con_hora_del_dispositivo | after
+---------------------------------------+--------------------------+----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+reconciliation.distributionLineAdded   | false                    | {"amount":"1000.00","lineId":"c7b36079-31a7-4513-8e32-c76d853a7a34","concept":"Desde el computador","accountId":"41bed297-e91b-4f74-aba6-7f65a966e50e","lineItemId":"2271b3af-4c23-49c6-a6bd-f576ff45cd15","ministryId":"53f68370-02ef-4aaf-a26b-b55a892c17a4"}
+reconciliation.distributionLineAdded   | true                     | {"amount":"38000.00","lineId":"104f71c1-5501-48a9-bbfd-189d05a51953","concept":"","accountId":"41bed297-e91b-4f74-aba6-7f65a966e50e","lineItemId":"a6270fb5-5bee-4291-8037-c2b77670bd8d","ministryId":null}
+reconciliation.distributionLineAdded   | true                     | {"amount":"0.00","lineId":"abdcdc29-8547-40ca-a5fe-df30ddb3eeb9","concept":"","accountId":"41bed297-e91b-4f74-aba6-7f65a966e50e","lineItemId":"2271b3af-4c23-49c6-a6bd-f576ff45cd15","ministryId":"53f68370-02ef-4aaf-a26b-b55a892c17a4"}
+reconciliation.distributionLineAdded   | true                     | {"amount":"200000.00","lineId":"7d74bf4f-a3f8-4e6b-a9dc-663dcd40b3c0","concept":"","accountId":"41bed297-e91b-4f74-aba6-7f65a966e50e","lineItemId":"df5b7e63-c6a7-46e0-b28f-a22e384b4279","ministryId":null}
+reconciliation.distributionLineAdded   | true                     | {"amount":"100000.00","lineId":"bd109185-7abc-4413-ac18-c3fbabe7b2af","concept":"","accountId":"41bed297-e91b-4f74-aba6-7f65a966e50e","lineItemId":"5d606d49-39db-444b-b7ef-4a09905e9986","ministryId":null}
+reconciliation.distributionLineRemoved | true                     | NULL
+reconciliation.changeOverwritten       | true                     | {"part":"DISTRIBUTION","value":"4 líneas, $338.000"}
+(7 filas)
