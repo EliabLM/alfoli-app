@@ -1,11 +1,11 @@
 import { randomUUID } from 'node:crypto';
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Locator, type Page } from '@playwright/test';
 import { localDate } from '../src/domain/time';
 import { findChurchOfUser } from '../src/server/churches';
 import { createDb } from '../src/server/db';
 import { flags } from '../src/server/flags';
-import { inChurchOf, listFunds, listMinistries, listMoneyAccounts } from '../src/server/treasury';
-import { entryLine, isPhone, openRecord, pickAccount, pickFund } from './ledger-page';
+import { createFund, inChurchOf, listFunds, listMinistries, listMoneyAccounts } from '../src/server/treasury';
+import { entryLine, isPhone, openAccountTransfer, openRecord, pickAccount, pickFund } from './ledger-page';
 import { goTo, signOut } from './navigation';
 import { attemptTag, enterAsNewPastor, registerChurch, signInAndAccept } from './own-church';
 
@@ -269,3 +269,112 @@ test('with the flag on, incomes recorded without network show marked, add up, an
   await expect(unsentMarks(page)).toHaveCount(0);
   expect(await savedOffline(church.churchId, church.kind)).toHaveLength(3);
 });
+
+const movementsOf = (churchId: string, kind: string) =>
+  owner.$transaction(async (tx) => {
+    await tx.$executeRaw`SELECT set_config('app.church_id', ${churchId}, true)`;
+    return tx.$queryRaw<{ concept: string; type: string; amount: string; times: bigint; device: Date | null }[]>`
+      SELECT e.concept, e.type::text AS type, e.amount::text AS amount, count(*) OVER (PARTITION BY e.concept, e.amount) AS times, a.device_at AS device
+      FROM entries e JOIN audit_logs a ON a.entity_id = e.id AND a.action = 'entry.created'
+      WHERE e.church_id = ${churchId}::uuid AND (e.concept = ${`Pago de energía ${kind}`} OR e.concept = 'Traslado entre cuentas')
+      ORDER BY a.seq`;
+  });
+
+const outflowsOf = (churchId: string, kind: string) =>
+  owner.$transaction(async (tx) => {
+    await tx.$executeRaw`SELECT set_config('app.church_id', ${churchId}, true)`;
+    return tx.$queryRaw<{ concept: string; amount: string; times: bigint; device: Date | null }[]>`
+      SELECT o.concept, o.amount::text AS amount, count(*) OVER (PARTITION BY o.concept, o.amount) AS times, a.device_at AS device
+      FROM fund_entries o JOIN audit_logs a ON a.entity_id = o.id AND a.action = 'outflow.created'
+      WHERE o.church_id = ${churchId}::uuid AND o.concept = ${`Compra de pintura ${kind}`}
+      ORDER BY a.seq`;
+  });
+
+test('with the flag on, an expense, an account transfer and an outflow recorded without network show marked, add up, and are sent once when it comes back', async ({ page, context }, testInfo) => {
+  test.slow();
+  const church = await prepare('gasto-sin-red', attemptTag(testInfo));
+  const db = createDb(process.env.DATABASE_URL_APP!);
+  const fundName = `Fondo sin red ${church.kind}`;
+  let fundId: string;
+  try {
+    const { id: userId } = await owner.user.findUniqueOrThrow({ where: { email: church.email }, select: { id: true } });
+    fundId = (await createFund(db, userId, { name: fundName, openingBalance: '500000' })).id;
+  } finally {
+    await db.$disconnect();
+  }
+  await signInAndAccept(page, church);
+  await goTo(page, 'Libro');
+  await readyOffline(page, church.kind);
+  await page.goto(`/fondos/${fundId}`);
+  await expect(page.getByText('Saldo del fondo')).toBeVisible();
+  await expect.poll(() => keptInBrowser(page)).toContain(fundName);
+  await goTo(page, 'Libro');
+  await expect(page).toHaveURL(/\/libro$/);
+  await expect(page.getByRole('heading', { name: 'Libro', exact: true })).toBeVisible();
+
+  await context.setOffline(true);
+  await page.reload();
+  await expect(bar(page)).toHaveText('Sin conexión');
+
+  const expense = await openRecord(page, 'Gasto');
+  await expect(expense.getByText(/^Sin conexión: queda sin enviar en este/)).toBeVisible();
+  await expense.getByLabel('Ministerio').selectOption({ index: 1 });
+  await expense.getByLabel('Monto').pressSequentially('75000');
+  await expense.getByLabel('Concepto').fill(`Pago de energía ${church.kind}`);
+  await expense.getByRole('button', { name: 'Guardar gasto' }).click();
+  await expect(expense).toHaveCount(0);
+
+  const transfer = await openAccountTransfer(page);
+  await expect(transfer.getByText(/^Sin conexión: queda sin enviar en este/)).toBeVisible();
+  await transfer.getByLabel('Monto').pressSequentially('200000');
+  await pickAccountIn(transfer, 'Cuenta de origen', 'Efectivo');
+  await pickAccountIn(transfer, 'Cuenta de destino', 'Nequi del tesorero');
+  await transfer.getByRole('button', { name: 'Registrar traslado entre cuentas' }).click();
+  await expect(transfer).toHaveCount(0);
+
+  await expect(bar(page)).toHaveText('Sin conexión · 2 sin enviar');
+  await expect(unsentMarks(page)).toHaveCount(2);
+  await expect(entryLine(page, `Pago de energía ${church.kind}`).filter({ visible: true }).first()).toContainText('Sin enviar');
+  await expect(page.getByText('−$75.000 sin enviar').filter({ visible: true }).first()).toBeVisible();
+
+  await goTo(page, 'Inicio');
+  await expect(page.getByRole('region', { name: 'Saldos', exact: true })).toContainText('Incluye −$75.000 sin enviar');
+  await page.getByRole('link', { name: new RegExp(fundName) }).click();
+  await expect(page.getByText('Saldo del fondo').locator('..')).toContainText('$500.000');
+  const outflow = page.getByRole('form', { name: 'Registrar salida' });
+  await expect(outflow.getByText(/^Sin conexión: queda sin enviar en este/)).toBeVisible();
+  await outflow.getByLabel('Concepto').fill(`Compra de pintura ${church.kind}`);
+  await outflow.getByLabel('Monto').fill('90000');
+  await outflow.getByRole('button', { name: 'Registrar salida' }).click();
+  await expect(page.getByRole('listitem', { name: `Compra de pintura ${church.kind}` })).toContainText('Sin enviar');
+  await expect(page.getByText('Saldo del fondo').locator('..')).toContainText('$410.000');
+  await expect(bar(page)).toHaveText('Sin conexión · 3 sin enviar');
+
+  await page.reload();
+  await expect(bar(page)).toHaveText('Sin conexión · 3 sin enviar');
+  await expect(page.getByText('Saldo del fondo').locator('..')).toContainText('$410.000');
+
+  await context.setOffline(false);
+  await expect.poll(async () => (await movementsOf(church.churchId, church.kind)).length, { timeout: 30_000 }).toBe(2);
+  await expect.poll(async () => (await outflowsOf(church.churchId, church.kind)).length, { timeout: 30_000 }).toBe(1);
+  await expect(page.getByRole('status').filter({ hasText: /Enviando…|Sin conexión/ })).toHaveCount(0, { timeout: 20_000 });
+  await expect(unsentMarks(page)).toHaveCount(0);
+  await expect(page.getByText('Saldo del fondo').locator('..')).toContainText('$410.000');
+
+  const moved = await movementsOf(church.churchId, church.kind);
+  expect(moved.map(({ concept, type, amount, times }) => [concept, type, amount, Number(times)])).toEqual([
+    [`Pago de energía ${church.kind}`, 'EXPENSE', '75000.00', 1],
+    ['Traslado entre cuentas', 'ACCOUNT_TRANSFER', '200000.00', 1],
+  ]);
+  const outflows = await outflowsOf(church.churchId, church.kind);
+  expect(outflows.map(({ concept, amount, times }) => [concept, amount, Number(times)])).toEqual([[`Compra de pintura ${church.kind}`, '90000.00', 1]]);
+  expect([...moved, ...outflows].every(({ device }) => device instanceof Date)).toBe(true);
+
+  await page.reload();
+  expect(await movementsOf(church.churchId, church.kind)).toHaveLength(2);
+  expect(await outflowsOf(church.churchId, church.kind)).toHaveLength(1);
+});
+
+async function pickAccountIn(form: Locator, group: string, name: string) {
+  await form.getByRole('radiogroup', { name: group }).getByRole('radio', { name: new RegExp(`^${name}( |$)`) }).check({ force: true });
+}

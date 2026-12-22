@@ -47,6 +47,7 @@ export type FundLedgerRow = {
   reversible: boolean;
   reversal: { reason: string } | null;
   reconciliationTitle?: string;
+  unsent?: true;
 };
 
 export type FundLedger = {

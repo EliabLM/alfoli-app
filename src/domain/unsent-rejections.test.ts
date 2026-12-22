@@ -24,7 +24,7 @@ const item = (index: number, extra: Partial<UnsentItem> = {}): UnsentItem => {
   };
   const planned = planUnsent(catalogs, base);
   if (!planned.ok) throw new Error('fixture');
-  return { ...base, entry: planned.entry as Entry, ...extra };
+  return { ...base, entry: planned.entry as Entry, ...extra } as UnsentItem;
 };
 
 const REASON = 'La cuenta «Nequi del pastor» está desactivada: reactívela o elija otra.';

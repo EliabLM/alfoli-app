@@ -5,7 +5,7 @@ import { UNSURE_IF_SAVED } from '../or-offline';
 import { OfflineModeProvider } from '../offline/offline-mode';
 import { UnsentProvider } from '../offline/unsent';
 import type { StoredUnsent } from '../offline/unsent-store';
-import { recordExpenseAction, recordIncomeAction } from './actions';
+import { recordAccountTransferAction, recordExpenseAction, recordIncomeAction } from './actions';
 import { RecordButtons, RecordEntryProvider } from './record-entry';
 
 const saved = vi.hoisted(() => ({ lists: new Map<string, StoredUnsent[]>() }));
@@ -253,17 +253,76 @@ describe('registrar un ingreso sin red (issue 437)', () => {
     expect(first).not.toBe(second);
   });
 
-  it('opens the income from Registrar, while expenses and transfers still need connection', () => {
+  it('opens expenses and transfers from Registrar too, because they are kept on the device', () => {
     openOffline(false);
 
-    expect(screen.getByRole<HTMLButtonElement>('button', { name: 'Registrar ingreso' }).disabled).toBe(false);
-    expect(screen.getByRole<HTMLButtonElement>('button', { name: 'Registrar gasto' }).disabled).toBe(true);
-    expect(screen.getByRole<HTMLButtonElement>('button', { name: 'Trasladar entre cuentas' }).disabled).toBe(true);
-
+    for (const name of ['Registrar ingreso', 'Registrar gasto', 'Trasladar entre cuentas']) {
+      expect(screen.getByRole<HTMLButtonElement>('button', { name }).disabled).toBe(false);
+    }
     fireEvent.click(screen.getByRole('button', { name: 'Registrar ingreso' }));
 
-    expect(screen.getByRole<HTMLButtonElement>('tab', { name: 'Gasto' }).disabled).toBe(true);
-    expect(screen.getByRole<HTMLButtonElement>('tab', { name: 'Trasladar entre cuentas' }).disabled).toBe(true);
+    expect(screen.getByRole<HTMLButtonElement>('tab', { name: 'Gasto' }).disabled).toBe(false);
+    expect(screen.getByRole<HTMLButtonElement>('tab', { name: 'Trasladar entre cuentas' }).disabled).toBe(false);
+  });
+
+  it('keeps an expense on the device as unsent, without asking the server', async () => {
+    vi.mocked(recordExpenseAction).mockReset();
+    openOffline(false);
+    fireEvent.click(screen.getByRole('button', { name: 'Registrar gasto' }));
+    const form = within(screen.getByRole('form', { name: 'Registrar gasto' }));
+    expect(form.getByText(/Sin conexión: queda sin enviar en este/)).toBeTruthy();
+    fireEvent.change(form.getByLabelText('Ministerio'), { target: { value: 'm1' } });
+    fireEvent.change(form.getByLabelText('Monto'), { target: { value: '38000' } });
+    fireEvent.change(form.getByLabelText('Concepto'), { target: { value: 'Refrigerio de la escuela' } });
+
+    fireEvent.click(form.getByRole('button', { name: 'Guardar gasto' }));
+
+    await vi.waitFor(() => expect(saved.lists.get(OWNER)).toHaveLength(1));
+    const [kept] = saved.lists.get(OWNER)!;
+    expect(kept).toMatchObject({
+      kind: 'EXPENSE',
+      submissionId: expect.stringMatching(/^[0-9a-f-]{36}$/),
+      deviceAt: expect.any(Date),
+      appVersion: 'build-1',
+      input: { fundId: 'f-gn', ministryId: 'm1', amount: '38.000', accountId: 'a-ef', concept: 'Refrigerio de la escuela', relatedParty: false },
+      entry: { id: kept.submissionId, type: 'EXPENSE', amount: 3_800_000n, ministryId: 'm1' },
+    });
+    expect(recordExpenseAction).not.toHaveBeenCalled();
+    expect((await screen.findByText(/Quedó sin enviar en este/)).textContent).toContain('Se envía solo al volver la red.');
+  });
+
+  it('refuses an expense without a ministry with the same words of the server, and keeps nothing', async () => {
+    openOffline(false);
+    fireEvent.click(screen.getByRole('button', { name: 'Registrar gasto' }));
+    const form = within(screen.getByRole('form', { name: 'Registrar gasto' }));
+    fireEvent.change(form.getByLabelText('Monto'), { target: { value: '38000' } });
+
+    fireEvent.click(form.getByRole('button', { name: 'Guardar gasto' }));
+
+    expect(await screen.findAllByText('Elija el ministerio que gasta.')).not.toHaveLength(0);
+    expect(saved.lists.get(OWNER) ?? []).toEqual([]);
+  });
+
+  it('keeps an account transfer on the device as unsent, without asking the server', async () => {
+    vi.mocked(recordAccountTransferAction).mockReset();
+    openOffline(false);
+    fireEvent.click(screen.getByRole('button', { name: 'Trasladar entre cuentas' }));
+    const form = within(screen.getByRole('form', { name: 'Trasladar entre cuentas' }));
+    expect(form.getByText(/Sin conexión: queda sin enviar en este/)).toBeTruthy();
+    fireEvent.change(form.getByLabelText('Monto'), { target: { value: '200000' } });
+    fireEvent.click(within(form.getByRole('radiogroup', { name: 'Cuenta de origen' })).getByRole('radio', { name: /^Efectivo/ }));
+    fireEvent.click(within(form.getByRole('radiogroup', { name: 'Cuenta de destino' })).getByRole('radio', { name: /^Nequi del pastor/ }));
+
+    fireEvent.click(form.getByRole('button', { name: 'Registrar traslado entre cuentas' }));
+
+    await vi.waitFor(() => expect(saved.lists.get(OWNER)).toHaveLength(1));
+    const [kept] = saved.lists.get(OWNER)!;
+    expect(kept).toMatchObject({
+      kind: 'ACCOUNT_TRANSFER',
+      input: { fundId: 'f-gn', fromAccountId: 'a-ef', toAccountId: 'a-np', amount: '200.000' },
+      entry: { id: kept.submissionId, type: 'ACCOUNT_TRANSFER', amount: 20_000_000n, accountId: 'a-ef', toAccountId: 'a-np' },
+    });
+    expect(recordAccountTransferAction).not.toHaveBeenCalled();
   });
 });
 

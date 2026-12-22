@@ -1,14 +1,18 @@
 import Link from 'next/link';
-import { ChevronRight } from 'lucide-react';
+import { ChevronRight, CloudOff } from 'lucide-react';
 import type { Balances } from '@/domain/home';
+import type { UnsentFigures } from '@/domain/unsent';
 import { formatPesos } from '@/domain/money';
 import { cn } from '@/lib/utils';
+import { UnsentChip } from '../offline/unsent-chip';
 
 const FOCUS = 'outline-none focus-visible:ring-[3px] focus-visible:ring-ring/40';
 
 const negative = (balance: bigint) => balance < 0n && 'text-destructive';
 
-function General({ general: { total, byAccount } }: Pick<Balances, 'general'>) {
+const signed = (amount: bigint) => (amount < 0n ? `−${formatPesos(-amount)}` : `+${formatPesos(amount)}`);
+
+function General({ general: { total, byAccount }, unsent }: Pick<Balances, 'general'> & { unsent?: UnsentFigures }) {
   return (
     <Link
       href="/libro"
@@ -21,11 +25,22 @@ function General({ general: { total, byAccount } }: Pick<Balances, 'general'>) {
         <ChevronRight aria-hidden="true" className="size-[18px] flex-none" />
       </span>
       <b className={cn('font-serif text-[30px] leading-[34px] tabular-nums', negative(total))}>{formatPesos(total)}</b>
+      {unsent && unsent.net !== 0n && (
+        <UnsentChip className="self-start">
+          <CloudOff aria-hidden="true" className="size-3" />
+          Incluye {signed(unsent.net)} sin enviar
+        </UnsentChip>
+      )}
       <dl id="general-accounts" className="grid grid-cols-[minmax(0,1fr)_auto] gap-x-3 gap-y-1 text-sm">
         {byAccount.map(({ accountId, name, balance }) => (
           <div key={accountId} className="col-span-2 grid grid-cols-subgrid">
             <dt className="text-muted-foreground [overflow-wrap:anywhere]">{name}</dt>
-            <dd className={cn('text-right font-semibold tabular-nums', negative(balance))}>{formatPesos(balance)}</dd>
+            <dd className={cn('text-right font-semibold tabular-nums', negative(balance))}>
+              {formatPesos(balance)}
+              {(unsent?.byAccount.get(accountId) ?? 0n) !== 0n && (
+                <span className="block text-xs font-semibold text-warning">{signed(unsent!.byAccount.get(accountId)!)} sin enviar</span>
+              )}
+            </dd>
           </div>
         ))}
       </dl>
@@ -33,7 +48,7 @@ function General({ general: { total, byAccount } }: Pick<Balances, 'general'>) {
   );
 }
 
-export function BalancesBlock({ balances: { general, funds, openingNote } }: { balances: Balances }) {
+export function BalancesBlock({ balances: { general, funds, openingNote }, unsent }: { balances: Balances; unsent?: UnsentFigures }) {
   return (
     <section aria-labelledby="balances" className="flex flex-col gap-3 rounded-2xl border border-border bg-card p-4">
       <div className="flex items-baseline justify-between gap-2">
@@ -48,7 +63,7 @@ export function BalancesBlock({ balances: { general, funds, openingNote } }: { b
         </Link>
       </div>
 
-      <General general={general} />
+      <General general={general} unsent={unsent} />
       {openingNote && <span className="text-[13px] text-muted-foreground">{openingNote}</span>}
 
       {funds.length > 0 && (
@@ -61,6 +76,9 @@ export function BalancesBlock({ balances: { general, funds, openingNote } }: { b
               >
                 <span className="text-[13px] text-muted-foreground [overflow-wrap:anywhere]">{name}</span>
                 <b className={cn('font-serif text-[19px] tabular-nums [overflow-wrap:anywhere]', negative(balance))}>{formatPesos(balance)}</b>
+                {(unsent?.outflows.get(id) ?? 0n) > 0n && (
+                  <span className="text-xs font-semibold text-warning">{signed(-unsent!.outflows.get(id)!)} sin enviar</span>
+                )}
               </Link>
             </li>
           ))}

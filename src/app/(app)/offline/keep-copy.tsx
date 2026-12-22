@@ -4,7 +4,8 @@ import { useEffect } from 'react';
 import { mergeLedgerCopy } from '@/domain/saved-copy';
 import type { LedgerBook } from '../libro/load-book';
 import { useCopyOwner } from './offline-mode';
-import { updateSavedCopy, type SavedHome, type SavedLedger, type SavedSession } from './saved-copy-store';
+import type { FundBook } from '../fondos/[id]/load-fund-book';
+import { updateSavedCopy, type SavedFund, type SavedHome, type SavedLedger, type SavedSession } from './saved-copy-store';
 
 const ignore = () => undefined;
 
@@ -40,4 +41,16 @@ export function useKeepLedgerCopy(book: LedgerBook, screen: LedgerScreen) {
       },
     })).catch(ignore);
   }, [owner, book, screen]);
+}
+
+export function useKeepFundCopy(fund: SavedFund['fund'], book: FundBook, canWrite: boolean) {
+  const owner = useCopyOwner();
+  useEffect(() => {
+    const { copy } = book;
+    if (!owner || !copy) return;
+    updateSavedCopy(owner, (saved) => ({
+      ...saved,
+      funds: { ...saved.funds, [fund.id]: { savedAt: new Date(), fund, copy, canWrite } },
+    })).catch(ignore);
+  }, [owner, fund, book, canWrite]);
 }

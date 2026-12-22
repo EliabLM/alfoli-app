@@ -2,13 +2,13 @@
 
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { useRouter } from 'next/navigation';
+import type { Outflow } from '@/domain/fund-ledger';
 import type { Entry } from '@/domain/ledger';
-import type { IncomeInput } from '@/domain/ledger';
-import { correctUnsent, discardUnsent, type Unsent, type UnsentAnswer, type UnsentCatalogs } from '@/domain/unsent';
+import { correctUnsent, discardUnsent, type Unsent, type UnsentAnswer, type UnsentCatalogs, type UnsentInput } from '@/domain/unsent';
 import { useCopyOwner, useOnline } from './offline-mode';
 import { changeUnsent, readUnsent, type StoredUnsent } from './unsent-store';
 
-export type Sending = { done: number; total: number };
+export type Sending = { done: number; total: number; current?: string };
 
 type Send = (item: Unsent, owner: string) => Promise<UnsentAnswer>;
 
@@ -16,7 +16,8 @@ type UnsentWork = {
   items: StoredUnsent[];
   sending: Sending | null;
   record: (item: Unsent, entry: Entry) => Promise<void>;
-  correct: (submissionId: string, catalogs: UnsentCatalogs, input: IncomeInput) => Promise<{ ok: true } | { ok: false; errors: string[] }>;
+  recordOutflow: (item: Unsent, outflow: Outflow) => Promise<void>;
+  correct: (submissionId: string, catalogs: UnsentCatalogs, input: UnsentInput) => Promise<{ ok: true } | { ok: false; errors: string[] }>;
   discard: (submissionId: string) => Promise<void>;
 };
 
@@ -24,6 +25,9 @@ const UnsentContext = createContext<UnsentWork>({
   items: [],
   sending: null,
   record: async () => {
+    throw new Error('Lo Sin enviar necesita el modo sin conexión.');
+  },
+  recordOutflow: async () => {
     throw new Error('Lo Sin enviar necesita el modo sin conexión.');
   },
   correct: async () => ({ ok: false, errors: [] }),
@@ -65,20 +69,22 @@ export function UnsentProvider({ send, children }: { send?: Send; children: Reac
     };
   }, [owner]);
 
-  const record = useCallback(
-    async (item: Unsent, entry: Entry) => {
+  const keep = useCallback(
+    async (item: Unsent, planned: { entry: Entry } | { outflow: Outflow }) => {
       if (!owner) throw new Error('Lo Sin enviar necesita el modo sin conexión.');
-      setItems(await changeUnsent(owner, (list) => [...list.filter(({ submissionId }) => submissionId !== item.submissionId), { ...item, entry }]));
+      setItems(await changeUnsent(owner, (list) => [...list.filter(({ submissionId }) => submissionId !== item.submissionId), { ...item, ...planned }]));
     },
     [owner],
   );
+  const record = useCallback((item: Unsent, entry: Entry) => keep(item, { entry }), [keep]);
+  const recordOutflow = useCallback((item: Unsent, outflow: Outflow) => keep(item, { outflow }), [keep]);
 
   useEffect(() => {
     const waiting = items.filter((item) => !item.errors);
     if (!owner || !send || !online || running.current || failed.current || waiting.length === 0) return;
     running.current = true;
     const sendInOrder = async () => {
-      setSending({ done: 0, total: waiting.length });
+      setSending({ done: 0, total: waiting.length, current: waiting[0].submissionId });
       try {
         for (const [index, item] of waiting.entries()) {
           const answer = await send(item, owner);
@@ -87,7 +93,7 @@ export function UnsentProvider({ send, children }: { send?: Send; children: Reac
               ? list.filter(({ submissionId }) => submissionId !== item.submissionId)
               : list.map((saved) => (saved.submissionId === item.submissionId ? { ...saved, errors: answer.errors } : saved)),
           );
-          setSending({ done: index + 1, total: waiting.length });
+          setSending({ done: index + 1, total: waiting.length, current: waiting[index + 1]?.submissionId });
         }
         router.refresh();
       } catch {
@@ -106,7 +112,7 @@ export function UnsentProvider({ send, children }: { send?: Send; children: Reac
   }, [owner, send, online, items, attempt, router]);
 
   const correct = useCallback(
-    async (submissionId: string, catalogs: UnsentCatalogs, input: IncomeInput): Promise<{ ok: true } | { ok: false; errors: string[] }> => {
+    async (submissionId: string, catalogs: UnsentCatalogs, input: UnsentInput): Promise<{ ok: true } | { ok: false; errors: string[] }> => {
       if (!owner) throw new Error('Lo Sin enviar necesita el modo sin conexión.');
       let refused: string[] | null = null;
       const next = await changeUnsent(owner, (list) => {
@@ -128,7 +134,7 @@ export function UnsentProvider({ send, children }: { send?: Send; children: Reac
     },
     [owner],
   );
-  const work = useMemo(() => ({ items, sending, record, correct, discard }), [items, sending, record, correct, discard]);
+  const work = useMemo(() => ({ items, sending, record, recordOutflow, correct, discard }), [items, sending, record, recordOutflow, correct, discard]);
   return <UnsentContext.Provider value={work}>{children}</UnsentContext.Provider>;
 }
 
@@ -136,4 +142,7 @@ export function useUnsent(): UnsentWork {
   return useContext(UnsentContext);
 }
 
-export const unsentEntriesOf = (items: readonly StoredUnsent[]): Entry[] => items.filter((item) => !item.errors).map((item) => item.entry);
+export const unsentEntriesOf = (items: readonly StoredUnsent[]): Entry[] =>
+  items.flatMap((item) => (item.errors || !item.entry ? [] : [item.entry]));
+
+export const unsentOutflowsOf = (items: readonly StoredUnsent[]): Outflow[] => items.flatMap((item) => (item.errors || !item.outflow ? [] : [item.outflow]));

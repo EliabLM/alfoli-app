@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { afterAll, beforeEach, describe, expect, it } from 'vitest';
-import type { Unsent } from '@/domain/unsent';
+import type { Unsent, UnsentIncome } from '@/domain/unsent';
 import { appPool, asApp, ownerPool, resetDatabase } from '@/test/db';
 import { addAccount, church as makeChurch, type Church } from '@/test/church';
 import { createDb } from './db';
@@ -106,7 +106,7 @@ describe('what the server refuses is not lost and does not stop what follows (is
     await setMoneyAccountActive(db, a.treasurerId, accountId, false);
     const item = tithe({ accountId, amount: '46.000' });
     expect(await receiveUnsent(db, a.treasurerId, item, owned)).toMatchObject({ sent: false });
-    const corrected: Unsent = { ...item, input: { ...item.input, accountId: a.cashId } };
+    const corrected = { ...item, input: { ...(item as UnsentIncome).input, accountId: a.cashId } } as Unsent;
 
     const first = await receiveUnsent(db, a.treasurerId, corrected, owned);
     const again = await receiveUnsent(db, a.treasurerId, corrected, owned);

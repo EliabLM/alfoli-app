@@ -25,7 +25,7 @@ export default async function FundLedgerPage({
   if (!book) notFound();
   return (
     <FundLedgerView
-      fund={{ id: book.fund.id, name: book.fund.name, active: book.fund.active }}
+      fund={{ id: book.fund.id, name: book.fund.name, active: book.fund.active, kind: book.fund.kind }}
       initial={book}
       load={loadFundLedgerAction.bind(null, id)}
       canWrite={current.church.role === 'TREASURER'}

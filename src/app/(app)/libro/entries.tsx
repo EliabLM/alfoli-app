@@ -1,5 +1,5 @@
 import { Fragment } from 'react';
-import { ArrowDown, ArrowLeftRight, ArrowUp, CloudOff, Pencil, Undo2, Wallet } from 'lucide-react';
+import { ArrowDown, ArrowLeftRight, ArrowUp, CloudOff, Loader2, Pencil, Undo2, Wallet } from 'lucide-react';
 import { entryTitle, ledgerByDay, type LedgerDay, type LedgerRow } from '@/domain/ledger';
 import { accountNet } from '@/domain/ledger-filters';
 import { formatPesos } from '@/domain/money';
@@ -11,6 +11,7 @@ import { Card } from '@/components/ui/card';
 import { cn } from '@/lib/utils';
 import { gapNote } from '../load-more';
 import { OnlineLink } from '../offline/needs-connection';
+import { useUnsent } from '../offline/unsent';
 import { MOVEMENTS } from './filters';
 
 export const accountText = (row: LedgerRow): string =>
@@ -59,7 +60,16 @@ const status = (row: LedgerRow) => (row.unsent ? UNSENT : row.reconciled ? 'Conc
 
 const UNSENT = 'Sin enviar';
 
-export function UnsentBadge() {
+export function UnsentBadge({ id }: { id?: string }) {
+  const { sending } = useUnsent();
+  if (id !== undefined && sending?.current === id) {
+    return (
+      <Badge variant="reconciled" className="gap-1">
+        <Loader2 aria-hidden="true" className="size-3 animate-spin motion-reduce:animate-none" />
+        Enviando…
+      </Badge>
+    );
+  }
   return (
     <Badge variant="pending" className="gap-1 border border-dashed border-warning/70">
       <CloudOff aria-hidden="true" className="size-3" />
@@ -118,7 +128,7 @@ function DaySection({ day, headingId, today, canWrite, newId, accountId, query }
                   {row.reversal && <span className="text-[13px] break-words text-muted-foreground">Motivo: {row.reversal.reason}</span>}
                   <span className="self-start empty:hidden">
                     <ReversedBadge row={row} />
-                    {row.unsent && <UnsentBadge />}
+                    {row.unsent && <UnsentBadge id={row.id} />}
                   </span>
                   {!row.unsent && <span className="sr-only">{status(row)}</span>}
                 </span>
@@ -242,7 +252,7 @@ export function EntriesTable({
                 <td className="px-3 py-3">{accountText(row)}</td>
                 <td className="px-3 py-3">
                   <span className="flex items-center gap-1">
-                    {row.unsent ? <UnsentBadge /> : <Badge variant={row.reconciled ? 'reconciled' : 'pending'}>{status(row)}</Badge>}
+                    {row.unsent ? <UnsentBadge id={row.id} /> : <Badge variant={row.reconciled ? 'reconciled' : 'pending'}>{status(row)}</Badge>}
                     <ReversedBadge row={row} />
                     {action && (
                       <OnlineLink

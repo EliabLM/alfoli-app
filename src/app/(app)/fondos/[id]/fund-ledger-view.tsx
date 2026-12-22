@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useId, useMemo, useRef, useState, type ReactNode } from 'react';
 import Link from 'next/link';
 import { usePathname, useSearchParams } from 'next/navigation';
 import { ChevronLeft } from 'lucide-react';
@@ -8,6 +8,7 @@ import { activeRange } from '@/domain/date-filters';
 import { fundEntryQuery } from '@/domain/entry-return';
 import { fundFiltersToQuery, FUND_SIDES, readFundFilters, type FundLedgerFilters, type FundSide } from '@/domain/fund-ledger-filters';
 import { outflowInput, repeatOutflow, type FundLedgerRow, type OutflowInput } from '@/domain/fund-ledger';
+import type { Fund } from '@/domain/funds';
 import { ledgerByDay, type LedgerDay } from '@/domain/ledger';
 import { formatPesos, type Cents } from '@/domain/money';
 import { placeSaved } from '@/domain/pagination';
@@ -25,8 +26,14 @@ import { cn } from '@/lib/utils';
 import { FilterBar, ListSection, NoResults, type Filter } from '../../filter-bar';
 import { TableDownload } from '../../table-download';
 import type { FormState } from '../../form-state';
-import { dayTitle, EntryIcon } from '../../libro/entries';
+import { dayTitle, EntryIcon, UnsentBadge } from '../../libro/entries';
 import { AmountField } from '../../libro/entry-form';
+import { useKeepFundCopy } from '../../offline/keep-copy';
+import { OnlineButton } from '../../offline/needs-connection';
+import { useNeedsConnection, useOfflineMode } from '../../offline/offline-mode';
+import { KeptUnsentNote, UnsentSaved, useRecordUnsentOutflow } from '../../offline/record-unsent';
+import { loadSavedFund } from '../../offline/saved-fund';
+import { unsentOutflowsOf, useUnsent } from '../../offline/unsent';
 import { NotLoaded } from '../../load-state';
 import { gapNote, LoadMore, type Noun } from '../../load-more';
 import { NOT_DELETED, orOffline } from '../../or-offline';
@@ -41,7 +48,7 @@ type Action = (state: FormState, form: FormData) => Promise<FormState>;
 export type OutflowActions = { record: Action; edit: Action; remove: Action };
 
 export type FundLedgerViewProps = {
-  fund: { id: string; name: string; active: boolean };
+  fund: { id: string; name: string; active: boolean; kind?: Fund['kind'] };
   initial: FundBook;
   load: (request: PagesRequest) => Promise<FundBook>;
   canWrite: boolean;
@@ -56,9 +63,10 @@ const COLUMNS = '@min-[40rem]:grid-cols-[6rem_minmax(0,1fr)_5.5rem_5.5rem_5.75re
 const WITH_ACTIONS =
   '@min-[40rem]:grid-cols-[6rem_minmax(0,1fr)_5.5rem_5.5rem_5.75rem_7.25rem] @min-[46rem]:grid-cols-[6rem_minmax(0,1fr)_5.75rem_5.75rem_6rem_12rem]';
 const ACTION = 'px-1.5 text-[13px] sm:h-8';
+const CHANGE_NOTE = 'fund-change-needs-connection';
 
 type Mode = { kind: 'new' } | { kind: 'edit'; outflowId: string };
-type Message = { text: string; warning: boolean };
+type Message = { text: ReactNode; warning: boolean };
 
 const EMPTY = (today: string): OutflowInput => ({ date: today, concept: '', amount: '' });
 
@@ -73,8 +81,10 @@ function OutflowForm({
   onEarlier,
   actions,
   formRef,
+  funds,
 }: {
   fundId: string;
+  funds: readonly Fund[];
   today: string;
   mode: Mode;
   values: OutflowInput;
@@ -86,7 +96,11 @@ function OutflowForm({
   formRef: React.RefObject<HTMLFormElement | null>;
 }) {
   const sent = useRef<Mode>(mode);
-  const record = useSendOnce(actions.record, onEarlier);
+  const offline = useNeedsConnection();
+  const keeping = useOfflineMode();
+  const unsent = useRecordUnsentOutflow(funds);
+  const sendOnce = useSendOnce(actions.record, onEarlier, keeping ? unsent : undefined);
+  const record = offline ? unsent : sendOnce;
   const [state, submit, pending] = useFormAction((previous: FormState, form: FormData) => {
     sent.current = form.get('outflowId') ? { kind: 'edit', outflowId: String(form.get('outflowId')) } : { kind: 'new' };
     return (form.get('outflowId') ? orOffline(actions.edit) : record)(previous, form);
@@ -132,6 +146,7 @@ function OutflowForm({
         </div>
         <AmountField value={values.amount} onChange={(amount) => onValues({ ...values, amount })} />
         <FormError error={state.error} />
+        {offline && !editing && <KeptUnsentNote />}
         <div className="flex flex-wrap gap-2">
           <Button type="submit" disabled={pending}>
             {pending ? 'Guardando…' : editing ? 'Guardar cambios' : 'Registrar salida'}
@@ -158,7 +173,8 @@ function DeleteButton({ row, fundId, action, onDeleted }: { row: FundLedgerRow; 
     <form action={submit} className="contents">
       <input type="hidden" name="outflowId" value={row.id} />
       <input type="hidden" name="fundId" value={fundId} />
-      <Button
+      <OnlineButton
+        note={CHANGE_NOTE}
         type="submit"
         variant="ghost"
         size="sm"
@@ -169,7 +185,7 @@ function DeleteButton({ row, fundId, action, onDeleted }: { row: FundLedgerRow; 
         }}
       >
         Borrar
-      </Button>
+      </OnlineButton>
       {state.error && (
         <p role="alert" className="basis-full text-[13px] text-destructive">
           {state.error}
@@ -241,7 +257,7 @@ function Movement({
       : row.reversible
         ? { href: withQuery(`/libro/${row.id}/anular`, linkQuery), label: 'Anular' }
         : null;
-  const outflow = canRecord && row.source === 'OUTFLOW';
+  const outflow = canRecord && row.source === 'OUTFLOW' && !row.unsent;
   const figure = 'text-right text-[15px] font-bold tabular-nums whitespace-nowrap @min-[40rem]:font-semibold';
   return (
     <li
@@ -263,6 +279,11 @@ function Movement({
         {row.reversed && (
           <span className="self-start">
             <Badge variant="negative">Anulado</Badge>
+          </span>
+        )}
+        {row.unsent && (
+          <span className="self-start">
+            <UnsentBadge id={row.id} />
           </span>
         )}
       </span>
@@ -288,9 +309,9 @@ function Movement({
               <Button type="button" variant="ghost" size="sm" className={ACTION} onClick={onRepeat}>
                 Repetir
               </Button>
-              <Button type="button" variant="ghost" size="sm" className={ACTION} onClick={onEdit}>
+              <OnlineButton note={CHANGE_NOTE} type="button" variant="ghost" size="sm" className={ACTION} onClick={onEdit}>
                 Corregir
-              </Button>
+              </OnlineButton>
               <DeleteButton row={row} fundId={fundId} action={actions.remove} onDeleted={onDeleted} />
             </>
           )}
@@ -308,13 +329,32 @@ function Movement({
   );
 }
 
+function useUnsentFundLedger(fundId: string, load: (request: PagesRequest) => Promise<FundBook>) {
+  const offline = useNeedsConnection();
+  const { items } = useUnsent();
+  const outflows = useMemo(() => unsentOutflowsOf(items).filter((outflow) => outflow.fundId === fundId), [items, fundId]);
+  const fromCopy = useCallback((request: PagesRequest) => loadSavedFund(fundId, outflows, request), [fundId, outflows]);
+  const local = offline || outflows.length > 0;
+  return { load: local ? fromCopy : load, key: outflows.map(({ id }) => id).join(' ') };
+}
+
 export function FundLedgerView({ fund, initial, load, canWrite, today, actions, downloadable = false, print }: FundLedgerViewProps) {
   const params = useSearchParams();
   const pathname = usePathname();
   const asked = readFundFilters(params);
-  const { data: book, filtering: waiting, status, reload, retry, more, moreStatus } = usePages(initial, load, fundFiltersToQuery(asked));
+  const source = useUnsentFundLedger(fund.id, load);
+  const { data: book, filtering: waiting, status, reload, retry, more, moreStatus } = usePages(initial, source.load, fundFiltersToQuery(asked));
   const refresh = useRef(reload);
   useEffect(() => refresh.current(), []);
+  const shownWith = useRef(source.key);
+  useEffect(() => {
+    if (shownWith.current === source.key) return;
+    shownWith.current = source.key;
+    reload();
+  }, [source.key, reload]);
+  const kept = useMemo(() => ({ id: fund.id, name: fund.name, active: fund.active, kind: fund.kind ?? 'REGULAR' }), [fund.id, fund.name, fund.active, fund.kind]);
+  useKeepFundCopy(kept, book, canWrite);
+  const catalog = useMemo(() => [{ ...kept, restricted: false }], [kept]);
   const [mode, setMode] = useState<Mode>({ kind: 'new' });
   const [values, setValues] = useState<OutflowInput>(EMPTY(today));
   const [message, setMessage] = useState<Message | null>(null);
@@ -392,7 +432,7 @@ export function FundLedgerView({ fund, initial, load, canWrite, today, actions, 
     setMessage(
       warnings.length > 0
         ? { text: warnings.join(' '), warning: true }
-        : { text: edited ? 'Se corrigió la salida.' : 'Se registró la salida.', warning: false },
+        : { text: state.unsent ? <UnsentSaved /> : edited ? 'Se corrigió la salida.' : 'Se registró la salida.', warning: false },
     );
     startNew();
     setNewId(state.savedId);
@@ -538,6 +578,7 @@ export function FundLedgerView({ fund, initial, load, canWrite, today, actions, 
         {canRecord && (
           <OutflowForm
             fundId={fund.id}
+            funds={catalog}
             today={today}
             mode={mode}
             values={values}

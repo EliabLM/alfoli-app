@@ -58,7 +58,7 @@ const item = (index: number, extra: Partial<StoredUnsent> = {}): StoredUnsent =>
   },
   entry: { id: `00000000-0000-4000-8000-00000000000${index}` } as Entry,
   ...extra,
-});
+}) as StoredUnsent;
 
 function show(send: (item: Unsent) => Promise<UnsentAnswer> = vi.fn()) {
   render(

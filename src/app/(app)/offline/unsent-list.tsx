@@ -2,37 +2,83 @@
 
 import { useMemo, useState } from 'react';
 import { CircleAlert, Pencil, Trash2 } from 'lucide-react';
-import type { IncomeInput } from '@/domain/ledger';
+import type { ExpenseInput } from '@/domain/ledger';
 import type { Member } from '@/domain/members';
 import { formatPesos, parsePesos } from '@/domain/money';
 import { clockLabel } from '@/domain/time';
-import { unsentCounts } from '@/domain/unsent';
+import { unsentCounts, type UnsentAccountTransfer, type UnsentExpense, type UnsentIncome, type UnsentInput, type UnsentOutflow } from '@/domain/unsent';
 import { Button } from '@/components/ui/button';
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from '@/components/ui/sheet';
 import type { FormState } from '../form-state';
 import type { AccountOption } from '../libro/account-picker';
-import { asFund, EntryForm, type FundOption } from '../libro/entry-form';
-import { ThisDevice } from './record-unsent';
+import { cn } from '@/lib/utils';
+import { FormError } from '@/components/ui/form-error';
+import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
+import { AccountPicker } from '../libro/account-picker';
+import { AmountField, asFund, EntryForm, type FundOption } from '../libro/entry-form';
+import { useFormAction } from '../use-form-action';
+import { useOnAccepted } from '../use-on-answer';
+import { expenseInput, incomeInput, outflowInput, ThisDevice, transferInput } from './record-unsent';
 import { useUnsent } from './unsent';
 import type { StoredUnsent } from './unsent-store';
 
-export type UnsentCatalogs = { funds: FundOption[]; accounts: AccountOption[]; members: Member[] };
+export type UnsentCatalogs = {
+  funds: FundOption[];
+  accounts: AccountOption[];
+  members: Member[];
+  ministries?: { id: string; name: string }[];
+  lineItems?: { id: string; name: string }[];
+};
 
 const CLASS_LABEL = { TITHE: 'Diezmo', OFFERING: 'Ofrenda' } as const;
 
-const text = (form: FormData, name: string) => String(form.get(name) ?? '');
+function whenLabel(item: StoredUnsent) {
+  return `registrado a las ${clockLabel(item.deviceAt)}`;
+}
 
-const nothing = async (): Promise<FormState> => ({ error: null, done: 0 });
+function pesos(amount: string) {
+  const parsed = parsePesos(amount);
+  return parsed.ok ? formatPesos(parsed.cents) : `$${amount}`;
+}
 
-export function unsentSummary(item: StoredUnsent, { accounts, members }: UnsentCatalogs) {
+export function unsentSummary(item: StoredUnsent, { funds, accounts, members, lineItems = [] }: UnsentCatalogs) {
+  const accountName = (id: string) => accounts.find((account) => account.id === id)?.name;
+  if (item.kind === 'EXPENSE') {
+    const { input } = item;
+    return {
+      who: input.concept || lineItems.find((lineItem) => lineItem.id === input.lineItemId)?.name || 'Gasto',
+      amount: `−${pesos(input.amount)}`,
+      tone: 'expense' as const,
+      detail: ['Gasto', lineItems.find((lineItem) => lineItem.id === input.lineItemId)?.name, accountName(input.accountId), whenLabel(item)].filter(Boolean).join(' · '),
+    };
+  }
+  if (item.kind === 'ACCOUNT_TRANSFER') {
+    const { input } = item;
+    return {
+      who: `${accountName(input.fromAccountId) ?? 'Cuenta'} → ${accountName(input.toAccountId) ?? 'Cuenta'}`,
+      amount: pesos(input.amount),
+      tone: 'neutral' as const,
+      detail: ['Traslado entre cuentas', whenLabel(item)].join(' · '),
+    };
+  }
+  if (item.kind === 'OUTFLOW') {
+    const { input } = item;
+    return {
+      who: input.concept || 'Salida',
+      amount: `−${pesos(input.amount)}`,
+      tone: 'expense' as const,
+      detail: ['Salida', funds.find((fund) => fund.id === input.fundId)?.name, whenLabel(item)].filter(Boolean).join(' · '),
+    };
+  }
   const { input } = item;
   const member = members.find((candidate) => candidate.id === input.memberId);
-  const parsed = parsePesos(input.amount);
   const kind = CLASS_LABEL[input.incomeClass as keyof typeof CLASS_LABEL] ?? 'Ingreso';
   return {
     who: member?.name ?? (input.anonymous ? 'Diezmo anónimo' : input.concept || kind),
-    amount: `+${parsed.ok ? formatPesos(parsed.cents) : `$${input.amount}`}`,
-    detail: [kind, accounts.find((account) => account.id === input.accountId)?.name, `registrado a las ${clockLabel(item.deviceAt)}`].filter(Boolean).join(' · '),
+    amount: `+${pesos(input.amount)}`,
+    tone: 'income' as const,
+    detail: [kind, accountName(input.accountId), whenLabel(item)].filter(Boolean).join(' · '),
   };
 }
 
@@ -75,6 +121,157 @@ export function DiscardUnsentSheet({
   );
 }
 
+type Correct = ReturnType<typeof useUnsent>['correct'];
+
+function CorrectionFooter({ pending, submit, onClose }: { pending: boolean; submit: string; onClose: () => void }) {
+  return (
+    <div className="flex justify-end gap-2.5">
+      <Button variant="outline" type="button" onClick={onClose} className="hidden md:inline-flex">
+        Cancelar
+      </Button>
+      <Button size="lg" type="submit" disabled={pending} className="h-[52px] w-full md:h-11 md:w-auto md:text-[15px]">
+        {pending ? 'Guardando…' : submit}
+      </Button>
+    </div>
+  );
+}
+
+function useCorrection(correct: Correct, submissionId: string, catalogs: Parameters<Correct>[1], build: (form: FormData) => UnsentInput) {
+  return useFormAction(
+    async (_state: FormState, form: FormData): Promise<FormState> => {
+      const answer = await correct(submissionId, catalogs, build(form));
+      return answer.ok ? { error: null, done: Date.now() } : { error: answer.errors.join(' '), done: 0 };
+    },
+    { form: 'income' },
+  );
+}
+
+function TransferCorrection({
+  item,
+  catalogs,
+  submit,
+  onClose,
+}: {
+  item: UnsentAccountTransfer;
+  catalogs: UnsentCatalogs;
+  submit: string;
+  onClose: () => void;
+}) {
+  const { correct } = useUnsent();
+  const { funds, accounts } = catalogs;
+  const known = useMemo(() => ({ funds: funds.map(asFund), accounts, members: catalogs.members }), [funds, accounts, catalogs.members]);
+  const [state, action, pending] = useCorrection(correct, item.submissionId, known, transferInput);
+  useOnAccepted(state, onClose);
+  const [amount, setAmount] = useState(item.input.amount);
+  const [from, setFrom] = useState(item.input.fromAccountId);
+  const [to, setTo] = useState(item.input.toAccountId);
+  return (
+    <form action={action} noValidate aria-label="Corregir traslado" className="flex flex-col gap-[18px] px-4 pb-5 md:px-6">
+      <input type="hidden" name="date" value={item.input.date} />
+      <input type="hidden" name="fundId" value={item.input.fundId} />
+      <AmountField value={amount} onChange={setAmount} />
+      <div className="flex flex-col gap-1.5">
+        <Label htmlFor="unsent-transfer-concept">Concepto (opcional)</Label>
+        <Input id="unsent-transfer-concept" name="concept" autoComplete="off" defaultValue={item.input.concept} />
+      </div>
+      <AccountPicker accounts={accounts} value={from} onChange={setFrom} name="fromAccountId" legend="Sale de" label="Cuenta de origen" />
+      <AccountPicker accounts={accounts} value={to} onChange={setTo} name="toAccountId" legend="Llega a" label="Cuenta de destino" disabledId={from} />
+      <FormError error={state.error} />
+      <CorrectionFooter pending={pending} submit={submit} onClose={onClose} />
+    </form>
+  );
+}
+
+function OutflowCorrection({
+  item,
+  catalogs,
+  submit,
+  onClose,
+}: {
+  item: UnsentOutflow;
+  catalogs: UnsentCatalogs;
+  submit: string;
+  onClose: () => void;
+}) {
+  const { correct } = useUnsent();
+  const funds = useMemo(() => catalogs.funds.map(asFund), [catalogs.funds]);
+  const [state, action, pending] = useCorrection(correct, item.submissionId, { funds, accounts: catalogs.accounts, members: catalogs.members }, outflowInput);
+  useOnAccepted(state, onClose);
+  const [amount, setAmount] = useState(item.input.amount);
+  return (
+    <form action={action} noValidate aria-label="Corregir salida" className="flex flex-col gap-[18px] px-4 pb-5 md:px-6">
+      <input type="hidden" name="fundId" value={item.input.fundId} />
+      <div className="flex flex-col gap-1.5">
+        <Label htmlFor="unsent-outflow-date">Fecha</Label>
+        <Input id="unsent-outflow-date" name="date" type="date" defaultValue={item.input.date} />
+      </div>
+      <AmountField value={amount} onChange={setAmount} />
+      <div className="flex flex-col gap-1.5">
+        <Label htmlFor="unsent-outflow-concept">Concepto</Label>
+        <Input id="unsent-outflow-concept" name="concept" autoComplete="off" defaultValue={item.input.concept} />
+      </div>
+      <FormError error={state.error} />
+      <CorrectionFooter pending={pending} submit={submit} onClose={onClose} />
+    </form>
+  );
+}
+
+function EntryCorrection({
+  item,
+  catalogs,
+  title,
+  submit,
+  onClose,
+}: {
+  item: UnsentIncome | UnsentExpense;
+  catalogs: UnsentCatalogs;
+  title: string;
+  submit: string;
+  onClose: () => void;
+}) {
+  const { correct } = useUnsent();
+  const { funds, accounts, members, ministries = [], lineItems = [] } = catalogs;
+  const known = useMemo(
+    () => ({
+      funds: funds.map(asFund),
+      accounts,
+      members,
+      ministries: ministries.map((entry) => ({ ...entry, active: true, protected: false })),
+      lineItems: lineItems.map((entry) => ({ ...entry, active: true, protected: false })),
+    }),
+    [funds, accounts, members, ministries, lineItems],
+  );
+  const { submissionId } = item;
+  const actions = useMemo(() => {
+    const through =
+      (build: (form: FormData) => UnsentInput) =>
+      async (_state: FormState, form: FormData): Promise<FormState> => {
+        const answer = await correct(submissionId, known, build(form));
+        return answer.ok ? { error: null, done: Date.now() } : { error: answer.errors.join(' '), done: 0 };
+      };
+    return { INCOME: through(incomeInput), EXPENSE: through(expenseInput) };
+  }, [submissionId, correct, known]);
+  const initial: ExpenseInput =
+    item.kind === 'EXPENSE' ? item.input : { ...item.input, ministryId: '', lineItemId: '', relatedParty: false };
+  return (
+    <EntryForm
+      key={submissionId}
+      type={item.kind}
+      initial={initial}
+      funds={funds}
+      accounts={accounts}
+      ministries={ministries}
+      lineItems={lineItems}
+      members={members}
+      actions={actions}
+      label={title}
+      layout="sheet"
+      onDone={onClose}
+      footer={(pending) => <CorrectionFooter pending={pending} submit={submit} onClose={onClose} />}
+    />
+  );
+}
+
 export function CorrectUnsentSheet({
   item,
   catalogs,
@@ -88,31 +285,6 @@ export function CorrectUnsentSheet({
   submit?: string;
   onClose: () => void;
 }) {
-  const { correct } = useUnsent();
-  const { funds, accounts, members } = catalogs;
-  const allFunds = useMemo(() => funds.map(asFund), [funds]);
-  const submissionId = item?.submissionId;
-  const actions = useMemo(
-    () => ({
-      INCOME: async (_state: FormState, form: FormData): Promise<FormState> => {
-        if (!submissionId) return { error: null, done: 0 };
-        const input: IncomeInput = {
-          date: text(form, 'date'),
-          concept: text(form, 'concept'),
-          amount: text(form, 'amount'),
-          fundId: text(form, 'fundId'),
-          incomeClass: text(form, 'incomeClass'),
-          accountId: text(form, 'accountId'),
-          memberId: text(form, 'memberId'),
-          anonymous: form.get('anonymous') === 'on',
-        };
-        const answer = await correct(submissionId, { funds: allFunds, accounts, members }, input);
-        return answer.ok ? { error: null, done: Date.now() } : { error: answer.errors.join(' '), done: 0 };
-      },
-      EXPENSE: nothing,
-    }),
-    [submissionId, correct, allFunds, accounts, members],
-  );
   return (
     <Sheet open={item !== null} onOpenChange={(open) => !open && onClose()}>
       <SheetContent>
@@ -120,44 +292,21 @@ export function CorrectUnsentSheet({
           <SheetTitle>{title}</SheetTitle>
         </SheetHeader>
         <SheetDescription className="px-4 pt-1 md:px-6">Se guarda en este <ThisDevice /> y se envía solo si hay red.</SheetDescription>
-        {item && (
-          <EntryForm
-            key={item.submissionId}
-            type="INCOME"
-            initial={{ ...item.input, ministryId: '', lineItemId: '', relatedParty: false }}
-            funds={funds}
-            accounts={accounts}
-            ministries={[]}
-            lineItems={[]}
-            members={members}
-            actions={actions}
-            label={title}
-            layout="sheet"
-            onDone={onClose}
-            footer={(pending) => (
-              <div className="flex justify-end gap-2.5">
-                <Button variant="outline" type="button" onClick={onClose} className="hidden md:inline-flex">
-                  Cancelar
-                </Button>
-                <Button size="lg" type="submit" disabled={pending} className="h-[52px] w-full md:h-11 md:w-auto md:text-[15px]">
-                  {pending ? 'Guardando…' : submit}
-                </Button>
-              </div>
-            )}
-          />
-        )}
+        {item?.kind === 'ACCOUNT_TRANSFER' && <TransferCorrection key={item.submissionId} item={item} catalogs={catalogs} submit={submit} onClose={onClose} />}
+        {item?.kind === 'OUTFLOW' && <OutflowCorrection key={item.submissionId} item={item} catalogs={catalogs} submit={submit} onClose={onClose} />}
+        {(item?.kind === 'INCOME' || item?.kind === 'EXPENSE') && <EntryCorrection item={item} catalogs={catalogs} title={title} submit={submit} onClose={onClose} />}
       </SheetContent>
     </Sheet>
   );
 }
 
 function Row({ item, catalogs, children }: { item: StoredUnsent; catalogs: UnsentCatalogs; children?: React.ReactNode }) {
-  const { who, amount, detail } = unsentSummary(item, catalogs);
+  const { who, amount, detail, tone } = unsentSummary(item, catalogs);
   return (
     <li className="flex flex-col gap-2.5 border-t border-border px-4 py-3.5 first:border-t-0">
       <div className="flex items-baseline justify-between gap-3">
         <b className="text-[15px] break-words">{who}</b>
-        <span className="font-semibold text-income tabular-nums">{amount}</span>
+        <span className={cn('font-semibold tabular-nums', tone === 'income' && 'text-income')}>{amount}</span>
       </div>
       <p className="text-[13px] text-muted-foreground">{detail}</p>
       {children}

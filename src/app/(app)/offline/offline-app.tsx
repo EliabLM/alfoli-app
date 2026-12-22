@@ -4,6 +4,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import { usePathname, useSearchParams } from 'next/navigation';
 import { CloudOff } from 'lucide-react';
+import { fundFiltersToQuery, readFundFilters } from '@/domain/fund-ledger-filters';
 import { filtersToQuery, readFilters } from '@/domain/ledger-filters';
 import { copyTimeLabel } from '@/domain/saved-copy';
 import { localDate } from '@/domain/time';
@@ -11,15 +12,18 @@ import { Button } from '@/components/ui/button';
 import { HomeView } from '../(home)/home-view';
 import { BottomBar } from '../app-nav';
 import { AppSidebar } from '../app-sidebar';
+import { FundLedgerView } from '../fondos/[id]/fund-ledger-view';
 import { LedgerView } from '../libro/ledger-view';
 import { CreatedMembersProvider } from '../libro/member-catalog';
 import { ROLE_LABEL } from '../navigation';
+import type { FormState } from '../form-state';
 import type { PrintOutcome } from '../print-outcome';
 import type { PagesRequest } from '../use-pages';
 import { ConnectionBar } from './connection-bar';
 import { NEEDS_CONNECTION } from './needs-connection';
 import { OfflineModeProvider } from './offline-mode';
-import { readSavedCopy, type SavedCopy, type SavedLedger, type SavedSession } from './saved-copy-store';
+import { readSavedCopy, type SavedCopy, type SavedFund, type SavedLedger, type SavedSession } from './saved-copy-store';
+import { savedFundBook } from './saved-fund';
 import { savedLedgerBook } from './saved-ledger';
 import { UnsentProvider } from './unsent';
 import { UnsentList } from './unsent-list';
@@ -31,6 +35,10 @@ const HEALTH = '/api/health';
 
 const printNeedsConnection = async (): Promise<PrintOutcome> => ({ state: 'error', message: NEEDS_CONNECTION });
 const LEDGER = '/libro';
+
+const FUND_PATH = /^\/fondos\/([^/]+)$/;
+
+const needsConnection = async (): Promise<FormState> => ({ error: NEEDS_CONNECTION, done: 0 });
 
 function Missing({ title, text }: { title: string; text: string }) {
   return (
@@ -89,6 +97,22 @@ function OfflineLedger({ ledger, session, now }: { ledger: SavedLedger; session:
   );
 }
 
+function OfflineFundLedger({ saved, now }: { saved: SavedFund; now: Date }) {
+  const params = useSearchParams();
+  const load = useCallback(async (request: PagesRequest) => savedFundBook(saved, [], request), [saved]);
+  const [initial] = useState(() => savedFundBook(saved, [], { query: fundFiltersToQuery(readFundFilters(params)) }));
+  return (
+    <FundLedgerView
+      fund={saved.fund}
+      initial={initial}
+      load={load}
+      canWrite={saved.canWrite}
+      today={localDate(now)}
+      actions={{ record: needsConnection, edit: needsConnection, remove: needsConnection }}
+    />
+  );
+}
+
 function Screen({ copy, session }: { copy: SavedCopy; session: SavedSession }) {
   const pathname = usePathname();
   const now = useMemo(() => new Date(), []);
@@ -111,7 +135,21 @@ function Screen({ copy, session }: { copy: SavedCopy; session: SavedSession }) {
   if (pathname === UNSENT_HREF && session.role === 'TREASURER') {
     const { ledger } = copy;
     if (!ledger) return <Missing title="Sin conexión" text="Este dispositivo no guardó el Libro. Ábralo con conexión para corregir lo Sin enviar sin ella." />;
-    return <UnsentList funds={ledger.funds} accounts={ledger.book.accounts.map((account) => ({ ...account, balance: null }))} members={ledger.members} />;
+    return (
+      <UnsentList
+        funds={ledger.funds}
+        accounts={ledger.book.accounts.map((account) => ({ ...account, balance: null }))}
+        members={ledger.members}
+        ministries={ledger.ministries}
+        lineItems={ledger.lineItems}
+      />
+    );
+  }
+  const fundId = FUND_PATH.exec(pathname)?.[1];
+  if (fundId) {
+    const saved = copy.funds?.[fundId];
+    if (!saved) return <Missing title="Sin conexión" text="Este dispositivo no guardó el libro de este fondo. Ábralo con conexión para tenerlo sin ella." />;
+    return <OfflineFundLedger saved={saved} now={now} />;
   }
   return <NeedsConnectionScreen />;
 }

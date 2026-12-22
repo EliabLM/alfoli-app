@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { MoneyAccount } from '@/domain/accounts';
 import type { Fund } from '@/domain/funds';
 import type { Entry } from '@/domain/ledger';
+import type { IncomeInput } from '@/domain/ledger';
 import type { Unsent, UnsentAnswer } from '@/domain/unsent';
 import { OfflineModeProvider } from './offline-mode';
 import { UnsentProvider, useUnsent } from './unsent';
@@ -52,7 +53,7 @@ function Screen() {
   last = useUnsent();
   return (
     <div>
-      <p data-testid="items">{last.items.map((item) => `${item.input.accountId}${item.errors ? '!' : ''}`).join(',')}</p>
+      <p data-testid="items">{last.items.map((item) => `${(item.input as IncomeInput).accountId}${item.errors ? '!' : ''}`).join(',')}</p>
       <button onClick={async () => (result = await last.correct(last.items[0].submissionId, catalogs, { ...last.items[0].input, accountId: 'a-ef' }))}>corregir</button>
       <button onClick={async () => (result = await last.correct(last.items[0].submissionId, catalogs, { ...last.items[0].input, accountId: 'a-ne' }))}>corregir mal</button>
       <button onClick={() => last.discard(last.items[0].submissionId)}>descartar</button>
