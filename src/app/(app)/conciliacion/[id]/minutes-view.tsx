@@ -1,0 +1,78 @@
+import { dayLabel } from '@/domain/time';
+import { Badge } from '@/components/ui/badge';
+import { Card } from '@/components/ui/card';
+import { cn } from '@/lib/utils';
+import type { Minutes } from '@/server/treasury';
+import { BackLink } from '../../bitacora/back-link';
+import { ROLE_LABEL } from '../../navigation';
+import { CopyTime } from '../../offline/copy-time';
+import { MinutesControl } from './minutes-control';
+import { MinutesNav } from './minutes-nav';
+import { MinutesPrintSheet } from './minutes-print-sheet';
+import { MinutesBlocks, MinutesSummary } from './minutes-sheet';
+import { PrintButton } from './print-button';
+
+const count = (n: number) => (n === 1 ? '1 movimiento' : `${n} movimientos`);
+
+export function MinutesView({ minutes, churchName, printedOn, copyTime }: { minutes: Minutes; churchName: string; printedOn: string; copyTime?: string }) {
+  const { sheet, opening } = minutes;
+  const balancesDate = minutes.movements.find((row) => row.type === 'OPENING_BALANCE')?.date ?? minutes.meetingDate;
+
+  const title = opening ? 'Acta de apertura' : `Acta · ${minutes.title}`;
+  const subtitle = opening
+    ? `${minutes.title} · ${dayLabel(balancesDate)}`
+    : `Reunión del ${dayLabel(minutes.meetingDate)} · ${count(minutes.entryCount)}`;
+
+  return (
+    <>
+      <main className="mx-auto flex max-w-3xl flex-col gap-6 px-4 pt-2 pb-8 md:pt-7 print:hidden">
+        <header className="flex flex-col gap-1">
+          <div className="flex items-center gap-1">
+            <BackLink href="/conciliacion" label="Volver a las actas" />
+            <h1 className="min-w-0 text-[22px] leading-7 font-semibold [overflow-wrap:anywhere] md:text-[28px] md:leading-[34px]">
+              {title}
+            </h1>
+          </div>
+          <p className="text-sm text-muted-foreground">{subtitle}</p>
+          <div>
+            <Badge variant="reconciled">{opening ? 'Apertura' : 'Cerrada'}</Badge>
+          </div>
+          {copyTime && <CopyTime label={copyTime} />}
+        </header>
+
+        <div className="flex flex-col gap-2.5">
+          <PrintButton />
+          <MinutesNav neighbours={minutes.neighbours} />
+        </div>
+
+        <div className={cn('grid items-start gap-4', !opening && 'md:grid-cols-2')}>
+          {!opening && <MinutesSummary summary={sheet.summary} />}
+          <Card asChild className="flex flex-col gap-2 p-4">
+            <section aria-labelledby="attendees-title">
+              <h2 id="attendees-title" className="font-serif text-xl font-semibold">
+                Presentes
+              </h2>
+              <ul className="flex flex-col">
+                {minutes.attendees.map((person) => (
+                  <li key={person.userId} className="flex justify-between gap-3 border-t border-border py-2 text-[15px]">
+                    <span className="min-w-0 font-semibold break-words">{person.name}</span>
+                    <span className="text-muted-foreground">{ROLE_LABEL[person.role]}</span>
+                  </li>
+                ))}
+              </ul>
+            </section>
+          </Card>
+        </div>
+
+        {sheet.blocks.length === 0 ? (
+          <p className="text-sm text-muted-foreground">Esta conciliación no se llevó movimientos.</p>
+        ) : (
+          <MinutesBlocks sheet={sheet} />
+        )}
+
+        {sheet.control && <MinutesControl control={sheet.control} />}
+      </main>
+      <MinutesPrintSheet churchName={churchName} title={title} subtitle={subtitle} printedOn={printedOn} minutes={minutes} />
+    </>
+  );
+}

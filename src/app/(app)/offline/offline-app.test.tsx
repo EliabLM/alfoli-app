@@ -171,7 +171,7 @@ describe('the Conciliación without network, from the Copia guardada (issue 443)
     state.pathname = '/conciliacion/r-0';
     await show(saved(true));
 
-    expect(screen.getByRole('heading', { name: 'Acta · Quincena cerrada inventada', level: 1 })).toBeTruthy();
+    expect(screen.getAllByRole('heading', { name: 'Acta · Quincena cerrada inventada', level: 1 }).length).toBeGreaterThan(0);
     expect(screen.getAllByText('Tesorera Inventada').length).toBeGreaterThan(0);
     expect(screen.getByText(/^Copia guardada de hoy, /)).toBeTruthy();
   });

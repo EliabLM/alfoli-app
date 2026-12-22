@@ -5,6 +5,7 @@ import { mergeLedgerCopy } from '@/domain/saved-copy';
 import type { LedgerBook } from '../libro/load-book';
 import { useCopyOwner } from './offline-mode';
 import type { ClosedBook } from '../conciliacion/closed-items';
+import type { Minutes } from '@/server/treasury';
 import type { Meeting } from '../conciliacion/load-meeting';
 import type { FundBook } from '../fondos/[id]/load-fund-book';
 import { updateSavedCopy, type SavedFund, type SavedHome, type SavedLedger, type SavedSession } from './saved-copy-store';
@@ -65,10 +66,10 @@ export function useKeepMeetingCopy(meeting: Meeting, canWrite: boolean) {
   }, [owner, meeting, canWrite]);
 }
 
-export function KeepClosedCopy({ closed }: { closed: ClosedBook }) {
+export function KeepClosedCopy({ closed, minutes }: { closed: ClosedBook; minutes: Minutes | null }) {
   const owner = useCopyOwner();
   useEffect(() => {
-    if (owner) updateSavedCopy(owner, (saved) => ({ ...saved, closed })).catch(ignore);
-  }, [owner, closed]);
+    if (owner) updateSavedCopy(owner, (saved) => ({ ...saved, closed, minutes: minutes ? { savedAt: new Date(), minutes } : undefined })).catch(ignore);
+  }, [owner, closed, minutes]);
   return null;
 }
