@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { ChurchDetailsInput } from './church-details';
-import { firstSteps, type FirstStepsData } from './first-steps';
+import { firstSteps, withInstallStep, type FirstStepsData } from './first-steps';
 
 const FULL: ChurchDetailsInput = {
   name: 'Casa de Oración Ejemplo',
@@ -69,5 +69,38 @@ describe('firstSteps', () => {
 
   it('con los cuatro hechos está completa', () => {
     expect(firstSteps(DONE)).toMatchObject({ doneCount: 4, total: 4, percent: 100, allDone: true });
+  });
+});
+
+describe('withInstallStep', () => {
+  const base = () => firstSteps({ ...NOTHING, hasOpeningBalance: true, hasPastorInvitation: true });
+
+  it('agrega al final el paso de instalar, sin marcar si la app no corre instalada', () => {
+    const result = withInstallStep(base(), false);
+    expect(result.steps.map((step) => [step.key, step.done])).toEqual([
+      ['openingBalance', true],
+      ['pastorInvited', true],
+      ['churchContact', false],
+      ['legendDownloaded', false],
+      ['appInstalled', false],
+    ]);
+    expect(result).toMatchObject({ doneCount: 2, total: 5, percent: 40, allDone: false });
+  });
+
+  it('marca el paso cuando la app corre instalada y recalcula el avance', () => {
+    const result = withInstallStep(base(), true);
+    expect(result.steps.at(-1)).toEqual({ key: 'appInstalled', done: true });
+    expect(result).toMatchObject({ doneCount: 3, total: 5, percent: 60, allDone: false });
+  });
+
+  it('solo está lista la guía cuando los cinco pasos están hechos', () => {
+    expect(withInstallStep(firstSteps(DONE), false).allDone).toBe(false);
+    expect(withInstallStep(firstSteps(DONE), true)).toMatchObject({ doneCount: 5, total: 5, percent: 100, allDone: true });
+  });
+
+  it('no cambia la guía que se le pasó', () => {
+    const view = base();
+    withInstallStep(view, true);
+    expect(view.steps).toHaveLength(4);
   });
 });

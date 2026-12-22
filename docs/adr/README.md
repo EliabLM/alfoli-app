@@ -204,6 +204,7 @@ Busca la zona que vas a tocar y lee sus ADR antes de cambiar código. Un ADR pue
 - [0077](0077-iglesia-responsable-alfoli-encargado-aceptacion-en-pantalla.md): Iglesia responsable, Alfolí encargado, aceptación en pantalla
 - [0092](0092-sin-conexion-se-registra-y-se-concilia-en-el-dispositivo.md): Sin conexión se registra y se concilia en el dispositivo; cerrar pide red
 - [0093](0093-la-copia-guardada-vive-en-indexeddb-y-el-service-worker-solo-guarda-la-app.md): La Copia guardada vive en IndexedDB por usuario, y el service worker solo guarda la app
+- [0095](0095-instalada-se-detecta-en-el-dispositivo-y-no-se-guarda.md): «Instalada» se detecta en el dispositivo y no se guarda en el servidor
 
 ## Las demás pantallas y el marco de la app
 

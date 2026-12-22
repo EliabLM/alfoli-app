@@ -7,7 +7,7 @@ export default function manifest(): MetadataRoute.Manifest {
     short_name: 'Alfolí',
     lang: 'es-CO',
     start_url: '/',
-    display: 'browser',
+    display: 'standalone',
     background_color: '#fafaf7',
     icons: [
       { ...icon, purpose: 'maskable' },

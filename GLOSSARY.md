@@ -286,6 +286,10 @@ _Avoid_: petición, solicitud, transacción
 Lo que el tesorero hizo en un dispositivo sin conexión, o con una señal que no respondió, y todavía no llegó al servidor: un **Envío**, un miembro nuevo o un cambio de la conciliación abierta. Se corrige o se borra en ese dispositivo y se envía solo al volver la red, en el orden en que se hizo. Las cifras del dispositivo ya lo suman, con una marca. Si el servidor lo rechaza, sigue sin enviar con su motivo, hasta que el tesorero lo corrija o lo descarte. Mientras un dispositivo tenga algo sin enviar, desde ahí no se cierra la conciliación. No es un **Pendiente**: un pendiente ya está en el libro. Va detrás del flag `offline-mode`.
 _Avoid_: pendiente, en cola, borrador, offline
 
+**App instalada**:
+La app abierta desde el ícono de la pantalla de inicio, sin la barra del navegador. Se detecta en el dispositivo (`display-mode: standalone`; en iPhone, `navigator.standalone`) y no se guarda en el servidor. Marca el paso de instalar de los Primeros pasos y apaga el aviso de iPhone al registrar sin red. En el código es `useInstalled` (ADR 0095).
+_Avoid_: PWA, app nativa
+
 **Copia guardada**:
 Lo que el dispositivo guarda para abrir Alfolí sin conexión: los catálogos, los pendientes, los saldos, la conciliación abierta con su reparto, la última acta cerrada y lo que se abrió con red. Cada pantalla dice de qué hora es. Se borra al cerrar sesión.
 _Avoid_: caché, copia local, respaldo
@@ -361,7 +365,7 @@ La frase «<iglesia> ya no usa Alfolí. Sus datos se borran el <fecha>.» que ve
 _Avoid_: mensaje de bloqueo
 
 **Primeros pasos**:
-La guía corta de Inicio para una iglesia recién activada: registrar el saldo inicial, invitar a los pastores, completar el contacto de la iglesia y descargar la leyenda del sobre. Cada paso se marca solo, a partir de los datos. La ve solo el tesorero, detrás del flag `first-steps`, y no vuelve cuando la cierra. En el código es `FirstSteps` (ADR 0081).
+La guía corta de Inicio para una iglesia recién activada: registrar el saldo inicial, invitar a los pastores, completar el contacto de la iglesia y descargar la leyenda del sobre. Cada paso se marca solo, a partir de los datos. La ve solo el tesorero, detrás del flag `first-steps`, y no vuelve cuando la cierra. En el código es `FirstSteps` (ADR 0081). Con el flag `offline-mode` suma un quinto paso, «Instale Alfolí en el celular», que se marca solo cuando la app corre instalada en ese dispositivo (ADR 0095).
 _Avoid_: tutorial, lista de tareas
 
 **Contacto de Alfolí**:

@@ -2,9 +2,14 @@ import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-li
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { firstSteps, type FirstStepsData } from '@/domain/first-steps';
 import type { FormState } from '../form-state';
+import { device, IPHONE_UA } from '@/test/install-environment';
 import { FirstStepsCard } from './first-steps-card';
 
-afterEach(cleanup);
+afterEach(() => {
+  cleanup();
+  vi.restoreAllMocks();
+  vi.unstubAllGlobals();
+});
 
 const DETAILS = {
   name: 'Casa de Oración Ejemplo',
@@ -25,6 +30,7 @@ const NOTHING: FirstStepsData = {
 };
 
 const ALL = new Set(['church-details', 'envelope-legend']);
+const WITH_OFFLINE = new Set([...ALL, 'offline-mode']);
 
 const closed = (): FormState => ({ error: null, done: Date.now() });
 
@@ -114,5 +120,91 @@ describe('la tarjeta de primeros pasos', () => {
 
     await waitFor(() => expect(card.getByRole('alert').textContent).toBe('Solo el tesorero puede hacer cambios.'));
     expect(screen.queryByText('Cerró la guía. No volverá a aparecer.')).toBeNull();
+  });
+});
+
+describe('el paso de instalar Alfolí en el celular', () => {
+  const INSTALL = 'Instale Alfolí en el celular';
+
+  it('con el flag apagado la guía sigue con sus cuatro pasos', () => {
+    device();
+    const { card } = show();
+
+    expect(card.queryByText(INSTALL)).toBeNull();
+    expect(card.getByText('0 de 4 hechos. Cada uno se marca solo cuando lo hace.')).toBeTruthy();
+  });
+
+  it('con el flag agrega el quinto paso al final, sin marcar y con «Instalar»', () => {
+    device();
+    const { card } = show({}, { enabled: WITH_OFFLINE });
+
+    expect(card.getByText('0 de 5 hechos. Cada uno se marca solo cuando lo hace.')).toBeTruthy();
+    expect(card.getAllByRole('listitem').at(-1)!.textContent).toContain(INSTALL);
+    expect(card.getByText('Así abre en el templo sin señal y guarda lo sin enviar.')).toBeTruthy();
+    expect(card.getByRole('button', { name: 'Instalar' })).toBeTruthy();
+    expect(card.getByRole('progressbar', { name: 'Avance de los primeros pasos' }).getAttribute('aria-valuenow')).toBe('0');
+  });
+
+  it('«Instalar» explica cómo en Android o computador y en iPhone, y «Entendido» lo cierra', async () => {
+    device();
+    show({}, { enabled: WITH_OFFLINE });
+
+    fireEvent.click(screen.getByRole('button', { name: 'Instalar' }));
+
+    const sheet = within(await screen.findByRole('dialog', { name: 'Instalar Alfolí' }));
+    expect(sheet.getByText('En Android o en el computador')).toBeTruthy();
+    expect(sheet.getByText(/Toque «Instalar» cuando el navegador lo ofrezca/)).toBeTruthy();
+    expect(sheet.getByText('En iPhone, con Safari')).toBeTruthy();
+    expect(sheet.getAllByRole('listitem').map((item) => item.textContent)).toEqual([
+      expect.stringContaining('Toque Compartir'),
+      expect.stringContaining('Agregar a inicio'),
+      expect.stringContaining('Abra Alfolí desde el ícono nuevo'),
+    ]);
+
+    fireEvent.click(sheet.getByRole('button', { name: 'Entendido' }));
+
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+  });
+
+  it('se marca solo cuando la app corre instalada (display-mode standalone) y deja de ofrecer «Instalar»', () => {
+    device({ standalone: true });
+    const { card } = show({}, { enabled: WITH_OFFLINE });
+
+    expect(card.getByText('1 de 5 hechos. Cada uno se marca solo cuando lo hace.')).toBeTruthy();
+    expect(card.getByText('Hecho')).toBeTruthy();
+    expect(card.queryByRole('button', { name: 'Instalar' })).toBeNull();
+    expect(card.getByRole('progressbar', { name: 'Avance de los primeros pasos' }).getAttribute('aria-valuenow')).toBe('20');
+  });
+
+  it('en iPhone se marca con navigator.standalone', () => {
+    device({ userAgent: IPHONE_UA, iosStandalone: true });
+    const { card } = show({}, { enabled: WITH_OFFLINE });
+
+    expect(card.getByText('1 de 5 hechos. Cada uno se marca solo cuando lo hace.')).toBeTruthy();
+    expect(card.queryByRole('button', { name: 'Instalar' })).toBeNull();
+  });
+
+  it('se marca en el momento en que la app pasa a correr instalada', () => {
+    const phone = device();
+    const { card } = show({}, { enabled: WITH_OFFLINE });
+    expect(card.getByText('0 de 5 hechos. Cada uno se marca solo cuando lo hace.')).toBeTruthy();
+
+    phone.install();
+
+    expect(card.getByText('1 de 5 hechos. Cada uno se marca solo cuando lo hace.')).toBeTruthy();
+  });
+
+  it('la guía solo está lista con los cinco hechos, y entonces ofrece cerrarla', () => {
+    device();
+    const done = { hasOpeningBalance: true, hasPastorInvitation: true, details: DETAILS, legendDownloaded: true };
+    const { card } = show(done, { enabled: WITH_OFFLINE });
+    expect(card.getByText('4 de 5 hechos. Cada uno se marca solo cuando lo hace.')).toBeTruthy();
+    expect(card.queryByRole('button', { name: 'Cerrar la guía' })).toBeNull();
+    cleanup();
+
+    device({ standalone: true });
+    const installed = show(done, { enabled: WITH_OFFLINE }).card;
+    expect(installed.getByText('5 de 5 hechos. Cada uno se marca solo cuando lo hace.')).toBeTruthy();
+    expect(installed.getByRole('button', { name: 'Cerrar la guía' })).toBeTruthy();
   });
 });
