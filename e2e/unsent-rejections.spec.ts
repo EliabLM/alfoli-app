@@ -48,6 +48,29 @@ const savedTimes = (churchId: string, concept: string) =>
     return Number(times);
   });
 
+const keptInBrowser = (page: Page) =>
+  page.evaluate(async () => {
+    const texts: string[] = [];
+    for (const { name } of await indexedDB.databases()) {
+      if (!name) continue;
+      const db = await new Promise<IDBDatabase>((resolve, reject) => {
+        const opening = indexedDB.open(name);
+        opening.onsuccess = () => resolve(opening.result);
+        opening.onerror = () => reject(opening.error);
+      });
+      for (const store of db.objectStoreNames) {
+        const all = await new Promise<unknown[]>((resolve, reject) => {
+          const reading = db.transaction(store).objectStore(store).getAll();
+          reading.onsuccess = () => resolve(reading.result);
+          reading.onerror = () => reject(reading.error);
+        });
+        texts.push(JSON.stringify(all, (_, value) => (typeof value === 'bigint' ? value.toString() : value)));
+      }
+      db.close();
+    }
+    return texts.join('\n');
+  });
+
 const redBar = (page: Page, text: string) => page.getByRole('status').filter({ hasText: text });
 
 const counter = (page: Page, count: number) => page.getByLabel(`${count} sin enviar`).filter({ visible: true }).first();
@@ -57,7 +80,7 @@ async function rejectOneOfThree(page: Page, context: BrowserContext, church: Awa
   await goTo(page, 'Libro');
   await expect(page.getByRole('heading', { name: 'Libro', level: 1 })).toBeVisible();
   await page.evaluate(() => navigator.serviceWorker.ready.then(() => true));
-  await expect.poll(() => page.evaluate(async () => (await indexedDB.databases()).length)).toBeGreaterThan(0);
+  await expect.poll(() => keptInBrowser(page)).toContain('lastReconciliation');
 
   await context.setOffline(true);
   await page.reload();
