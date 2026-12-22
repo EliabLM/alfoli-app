@@ -56,6 +56,7 @@ const meeting = (opening: boolean): Meeting => ({
     meetingDate: '2026-12-16',
     openedAt: new Date('2026-12-16T12:00:00Z'),
     closedAt: null,
+    attendeeIds: [],
     pending: [],
     ledgerSummary: ledgerSummary([], [], [], []),
     differences: [],

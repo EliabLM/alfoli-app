@@ -26,6 +26,7 @@ import type { Cents } from './money';
 import type { Member } from './members';
 import type { LedgerCopy } from './saved-copy';
 import { titheTotals, type TitheTotals } from './tithe-of-tithes';
+import type { Overwritten, UnsentMeeting } from './unsent-meeting';
 
 type UnsentBase = { submissionId: string; deviceAt: Date; appVersion: string };
 
@@ -39,17 +40,17 @@ export type UnsentOutflow = UnsentBase & { kind: 'OUTFLOW'; input: OutflowInput 
 
 export type UnsentEntryItem = UnsentIncome | UnsentExpense | UnsentAccountTransfer;
 
-export type Unsent = UnsentEntryItem | UnsentOutflow;
+export type Unsent = UnsentEntryItem | UnsentOutflow | UnsentMeeting;
 
 export type UnsentItem = Unsent & { entry?: Entry; outflow?: Outflow; errors?: string[] };
 
-export type UnsentInput = Unsent['input'];
+export type UnsentInput = Exclude<Unsent, UnsentMeeting>['input'];
 
 export type UnsentCounts = { waiting: number; rejected: number; total: number };
 
 export type Correction = { ok: true; items: UnsentItem[] } | Rejection;
 
-export type UnsentAnswer = { sent: true; entryId: string } | { sent: false; errors: string[] };
+export type UnsentAnswer = { sent: true; entryId: string; overwritten?: Overwritten } | { sent: false; errors: string[] };
 
 export type UnsentCatalogs = {
   funds: readonly Fund[];
@@ -138,6 +139,8 @@ export function unsentCounts(items: readonly UnsentItem[]): UnsentCounts {
   return { waiting: items.length - rejected, rejected, total: items.length };
 }
 
+export const CORRECTED_ON_ITS_SCREEN = 'Este cambio se anota de nuevo en la Conciliación.';
+
 export function correctUnsent(items: readonly UnsentItem[], submissionId: string, catalogs: UnsentCatalogs, input: UnsentInput): Correction {
   const current = items.find((item) => item.submissionId === submissionId);
   if (!current) return { ok: false, errors: ['Ese registro ya no está sin enviar.'] };
@@ -146,6 +149,7 @@ export function correctUnsent(items: readonly UnsentItem[], submissionId: string
   void entry;
   void outflow;
   const corrected = { ...kept, input } as Unsent;
+  if (corrected.kind === 'MEETING') return { ok: false, errors: [CORRECTED_ON_ITS_SCREEN] };
   if (corrected.kind === 'OUTFLOW') {
     const planned = planUnsentOutflow(catalogs.funds, corrected);
     if (!planned.ok) return planned;
@@ -162,7 +166,7 @@ export function discardUnsent(items: readonly UnsentItem[], submissionId: string
 
 export function unsentEntries(catalogs: UnsentCatalogs, items: readonly Unsent[]): Entry[] {
   return items.flatMap((item) => {
-    if (item.kind === 'OUTFLOW') return [];
+    if (item.kind === 'OUTFLOW' || item.kind === 'MEETING') return [];
     const planned = planUnsent(catalogs, item);
     return planned.ok ? [planned.entry] : [];
   });

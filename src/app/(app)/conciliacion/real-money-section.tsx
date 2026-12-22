@@ -19,6 +19,7 @@ import { noteRealMoneyAction } from './actions';
 import { Block } from './block';
 import { DifferenceBadge } from './difference-badge';
 import { TAB_BLOCK } from './part-tabs';
+import { formText, PartMark, useMeetingMarks, usePartAction } from './meeting-parts';
 
 const saveRealMoney = orOffline(noteRealMoneyAction);
 
@@ -36,7 +37,13 @@ function RealMoneyForm({
   onSaved: () => void;
 }) {
   const id = useId();
-  const [state, action, pending] = useFormAction(saveRealMoney, { form: 'real-money' });
+  const send = usePartAction(saveRealMoney, (form) => ({
+    part: 'REAL_MONEY',
+    accountId: formText(form, 'accountId'),
+    amount: formText(form, 'amount'),
+    note: formText(form, 'note'),
+  }));
+  const [state, action, pending] = useFormAction(send, { form: 'real-money' });
   const [typedAmount, setAmount] = useState<string | null>(null);
   const [typedNote, setNote] = useState<string | null>(null);
   const amount = typedAmount ?? typed(line.real);
@@ -107,6 +114,7 @@ function AccountMoney({
   onSaved: () => void;
 }) {
   const id = useId();
+  const marks = useMeetingMarks();
   return (
     <div
       role="group"
@@ -119,6 +127,7 @@ function AccountMoney({
             {line.name}
           </p>
           {!line.active && <Badge variant="unnoted">Desactivada con saldo</Badge>}
+          <PartMark shown={marks?.realMoney.includes(line.accountId)} />
         </div>
         {!line.active && <p className="text-sm text-muted-foreground">Está desactivada pero tiene saldo; por eso aparece aquí.</p>}
         {current && (

@@ -5,7 +5,7 @@ import { church as makeChurch, type Church } from '@/test/church';
 import { appPool, ownerPool, resetDatabase } from '@/test/db';
 import { createDb } from '@/server/db';
 import { flags } from '@/server/flags';
-import { APP_UPDATED, createFund, createLineItem, createMinistry, getFundLedger, getLedger, listFunds, setMoneyAccountActive } from '@/server/treasury';
+import { APP_UPDATED, createFund, createLineItem, createMinistry, getFundLedger, getLedger, getReconciliations, listFunds, setMoneyAccountActive } from '@/server/treasury';
 import { POST } from './route';
 
 type Access = { ok: true; user: { id: string; name: string; email: string }; church: null } | { ok: false; redirectTo: '/login' | '/privacidad' };
@@ -174,5 +174,17 @@ describe('the entrance of what was left Sin enviar does not depend on the build 
     expect((await post({ item: 'texto', owner: '' })).status).toBe(400);
     expect((await post({ item: income(), owner: ownerOf(a, a.treasurerId) }, { 'content-type': 'text/plain' })).status).toBe(415);
     expect((await getLedger(db, a.treasurerId)).rows).toEqual([]);
+  });
+
+  it('opens the reconciliation and notes its parts from what was done without network (issue 443)', async () => {
+    const reconciliationId = randomUUID();
+    const copyAt = new Date();
+    const part = (input: object): Unsent => ({ ...base(), kind: 'MEETING', input: { reconciliationId, copyAt, ...input } }) as Unsent;
+
+    expect(await answerOf(await send(part({ part: 'OPEN', title: 'Quincena inventada' })))).toEqual({ sent: true, entryId: reconciliationId });
+    expect(await answerOf(await send(part({ part: 'COUNTED_CASH', amount: '120.000' })))).toEqual({ sent: true, entryId: reconciliationId });
+
+    const { open } = await getReconciliations(db, a.treasurerId);
+    expect(open).toMatchObject({ id: reconciliationId, title: 'Quincena inventada', countedCash: { counted: 12_000_000n } });
   });
 });

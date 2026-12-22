@@ -16,6 +16,7 @@ import type { Reloading } from '../use-reloadable';
 import { noteCountedCashAction } from './actions';
 import { orOffline } from '../or-offline';
 import { typed } from './real-money-section';
+import { formText, PartMark, useMeetingMarks, usePartAction } from './meeting-parts';
 
 const TONE: Record<CountedCash['status'], string> = {
   UNNOTED: 'bg-muted text-foreground',
@@ -52,7 +53,8 @@ function CountedCashForm({
   onCancel?: () => void;
   onSaved: () => void;
 }) {
-  const [state, action, pending] = useFormAction(note, { form: 'counted-cash' });
+  const send = usePartAction(note, (form) => ({ part: 'COUNTED_CASH', amount: formText(form, 'amount') }));
+  const [state, action, pending] = useFormAction(send, { form: 'counted-cash' });
   const [amount, setAmount] = useState(typed(counted));
 
   useOnAccepted(state, onSaved);
@@ -112,9 +114,11 @@ export function CountedCashBlock({
   const { counted, status, others, reversals } = countedCash;
   const message = countedCashMessage(countedCash);
   const form = canWrite && (editing || counted === null);
+  const marks = useMeetingMarks();
 
   return (
     <>
+      <PartMark shown={marks?.countedCash} />
       <NotLoaded reloading={reloading} what="el efectivo contado" />
       {current && (
         <div role="status" className={cn('flex items-start gap-3 rounded-xl px-4 py-3.5', TONE[status])}>

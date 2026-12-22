@@ -2,6 +2,10 @@
 
 import { useEffect, useState } from 'react';
 import { differenceLabel, REAL_MONEY_MISSING, type AccountDifference } from '@/domain/reconciliation';
+import type { CloseBlock } from '@/domain/unsent-meeting';
+import { OnlineButton } from '../offline/needs-connection';
+import { useNeedsConnection } from '../offline/offline-mode';
+import { CloseBlockNote, PartMark, useKeepPart } from './meeting-parts';
 import type { FormState } from '../form-state';
 import { orOffline } from '../or-offline';
 import { useFormAction } from '../use-form-action';
@@ -20,9 +24,9 @@ export function OpenOpeningBalancesForm() {
   return (
     <form action={action} className="space-y-3">
       <FormError error={state.error} />
-      <Button size="lg" type="submit" disabled={pending} className="w-full sm:w-auto">
+      <OnlineButton size="lg" type="submit" disabled={pending} className="w-full sm:w-auto" noteClassName="w-full sm:w-auto">
         {pending ? 'Abriendo…' : 'Cargar saldos iniciales'}
-      </Button>
+      </OnlineButton>
     </form>
   );
 }
@@ -37,6 +41,10 @@ const ROLE_LABEL = { TREASURER: 'Tesorero', PASTOR: 'Pastor' } as const;
 export function CloseReconciliationForm({
   reconciliationId,
   people,
+  attendeeIds = [],
+  marked,
+  block = null,
+  rejected = 0,
   pendingCount,
   differences,
   opening,
@@ -44,16 +52,22 @@ export function CloseReconciliationForm({
 }: {
   reconciliationId: string;
   people: Person[];
+  attendeeIds?: string[];
+  marked?: boolean;
+  block?: CloseBlock;
+  rejected?: number;
   pendingCount: number;
   differences: AccountDifference[];
   opening?: { loaded: boolean; unsaved: boolean };
   beforeClose?: () => Promise<boolean>;
 }) {
+  const keep = useKeepPart();
+  const offline = useNeedsConnection();
   const [state, action, pending] = useFormAction(async (previous: FormState, form: FormData): Promise<FormState> => {
     if (beforeClose && !(await beforeClose())) return { ...previous, error: DISTRIBUTION_UNSAVED };
     return close(previous, form);
   }, { form: 'reconciliation-close', untilPage: true });
-  const [present, setPresent] = useState<string[]>([]);
+  const [present, setPresent] = useState<string[]>(attendeeIds);
   const [asking, setAsking] = useState(false);
   useEffect(() => {
     if (state.done) setAsking(false);
@@ -62,14 +76,20 @@ export function CloseReconciliationForm({
   const unsquared = differences.filter((line) => line.difference !== 0n);
   const moneyMissing = Boolean(opening) && differences.some((line) => line.real === null);
 
-  const toggle = (userId: string, checked: boolean) =>
-    setPresent((current) => (checked ? [...current, userId] : current.filter((id) => id !== userId)));
+  const toggle = (userId: string, checked: boolean) => {
+    const next = checked ? [...present, userId] : present.filter((id) => id !== userId);
+    setPresent(next);
+    if (keep && offline) void keep({ part: 'ATTENDEES', attendeeIds: next });
+  };
 
   return (
     <form action={action} className="space-y-4">
       <input type="hidden" name="reconciliationId" value={reconciliationId} />
       <fieldset>
-        <legend className="text-base font-semibold">Presentes</legend>
+        <legend className="flex flex-wrap items-center gap-2 text-base font-semibold">
+          Presentes
+          <PartMark shown={marked} />
+        </legend>
         <p className="mt-1 text-sm text-muted-foreground">Marque quiénes estuvieron en la reunión: el acta lo dirá.</p>
         <div className="mt-2 space-y-1">
           {people.map((person) => (
@@ -89,9 +109,10 @@ export function CloseReconciliationForm({
         </div>
       </fieldset>
 
-      <Button size="lg" type="button" onClick={() => setAsking(true)} className="w-full sm:w-auto">
+      <Button size="lg" type="button" disabled={block !== null} onClick={() => setAsking(true)} className="w-full sm:w-auto">
         Cerrar conciliación
       </Button>
+      <CloseBlockNote block={block} rejected={rejected} />
 
       {asking && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-overlay p-4">

@@ -117,6 +117,8 @@ test('with the flag on, the Libro and Inicio open without network after reloadin
   await expect(page.getByText(/^Copia guardada de hoy, /)).toBeVisible();
 
   await page.goto('/conciliacion');
+  await expect(page.getByText('Este dispositivo no guardó la Conciliación. Ábrala con conexión para tenerla sin ella.')).toBeVisible();
+  await page.goto('/bitacora');
   await expect(page.getByRole('heading', { name: 'Esta pantalla necesita conexión' })).toBeVisible();
   await page.goto('/libro');
   await expect(page.getByRole('heading', { name: 'Libro', level: 1 })).toBeVisible();

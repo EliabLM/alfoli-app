@@ -41,6 +41,7 @@ describe('describeAction', () => {
       'invitation.created', 'invitation.resent', 'invitation.accepted',
       'reconciliation.opened', 'reconciliation.closed', 'reconciliation.realMoneyNoted',
       'reconciliation.titheTransferAdjusted', 'reconciliation.countedCashNoted',
+      'reconciliation.attendeesNoted', 'reconciliation.joined', 'reconciliation.changeOverwritten',
       'reconciliation.distributionLineAdded', 'reconciliation.distributionLineChanged', 'reconciliation.distributionLineRemoved',
       'user.passwordChanged',
       'user.passwordReset',
@@ -309,6 +310,37 @@ describe('summarizeChanges', () => {
   it('says what a deleted thing was, and has a line for an entry with nothing to show', () => {
     expect(summarizeChanges([{ field: 'Nombre', before: 'Protemplo', after: null }])).toBe('Se borró: Protemplo');
     expect(summarizeChanges([])).toBe('Sin datos que mostrar');
+  });
+});
+
+describe('the reconciliation worked without connection (issue 443)', () => {
+  it('reads the attendees noted, the joining and the change stepped on, in the topic of the reconciliation', () => {
+    expect(describeAction({ action: 'reconciliation.attendeesNoted' })).toMatchObject({ sentence: 'anotó los presentes', title: 'Presentes anotados', tone: 'edit' });
+    expect(describeAction({ action: 'reconciliation.joined' })).toMatchObject({
+      sentence: 'unió a la conciliación abierta lo anotado sin conexión',
+      title: 'Conciliación unida',
+    });
+    expect(describeAction({ action: 'reconciliation.changeOverwritten' })).toMatchObject({
+      sentence: 'pisó un cambio hecho desde otro dispositivo',
+      title: 'Cambio pisado',
+      tone: 'edit',
+    });
+  });
+
+  it('shows the part, what was there before and what stayed, and when the other change was made', () => {
+    expect(
+      describeChanges(
+        { part: 'COUNTED_CASH', value: '$2.150.000', changedAt: '2026-12-20T15:05:00.000Z' },
+        { part: 'COUNTED_CASH', value: '$2.158.000' },
+        {},
+        'Reconciliation',
+      ),
+    ).toEqual([
+      { field: 'Parte', before: 'Efectivo contado', after: 'Efectivo contado' },
+      { field: 'Valor', before: '$2.150.000', after: '$2.158.000' },
+      { field: 'Cambio del otro dispositivo', before: '20-dic-2026, 10:05 a. m.', after: null },
+    ]);
+    expect(describeChanges(null, { joinedId: '22222222-2222-4222-8222-222222222222' }, {})).toEqual([]);
   });
 });
 

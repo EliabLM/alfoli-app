@@ -14,7 +14,9 @@ const accounts: MoneyAccount[] = [
 const members: Member[] = [{ id: 'm-1', name: 'Familia Prueba Uno', type: 'FAMILY', active: true }];
 const catalogs = { funds: [general], accounts, members };
 
-const item = (index: number, extra: Partial<UnsentItem> = {}): UnsentItem => {
+type IncomeItem = Extract<UnsentItem, { kind: 'INCOME' }>;
+
+const item = (index: number, extra: Partial<IncomeItem> = {}): IncomeItem => {
   const base = {
     kind: 'INCOME' as const,
     submissionId: `00000000-0000-4000-8000-00000000000${index}`,
@@ -24,7 +26,7 @@ const item = (index: number, extra: Partial<UnsentItem> = {}): UnsentItem => {
   };
   const planned = planUnsent(catalogs, base);
   if (!planned.ok) throw new Error('fixture');
-  return { ...base, entry: planned.entry as Entry, ...extra } as UnsentItem;
+  return { ...base, entry: planned.entry as Entry, ...extra } as IncomeItem;
 };
 
 const REASON = 'La cuenta «Nequi del pastor» está desactivada: reactívela o elija otra.';

@@ -5,6 +5,7 @@ import { useRouter } from 'next/navigation';
 import type { Outflow } from '@/domain/fund-ledger';
 import type { Entry } from '@/domain/ledger';
 import { correctUnsent, discardUnsent, type Unsent, type UnsentAnswer, type UnsentCatalogs, type UnsentInput } from '@/domain/unsent';
+import { keepLastPart, type Overwritten, type UnsentMeeting } from '@/domain/unsent-meeting';
 import { useCopyOwner, useOnline } from './offline-mode';
 import { changeUnsent, readUnsent, type StoredUnsent } from './unsent-store';
 
@@ -19,6 +20,9 @@ type UnsentWork = {
   sending: Sending | null;
   record: (item: Unsent, entry: Entry) => Promise<void>;
   recordOutflow: (item: Unsent, outflow: Outflow) => Promise<void>;
+  recordPart: (item: UnsentMeeting) => Promise<void>;
+  notices: Overwritten[];
+  dismiss: (notice: Overwritten) => void;
   correct: (submissionId: string, catalogs: UnsentCatalogs, input: UnsentInput) => Promise<{ ok: true } | { ok: false; errors: string[] }>;
   discard: (submissionId: string) => Promise<boolean>;
 };
@@ -32,6 +36,11 @@ const UnsentContext = createContext<UnsentWork>({
   recordOutflow: async () => {
     throw new Error('Lo Sin enviar necesita el modo sin conexión.');
   },
+  recordPart: async () => {
+    throw new Error('Lo Sin enviar necesita el modo sin conexión.');
+  },
+  notices: [],
+  dismiss: () => undefined,
   correct: async () => ({ ok: false, errors: [] }),
   discard: async () => false,
 });
@@ -49,6 +58,7 @@ export function UnsentProvider({ send, children }: { send?: Send; children: Reac
   const [items, setItems] = useState<StoredUnsent[]>([]);
   const [loaded, setLoaded] = useState(false);
   const [sending, setSending] = useState<Sending | null>(null);
+  const [notices, setNotices] = useState<Overwritten[]>([]);
   const [attempt, setAttempt] = useState(0);
   const running = useRef(false);
   const inFlight = useRef<ReadonlySet<string>>(new Set());
@@ -87,6 +97,16 @@ export function UnsentProvider({ send, children }: { send?: Send; children: Reac
   const record = useCallback((item: Unsent, entry: Entry) => keep(item, { entry }), [keep]);
   const recordOutflow = useCallback((item: Unsent, outflow: Outflow) => keep(item, { outflow }), [keep]);
 
+  const recordPart = useCallback(
+    async (item: UnsentMeeting) => {
+      if (!owner) throw new Error('Lo Sin enviar necesita el modo sin conexión.');
+      setItems(await changeUnsent(owner, (list) => keepLastPart<StoredUnsent>(list, item)));
+    },
+    [owner],
+  );
+
+  const dismiss = useCallback((notice: Overwritten) => setNotices((shown) => shown.filter((one) => one !== notice)), []);
+
   useEffect(() => {
     const waiting = items.filter((item) => !item.errors);
     if (!owner || !send || !online || running.current || failed.current || waiting.length === 0) return;
@@ -97,6 +117,8 @@ export function UnsentProvider({ send, children }: { send?: Send; children: Reac
       try {
         for (const [index, item] of waiting.entries()) {
           const answer = await send(item, owner);
+          const overwritten = answer.sent ? answer.overwritten : undefined;
+          if (overwritten) setNotices((shown) => [...shown, overwritten]);
           await changeUnsent(owner, (list) =>
             answer.sent
               ? list.filter(({ submissionId }) => submissionId !== item.submissionId)
@@ -148,7 +170,10 @@ export function UnsentProvider({ send, children }: { send?: Send; children: Reac
     [owner],
   );
   const ready = loaded || !owner;
-  const work = useMemo(() => ({ items, sending, record, recordOutflow, correct, discard }), [items, sending, record, recordOutflow, correct, discard]);
+  const work = useMemo(
+    () => ({ items, sending, record, recordOutflow, recordPart, notices, dismiss, correct, discard }),
+    [items, sending, record, recordOutflow, recordPart, notices, dismiss, correct, discard],
+  );
   return (
     <UnsentContext.Provider value={work}>
       <UnsentReadyContext.Provider value={ready}>{children}</UnsentReadyContext.Provider>
@@ -168,3 +193,6 @@ export const unsentEntriesOf = (items: readonly StoredUnsent[]): Entry[] =>
   items.flatMap((item) => (item.errors || !item.entry ? [] : [item.entry]));
 
 export const unsentOutflowsOf = (items: readonly StoredUnsent[]): Outflow[] => items.flatMap((item) => (item.errors || !item.outflow ? [] : [item.outflow]));
+
+export const unsentPartsOf = (items: readonly StoredUnsent[]): UnsentMeeting[] =>
+  items.flatMap((item) => (item.errors || item.kind !== 'MEETING' ? [] : [item]));

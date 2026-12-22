@@ -246,7 +246,7 @@ describe('registrar un ingreso sin red (issue 437)', () => {
       fireEvent.click(form.getByRole('checkbox', { name: 'Anónimo' }));
       fireEvent.change(form.getByLabelText('Monto'), { target: { value: amount } });
       fireEvent.click(form.getByRole('button', { name: 'Guardar ingreso' }));
-      await vi.waitFor(() => expect(saved.lists.get(OWNER)?.at(-1)?.input.amount).toBe(amount === '10000' ? '10.000' : '20.000'));
+      await vi.waitFor(() => expect(saved.lists.get(OWNER)?.at(-1)?.input).toMatchObject({ amount: amount === '10000' ? '10.000' : '20.000' }));
     }
 
     const [first, second] = saved.lists.get(OWNER)!.map(({ submissionId }) => submissionId);

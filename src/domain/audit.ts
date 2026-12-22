@@ -165,6 +165,12 @@ export function describeAction(entry: { action: string; before?: AuditSnapshot; 
       return label('anotó la plata real', 'Plata real anotada', 'edit', 'money');
     case 'reconciliation.countedCashNoted':
       return label('anotó el efectivo contado', 'Efectivo contado anotado', 'edit', 'money');
+    case 'reconciliation.attendeesNoted':
+      return label('anotó los presentes', 'Presentes anotados', 'edit', 'user');
+    case 'reconciliation.joined':
+      return label('unió a la conciliación abierta lo anotado sin conexión', 'Conciliación unida', 'edit', 'check');
+    case 'reconciliation.changeOverwritten':
+      return label('pisó un cambio hecho desde otro dispositivo', 'Cambio pisado', 'edit', 'edit');
     case 'reconciliation.titheTransferAdjusted':
       return label('ajustó el traslado al Diezmo de diezmos', 'Traslado al Diezmo de diezmos ajustado', 'edit', 'money');
     case 'reconciliation.closed':
@@ -298,6 +304,16 @@ const FIELDS: Record<string, Field> = {
   meetingDate: { label: 'Reunión', text: (value) => dayLabel(String(value).slice(0, 10)) },
   opening: { label: 'Saldos iniciales', text: YES_NO },
   attendeeIds: count('Presentes'),
+  part: mapped('Parte', {
+    OPEN: 'Apertura',
+    TITLE: 'Título',
+    ATTENDEES: 'Presentes',
+    COUNTED_CASH: 'Efectivo contado',
+    REAL_MONEY: 'Plata real',
+    DISTRIBUTION: 'Reparto',
+  }),
+  value: plain('Valor'),
+  changedAt: { label: 'Cambio del otro dispositivo', text: (value) => `${dayLabel(localDate(new Date(String(value))))}, ${clockLabel(new Date(String(value)))}` },
   entryIds: count('Movimientos'),
   openingBalance: pesos('Saldo inicial'),
   countedCash: pesos('Efectivo contado'),
@@ -329,7 +345,7 @@ const OWN_KINDS: Record<string, Field> = {
 
 const ACCOUNT_STATE: Field = { label: 'Estado', text: (value) => (value ? 'Activa' : 'Desactivada') };
 
-const HIDDEN = new Set(['invitationId', 'treasurer', 'treasurerId', 'reversalId', 'reversesId', 'lineId']);
+const HIDDEN = new Set(['invitationId', 'treasurer', 'treasurerId', 'reversalId', 'reversesId', 'lineId', 'joinedId']);
 
 const isEmpty = (value: unknown) => value === null || value === undefined;
 
@@ -354,7 +370,8 @@ export function describeChanges(
   for (const key of keys) {
     const [was, is] = [before?.[key], after?.[key]];
     if (isEmpty(was) && isEmpty(is)) continue;
-    const context = (key === 'accountId' && 'realMoney' in (after ?? {})) || (key === 'lineItemId' && 'lineId' in (after ?? before ?? {}));
+    const context =
+      key === 'part' || (key === 'accountId' && ('realMoney' in (after ?? {}) || 'part' in (after ?? {}))) || (key === 'lineItemId' && 'lineId' in (after ?? before ?? {}));
     if (JSON.stringify(was) === JSON.stringify(is) && !context) continue;
     const ownKind = key === 'kind' ? OWN_KINDS[entity ?? ''] : undefined;
     if (ownKind && [was, is].every((value) => isEmpty(value) || value === 'REGULAR')) continue;

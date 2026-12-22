@@ -19,5 +19,5 @@ export async function sendUnsent(item: Unsent, owner: string): Promise<UnsentAns
   if (!response.ok) throw new Error(`The server did not take the item: ${response.status}`);
   const answer: unknown = await response.json();
   if (!isAnswer(answer)) throw new Error('The server answered something this version does not know.');
-  return answer;
+  return answer.sent && answer.overwritten ? { ...answer, overwritten: { ...answer.overwritten, changedAt: new Date(answer.overwritten.changedAt) } } : answer;
 }

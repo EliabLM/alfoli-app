@@ -175,7 +175,7 @@ describe('the Sin enviar list without network (issue 439)', () => {
     await vi.waitFor(() => expect(send).toHaveBeenCalledTimes(4));
     const sentOnes = send.mock.calls.map(([sentItem]) => sentItem as StoredUnsent);
     expect(sentOnes.filter((sentItem) => sentItem.submissionId === original.submissionId)).toHaveLength(1);
-    expect(sentOnes.find((sentItem) => sentItem.submissionId === original.submissionId)?.input.amount).toBe(after);
+    expect(sentOnes.find((sentItem) => sentItem.submissionId === original.submissionId)?.input).toMatchObject({ amount: after });
   });
 
   it('a correction changes the figures that the book and the home add', async () => {

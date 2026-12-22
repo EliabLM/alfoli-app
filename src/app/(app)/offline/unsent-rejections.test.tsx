@@ -54,8 +54,8 @@ function Screen() {
   return (
     <div>
       <p data-testid="items">{last.items.map((item) => `${(item.input as IncomeInput).accountId}${item.errors ? '!' : ''}`).join(',')}</p>
-      <button onClick={async () => (result = await last.correct(last.items[0].submissionId, catalogs, { ...last.items[0].input, accountId: 'a-ef' }))}>corregir</button>
-      <button onClick={async () => (result = await last.correct(last.items[0].submissionId, catalogs, { ...last.items[0].input, accountId: 'a-ne' }))}>corregir mal</button>
+      <button onClick={async () => (result = await last.correct(last.items[0].submissionId, catalogs, { ...(last.items[0].input as IncomeInput), accountId: 'a-ef' }))}>corregir</button>
+      <button onClick={async () => (result = await last.correct(last.items[0].submissionId, catalogs, { ...(last.items[0].input as IncomeInput), accountId: 'a-ne' }))}>corregir mal</button>
       <button onClick={() => last.discard(last.items[0].submissionId)}>descartar</button>
     </div>
   );

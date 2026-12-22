@@ -14,9 +14,12 @@ import {
   planClose,
   planOpen,
   planDeletion,
+  planAttendees,
   planRealMoney,
   planTitleChange,
   proposedIncomeDate,
+  proposedTitle,
+  fortnightOf,
   skippedFortnights,
   type AccountDifference,
   type ChurchPerson,
@@ -32,18 +35,20 @@ import { Prisma } from '@/generated/prisma/client';
 import { availableAtClosing, distributionEntries } from '@/domain/distribution';
 import { ledger, type Entry, type LedgerRow } from '@/domain/ledger';
 import { ledgerSummary, type LedgerSummary } from '@/domain/ledger-summary';
-import { centsFromDecimal, decimalFromCents } from '@/domain/money';
+import { centsFromDecimal, decimalFromCents, formatPesos } from '@/domain/money';
 import type { Fund, Rejection } from '@/domain/funds';
 import { localDate } from '@/domain/time';
+import { meetingCopy, type MeetingCopy, type Overwritten } from '@/domain/unsent-meeting';
 import type { Db } from '../db';
 import type { Tx } from '../tenancy';
 import { loadAccounts, shareAccounts } from './accounts';
-import { asTreasurer, inChurchOf, orThrow, TreasuryError } from './context';
+import { asTreasurer, inChurchOf, orThrow, TreasuryError, type Recorded, type WriteContext } from './context';
 import { loadEntryCatalogs } from './catalogs';
 import { distributionToClose, loadClosedLines, loadDistribution, type OpenDistribution } from './distribution';
 import { loadFunds, shareSetAsideFunds } from './funds';
 import { loadEntries, saveEntry } from './ledger';
 import { loadMembers } from './members';
+import { logOverwritten, watching } from './overwritten';
 
 const RECONCILIATION_FIELDS = {
   id: true,
@@ -141,6 +146,7 @@ export type Reconciliations = {
         ledgerSummary: LedgerSummary;
         openingSheet: OpeningSheet | null;
         distribution: OpenDistribution | null;
+        attendeeIds: string[];
       })
     | null;
   canLoadOpening: boolean;
@@ -148,6 +154,7 @@ export type Reconciliations = {
   people: ChurchPerson[];
   skipped: string[];
   incomeDate: string;
+  copy?: MeetingCopy;
 };
 
 const SUMMARY_FIELDS = {
@@ -188,7 +195,9 @@ function toClosed(
   };
 }
 
-export function getReconciliations(db: Db, userId: string, now: Date = new Date()): Promise<Reconciliations> {
+const attendeeIdsOf = (row: Pick<SummaryRow, 'attendees'>) => row.attendees.map(({ userId }) => userId).sort();
+
+export function getReconciliations(db: Db, userId: string, now: Date = new Date(), { copy = false }: { copy?: boolean } = {}): Promise<Reconciliations> {
   return inChurchOf(db, userId, async ({ tx }) => {
     const people = await loadPeople(tx);
     const rows = await loadSummaries(tx);
@@ -206,12 +215,31 @@ export function getReconciliations(db: Db, userId: string, now: Date = new Date(
           summary: fortnightSummary(await loadFunds(tx), entries, closed[0] ?? null),
           openingSheet: openRow.opening ? openingBalanceSheet(await loadFunds(tx), entries, accounts) : null,
           distribution: await loadDistribution(tx, toReconciliation(openRow), openRow.distributionSaved, funds, entries),
+          attendeeIds: attendeeIdsOf(openRow),
         }
       : null;
     const today = localDate(now);
     const skipped = skippedFortnights(rows.map(toReconciliation), open?.meetingDate ?? today);
     const incomeDate = proposedIncomeDate(today, open?.fortnight ?? null, closed[0]?.fortnight ?? null);
-    return { open, closed, people, skipped, canLoadOpening: rows.length === 0, incomeDate };
+    const saved = copy
+      ? meetingCopy({
+          entries,
+          funds,
+          accounts,
+          members: await loadMembers(tx),
+          people,
+          lastClosed: closed[0] ?? null,
+          open: openRow
+            ? {
+                ...toReconciliation(openRow),
+                attendeeIds: attendeeIdsOf(openRow),
+                counted: toCents(openRow.countedCash),
+                noted: notedMoney(openRow.realMoney),
+              }
+            : null,
+        })
+      : undefined;
+    return { open, closed, people, skipped, canLoadOpening: rows.length === 0, incomeDate, ...(saved && { copy: saved }) };
   });
 }
 
@@ -318,6 +346,44 @@ const ALREADY_OPEN = 'Ya hay una conciliación abierta: hay que cerrarla antes d
 
 type Planned = Pick<Reconciliation, 'title' | 'meetingDate' | 'fortnight' | 'opening'>;
 
+async function create(
+  { tx, churchId, log }: WriteContext,
+  userId: string,
+  now: Date,
+  reconciliation: Planned,
+  id: string = randomUUID(),
+): Promise<Reconciliation> {
+  const row = await tx.reconciliation.create({
+    data: {
+      id,
+      churchId,
+      title: reconciliation.title,
+      fortnight: dateColumn(reconciliation.fortnight),
+      meetingDate: dateColumn(reconciliation.meetingDate),
+      opening: reconciliation.opening ?? false,
+      openedBy: userId,
+      openedAt: now,
+    },
+    select: RECONCILIATION_FIELDS,
+  });
+  await log({ action: 'reconciliation.opened', entity: 'Reconciliation', entityId: row.id, after: reconciliation });
+  return toReconciliation(row);
+}
+
+const alreadyOpen = (error: unknown) => error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2002';
+
+type UniqueViolationMeta = { target?: unknown; driverAdapterError?: { cause?: { constraint?: { index?: string } } } };
+
+const ONE_OPEN_PER_CHURCH = 'reconciliations_one_open_per_church';
+
+function collidedWithOpenOne(error: unknown): boolean {
+  if (!alreadyOpen(error)) return false;
+  const meta = (error as Prisma.PrismaClientKnownRequestError).meta as UniqueViolationMeta | undefined;
+  const target = meta?.target;
+  const names = [meta?.driverAdapterError?.cause?.constraint?.index, ...(Array.isArray(target) ? target : [target])];
+  return names.includes(ONE_OPEN_PER_CHURCH);
+}
+
 async function open(
   db: Db,
   userId: string,
@@ -325,31 +391,75 @@ async function open(
   plan: (existing: Pick<Reconciliation, 'status'>[]) => { ok: true; reconciliation: Planned } | Rejection,
 ): Promise<Reconciliation> {
   try {
-    return await asTreasurer(db, userId, async ({ tx, churchId, log }) => {
-      const existing = await tx.reconciliation.findMany({ select: { status: true } });
+    return await asTreasurer(db, userId, async (context) => {
+      const existing = await context.tx.reconciliation.findMany({ select: { status: true } });
       const { reconciliation } = orThrow(plan(existing));
-      const row = await tx.reconciliation.create({
-        data: {
-          id: randomUUID(),
-          churchId,
-          title: reconciliation.title,
-          fortnight: dateColumn(reconciliation.fortnight),
-          meetingDate: dateColumn(reconciliation.meetingDate),
-          opening: reconciliation.opening ?? false,
-          openedBy: userId,
-          openedAt: now,
-        },
-        select: RECONCILIATION_FIELDS,
-      });
-      await log({ action: 'reconciliation.opened', entity: 'Reconciliation', entityId: row.id, after: reconciliation });
-      return toReconciliation(row);
+      return create(context, userId, now, reconciliation);
     });
   } catch (error) {
-    if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2002') {
-      throw new TreasuryError([ALREADY_OPEN]);
-    }
+    if (alreadyOpen(error)) throw new TreasuryError([ALREADY_OPEN]);
     throw error;
   }
+}
+
+async function joinedTo(tx: Tx, reconciliationId: string): Promise<string | null> {
+  const joined = await tx.auditLog.findFirst({
+    where: { action: 'reconciliation.joined', after: { path: ['joinedId'], equals: reconciliationId } },
+    select: { entityId: true },
+  });
+  return joined?.entityId ?? null;
+}
+
+export async function resolveMeeting(tx: Tx, reconciliationId: string): Promise<string> {
+  if (!UUID.test(reconciliationId)) return reconciliationId;
+  if (await tx.reconciliation.findUnique({ where: { id: reconciliationId }, select: { id: true } })) return reconciliationId;
+  return (await joinedTo(tx, reconciliationId)) ?? reconciliationId;
+}
+
+export type DeviceOpening = { reconciliationId: string; overwritten: Overwritten | null };
+
+export async function openFromDevice(
+  db: Db,
+  userId: string,
+  input: { reconciliationId: string; title: string },
+  recorded: Required<Recorded>,
+  retried = false,
+): Promise<DeviceOpening> {
+  const { deviceAt } = recorded;
+  const typed = input.title.trim();
+  const joined = await asTreasurer(
+    db,
+    userId,
+    async (context) => {
+      const { tx, log } = context;
+      if (!UUID.test(input.reconciliationId)) throw new TreasuryError(['La conciliación no existe.']);
+      const already = await resolveMeeting(tx, input.reconciliationId);
+      if (already !== input.reconciliationId || (await tx.reconciliation.findUnique({ where: { id: already }, select: { id: true } }))) {
+        return null;
+      }
+      const current = await tx.reconciliation.findFirst({ where: { status: 'OPEN' }, select: RECONCILIATION_FIELDS });
+      if (current) {
+        await log({ action: 'reconciliation.joined', entity: 'Reconciliation', entityId: current.id, after: { joinedId: input.reconciliationId } });
+        return toReconciliation(current);
+      }
+      const existing = await tx.reconciliation.findMany({ select: { status: true } });
+      const { reconciliation } = orThrow(planOpen(existing, deviceAt, input.title));
+      await create(context, userId, deviceAt, reconciliation, input.reconciliationId);
+      return null;
+    },
+    { deviceAt },
+  ).catch((error: unknown) => {
+    if (collidedWithOpenOne(error) && !retried) return openFromDevice(db, userId, input, recorded, true).then(() => null);
+    if (alreadyOpen(error)) throw new TreasuryError(['La conciliación no existe.']);
+    throw error;
+  });
+  if (!joined) {
+    const reconciliationId = await inChurchOf(db, userId, ({ tx }) => resolveMeeting(tx, input.reconciliationId));
+    return { reconciliationId, overwritten: null };
+  }
+  const wrote = typed && typed !== joined.title && typed !== proposedTitle(fortnightOf(localDate(deviceAt)));
+  const overwritten = wrote ? await renameReconciliation(db, userId, { reconciliationId: joined.id, title: typed }, recorded) : null;
+  return { reconciliationId: joined.id, overwritten };
 }
 
 export function openReconciliation(
@@ -365,20 +475,75 @@ export function openOpeningBalances(db: Db, userId: string, now: Date = new Date
   return open(db, userId, now, (existing) => planOpenOpening(existing, now));
 }
 
+const TITLE_ACTIONS = ['reconciliation.opened', 'reconciliation.titleChanged'];
+
 export function renameReconciliation(
   db: Db,
   userId: string,
   input: { reconciliationId: string; title: string },
-): Promise<void> {
-  return asTreasurer(db, userId, async ({ tx, log }) => {
-    const meeting = await lockReconciliation(tx, input.reconciliationId);
-    const { title } = orThrow(planTitleChange(meeting, input.title));
-    const { id, title: before } = meeting!;
-    if (title === before) return;
+  { deviceAt, copyAt }: Recorded = {},
+): Promise<Overwritten | null> {
+  return asTreasurer(
+    db,
+    userId,
+    async ({ tx, log }) => {
+      const meeting = await lockReconciliation(tx, input.reconciliationId);
+      const { title } = orThrow(planTitleChange(meeting, input.title));
+      const { id, title: before } = meeting!;
+      if (title === before) return null;
 
-    await tx.reconciliation.update({ where: { id }, data: { title } });
-    await log({ action: 'reconciliation.titleChanged', entity: 'Reconciliation', entityId: id, before: { title: before }, after: { title } });
-  });
+      const overwritten = await watching(tx, copyAt, { reconciliationId: id, part: 'TITLE', actions: TITLE_ACTIONS, before, after: title });
+      await tx.reconciliation.update({ where: { id }, data: { title } });
+      await log({ action: 'reconciliation.titleChanged', entity: 'Reconciliation', entityId: id, before: { title: before }, after: { title } });
+      await logOverwritten(log, id, overwritten);
+      return overwritten;
+    },
+    { deviceAt },
+  );
+}
+
+const namesOf = (people: readonly { name: string }[]) => (people.length ? people.map(({ name }) => name).join(', ') : 'nadie');
+
+export function noteAttendees(
+  db: Db,
+  userId: string,
+  input: { reconciliationId: string; attendeeIds: string[] },
+  { deviceAt, copyAt }: Recorded = {},
+): Promise<Overwritten | null> {
+  return asTreasurer(
+    db,
+    userId,
+    async ({ tx, churchId, log }) => {
+      const meeting = await lockReconciliation(tx, input.reconciliationId);
+      const people = await loadPeople(tx);
+      const { attendeeIds, attendees } = orThrow(planAttendees(meeting, people, input.attendeeIds));
+      const reconciliationId = meeting!.id;
+      const before = (await tx.reconciliationAttendee.findMany({ where: { reconciliationId }, select: { userId: true } })).map((row) => row.userId);
+      const chosen = [...attendeeIds].sort();
+      if (before.length === chosen.length && [...before].sort().every((id, index) => id === chosen[index])) return null;
+
+      const nameOf = new Map(people.map((person) => [person.userId, person.name]));
+      const overwritten = await watching(tx, copyAt, {
+        reconciliationId,
+        part: 'ATTENDEES',
+        actions: ['reconciliation.attendeesNoted'],
+        before: namesOf(before.map((id) => ({ name: nameOf.get(id) ?? '' }))),
+        after: namesOf(attendees),
+      });
+      await tx.reconciliationAttendee.deleteMany({ where: { reconciliationId } });
+      await tx.reconciliationAttendee.createMany({ data: attendees.map(({ userId: attendee, name }) => ({ churchId, reconciliationId, userId: attendee, name })) });
+      await log({
+        action: 'reconciliation.attendeesNoted',
+        entity: 'Reconciliation',
+        entityId: reconciliationId,
+        before: { attendeeIds: before },
+        after: { attendeeIds },
+      });
+      await logOverwritten(log, reconciliationId, overwritten);
+      return overwritten;
+    },
+    { deviceAt },
+  );
 }
 
 export function closeReconciliation(
@@ -410,6 +575,7 @@ export function closeReconciliation(
     const titheTransfer = decimalFromCents(movedToTitheOfTithes(funds, distributed));
     for (const planned of distributed) entryIds.push((await saveEntry(context, userId, planned)).id);
 
+    await tx.reconciliationAttendee.deleteMany({ where: { reconciliationId } });
     await tx.reconciliationAttendee.createMany({
       data: attendees.map(({ userId: attendee, name }) => ({ churchId, reconciliationId, userId: attendee, name })),
     });
@@ -467,11 +633,14 @@ async function wasDeleted(tx: Tx, reconciliationId: string): Promise<boolean> {
   return Boolean(await tx.auditLog.findFirst({ where: { action: 'reconciliation.deleted', entityId: reconciliationId }, select: { id: true } }));
 }
 
+const moneyText = (money: RealMoney | null) => (money ? formatPesos(money.amount) : 'sin anotar');
+
 export function noteRealMoney(
   db: Db,
   userId: string,
   input: { reconciliationId: string; accountId: string; amount: string; note: string },
-): Promise<void> {
+  { deviceAt, copyAt }: Recorded = {},
+): Promise<Overwritten | null> {
   return asTreasurer(db, userId, async ({ tx, churchId, log }) => {
     const meeting = await lockReconciliation(tx, input.reconciliationId);
     const accounts = await loadAccounts(tx);
@@ -482,7 +651,17 @@ export function noteRealMoney(
     const key = { reconciliationId_accountId: { reconciliationId, accountId } };
     const row = await tx.reconciliationRealMoney.findUnique({ where: key, select: REAL_MONEY_FIELDS });
     const before = row ? toRealMoney(row) : null;
-    if (before && before.amount === realMoney.amount && before.note === realMoney.note) return;
+    if (before && before.amount === realMoney.amount && before.note === realMoney.note) return null;
+
+    const overwritten = await watching(tx, copyAt, {
+      reconciliationId,
+      part: 'REAL_MONEY',
+      actions: ['reconciliation.realMoneyNoted'],
+      accountId,
+      account: accounts.find((account) => account.id === accountId)?.name,
+      before: moneyText(before),
+      after: moneyText(realMoney),
+    });
 
     const values = { amount: decimalFromCents(realMoney.amount), note: realMoney.note };
     await tx.reconciliationRealMoney.upsert({
@@ -503,17 +682,32 @@ export function noteRealMoney(
       before: snapshot(before),
       after: snapshot(realMoney),
     });
-  });
+    await logOverwritten(log, reconciliationId, overwritten, accountId);
+    return overwritten;
+  }, { deviceAt });
 }
 
-export function noteCountedCash(db: Db, userId: string, input: { reconciliationId: string; amount: string }): Promise<void> {
+export function noteCountedCash(
+  db: Db,
+  userId: string,
+  input: { reconciliationId: string; amount: string },
+  { deviceAt, copyAt }: Recorded = {},
+): Promise<Overwritten | null> {
   return asTreasurer(db, userId, async ({ tx, log }) => {
     const meeting = await lockReconciliation(tx, input.reconciliationId);
     const { amount } = orThrow(planCountedCash(meeting, input.amount));
     const reconciliationId = meeting!.id;
     const row = await tx.reconciliation.findUniqueOrThrow({ where: { id: reconciliationId }, select: { countedCash: true } });
     const before = toCents(row.countedCash);
-    if (before === amount) return;
+    if (before === amount) return null;
+
+    const overwritten = await watching(tx, copyAt, {
+      reconciliationId,
+      part: 'COUNTED_CASH',
+      actions: ['reconciliation.countedCashNoted'],
+      before: before === null ? 'sin anotar' : formatPesos(before),
+      after: formatPesos(amount),
+    });
 
     await tx.reconciliation.update({ where: { id: reconciliationId }, data: { countedCash: decimalFromCents(amount) } });
     await log({
@@ -523,5 +717,7 @@ export function noteCountedCash(db: Db, userId: string, input: { reconciliationI
       before: { countedCash: before === null ? null : decimalFromCents(before) },
       after: { countedCash: decimalFromCents(amount) },
     });
-  });
+    await logOverwritten(log, reconciliationId, overwritten);
+    return overwritten;
+  }, { deviceAt });
 }

@@ -7,8 +7,11 @@ import { CloudOff } from 'lucide-react';
 import { fundFiltersToQuery, readFundFilters } from '@/domain/fund-ledger-filters';
 import { filtersToQuery, readFilters } from '@/domain/ledger-filters';
 import { copyTimeLabel } from '@/domain/saved-copy';
-import { localDate } from '@/domain/time';
+import { dayLabel, localDate } from '@/domain/time';
 import { Button } from '@/components/ui/button';
+import { ClosedList } from '../conciliacion/closed-list';
+import { MinutesView } from '../conciliacion/[id]/minutes-view';
+import { ReconciliationView } from '../conciliacion/reconciliation-view';
 import { HomeView } from '../(home)/home-view';
 import { BottomBar } from '../app-nav';
 import { AppSidebar } from '../app-sidebar';
@@ -22,7 +25,7 @@ import type { PagesRequest } from '../use-pages';
 import { ConnectionBar } from './connection-bar';
 import { NEEDS_CONNECTION } from './needs-connection';
 import { OfflineModeProvider } from './offline-mode';
-import { readSavedCopy, type SavedCopy, type SavedFund, type SavedLedger, type SavedSession } from './saved-copy-store';
+import { readSavedCopy, type SavedCopy, type SavedFund, type SavedLedger, type SavedMeeting, type SavedSession } from './saved-copy-store';
 import { savedFundBook } from './saved-fund';
 import { savedLedgerBook } from './saved-ledger';
 import { UnsentProvider } from './unsent';
@@ -35,6 +38,10 @@ const HEALTH = '/api/health';
 
 const printNeedsConnection = async (): Promise<PrintOutcome> => ({ state: 'error', message: NEEDS_CONNECTION });
 const LEDGER = '/libro';
+
+const RECONCILIATION = '/conciliacion';
+
+const MINUTES_PATH = /^\/conciliacion\/([^/]+)$/;
 
 const FUND_PATH = /^\/fondos\/([^/]+)$/;
 
@@ -59,7 +66,7 @@ function NeedsConnectionScreen() {
         <CloudOff aria-hidden="true" className="size-7" />
       </div>
       <h1 className="text-[22px] font-semibold">Esta pantalla necesita conexión</h1>
-      <p className="text-[15px] leading-normal text-muted-foreground">Sin conexión puede consultar el Inicio y el Libro, con la Copia guardada.</p>
+      <p className="text-[15px] leading-normal text-muted-foreground">Sin conexión puede consultar el Inicio, el Libro y la Conciliación, con la Copia guardada.</p>
       <div className="mt-2 flex w-full gap-2">
         <Button asChild variant="outline" className="flex-1">
           <Link href={HOME}>Inicio</Link>
@@ -113,6 +120,16 @@ function OfflineFundLedger({ saved, now }: { saved: SavedFund; now: Date }) {
   );
 }
 
+function OfflineReconciliation({ saved, closed, now }: { saved: SavedMeeting; closed: SavedCopy['closed']; now: Date }) {
+  const load = useCallback(async () => saved.meeting, [saved]);
+  const loadClosed = useCallback(async () => closed!, [closed]);
+  return (
+    <ReconciliationView initial={saved.meeting} canWrite={saved.canWrite} load={load} savedAt={saved.savedAt} copyTime={copyTimeLabel(saved.savedAt, now)}>
+      {closed && <ClosedList today={localDate(now)} initial={closed} load={loadClosed} />}
+    </ReconciliationView>
+  );
+}
+
 function Screen({ copy, session }: { copy: SavedCopy; session: SavedSession }) {
   const pathname = usePathname();
   const now = useMemo(() => new Date(), []);
@@ -131,6 +148,18 @@ function Screen({ copy, session }: { copy: SavedCopy; session: SavedSession }) {
   if (pathname === LEDGER) {
     if (!copy.ledger) return <Missing title="Sin conexión" text="Este dispositivo no guardó el Libro. Ábralo con conexión para tenerlo sin ella." />;
     return <OfflineLedger ledger={copy.ledger} session={session} now={now} />;
+  }
+  if (pathname === RECONCILIATION) {
+    if (!copy.meeting) return <Missing title="Sin conexión" text="Este dispositivo no guardó la Conciliación. Ábrala con conexión para tenerla sin ella." />;
+    return <OfflineReconciliation saved={copy.meeting} closed={copy.closed} now={now} />;
+  }
+  const minutesId = MINUTES_PATH.exec(pathname)?.[1];
+  if (minutesId) {
+    const saved = copy.minutes;
+    if (saved?.minutes.id !== minutesId) {
+      return <Missing title="Sin conexión" text="Sin conexión, este dispositivo solo tiene la última acta cerrada. Ábrala con conexión para ver esta." />;
+    }
+    return <MinutesView minutes={saved.minutes} churchName={session.churchName} printedOn={dayLabel(localDate(now))} copyTime={copyTimeLabel(saved.savedAt, now)} />;
   }
   if (pathname === UNSENT_HREF && session.role === 'TREASURER') {
     const { ledger } = copy;

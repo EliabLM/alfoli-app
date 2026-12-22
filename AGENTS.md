@@ -153,10 +153,13 @@ Antes de trabajar, lee `GLOSSARY.md` y `docs/agents/` (issue tracker, etiquetas 
 | App instalada | `useInstalled` (`display-mode: standalone`; paso `appInstalled` de `FirstSteps`, `withInstallStep`; aviso `IphoneInstallNotice`, `isIphone`; ADR 0095) |
 | Copia guardada | `SavedCopy` (IndexedDB `alfoli-copia`; `LedgerCopy`, `ledgerCopyPart`, `savedLedgerPage`, `copyTimeLabel`; flag `offline-mode`; página `/sin-conexion`, service worker `/sw.js`) |
 | Barra «Sin conexión» | `ConnectionBar` |
-| Sin enviar | `Unsent` (tipos `INCOME`, `EXPENSE`, `ACCOUNT_TRANSFER` y `OUTFLOW`; `planUnsent`, `planUnsentOutflow`, `bookWithUnsent`, `fundBookWithUnsent`, `homeWithUnsent`, `unsentFigures`; almacén `sin-enviar` de `alfoli-copia`, `UnsentProvider`; `sendUnsent` (ruta `/api/sin-enviar`), `receiveUnsent`; ADR 0094) |
+| Sin enviar | `Unsent` (tipos `INCOME`, `EXPENSE`, `ACCOUNT_TRANSFER`, `OUTFLOW` y `MEETING`; `planUnsent`, `planUnsentOutflow`, `bookWithUnsent`, `fundBookWithUnsent`, `homeWithUnsent`, `unsentFigures`; almacén `sin-enviar` de `alfoli-copia`, `UnsentProvider`; `sendUnsent` (ruta `/api/sin-enviar`), `receiveUnsent`; ADR 0094) |
 | Aviso al cerrar sesión | `SignOutNotice` (`useSignOut`, `leaveSavedCopy`; el dueño del envío va a `receiveUnsent`; ADR 0094) |
 | Rechazado (de lo Sin enviar) | `rejected` (`errors` de `UnsentItem`; `unsentCounts`, `correctUnsent`, `discardUnsent`; página `/sin-enviar`, `UnsentList`, `UnsentBadge`; ADR 0094) |
 | Por enviar (lo que espera, de lo Sin enviar) | `waiting` (`unsentCounts`; sección «Por enviar» de `UnsentList`; `Sending.batch`, `SENDING_NOW`; botones Corregir y Borrar; ADR 0097) |
+| Parte (de la conciliación) | `MeetingPart` (`UnsentMeeting`, tipo `MEETING` de `Unsent`; `keepLastPart`, `meetingWithUnsent`, `planMeetingPart`, `copyAt`; `closeBlock`; unión `reconciliation.joined`, `openFromDevice`; ADR 0096) |
+| Cambio pisado | `Overwritten` (`findOverwritten`, `logOverwritten`, `OverwrittenNotices`; acción `reconciliation.changeOverwritten`; ADR 0096) |
+| Presentes anotados | `noteAttendees` (acción `reconciliation.attendeesNoted`) |
 | Hora del dispositivo | `deviceAt` (columna `device_at` de `AuditLog`; `offlineNote`) |
 | Necesita conexión | `NEEDS_CONNECTION` (`OnlineButton`, `OnlineLinkButton`, `OnlineLink`) |
 | Evidencia del PR | `PrEvidence` (`checkPrEvidence`; `checkCommitLines`, las líneas de commit; check `evidencia-pr`; `scripts/ci`) |
