@@ -1,0 +1,7 @@
+SELECT r.title, r.status, r.counted_cash, (SELECT count(*) FROM audit_logs a WHERE a.entity_id = r.id AND a.action = 'reconciliation.joined') AS uniones, (SELECT count(*) FROM audit_logs a WHERE a.entity_id = r.id AND a.action = 'reconciliation.changeOverwritten') AS cambios_pisados FROM reconciliations r ORDER BY r.opened_at
+
+title                    | status | counted_cash | uniones | cambios_pisados
+-------------------------+--------+--------------+---------+----------------
+Quincena del 15-dic-2026 | CLOSED | NULL         | 0       | 0
+Quincena del 15-dic-2026 | CLOSED | 2158000.00   | 1       | 1
+(2 filas)
