@@ -1,0 +1,3 @@
+service workers: ninguno
+cachés: ninguna
+bases IndexedDB: ninguna
