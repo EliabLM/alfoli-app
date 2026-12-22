@@ -10,6 +10,7 @@ import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from '
 import { SavedToast, Toast } from '@/components/ui/toast';
 import type { FormState } from '../form-state';
 import type { Reloading } from '../use-reloadable';
+import { IphoneInstallNotice } from '../offline/iphone-install-notice';
 import { NeedsConnectionNote, OnlineButton } from '../offline/needs-connection';
 import { useSendOnce } from '../use-send-once';
 import { recordExpenseAction, recordIncomeAction } from './actions';
@@ -148,6 +149,7 @@ export function RecordEntryProvider({
           <SheetDescription>
             {transferring ? 'Monto, fondo y las dos cuentas del traslado.' : 'Monto, fondo, cuenta, concepto y fecha del movimiento.'}
           </SheetDescription>
+          <IphoneInstallNotice className="mx-4 mt-3 md:mx-6" />
           <Segmented role="tablist" aria-label="Qué registrar" className="mx-4 mt-3 hidden md:mx-6 md:grid">
             <button type="button" role="tab" aria-selected={!transferring} onClick={() => setTransferring(false)} className={segmentedItemClassName(!transferring)}>
               Registrar
