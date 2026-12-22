@@ -1,0 +1,6 @@
+SELECT concept, amount, count(*) OVER (PARTITION BY concept) AS veces FROM entries WHERE concept = 'Ofrenda del reintento sin duplicar inventada'
+
+concept                                      | amount   | veces
+---------------------------------------------+----------+------
+Ofrenda del reintento sin duplicar inventada | 64000.00 | 1
+(1 fila)
