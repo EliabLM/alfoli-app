@@ -1,0 +1,13 @@
+SELECT e.concept, e.amount, count(*) OVER (PARTITION BY e.id) AS veces_en_libro, a.device_at AT TIME ZONE 'America/Bogota' AS hora_dispositivo, a.created_at AT TIME ZONE 'America/Bogota' AS hora_envio FROM entries e JOIN audit_logs a ON a.entity_id = e.id AND a.action = 'entry.created' ORDER BY a.seq
+
+concept               | amount    | veces_en_libro | hora_dispositivo         | hora_envio
+----------------------+-----------+----------------+--------------------------+-------------------------
+Diezmo anónimo        | 50000.00  | 1              | 2026-12-22T02:57:46.838Z | 2026-12-22T02:57:52.355Z
+Ofrenda de la vigilia | 300000.00 | 1              | 2026-12-22T02:57:47.638Z | 2026-12-22T02:57:52.446Z
+Diezmo anónimo        | 120000.00 | 1              | 2026-12-22T02:57:48.199Z | 2026-12-22T02:57:52.535Z
+Ofrenda depuracion    | 7000.00   | 1              | 2026-12-22T02:58:59.933Z | 2026-12-22T02:59:13.427Z
+Ofrenda depuracion    | 7000.00   | 1              | 2026-12-22T02:59:43.435Z | 2026-12-22T02:59:58.332Z
+Diezmo anónimo        | 50000.00  | 1              | 2026-12-22T03:02:05.220Z | 2026-12-22T03:03:14.680Z
+Ofrenda de la vigilia | 300000.00 | 1              | 2026-12-22T03:02:05.694Z | 2026-12-22T03:03:14.775Z
+Diezmo anónimo        | 120000.00 | 1              | 2026-12-22T03:02:06.292Z | 2026-12-22T03:03:14.853Z
+(8 filas)
