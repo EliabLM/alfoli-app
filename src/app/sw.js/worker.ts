@@ -48,12 +48,13 @@ function serviceWorker(version: string, shellPath: string, prefix: string) {
     try {
       return await scope.fetch(request);
     } catch {
-      const shell = await (await scope.caches.open(cacheName)).match(shellPath);
+      const shell = await scope.caches.match(shellPath, { cacheName });
       return shell ?? Response.error();
     }
   }
 
   async function staticFile(request: Request) {
+    if (!(await scope.caches.has(cacheName))) return scope.fetch(request);
     const cache = await scope.caches.open(cacheName);
     const kept = await cache.match(request);
     if (kept) return kept;

@@ -48,8 +48,9 @@ function startWorker(version = 'v2', existing: string[] = []) {
     has: async (name: string) => stores.has(name),
     keys: async () => [...stores.keys()],
     delete: async (name: string) => stores.delete(name),
-    match: async (request: Request | string) => {
-      for (const cache of stores.values()) {
+    match: async (request: Request | string, options?: { cacheName?: string }) => {
+      for (const [name, cache] of stores) {
+        if (options?.cacheName && options.cacheName !== name) continue;
         const hit = await cache.match(request);
         if (hit) return hit;
       }
