@@ -76,7 +76,7 @@ export function UnsentProvider({ send, children }: { send?: Send; children: Reac
       setSending({ done: 0, total: waiting.length });
       try {
         for (const [index, item] of waiting.entries()) {
-          const answer = await send(item);
+          const answer = await send(item, owner);
           await changeUnsent(owner, (list) =>
             answer.sent
               ? list.filter(({ submissionId }) => submissionId !== item.submissionId)
