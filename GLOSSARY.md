@@ -298,6 +298,14 @@ _Avoid_: fallido, con error, en cola
 La lista de lo **Sin enviar** que espera, en el orden en que se hizo, numerada, con Corregir y Borrar en cada fila. Corregir conserva el identificador de envío y cambia lo que se enviará y las cifras; Borrar lo quita del dispositivo y de las cifras, y no se envía. Mientras se envía, la lista dice «Enviando en orden» y cada fila, Enviado, Enviando… o En espera, y lo que va en ese envío no se corrige ni se borra hasta que termine. Lo ya enviado no se toca aquí: editar y anular piden conexión. En el código es `UnsentList` (sección «Por enviar»), `Sending.batch` y `SENDING_NOW` (ADR 0097).
 _Avoid_: cola, pendientes
 
+**Parte (de la conciliación)**:
+Cada cambio de la conciliación abierta hecho sin conexión: abrirla, el título, los presentes, el efectivo contado o la plata real de una cuenta. Es un **Sin enviar** que se lee en la Conciliación con la marca «Sin enviar». En el dispositivo, la última de cada parte reemplaza a la anterior; en el servidor gana la que llega de última. Abrir sin red cuando el servidor ya tiene una abierta se une a esa. Rechazada, se vuelve a anotar en la Conciliación o se descarta. En el código es `MeetingPart` (`UnsentMeeting`, `kind: 'MEETING'`; `keepLastPart`, `meetingWithUnsent`, `planMeetingPart`; la unión, `reconciliation.joined`; ADR 0096).
+_Avoid_: campo, sección, fragmento
+
+**Cambio pisado**:
+Lo que pasa cuando una **Parte** enviada reemplaza un cambio de esa misma parte hecho desde otro dispositivo después de la hora de la copia. Queda lo que llegó de último; la Conciliación lo avisa («El efectivo contado que envió pisó un cambio hecho desde otro dispositivo a las 10:05 a. m. …») y la Bitácora guarda el valor anterior. En el código es `Overwritten` (`findOverwritten`, `OverwrittenNotices`; acción `reconciliation.changeOverwritten`; ADR 0096).
+_Avoid_: conflicto, choque, sobrescritura
+
 **Hora del dispositivo**:
 La hora en que el tesorero registró algo sin conexión, según el dispositivo. La Bitácora la guarda junto a la hora en que llegó al servidor y dice «Registrado sin conexión a las 9:40 a. m., enviado a las 12:15 p. m.». En el código es `deviceAt` (columna `device_at` de `audit_logs`).
 _Avoid_: hora local, hora offline
