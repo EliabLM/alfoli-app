@@ -253,4 +253,29 @@ describe('the open reconciliation without connection (issue 443)', () => {
     expect(send).toHaveBeenCalledTimes(1);
     expect(load.mock.calls.length).toBeGreaterThan(before);
   });
+
+  it('keeps showing what was sent until the server answers with it, instead of the old figures', async () => {
+    saved.lists.set(OWNER, [
+      {
+        kind: 'MEETING',
+        submissionId: '00000000-0000-4000-9000-000000000002',
+        deviceAt: new Date('2026-12-20T14:50:00Z'),
+        appVersion: 'build-1',
+        input: { part: 'COUNTED_CASH', amount: '60.000', reconciliationId: openCopy.id, copyAt: new Date('2026-12-20T13:00:00Z') },
+      },
+    ]);
+    vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false);
+    let answer: (meeting: Meeting) => void = () => undefined;
+    const load = vi.fn(() => new Promise<Meeting>((resolve) => (answer = resolve)));
+    const send = vi.fn(async (): Promise<UnsentAnswer> => ({ sent: true, entryId: openCopy.id }));
+    await show(openCopy, send, load);
+    await act(async () => answer(meeting(openCopy)));
+    const status = () => within(screen.getByRole('region', { name: 'Efectivo contado' })).getByTestId('counted-cash-status').textContent;
+    expect(status()).toBe('Cuadra');
+
+    await act(async () => network(true));
+
+    expect(send).toHaveBeenCalledTimes(1);
+    expect(status()).toBe('Cuadra');
+  });
 });
