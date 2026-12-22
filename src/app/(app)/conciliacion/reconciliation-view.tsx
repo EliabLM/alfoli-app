@@ -10,6 +10,7 @@ import { closeBlock, meetingWithUnsent, planMeetingPart, type MeetingPart } from
 import { cn } from '@/lib/utils';
 import { NotLoaded } from '../load-state';
 import type { FormState } from '../form-state';
+import { CopyTime } from '../offline/copy-time';
 import { useKeepMeetingCopy } from '../offline/keep-copy';
 import { useAppVersion, useCopyOwner, useNeedsConnection, useOfflineMode, useOnline } from '../offline/offline-mode';
 import { NOT_KEPT } from '../offline/record-unsent';
@@ -116,12 +117,14 @@ export function ReconciliationView({
   canWrite,
   load,
   savedAt,
+  copyTime,
   children,
 }: {
   initial: Meeting;
   canWrite: boolean;
   load: () => Promise<Meeting>;
   savedAt?: Date;
+  copyTime?: string;
   children?: ReactNode;
 }) {
   const { data, status, confirmed, reload: fetchAgain, retry } = useReloadable(initial, load);
@@ -130,6 +133,12 @@ export function ReconciliationView({
     if (!withoutNetwork) fetchAgain();
   }, [withoutNetwork, fetchAgain]);
   useEffect(fetchAgain, [fetchAgain]);
+  const { items } = useUnsent();
+  const waitingBefore = useRef(items.length);
+  useEffect(() => {
+    if (items.length < waitingBefore.current) reload();
+    waitingBefore.current = items.length;
+  }, [items.length, reload]);
   useEffect(() => {
     const onVisible = () => {
       if (document.visibilityState === 'visible') reload();
@@ -166,6 +175,11 @@ export function ReconciliationView({
         <p className="mt-1 text-muted-foreground">
           La reunión con los pastores cierra la quincena: se lleva todos los movimientos pendientes, sin importar su fecha.
         </p>
+        {copyTime && (
+          <div className="mt-2">
+            <CopyTime label={copyTime} />
+          </div>
+        )}
 
         <LostDistributionNotice openId={open?.id ?? null} confirmed={confirmed && current} />
         <OverwrittenNotices />

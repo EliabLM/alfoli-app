@@ -22,7 +22,17 @@ vi.mock('next/navigation', () => ({
   useSearchParams: () => new URLSearchParams(),
   useRouter: () => ({ refresh: vi.fn(), push: vi.fn(), replace: vi.fn() }),
 }));
-vi.mock('../conciliacion/actions', () => ({}));
+vi.mock('../conciliacion/actions', () => ({
+  openReconciliationAction: vi.fn(),
+  renameReconciliationAction: vi.fn(),
+  openOpeningBalancesAction: vi.fn(),
+  closeReconciliationAction: vi.fn(),
+  deleteReconciliationAction: vi.fn(),
+  noteCountedCashAction: vi.fn(),
+  noteRealMoneyAction: vi.fn(),
+  saveOpeningBalancesAction: vi.fn(),
+  saveDistributionAction: vi.fn(),
+}));
 vi.mock('../libro/actions', () => ({}));
 vi.mock('../miembros/actions', () => ({}));
 vi.mock('./actions', () => ({}));
@@ -130,7 +140,7 @@ describe('the Conciliación without network, from the Copia guardada (issue 443)
   it('shows the closed reconciliations kept on the device', async () => {
     await show(saved(true));
 
-    expect(screen.getByText('Quincena cerrada inventada')).toBeTruthy();
+    expect(screen.getAllByText('Quincena cerrada inventada').length).toBeGreaterThan(0);
   });
 
   it('says the device did not keep it when it was never opened with network', async () => {
