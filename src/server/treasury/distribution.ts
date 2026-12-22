@@ -1,9 +1,10 @@
 import { randomUUID } from 'node:crypto';
 import {
-  availableMoney,
   distributionLineSnapshot,
   distributionTemplate,
+  generalBalances,
   isLineId,
+  openDistribution,
   planDistribution,
   type DistributionLine,
   type DistributionLineInput,
@@ -63,20 +64,22 @@ export async function loadDistribution(
   if (reconciliation.opening) return null;
   const catalogs = await loadCatalogs(tx);
   const previous = saved ? null : await previousLines(tx);
-  const { tithes, proposal } = titheProposal(entries);
-  const lines = saved ? await loadLines(tx, reconciliation.id) : distributionTemplate(previous, catalogs, randomUUID, proposal);
+  const lines = saved
+    ? await loadLines(tx, reconciliation.id)
+    : distributionTemplate(previous, catalogs, randomUUID, titheProposal(entries).proposal);
   const fundName = new Map(funds.map((fund) => [fund.id, fund.name]));
-  return {
-    saved,
-    fromPrevious: !saved && previous !== null,
+  return openDistribution(
+    {
+      saved,
+      fromPrevious: !saved && previous !== null,
+      lineItems: catalogs.lineItems.map((item) => ({ ...item, toFundName: item.toFundId ? (fundName.get(item.toFundId) ?? null) : null })),
+      ministries: catalogs.ministries,
+      accounts: catalogs.accounts,
+    },
     lines,
-    tithes,
-    titheProposal: proposal,
-    available: availableMoney(funds, entries, catalogs.accounts, lines),
-    lineItems: catalogs.lineItems.map((item) => ({ ...item, toFundName: item.toFundId ? (fundName.get(item.toFundId) ?? null) : null })),
-    ministries: catalogs.ministries,
-    accounts: catalogs.accounts,
-  };
+    generalBalances(funds, entries),
+    entries,
+  );
 }
 
 export const countDistributionLines = (tx: Tx, where: { lineItemId: string } | { ministryId: string }) =>

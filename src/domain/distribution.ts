@@ -6,6 +6,7 @@ import { accountBalances, generalFund, MAX_CONCEPT_LENGTH, type Entry, type Plan
 import { byCatalogOrder, type LineItem } from './line-items';
 import { decimalFromCents, formatPesos, parsePesos, type Cents } from './money';
 import { beforeDistribution, openRejection, type Reconciliation } from './reconciliation';
+import { titheProposal } from './tithe-of-tithes';
 
 export type DistributionPart = { accountId: string; amount: Cents };
 
@@ -85,14 +86,16 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 export const isLineId = (id: string) => UUID.test(id);
 
-export function availableMoney(
-  funds: readonly Fund[],
-  entries: readonly Entry[],
+export function generalBalances(funds: readonly Fund[], entries: readonly Entry[]): Map<string, Cents> {
+  const general = generalFund(funds);
+  return general ? accountBalances(beforeDistribution(entries, null), general.id) : new Map<string, Cents>();
+}
+
+export function availableFrom(
+  balances: ReadonlyMap<string, Cents>,
   accounts: readonly MoneyAccount[],
   lines: readonly Pick<DistributionLine, 'parts'>[] = [],
 ): AvailableMoney[] {
-  const general = generalFund(funds);
-  const balances = general ? accountBalances(beforeDistribution(entries, null), general.id) : new Map<string, Cents>();
   const used = new Set(lines.flatMap((line) => line.parts.map((part) => part.accountId)));
   return accounts
     .filter((account) => account.active || balances.get(account.id) || used.has(account.id))
@@ -101,6 +104,15 @@ export function availableMoney(
       name: account.name,
       available: balances.get(account.id) ?? 0n,
     }));
+}
+
+export function availableMoney(
+  funds: readonly Fund[],
+  entries: readonly Entry[],
+  accounts: readonly MoneyAccount[],
+  lines: readonly Pick<DistributionLine, 'parts'>[] = [],
+): AvailableMoney[] {
+  return availableFrom(generalBalances(funds, entries), accounts, lines);
 }
 
 export function availableAtClosing(
@@ -430,25 +442,14 @@ export function distributionEntries(
   return { ok: true, entries };
 }
 
-export function generalBalances(funds: readonly Fund[], entries: readonly Entry[]): Map<string, Cents> {
-  return new Map();
-}
-
-export function availableFrom(
-  balances: ReadonlyMap<string, Cents>,
-  accounts: readonly MoneyAccount[],
-  lines: readonly Pick<DistributionLine, 'parts'>[] = [],
-): AvailableMoney[] {
-  return [];
-}
-
 export function openDistribution(
   base: DistributionBase,
   lines: DistributionLine[],
   balances: ReadonlyMap<string, Cents>,
   entries: readonly Entry[],
 ): OpenDistribution {
-  return { ...base, lines, tithes: 0n, titheProposal: 0n, available: [] };
+  const { tithes, proposal } = titheProposal(entries);
+  return { ...base, lines, tithes, titheProposal: proposal, available: availableFrom(balances, base.accounts, lines) };
 }
 
 export function withTitheProposal(
@@ -456,9 +457,16 @@ export function withTitheProposal(
   lineItems: readonly Pick<LineItem, 'id' | 'kind'>[],
   proposal: Cents,
 ): DistributionLine[] {
-  return [...lines];
+  const tithe = lineItems.find((item) => item.kind === 'TITHE_OF_TITHES');
+  return lines.map((line) => {
+    const [first] = line.parts;
+    if (!tithe || line.lineItemId !== tithe.id || !first) return line;
+    return { ...line, parts: [{ ...first, amount: proposal }] };
+  });
 }
 
 export function distributionText(lines: readonly DistributionLine[]): string {
-  return '';
+  if (lines.length === 0) return 'sin líneas';
+  const total = lines.reduce((sum, line) => sum + lineTotal(line), 0n);
+  return `${lines.length === 1 ? '1 línea' : `${lines.length} líneas`}, ${formatPesos(total)}`;
 }
