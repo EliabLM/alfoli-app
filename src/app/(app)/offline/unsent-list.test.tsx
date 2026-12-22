@@ -97,7 +97,7 @@ describe('the Sin enviar screen with what the server refused (issue 442)', () =>
     saved.lists = new Map();
     show();
 
-    expect(await screen.findByText('Nada sin enviar.')).toBeTruthy();
+    expect(await screen.findByText('Nada sin enviar')).toBeTruthy();
     expect(screen.queryByText(/No se pudo enviar/)).toBeNull();
   });
 
@@ -106,7 +106,7 @@ describe('the Sin enviar screen with what the server refused (issue 442)', () =>
     show(vi.fn(() => new Promise<UnsentAnswer>(() => undefined)));
 
     expect(await screen.findByText('No se pudo enviar (1)')).toBeTruthy();
-    expect(screen.getByText('Esperando envío (1)')).toBeTruthy();
+    expect(screen.getByText('Por enviar (1)')).toBeTruthy();
   });
 
   it('discarding asks first, keeps it if you cancel and removes it from the device if you confirm', async () => {
@@ -128,7 +128,7 @@ describe('the Sin enviar screen with what the server refused (issue 442)', () =>
     );
 
     await vi.waitFor(() => expect(saved.lists.get(OWNER)).toEqual([]));
-    expect(await screen.findByText('Nada sin enviar.')).toBeTruthy();
+    expect(await screen.findByText('Nada sin enviar')).toBeTruthy();
   });
 
   it('correcting opens the form with what was typed, and sending it again is sent once with the same submission id', async () => {

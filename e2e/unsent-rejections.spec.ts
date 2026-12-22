@@ -118,11 +118,11 @@ test('what the server refuses stays with its reason, the rest is sent, and the m
   await form.getByRole('button', { name: 'Reenviar' }).click();
 
   await expect.poll(() => savedTimes(church.churchId, `Ofrenda rechazada ${church.kind}`), { timeout: 30_000 }).toBe(1);
-  await expect(page.getByText('Nada sin enviar.')).toBeVisible({ timeout: 20_000 });
+  await expect(page.getByText('Nada sin enviar', { exact: true })).toBeVisible({ timeout: 20_000 });
   await expect(redBar(page, 'no se pudo enviar')).toHaveCount(0);
   await expect(page.getByLabel(/sin enviar$/)).toHaveCount(0);
   await page.reload();
-  await expect(page.getByText('Nada sin enviar.')).toBeVisible();
+  await expect(page.getByText('Nada sin enviar', { exact: true })).toBeVisible();
   expect(await savedTimes(church.churchId, `Ofrenda rechazada ${church.kind}`)).toBe(1);
   expect(await savedTimes(church.churchId, `Ofrenda dos ${church.kind}`)).toBe(1);
   expect(await savedTimes(church.churchId, `Ofrenda tres ${church.kind}`)).toBe(1);
@@ -145,10 +145,10 @@ test('discarding what was refused removes it from the device and never reaches t
   await page.getByRole('button', { name: 'Descartar' }).click();
   await page.getByRole('dialog').getByRole('button', { name: 'Descartar' }).click();
 
-  await expect(page.getByText('Nada sin enviar.')).toBeVisible();
+  await expect(page.getByText('Nada sin enviar', { exact: true })).toBeVisible();
   await expect(redBar(page, 'no se pudo enviar')).toHaveCount(0);
   await page.reload();
-  await expect(page.getByText('Nada sin enviar.')).toBeVisible();
+  await expect(page.getByText('Nada sin enviar', { exact: true })).toBeVisible();
   expect(await savedTimes(church.churchId, `Ofrenda rechazada ${church.kind}`)).toBe(0);
   expect(await savedTimes(church.churchId, `Ofrenda dos ${church.kind}`)).toBe(1);
 });
