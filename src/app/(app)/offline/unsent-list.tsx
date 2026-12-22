@@ -365,7 +365,7 @@ function Row({ item, catalogs, number, children }: { item: StoredUnsent; catalog
 function HeldNote({ item, items }: { item: StoredUnsent; items: readonly StoredUnsent[] }) {
   const holder = heldBy(item, items);
   if (holder?.kind !== 'MEMBER') return null;
-  return <p className="text-[13px] text-warning">{`Espera a que se resuelva el miembro «${holder.input.name}».`}</p>;
+  return <p className="text-[13px] text-warning">{`En espera del miembro «${holder.input.name}».`}</p>;
 }
 
 const STATUS_CLASS = 'inline-flex w-fit items-center gap-1 rounded-full px-2.5 py-0.5 text-xs font-semibold';

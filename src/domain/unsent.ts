@@ -64,7 +64,7 @@ export type UnsentCatalogs = {
 
 export type UnsentBook = LedgerCopy & { overdrawnAccounts: string[]; accounts: MoneyAccount[]; titheTotals: TitheTotals };
 
-export const MEMBER_NOT_CORRECTED = 'Un miembro nuevo no se corrige: descártelo y créelo de nuevo.';
+export const MEMBER_NOT_CORRECTED = 'Un miembro nuevo no se puede corregir: descártelo y créalo de nuevo.';
 
 function plannedEntry(catalogs: UnsentCatalogs, item: UnsentEntryItem): { ok: true; entry: PlannedEntry } | Rejection {
   switch (item.kind) {
