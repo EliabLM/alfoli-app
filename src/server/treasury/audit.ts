@@ -111,7 +111,7 @@ async function toRows(tx: Tx, logs: Log[]): Promise<AuditRow[]> {
         ? describeChanges(openingSnapshot(before, loadedOn), openingSnapshot(after, loadedOn), names, log.entity)
         : describeChanges(before, after, names, log.entity),
       reversal: log.action === 'entry.reversed' ? describeReversal(after) : null,
-      deviceAt: null,
+      deviceAt: log.deviceAt,
     };
   });
 }

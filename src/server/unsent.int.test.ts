@@ -45,6 +45,18 @@ const tithe = (extra: Partial<Unsent['input']> = {}, deviceAt = new Date('2026-1
   input: { date: '2026-12-20', concept: '', amount: '120.000', fundId: general, incomeClass: 'TITHE', accountId: a.cashId, memberId, ...extra },
 });
 
+async function withdraw(churchId: string) {
+  const client = await ownerPool.connect();
+  try {
+    await client.query('BEGIN');
+    await client.query(`SELECT set_config('app.church_id', $1, true)`, [churchId]);
+    await client.query(`UPDATE churches SET status = 'WITHDRAWN', withdrawn_at = now() WHERE id = $1`, [churchId]);
+    await client.query('COMMIT');
+  } finally {
+    client.release();
+  }
+}
+
 const deviceTimes = (churchId: string) =>
   asApp({ churchId }, async (client) =>
     (await client.query(`SELECT action, entity_id AS "entityId", user_id AS "userId", device_at AS "deviceAt" FROM audit_logs WHERE action = 'entry.created' ORDER BY seq`))
@@ -101,7 +113,7 @@ describe('receiving what was recorded without connection (issue 437)', () => {
     expect(await receiveUnsent(db, a.treasurerId, tithe())).toMatchObject({ sent: false });
     await flags.set(owner, { key: 'offline-mode', enabled: true, churchId: a.churchId, operator: 'prueba' });
 
-    await owner.church.update({ where: { id: a.churchId }, data: { status: 'WITHDRAWN', withdrawnAt: new Date() } });
+    await withdraw(a.churchId);
     expect(await receiveUnsent(db, a.treasurerId, tithe())).toMatchObject({ sent: false });
     expect((await getLedger(db, a.treasurerId)).rows).toEqual([]);
   });

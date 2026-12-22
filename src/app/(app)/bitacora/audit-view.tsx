@@ -18,6 +18,7 @@ import { LoadMore, type Noun } from '../load-more';
 import { usePages, type PagesRequest } from '../use-pages';
 import { BackLink } from './back-link';
 import { ChangesTable } from './changes';
+import { OfflineNote } from './offline-note';
 import type { AuditBook, AuditItem } from './items';
 
 const ICON: Record<AuditIcon, LucideIcon> = { money: DollarSign, edit: Pencil, user: User, mail: Mail, void: X, check: Check };
@@ -72,6 +73,7 @@ function AuditList({ items, today, query, busy }: { items: AuditItem[]; today: s
                       ) : (
                         <span className="truncate text-[13px] text-muted-foreground">{item.what}</span>
                       )}
+                      {item.offline && <OfflineNote note={item.offline} />}
                     </span>
                     <span className="text-[13px] whitespace-nowrap text-muted-foreground tabular-nums">{item.time}</span>
                     <ChevronRight aria-hidden="true" className="size-4 flex-none text-muted-foreground" />
@@ -135,9 +137,12 @@ function AuditTable({ items, busy }: { items: AuditItem[]; busy: boolean }) {
                   </div>
                 </td>
                 <td className="px-4 py-3">
-                  <Badge variant={BADGE[item.tone]} className="py-1">
-                    {item.badge}
-                  </Badge>
+                  <div className="flex flex-col items-start gap-1.5">
+                    <Badge variant={BADGE[item.tone]} className="py-1">
+                      {item.badge}
+                    </Badge>
+                    {item.offline && <OfflineNote note={item.offline} />}
+                  </div>
                 </td>
                 <td className="px-4 py-3 break-words">{item.what}</td>
                 <td className="min-w-[300px] px-4 py-3">
