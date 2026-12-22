@@ -52,6 +52,23 @@ describe('sending what is Sin enviar goes to a route that does not change with t
     expect(await sendUnsent(item, OWNER)).toEqual({ sent: false, errors: ['La app se actualizó: revise y envíe otra vez.'] });
   });
 
+  it('gives back the change it stepped on with its time as a date, and sends the part of the reconciliation with its copy time (issue 443)', async () => {
+    const part: Unsent = {
+      kind: 'MEETING',
+      submissionId: '00000000-0000-4000-9000-000000000001',
+      deviceAt: new Date('2026-12-20T14:50:00Z'),
+      appVersion: 'build-1',
+      input: { part: 'COUNTED_CASH', amount: '2.158.000', reconciliationId: 'r-1', copyAt: new Date('2026-12-20T13:00:00Z') },
+    };
+    const overwritten = { part: 'COUNTED_CASH', changedAt: '2026-12-20T15:05:00.000Z', before: '$2.150.000', after: '$2.158.000' };
+    fetched.mockResolvedValue(Response.json({ sent: true, entryId: 'r-1', overwritten }));
+
+    const answer = await sendUnsent(part, OWNER);
+
+    expect(answer).toEqual({ sent: true, entryId: 'r-1', overwritten: { ...overwritten, changedAt: new Date('2026-12-20T15:05:00Z') } });
+    expect(JSON.parse(fetched.mock.calls[0][1].body as string).item.input.copyAt).toBe('2026-12-20T13:00:00.000Z');
+  });
+
   it.each([401, 403, 413, 429, 500, 502])('fails on %s so that the item stays Sin enviar and is tried again', async (code) => {
     fetched.mockResolvedValue(new Response(null, { status: code }));
 
