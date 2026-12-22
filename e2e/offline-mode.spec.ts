@@ -116,9 +116,14 @@ test('with the flag on, the Libro and Inicio open without network after reloadin
   await expect(page.getByRole('region', { name: 'Saldos', exact: true })).toContainText('$494.000');
   await expect(page.getByText(/^Copia guardada de hoy, /)).toBeVisible();
 
+  await page.goto('/conciliacion');
+  await expect(page.getByRole('heading', { name: 'Esta pantalla necesita conexión' })).toBeVisible();
+  await page.goto('/libro');
+  await expect(page.getByRole('heading', { name: 'Libro', level: 1 })).toBeVisible();
+
   await context.setOffline(false);
   await expect(bar(page)).toHaveCount(0);
-  await expect(page.getByRole('heading', { name: church.name })).toBeVisible();
+  await expect(seen(page, `Refrigerio inventado ${church.kind}`)).toBeVisible();
 });
 
 test('a pastor sees the Libro and the Saldos without network, without Registrar', async ({ page, context }, testInfo) => {

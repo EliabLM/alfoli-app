@@ -24,6 +24,8 @@ import { readSavedCopy, type SavedCopy, type SavedLedger, type SavedSession } fr
 
 const HOME = '/';
 
+const HEALTH = '/api/health';
+
 const printNeedsConnection = async (): Promise<PrintOutcome> => ({ state: 'error', message: NEEDS_CONNECTION });
 const LEDGER = '/libro';
 
@@ -127,7 +129,11 @@ export function OfflineApp() {
   const [copy, setCopy] = useState<SavedCopy | null>();
   useEffect(() => {
     readSavedCopy().then(setCopy, () => setCopy(null));
-    const back = () => window.location.reload();
+    const back = () =>
+      fetch(HEALTH, { cache: 'no-store' }).then(
+        (answer) => answer.ok && window.location.reload(),
+        () => undefined,
+      );
     window.addEventListener('online', back);
     document.addEventListener('click', openHere, true);
     return () => {
