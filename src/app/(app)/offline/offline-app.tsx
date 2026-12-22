@@ -31,10 +31,9 @@ import { savedLedgerBook } from './saved-ledger';
 import { UnsentProvider } from './unsent';
 import { UnsentList } from './unsent-list';
 import { UNSENT_HREF } from './unsent-path';
+import { useReturnOnline } from './use-return-online';
 
 const HOME = '/';
-
-const HEALTH = '/api/health';
 
 const printNeedsConnection = async (): Promise<PrintOutcome> => ({ state: 'error', message: NEEDS_CONNECTION });
 const LEDGER = '/libro';
@@ -194,18 +193,12 @@ function openHere(event: MouseEvent) {
 
 export function OfflineApp() {
   const [copy, setCopy] = useState<SavedCopy | null>();
+  useReturnOnline();
   useEffect(() => {
     readSavedCopy().then(setCopy, () => setCopy(null));
-    const back = () =>
-      fetch(HEALTH, { cache: 'no-store' }).then(
-        (answer) => answer.ok && window.location.reload(),
-        () => undefined,
-      );
-    window.addEventListener('online', back);
     document.addEventListener('click', openHere, true);
     return () => {
-      window.removeEventListener('online', back);
-      document.removeEventListener('click', openHere, true);
+        document.removeEventListener('click', openHere, true);
     };
   }, []);
   if (copy === undefined) return null;
