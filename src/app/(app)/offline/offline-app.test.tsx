@@ -9,6 +9,7 @@ import { ledgerSummary } from '@/domain/ledger-summary';
 import { accountDifferences, type ChurchPerson } from '@/domain/reconciliation';
 import { meetingCopy, type OpenCopy } from '@/domain/unsent-meeting';
 import type { ClosedBook } from '../conciliacion/closed-items';
+import type { Minutes } from '@/server/treasury';
 import type { Meeting } from '../conciliacion/load-meeting';
 import { OfflineApp } from './offline-app';
 import type { SavedCopy } from './saved-copy-store';
@@ -105,12 +106,28 @@ const closed: ClosedBook = {
   filters: {},
 };
 
+const minutes = {
+  id: 'r-0',
+  title: 'Quincena cerrada inventada',
+  opening: false,
+  meetingDate: '2026-12-06',
+  entryCount: 0,
+  attendees: [{ userId: 'u-te', name: 'Tesorera Inventada', role: 'TREASURER' }],
+  neighbours: { previous: null, next: null },
+  movements: [],
+  sheet: {
+    summary: { tithes: 0n, offerings: 0n, fortnight: 0n, previous: 0n, total: 0n, distributed: 0n, left: 0n },
+    blocks: [],
+    control: null,
+  },
+} as unknown as Minutes;
+
 function saved(withMeeting: boolean): SavedCopy {
   return {
     schema: 2,
     owner: 'iglesia-1:tesorera-1',
     session: { churchName: 'Iglesia Inventada', user: { name: 'Tesorera Inventada', email: 'tesorera@ejemplo.test' }, role: 'TREASURER', tabs: [], more: [] },
-    ...(withMeeting ? { meeting: { savedAt: new Date(), meeting, canWrite: true }, closed } : {}),
+    ...(withMeeting ? { meeting: { savedAt: new Date(), meeting, canWrite: true }, closed, minutes: { savedAt: new Date(), minutes } } : {}),
   };
 }
 
@@ -123,6 +140,7 @@ async function show(copy: SavedCopy) {
 }
 
 afterEach(() => {
+  state.pathname = '/conciliacion';
   cleanup();
   vi.restoreAllMocks();
 });
@@ -147,5 +165,21 @@ describe('the Conciliación without network, from the Copia guardada (issue 443)
     await show(saved(false));
 
     expect(screen.getByText('Este dispositivo no guardó la Conciliación. Ábrala con conexión para tenerla sin ella.')).toBeTruthy();
+  });
+
+  it('shows the last closed minutes kept on the device', async () => {
+    state.pathname = '/conciliacion/r-0';
+    await show(saved(true));
+
+    expect(screen.getByRole('heading', { name: 'Acta · Quincena cerrada inventada', level: 1 })).toBeTruthy();
+    expect(screen.getAllByText('Tesorera Inventada').length).toBeGreaterThan(0);
+    expect(screen.getByText(/^Copia guardada de hoy, /)).toBeTruthy();
+  });
+
+  it('says only the last closed minutes are kept when another one is asked for', async () => {
+    state.pathname = '/conciliacion/r-9';
+    await show(saved(true));
+
+    expect(screen.getByText('Sin conexión, este dispositivo solo tiene la última acta cerrada. Ábrala con conexión para ver esta.')).toBeTruthy();
   });
 });

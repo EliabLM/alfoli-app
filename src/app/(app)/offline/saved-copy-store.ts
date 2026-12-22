@@ -3,6 +3,7 @@ import type { Member } from '@/domain/members';
 import type { Fund } from '@/domain/funds';
 import type { FundLedgerCopy, LedgerCopy } from '@/domain/saved-copy';
 import type { ClosedBook } from '../conciliacion/closed-items';
+import type { Minutes } from '@/server/treasury';
 import type { Meeting } from '../conciliacion/load-meeting';
 import type { LedgerBook } from '../libro/load-book';
 import type { FundOption } from '../libro/entry-form';
@@ -43,6 +44,8 @@ export type SavedFund = { savedAt: Date; fund: Pick<Fund, 'id' | 'name' | 'activ
 
 export type SavedMeeting = { savedAt: Date; meeting: Meeting; canWrite: boolean };
 
+export type SavedMinutes = { savedAt: Date; minutes: Minutes };
+
 export type SavedCopy = {
   schema: number;
   owner: string;
@@ -52,6 +55,7 @@ export type SavedCopy = {
   funds?: Record<string, SavedFund>;
   meeting?: SavedMeeting;
   closed?: ClosedBook;
+  minutes?: SavedMinutes;
 };
 
 export function request<T>(operation: IDBRequest<T>): Promise<T> {

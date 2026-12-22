@@ -70,4 +70,13 @@ test('el domingo sin red: registrar, conciliar, volver la red y cerrar', async (
   await page.getByRole('alertdialog', { name: 'Cerrar conciliación' }).getByRole('button', { name: 'Cerrar' }).click();
   await expect(page.getByRole('heading', { name: 'Sin conciliación en curso' })).toBeVisible();
   await expect.poll(() => reconciliationsOf(church.churchId)).toEqual([{ status: 'CLOSED', counted: '50000.00', entries: 2 }]);
+
+  await page.reload();
+  await expect(page.getByRole('region', { name: 'Conciliaciones cerradas' })).toBeVisible();
+  await expect.poll(() => keptInBrowser(page)).toContain('"movements"');
+  const [{ id }] = await owner.reconciliation.findMany({ where: { churchId: church.churchId }, select: { id: true } });
+  await context.setOffline(true);
+  await page.goto(`/conciliacion/${id}`);
+  await expect(page.getByRole('heading', { name: /^Acta · /, level: 1 })).toBeVisible();
+  await expect(page.getByText(/^Copia guardada de hoy, /)).toBeVisible();
 });
