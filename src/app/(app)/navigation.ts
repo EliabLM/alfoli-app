@@ -1,6 +1,6 @@
 import type { ChurchFlagKey } from '@/domain/flag-registry';
 import { visibleByFlag } from '@/domain/flags';
-export type NavIcon = 'home' | 'ledger' | 'reconcile' | 'minutes' | 'members' | 'funds' | 'accounts' | 'ministries' | 'line-items' | 'team' | 'audit' | 'church' | 'legal' | 'envelope';
+export type NavIcon = 'home' | 'ledger' | 'reconcile' | 'minutes' | 'members' | 'funds' | 'accounts' | 'ministries' | 'line-items' | 'team' | 'audit' | 'church' | 'legal' | 'envelope' | 'unsent';
 export type NavItem = { href: string; label: string; icon: NavIcon; flag?: ChurchFlagKey; group?: string };
 export type Role = 'TREASURER' | 'PASTOR';
 
@@ -22,11 +22,12 @@ const TEAM: NavItem = { href: '/equipo', label: 'Equipo', icon: 'team' };
 const CHURCH_DETAILS: NavItem = { href: '/iglesia', label: 'Datos de la iglesia', icon: 'church', flag: 'church-details', group: 'La iglesia' };
 const LEGAL_TEXTS: NavItem = { href: '/textos-legales', label: 'Textos legales', icon: 'legal', flag: 'legal-texts', group: 'La iglesia' };
 const ENVELOPE_LEGEND: NavItem = { href: '/leyenda', label: 'Leyenda del sobre', icon: 'envelope', flag: 'envelope-legend', group: 'La iglesia' };
+const UNSENT: NavItem = { href: '/sin-enviar', label: 'Sin enviar', icon: 'unsent', flag: 'offline-mode' };
 const AUDIT: NavItem = { href: '/bitacora', label: 'Bitácora', icon: 'audit' };
 
 const TREASURER = {
   tabs: [HOME, LEDGER, { href: '/conciliacion', label: 'Conciliar', icon: 'reconcile' }, MEMBERS],
-  more: [FUNDS, ACCOUNTS, MINISTRIES, LINE_ITEMS, TEAM, CHURCH_DETAILS, LEGAL_TEXTS, ENVELOPE_LEGEND, AUDIT],
+  more: [UNSENT, FUNDS, ACCOUNTS, MINISTRIES, LINE_ITEMS, TEAM, CHURCH_DETAILS, LEGAL_TEXTS, ENVELOPE_LEGEND, AUDIT],
 } satisfies { tabs: NavItem[]; more: NavItem[] };
 
 const PASTOR = {
