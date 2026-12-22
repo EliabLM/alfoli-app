@@ -115,7 +115,7 @@ describe('the Sin enviar screen with what the server refused (issue 442)', () =>
 
     const sheet = await screen.findByRole('dialog');
     expect(within(sheet).getByText('¿Descartar el registro?')).toBeTruthy();
-    expect(within(sheet).getByText('No llegó al libro. Si lo descarta, no se podrá recuperar.')).toBeTruthy();
+    expect(within(sheet).getByText('No llegó al libro. Si lo descarta, no se podrá recuperar.').classList.contains('sr-only')).toBe(false);
     fireEvent.click(within(sheet).getByRole('button', { name: 'Cancelar' }));
     await vi.waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
     expect(saved.lists.get(OWNER)).toHaveLength(1);
