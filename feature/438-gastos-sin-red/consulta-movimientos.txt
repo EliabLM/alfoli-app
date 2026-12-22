@@ -1,0 +1,7 @@
+SELECT e.concept, e.type::text AS tipo, e.amount::text AS monto, count(*) OVER (PARTITION BY e.concept, e.amount) AS veces_en_el_libro, a.device_at AS hora_del_dispositivo, a.created_at AS hora_del_servidor FROM entries e JOIN audit_logs a ON a.entity_id = e.id AND a.action = 'entry.created' WHERE e.concept IN ('Pago de energía del templo','Traslado entre cuentas') ORDER BY a.seq
+
+concept                    | tipo             | monto     | veces_en_el_libro | hora_del_dispositivo     | hora_del_servidor
+---------------------------+------------------+-----------+-------------------+--------------------------+-------------------------
+Pago de energía del templo | EXPENSE          | 75000.00  | 1                 | 2026-12-22T09:56:53.262Z | 2026-12-22T09:56:58.552Z
+Traslado entre cuentas     | ACCOUNT_TRANSFER | 200000.00 | 1                 | 2026-12-22T09:56:54.597Z | 2026-12-22T09:56:58.791Z
+(2 filas)
