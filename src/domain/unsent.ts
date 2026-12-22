@@ -31,20 +31,23 @@ export function planUnsent(catalogs: UnsentCatalogs, item: Unsent): { ok: true; 
 }
 
 export function unsentCounts(items: readonly UnsentItem[]): UnsentCounts {
-  void items;
-  return { waiting: 0, rejected: 0, total: 0 };
+  const rejected = items.filter((item) => item.errors).length;
+  return { waiting: items.length - rejected, rejected, total: items.length };
 }
 
 export function correctUnsent(items: readonly UnsentItem[], submissionId: string, catalogs: UnsentCatalogs, input: IncomeInput): Correction {
-  void submissionId;
-  void catalogs;
-  void input;
-  return { ok: true, items: [...items] };
+  const current = items.find((item) => item.submissionId === submissionId);
+  if (!current) return { ok: false, errors: ['Ese registro ya no está sin enviar.'] };
+  const { errors, ...kept } = current;
+  void errors;
+  const corrected: Unsent = { ...kept, input };
+  const planned = planUnsent(catalogs, corrected);
+  if (!planned.ok) return planned;
+  return { ok: true, items: items.map((item) => (item === current ? { ...kept, input, entry: planned.entry } : item)) };
 }
 
 export function discardUnsent(items: readonly UnsentItem[], submissionId: string): UnsentItem[] {
-  void submissionId;
-  return [...items];
+  return items.filter((item) => item.submissionId !== submissionId);
 }
 
 export function unsentEntries(catalogs: UnsentCatalogs, items: readonly Unsent[]): Entry[] {
