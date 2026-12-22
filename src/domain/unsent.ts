@@ -139,7 +139,7 @@ export function unsentCounts(items: readonly UnsentItem[]): UnsentCounts {
   return { waiting: items.length - rejected, rejected, total: items.length };
 }
 
-export const CORRECTED_ON_ITS_SCREEN = 'Este cambio se corrige en la Conciliación.';
+export const CORRECTED_ON_ITS_SCREEN = 'Este cambio se anota de nuevo en la Conciliación.';
 
 export function correctUnsent(items: readonly UnsentItem[], submissionId: string, catalogs: UnsentCatalogs, input: UnsentInput): Correction {
   const current = items.find((item) => item.submissionId === submissionId);
