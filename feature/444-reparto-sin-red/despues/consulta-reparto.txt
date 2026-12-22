@@ -1,0 +1,9 @@
+SELECT l.position, l.concept, li.name AS rubro, p.amount FROM distribution_lines l JOIN line_items li ON li.id = l.line_item_id JOIN distribution_parts p ON p.line_id = l.id ORDER BY l.position
+
+position | concept | rubro                 | amount
+---------+---------+-----------------------+----------
+0        |         | Diezmo de diezmos     | 38000.00
+1        |         | Nómina                | 0.00
+2        |         | Fondo de construcción | 200000.00
+3        |         | Fondo de misiones     | 100000.00
+(4 filas)
