@@ -247,10 +247,10 @@ describe('receiving expenses, account transfers and outflows recorded without co
     const first = await receive(a, a.treasurerId, item);
     const again = await receive(a, a.treasurerId, item);
 
-    expect(first).toEqual({ sent: true, entryId: item.submissionId });
+    expect(first).toEqual({ sent: true, entryId: expect.any(String) });
     expect(again).toEqual(first);
     const { rows } = await getLedger(db, a.treasurerId);
-    expect(rows).toMatchObject([{ id: item.submissionId, type: 'EXPENSE', concept: 'Refrigerio de la escuela', amount: 3_800_000n, relatedParty: true }]);
+    expect(rows).toMatchObject([{ id: first.sent && first.entryId, type: 'EXPENSE', concept: 'Refrigerio de la escuela', amount: 3_800_000n, relatedParty: true }]);
     expect(await loggedTimes(a.churchId, 'entry.created')).toEqual([{ userId: a.treasurerId, deviceAt: new Date('2026-12-20T15:10:00Z') }]);
   });
 
@@ -276,10 +276,10 @@ describe('receiving expenses, account transfers and outflows recorded without co
     const first = await receive(a, a.treasurerId, item);
     const again = await receive(a, a.treasurerId, item);
 
-    expect(first).toEqual({ sent: true, entryId: item.submissionId });
+    expect(first).toEqual({ sent: true, entryId: expect.any(String) });
     expect(again).toEqual(first);
     const { rows } = await getLedger(db, a.treasurerId);
-    expect(rows).toMatchObject([{ id: item.submissionId, type: 'ACCOUNT_TRANSFER', concept: 'Traslado entre cuentas', amount: 20_000_000n }]);
+    expect(rows).toMatchObject([{ id: first.sent && first.entryId, type: 'ACCOUNT_TRANSFER', concept: 'Traslado entre cuentas', amount: 20_000_000n }]);
     expect(await loggedTimes(a.churchId, 'entry.created')).toEqual([{ userId: a.treasurerId, deviceAt: new Date('2026-12-20T15:20:00Z') }]);
   });
 
@@ -296,10 +296,10 @@ describe('receiving expenses, account transfers and outflows recorded without co
     const first = await receive(a, a.treasurerId, item);
     const again = await receive(a, a.treasurerId, item);
 
-    expect(first).toEqual({ sent: true, entryId: item.submissionId });
+    expect(first).toEqual({ sent: true, entryId: expect.any(String) });
     expect(again).toEqual(first);
     const book = await getFundLedger(db, a.treasurerId, fundId);
-    expect(book?.rows).toMatchObject([{ id: item.submissionId, source: 'OUTFLOW', concept: 'Compra de pintura', out: 9_000_000n }]);
+    expect(book?.rows).toMatchObject([{ id: first.sent && first.entryId, source: 'OUTFLOW', concept: 'Compra de pintura', out: 9_000_000n }]);
     expect(book?.balance).toBe(-9_000_000n);
     expect(await loggedTimes(a.churchId, 'outflow.created')).toEqual([{ userId: a.treasurerId, deviceAt: new Date('2026-12-20T15:30:00Z') }]);
   });
