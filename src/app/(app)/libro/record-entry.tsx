@@ -200,13 +200,13 @@ export function RecordEntryProvider({
               onDone={done}
               footer={(pending) => (
                 <div className="flex flex-col gap-3">
-                {offline && type === 'INCOME' && <KeptUnsentNote />}
-                <div className="flex justify-end gap-2.5">
-                  {cancel}
-                  <Button size="lg" type="submit" disabled={pending} className="h-[52px] w-full md:h-11 md:w-auto md:text-[15px]">
-                    {pending ? 'Guardando…' : type === 'INCOME' ? 'Guardar ingreso' : 'Guardar gasto'}
-                  </Button>
-                </div>
+                  {offline && type === 'INCOME' && <KeptUnsentNote />}
+                  <div className="flex justify-end gap-2.5">
+                    {cancel}
+                    <Button size="lg" type="submit" disabled={pending} className="h-[52px] w-full md:h-11 md:w-auto md:text-[15px]">
+                      {pending ? 'Guardando…' : type === 'INCOME' ? 'Guardar ingreso' : 'Guardar gasto'}
+                    </Button>
+                  </div>
                 </div>
               )}
             />

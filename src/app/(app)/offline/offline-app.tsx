@@ -5,14 +5,13 @@ import Link from 'next/link';
 import { usePathname, useSearchParams } from 'next/navigation';
 import { CloudOff } from 'lucide-react';
 import { filtersToQuery, readFilters } from '@/domain/ledger-filters';
-import { copyTimeLabel, savedLedgerPage } from '@/domain/saved-copy';
+import { copyTimeLabel } from '@/domain/saved-copy';
 import { localDate } from '@/domain/time';
 import { Button } from '@/components/ui/button';
 import { HomeView } from '../(home)/home-view';
 import { BottomBar } from '../app-nav';
 import { AppSidebar } from '../app-sidebar';
 import { LedgerView } from '../libro/ledger-view';
-import type { LedgerBook } from '../libro/load-book';
 import { CreatedMembersProvider } from '../libro/member-catalog';
 import { ROLE_LABEL } from '../navigation';
 import type { PrintOutcome } from '../print-outcome';
@@ -21,6 +20,8 @@ import { ConnectionBar } from './connection-bar';
 import { NEEDS_CONNECTION } from './needs-connection';
 import { OfflineModeProvider } from './offline-mode';
 import { readSavedCopy, type SavedCopy, type SavedLedger, type SavedSession } from './saved-copy-store';
+import { savedLedgerBook } from './saved-ledger';
+import { UnsentProvider } from './unsent';
 
 const HOME = '/';
 
@@ -62,18 +63,10 @@ function NeedsConnectionScreen() {
 }
 
 function OfflineLedger({ ledger, session, now }: { ledger: SavedLedger; session: SavedSession; now: Date }) {
-  const { book, savedAt, lastReconciliation, canWrite, funds, ministries, lineItems, members, incomeDate, downloadable } = ledger;
+  const { savedAt, lastReconciliation, canWrite, funds, ministries, lineItems, members, incomeDate, downloadable } = ledger;
   const params = useSearchParams();
-  const bookFor = useCallback(
-    ({ query, after, size, showing }: PagesRequest): LedgerBook => {
-      const filters = readFilters(new URLSearchParams(query));
-      const { overdrawnAccounts, accounts, titheTotals, revision } = book;
-      return { ...savedLedgerPage(book, accounts, { filters, after, size, showing }), overdrawnAccounts, accounts, titheTotals, revision, query: filtersToQuery(filters) };
-    },
-    [book],
-  );
-  const load = useCallback(async (request: PagesRequest) => bookFor(request), [bookFor]);
-  const [initialBook] = useState(() => bookFor({ query: filtersToQuery(readFilters(params)) }));
+  const load = useCallback(async (request: PagesRequest) => savedLedgerBook(ledger, [], request), [ledger]);
+  const [initialBook] = useState(() => savedLedgerBook(ledger, [], { query: filtersToQuery(readFilters(params)) }));
   return (
     <LedgerView
       churchName={session.churchName}
@@ -152,17 +145,19 @@ export function OfflineApp() {
     );
   }
   return (
-    <OfflineModeProvider enabled>
-      <div className="md:flex md:min-h-dvh">
-        <AppSidebar defaultOpen churchName={session.churchName} user={session.user} roleLabel={ROLE_LABEL[session.role]} items={[...session.tabs, ...session.more]} />
-        <div className="min-w-0 flex-1 pb-[calc(4.5rem+env(safe-area-inset-bottom))] md:pb-0">
-          <ConnectionBar />
-          <CreatedMembersProvider>
-            <Screen copy={copy} session={session} />
-          </CreatedMembersProvider>
+    <OfflineModeProvider enabled owner={copy.owner} appVersion={session.appVersion}>
+      <UnsentProvider>
+        <div className="md:flex md:min-h-dvh">
+          <AppSidebar defaultOpen churchName={session.churchName} user={session.user} roleLabel={ROLE_LABEL[session.role]} items={[...session.tabs, ...session.more]} />
+          <div className="min-w-0 flex-1 pb-[calc(4.5rem+env(safe-area-inset-bottom))] md:pb-0">
+            <ConnectionBar />
+            <CreatedMembersProvider>
+              <Screen copy={copy} session={session} />
+            </CreatedMembersProvider>
+          </div>
+          <BottomBar tabs={session.tabs} more={session.more} />
         </div>
-        <BottomBar tabs={session.tabs} more={session.more} />
-      </div>
+      </UnsentProvider>
     </OfflineModeProvider>
   );
 }

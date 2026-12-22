@@ -104,6 +104,13 @@ export async function clearSavedCopy(): Promise<void> {
   await request(indexedDB.deleteDatabase(COPY_DATABASE));
 }
 
+export async function clearCopies(): Promise<void> {
+  if (!(await copyDatabaseExists())) return;
+  await withStore('readwrite', async (store) => {
+    store.clear();
+  });
+}
+
 export async function leaveSavedCopy(): Promise<void> {
   leaving = true;
   await clearSavedCopy();
