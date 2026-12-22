@@ -1,0 +1,6 @@
+SELECT count(*) AS first_steps_closed FROM churches WHERE first_steps_closed_at IS NOT NULL
+
+first_steps_closed
+------------------
+0
+(1 fila)
