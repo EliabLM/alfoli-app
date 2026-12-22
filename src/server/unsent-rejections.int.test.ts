@@ -7,13 +7,10 @@ import { createDb } from './db';
 import { flags } from './flags';
 import {
   createMember,
-  getAuditEntry,
   getLedger,
-  listAuditLog,
   listFunds,
   NotAllowedError,
   receiveUnsent,
-  recordIncome,
   setMemberActive,
   setMoneyAccountActive,
 } from './treasury';
