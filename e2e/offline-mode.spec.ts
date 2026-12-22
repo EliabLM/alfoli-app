@@ -5,7 +5,7 @@ import { findChurchOfUser } from '../src/server/churches';
 import { createDb } from '../src/server/db';
 import { flags } from '../src/server/flags';
 import { inChurchOf, listFunds, listMinistries, listMoneyAccounts } from '../src/server/treasury';
-import { isPhone } from './ledger-page';
+import { entryLine, isPhone, openRecord, pickAccount, pickFund } from './ledger-page';
 import { goTo, signOut } from './navigation';
 import { attemptTag, enterAsNewPastor, registerChurch, signInAndAccept } from './own-church';
 
@@ -95,7 +95,7 @@ test('with the flag on, the Libro and Inicio open without network after reloadin
 
   await context.setOffline(true);
   await expect(bar(page)).toBeVisible();
-  await expect(recordButton(page)).toBeDisabled();
+  await expect(recordButton(page)).toBeEnabled();
   await expect(seen(page, 'Necesita conexión')).toBeVisible();
 
   await page.reload();
@@ -107,7 +107,7 @@ test('with the flag on, the Libro and Inicio open without network after reloadin
   for (const concept of ['Ofrenda del culto', 'Ofrenda de la vigilia', 'Refrigerio inventado']) {
     await expect(seen(page, `${concept} ${church.kind}`)).toBeVisible();
   }
-  await expect(recordButton(page)).toBeDisabled();
+  await expect(recordButton(page)).toBeEnabled();
   await expect(page.getByRole('button', { name: 'Descargar Excel' }).filter({ visible: true }).first()).toBeDisabled();
 
   await goTo(page, 'Inicio');
@@ -195,4 +195,77 @@ test('with the flag off, the app is the one of today and no service worker is le
   await expect(bar(page)).toHaveCount(0);
   await expect(recordButton(page)).toBeEnabled();
   await expect(page.reload()).rejects.toThrow();
+});
+
+async function recordWithoutNetwork(page: Page, { kind, amount, account = 'Efectivo', concept }: { kind: 'Diezmo' | 'Ofrenda'; amount: string; account?: string; concept?: string }) {
+  const form = await openRecord(page, 'Ingreso');
+  await expect(form.getByText(/^Sin conexión: queda sin enviar en este/)).toBeVisible();
+  await pickFund(form, kind);
+  if (kind === 'Diezmo') await form.getByRole('checkbox', { name: 'Anónimo' }).check();
+  await form.getByLabel('Monto').pressSequentially(amount);
+  await pickAccount(form, account);
+  if (concept) await form.getByLabel('Concepto').fill(concept);
+  await form.getByRole('button', { name: 'Guardar ingreso' }).click();
+  if (kind === 'Diezmo') {
+    await expect(form.getByRole('status')).toHaveText(/Quedó sin enviar en este/);
+    await form.getByRole('button', { name: 'Cerrar sin guardar' }).click();
+  }
+  await expect(form).toHaveCount(0);
+}
+
+const unsentMarks = (page: Page) => page.getByText('Sin enviar', { exact: true }).filter({ visible: true });
+
+const savedOffline = (churchId: string, kind: string) =>
+  owner.$transaction(async (tx) => {
+    await tx.$executeRaw`SELECT set_config('app.church_id', ${churchId}, true)`;
+    return tx.$queryRaw<{ concept: string; amount: string; times: bigint; device: Date | null }[]>`
+      SELECT e.concept, e.amount::text AS amount, count(*) OVER (PARTITION BY e.concept, e.amount) AS times, a.device_at AS device
+      FROM entries e JOIN audit_logs a ON a.entity_id = e.id AND a.action = 'entry.created'
+      WHERE e.church_id = ${churchId}::uuid AND (e.concept = ${`Ofrenda de la noche ${kind}`} OR e.concept LIKE 'Diezmo%')
+      ORDER BY a.seq`;
+  });
+
+test('with the flag on, incomes recorded without network show marked, add up, and are sent once and in order when it comes back', async ({ page, context }, testInfo) => {
+  test.slow();
+  const church = await prepare('sin-enviar', attemptTag(testInfo));
+  await signInAndAccept(page, church);
+  await goTo(page, 'Libro');
+  await readyOffline(page, church.kind);
+
+  await context.setOffline(true);
+  await page.reload();
+  await expect(bar(page)).toHaveText('Sin conexión');
+  await recordWithoutNetwork(page, { kind: 'Diezmo', amount: '50000' });
+  await recordWithoutNetwork(page, { kind: 'Ofrenda', amount: '300000', concept: `Ofrenda de la noche ${church.kind}` });
+  await recordWithoutNetwork(page, { kind: 'Diezmo', amount: '120000', account: 'Nequi del tesorero' });
+
+  await expect(bar(page)).toHaveText('Sin conexión · 3 sin enviar');
+  await expect(unsentMarks(page)).toHaveCount(3);
+  await expect(entryLine(page, `Ofrenda de la noche ${church.kind}`).filter({ visible: true }).first()).toContainText('Sin enviar');
+  await expect(page.getByRole('region', { name: 'Saldos por cuenta' })).toContainText('$964.000');
+
+  await page.reload();
+  await expect(bar(page)).toHaveText('Sin conexión · 3 sin enviar');
+  await expect(unsentMarks(page)).toHaveCount(3);
+  await goTo(page, 'Inicio');
+  await expect(page.getByRole('region', { name: 'Saldos', exact: true })).toContainText('$964.000');
+  await goTo(page, 'Libro');
+
+  await context.setOffline(false);
+  await expect.poll(async () => (await savedOffline(church.churchId, church.kind)).length, { timeout: 30_000 }).toBe(3);
+  await expect(page.getByRole('status').filter({ hasText: /Enviando…|Sin conexión/ })).toHaveCount(0, { timeout: 20_000 });
+  await expect(unsentMarks(page)).toHaveCount(0);
+  await expect(page.getByRole('region', { name: 'Saldos por cuenta' })).toContainText('$964.000');
+
+  const saved = await savedOffline(church.churchId, church.kind);
+  expect(saved.map(({ concept, amount, times }) => [concept, amount, Number(times)])).toEqual([
+    ['Diezmo anónimo', '50000.00', 1],
+    [`Ofrenda de la noche ${church.kind}`, '300000.00', 1],
+    ['Diezmo anónimo', '120000.00', 1],
+  ]);
+  expect(saved.every(({ device }) => device instanceof Date)).toBe(true);
+
+  await page.reload();
+  await expect(unsentMarks(page)).toHaveCount(0);
+  expect(await savedOffline(church.churchId, church.kind)).toHaveLength(3);
 });
