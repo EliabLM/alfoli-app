@@ -1,6 +1,7 @@
 import { cleanup, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Entry } from '@/domain/ledger';
+import { SidebarProvider } from '@/components/ui/sidebar';
 import { BottomBar, SideMenu } from '../app-nav';
 import { navigationFor } from '../navigation';
 import { OfflineModeProvider } from './offline-mode';
@@ -66,7 +67,11 @@ describe('the counter of Sin enviar in the menu (issue 442)', () => {
   });
 
   it('the side menu shows it on Sin enviar and on no other item', async () => {
-    inProvider(<SideMenu items={[...tabs, ...more]} />);
+    inProvider(
+      <SidebarProvider defaultOpen>
+        <SideMenu items={[...tabs, ...more]} />
+      </SidebarProvider>,
+    );
 
     const link = screen.getByRole('link', { name: /Sin enviar/ });
     await vi.waitFor(() => expect(link.textContent).toContain('3'));
