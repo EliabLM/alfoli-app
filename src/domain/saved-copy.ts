@@ -10,7 +10,7 @@ export type LedgerCopy = Omit<Ledger, 'rows'> & { revision: number; rows: Ledger
 export type FundLedgerCopy = { book: FundLedger; sources: Pick<Entry, 'id' | 'date' | 'recordedAt'>[]; revision: number };
 
 export function fundLedgerCopy(book: FundLedger, sources: readonly Pick<Entry, 'id' | 'date' | 'recordedAt'>[], revision: number): FundLedgerCopy {
-  return { book, sources: [], revision };
+  return { book, sources: sources.map(({ id, date, recordedAt }) => ({ id, date, recordedAt })), revision };
 }
 
 export function savedFundLedgerPage(copy: FundLedgerCopy, request: FundLedgerPageRequest = {}): FundLedgerPage {
