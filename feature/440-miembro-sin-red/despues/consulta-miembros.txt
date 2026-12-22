@@ -1,0 +1,7 @@
+SELECT name AS miembro, type AS tipo FROM members ORDER BY name
+
+miembro               | tipo
+----------------------+-------
+Hermana Sinred Prueba | PERSON
+Ríos Patiño           | PERSON
+(2 filas)
