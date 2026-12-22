@@ -100,7 +100,7 @@ describe('correct and discard what the server refused (issue 442)', () => {
     fireEvent.click(screen.getByText('corregir'));
 
     await vi.waitFor(() => expect(send).toHaveBeenCalledTimes(1));
-    expect(send).toHaveBeenCalledWith(expect.objectContaining({ submissionId: rejected(1, 'a-ne').submissionId, input: expect.objectContaining({ accountId: 'a-ef' }) }));
+    expect(send).toHaveBeenCalledWith(expect.objectContaining({ submissionId: rejected(1, 'a-ne').submissionId, input: expect.objectContaining({ accountId: 'a-ef' }) }), OWNER);
     await vi.waitFor(() => expect(result).toMatchObject({ ok: true }));
     await vi.waitFor(() => expect(saved.lists.get(OWNER)).toEqual([rejected(2, 'a-ne')]));
     expect(send).toHaveBeenCalledTimes(1);

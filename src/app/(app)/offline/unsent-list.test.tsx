@@ -156,6 +156,7 @@ describe('the Sin enviar screen with what the server refused (issue 442)', () =>
         submissionId: item(1).submissionId,
         input: expect.objectContaining({ accountId: 'a-ef' }),
       }),
+      OWNER,
     );
     await vi.waitFor(() => expect(saved.lists.get(OWNER)).toEqual([]));
     expect(send).toHaveBeenCalledTimes(1);
