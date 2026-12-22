@@ -12,7 +12,7 @@ import type { FormState } from '../form-state';
 import type { Reloading } from '../use-reloadable';
 import { IphoneInstallNotice } from '../offline/iphone-install-notice';
 import { NeedsConnectionNote, OnlineButton } from '../offline/needs-connection';
-import { useNeedsConnection } from '../offline/offline-mode';
+import { useNeedsConnection, useOfflineMode } from '../offline/offline-mode';
 import { KeptUnsentNote, UnsentSaved, useRecordUnsent } from '../offline/record-unsent';
 import { useSendOnce } from '../use-send-once';
 import { recordExpenseAction, recordIncomeAction } from './actions';
@@ -45,8 +45,9 @@ function transferOf(accounts: readonly AccountOption[], accountId: string | unde
 function NewEntryForm({ onEarlier, ...props }: Omit<ComponentProps<typeof EntryForm>, 'actions'> & { onEarlier: () => void }) {
   const offline = useNeedsConnection();
   const funds = useMemo(() => props.funds.map(asFund), [props.funds]);
-  const income = useSendOnce(recordIncomeAction, onEarlier);
+  const keeping = useOfflineMode();
   const unsent = useRecordUnsent(funds, props.accounts, props.members);
+  const income = useSendOnce(recordIncomeAction, onEarlier, keeping ? unsent : undefined);
   const actions = { INCOME: offline ? unsent : income, EXPENSE: useSendOnce(recordExpenseAction, onEarlier) };
   return <EntryForm {...props} actions={actions} />;
 }
