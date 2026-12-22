@@ -3,21 +3,23 @@
 import { useState } from 'react';
 import Link from 'next/link';
 import { Check, X } from 'lucide-react';
-import type { FirstStepKey, FirstSteps } from '@/domain/first-steps';
+import { withInstallStep, type FirstStepKey, type FirstSteps } from '@/domain/first-steps';
 import { Button } from '@/components/ui/button';
 import { FormError } from '@/components/ui/form-error';
 import { SavedToast } from '@/components/ui/toast';
 import { cn } from '@/lib/utils';
 import type { FormState } from '../form-state';
 import { orOffline } from '../or-offline';
+import { useInstalled } from '../offline/install-state';
 import { useOnAccepted } from '../use-on-answer';
 import { useFormAction } from '../use-form-action';
+import { InstallSheet } from './install-sheet';
 
 type Action = (state: FormState, form: FormData) => Promise<FormState>;
 
 export type FirstStepsCardProps = { view: FirstSteps | null; enabled: ReadonlySet<string>; close: Action };
 
-type StepText = { title: string; detail: string; action: string; href: string; flag?: string };
+type StepText = { title: string; detail: string; action: string; href?: string; flag?: string };
 
 const STEP_TEXT: Record<FirstStepKey, StepText> = {
   openingBalance: {
@@ -50,13 +52,15 @@ const STEP_TEXT: Record<FirstStepKey, StepText> = {
     title: 'Instale Alfolí en el celular',
     detail: 'Así abre en el templo sin señal y guarda lo sin enviar.',
     action: 'Instalar',
-    href: '',
   },
 };
 
 const NOT_CLOSED = 'No se cerró la guía. Revise la conexión e intente de nuevo.';
 
-export function FirstStepsCard({ view, enabled, close }: FirstStepsCardProps) {
+export function FirstStepsCard({ view: saved, enabled, close }: FirstStepsCardProps) {
+  const installed = useInstalled();
+  const view = saved && enabled.has('offline-mode') ? withInstallStep(saved, installed) : saved;
+  const [installing, setInstalling] = useState(false);
   const [state, submit, pending] = useFormAction(orOffline(close, NOT_CLOSED), { form: 'first-steps-close' });
   const [justClosed, setJustClosed] = useState(false);
   useOnAccepted(state, () => setJustClosed(true));
@@ -110,7 +114,7 @@ export function FirstStepsCard({ view, enabled, close }: FirstStepsCardProps) {
       <ol>
         {view.steps.map((step, index) => {
           const text = STEP_TEXT[step.key];
-          const linked = !step.done && (!text.flag || enabled.has(text.flag));
+          const linked = !step.done && text.href !== undefined && (!text.flag || enabled.has(text.flag));
           return (
             <li key={step.key} className="flex items-start gap-3 border-t border-border py-3">
               <span
@@ -127,15 +131,25 @@ export function FirstStepsCard({ view, enabled, close }: FirstStepsCardProps) {
                 <span className="text-[13px] leading-[18px] text-muted-foreground">{text.detail}</span>
               </div>
               {linked && (
-                <Link href={text.href} className="inline-flex min-h-11 items-center px-2.5 text-sm font-semibold whitespace-nowrap text-primary">
+                <Link href={text.href!} className="inline-flex min-h-11 items-center px-2.5 text-sm font-semibold whitespace-nowrap text-primary">
                   {text.action}
                 </Link>
+              )}
+              {!step.done && step.key === 'appInstalled' && (
+                <button
+                  type="button"
+                  onClick={() => setInstalling(true)}
+                  className="inline-flex min-h-11 items-center px-2.5 text-sm font-semibold whitespace-nowrap text-primary"
+                >
+                  {text.action}
+                </button>
               )}
               {step.done && <span className="sr-only">Hecho</span>}
             </li>
           );
         })}
       </ol>
+      <InstallSheet open={installing} onOpenChange={setInstalling} />
     </section>
   );
 }
