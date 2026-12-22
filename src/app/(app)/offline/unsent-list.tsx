@@ -1,11 +1,13 @@
 'use client';
 
 import { useMemo, useState, type ReactNode } from 'react';
+import Link from 'next/link';
 import { Check, CircleAlert, CloudOff, Loader2, Pencil, Trash2 } from 'lucide-react';
 import type { ExpenseInput } from '@/domain/ledger';
 import type { Member } from '@/domain/members';
 import { formatPesos, parsePesos } from '@/domain/money';
 import { clockLabel } from '@/domain/time';
+import type { MeetingPart } from '@/domain/unsent-meeting';
 import type { UnsentAccountTransfer, UnsentExpense, UnsentIncome, UnsentInput, UnsentOutflow } from '@/domain/unsent';
 import { Button } from '@/components/ui/button';
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from '@/components/ui/sheet';
@@ -34,6 +36,8 @@ export type UnsentCatalogs = {
 
 const CLASS_LABEL = { TITHE: 'Diezmo', OFFERING: 'Ofrenda' } as const;
 
+const RECONCILIATION_HREF = '/conciliacion';
+
 function whenLabel(item: StoredUnsent) {
   return `registrado a las ${clockLabel(item.deviceAt)}`;
 }
@@ -41,6 +45,20 @@ function whenLabel(item: StoredUnsent) {
 function pesos(amount: string) {
   const parsed = parsePesos(amount);
   return parsed.ok ? formatPesos(parsed.cents) : `$${amount}`;
+}
+
+function meetingSummary(input: MeetingPart, accountName: (id: string) => string | undefined, when: string) {
+  const line = (who: string, amount: string, what?: string) => ({
+    who,
+    amount,
+    tone: 'neutral' as const,
+    detail: ['Conciliación', what, when].filter(Boolean).join(' · '),
+  });
+  if (input.part === 'OPEN') return line('Abrir la conciliación', '', input.title);
+  if (input.part === 'TITLE') return line('Título de la conciliación', '', input.title);
+  if (input.part === 'ATTENDEES') return line('Presentes', '', input.attendeeIds.length === 1 ? '1 presente' : `${input.attendeeIds.length} presentes`);
+  if (input.part === 'COUNTED_CASH') return line('Efectivo contado', pesos(input.amount));
+  return line(`Plata real · ${accountName(input.accountId) ?? 'Cuenta'}`, pesos(input.amount));
 }
 
 export function unsentSummary(item: StoredUnsent, { funds, accounts, members, lineItems = [] }: UnsentCatalogs) {
@@ -72,7 +90,7 @@ export function unsentSummary(item: StoredUnsent, { funds, accounts, members, li
       detail: ['Salida', funds.find((fund) => fund.id === input.fundId)?.name, whenLabel(item)].filter(Boolean).join(' · '),
     };
   }
-  if (item.kind === 'MEETING') return { who: '', amount: '', tone: 'neutral' as const, detail: '' };
+  if (item.kind === 'MEETING') return meetingSummary(item.input, accountName, whenLabel(item));
   const { input } = item;
   const member = members.find((candidate) => candidate.id === input.memberId);
   const kind = CLASS_LABEL[input.incomeClass as keyof typeof CLASS_LABEL] ?? 'Ingreso';
@@ -411,10 +429,16 @@ export function UnsentList(catalogs: UnsentCatalogs) {
                   {item.errors?.map((error) => <p key={error}>{error}</p>)}
                 </div>
                 <div className="flex flex-wrap items-center gap-2">
-                  <Button onClick={() => setCorrecting(item.submissionId)}>
-                    <Pencil aria-hidden="true" />
-                    Corregir y reenviar
-                  </Button>
+                  {item.kind === 'MEETING' ? (
+                    <Button asChild>
+                      <Link href={RECONCILIATION_HREF}>Ir a la Conciliación</Link>
+                    </Button>
+                  ) : (
+                    <Button onClick={() => setCorrecting(item.submissionId)}>
+                      <Pencil aria-hidden="true" />
+                      Corregir y reenviar
+                    </Button>
+                  )}
                   <Button variant="ghost" className="text-destructive hover:bg-destructive-soft" onClick={() => setDiscarding(item.submissionId)}>
                     <Trash2 aria-hidden="true" />
                     Descartar
