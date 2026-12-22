@@ -15,9 +15,8 @@ import { CreatedMembersProvider } from './libro/member-catalog';
 import { navigationFor, ROLE_LABEL } from './navigation';
 import { ConnectionBar } from './offline/connection-bar';
 import { KeepSessionCopy } from './offline/keep-copy';
-import { sendUnsentAction } from './offline/actions';
 import { OfflineModeProvider } from './offline/offline-mode';
-import { UnsentProvider } from './offline/unsent';
+import { SendingUnsentProvider } from './offline/sending-unsent-provider';
 import { ServiceWorkerSwitch } from './offline/service-worker-switch';
 import { PageShown } from './page-shown';
 import { SessionRenewal } from './session-renewal';
@@ -49,7 +48,7 @@ export default async function AppLayout({ children }: Readonly<{ children: React
 
   return (
     <OfflineModeProvider enabled={offline} owner={owner} appVersion={appVersion}>
-      <UnsentProvider send={sendUnsentAction}>
+      <SendingUnsentProvider>
         <ServiceWorkerSwitch enabled={offline} />
         {offline && church && (
           <KeepSessionCopy session={{ churchName: church.name, user: { name: user.name, email: user.email }, role: church.role, tabs, more, appVersion }} />
@@ -76,7 +75,7 @@ export default async function AppLayout({ children }: Readonly<{ children: React
             <BottomBar tabs={tabs} more={more} />
           </div>
         </div>
-      </UnsentProvider>
+      </SendingUnsentProvider>
     </OfflineModeProvider>
   );
 }

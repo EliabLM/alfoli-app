@@ -1,9 +1,4 @@
-'use server';
-
 import type { Unsent } from '@/domain/unsent';
-import { requireAppAccess } from '@/server/current';
-import { getDb } from '@/server/db';
-import { receiveUnsent, type UnsentAnswer } from '@/server/treasury';
 
 const text = (value: unknown) => (typeof value === 'string' ? value : '');
 
@@ -37,7 +32,7 @@ function inputFromBrowser(kind: string, input: Record<string, unknown>) {
   }
 }
 
-function fromBrowser(item: Unsent): Unsent {
+function unsentFromBrowser(item: Unsent): Unsent {
   const kind = text(item?.kind);
   return {
     kind,
@@ -48,7 +43,17 @@ function fromBrowser(item: Unsent): Unsent {
   } as Unsent;
 }
 
-export async function sendUnsentAction(item: Unsent, owner: string): Promise<UnsentAnswer> {
-  const { user } = await requireAppAccess();
-  return receiveUnsent(getDb(), user.id, fromBrowser(item), text(owner));
+export type UnsentBody = { item: Unsent; owner: string };
+
+const isObject = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null && !Array.isArray(value);
+
+export function parseUnsentBody(raw: string): UnsentBody | null {
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(raw);
+  } catch {
+    return null;
+  }
+  if (!isObject(parsed) || !isObject(parsed.item)) return null;
+  return { item: unsentFromBrowser(parsed.item as unknown as Unsent), owner: text(parsed.owner) };
 }
