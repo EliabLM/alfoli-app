@@ -309,6 +309,8 @@ test('with the flag on, an expense, an account transfer and an outflow recorded 
   await expect(page.getByText('Saldo del fondo')).toBeVisible();
   await expect.poll(() => keptInBrowser(page)).toContain(fundName);
   await goTo(page, 'Libro');
+  await expect(page).toHaveURL(/\/libro$/);
+  await expect(page.getByRole('heading', { name: 'Libro', exact: true })).toBeVisible();
 
   await context.setOffline(true);
   await page.reload();
