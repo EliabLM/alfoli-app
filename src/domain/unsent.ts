@@ -12,6 +12,12 @@ export type UnsentIncome = { kind: 'INCOME'; submissionId: string; deviceAt: Dat
 
 export type Unsent = UnsentIncome;
 
+export type UnsentItem = Unsent & { entry: Entry; errors?: string[] };
+
+export type UnsentCounts = { waiting: number; rejected: number; total: number };
+
+export type Correction = { ok: true; items: UnsentItem[] } | Rejection;
+
 export type UnsentAnswer = { sent: true; entryId: string } | { sent: false; errors: string[] };
 
 export type UnsentCatalogs = { funds: readonly Fund[]; accounts: readonly MoneyAccount[]; members: readonly Member[] };
@@ -22,6 +28,23 @@ export function planUnsent(catalogs: UnsentCatalogs, item: Unsent): { ok: true; 
   const planned = planIncome(catalogs, item.input);
   if (!planned.ok) return planned;
   return { ok: true, entry: { ...planned.entry, id: item.submissionId, recordedAt: item.deviceAt, reconciliationId: null } };
+}
+
+export function unsentCounts(items: readonly UnsentItem[]): UnsentCounts {
+  void items;
+  return { waiting: 0, rejected: 0, total: 0 };
+}
+
+export function correctUnsent(items: readonly UnsentItem[], submissionId: string, catalogs: UnsentCatalogs, input: IncomeInput): Correction {
+  void submissionId;
+  void catalogs;
+  void input;
+  return { ok: true, items: [...items] };
+}
+
+export function discardUnsent(items: readonly UnsentItem[], submissionId: string): UnsentItem[] {
+  void submissionId;
+  return [...items];
 }
 
 export function unsentEntries(catalogs: UnsentCatalogs, items: readonly Unsent[]): Entry[] {
