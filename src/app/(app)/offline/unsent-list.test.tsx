@@ -42,7 +42,9 @@ const accounts: AccountOption[] = [
 ];
 const members: Member[] = [{ id: 'm-1', name: 'Familia Cano Parra', type: 'FAMILY', active: true }];
 
-const item = (index: number, extra: Partial<StoredUnsent> = {}): StoredUnsent => ({
+type IncomeItem = Extract<StoredUnsent, { kind: 'INCOME' }>;
+
+const item = (index: number, extra: Partial<IncomeItem> = {}): IncomeItem => ({
   kind: 'INCOME',
   submissionId: `00000000-0000-4000-8000-00000000000${index}`,
   deviceAt: new Date(`2026-12-20T15:0${index}:00Z`),
@@ -58,7 +60,7 @@ const item = (index: number, extra: Partial<StoredUnsent> = {}): StoredUnsent =>
   },
   entry: { id: `00000000-0000-4000-8000-00000000000${index}` } as Entry,
   ...extra,
-}) as StoredUnsent;
+}) as IncomeItem;
 
 function show(send: (item: Unsent) => Promise<UnsentAnswer> = vi.fn()) {
   render(

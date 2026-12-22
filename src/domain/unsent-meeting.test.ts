@@ -6,7 +6,7 @@ import type { Fund } from './funds';
 import type { Entry } from './ledger';
 import { ledgerSummary } from './ledger-summary';
 import type { Member } from './members';
-import { accountDifferences, comparedFund, pendingEntries, proposedTitle, type ChurchPerson, type Reconciliation } from './reconciliation';
+import { accountDifferences, comparedFund, pendingEntries, proposedTitle, type ChurchPerson } from './reconciliation';
 import { unsentEntries, type Unsent } from './unsent';
 import {
   closeBlock,
