@@ -3,6 +3,7 @@
 import { useMemo, useState, type ReactNode } from 'react';
 import Link from 'next/link';
 import { Check, CircleAlert, CloudOff, Loader2, Pencil, Trash2 } from 'lucide-react';
+import { distributionText, partAmount } from '@/domain/distribution';
 import type { ExpenseInput } from '@/domain/ledger';
 import { MEMBER_TYPE_LABELS, type Member, type MemberType } from '@/domain/members';
 import { formatPesos, parsePesos } from '@/domain/money';
@@ -59,6 +60,10 @@ function meetingSummary(input: MeetingPart, accountName: (id: string) => string 
   if (input.part === 'TITLE') return line('Título de la conciliación', '', input.title);
   if (input.part === 'ATTENDEES') return line('Presentes', '', input.attendeeIds.length === 1 ? '1 presente' : `${input.attendeeIds.length} presentes`);
   if (input.part === 'COUNTED_CASH') return line('Efectivo contado', pesos(input.amount));
+  if (input.part === 'DISTRIBUTION') {
+    const lines = input.lines.map((one) => ({ ...one, parts: one.parts.map((typed) => ({ accountId: typed.accountId, amount: partAmount(typed.amount) })) }));
+    return line('Reparto', '', distributionText(lines));
+  }
   return line(`Plata real · ${accountName(input.accountId) ?? 'Cuenta'}`, pesos(input.amount));
 }
 

@@ -229,6 +229,7 @@ export function getReconciliations(db: Db, userId: string, now: Date = new Date(
           members: await loadMembers(tx),
           people,
           lastClosed: closed[0] ?? null,
+          distribution: open ? open.distribution : await loadDistribution(tx, { id: '', opening: false }, false, funds, entries),
           open: openRow
             ? {
                 ...toReconciliation(openRow),

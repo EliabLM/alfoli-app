@@ -187,4 +187,28 @@ describe('the entrance of what was left Sin enviar does not depend on the build 
     const { open } = await getReconciliations(db, a.treasurerId);
     expect(open).toMatchObject({ id: reconciliationId, title: 'Quincena inventada', countedCash: { counted: 12_000_000n } });
   });
+
+  it('saves the whole distribution as the browser sends it, with its lines and parts as text (issue 444)', async () => {
+    const reconciliationId = randomUUID();
+    const copyAt = new Date();
+    const part = (input: object): Unsent => ({ ...base(), kind: 'MEETING', input: { reconciliationId, copyAt, ...input } }) as Unsent;
+    const lineId = randomUUID();
+    const lines = [{ id: lineId, lineItemId, concept: ' Pago  del mes ', ministryId, parts: [{ accountId: a.cashId, amount: '38.000', extra: 1 }], other: true }];
+
+    await send(part({ part: 'OPEN', title: '' }));
+    expect(await answerOf(await send(part({ part: 'DISTRIBUTION', lines })))).toEqual({ sent: true, entryId: reconciliationId });
+
+    const { open } = await getReconciliations(db, a.treasurerId);
+    expect(open?.distribution).toMatchObject({ saved: true, lines: [{ id: lineId, lineItemId, concept: 'Pago del mes', ministryId, parts: [{ accountId: a.cashId, amount: 3_800_000n }] }] });
+  });
+
+  it('does not read a distribution that is not a list of lines, and keeps what was saved', async () => {
+    const reconciliationId = randomUUID();
+    const part = (input: object): Unsent => ({ ...base(), kind: 'MEETING', input: { reconciliationId, copyAt: new Date(), ...input } }) as Unsent;
+
+    await send(part({ part: 'OPEN', title: '' }));
+
+    expect(await answerOf(await send(part({ part: 'DISTRIBUTION', lines: 'texto' })))).toEqual({ sent: false, errors: [APP_UPDATED] });
+    expect((await getReconciliations(db, a.treasurerId)).open?.distribution?.saved).toBe(false);
+  });
 });

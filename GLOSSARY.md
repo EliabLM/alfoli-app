@@ -299,11 +299,11 @@ La lista de lo **Sin enviar** que espera, en el orden en que se hizo, numerada, 
 _Avoid_: cola, pendientes
 
 **Parte (de la conciliación)**:
-Cada cambio de la conciliación abierta hecho sin conexión: abrirla, el título, los presentes, el efectivo contado o la plata real de una cuenta. Es un **Sin enviar** que se lee en la Conciliación con la marca «Sin enviar». En el dispositivo, la última de cada parte reemplaza a la anterior; en el servidor gana la que llega de última. Abrir sin red cuando el servidor ya tiene una abierta se une a esa. Rechazada, se vuelve a anotar en la Conciliación o se descarta. En el código es `MeetingPart` (`UnsentMeeting`, `kind: 'MEETING'`; `keepLastPart`, `meetingWithUnsent`, `planMeetingPart`; la unión, `reconciliation.joined`; ADR 0096).
+Cada cambio de la conciliación abierta hecho sin conexión: abrirla, el título, los presentes, el efectivo contado, la plata real de una cuenta o el **Reparto** entero. Es un **Sin enviar** que se lee en la Conciliación con la marca «Sin enviar». En el dispositivo, la última de cada parte reemplaza a la anterior; en el servidor gana la que llega de última. Abrir sin red cuando el servidor ya tiene una abierta se une a esa. Rechazada, se vuelve a anotar en la Conciliación o se descarta. En el código es `MeetingPart` (`UnsentMeeting`, `kind: 'MEETING'`; `keepLastPart`, `meetingWithUnsent`, `planMeetingPart`; el reparto, `DISTRIBUTION`; la unión, `reconciliation.joined`; ADR 0096).
 _Avoid_: campo, sección, fragmento
 
 **Cambio pisado**:
-Lo que pasa cuando una **Parte** enviada reemplaza un cambio de esa misma parte hecho desde otro dispositivo después de la hora de la copia. Queda lo que llegó de último; la Conciliación lo avisa («El efectivo contado que envió pisó un cambio hecho desde otro dispositivo a las 10:05 a. m. …») y la Bitácora guarda el valor anterior. En el código es `Overwritten` (`findOverwritten`, `OverwrittenNotices`; acción `reconciliation.changeOverwritten`; ADR 0096).
+Lo que pasa cuando una **Parte** enviada reemplaza un cambio de esa misma parte hecho desde otro dispositivo después de la hora de la copia. Queda lo que llegó de último; la Conciliación lo avisa («El efectivo contado que envió pisó un cambio hecho desde otro dispositivo a las 10:05 a. m. …»; el reparto, sin valores: «El reparto que envió pisó uno hecho desde otro dispositivo a las 10:05 a. m. …») y la Bitácora guarda el valor anterior. En el código es `Overwritten` (`findOverwritten`, `OverwrittenNotices`; acción `reconciliation.changeOverwritten`; ADR 0096).
 _Avoid_: conflicto, choque, sobrescritura
 
 **Hora del dispositivo**:

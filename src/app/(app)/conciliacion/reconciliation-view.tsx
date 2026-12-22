@@ -89,11 +89,13 @@ function useOfflineMeeting(data: Meeting, canWrite: boolean, savedAt: Date | und
   if (laidView) lastView.current = laidView;
   const held = !laidView && holding ? lastView.current : null;
   const view = laidView ?? held;
+  const same = view?.open && data.open?.id === view.open.id ? data.open : null;
   const open = view
-    ? view.open && { ...(data.open?.id === view.open.id ? data.open : { openingSheet: null, distribution: null }), ...view.open }
+    ? view.open && { openingSheet: null, ...same, ...view.open, distribution: view.open.distribution ?? same?.distribution ?? null }
     : data.open;
   const { rejected, waiting } = unsentCounts(items);
   const block = enabled ? closeBlock({ online, sending: Boolean(sending), waiting, rejected }) : null;
+  const distributionSavedAt = useRef<Date | null>(null);
   const copyAt = savedAt ?? seenAt;
 
   const keep = useCallback(
@@ -104,7 +106,8 @@ function useOfflineMeeting(data: Meeting, canWrite: boolean, savedAt: Date | und
       if (!checked.ok) return { error: checked.errors.join(' '), done: 0 };
       const target = part.part === 'OPEN' ? crypto.randomUUID() : (view?.open?.id ?? data.open?.id ?? '');
       try {
-        await recordPart({ kind: 'MEETING', submissionId: crypto.randomUUID(), deviceAt: now, appVersion, input: { ...part, reconciliationId: target, copyAt } });
+        const seen = part.part === 'DISTRIBUTION' && distributionSavedAt.current && distributionSavedAt.current > copyAt ? distributionSavedAt.current : copyAt;
+        await recordPart({ kind: 'MEETING', submissionId: crypto.randomUUID(), deviceAt: now, appVersion, input: { ...part, reconciliationId: target, copyAt: seen } });
       } catch {
         return { error: NOT_KEPT, done: 0 };
       }
@@ -113,7 +116,7 @@ function useOfflineMeeting(data: Meeting, canWrite: boolean, savedAt: Date | und
     [copy, view, entries, parts, data.open, recordPart, appVersion, copyAt],
   );
 
-  return { open, marks: laidView?.marks ?? null, keep: owner && copy && canWrite ? keep : null, block, rejected, offline };
+  return { open, marks: laidView?.marks ?? null, keep: owner && copy && canWrite ? keep : null, block, rejected, offline, distributionSavedAt };
 }
 
 export function ReconciliationView({
@@ -161,7 +164,7 @@ export function ReconciliationView({
   const current = status === 'ready';
   const reloading = { status, retry, confirming: !confirmed };
   const { people, skipped, canLoadOpening } = data;
-  const { open, marks, keep, block, rejected, offline } = useOfflineMeeting(data, canWrite, savedAt, heldFrom === data);
+  const { open, marks, keep, block, rejected, offline, distributionSavedAt } = useOfflineMeeting(data, canWrite, savedAt, heldFrom === data);
   const others = open?.openingSheet ? open.pending.filter((entry) => entry.type !== 'OPENING_BALANCE') : [];
   const warning = canWrite ? skippedFortnightWarning(skipped) : null;
 
@@ -179,7 +182,7 @@ export function ReconciliationView({
   const column = counting ? 'xl:max-w-[calc(100%-23.5rem)]' : '';
 
   return (
-    <MeetingPartsProvider keep={keep} marks={marks}>
+    <MeetingPartsProvider keep={keep} marks={marks} distributionSavedAt={distributionSavedAt}>
       <main className={cn('mx-auto max-w-3xl px-4 py-8', counting && 'xl:max-w-6xl 2xl:max-w-7xl')}>
         <h1 className="text-2xl font-semibold tracking-tight">Conciliación</h1>
         <p className="mt-1 text-muted-foreground">
@@ -263,7 +266,7 @@ export function ReconciliationView({
                 key={`distribution-${open.id}`}
                 reconciliationId={open.id}
                 distribution={open.distribution}
-                canWrite={canWrite && !offline}
+                canWrite={canWrite && (!offline || keep !== null)}
                 reloading={reloading}
                 beforeClose={saveDistribution}
                 onFundCreated={reload}

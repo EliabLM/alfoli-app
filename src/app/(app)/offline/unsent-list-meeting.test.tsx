@@ -44,6 +44,13 @@ const opened = part(1, { part: 'OPEN', title: 'Quincena inventada' });
 const counted = part(2, { part: 'COUNTED_CASH', amount: '2.158.000' }, [CLOSED]);
 const real = part(3, { part: 'REAL_MONEY', accountId: 'a-bc', amount: '410.000', note: '' });
 const attendees = part(4, { part: 'ATTENDEES', attendeeIds: ['u-1', 'u-2'] });
+const distribution = part(5, {
+  part: 'DISTRIBUTION',
+  lines: [
+    { id: '33333333-3333-4333-8333-333333333331', lineItemId: 'r-1', concept: '', ministryId: null, parts: [{ accountId: 'a-bc', amount: '300.000' }] },
+    { id: '33333333-3333-4333-8333-333333333332', lineItemId: 'r-2', concept: '', ministryId: null, parts: [{ accountId: 'a-bc', amount: '38.000' }, { accountId: 'a-xx', amount: '' }] },
+  ],
+});
 
 function show(send: (item: Unsent) => Promise<UnsentAnswer> = vi.fn()) {
   render(
@@ -91,5 +98,13 @@ describe('the Sin enviar screen with the parts of the reconciliation (issue 443)
     fireEvent.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'Descartar' }));
 
     await vi.waitFor(() => expect(saved.lists.get(OWNER)?.map((item) => item.submissionId)).toEqual([opened, real, attendees].map((item) => item.submissionId)));
+  });
+
+  it('says the whole distribution is one change: how many lines and how much it distributes', async () => {
+    saved.lists = new Map([[OWNER, [distribution]]]);
+    show();
+
+    expect(await screen.findByText('Reparto')).toBeTruthy();
+    expect(screen.getByText(/Conciliación · 2 líneas, \$338\.000 · registrado a las 10:05 a\. m\./)).toBeTruthy();
   });
 });
