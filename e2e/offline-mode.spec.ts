@@ -213,7 +213,7 @@ async function recordWithoutNetwork(page: Page, { kind, amount, account = 'Efect
   await expect(form).toHaveCount(0);
 }
 
-const unsentMarks = (page: Page) => page.getByText('Sin enviar', { exact: true }).filter({ visible: true });
+const unsentMarks = (page: Page) => page.getByRole('main').getByText('Sin enviar', { exact: true }).filter({ visible: true });
 
 const savedOffline = (churchId: string, kind: string) =>
   owner.$transaction(async (tx) => {
