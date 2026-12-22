@@ -127,13 +127,13 @@ function network(online: boolean) {
   });
 }
 
-async function show(open: OpenCopy | null, send?: (item: Unsent, owner: string) => Promise<UnsentAnswer>) {
+async function show(open: OpenCopy | null, send?: (item: Unsent, owner: string) => Promise<UnsentAnswer>, load?: () => Promise<Meeting>) {
   const initial = meeting(open);
   await act(async () => {
     render(
       <OfflineModeProvider enabled owner={OWNER} appVersion="build-1">
         <UnsentProvider send={send}>
-          <ReconciliationView initial={initial} canWrite load={async () => initial} />
+          <ReconciliationView initial={initial} canWrite load={load ?? (async () => initial)} />
         </UnsentProvider>
       </OfflineModeProvider>,
     );
@@ -238,5 +238,19 @@ describe('the open reconciliation without connection (issue 443)', () => {
       ),
     ).toBeTruthy();
     expect(screen.getByRole('link', { name: 'Ver en la Bitácora' }).getAttribute('href')).toBe('/bitacora?sobre=conciliaciones');
+  });
+
+  it('asks the server again once what was unsent is sent, so the screen shows what was kept', async () => {
+    saved.lists.set(OWNER, [income('00000000-0000-4000-8000-000000000003', '40.000')]);
+    vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false);
+    const send = vi.fn(async (): Promise<UnsentAnswer> => ({ sent: true, entryId: '00000000-0000-4000-8000-000000000003' }));
+    const load = vi.fn(async () => meeting(openCopy));
+    await show(openCopy, send, load);
+    const before = load.mock.calls.length;
+
+    await act(async () => network(true));
+
+    expect(send).toHaveBeenCalledTimes(1);
+    expect(load.mock.calls.length).toBeGreaterThan(before);
   });
 });
