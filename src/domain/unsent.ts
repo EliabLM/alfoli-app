@@ -64,6 +64,8 @@ export type UnsentCatalogs = {
 
 export type UnsentBook = LedgerCopy & { overdrawnAccounts: string[]; accounts: MoneyAccount[]; titheTotals: TitheTotals };
 
+export const MEMBER_NOT_CORRECTED = 'Un miembro nuevo no se corrige: descártelo y créelo de nuevo.';
+
 function plannedEntry(catalogs: UnsentCatalogs, item: UnsentEntryItem): { ok: true; entry: PlannedEntry } | Rejection {
   switch (item.kind) {
     case 'INCOME':
@@ -152,7 +154,7 @@ export function correctUnsent(items: readonly UnsentItem[], submissionId: string
   void outflow;
   const corrected = { ...kept, input } as Unsent;
   if (corrected.kind === 'MEETING') return { ok: false, errors: [CORRECTED_ON_ITS_SCREEN] };
-  if (corrected.kind === 'MEMBER') return { ok: false, errors: [] };
+  if (corrected.kind === 'MEMBER') return { ok: false, errors: [MEMBER_NOT_CORRECTED] };
   if (corrected.kind === 'OUTFLOW') {
     const planned = planUnsentOutflow(catalogs.funds, corrected);
     if (!planned.ok) return planned;
