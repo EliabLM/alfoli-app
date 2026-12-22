@@ -77,10 +77,10 @@ afterEach(() => {
   vi.useRealTimers();
 });
 
-function openOnline() {
+function openOnline(recordTithe: boolean) {
   render(
     <OfflineModeProvider enabled owner={OWNER} appVersion="build-1">
-      <UnsentProvider>{provider(undefined, true)}</UnsentProvider>
+      <UnsentProvider>{provider(undefined, recordTithe)}</UnsentProvider>
     </OfflineModeProvider>,
   );
 }
@@ -88,8 +88,8 @@ function openOnline() {
 describe('un gasto o un traslado que no responde con el modo sin conexión (issue 441)', () => {
   it('el gasto pasa a Sin enviar con el mismo identificador de envío y lo dice', async () => {
     vi.mocked(recordExpenseAction).mockReset().mockImplementation(() => new Promise(() => undefined));
-    openOnline();
-    fireEvent.click(screen.getByRole('button', { name: 'Registrar gasto' }));
+    openOnline(true);
+    fireEvent.click(screen.getByRole('tab', { name: 'Gasto' }));
     const form = within(screen.getByRole('form', { name: 'Registrar gasto' }));
     fireEvent.change(form.getByLabelText('Monto'), { target: { value: '30000' } });
     fireEvent.change(form.getByLabelText('Ministerio'), { target: { value: 'm1' } });
@@ -106,7 +106,7 @@ describe('un gasto o un traslado que no responde con el modo sin conexión (issu
 
   it('el traslado pasa a Sin enviar con el mismo identificador de envío y lo dice', async () => {
     vi.mocked(recordAccountTransferAction).mockReset().mockImplementation(() => new Promise(() => undefined));
-    openOnline();
+    openOnline(false);
     fireEvent.click(screen.getByRole('button', { name: 'Trasladar entre cuentas' }));
     const form = within(screen.getByRole('form', { name: 'Trasladar entre cuentas' }));
     fireEvent.change(form.getByLabelText('Monto'), { target: { value: '200000' } });
