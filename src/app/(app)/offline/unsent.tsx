@@ -3,8 +3,9 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { useRouter } from 'next/navigation';
 import type { Outflow } from '@/domain/fund-ledger';
+import type { Member } from '@/domain/members';
 import type { Entry } from '@/domain/ledger';
-import { correctUnsent, discardUnsent, type Unsent, type UnsentAnswer, type UnsentCatalogs, type UnsentInput } from '@/domain/unsent';
+import { correctUnsent, discardUnsent, type Unsent, type UnsentMember, type UnsentAnswer, type UnsentCatalogs, type UnsentInput } from '@/domain/unsent';
 import { keepLastPart, type Overwritten, type UnsentMeeting } from '@/domain/unsent-meeting';
 import { useCopyOwner, useOnline } from './offline-mode';
 import { changeUnsent, readUnsent, type StoredUnsent } from './unsent-store';
@@ -23,6 +24,7 @@ type UnsentWork = {
   recordPart: (item: UnsentMeeting) => Promise<void>;
   notices: Overwritten[];
   dismiss: (notice: Overwritten) => void;
+  recordMember: (item: UnsentMember, member: Member) => Promise<void>;
   correct: (submissionId: string, catalogs: UnsentCatalogs, input: UnsentInput) => Promise<{ ok: true } | { ok: false; errors: string[] }>;
   discard: (submissionId: string) => Promise<boolean>;
 };
@@ -41,6 +43,9 @@ const UnsentContext = createContext<UnsentWork>({
   },
   notices: [],
   dismiss: () => undefined,
+  recordMember: async () => {
+    throw new Error('Lo Sin enviar necesita el modo sin conexión.');
+  },
   correct: async () => ({ ok: false, errors: [] }),
   discard: async () => false,
 });
@@ -170,9 +175,10 @@ export function UnsentProvider({ send, children }: { send?: Send; children: Reac
     [owner],
   );
   const ready = loaded || !owner;
+  const recordMember = useCallback(async () => undefined, []);
   const work = useMemo(
-    () => ({ items, sending, record, recordOutflow, recordPart, notices, dismiss, correct, discard }),
-    [items, sending, record, recordOutflow, recordPart, notices, dismiss, correct, discard],
+    () => ({ items, sending, record, recordOutflow, recordMember, recordPart, notices, dismiss, correct, discard }),
+    [items, sending, record, recordOutflow, recordMember, recordPart, notices, dismiss, correct, discard],
   );
   return (
     <UnsentContext.Provider value={work}>
