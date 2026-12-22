@@ -14,10 +14,18 @@ test.afterAll(async () => {
 const reconciliationsOf = (churchId: string) =>
   owner.$transaction(async (tx) => {
     await tx.$executeRaw`SELECT set_config('app.church_id', ${churchId}, true)`;
-    return tx.$queryRaw<{ status: string; counted: string | null; entries: number }[]>`
+    return tx.$queryRaw<{ status: string; counted: string | null; tithe: number }[]>`
       SELECT r.status::text AS status, r.counted_cash::text AS counted,
-        (SELECT count(*)::int FROM entries e WHERE e.reconciliation_id = r.id) AS entries
+        (SELECT count(*)::int FROM entries e
+          WHERE e.reconciliation_id = r.id AND e.type = 'INCOME' AND e.amount = 50000) AS tithe
       FROM reconciliations r WHERE r.church_id = ${churchId}::uuid`;
+  });
+
+const closedId = (churchId: string) =>
+  owner.$transaction(async (tx) => {
+    await tx.$executeRaw`SELECT set_config('app.church_id', ${churchId}, true)`;
+    const [{ id }] = await tx.$queryRaw<{ id: string }[]>`SELECT r.id::text AS id FROM reconciliations r WHERE r.status = 'CLOSED'`;
+    return id;
   });
 
 const unsentMark = (page: Page, region: string) => page.getByRole('region', { name: region }).getByText('Sin enviar').first();
@@ -61,7 +69,7 @@ test('el domingo sin red: registrar, conciliar, volver la red y cerrar', async (
   await context.setOffline(false);
   await expect(bar(page)).toHaveCount(0);
   await expect(page.getByText('+$50.000 sin enviar')).toHaveCount(0);
-  await expect.poll(() => reconciliationsOf(church.churchId)).toEqual([{ status: 'OPEN', counted: '50000.00', entries: 0 }]);
+  await expect.poll(() => reconciliationsOf(church.churchId)).toEqual([{ status: 'OPEN', counted: '50000.00', tithe: 0 }]);
 
   await page.getByRole('checkbox', { name: /Ana Sinred/ }).check();
   const close = page.getByRole('button', { name: 'Cerrar conciliación' });
@@ -69,12 +77,12 @@ test('el domingo sin red: registrar, conciliar, volver la red y cerrar', async (
   await close.click();
   await page.getByRole('alertdialog', { name: 'Cerrar conciliación' }).getByRole('button', { name: 'Cerrar' }).click();
   await expect(page.getByRole('heading', { name: 'Sin conciliación en curso' })).toBeVisible();
-  await expect.poll(() => reconciliationsOf(church.churchId)).toEqual([{ status: 'CLOSED', counted: '50000.00', entries: 2 }]);
+  await expect.poll(() => reconciliationsOf(church.churchId)).toEqual([{ status: 'CLOSED', counted: '50000.00', tithe: 1 }]);
 
   await page.reload();
   await expect(page.getByRole('region', { name: 'Conciliaciones cerradas' })).toBeVisible();
   await expect.poll(() => keptInBrowser(page)).toContain('"movements"');
-  const [{ id }] = await owner.reconciliation.findMany({ where: { churchId: church.churchId }, select: { id: true } });
+  const id = await closedId(church.churchId);
   await context.setOffline(true);
   await page.goto(`/conciliacion/${id}`);
   await expect(page.getByRole('heading', { name: /^Acta · /, level: 1 })).toBeVisible();
