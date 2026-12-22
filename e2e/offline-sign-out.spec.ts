@@ -3,7 +3,7 @@ import { goTo } from './navigation';
 import { attemptTag } from './own-church';
 import {
   bar,
-  cutServerActions,
+  cutSends,
   keptInBrowser,
   openSignOut,
   owner,
@@ -32,7 +32,7 @@ test('signing out with unsent asks first: seguir keeps everything, and confirmin
   await expect(bar(page)).toHaveText('Sin conexión');
   await twoWithoutNetwork(page, church);
 
-  await cutServerActions(page);
+  await cutSends(page);
   await context.setOffline(false);
   await expect(page.getByRole('heading', { name: 'Libro', level: 1 })).toBeVisible();
   await expect(bar(page)).toHaveCount(0);

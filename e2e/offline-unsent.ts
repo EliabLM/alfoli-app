@@ -124,6 +124,6 @@ export const registered = (churchId: string) =>
       SELECT e.concept, e.amount::text AS amount FROM entries e WHERE e.church_id = ${churchId}::uuid AND e.type = 'INCOME' ORDER BY e.amount`;
   });
 
-export async function cutServerActions(page: Page) {
-  await page.route('**/*', (route) => (route.request().headers()['next-action'] ? route.abort('internetdisconnected') : route.fallback()));
+export async function cutSends(page: Page) {
+  await page.route('**/*', (route) => (route.request().headers()['next-action'] || new URL(route.request().url()).pathname === '/api/sin-enviar' ? route.abort('internetdisconnected') : route.fallback()));
 }
