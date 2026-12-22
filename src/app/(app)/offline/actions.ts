@@ -27,7 +27,7 @@ function fromBrowser(item: Unsent): Unsent {
   };
 }
 
-export async function sendUnsentAction(item: Unsent): Promise<UnsentAnswer> {
+export async function sendUnsentAction(item: Unsent, owner: string): Promise<UnsentAnswer> {
   const { user } = await requireAppAccess();
-  return receiveUnsent(getDb(), user.id, fromBrowser(item));
+  return receiveUnsent(getDb(), user.id, fromBrowser(item), text(owner));
 }

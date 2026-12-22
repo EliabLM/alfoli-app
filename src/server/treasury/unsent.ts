@@ -10,7 +10,8 @@ export const APP_UPDATED = 'La app se actualizó: revise y envíe otra vez.';
 
 const readable = (item: Unsent) => item.kind === 'INCOME' && item.deviceAt instanceof Date && !Number.isNaN(item.deviceAt.getTime());
 
-export async function receiveUnsent(db: Db, userId: string, item: Unsent): Promise<UnsentAnswer> {
+export async function receiveUnsent(db: Db, userId: string, item: Unsent, owner: string): Promise<UnsentAnswer> {
+  void owner;
   if (!readable(item)) return { sent: false, errors: [APP_UPDATED] };
   try {
     await inActiveChurchOf(db, userId, ({ tx, churchId }) => flags.require(tx, churchId, 'offline-mode'));
