@@ -290,6 +290,10 @@ _Avoid_: pendiente, en cola, borrador, offline
 Pregunta «¿Cerrar sesión?» que sale cuando el dispositivo tiene algo **Sin enviar** de quien cierra: dice cuántos son y que, si cierra, se borran y no llegan al libro. «Seguir en Alfolí» no borra nada; «Cerrar sesión y borrarlos» borra la **Copia guardada** y lo Sin enviar de esa persona. Si la sesión vence en vez de cerrarse, lo Sin enviar se conserva hasta que la misma persona vuelva a entrar; el servidor rechaza un envío cuyo dueño no es la sesión. En el código es `SignOutNotice` (`useSignOut`, `leaveSavedCopy`; ADR 0094).
 _Avoid_: confirmación de salida, advertencia de pérdida
 
+**Rechazado**:
+Lo **Sin enviar** que el servidor no aceptó (una cuenta desactivada mientras tanto, por ejemplo). No se pierde ni se reintenta solo: queda en el dispositivo con su motivo en español hasta que el tesorero lo corrige y lo reenvía, o lo descarta. Un rechazado no frena lo que sigue. Cuenta en el contador del menú y en la barra roja «N registros no se pudieron enviar». En el código es un `Unsent` con `errors`; la pantalla es `/sin-enviar` (`UnsentList`) y las operaciones son `correctUnsent` y `discardUnsent` (ADR 0094).
+_Avoid_: fallido, con error, en cola
+
 **Hora del dispositivo**:
 La hora en que el tesorero registró algo sin conexión, según el dispositivo. La Bitácora la guarda junto a la hora en que llegó al servidor y dice «Registrado sin conexión a las 9:40 a. m., enviado a las 12:15 p. m.». En el código es `deviceAt` (columna `device_at` de `audit_logs`).
 _Avoid_: hora local, hora offline
