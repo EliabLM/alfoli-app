@@ -1,7 +1,7 @@
 import { ENTRY_KINDS } from './entry-kinds';
 import { FUND_SIDES } from './fund-ledger-filters';
 import { centsFromDecimal, formatPesos } from './money';
-import { dayLabel } from './time';
+import { clockLabel, dayLabel, localDate } from './time';
 import { FLAGS } from './flag-registry';
 import { legalTextTitle } from './legal-texts';
 import type { FlagRegistry } from './flags';
@@ -387,4 +387,10 @@ export function summarizeChanges(all: readonly Change[], action?: string): strin
   }
   const fields = changes.map((change) => change.field.toLocaleLowerCase('es')).join(', ');
   return changes.length === 1 ? `1 dato cambió: ${fields}` : `${changes.length} datos cambiaron: ${fields}`;
+}
+
+export function offlineNote(deviceAt: Date | null, at: Date): string | null {
+  if (!deviceAt) return null;
+  const day = localDate(deviceAt) === localDate(at) ? '' : ` el ${dayLabel(localDate(deviceAt))}`;
+  return `Registrado sin conexión${day} a las ${clockLabel(deviceAt)}, enviado a las ${clockLabel(at)}`;
 }

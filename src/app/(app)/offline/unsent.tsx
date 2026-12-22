@@ -1,0 +1,111 @@
+'use client';
+
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { useRouter } from 'next/navigation';
+import type { Entry } from '@/domain/ledger';
+import type { Unsent, UnsentAnswer } from '@/domain/unsent';
+import { useCopyOwner, useOnline } from './offline-mode';
+import { changeUnsent, readUnsent, type StoredUnsent } from './unsent-store';
+
+export type Sending = { done: number; total: number };
+
+type Send = (item: Unsent) => Promise<UnsentAnswer>;
+
+type UnsentWork = {
+  items: StoredUnsent[];
+  sending: Sending | null;
+  record: (item: Unsent, entry: Entry) => Promise<void>;
+};
+
+const UnsentContext = createContext<UnsentWork>({
+  items: [],
+  sending: null,
+  record: async () => {
+    throw new Error('Lo Sin enviar necesita el modo sin conexión.');
+  },
+});
+
+const RETRY_AFTER = 30_000;
+
+const ignore = () => undefined;
+
+export function UnsentProvider({ send, children }: { send?: Send; children: ReactNode }) {
+  const owner = useCopyOwner();
+  const online = useOnline();
+  const router = useRouter();
+  const [items, setItems] = useState<StoredUnsent[]>([]);
+  const [sending, setSending] = useState<Sending | null>(null);
+  const [attempt, setAttempt] = useState(0);
+  const running = useRef(false);
+  const failed = useRef(false);
+  const retry = useRef<ReturnType<typeof setTimeout>>(undefined);
+
+  useEffect(() => () => clearTimeout(retry.current), []);
+
+  const wasOnline = useRef(online);
+  useEffect(() => {
+    if (online === wasOnline.current) return;
+    wasOnline.current = online;
+    if (!online) return;
+    failed.current = false;
+    setAttempt((count) => count + 1);
+  }, [online]);
+
+  useEffect(() => {
+    if (!owner) return;
+    let current = true;
+    readUnsent(owner).then((saved) => current && setItems((shown) => (shown.length === 0 && saved.length === 0 ? shown : saved)), ignore);
+    return () => {
+      current = false;
+    };
+  }, [owner]);
+
+  const record = useCallback(
+    async (item: Unsent, entry: Entry) => {
+      if (!owner) throw new Error('Lo Sin enviar necesita el modo sin conexión.');
+      setItems(await changeUnsent(owner, (list) => [...list.filter(({ submissionId }) => submissionId !== item.submissionId), { ...item, entry }]));
+    },
+    [owner],
+  );
+
+  useEffect(() => {
+    const waiting = items.filter((item) => !item.errors);
+    if (!owner || !send || !online || running.current || failed.current || waiting.length === 0) return;
+    running.current = true;
+    const sendInOrder = async () => {
+      setSending({ done: 0, total: waiting.length });
+      try {
+        for (const [index, item] of waiting.entries()) {
+          const answer = await send(item);
+          await changeUnsent(owner, (list) =>
+            answer.sent
+              ? list.filter(({ submissionId }) => submissionId !== item.submissionId)
+              : list.map((saved) => (saved.submissionId === item.submissionId ? { ...saved, errors: answer.errors } : saved)),
+          );
+          setSending({ done: index + 1, total: waiting.length });
+        }
+        router.refresh();
+      } catch {
+        failed.current = true;
+        retry.current = setTimeout(() => {
+          failed.current = false;
+          setAttempt((count) => count + 1);
+        }, RETRY_AFTER);
+      }
+      const left = await readUnsent(owner).catch(() => null);
+      running.current = false;
+      setSending(null);
+      if (left) setItems(left);
+    };
+    void sendInOrder();
+  }, [owner, send, online, items, attempt, router]);
+
+  const work = useMemo(() => ({ items, sending, record }), [items, sending, record]);
+  return <UnsentContext.Provider value={work}>{children}</UnsentContext.Provider>;
+}
+
+export function useUnsent(): UnsentWork {
+  return useContext(UnsentContext);
+}
+
+export const unsentEntriesOf = (items: readonly StoredUnsent[]): Entry[] => items.filter((item) => !item.errors).map((item) => item.entry);

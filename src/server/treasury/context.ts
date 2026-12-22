@@ -69,10 +69,12 @@ export type WriteContext = {
   log: (entry: Omit<AuditEntry, 'churchId' | 'userId'>) => Promise<void>;
 };
 
-export function asTreasurer<T>(db: Db, userId: string, fn: (context: WriteContext) => Promise<T>): Promise<T> {
+export type Recorded = { deviceAt?: Date };
+
+export function asTreasurer<T>(db: Db, userId: string, fn: (context: WriteContext) => Promise<T>, { deviceAt }: Recorded = {}): Promise<T> {
   return inActiveChurchOf(db, userId, async ({ tx, churchId, role }) => {
     if (role !== 'TREASURER') throw new NotAllowedError('Solo el tesorero puede hacer cambios.');
-    const log: WriteContext['log'] = (entry) => writeAuditLog(tx, { churchId, userId, ...entry });
+    const log: WriteContext['log'] = (entry) => writeAuditLog(tx, { churchId, userId, ...entry, ...(deviceAt && { deviceAt }) });
     return fn({ tx, churchId, log });
   });
 }

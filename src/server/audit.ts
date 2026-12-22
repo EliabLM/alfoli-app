@@ -10,6 +10,7 @@ export type AuditEntry = {
   entityId: string;
   before?: Prisma.InputJsonValue;
   after?: Prisma.InputJsonValue;
+  deviceAt?: Date;
 };
 
 export async function writeAuditLog(tx: Tx, entry: AuditEntry): Promise<void> {

@@ -283,8 +283,12 @@ Cada vez que un formulario manda a registrar plata. Repetir un envío que no tuv
 _Avoid_: petición, solicitud, transacción
 
 **Sin enviar**:
-Lo que el tesorero hizo en un dispositivo sin conexión, o con una señal que no respondió, y todavía no llegó al servidor: un **Envío**, un miembro nuevo o un cambio de la conciliación abierta. Se corrige o se borra en ese dispositivo y se envía solo al volver la red, en el orden en que se hizo. Las cifras del dispositivo ya lo suman, con una marca. Si el servidor lo rechaza, sigue sin enviar con su motivo, hasta que el tesorero lo corrija o lo descarte. Mientras un dispositivo tenga algo sin enviar, desde ahí no se cierra la conciliación. No es un **Pendiente**: un pendiente ya está en el libro. Va detrás del flag `offline-mode`.
+Lo que el tesorero hizo en un dispositivo sin conexión, o con una señal que no respondió, y todavía no llegó al servidor: un **Envío**, un miembro nuevo o un cambio de la conciliación abierta. Se corrige o se borra en ese dispositivo y se envía solo al volver la red, en el orden en que se hizo. Las cifras del dispositivo ya lo suman, con una marca. Si el servidor lo rechaza, sigue sin enviar con su motivo, hasta que el tesorero lo corrija o lo descarte. Mientras un dispositivo tenga algo sin enviar, desde ahí no se cierra la conciliación. No es un **Pendiente**: un pendiente ya está en el libro. Va detrás del flag `offline-mode`. En el código es `Unsent`, guardado en el almacén `sin-enviar` de la base `alfoli-copia`, y lo recibe `receiveUnsent` (ADR 0094).
 _Avoid_: pendiente, en cola, borrador, offline
+
+**Hora del dispositivo**:
+La hora en que el tesorero registró algo sin conexión, según el dispositivo. La Bitácora la guarda junto a la hora en que llegó al servidor y dice «Registrado sin conexión a las 9:40 a. m., enviado a las 12:15 p. m.». En el código es `deviceAt` (columna `device_at` de `audit_logs`).
+_Avoid_: hora local, hora offline
 
 **App instalada**:
 La app abierta desde el ícono de la pantalla de inicio, sin la barra del navegador. Se detecta en el dispositivo (`display-mode: standalone`; en iPhone, `navigator.standalone`) y no se guarda en el servidor. Marca el paso de instalar de los Primeros pasos y apaga el aviso de iPhone al registrar sin red. En el código es `useInstalled` (ADR 0095).

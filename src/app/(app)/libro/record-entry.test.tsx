@@ -1,7 +1,24 @@
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { OfflineModeProvider } from '../offline/offline-mode';
+import { UnsentProvider } from '../offline/unsent';
+import type { StoredUnsent } from '../offline/unsent-store';
 import { recordExpenseAction, recordIncomeAction } from './actions';
-import { RecordEntryProvider } from './record-entry';
+import { RecordButtons, RecordEntryProvider } from './record-entry';
+
+const saved = vi.hoisted(() => ({ lists: new Map<string, StoredUnsent[]>() }));
+
+vi.mock('../offline/unsent-store', () => ({
+  readUnsent: async (owner: string) => saved.lists.get(owner) ?? [],
+  changeUnsent: async (owner: string, change: (items: StoredUnsent[]) => StoredUnsent[]) => {
+    const next = change(saved.lists.get(owner) ?? []);
+    saved.lists.set(owner, next);
+    return next;
+  },
+  anyUnsent: async () => false,
+}));
+
+vi.mock('next/navigation', async (actual) => ({ ...(await actual<typeof import('next/navigation')>()), useRouter: () => ({ refresh: vi.fn() }) }));
 
 vi.mock('./actions', () => ({
   recordIncomeAction: vi.fn(),
@@ -10,7 +27,10 @@ vi.mock('./actions', () => ({
   recordFundTransferAction: vi.fn(),
 }));
 
-afterEach(cleanup);
+afterEach(() => {
+  cleanup();
+  vi.restoreAllMocks();
+});
 
 const ACCOUNTS = [
   { id: 'a-ef', name: 'Efectivo', kind: 'CASH' as const, active: true, balance: 5_000_000n },
@@ -23,8 +43,8 @@ const FUNDS = [
   { id: 'f-pt', name: 'Protemplo', kind: 'REGULAR' as const },
 ];
 
-function open(transferWith?: string, recordTithe = false, onSaved: () => void = vi.fn()) {
-  render(
+function provider(transferWith?: string, recordTithe = false, onSaved: () => void = vi.fn()) {
+  return (
     <RecordEntryProvider
       funds={FUNDS}
       accounts={ACCOUNTS}
@@ -40,8 +60,13 @@ function open(transferWith?: string, recordTithe = false, onSaved: () => void = 
       recordTithe={recordTithe}
     >
       <p>El libro</p>
-    </RecordEntryProvider>,
+      <RecordButtons bookEmpty={false} />
+    </RecordEntryProvider>
   );
+}
+
+function open(transferWith?: string, recordTithe = false, onSaved: () => void = vi.fn()) {
+  render(provider(transferWith, recordTithe, onSaved));
 }
 
 const chosen = (group: string) =>
@@ -172,5 +197,70 @@ describe('el ingreso que ya había quedado (issue 301)', () => {
     await form.findByRole('alert');
     expect(onSaved).toHaveBeenCalledTimes(1);
     expect(form.getByLabelText<HTMLInputElement>('Monto').value).toBe('5.000');
+  });
+});
+
+describe('registrar un ingreso sin red (issue 437)', () => {
+  const OWNER = 'iglesia-1:persona-1';
+
+  function openOffline(recordTithe = true) {
+    vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false);
+    saved.lists = new Map();
+    render(
+      <OfflineModeProvider enabled owner={OWNER} appVersion="build-1">
+        <UnsentProvider>{provider(undefined, recordTithe)}</UnsentProvider>
+      </OfflineModeProvider>,
+    );
+  }
+
+  it('keeps the income on the device as unsent, without asking the server, and says so', async () => {
+    vi.mocked(recordIncomeAction).mockReset();
+    openOffline();
+    const form = within(screen.getByRole('form', { name: 'Registrar ingreso' }));
+    expect(form.getByText(/Sin conexión: queda sin enviar en este/)).toBeTruthy();
+    fireEvent.click(form.getByRole('checkbox', { name: 'Anónimo' }));
+    fireEvent.change(form.getByLabelText('Monto'), { target: { value: '50000' } });
+
+    fireEvent.click(form.getByRole('button', { name: 'Guardar ingreso' }));
+
+    await vi.waitFor(() => expect(saved.lists.get(OWNER)).toHaveLength(1));
+    const [kept] = saved.lists.get(OWNER)!;
+    expect(kept).toMatchObject({
+      kind: 'INCOME',
+      submissionId: expect.stringMatching(/^[0-9a-f-]{36}$/),
+      deviceAt: expect.any(Date),
+      appVersion: 'build-1',
+      input: { fundId: 'f-gn', incomeClass: 'TITHE', anonymous: true, amount: '50.000', accountId: 'a-ef' },
+      entry: { id: kept.submissionId, type: 'INCOME', concept: 'Diezmo anónimo', amount: 5_000_000n, anonymous: true },
+    });
+    expect(recordIncomeAction).not.toHaveBeenCalled();
+    expect((await screen.findByText(/Quedó sin enviar en este/)).textContent).toContain('Se envía solo al volver la red.');
+  });
+
+  it('each income is its own submission', async () => {
+    openOffline();
+    const form = within(screen.getByRole('form', { name: 'Registrar ingreso' }));
+    for (const amount of ['10000', '20000']) {
+      fireEvent.click(form.getByRole('checkbox', { name: 'Anónimo' }));
+      fireEvent.change(form.getByLabelText('Monto'), { target: { value: amount } });
+      fireEvent.click(form.getByRole('button', { name: 'Guardar ingreso' }));
+      await vi.waitFor(() => expect(saved.lists.get(OWNER)?.at(-1)?.input.amount).toBe(amount === '10000' ? '10.000' : '20.000'));
+    }
+
+    const [first, second] = saved.lists.get(OWNER)!.map(({ submissionId }) => submissionId);
+    expect(first).not.toBe(second);
+  });
+
+  it('opens the income from Registrar, while expenses and transfers still need connection', () => {
+    openOffline(false);
+
+    expect(screen.getByRole<HTMLButtonElement>('button', { name: 'Registrar ingreso' }).disabled).toBe(false);
+    expect(screen.getByRole<HTMLButtonElement>('button', { name: 'Registrar gasto' }).disabled).toBe(true);
+    expect(screen.getByRole<HTMLButtonElement>('button', { name: 'Trasladar entre cuentas' }).disabled).toBe(true);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Registrar ingreso' }));
+
+    expect(screen.getByRole<HTMLButtonElement>('tab', { name: 'Gasto' }).disabled).toBe(true);
+    expect(screen.getByRole<HTMLButtonElement>('tab', { name: 'Trasladar entre cuentas' }).disabled).toBe(true);
   });
 });

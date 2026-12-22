@@ -11,6 +11,7 @@ const NEXT: NextMeeting = {
   pending: { tithes: 118_000_000n, offerings: 31_200_000n, total: 149_200_000n, count: '12 diezmos y 4 ofrendas registrados, aún sin conciliar.' },
   open: null,
   nextStep: null,
+  counts: { tithes: 12, offerings: 4 },
 };
 
 function show(nextMeeting: Partial<NextMeeting> = {}, canWrite = true) {

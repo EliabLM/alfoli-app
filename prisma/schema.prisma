@@ -517,6 +517,9 @@ model AuditLog {
   before    Json?
   after     Json?
   createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  /// When it was recorded on the device without connection (issue #437); null
+  /// when it was recorded with connection. `created_at` is when it was sent.
+  deviceAt  DateTime? @map("device_at") @db.Timestamptz(3)
   /// Real order of writing: the entries of one transaction share `created_at`
   /// and the id is a random UUID, so neither orders them. An identity column in
   /// the migration (GENERATED ALWAYS); the database fills it.

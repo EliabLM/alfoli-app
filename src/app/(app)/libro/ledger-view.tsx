@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useMemo, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { usePathname, useSearchParams } from 'next/navigation';
 import { BookOpen, Info } from 'lucide-react';
 import { activeRange } from '@/domain/date-filters';
@@ -20,6 +20,9 @@ import { TableDownload } from '../table-download';
 import { LoadMore } from '../load-more';
 import { CopyTime } from '../offline/copy-time';
 import { useKeepLedgerCopy } from '../offline/keep-copy';
+import { useNeedsConnection } from '../offline/offline-mode';
+import { loadSavedLedger } from '../offline/saved-ledger';
+import { unsentEntriesOf, useUnsent } from '../offline/unsent';
 import { usePages, type PagesRequest } from '../use-pages';
 import type { AccountOption } from './account-picker';
 import { Balances, OverdrawnAccounts } from './balances';
@@ -33,6 +36,15 @@ import { RECORD_TITHE_PATH } from './record-tithe-path';
 import { accountOfTransferPath } from './transfer-path';
 
 type Option = { id: string; name: string };
+
+function useUnsentLedger(load: (request: PagesRequest) => Promise<LedgerBook>) {
+  const offline = useNeedsConnection();
+  const { items } = useUnsent();
+  const unsent = useMemo(() => unsentEntriesOf(items), [items]);
+  const local = offline || unsent.length > 0;
+  const fromCopy = useCallback((request: PagesRequest) => loadSavedLedger(unsent, request), [unsent]);
+  return { load: local ? fromCopy : load, key: unsent.map(({ id }) => id).join(' ') };
+}
 
 export function LedgerView({
   churchName,
@@ -68,7 +80,14 @@ export function LedgerView({
   const params = useSearchParams();
   const pathname = usePathname();
   const asked = readFilters(params);
-  const { data: book, filtering: waiting, status, reload, retry, more, moreStatus } = usePages(initialBook, load, filtersToQuery(asked));
+  const source = useUnsentLedger(load);
+  const { data: book, filtering: waiting, status, reload, retry, more, moreStatus } = usePages(initialBook, source.load, filtersToQuery(asked));
+  const shownWith = useRef(source.key);
+  useEffect(() => {
+    if (shownWith.current === source.key) return;
+    shownWith.current = source.key;
+    reload();
+  }, [source.key, reload]);
   const [newId, setNewId] = useState<string>();
   const showSaved = (entryId?: string) => {
     setNewId(entryId);

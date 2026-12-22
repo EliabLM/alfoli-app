@@ -2,10 +2,10 @@
 
 import { createContext, useContext, useSyncExternalStore, type ReactNode } from 'react';
 
-const OfflineMode = createContext<{ enabled: boolean; owner?: string }>({ enabled: false });
+const OfflineMode = createContext<{ enabled: boolean; owner?: string; appVersion?: string }>({ enabled: false });
 
-export function OfflineModeProvider({ enabled, owner, children }: { enabled: boolean; owner?: string; children: ReactNode }) {
-  return <OfflineMode.Provider value={{ enabled, owner }}>{children}</OfflineMode.Provider>;
+export function OfflineModeProvider({ enabled, owner, appVersion, children }: { enabled: boolean; owner?: string; appVersion?: string; children: ReactNode }) {
+  return <OfflineMode.Provider value={{ enabled, owner, appVersion }}>{children}</OfflineMode.Provider>;
 }
 
 function subscribe(change: () => void) {
@@ -38,4 +38,8 @@ export function useNeedsConnection(): boolean {
   const enabled = useOfflineMode();
   const online = useOnline();
   return enabled && !online;
+}
+
+export function useAppVersion(): string {
+  return useContext(OfflineMode).appVersion ?? 'desconocida';
 }

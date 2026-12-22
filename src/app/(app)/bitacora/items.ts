@@ -1,4 +1,4 @@
-import { summarizeChanges, type AuditIcon, type AuditTone, type Change } from '@/domain/audit';
+import { offlineNote, summarizeChanges, type AuditIcon, type AuditTone, type Change } from '@/domain/audit';
 import type { AuditFilters } from '@/domain/audit-filters';
 import type { Page } from '@/domain/pagination';
 import { clockLabel, localDate, relativeDay } from '@/domain/time';
@@ -23,6 +23,7 @@ export type AuditItem = {
   changes: Change[];
   reversal: Change[] | null;
   summary: string;
+  offline: string | null;
 };
 
 const ROLE = { TREASURER: 'Tesorero', PASTOR: 'Pastor' } as const;
@@ -62,6 +63,7 @@ export function toAuditItem(row: AuditRow, today: string): AuditItem {
     changes: row.changes,
     reversal: row.reversal,
     summary: summarizeChanges(row.changes, row.action),
+    offline: offlineNote(row.deviceAt, row.at),
   };
 }
 

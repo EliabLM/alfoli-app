@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { describeAction, describeChanges, describeReversal, openingSnapshot, summarizeChanges } from './audit';
+import { describeAction, describeChanges, describeReversal, offlineNote, openingSnapshot, summarizeChanges } from './audit';
 
 describe('describeAction', () => {
   it('names an entry by its type, so an income and an expense do not read the same', () => {
@@ -769,5 +769,23 @@ describe('closing the first steps', () => {
       tone: 'other',
       icon: 'check',
     });
+  });
+});
+
+describe('what was recorded without connection, in the log (issue 437)', () => {
+  it('says when it was recorded on the device and when it was sent', () => {
+    expect(offlineNote(new Date('2026-12-20T14:40:00Z'), new Date('2026-12-20T17:15:00Z'))).toBe(
+      'Registrado sin conexión a las 9:40 a. m., enviado a las 12:15 p. m.',
+    );
+  });
+
+  it('names the day it was recorded when it was sent on another day', () => {
+    expect(offlineNote(new Date('2026-12-20T23:50:00Z'), new Date('2026-12-21T13:05:00Z'))).toBe(
+      'Registrado sin conexión el 20-dic-2026 a las 6:50 p. m., enviado a las 8:05 a. m.',
+    );
+  });
+
+  it('has nothing to say of what was recorded with connection', () => {
+    expect(offlineNote(null, new Date('2026-12-21T13:05:00Z'))).toBeNull();
   });
 });

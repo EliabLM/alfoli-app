@@ -29,7 +29,7 @@ import { accountWarnings, overdrawnAccounts, type Warning } from '@/domain/warni
 import type { Db } from '../db';
 import type { Tx } from '../tenancy';
 import { loadAccounts, shareAccounts, withBalances, type AccountWithBalance } from './accounts';
-import { asTreasurer, inChurchOf, orTaken, orThrow, TreasuryError, type WriteContext } from './context';
+import { asTreasurer, inChurchOf, orTaken, orThrow, TreasuryError, type Recorded, type WriteContext } from './context';
 import { loadEntryCatalogs } from './catalogs';
 import { loadFunds, lockSetAsideFunds } from './funds';
 import { loadMembers } from './members';
@@ -287,20 +287,24 @@ async function loadMovementCatalogs(tx: Tx) {
   return { funds: await loadFunds(tx), accounts: await loadAccounts(tx) };
 }
 
-export function recordIncome(db: Db, userId: string, input: IncomeInput & Submitted): Promise<Entry> {
-  return asTreasurer(db, userId, (context) =>
-    recordOnce(
-      context,
-      'income',
-      input,
-      async (entryId) => {
-        await shareAccounts(context.tx, [input.accountId]);
-        const catalogs = await loadMovementCatalogs(context.tx);
-        const { entry } = orThrow(planIncome({ ...catalogs, members: await loadMembers(context.tx) }, input));
-        return saveEntry(context, userId, entry, entryId);
-      },
-      (saved) => saved,
-    ),
+export function recordIncome(db: Db, userId: string, input: IncomeInput & Submitted, recorded: Recorded = {}): Promise<Entry> {
+  return asTreasurer(
+    db,
+    userId,
+    (context) =>
+      recordOnce(
+        context,
+        'income',
+        input,
+        async (entryId) => {
+          await shareAccounts(context.tx, [input.accountId]);
+          const catalogs = await loadMovementCatalogs(context.tx);
+          const { entry } = orThrow(planIncome({ ...catalogs, members: await loadMembers(context.tx) }, input));
+          return saveEntry(context, userId, entry, entryId);
+        },
+        (saved) => saved,
+      ),
+    recorded,
   );
 }
 

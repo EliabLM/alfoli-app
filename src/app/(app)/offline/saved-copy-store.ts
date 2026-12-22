@@ -9,15 +9,17 @@ export const COPY_DATABASE = 'alfoli-copia';
 
 const STORE = 'copias';
 
+export const UNSENT_STORE = 'sin-enviar';
+
 const CURRENT = 'actual';
 
-export const COPY_SCHEMA = 1;
+export const COPY_SCHEMA = 2;
 
 let leaving = false;
 
 type Option = { id: string; name: string };
 
-export type SavedSession = { churchName: string; user: { name: string; email: string }; role: Role; tabs: NavItem[]; more: NavItem[] };
+export type SavedSession = { churchName: string; user: { name: string; email: string }; role: Role; tabs: NavItem[]; more: NavItem[]; appVersion?: string };
 
 export type SavedHome = { savedAt: Date; home: Home; canWrite: boolean };
 
@@ -36,7 +38,7 @@ export type SavedLedger = {
 
 export type SavedCopy = { schema: number; owner: string; session?: SavedSession; home?: SavedHome; ledger?: SavedLedger };
 
-function request<T>(operation: IDBRequest<T>): Promise<T> {
+export function request<T>(operation: IDBRequest<T>): Promise<T> {
   return new Promise((resolve, reject) => {
     operation.onsuccess = () => resolve(operation.result);
     operation.onerror = () => reject(operation.error);
@@ -49,25 +51,26 @@ function openCopies(): Promise<IDBDatabase> {
     const db = opening.result;
     if (db.objectStoreNames.contains(STORE)) db.deleteObjectStore(STORE);
     db.createObjectStore(STORE);
+    if (!db.objectStoreNames.contains(UNSENT_STORE)) db.createObjectStore(UNSENT_STORE);
   };
   return request(opening);
 }
 
-async function copyDatabaseExists(): Promise<boolean> {
+export async function copyDatabaseExists(): Promise<boolean> {
   if (typeof indexedDB.databases !== 'function') return true;
   return (await indexedDB.databases()).some(({ name }) => name === COPY_DATABASE);
 }
 
-async function withStore<T>(mode: IDBTransactionMode, work: (store: IDBObjectStore) => Promise<T>): Promise<T> {
+export async function withStore<T>(mode: IDBTransactionMode, work: (store: IDBObjectStore) => Promise<T>, name = STORE): Promise<T> {
   const db = await openCopies();
   try {
-    const transaction = db.transaction(STORE, mode);
+    const transaction = db.transaction(name, mode);
     const done = new Promise<void>((resolve, reject) => {
       transaction.oncomplete = () => resolve();
       transaction.onerror = () => reject(transaction.error);
       transaction.onabort = () => reject(transaction.error);
     });
-    const result = await work(transaction.objectStore(STORE));
+    const result = await work(transaction.objectStore(name));
     await done;
     return result;
   } finally {
@@ -99,6 +102,13 @@ export async function updateSavedCopy(owner: string, change: (copy: SavedCopy) =
 export async function clearSavedCopy(): Promise<void> {
   if (!(await copyDatabaseExists())) return;
   await request(indexedDB.deleteDatabase(COPY_DATABASE));
+}
+
+export async function clearCopies(): Promise<void> {
+  if (!(await copyDatabaseExists())) return;
+  await withStore('readwrite', async (store) => {
+    store.clear();
+  });
 }
 
 export async function leaveSavedCopy(): Promise<void> {

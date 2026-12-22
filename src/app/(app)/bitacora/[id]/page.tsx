@@ -9,6 +9,7 @@ import { getDb } from '@/server/db';
 import { getAuditEntry } from '@/server/treasury';
 import { BackLink } from '../back-link';
 import { toAuditItem } from '../items';
+import { OfflineNote } from '../offline-note';
 
 export const metadata: Metadata = { title: 'Bitácora' };
 
@@ -44,6 +45,7 @@ export default async function AuditEntryPage({
         <span className="text-sm text-muted-foreground tabular-nums">
           {item.dayText} · {item.time}
         </span>
+        {item.offline && <OfflineNote note={item.offline} />}
       </div>
 
       <div className="flex flex-col gap-0.5 rounded-xl border border-border bg-background px-3.5 py-3">

@@ -33,6 +33,7 @@ const nameChange = toAuditItem(
     what: 'Lucía Vargas Ríos',
     changes: [{ field: 'Nombre', before: 'Lucía Vargas', after: 'Lucía Vargas Ríos' }],
     reversal: null,
+    deviceAt: null,
   },
   '2026-12-14',
 );
@@ -59,6 +60,7 @@ const passwordChange = toAuditItem(
     what: 'Lucía Vargas Ríos',
     changes: [],
     reversal: null,
+    deviceAt: null,
   },
   '2026-12-14',
 );
@@ -178,5 +180,32 @@ describe('Bitácora: pages and filters (#257)', () => {
     expect(screen.queryByRole('table')).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: 'Intentar de nuevo' }));
     expect(asked[1].request).toEqual({ query: 'quien=u-1' });
+  });
+});
+
+const sentLater = toAuditItem(
+  {
+    id: '3',
+    seq: '3',
+    at: new Date('2026-12-20T17:15:00Z'),
+    who: { name: 'Lucía Vargas Ríos', role: 'TREASURER' },
+    action: 'entry.created',
+    entity: 'Entry',
+    label: { sentence: 'registró un movimiento', badge: 'Registró', title: 'Movimiento registrado', tone: 'create', icon: 'money' },
+    what: 'Diezmo · Familia Prueba',
+    changes: [],
+    reversal: null,
+    deviceAt: new Date('2026-12-20T14:40:00Z'),
+  },
+  '2026-12-20',
+);
+
+describe('Bitácora: what was recorded without connection (issue 437)', () => {
+  it('says on the phone and on the computer when it was recorded and when it was sent', () => {
+    render(<AuditView churchName="Iglesia de Prueba" today="2026-12-20" initial={book({ items: [sentLater] })} load={vi.fn()} />);
+
+    const note = 'Registrado sin conexión a las 9:40 a. m., enviado a las 12:15 p. m.';
+    expect(within(screen.getByRole('region', { name: sentLater.dayText })).getByRole('link').textContent).toContain(note);
+    expect(screen.getByRole('table').textContent).toContain(note);
   });
 });

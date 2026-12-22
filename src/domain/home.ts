@@ -51,6 +51,7 @@ export type NextMeeting = {
   } | null;
   open: { id: string; label: string } | null;
   nextStep: string | null;
+  counts: { tithes: number; offerings: number };
 };
 
 export type Balances = {
@@ -79,7 +80,7 @@ export type Home = {
 
 export const FIRST_STEP = 'Registre los diezmos de la quincena y haga el primer conteo.';
 
-function countText(tithes: number, offerings: number): string | null {
+export function pendingCountText(tithes: number, offerings: number): string | null {
   const parts = [
     tithes > 0 && `${tithes} ${tithes === 1 ? 'diezmo' : 'diezmos'}`,
     offerings > 0 && `${offerings} ${offerings === 1 ? 'ofrenda' : 'ofrendas'}`,
@@ -179,6 +180,7 @@ export function home(input: HomeInput): Home {
   const registered = touches(pending);
 
   const isNew = !lastMeetingOf(reconciliations);
+  const counts = { tithes: pendingIncomes(pending, 'TITHE'), offerings: pendingIncomes(pending, 'OFFERING') };
 
   return {
     balances: homeBalances(input, isNew),
@@ -192,11 +194,12 @@ export function home(input: HomeInput): Home {
             tithes: summary.tithes,
             offerings: summary.offerings,
             total: summary.fortnight,
-            count: countText(pendingIncomes(pending, 'TITHE'), pendingIncomes(pending, 'OFFERING')),
+            count: pendingCountText(counts.tithes, counts.offerings),
           }
         : null,
       open: open && { id: open.id, label: `Conciliación en curso: ${open.title}` },
       nextStep: isNew && !open && !registered ? FIRST_STEP : null,
+      counts,
     },
   };
 }

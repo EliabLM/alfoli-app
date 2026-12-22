@@ -20,6 +20,7 @@ export type AuditRow = {
   what: string;
   changes: Change[];
   reversal: Change[] | null;
+  deviceAt: Date | null;
 };
 
 export type AuditPage = Page<AuditRow> & { revision: number; filters: AuditFilters; people: { id: string; name: string }[] };
@@ -110,6 +111,7 @@ async function toRows(tx: Tx, logs: Log[]): Promise<AuditRow[]> {
         ? describeChanges(openingSnapshot(before, loadedOn), openingSnapshot(after, loadedOn), names, log.entity)
         : describeChanges(before, after, names, log.entity),
       reversal: log.action === 'entry.reversed' ? describeReversal(after) : null,
+      deviceAt: log.deviceAt,
     };
   });
 }

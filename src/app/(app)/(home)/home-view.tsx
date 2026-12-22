@@ -2,9 +2,8 @@ import type { ReactNode } from 'react';
 import { BrandMark } from '@/components/brand-mark';
 import type { Home } from '@/domain/home';
 import { CopyTime } from '../offline/copy-time';
-import { BalancesBlock } from './balances';
+import { HomeFigures } from './home-figures';
 import { LastMeetingBlock } from './last-meeting';
-import { NextMeetingBlock } from './next-meeting';
 import { TrendBlock } from './trend';
 
 export function HomeView({
@@ -34,8 +33,7 @@ export function HomeView({
       </header>
       {firstSteps}
       <div className="grid items-start gap-3.5 md:grid-cols-[repeat(auto-fill,minmax(420px,1fr))] md:gap-5">
-        <NextMeetingBlock nextMeeting={nextMeeting} canWrite={canWrite} />
-        <BalancesBlock balances={balances} />
+        <HomeFigures nextMeeting={nextMeeting} balances={balances} canWrite={canWrite} />
         {lastMeeting && <LastMeetingBlock lastMeeting={lastMeeting} />}
         {trend && <TrendBlock trend={trend} />}
       </div>

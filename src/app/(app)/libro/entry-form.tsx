@@ -28,6 +28,7 @@ import type { FormState } from '../form-state';
 import { useFormAction } from '../use-form-action';
 import { useOnAccepted } from '../use-on-answer';
 import type { Reloading } from '../use-reloadable';
+import { useNeedsConnection } from '../offline/offline-mode';
 import { useMemberCatalog } from './member-catalog';
 import { NewMemberDialog } from './new-member-dialog';
 import { LoadFailed } from '../load-state';
@@ -48,7 +49,7 @@ const optionClassName = (marked: boolean, extra: string) =>
     marked ? 'bg-accent shadow-[inset_3px_0_0_var(--primary)]' : 'hover:bg-muted',
     extra,
   );
-const asFund = (fund: FundOption): Fund => ({ ...fund, active: true, restricted: false });
+export const asFund = (fund: FundOption): Fund => ({ ...fund, active: true, restricted: false });
 
 type FundChip = { key: string; label: string; fundId: string; incomeClass: IncomeClass | '' };
 
@@ -398,6 +399,7 @@ export function EntryForm({
   onDone: (state: FormState, another: boolean) => void;
 }) {
   const id = useId();
+  const offline = useNeedsConnection();
   const [incomeState, incomeAction, incomePending] = useFormAction(actions.INCOME, { form: layout === 'page' ? 'entry-edit' : 'income' });
   const [expenseState, expenseAction, expensePending] = useFormAction(actions.EXPENSE, { form: layout === 'page' ? 'entry-edit' : 'expense' });
   const [state, action, pending] =
@@ -524,6 +526,7 @@ export function EntryForm({
                 type="button"
                 role="tab"
                 aria-selected={type === option}
+                disabled={option === 'EXPENSE' && offline}
                 onClick={() => switchType(option)}
                 className={segmentedItemClassName(type === option)}
               >

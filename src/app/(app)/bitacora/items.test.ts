@@ -14,9 +14,17 @@ const row = (entity: string, action: string): AuditRow => ({
   what: 'Baterista: Luis Pérez',
   changes: [],
   reversal: null,
+  deviceAt: null,
 });
 
 describe('toAuditItem', () => {
+  it('says when what was recorded without connection was recorded and when it was sent (issue 437)', () => {
+    const offline = { ...row('Entry', 'entry.created'), at: new Date('2026-12-20T17:15:00Z'), deviceAt: new Date('2026-12-20T14:40:00Z') };
+
+    expect(toAuditItem(offline, '2026-12-20').offline).toBe('Registrado sin conexión a las 9:40 a. m., enviado a las 12:15 p. m.');
+    expect(toAuditItem(row('Entry', 'entry.created'), '2026-12-07').offline).toBeNull();
+  });
+
   it('calls an outflow of a fund a Salida, which is not in the book (issue 170)', () => {
     expect(toAuditItem(row('Outflow', 'outflow.created'), '2026-12-07')).toMatchObject({ subject: 'Salida', inLedger: false });
   });
