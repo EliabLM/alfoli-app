@@ -116,3 +116,19 @@ describe('la leyenda del sobre', () => {
     expect(navigationFor('PASTOR', on).more.map((item) => item.label)).not.toContain('Leyenda del sobre');
   });
 });
+
+describe('Sin enviar en el menú (issue 442)', () => {
+  it('el tesorero lo ve primero en Más solo con el flag offline-mode', () => {
+    const off = navigationFor('TREASURER', new Set()).more.map((item) => item.label);
+    const on = navigationFor('TREASURER', new Set(['offline-mode'])).more;
+
+    expect(off).not.toContain('Sin enviar');
+    expect(on[0]).toMatchObject({ label: 'Sin enviar', href: '/sin-enviar', icon: 'unsent', flag: 'offline-mode' });
+  });
+
+  it('el pastor nunca lo ve', () => {
+    const items = navigationFor('PASTOR', new Set(['offline-mode']));
+
+    expect([...items.tabs, ...items.more].map((item) => item.href)).not.toContain('/sin-enviar');
+  });
+});
