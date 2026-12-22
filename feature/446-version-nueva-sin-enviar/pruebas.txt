@@ -1,0 +1,15 @@
+pruebas.txt: Test Files  4 passed (4)
+pruebas.txt:      Tests  46 passed (46)
+pruebas.txt: Test Files  15 passed (15)
+pruebas.txt:      Tests  101 passed (101)
+pruebas.txt:TSC=0
+pruebas.txt:LINT=0
+unsent-route.spec.ts:12:1 › what is Sin enviar goes to the route of the app, one POST for each, and is recorded once (9.6s)
+e2e-ruta.txt:PW=0
+  ✓  1 [laptop] › e2e/offline-sign-out.spec.ts:24:1 › signing out with unsent asks first: seguir keeps everything, and confirming dele
+  ✓  2 [laptop] › e2e/offline-sign-out.spec.ts:61:1 › when the session expires with unsent, it stays and is sent when the same person 
+  ✓  3 [laptop] › e2e/offline-sign-out.spec.ts:86:1 › another person on that browser never sends what is not theirs, and what stays is
+  ✓  4 [laptop] › e2e/unsent-rejections.spec.ts:97:1 › what the server refuses stays with its reason, the rest is sent, and the menu c
+  ✓  5 [laptop] › e2e/unsent-rejections.spec.ts:131:1 › discarding what was refused removes it from the device and never reaches the b
+  ✘  6 [laptop] › e2e/unsent-route.spec.ts:12:1 › what is Sin enviar goes to the route of the app and never through a Server Action (8
+PW=1
