@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto';
 import {
   distributionLineSnapshot,
   distributionTemplate,
+  distributionText,
   generalBalances,
   isLineId,
   openDistribution,
@@ -14,12 +15,14 @@ import type { Fund } from '@/domain/funds';
 import type { Entry } from '@/domain/ledger';
 import { centsFromDecimal, decimalFromCents, type Cents } from '@/domain/money';
 import type { Reconciliation } from '@/domain/reconciliation';
+import type { Overwritten } from '@/domain/unsent-meeting';
 import { titheProposal } from '@/domain/tithe-of-tithes';
 import type { Db } from '../db';
 import type { Tx } from '../tenancy';
 import { loadAccounts } from './accounts';
 import { loadEntryCatalogs } from './catalogs';
-import { asTreasurer, orThrow, type WriteContext } from './context';
+import { asTreasurer, orThrow, type Recorded, type WriteContext } from './context';
+import { logOverwritten, watching } from './overwritten';
 import { lockReconciliation } from './reconciliations';
 
 export type { DistributionLineItem, OpenDistribution } from '@/domain/distribution';
@@ -114,11 +117,14 @@ async function linesElsewhere(tx: Tx, reconciliationId: string | null, lines: re
   return new Set(found.map((row) => row.id));
 }
 
+const DISTRIBUTION_ACTIONS = ['reconciliation.distributionLineAdded', 'reconciliation.distributionLineChanged', 'reconciliation.distributionLineRemoved'];
+
 export function saveDistribution(
   db: Db,
   userId: string,
   input: { reconciliationId: string; lines: DistributionLineInput[] },
-): Promise<void> {
+  { deviceAt, copyAt }: Recorded = {},
+): Promise<Overwritten | null> {
   return asTreasurer(db, userId, async ({ tx, churchId, log }) => {
     const meeting = await lockReconciliation(tx, input.reconciliationId);
     const stored = meeting ? await loadLines(tx, meeting.id) : [];
@@ -127,8 +133,15 @@ export function saveDistribution(
     const reconciliationId = meeting!.id;
     const row = await tx.reconciliation.findUniqueOrThrow({ where: { id: reconciliationId }, select: { distributionSaved: true } });
     const moved = lines.some((line, position) => stored.findIndex((before) => before.id === line.id) !== position);
-    if (row.distributionSaved && !added.length && !changed.length && !removed.length && !moved) return;
+    if (row.distributionSaved && !added.length && !changed.length && !removed.length && !moved) return null;
 
+    const overwritten = await watching(tx, copyAt, {
+      reconciliationId,
+      part: 'DISTRIBUTION',
+      actions: DISTRIBUTION_ACTIONS,
+      before: distributionText(stored),
+      after: distributionText(lines),
+    });
     const gone = [...removed, ...changed.map(({ before }) => before)].map((line) => line.id);
     await tx.distributionPart.deleteMany({ where: { lineId: { in: gone } } });
     await tx.distributionLine.deleteMany({ where: { id: { in: removed.map((line) => line.id) } } });
@@ -156,7 +169,9 @@ export function saveDistribution(
       });
     }
     for (const line of removed) await log({ ...entry, action: 'reconciliation.distributionLineRemoved', before: distributionLineSnapshot(line) });
-  });
+    await logOverwritten(log, reconciliationId, overwritten);
+    return overwritten;
+  }, { deviceAt });
 }
 
 export const loadClosedLines = loadLines;

@@ -4,6 +4,7 @@ import type { Db } from '../db';
 import { flags } from '../flags';
 import { inActiveChurchOf, inChurchOf, NotAllowedError, TreasuryError } from './context';
 import { recordAccountTransfer, recordExpense, recordIncome } from './ledger';
+import { saveDistribution } from './distribution';
 import { recordMember } from './members';
 import { recordOutflow } from './outflows';
 import { noteAttendees, noteCountedCash, noteRealMoney, openFromDevice, renameReconciliation, resolveMeeting } from './reconciliations';
@@ -16,7 +17,7 @@ export const NOT_YOURS = 'Este registro es de otra sesión: no se envía.';
 
 const KINDS: readonly string[] = ['INCOME', 'EXPENSE', 'ACCOUNT_TRANSFER', 'OUTFLOW', 'MEMBER'];
 
-const MEETING_PARTS: readonly string[] = ['OPEN', 'TITLE', 'ATTENDEES', 'COUNTED_CASH', 'REAL_MONEY'];
+const MEETING_PARTS: readonly string[] = ['OPEN', 'TITLE', 'ATTENDEES', 'COUNTED_CASH', 'REAL_MONEY', 'DISTRIBUTION'];
 
 const isTime = (value: unknown): value is Date => value instanceof Date && !Number.isNaN(value.getTime());
 
@@ -42,7 +43,7 @@ async function receiveMeeting(db: Db, userId: string, { input, deviceAt }: Unsen
       case 'REAL_MONEY':
         return noteRealMoney(db, userId, { ...target, accountId: input.accountId, amount: input.amount, note: input.note }, recorded);
       case 'DISTRIBUTION':
-        return Promise.resolve(null);
+        return saveDistribution(db, userId, { ...target, lines: input.lines }, recorded);
     }
   };
   return { reconciliationId, overwritten: await save() };
