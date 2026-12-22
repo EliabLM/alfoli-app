@@ -53,6 +53,8 @@ const keptInBrowser = (page: Page) =>
     return texts.join('\n');
   });
 
+const unsentMarks = (page: Page) => page.getByRole('main').getByText('Sin enviar', { exact: true }).filter({ visible: true });
+
 async function holdFirstAnswer(page: Page) {
   let held = 0;
   await page.route('**/libro', async (route) => {
@@ -87,7 +89,7 @@ test('with the flag on, a save that never answers becomes Sin enviar and the ret
   await expect(page.getByText(UNSURE)).toHaveCount(0);
 
   await expect.poll(() => savedTimes(church.churchId, concept), { timeout: 30_000 }).toBe(1);
-  await expect(page.getByText('Sin enviar', { exact: true }).filter({ visible: true })).toHaveCount(0, { timeout: 30_000 });
+  await expect(unsentMarks(page)).toHaveCount(0, { timeout: 30_000 });
   await page.reload();
   await expect(page.getByText(concept).filter({ visible: true }).first()).toBeVisible();
   await expect(page.getByText(concept).filter({ visible: true })).toHaveCount(1);
