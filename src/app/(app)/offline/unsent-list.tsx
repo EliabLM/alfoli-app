@@ -4,10 +4,11 @@ import { useMemo, useState, type ReactNode } from 'react';
 import Link from 'next/link';
 import { Check, CircleAlert, CloudOff, Loader2, Pencil, Trash2 } from 'lucide-react';
 import type { ExpenseInput } from '@/domain/ledger';
-import type { Member } from '@/domain/members';
+import { MEMBER_TYPE_LABELS, type Member, type MemberType } from '@/domain/members';
 import { formatPesos, parsePesos } from '@/domain/money';
 import { clockLabel } from '@/domain/time';
 import type { MeetingPart } from '@/domain/unsent-meeting';
+import { heldBy, unsentMembers } from '@/domain/unsent-member';
 import type { UnsentAccountTransfer, UnsentExpense, UnsentIncome, UnsentInput, UnsentOutflow } from '@/domain/unsent';
 import { Button } from '@/components/ui/button';
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from '@/components/ui/sheet';
@@ -91,6 +92,10 @@ export function unsentSummary(item: StoredUnsent, { funds, accounts, members, li
     };
   }
   if (item.kind === 'MEETING') return meetingSummary(item.input, accountName, whenLabel(item));
+  if (item.kind === 'MEMBER') {
+    const type = MEMBER_TYPE_LABELS[item.input.type as MemberType];
+    return { who: item.input.name, amount: '', tone: 'neutral' as const, detail: ['Miembro nuevo', type].filter(Boolean).join(' · ') };
+  }
   const { input } = item;
   const member = members.find((candidate) => candidate.id === input.memberId);
   const kind = CLASS_LABEL[input.incomeClass as keyof typeof CLASS_LABEL] ?? 'Ingreso';
@@ -357,6 +362,12 @@ function Row({ item, catalogs, number, children }: { item: StoredUnsent; catalog
   );
 }
 
+function HeldNote({ item, items }: { item: StoredUnsent; items: readonly StoredUnsent[] }) {
+  const holder = heldBy(item, items);
+  if (holder?.kind !== 'MEMBER') return null;
+  return <p className="text-[13px] text-warning">{`En espera del miembro «${holder.input.name}».`}</p>;
+}
+
 const STATUS_CLASS = 'inline-flex w-fit items-center gap-1 rounded-full px-2.5 py-0.5 text-xs font-semibold';
 
 function SendingStatus({ place, refused }: { place: Place; refused: boolean }) {
@@ -394,8 +405,10 @@ function EmptyList() {
   );
 }
 
-export function UnsentList(catalogs: UnsentCatalogs) {
+export function UnsentList(given: UnsentCatalogs) {
   const { items, sending, discard } = useUnsent();
+  const waitingMembers = useMemo(() => unsentMembers(items), [items]);
+  const catalogs = useMemo(() => ({ ...given, members: [...given.members, ...waitingMembers.filter(({ id }) => !given.members.some((member) => member.id === id))] }), [given, waitingMembers]);
   const ready = useUnsentReady();
   const [correcting, setCorrecting] = useState<string | null>(null);
   const [discarding, setDiscarding] = useState<string | null>(null);
@@ -433,7 +446,7 @@ export function UnsentList(catalogs: UnsentCatalogs) {
                     <Button asChild>
                       <Link href={RECONCILIATION_HREF}>Ir a la Conciliación</Link>
                     </Button>
-                  ) : (
+                  ) : item.kind === 'MEMBER' ? null : (
                     <Button onClick={() => setCorrecting(item.submissionId)}>
                       <Pencil aria-hidden="true" />
                       Corregir y reenviar
@@ -475,11 +488,14 @@ export function UnsentList(catalogs: UnsentCatalogs) {
                   <CloudOff aria-hidden="true" className="size-3" />
                   Sin enviar
                 </UnsentChip>
+                <HeldNote item={item} items={items} />
                 <div className="flex flex-wrap items-center gap-2">
-                  <Button variant="outline" onClick={() => setCorrecting(item.submissionId)}>
-                    <Pencil aria-hidden="true" />
-                    Corregir
-                  </Button>
+                  {item.kind !== 'MEMBER' && (
+                    <Button variant="outline" onClick={() => setCorrecting(item.submissionId)}>
+                      <Pencil aria-hidden="true" />
+                      Corregir
+                    </Button>
+                  )}
                   <Button variant="ghost" className="text-destructive hover:bg-destructive-soft" onClick={() => setDiscarding(item.submissionId)}>
                     <Trash2 aria-hidden="true" />
                     Borrar

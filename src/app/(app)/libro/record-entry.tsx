@@ -16,6 +16,7 @@ import { KeptUnsentNote, UnsentSaved, useRecordUnsent } from '../offline/record-
 import { useSendOnce } from '../use-send-once';
 import { recordExpenseAction, recordIncomeAction } from './actions';
 import { proposedAccount, type AccountOption } from './account-picker';
+import { useMemberCatalog } from './member-catalog';
 import { asFund, EntryForm, type EntryKind, type FundOption } from './entry-form';
 import { AccountTransferForm } from './transfer-forms';
 
@@ -49,7 +50,8 @@ function NewEntryForm({ onEarlier, ...props }: Omit<ComponentProps<typeof EntryF
   const ministries = useMemo(() => asCatalog(props.ministries), [props.ministries]);
   const lineItems = useMemo(() => asCatalog(props.lineItems), [props.lineItems]);
   const keeping = useOfflineMode();
-  const unsent = useRecordUnsent({ funds, accounts: props.accounts, members: props.members, ministries, lineItems });
+  const [members] = useMemberCatalog(props.members);
+  const unsent = useRecordUnsent({ funds, accounts: props.accounts, members, ministries, lineItems });
   const income = useSendOnce(recordIncomeAction, onEarlier, keeping ? unsent.INCOME : undefined);
   const expense = useSendOnce(recordExpenseAction, onEarlier, keeping ? unsent.EXPENSE : undefined);
   const actions = { INCOME: offline ? unsent.INCOME : income, EXPENSE: offline ? unsent.EXPENSE : expense };

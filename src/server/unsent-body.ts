@@ -38,6 +38,8 @@ function inputFromBrowser(kind: string, input: Record<string, unknown>) {
       return { ...common, fromAccountId: text(input.fromAccountId), toAccountId: text(input.toAccountId) };
     case 'OUTFLOW':
       return common;
+    case 'MEMBER':
+      return { name: text(input.name), type: text(input.type) };
     default:
       return {
         ...common,

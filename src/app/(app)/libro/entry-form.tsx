@@ -29,6 +29,7 @@ import { useFormAction } from '../use-form-action';
 import { useOnAccepted } from '../use-on-answer';
 import type { Reloading } from '../use-reloadable';
 import { useMemberCatalog } from './member-catalog';
+import { UnsentChip } from '../offline/unsent-chip';
 import { NewMemberDialog } from './new-member-dialog';
 import { LoadFailed } from '../load-state';
 import { TitheTotalsCard } from './tithe-totals';
@@ -242,6 +243,7 @@ export function MemberPicker({
       ) : member ? (
         <div className="flex h-12 items-center gap-2 rounded-lg border border-primary bg-accent pr-1.5 pl-3">
           <span className="min-w-0 flex-1 truncate text-base font-semibold text-primary">{member.name}</span>
+          {member.unsent && <UnsentChip>Sin enviar</UnsentChip>}
           <button
             type="button"
             aria-label="Cambiar miembro"
@@ -308,6 +310,7 @@ export function MemberPicker({
               >
                 <span className="min-w-0 break-words">{candidate.name}</span>
                 <span className="shrink-0 text-muted-foreground">· {memberTypeWord(candidate.type)}</span>
+                {candidate.unsent && <UnsentChip>Sin enviar</UnsentChip>}
               </button>
             ))}
             {offersNew && (

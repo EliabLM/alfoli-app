@@ -5,6 +5,8 @@ import { useId, useState, type FormEvent, type RefObject } from 'react';
 import { flushSync } from 'react-dom';
 import { Loader2 } from 'lucide-react';
 import { findSameName, MEMBER_TYPE_LABELS, MEMBER_TYPES, memberTypeWord, planNewMember, type Member, type MemberType } from '@/domain/members';
+import type { UnsentMember } from '@/domain/unsent';
+import { planUnsentMember } from '@/domain/unsent-member';
 import { normalizeName } from '@/domain/user-name';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog';
@@ -16,6 +18,9 @@ import { INITIAL_FORM_STATE } from '../form-state';
 import { createMemberAction, loadMembersAction } from '../miembros/actions';
 import { MEMBER_NAME_HELP } from '../miembros/member-name-help';
 import { MEMBER_TYPE_ICONS } from '../miembros/member-type-icons';
+import { useAppVersion, useNeedsConnection, useOfflineMode } from '../offline/offline-mode';
+import { NOT_KEPT } from '../offline/record-unsent';
+import { useUnsent } from '../offline/unsent';
 import { NO_ANSWER } from '../or-offline';
 import { reported } from '../save-reports';
 import { useWaiting } from '../use-waiting';
@@ -45,6 +50,22 @@ export function NewMemberDialog({
   const [same, setSame] = useState<Member | null>(null);
   const [picked, setPicked] = useState<{ member: Member; created: boolean } | null>(null);
   const [pending, run] = useWaiting();
+  const keeping = useOfflineMode();
+  const offline = useNeedsConnection();
+  const appVersion = useAppVersion();
+  const { recordMember } = useUnsent();
+
+  async function keepUnsent() {
+    const item: UnsentMember = { kind: 'MEMBER', submissionId: crypto.randomUUID(), deviceAt: new Date(), appVersion, input: { name, type } };
+    const planned = planUnsentMember(members, item);
+    if (!planned.ok) return setError(planned.errors.join(' '));
+    try {
+      await recordMember(item, planned.member);
+    } catch {
+      return setError(NOT_KEPT);
+    }
+    finish(planned.member, true);
+  }
 
   function finish(member: Member, created: boolean) {
     setPicked({ member, created });
@@ -59,6 +80,7 @@ export function NewMemberDialog({
     const repeated = findSameName(members, name);
     if (repeated) return setSame(repeated);
     const data = new FormData(event.currentTarget);
+    if (offline) return run(keepUnsent);
     run(async () => {
       try {
         const state = await reported('member-new', () => createMemberAction(INITIAL_FORM_STATE, data));
@@ -72,6 +94,7 @@ export function NewMemberDialog({
         onCreated(taken);
         setSame(taken);
       } catch (failure) {
+        if (keeping) return keepUnsent();
         setError(failure instanceof NoAnswerError ? NO_ANSWER : NOT_CREATED);
       }
     });

@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import {
+  findSameName,
   planMemberActive,
   planMemberClaim,
   planMemberUpdate,
@@ -18,7 +19,7 @@ import { localDate } from '@/domain/time';
 import { flags } from '../flags';
 import type { Db } from '../db';
 import type { Tx } from '../tenancy';
-import { asTreasurer, changedFields, inChurchOf, orThrow, orTaken, type WriteContext } from './context';
+import { asTreasurer, changedFields, inChurchOf, orThrow, orTaken, TreasuryError, type Recorded, type WriteContext } from './context';
 
 const NAME_TAKEN = 'Ya hay un miembro con ese nombre.';
 
@@ -110,6 +111,32 @@ export function createMember(db: Db, userId: string, input: { name: string; type
     await log({ action: 'member.created', entity: 'Member', entityId: member.id, after: memberSnapshot(member) });
     return member;
   });
+}
+
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+export const MEMBER_NOT_SENDABLE = 'Este miembro no se puede enviar: vuelva a crearlo.';
+
+export function recordMember(db: Db, userId: string, input: { id: string; name: string; type: string }, recorded: Recorded = {}): Promise<Member> {
+  return asTreasurer(
+    db,
+    userId,
+    async ({ tx, churchId, log }) => {
+      if (!UUID.test(input.id)) throw new TreasuryError([MEMBER_NOT_SENDABLE]);
+      const members = await loadMembers(tx);
+      const saved = members.find((candidate) => candidate.id === input.id);
+      if (saved) return saved;
+      const same = findSameName(members, input.name);
+      if (same?.active) return same;
+      const { member: planned } = orThrow(planNewMember(members, input));
+      const member = toMember(
+        await orTaken(NAME_TAKEN, () => tx.member.create({ data: { id: input.id, churchId, ...planned }, select: MEMBER_FIELDS })),
+      );
+      await log({ action: 'member.created', entity: 'Member', entityId: member.id, after: memberSnapshot(member) });
+      return member;
+    },
+    recorded,
+  );
 }
 
 async function saveChange(
