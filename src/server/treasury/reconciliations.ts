@@ -372,6 +372,18 @@ async function create(
 
 const alreadyOpen = (error: unknown) => error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2002';
 
+type UniqueViolationMeta = { target?: unknown; driverAdapterError?: { cause?: { constraint?: { index?: string } } } };
+
+const ONE_OPEN_PER_CHURCH = 'reconciliations_one_open_per_church';
+
+function collidedWithOpenOne(error: unknown): boolean {
+  if (!alreadyOpen(error)) return false;
+  const meta = (error as Prisma.PrismaClientKnownRequestError).meta as UniqueViolationMeta | undefined;
+  const target = meta?.target;
+  const names = [meta?.driverAdapterError?.cause?.constraint?.index, ...(Array.isArray(target) ? target : [target])];
+  return names.includes(ONE_OPEN_PER_CHURCH);
+}
+
 async function open(
   db: Db,
   userId: string,
@@ -411,6 +423,7 @@ export async function openFromDevice(
   userId: string,
   input: { reconciliationId: string; title: string },
   recorded: Required<Recorded>,
+  retried = false,
 ): Promise<DeviceOpening> {
   const { deviceAt } = recorded;
   const typed = input.title.trim();
@@ -436,7 +449,8 @@ export async function openFromDevice(
     },
     { deviceAt },
   ).catch((error: unknown) => {
-    if (alreadyOpen(error)) return openFromDevice(db, userId, input, recorded).then(() => null);
+    if (collidedWithOpenOne(error) && !retried) return openFromDevice(db, userId, input, recorded, true).then(() => null);
+    if (alreadyOpen(error)) throw new TreasuryError(['La conciliación no existe.']);
     throw error;
   });
   if (!joined) {
