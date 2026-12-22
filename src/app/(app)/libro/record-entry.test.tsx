@@ -1,5 +1,7 @@
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { ANSWER_LIMIT } from '../answer-limit';
+import { UNSURE_IF_SAVED } from '../or-offline';
 import { OfflineModeProvider } from '../offline/offline-mode';
 import { UnsentProvider } from '../offline/unsent';
 import type { StoredUnsent } from '../offline/unsent-store';
@@ -262,5 +264,50 @@ describe('registrar un ingreso sin red (issue 437)', () => {
 
     expect(screen.getByRole<HTMLButtonElement>('tab', { name: 'Gasto' }).disabled).toBe(true);
     expect(screen.getByRole<HTMLButtonElement>('tab', { name: 'Trasladar entre cuentas' }).disabled).toBe(true);
+  });
+});
+
+describe('un ingreso que no responde con el modo sin conexión (issue 441)', () => {
+  const OWNER = 'iglesia-1:persona-1';
+
+  function openOnline(enabled: boolean) {
+    saved.lists = new Map();
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    vi.mocked(recordIncomeAction).mockReset().mockImplementation(() => new Promise(() => undefined));
+    render(
+      <OfflineModeProvider enabled={enabled} owner={enabled ? OWNER : undefined} appVersion="build-1">
+        <UnsentProvider>{provider(undefined, true)}</UnsentProvider>
+      </OfflineModeProvider>,
+    );
+    const form = within(screen.getByRole('form', { name: 'Registrar ingreso' }));
+    fireEvent.click(form.getByRole('checkbox', { name: 'Anónimo' }));
+    fireEvent.change(form.getByLabelText('Monto'), { target: { value: '50000' } });
+    fireEvent.click(form.getByRole('button', { name: 'Guardar ingreso' }));
+    return form;
+  }
+
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  it('pasa a Sin enviar con el mismo identificador de envío y lo dice', async () => {
+    openOnline(true);
+    await vi.advanceTimersByTimeAsync(ANSWER_LIMIT);
+
+    await vi.waitFor(() => expect(saved.lists.get(OWNER)).toHaveLength(1));
+    const [kept] = saved.lists.get(OWNER)!;
+    const sent = vi.mocked(recordIncomeAction).mock.calls[0][1].get('submissionId');
+    expect(kept.submissionId).toBe(sent);
+    expect(kept.entry).toMatchObject({ id: sent, type: 'INCOME', amount: 5_000_000n });
+    expect((await screen.findByText(/Quedó sin enviar en este/)).textContent).toContain('Se envía solo al volver la red.');
+    expect(screen.queryByText(/pudo quedar guardado|No sabemos si se guardó/)).toBeNull();
+  });
+
+  it('sigue con el aviso de hoy cuando el modo sin conexión está apagado', async () => {
+    const form = openOnline(false);
+    await vi.advanceTimersByTimeAsync(ANSWER_LIMIT);
+
+    expect((await form.findByRole('alert')).textContent).toBe(UNSURE_IF_SAVED);
+    expect(saved.lists.get(OWNER)).toBeUndefined();
   });
 });

@@ -93,6 +93,18 @@ describe('receiving what was recorded without connection (issue 437)', () => {
     expect(await deviceTimes(a.churchId)).toHaveLength(1);
   });
 
+  it('records once when the first send did arrive and the retry comes from Sin enviar (issue 441)', async () => {
+    const item = tithe();
+    const arrived = await recordIncome(db, a.treasurerId, { ...item.input, submissionId: item.submissionId });
+
+    const retry = await receive(a, a.treasurerId, item);
+
+    expect(retry).toEqual({ sent: true, entryId: arrived.id });
+    const { rows } = await getLedger(db, a.treasurerId);
+    expect(rows).toMatchObject([{ id: arrived.id, concept: 'Diezmo', amount: 12_000_000n }]);
+    expect(await deviceTimes(a.churchId)).toHaveLength(1);
+  });
+
   it('records them in the order they arrive', async () => {
     const items = [tithe({ amount: '10.000' }), tithe({ incomeClass: 'OFFERING', memberId: '', concept: 'Ofrenda del culto', amount: '20.000' }), tithe({ anonymous: true, memberId: '', amount: '30.000' })];
 

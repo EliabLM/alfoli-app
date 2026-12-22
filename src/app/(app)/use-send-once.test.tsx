@@ -125,3 +125,54 @@ describe('un envío que venció sin respuesta (issue 338)', () => {
     expect(ids[3]).not.toBe(ids[0]);
   });
 });
+
+describe('un envío sin respuesta que se guarda como Sin enviar (issue 441)', () => {
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  const KEPT: FormState = { error: null, done: 5, unsent: true };
+
+  function withKeep(keep: (state: FormState, form: FormData) => Promise<FormState>) {
+    vi.useFakeTimers();
+    const ids: string[] = [];
+    const { result } = renderHook(() =>
+      useSendOnce(
+        (_state, form) => {
+          ids.push(String(form.get('submissionId')));
+          return new Promise(() => undefined);
+        },
+        undefined,
+        keep,
+      ),
+    );
+    return { ids, submit: () => result.current(INITIAL_FORM_STATE, new FormData()) };
+  }
+
+  it('lo guarda con el mismo identificador y el siguiente envío lleva otro', async () => {
+    const kept: string[] = [];
+    const { ids, submit } = withKeep(async (_state, form) => {
+      kept.push(String(form.get('submissionId')));
+      return KEPT;
+    });
+
+    const first = submit();
+    await vi.advanceTimersByTimeAsync(ANSWER_LIMIT);
+
+    expect(await first).toEqual(KEPT);
+    expect(kept).toEqual([ids[0]]);
+    void submit();
+    expect(ids[1]).not.toBe(ids[0]);
+  });
+
+  it('si no se pudo guardar en el dispositivo, queda el aviso y el mismo identificador', async () => {
+    const { ids, submit } = withKeep(async () => ({ error: 'No se pudo guardar en este dispositivo.', done: 0 }));
+
+    const first = submit();
+    await vi.advanceTimersByTimeAsync(ANSWER_LIMIT);
+
+    expect(await first).toEqual({ error: UNSURE_IF_SAVED, done: 0, offline: true, expired: true });
+    void submit();
+    expect(ids[1]).toBe(ids[0]);
+  });
+});

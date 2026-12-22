@@ -23,7 +23,7 @@ export function useRecordUnsent(funds: readonly Fund[], accounts: readonly Money
   return async (_state, form) => {
     const item: Unsent = {
       kind: 'INCOME',
-      submissionId: crypto.randomUUID(),
+      submissionId: text(form, 'submissionId') || crypto.randomUUID(),
       deviceAt: new Date(),
       appVersion,
       input: {
