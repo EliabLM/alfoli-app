@@ -11,7 +11,7 @@ export type LegalTextType = (typeof LEGAL_TEXT_TYPES)[number];
 
 export type LegalRole = 'TREASURER' | 'PASTOR';
 
-export const LEGAL_TEXT_VERSIONS: Record<LegalTextType, string> = { TERMS: '1', ALFOLI_NOTICE: '1', CHURCH_NOTICE: '1' };
+export const LEGAL_TEXT_VERSIONS: Record<LegalTextType, string> = { TERMS: '1', ALFOLI_NOTICE: '1', CHURCH_NOTICE: '2' };
 
 export const LEGAL_TEXT_PUBLISHED = 'diciembre de 2026';
 

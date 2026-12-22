@@ -166,7 +166,8 @@ describe('reading', () => {
 
     expect(screen.queryAllByRole('checkbox')).toHaveLength(0);
     expect(screen.queryByRole('button', { name: /Aceptar|Entendido/ })).toBeNull();
-    expect(screen.getAllByText('Aceptado el 18 dic 2026 · versión 1')).toHaveLength(3);
+    expect(screen.getAllByText('Aceptado el 18 dic 2026 · versión 1')).toHaveLength(2);
+    expect(screen.getAllByText('Aceptado el 18 dic 2026 · versión 2')).toHaveLength(1);
   });
 
   it('opens the full text with the church data marked, and closes it with «Volver»', () => {

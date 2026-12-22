@@ -88,7 +88,8 @@ test('the treasurer of a church in review opens the three texts they accepted, w
   await expect(list).toContainText('Términos de servicio y contrato de transmisión');
   await expect(list).toContainText('Aviso de privacidad de Alfolí');
   await expect(list).toContainText(`Aviso de privacidad de ${church.name}`);
-  await expect(list.getByText(/^Versión 1 · Aceptado el \d{1,2} de \w+ de \d{4}$/)).toHaveCount(3);
+  await expect(list.getByText(/^Versión 1 · Aceptado el \d{1,2} de \w+ de \d{4}$/)).toHaveCount(2);
+  await expect(list.getByText(/^Versión 2 · Aceptado el \d{1,2} de \w+ de \d{4}$/)).toHaveCount(1);
   await expectNoSidewaysScroll(page);
 
   await list.getByRole('button', { name: /Leer el texto completo.*Aviso de privacidad de Alfolí/ }).click();

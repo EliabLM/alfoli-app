@@ -92,7 +92,7 @@ describe('what the in-review screen adds', () => {
     expect(extras.acceptedTexts?.map((text) => [text.type, text.version, text.readable])).toEqual([
       ['TERMS', '1', true],
       ['ALFOLI_NOTICE', '1', true],
-      ['CHURCH_NOTICE', '1', true],
+      ['CHURCH_NOTICE', '2', true],
     ]);
     expect(extras.acceptedTexts?.[2].title).toBe('Aviso de privacidad de Iglesia Pendiente');
     expect(extras.acceptedTexts?.[0].acceptedOn).toMatch(/^\d{1,2} de \w+ de \d{4}$/);

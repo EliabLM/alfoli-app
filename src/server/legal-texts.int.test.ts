@@ -66,7 +66,7 @@ describe('acceptLegalTexts', () => {
     expect(saved.map((row) => row.text_type).sort()).toEqual([...everything].sort());
     for (const row of saved) {
       expect(row.user_id).toBe(a.treasurerId);
-      expect(row.text_version).toBe('1');
+      expect(row.text_version).toBe(LEGAL_TEXT_VERSIONS[row.text_type as keyof typeof LEGAL_TEXT_VERSIONS]);
       expect(row.accepted_at.getTime()).toBeGreaterThanOrEqual(before - 1000);
     }
     expect(saved.filter((row) => row.represents_church).map((row) => row.text_type)).toEqual(['TERMS']);

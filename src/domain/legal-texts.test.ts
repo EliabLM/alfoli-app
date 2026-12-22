@@ -54,7 +54,7 @@ const allAccepted = LEGAL_TEXT_TYPES.map((type) => accepted(type, LEGAL_TEXT_VER
 describe('the three texts', () => {
   it('each one has its own version', () => {
     expect(LEGAL_TEXT_TYPES).toEqual(['TERMS', 'ALFOLI_NOTICE', 'CHURCH_NOTICE']);
-    for (const type of LEGAL_TEXT_TYPES) expect(LEGAL_TEXT_VERSIONS[type]).toBe('1');
+    expect(LEGAL_TEXT_VERSIONS).toEqual({ TERMS: '1', ALFOLI_NOTICE: '1', CHURCH_NOTICE: '2' });
   });
 
   it('has a card per text, with the church name in the church notice', () => {
@@ -77,7 +77,7 @@ describe('the three texts', () => {
     expect(plain(renderLegalText('CHURCH_NOTICE', fields))).toContain('Son datos sensibles y darlos es voluntario.');
     for (const type of LEGAL_TEXT_TYPES) {
       expect(plain(renderLegalText(type, fields))).not.toMatch(/provisional/i);
-      expect(plain(renderLegalText(type, fields))).toContain('Versión 1');
+      expect(plain(renderLegalText(type, fields))).toContain(`Versión ${LEGAL_TEXT_VERSIONS[type]},`);
     }
   });
 
@@ -92,6 +92,21 @@ describe('the three texts', () => {
 
 describe('filling the church notice', () => {
   const notice = () => renderLegalText('CHURCH_NOTICE', fields);
+
+  it('says the device keeps a copy of the data of the church, with member names and amounts, and the Sin enviar', () => {
+    const text = plain(notice());
+    expect(text).toContain('Copia en el dispositivo.');
+    expect(text).toContain('modo sin conexión');
+    expect(text).toContain('en el dispositivo de quien lo use, tesorero o pastor, una copia');
+    expect(text).toContain('una copia de los datos de la iglesia, incluidos los nombres de los miembros y los montos');
+    expect(text).toContain('lo que está Sin enviar');
+    expect(text).toContain('Se borran al cerrar sesión.');
+  });
+
+  it('does not put the copy on the device in the other two texts', () => {
+    expect(plain(renderLegalText('TERMS', fields))).not.toContain('Copia en el dispositivo.');
+    expect(plain(renderLegalText('ALFOLI_NOTICE', fields))).not.toContain('Copia en el dispositivo.');
+  });
 
   it('puts the church data where the template has fields, marked as the church data', () => {
     const text = plain(notice());
@@ -187,6 +202,11 @@ describe('pendingLegalTexts', () => {
     expect(pendingLegalTexts('TREASURER', old)).toEqual(['ALFOLI_NOTICE']);
   });
 
+  it('asks only the church notice of whoever accepted the first version of the three', () => {
+    const first = LEGAL_TEXT_TYPES.map((type) => accepted(type, '1'));
+    expect(pendingLegalTexts('TREASURER', first)).toEqual(['CHURCH_NOTICE']);
+  });
+
   it('asks the pastor for nothing: the pastor only reads', () => {
     expect(pendingLegalTexts('PASTOR', [])).toEqual([]);
   });
@@ -269,7 +289,7 @@ describe('acceptedTextLines', () => {
   it('lists the three texts with the version and the day the treasurer accepted them', () => {
     const lines = acceptedTextLines(
       [
-        { type: 'CHURCH_NOTICE', version: '1', acceptedAt: at('2026-12-18T15:00:00-05:00') },
+        { type: 'CHURCH_NOTICE', version: '2', acceptedAt: at('2026-12-18T15:00:00-05:00') },
         { type: 'TERMS', version: '1', acceptedAt: at('2026-12-18T15:00:00-05:00') },
         { type: 'ALFOLI_NOTICE', version: '1', acceptedAt: at('2026-12-18T15:00:00-05:00') },
       ],
@@ -282,7 +302,8 @@ describe('acceptedTextLines', () => {
       'Aviso de privacidad de Alfolí',
       'Aviso de privacidad de Casa de Oración Ejemplo',
     ]);
-    expect(lines.every((line) => line.version === '1' && line.acceptedOn === '18 de diciembre de 2026')).toBe(true);
+    expect(lines.map((line) => line.version)).toEqual(['1', '1', '2']);
+    expect(lines.every((line) => line.acceptedOn === '18 de diciembre de 2026')).toBe(true);
     expect(lines.every((line) => line.readable)).toBe(true);
   });
 

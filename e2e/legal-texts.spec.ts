@@ -101,7 +101,8 @@ test('the treasurer accepts the three texts, each with its own checkbox, and fin
 
   await goTo(page, 'Textos legales');
   await expect(page.getByRole('heading', { name: 'Textos legales', level: 1 })).toBeVisible();
-  await expect(page.getByText(/Aceptado el .* · versión 1/)).toHaveCount(3);
+  await expect(page.getByText(/Aceptado el .* · versión 1/)).toHaveCount(2);
+  await expect(page.getByText(/Aceptado el .* · versión 2/)).toHaveCount(1);
   await expect(page.getByRole('checkbox')).toHaveCount(0);
   await expectNoSidewaysScroll(page);
 
@@ -132,7 +133,8 @@ test('when one text changes, only that one is asked again', async ({ page }, tes
   await expect(page.getByRole('heading', { name: 'Cambió un texto' })).toBeVisible();
   await expect(page.getByText('Versión nueva', { exact: true })).toBeVisible();
   await expect(page.getByRole('checkbox')).toHaveCount(1);
-  await expect(page.getByText(/Aceptado el .* · versión 1/)).toHaveCount(2);
+  await expect(page.getByText(/Aceptado el .* · versión 1/)).toHaveCount(1);
+  await expect(page.getByText(/Aceptado el .* · versión 2/)).toHaveCount(1);
   await expectNoSidewaysScroll(page);
   await page.getByRole('button', { name: 'Aceptar la versión nueva' }).click();
   await expect(page.getByRole('alert').filter({ hasText: 'Falta marcar' })).toHaveText('Falta marcar: Aviso de privacidad de Alfolí.');
