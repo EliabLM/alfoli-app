@@ -157,7 +157,7 @@ Antes de trabajar, lee `GLOSSARY.md` y `docs/agents/` (issue tracker, etiquetas 
 | Aviso al cerrar sesión | `SignOutNotice` (`useSignOut`, `leaveSavedCopy`; el dueño del envío va a `receiveUnsent`; ADR 0094) |
 | Rechazado (de lo Sin enviar) | `rejected` (`errors` de `UnsentItem`; `unsentCounts`, `correctUnsent`, `discardUnsent`; página `/sin-enviar`, `UnsentList`, `UnsentBadge`; ADR 0094) |
 | Por enviar (lo que espera, de lo Sin enviar) | `waiting` (`unsentCounts`; sección «Por enviar» de `UnsentList`; `Sending.batch`, `SENDING_NOW`; botones Corregir y Borrar; ADR 0097) |
-| Parte (de la conciliación) | `MeetingPart` (`UnsentMeeting`, tipo `MEETING` de `Unsent`; `keepLastPart`, `meetingWithUnsent`, `planMeetingPart`, `copyAt`; `closeBlock`; unión `reconciliation.joined`, `openFromDevice`; ADR 0096) |
+| Parte (de la conciliación) | `MeetingPart` (`UnsentMeeting`, tipo `MEETING` de `Unsent`; `keepLastPart`, `meetingWithUnsent`, `planMeetingPart`, `copyAt`; `closeBlock`; el reparto entero, `DISTRIBUTION`; unión `reconciliation.joined`, `openFromDevice`; ADR 0096) |
 | Cambio pisado | `Overwritten` (`findOverwritten`, `logOverwritten`, `OverwrittenNotices`; acción `reconciliation.changeOverwritten`; ADR 0096) |
 | Presentes anotados | `noteAttendees` (acción `reconciliation.attendeesNoted`) |
 | Hora del dispositivo | `deviceAt` (columna `device_at` de `AuditLog`; `offlineNote`) |
