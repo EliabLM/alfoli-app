@@ -1,0 +1,13 @@
+service workers: http://127.0.0.1:3201/sw.js
+cachés: alfoli-app-YFAcV6K3X_z1QjNEgtqBg
+  alfoli-app-YFAcV6K3X_z1QjNEgtqBg: 43 archivos; fuera de /_next/static: /sin-conexion
+bases IndexedDB: alfoli-copia
+  alfoli-copia/copias/06650046-ab5f-4823-8c47-55ffbe837b11:c863255c-77b2-46d8-b3a2-d6bf1e1b7ad0: esquema 1, partes session, home, ledger
+    sesión: Iglesia Monte de Prueba · Ana Prueba · TREASURER
+    inicio guardado a las 2026-12-22T01:28:38.860Z: saldo general 57970000 centavos
+    libro guardado a las 2026-12-22T01:28:41.833Z, revisión 14: 4 filas (4 pendientes)
+      2026-12-20 Pago de energía -18230000 saldo -18230000
+      2026-12-20 Ofrenda de la vigilia 30000000 saldo 11770000
+      2026-12-21 Ofrenda del culto 41200000 saldo 52970000
+      2026-12-21 Ofrenda por transferencia 5000000 saldo 57970000
+  alfoli-copia/copias/actual = 06650046-ab5f-4823-8c47-55ffbe837b11:c863255c-77b2-46d8-b3a2-d6bf1e1b7ad0
