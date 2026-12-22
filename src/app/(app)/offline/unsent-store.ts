@@ -1,8 +1,7 @@
-import type { Entry } from '@/domain/ledger';
-import type { Unsent } from '@/domain/unsent';
+import type { UnsentItem } from '@/domain/unsent';
 import { copyDatabaseExists, request, UNSENT_STORE, withStore } from './saved-copy-store';
 
-export type StoredUnsent = Unsent & { entry: Entry; errors?: string[] };
+export type StoredUnsent = UnsentItem;
 
 const inUnsent = <T>(mode: IDBTransactionMode, work: (store: IDBObjectStore) => Promise<T>) => withStore(mode, work, UNSENT_STORE);
 

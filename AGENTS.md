@@ -155,6 +155,7 @@ Antes de trabajar, lee `GLOSSARY.md` y `docs/agents/` (issue tracker, etiquetas 
 | Barra «Sin conexión» | `ConnectionBar` |
 | Sin enviar | `Unsent` (`planUnsent`, `bookWithUnsent`, `homeWithUnsent`; almacén `sin-enviar` de `alfoli-copia`, `UnsentProvider`; `sendUnsentAction`, `receiveUnsent`; ADR 0094) |
 | Aviso al cerrar sesión | `SignOutNotice` (`useSignOut`, `leaveSavedCopy`; el dueño del envío va a `receiveUnsent`; ADR 0094) |
+| Rechazado (de lo Sin enviar) | `rejected` (`errors` de `UnsentItem`; `unsentCounts`, `correctUnsent`, `discardUnsent`; página `/sin-enviar`, `UnsentList`, `UnsentBadge`; ADR 0094) |
 | Hora del dispositivo | `deviceAt` (columna `device_at` de `AuditLog`; `offlineNote`) |
 | Necesita conexión | `NEEDS_CONNECTION` (`OnlineButton`, `OnlineLinkButton`, `OnlineLink`) |
 | Evidencia del PR | `PrEvidence` (`checkPrEvidence`; `checkCommitLines`, las líneas de commit; check `evidencia-pr`; `scripts/ci`) |

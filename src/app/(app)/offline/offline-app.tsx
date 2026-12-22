@@ -22,6 +22,8 @@ import { OfflineModeProvider } from './offline-mode';
 import { readSavedCopy, type SavedCopy, type SavedLedger, type SavedSession } from './saved-copy-store';
 import { savedLedgerBook } from './saved-ledger';
 import { UnsentProvider } from './unsent';
+import { UnsentList } from './unsent-list';
+import { UNSENT_HREF } from './unsent-path';
 
 const HOME = '/';
 
@@ -105,6 +107,11 @@ function Screen({ copy, session }: { copy: SavedCopy; session: SavedSession }) {
   if (pathname === LEDGER) {
     if (!copy.ledger) return <Missing title="Sin conexión" text="Este dispositivo no guardó el Libro. Ábralo con conexión para tenerlo sin ella." />;
     return <OfflineLedger ledger={copy.ledger} session={session} now={now} />;
+  }
+  if (pathname === UNSENT_HREF && session.role === 'TREASURER') {
+    const { ledger } = copy;
+    if (!ledger) return <Missing title="Sin conexión" text="Este dispositivo no guardó el Libro. Ábralo con conexión para corregir lo Sin enviar sin ella." />;
+    return <UnsentList funds={ledger.funds} accounts={ledger.book.accounts.map((account) => ({ ...account, balance: null }))} members={ledger.members} />;
   }
   return <NeedsConnectionScreen />;
 }

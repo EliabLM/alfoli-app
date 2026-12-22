@@ -12,6 +12,12 @@ export type UnsentIncome = { kind: 'INCOME'; submissionId: string; deviceAt: Dat
 
 export type Unsent = UnsentIncome;
 
+export type UnsentItem = Unsent & { entry: Entry; errors?: string[] };
+
+export type UnsentCounts = { waiting: number; rejected: number; total: number };
+
+export type Correction = { ok: true; items: UnsentItem[] } | Rejection;
+
 export type UnsentAnswer = { sent: true; entryId: string } | { sent: false; errors: string[] };
 
 export type UnsentCatalogs = { funds: readonly Fund[]; accounts: readonly MoneyAccount[]; members: readonly Member[] };
@@ -22,6 +28,26 @@ export function planUnsent(catalogs: UnsentCatalogs, item: Unsent): { ok: true; 
   const planned = planIncome(catalogs, item.input);
   if (!planned.ok) return planned;
   return { ok: true, entry: { ...planned.entry, id: item.submissionId, recordedAt: item.deviceAt, reconciliationId: null } };
+}
+
+export function unsentCounts(items: readonly UnsentItem[]): UnsentCounts {
+  const rejected = items.filter((item) => item.errors).length;
+  return { waiting: items.length - rejected, rejected, total: items.length };
+}
+
+export function correctUnsent(items: readonly UnsentItem[], submissionId: string, catalogs: UnsentCatalogs, input: IncomeInput): Correction {
+  const current = items.find((item) => item.submissionId === submissionId);
+  if (!current) return { ok: false, errors: ['Ese registro ya no está sin enviar.'] };
+  const { errors, ...kept } = current;
+  void errors;
+  const corrected: Unsent = { ...kept, input };
+  const planned = planUnsent(catalogs, corrected);
+  if (!planned.ok) return planned;
+  return { ok: true, items: items.map((item) => (item === current ? { ...kept, input, entry: planned.entry } : item)) };
+}
+
+export function discardUnsent(items: readonly UnsentItem[], submissionId: string): UnsentItem[] {
+  return items.filter((item) => item.submissionId !== submissionId);
 }
 
 export function unsentEntries(catalogs: UnsentCatalogs, items: readonly Unsent[]): Entry[] {
