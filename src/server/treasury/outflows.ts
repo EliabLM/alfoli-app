@@ -12,6 +12,7 @@ import {
 } from '@/domain/fund-ledger';
 import { fundLedgerPage, type FundLedgerPage, type FundLedgerPageRequest } from '@/domain/fund-ledger-page';
 import type { Fund } from '@/domain/funds';
+import { fundLedgerCopy, type FundLedgerCopy } from '@/domain/saved-copy';
 import { centsFromDecimal, decimalFromCents } from '@/domain/money';
 import type { Warning } from '@/domain/warnings';
 import type { Db } from '../db';
@@ -83,18 +84,25 @@ export function getFundLedger(db: Db, userId: string, fundId: string): Promise<F
   });
 }
 
-export type FundBookPage = FundLedgerPage & { fund: Fund; revision: number };
+export type FundBookPage = FundLedgerPage & { fund: Fund; revision: number; copy?: FundLedgerCopy };
 
 export function getFundLedgerPage(
   db: Db,
   userId: string,
   fundId: string,
-  request: FundLedgerPageRequest = {},
+  request: FundLedgerPageRequest & { copy?: boolean } = {},
 ): Promise<FundBookPage | null> {
   return inChurchOf(db, userId, async ({ tx }) => {
     const revision = await tx.auditLog.count();
     const loaded = await loadFundBook(tx, fundId);
-    return loaded && { ...fundLedgerPage(loaded.book, loaded.sources, request), fund: loaded.fund, revision };
+    return (
+      loaded && {
+        ...fundLedgerPage(loaded.book, loaded.sources, request),
+        fund: loaded.fund,
+        revision,
+        ...(request.copy && { copy: fundLedgerCopy(loaded.book, loaded.sources, revision) }),
+      }
+    );
   });
 }
 

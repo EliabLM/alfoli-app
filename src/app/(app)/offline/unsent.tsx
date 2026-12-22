@@ -19,6 +19,7 @@ type UnsentWork = {
   record: (item: Unsent, entry: Entry) => Promise<void>;
   correct: (submissionId: string, catalogs: UnsentCatalogs, input: IncomeInput) => Promise<{ ok: true } | { ok: false; errors: string[] }>;
   discard: (submissionId: string) => Promise<void>;
+  recordOutflow: (item: Unsent, outflow: Outflow) => Promise<void>;
 };
 
 const UnsentContext = createContext<UnsentWork>({
@@ -29,6 +30,9 @@ const UnsentContext = createContext<UnsentWork>({
   },
   correct: async () => ({ ok: false, errors: [] }),
   discard: async () => undefined,
+  recordOutflow: async () => {
+    throw new Error('Lo Sin enviar necesita el modo sin conexión.');
+  },
 });
 
 const RETRY_AFTER = 30_000;
@@ -66,20 +70,22 @@ export function UnsentProvider({ send, children }: { send?: Send; children: Reac
     };
   }, [owner]);
 
-  const record = useCallback(
-    async (item: Unsent, entry: Entry) => {
+  const keep = useCallback(
+    async (item: Unsent, planned: { entry: Entry } | { outflow: Outflow }) => {
       if (!owner) throw new Error('Lo Sin enviar necesita el modo sin conexión.');
-      setItems(await changeUnsent(owner, (list) => [...list.filter(({ submissionId }) => submissionId !== item.submissionId), { ...item, entry }]));
+      setItems(await changeUnsent(owner, (list) => [...list.filter(({ submissionId }) => submissionId !== item.submissionId), { ...item, ...planned }]));
     },
     [owner],
   );
+  const record = useCallback((item: Unsent, entry: Entry) => keep(item, { entry }), [keep]);
+  const recordOutflow = useCallback((item: Unsent, outflow: Outflow) => keep(item, { outflow }), [keep]);
 
   useEffect(() => {
     const waiting = items.filter((item) => !item.errors);
     if (!owner || !send || !online || running.current || failed.current || waiting.length === 0) return;
     running.current = true;
     const sendInOrder = async () => {
-      setSending({ done: 0, total: waiting.length });
+      setSending({ done: 0, total: waiting.length, current: waiting[0].submissionId });
       try {
         for (const [index, item] of waiting.entries()) {
           const answer = await send(item, owner);
@@ -88,7 +94,7 @@ export function UnsentProvider({ send, children }: { send?: Send; children: Reac
               ? list.filter(({ submissionId }) => submissionId !== item.submissionId)
               : list.map((saved) => (saved.submissionId === item.submissionId ? { ...saved, errors: answer.errors } : saved)),
           );
-          setSending({ done: index + 1, total: waiting.length });
+          setSending({ done: index + 1, total: waiting.length, current: waiting[index + 1]?.submissionId });
         }
         router.refresh();
       } catch {
@@ -129,7 +135,7 @@ export function UnsentProvider({ send, children }: { send?: Send; children: Reac
     },
     [owner],
   );
-  const work = useMemo(() => ({ items, sending, record, correct, discard }), [items, sending, record, correct, discard]);
+  const work = useMemo(() => ({ items, sending, record, recordOutflow, correct, discard }), [items, sending, record, recordOutflow, correct, discard]);
   return <UnsentContext.Provider value={work}>{children}</UnsentContext.Provider>;
 }
 

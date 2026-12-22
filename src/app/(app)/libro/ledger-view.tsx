@@ -31,6 +31,7 @@ import type { FundOption } from './entry-form';
 import { ledgerFilterFields, MOVEMENTS } from './filters';
 import type { LedgerBook } from './load-book';
 import { RangeSummaryCard } from './range-summary';
+import { UnsentLedgerFigures } from './unsent-figures';
 import { RecordButtons, RecordEntryProvider, RecordFirstButton } from './record-entry';
 import { RECORD_TITHE_PATH } from './record-tithe-path';
 import { accountOfTransferPath } from './transfer-path';
@@ -43,7 +44,7 @@ function useUnsentLedger(load: (request: PagesRequest) => Promise<LedgerBook>) {
   const unsent = useMemo(() => unsentEntriesOf(items), [items]);
   const local = offline || unsent.length > 0;
   const fromCopy = useCallback((request: PagesRequest) => loadSavedLedger(unsent, request), [unsent]);
-  return { load: local ? fromCopy : load, key: unsent.map(({ id }) => id).join(' ') };
+  return { load: local ? fromCopy : load, key: unsent.map(({ id }) => id).join(' '), entries: unsent };
 }
 
 export function LedgerView({
@@ -187,6 +188,7 @@ export function LedgerView({
       ) : (
         <>
           <OverdrawnAccounts accounts={overdrawnAccounts} />
+          <UnsentLedgerFigures entries={source.entries} />
           {book.summary ? (
             <RangeSummaryCard summary={book.summary} filters={book.filters} accountName={summarized?.name} />
           ) : (

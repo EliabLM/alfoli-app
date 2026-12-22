@@ -11,8 +11,7 @@ import { SavedToast, Toast } from '@/components/ui/toast';
 import type { FormState } from '../form-state';
 import type { Reloading } from '../use-reloadable';
 import { IphoneInstallNotice } from '../offline/iphone-install-notice';
-import { NeedsConnectionNote, OnlineButton } from '../offline/needs-connection';
-import { useNeedsConnection, useOfflineMode } from '../offline/offline-mode';
+import { useNeedsConnection } from '../offline/offline-mode';
 import { KeptUnsentNote, UnsentSaved, useRecordUnsent } from '../offline/record-unsent';
 import { useSendOnce } from '../use-send-once';
 import { recordExpenseAction, recordIncomeAction } from './actions';
@@ -42,13 +41,17 @@ function transferOf(accounts: readonly AccountOption[], accountId: string | unde
   return (account.balance ?? 0n) < 0n ? { to: account.id } : { from: account.id };
 }
 
+const asCatalog = (items: readonly Option[]) => items.map((item) => ({ ...item, active: true, protected: false }));
+
 function NewEntryForm({ onEarlier, ...props }: Omit<ComponentProps<typeof EntryForm>, 'actions'> & { onEarlier: () => void }) {
   const offline = useNeedsConnection();
   const funds = useMemo(() => props.funds.map(asFund), [props.funds]);
-  const keeping = useOfflineMode();
-  const unsent = useRecordUnsent(funds, props.accounts, props.members);
-  const income = useSendOnce(recordIncomeAction, onEarlier, keeping ? unsent : undefined);
-  const actions = { INCOME: offline ? unsent : income, EXPENSE: useSendOnce(recordExpenseAction, onEarlier) };
+  const ministries = useMemo(() => asCatalog(props.ministries), [props.ministries]);
+  const lineItems = useMemo(() => asCatalog(props.lineItems), [props.lineItems]);
+  const income = useSendOnce(recordIncomeAction, onEarlier);
+  const expense = useSendOnce(recordExpenseAction, onEarlier);
+  const unsent = useRecordUnsent({ funds, accounts: props.accounts, members: props.members, ministries, lineItems });
+  const actions = { INCOME: offline ? unsent.INCOME : income, EXPENSE: offline ? unsent.EXPENSE : expense };
   return <EntryForm {...props} actions={actions} />;
 }
 
@@ -103,7 +106,7 @@ export function RecordEntryProvider({
     const message = state.unsent ? <UnsentSaved /> : type === 'EXPENSE' ? 'Gasto guardado.' : 'Ingreso guardado.';
     setNotice({ id: state.done, message, warnings: state.warnings ?? [] });
   };
-  const transferred = (message: string, warnings: string[]) => {
+  const transferred = (message: ReactNode, warnings: string[]) => {
     setOpen(false);
     onSaved();
     setNotice({ id: Date.now(), message, warnings });
@@ -163,7 +166,7 @@ export function RecordEntryProvider({
             <button type="button" role="tab" aria-selected={!transferring} onClick={() => setTransferring(false)} className={segmentedItemClassName(!transferring)}>
               Registrar
             </button>
-            <button type="button" role="tab" aria-selected={transferring} disabled={offline} onClick={() => setTransferring(true)} className={segmentedItemClassName(transferring)}>
+            <button type="button" role="tab" aria-selected={transferring} onClick={() => setTransferring(true)} className={segmentedItemClassName(transferring)}>
               {ACCOUNT_TRANSFER}
             </button>
           </Segmented>
@@ -201,7 +204,7 @@ export function RecordEntryProvider({
               onDone={done}
               footer={(pending) => (
                 <div className="flex flex-col gap-3">
-                  {offline && type === 'INCOME' && <KeptUnsentNote />}
+                  {offline && <KeptUnsentNote />}
                   <div className="flex justify-end gap-2.5">
                     {cancel}
                     <Button size="lg" type="submit" disabled={pending} className="h-[52px] w-full md:h-11 md:w-auto md:text-[15px]">
@@ -221,23 +224,21 @@ export function RecordEntryProvider({
   );
 }
 
-const RECORD_NOTE = 'record-needs-connection';
-
 export function RecordButtons({ bookEmpty }: { bookEmpty: boolean }) {
   const start = useStart();
   return (
     <div className="flex flex-col items-end gap-1">
       <div className="flex gap-2.5">
         {!bookEmpty && (
-          <OnlineButton note={RECORD_NOTE} variant="outline" size="icon" aria-label={ACCOUNT_TRANSFER} title={ACCOUNT_TRANSFER} onClick={() => start('ACCOUNT_TRANSFER')} className="size-11 shrink-0">
+          <Button variant="outline" size="icon" aria-label={ACCOUNT_TRANSFER} title={ACCOUNT_TRANSFER} onClick={() => start('ACCOUNT_TRANSFER')} className="size-11 shrink-0">
             <ArrowLeftRight aria-hidden="true" className="size-5" />
-          </OnlineButton>
+          </Button>
         )}
         <div className="hidden gap-2.5 md:flex">
-          <OnlineButton note={RECORD_NOTE} variant="outline" onClick={() => start('EXPENSE')}>
+          <Button variant="outline" onClick={() => start('EXPENSE')}>
             <ArrowDown aria-hidden="true" />
             Registrar gasto
-          </OnlineButton>
+          </Button>
           <Button onClick={() => start('INCOME')}>
             <ArrowUp aria-hidden="true" />
             Registrar ingreso
@@ -253,7 +254,6 @@ export function RecordButtons({ bookEmpty }: { bookEmpty: boolean }) {
           </Button>
         )}
       </div>
-      <NeedsConnectionNote id={RECORD_NOTE} />
     </div>
   );
 }

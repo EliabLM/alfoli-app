@@ -28,7 +28,6 @@ import type { FormState } from '../form-state';
 import { useFormAction } from '../use-form-action';
 import { useOnAccepted } from '../use-on-answer';
 import type { Reloading } from '../use-reloadable';
-import { useNeedsConnection } from '../offline/offline-mode';
 import { useMemberCatalog } from './member-catalog';
 import { NewMemberDialog } from './new-member-dialog';
 import { LoadFailed } from '../load-state';
@@ -399,7 +398,6 @@ export function EntryForm({
   onDone: (state: FormState, another: boolean) => void;
 }) {
   const id = useId();
-  const offline = useNeedsConnection();
   const [incomeState, incomeAction, incomePending] = useFormAction(actions.INCOME, { form: layout === 'page' ? 'entry-edit' : 'income' });
   const [expenseState, expenseAction, expensePending] = useFormAction(actions.EXPENSE, { form: layout === 'page' ? 'entry-edit' : 'expense' });
   const [state, action, pending] =
@@ -526,7 +524,6 @@ export function EntryForm({
                 type="button"
                 role="tab"
                 aria-selected={type === option}
-                disabled={option === 'EXPENSE' && offline}
                 onClick={() => switchType(option)}
                 className={segmentedItemClassName(type === option)}
               >

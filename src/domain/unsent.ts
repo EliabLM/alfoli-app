@@ -290,8 +290,11 @@ function homeWithEntries(view: Home, entries: readonly Entry[], accounts: readon
   };
 }
 
-export type UnsentFigures = { income: Cents; expense: Cents; net: Cents; outflow: Cents; byAccount: Map<string, Cents> };
+export type UnsentFigures = { income: Cents; expense: Cents; net: Cents; outflow: Cents; outflows: Map<string, Cents>; byAccount: Map<string, Cents> };
 
 export function unsentFigures(entries: readonly Entry[], outflows: readonly Outflow[] = []): UnsentFigures {
-  return { income: 0n, expense: 0n, net: 0n, outflow: 0n, byAccount: new Map() };
+  const amounts = entries.map(bookAmount);
+  const income = sum(amounts.filter((amount) => amount > 0n));
+  const expense = -sum(amounts.filter((amount) => amount < 0n));
+  return { income, expense, net: income - expense, outflow: sum(outflows.map(({ amount }) => amount)), outflows: outflowTotals(outflows), byAccount: accountBalances(entries) };
 }
