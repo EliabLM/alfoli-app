@@ -1,19 +1,13 @@
 import { expect as base, test, type Page } from '@playwright/test';
 import { goTo } from './navigation';
 import { attemptTag } from './own-church';
-import { keptInBrowser, owner, prepare, readyOffline, registered, signIn, twoWithoutNetwork, type Church } from './offline-unsent';
+import { bar, keptInBrowser, owner, prepare, readyOffline, registered, signIn, twoWithoutNetwork, type Church } from './offline-unsent';
 
 const expect = base.configure({ timeout: 20_000 });
 
 test.afterAll(async () => {
   await owner.$disconnect();
 });
-
-async function openFromMenu(page: Page) {
-  const link = page.getByRole('link', { name: /^Sin enviar/ }).filter({ visible: true });
-  if ((await link.count()) === 0) await page.getByRole('navigation', { name: 'Principal' }).getByRole('link', { name: /Más/ }).click();
-  await link.first().click();
-}
 
 async function openUnsentList(page: Page, church: Church, goOffline: (offline: boolean) => Promise<void>) {
   await signIn(page, church, true);
@@ -22,7 +16,7 @@ async function openUnsentList(page: Page, church: Church, goOffline: (offline: b
   await goOffline(true);
   await page.reload();
   await twoWithoutNetwork(page, church);
-  await openFromMenu(page);
+  await bar(page).getByRole('link', { name: '2 sin enviar' }).click();
   await expect(page).toHaveURL(/\/sin-enviar$/);
   await expect(page.getByText('Por enviar (2)')).toBeVisible();
 }

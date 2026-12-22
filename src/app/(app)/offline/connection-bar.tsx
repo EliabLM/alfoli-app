@@ -20,7 +20,16 @@ export function ConnectionBar() {
         className="sticky top-0 z-40 flex items-center gap-2.5 border-b border-warning/25 bg-warning-soft px-4 py-2.5 text-sm font-semibold text-warning md:px-8 print:hidden"
       >
         <CloudOff aria-hidden="true" className="size-[18px] flex-none" />
-        {items.length > 0 ? `Sin conexión · ${unsentText(items.length)}` : 'Sin conexión'}
+        {items.length > 0 ? (
+          <>
+            {'Sin conexión · '}
+            <Link href={UNSENT_HREF} className="underline underline-offset-2">
+              {unsentText(items.length)}
+            </Link>
+          </>
+        ) : (
+          'Sin conexión'
+        )}
       </div>
     );
   }
