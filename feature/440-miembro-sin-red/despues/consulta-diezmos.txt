@@ -1,0 +1,7 @@
+SELECT m.name AS miembro, m.type AS tipo, count(*) AS diezmos, sum(e.amount) AS total FROM members m JOIN entries e ON e.member_id = m.id AND e.income_class = 'TITHE' GROUP BY m.name, m.type ORDER BY m.name
+
+miembro               | tipo   | diezmos | total
+----------------------+--------+---------+----------
+Hermana Sinred Prueba | PERSON | 1       | 120000.00
+Ríos Patiño           | PERSON | 1       | 75000.00
+(2 filas)
