@@ -1,0 +1,11 @@
+SELECT e.concept, e.amount::text AS monto, a.name AS cuenta, count(*) OVER (PARTITION BY e.concept) AS veces_en_libro FROM entries e JOIN money_accounts a ON a.id = e.account_id WHERE e.concept LIKE 'Ofrenda%' ORDER BY e.concept
+
+concept                       | monto    | cuenta   | veces_en_libro
+------------------------------+----------+----------+---------------
+Ofrenda de la vigilia celular | 30000.00 | Efectivo | 1
+Ofrenda de la vigilia laptop  | 30000.00 | Efectivo | 1
+Ofrenda del culto celular     | 20000.00 | Efectivo | 1
+Ofrenda del culto laptop      | 20000.00 | Efectivo | 1
+Ofrenda para revisar celular  | 46000.00 | Efectivo | 1
+Ofrenda para revisar laptop   | 46000.00 | Efectivo | 1
+(6 filas)
