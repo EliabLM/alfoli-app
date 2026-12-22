@@ -10,6 +10,7 @@ import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from '
 import { SavedToast, Toast } from '@/components/ui/toast';
 import type { FormState } from '../form-state';
 import type { Reloading } from '../use-reloadable';
+import { NeedsConnectionNote, OnlineButton } from '../offline/needs-connection';
 import { useSendOnce } from '../use-send-once';
 import { recordExpenseAction, recordIncomeAction } from './actions';
 import { proposedAccount, type AccountOption } from './account-picker';
@@ -206,43 +207,49 @@ export function RecordEntryProvider({
   );
 }
 
+const RECORD_NOTE = 'record-needs-connection';
+
 export function RecordButtons({ bookEmpty }: { bookEmpty: boolean }) {
   const start = useStart();
   return (
-    <>
-      {!bookEmpty && (
-        <Button variant="outline" size="icon" aria-label={ACCOUNT_TRANSFER} title={ACCOUNT_TRANSFER} onClick={() => start('ACCOUNT_TRANSFER')} className="size-11 shrink-0">
-          <ArrowLeftRight aria-hidden="true" className="size-5" />
-        </Button>
-      )}
-      <div className="hidden gap-2.5 md:flex">
-        <Button variant="outline" onClick={() => start('EXPENSE')}>
-          <ArrowDown aria-hidden="true" />
-          Registrar gasto
-        </Button>
-        <Button onClick={() => start('INCOME')}>
-          <ArrowUp aria-hidden="true" />
-          Registrar ingreso
-        </Button>
+    <div className="flex flex-col items-end gap-1">
+      <div className="flex gap-2.5">
+        {!bookEmpty && (
+          <OnlineButton note={RECORD_NOTE} variant="outline" size="icon" aria-label={ACCOUNT_TRANSFER} title={ACCOUNT_TRANSFER} onClick={() => start('ACCOUNT_TRANSFER')} className="size-11 shrink-0">
+            <ArrowLeftRight aria-hidden="true" className="size-5" />
+          </OnlineButton>
+        )}
+        <div className="hidden gap-2.5 md:flex">
+          <OnlineButton note={RECORD_NOTE} variant="outline" onClick={() => start('EXPENSE')}>
+            <ArrowDown aria-hidden="true" />
+            Registrar gasto
+          </OnlineButton>
+          <OnlineButton note={RECORD_NOTE} onClick={() => start('INCOME')}>
+            <ArrowUp aria-hidden="true" />
+            Registrar ingreso
+          </OnlineButton>
+        </div>
+        {!bookEmpty && (
+          <OnlineButton
+            note={RECORD_NOTE}
+            onClick={() => start('INCOME')}
+            className="fixed right-4 bottom-[calc(5.5rem+env(safe-area-inset-bottom))] z-20 h-14 rounded-2xl pr-[22px] pl-[18px] text-base shadow-lg shadow-primary/35 md:hidden"
+          >
+            <Plus aria-hidden="true" className="size-[22px]" />
+            Registrar
+          </OnlineButton>
+        )}
       </div>
-      {!bookEmpty && (
-        <Button
-          onClick={() => start('INCOME')}
-          className="fixed right-4 bottom-[calc(5.5rem+env(safe-area-inset-bottom))] z-20 h-14 rounded-2xl pr-[22px] pl-[18px] text-base shadow-lg shadow-primary/35 md:hidden"
-        >
-          <Plus aria-hidden="true" className="size-[22px]" />
-          Registrar
-        </Button>
-      )}
-    </>
+      <NeedsConnectionNote id={RECORD_NOTE} />
+    </div>
   );
 }
 
 export function RecordFirstButton() {
   const start = useStart();
   return (
-    <Button size="lg" className="w-full" onClick={() => start('INCOME')}>
+    <OnlineButton size="lg" className="w-full" noteClassName="w-full items-center" onClick={() => start('INCOME')}>
       Registrar un movimiento
-    </Button>
+    </OnlineButton>
   );
 }

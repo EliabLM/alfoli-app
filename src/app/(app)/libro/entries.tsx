@@ -1,5 +1,4 @@
 import { Fragment } from 'react';
-import Link from 'next/link';
 import { ArrowDown, ArrowLeftRight, ArrowUp, Pencil, Undo2, Wallet } from 'lucide-react';
 import { entryTitle, ledgerByDay, type LedgerDay, type LedgerRow } from '@/domain/ledger';
 import { accountNet } from '@/domain/ledger-filters';
@@ -11,6 +10,7 @@ import { Badge } from '@/components/ui/badge';
 import { Card } from '@/components/ui/card';
 import { cn } from '@/lib/utils';
 import { gapNote } from '../load-more';
+import { OnlineLink } from '../offline/needs-connection';
 import { MOVEMENTS } from './filters';
 
 export const accountText = (row: LedgerRow): string =>
@@ -133,13 +133,14 @@ function DaySection({ day, headingId, today, canWrite, newId, accountId, query }
                 )}
               >
                 {action ? (
-                  <Link
+                  <OnlineLink
                     href={action.href}
                     aria-label={action.label}
+                    dim={false}
                     className="flex items-center gap-3 py-3 outline-none focus-visible:ring-[3px] focus-visible:ring-ring/40"
                   >
                     {content}
-                  </Link>
+                  </OnlineLink>
                 ) : (
                   <div className="flex items-center gap-3 py-3">{content}</div>
                 )}
@@ -232,14 +233,14 @@ export function EntriesTable({
                     <Badge variant={row.reconciled ? 'reconciled' : 'pending'}>{status(row)}</Badge>
                     <ReversedBadge row={row} />
                     {action && (
-                      <Link
+                      <OnlineLink
                         href={action.href}
                         aria-label={action.label}
                         title={action.title}
                         className="inline-flex size-9 items-center justify-center rounded-lg text-primary outline-none hover:bg-accent focus-visible:ring-[3px] focus-visible:ring-ring/40"
                       >
                         <action.Icon aria-hidden="true" className="size-4" />
-                      </Link>
+                      </OnlineLink>
                     )}
                   </span>
                 </td>

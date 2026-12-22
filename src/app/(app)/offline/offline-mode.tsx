@@ -2,10 +2,10 @@
 
 import { createContext, useContext, useSyncExternalStore, type ReactNode } from 'react';
 
-const OfflineMode = createContext(false);
+const OfflineMode = createContext<{ enabled: boolean; owner?: string }>({ enabled: false });
 
-export function OfflineModeProvider({ enabled, children }: { enabled: boolean; children: ReactNode }) {
-  return <OfflineMode.Provider value={enabled}>{children}</OfflineMode.Provider>;
+export function OfflineModeProvider({ enabled, owner, children }: { enabled: boolean; owner?: string; children: ReactNode }) {
+  return <OfflineMode.Provider value={{ enabled, owner }}>{children}</OfflineMode.Provider>;
 }
 
 function subscribe(change: () => void) {
@@ -26,7 +26,12 @@ export function useOnline(): boolean {
 }
 
 export function useOfflineMode(): boolean {
-  return useContext(OfflineMode);
+  return useContext(OfflineMode).enabled;
+}
+
+export function useCopyOwner(): string | undefined {
+  const { enabled, owner } = useContext(OfflineMode);
+  return enabled ? owner : undefined;
 }
 
 export function useNeedsConnection(): boolean {

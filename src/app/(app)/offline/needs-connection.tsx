@@ -48,3 +48,19 @@ export function OnlineLinkButton({ href, children, ...props }: Omit<OnlineButton
     </Button>
   );
 }
+
+export function OnlineLink({ href, children, className, dim = true, ...props }: React.ComponentProps<typeof Link> & { dim?: boolean }) {
+  const offline = useNeedsConnection();
+  if (!offline) {
+    return (
+      <Link href={href} className={className} {...props}>
+        {children}
+      </Link>
+    );
+  }
+  return (
+    <span aria-disabled="true" title={NEEDS_CONNECTION} className={cn(className, dim && 'cursor-not-allowed text-muted-foreground opacity-60')}>
+      {children}
+    </span>
+  );
+}

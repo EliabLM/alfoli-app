@@ -22,6 +22,7 @@ async function prepare(kind: string, tag: string, offline = true): Promise<Churc
   const { id: userId } = await owner.user.findUniqueOrThrow({ where: { email: church.email }, select: { id: true } });
   const churchId = (await findChurchOfUser(owner, userId))!.id;
   await flags.set(owner, { key: 'offline-mode', enabled: offline, churchId, operator: 'e2e' });
+  await flags.set(owner, { key: 'table-download', enabled: true, churchId, operator: 'e2e' });
   const db = createDb(process.env.DATABASE_URL_APP!);
   try {
     const fundId = (await listFunds(db, userId)).find((fund) => fund.kind === 'GENERAL')!.id;
@@ -70,12 +71,13 @@ const appCaches = (page: Page) => page.evaluate(async () => (await caches.keys()
 
 const workers = (page: Page) => page.evaluate(async () => (await navigator.serviceWorker.getRegistrations()).length);
 
+const seen = (page: Page, text: string) => page.getByText(text).filter({ visible: true }).first();
+
 async function readyOffline(page: Page, kind: string) {
+  await expect(seen(page, `Refrigerio inventado ${kind}`)).toBeVisible();
   await page.evaluate(() => navigator.serviceWorker.ready.then(() => true));
   await expect.poll(() => keptInBrowser(page)).toContain(`Refrigerio inventado ${kind}`);
 }
-
-const seen = (page: Page, text: string) => page.getByText(text).filter({ visible: true }).first();
 
 const bar = (page: Page) => page.getByRole('status').filter({ hasText: 'Sin conexión' });
 
@@ -85,7 +87,7 @@ test('with the flag on, the Libro and Inicio open without network after reloadin
   test.slow();
   const church = await prepare('sinred', attemptTag(testInfo));
   await signInAndAccept(page, church);
-  await expect(page.getByRole('region', { name: 'Saldos' })).toContainText('$494.000');
+  await expect(page.getByRole('region', { name: 'Saldos', exact: true })).toContainText('$494.000');
   await goTo(page, 'Libro');
   await expect(seen(page, `Refrigerio inventado ${church.kind}`)).toBeVisible();
   await readyOffline(page, church.kind);
@@ -111,7 +113,7 @@ test('with the flag on, the Libro and Inicio open without network after reloadin
   await goTo(page, 'Inicio');
   await expect(page).toHaveURL(/\/$/);
   await expect(page.getByRole('heading', { name: church.name })).toBeVisible();
-  await expect(page.getByRole('region', { name: 'Saldos' })).toContainText('$494.000');
+  await expect(page.getByRole('region', { name: 'Saldos', exact: true })).toContainText('$494.000');
   await expect(page.getByText(/^Copia guardada de hoy, /)).toBeVisible();
 
   await context.setOffline(false);
@@ -135,7 +137,7 @@ test('a pastor sees the Libro and the Saldos without network, without Registrar'
   await expect(page.getByRole('button', { name: /Registrar/ })).toHaveCount(0);
 
   await goTo(page, 'Inicio');
-  await expect(page.getByRole('region', { name: 'Saldos' })).toContainText('$494.000');
+  await expect(page.getByRole('region', { name: 'Saldos', exact: true })).toContainText('$494.000');
   await expect(page.getByText('Samuel Ortiz · Pastor')).toBeVisible();
 });
 
@@ -177,9 +179,12 @@ test('with the flag off, the app is the one of today and no service worker is le
   await flags.set(owner, { key: 'offline-mode', enabled: false, churchId: church.churchId, operator: 'e2e' });
   await page.reload();
   await expect(seen(page, `Refrigerio inventado ${church.kind}`)).toBeVisible();
-  await expect.poll(() => workers(page)).toBe(0);
   await expect.poll(() => appCaches(page)).toBe(0);
   await expect.poll(() => keptInBrowser(page)).toBe('');
+  await expect.poll(() => workers(page)).toBe(0);
+  await page.goto('/libro');
+  await expect(seen(page, `Refrigerio inventado ${church.kind}`)).toBeVisible();
+  expect(await page.evaluate(() => navigator.serviceWorker.controller)).toBeNull();
 
   await context.setOffline(true);
   await expect(bar(page)).toHaveCount(0);

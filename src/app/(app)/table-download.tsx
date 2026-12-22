@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { AlertTriangle, Download, Loader2, Printer, type LucideIcon } from 'lucide-react';
 import type { PrintedMembersSheet, PrintedSheet } from '@/domain/table-download';
@@ -10,6 +10,8 @@ import { cn } from '@/lib/utils';
 import { FILE_FAILED, requestFile, type FileOutcome } from './file-request';
 import { LedgerPrintSheet } from './libro/ledger-print-sheet';
 import { MembersPrintSheet } from './miembros/members-print-sheet';
+import { NeedsConnectionNote } from './offline/needs-connection';
+import { useNeedsConnection } from './offline/offline-mode';
 import type { PrintOutcome } from './print-outcome';
 import { useWaiting } from './use-waiting';
 
@@ -75,7 +77,7 @@ function useTableDownload(href: string, fileName: string, request: (() => Promis
 
 const BUTTON = 'min-h-11 min-w-0 flex-1 rounded-[10px] px-2.5 text-sm md:h-9 md:min-h-0 md:flex-none md:rounded-full md:px-3 md:text-[13px] [&_svg]:size-4.5';
 
-function ActionButton({ busy, disabled, onClick, icon: Icon, children }: { busy: boolean; disabled: boolean; onClick: () => void; icon: LucideIcon; children: string }) {
+function ActionButton({ busy, disabled, onClick, icon: Icon, note, children }: { busy: boolean; disabled: boolean; onClick: () => void; icon: LucideIcon; note?: string; children: string }) {
   if (busy) {
     return (
       <Button type="button" variant="outline" disabled aria-busy="true" className={BUTTON}>
@@ -85,7 +87,7 @@ function ActionButton({ busy, disabled, onClick, icon: Icon, children }: { busy:
     );
   }
   return (
-    <Button type="button" variant="outline" disabled={disabled} onClick={onClick} className={BUTTON}>
+    <Button type="button" variant="outline" disabled={disabled} aria-describedby={note} onClick={onClick} className={BUTTON}>
       <Icon aria-hidden="true" />
       {children}
     </Button>
@@ -93,16 +95,25 @@ function ActionButton({ busy, disabled, onClick, icon: Icon, children }: { busy:
 }
 
 function TableDownloadButtons({ state, disabled, className }: { state: TableDownloadState; disabled: boolean; className?: string }) {
-  return (
-    <div role="group" aria-label="Sacar lo filtrado" className={cn('flex gap-2', className)}>
-      <ActionButton busy={state.busy.excel} disabled={disabled} onClick={state.download} icon={Download}>
+  const offline = useNeedsConnection();
+  const note = useId();
+  const buttons = (
+    <div role="group" aria-label="Sacar lo filtrado" className={cn('flex gap-2', !offline && className)}>
+      <ActionButton busy={state.busy.excel} disabled={disabled || offline} note={offline ? note : undefined} onClick={state.download} icon={Download}>
         Descargar Excel
       </ActionButton>
       {state.print && (
-        <ActionButton busy={state.busy.print} disabled={disabled} onClick={state.print} icon={Printer}>
+        <ActionButton busy={state.busy.print} disabled={disabled || offline} note={offline ? note : undefined} onClick={state.print} icon={Printer}>
           Imprimir
         </ActionButton>
       )}
+    </div>
+  );
+  if (!offline) return buttons;
+  return (
+    <div className={cn('flex flex-col gap-1.5', className)}>
+      {buttons}
+      <NeedsConnectionNote id={note} />
     </div>
   );
 }
