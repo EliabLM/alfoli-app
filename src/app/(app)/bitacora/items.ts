@@ -23,6 +23,7 @@ export type AuditItem = {
   changes: Change[];
   reversal: Change[] | null;
   summary: string;
+  offline: string | null;
 };
 
 const ROLE = { TREASURER: 'Tesorero', PASTOR: 'Pastor' } as const;
@@ -62,6 +63,7 @@ export function toAuditItem(row: AuditRow, today: string): AuditItem {
     changes: row.changes,
     reversal: row.reversal,
     summary: summarizeChanges(row.changes, row.action),
+    offline: null,
   };
 }
 
