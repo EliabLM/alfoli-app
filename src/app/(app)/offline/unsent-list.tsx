@@ -72,6 +72,7 @@ export function unsentSummary(item: StoredUnsent, { funds, accounts, members, li
       detail: ['Salida', funds.find((fund) => fund.id === input.fundId)?.name, whenLabel(item)].filter(Boolean).join(' · '),
     };
   }
+  if (item.kind === 'MEETING') return { who: '', amount: '', tone: 'neutral' as const, detail: '' };
   const { input } = item;
   const member = members.find((candidate) => candidate.id === input.memberId);
   const kind = CLASS_LABEL[input.incomeClass as keyof typeof CLASS_LABEL] ?? 'Ingreso';

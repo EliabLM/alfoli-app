@@ -29,6 +29,8 @@ async function saveUnsent(db: Db, userId: string, item: Unsent): Promise<string>
       const { fundId, ...input } = item.input;
       return (await recordOutflow(db, userId, fundId, { ...input, submissionId }, recorded)).id;
     }
+    case 'MEETING':
+      throw new TreasuryError([APP_UPDATED]);
   }
 }
 

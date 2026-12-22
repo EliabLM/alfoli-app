@@ -525,3 +525,10 @@ export function noteCountedCash(db: Db, userId: string, input: { reconciliationI
     });
   });
 }
+
+export function noteAttendees(db: Db, userId: string, input: { reconciliationId: string; attendeeIds: string[] }): Promise<void> {
+  void db;
+  void userId;
+  void input;
+  throw new Error('noteAttendees');
+}
