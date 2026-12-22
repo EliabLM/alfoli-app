@@ -4,7 +4,7 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useRef, use
 import { useRouter } from 'next/navigation';
 import type { Entry } from '@/domain/ledger';
 import type { IncomeInput } from '@/domain/ledger';
-import type { Correction, Unsent, UnsentAnswer, UnsentCatalogs } from '@/domain/unsent';
+import { correctUnsent, discardUnsent, type Unsent, type UnsentAnswer, type UnsentCatalogs } from '@/domain/unsent';
 import { useCopyOwner, useOnline } from './offline-mode';
 import { changeUnsent, readUnsent, type StoredUnsent } from './unsent-store';
 
@@ -16,7 +16,7 @@ type UnsentWork = {
   items: StoredUnsent[];
   sending: Sending | null;
   record: (item: Unsent, entry: Entry) => Promise<void>;
-  correct: (submissionId: string, catalogs: UnsentCatalogs, input: IncomeInput) => Promise<Pick<Correction, 'ok'> & { errors?: string[] }>;
+  correct: (submissionId: string, catalogs: UnsentCatalogs, input: IncomeInput) => Promise<{ ok: true } | { ok: false; errors: string[] }>;
   discard: (submissionId: string) => Promise<void>;
 };
 
@@ -105,8 +105,29 @@ export function UnsentProvider({ send, children }: { send?: Send; children: Reac
     void sendInOrder();
   }, [owner, send, online, items, attempt, router]);
 
-  const correct = useCallback(async (): Promise<Pick<Correction, 'ok'> & { errors?: string[] }> => ({ ok: false, errors: [] }), []);
-  const discard = useCallback(async () => undefined, []);
+  const correct = useCallback(
+    async (submissionId: string, catalogs: UnsentCatalogs, input: IncomeInput): Promise<{ ok: true } | { ok: false; errors: string[] }> => {
+      if (!owner) throw new Error('Lo Sin enviar necesita el modo sin conexión.');
+      let refused: string[] | null = null;
+      const next = await changeUnsent(owner, (list) => {
+        const corrected = correctUnsent(list, submissionId, catalogs, input);
+        if (corrected.ok) return corrected.items;
+        refused = corrected.errors;
+        return list;
+      });
+      if (refused) return { ok: false, errors: refused };
+      setItems(next);
+      return { ok: true };
+    },
+    [owner],
+  );
+  const discard = useCallback(
+    async (submissionId: string) => {
+      if (!owner) throw new Error('Lo Sin enviar necesita el modo sin conexión.');
+      setItems(await changeUnsent(owner, (list) => discardUnsent(list, submissionId)));
+    },
+    [owner],
+  );
   const work = useMemo(() => ({ items, sending, record, correct, discard }), [items, sending, record, correct, discard]);
   return <UnsentContext.Provider value={work}>{children}</UnsentContext.Provider>;
 }
