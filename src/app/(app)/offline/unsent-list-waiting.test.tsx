@@ -180,7 +180,7 @@ describe('the Sin enviar list without network (issue 439)', () => {
 
   it('a correction changes the figures that the book and the home add', async () => {
     show();
-    expect((await screen.findByLabelText('cifras')).textContent).toBe('3000000,4600000,2000000');
+    await vi.waitFor(() => expect(screen.getByLabelText('cifras').textContent).toBe('3000000,4600000,2000000'));
     fireEvent.click(within(rowOf(/Familia Cano Parra/)).getByRole('button', { name: 'Corregir' }));
 
     const sheet = await screen.findByRole('dialog', { name: 'Corregir el registro' });
