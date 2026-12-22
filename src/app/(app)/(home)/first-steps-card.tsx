@@ -46,6 +46,12 @@ const STEP_TEXT: Record<FirstStepKey, StepText> = {
     href: '/leyenda',
     flag: 'envelope-legend',
   },
+  appInstalled: {
+    title: 'Instale Alfolí en el celular',
+    detail: 'Así abre en el templo sin señal y guarda lo sin enviar.',
+    action: 'Instalar',
+    href: '',
+  },
 };
 
 const NOT_CLOSED = 'No se cerró la guía. Revise la conexión e intente de nuevo.';
