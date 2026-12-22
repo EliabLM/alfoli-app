@@ -8,7 +8,9 @@ import { correctUnsent, discardUnsent, type Unsent, type UnsentAnswer, type Unse
 import { useCopyOwner, useOnline } from './offline-mode';
 import { changeUnsent, readUnsent, type StoredUnsent } from './unsent-store';
 
-export type Sending = { done: number; total: number; current?: string };
+export type Sending = { done: number; total: number; current?: string; batch: StoredUnsent[] };
+
+export const SENDING_NOW = 'Se está enviando: espere a que termine.';
 
 type Send = (item: Unsent, owner: string) => Promise<UnsentAnswer>;
 
@@ -18,7 +20,7 @@ type UnsentWork = {
   record: (item: Unsent, entry: Entry) => Promise<void>;
   recordOutflow: (item: Unsent, outflow: Outflow) => Promise<void>;
   correct: (submissionId: string, catalogs: UnsentCatalogs, input: UnsentInput) => Promise<{ ok: true } | { ok: false; errors: string[] }>;
-  discard: (submissionId: string) => Promise<void>;
+  discard: (submissionId: string) => Promise<boolean>;
 };
 
 const UnsentContext = createContext<UnsentWork>({
@@ -31,7 +33,7 @@ const UnsentContext = createContext<UnsentWork>({
     throw new Error('Lo Sin enviar necesita el modo sin conexión.');
   },
   correct: async () => ({ ok: false, errors: [] }),
-  discard: async () => undefined,
+  discard: async () => false,
 });
 
 const RETRY_AFTER = 30_000;
@@ -46,6 +48,7 @@ export function UnsentProvider({ send, children }: { send?: Send; children: Reac
   const [sending, setSending] = useState<Sending | null>(null);
   const [attempt, setAttempt] = useState(0);
   const running = useRef(false);
+  const inFlight = useRef<ReadonlySet<string>>(new Set());
   const failed = useRef(false);
   const retry = useRef<ReturnType<typeof setTimeout>>(undefined);
 
@@ -83,8 +86,9 @@ export function UnsentProvider({ send, children }: { send?: Send; children: Reac
     const waiting = items.filter((item) => !item.errors);
     if (!owner || !send || !online || running.current || failed.current || waiting.length === 0) return;
     running.current = true;
+    inFlight.current = new Set(waiting.map(({ submissionId }) => submissionId));
     const sendInOrder = async () => {
-      setSending({ done: 0, total: waiting.length, current: waiting[0].submissionId });
+      setSending({ done: 0, total: waiting.length, current: waiting[0].submissionId, batch: waiting });
       try {
         for (const [index, item] of waiting.entries()) {
           const answer = await send(item, owner);
@@ -93,7 +97,7 @@ export function UnsentProvider({ send, children }: { send?: Send; children: Reac
               ? list.filter(({ submissionId }) => submissionId !== item.submissionId)
               : list.map((saved) => (saved.submissionId === item.submissionId ? { ...saved, errors: answer.errors } : saved)),
           );
-          setSending({ done: index + 1, total: waiting.length, current: waiting[index + 1]?.submissionId });
+          setSending({ done: index + 1, total: waiting.length, current: waiting[index + 1]?.submissionId, batch: waiting });
         }
         router.refresh();
       } catch {
@@ -105,6 +109,7 @@ export function UnsentProvider({ send, children }: { send?: Send; children: Reac
       }
       const left = await readUnsent(owner).catch(() => null);
       running.current = false;
+      inFlight.current = new Set();
       setSending(null);
       if (left) setItems(left);
     };
@@ -114,6 +119,7 @@ export function UnsentProvider({ send, children }: { send?: Send; children: Reac
   const correct = useCallback(
     async (submissionId: string, catalogs: UnsentCatalogs, input: UnsentInput): Promise<{ ok: true } | { ok: false; errors: string[] }> => {
       if (!owner) throw new Error('Lo Sin enviar necesita el modo sin conexión.');
+      if (inFlight.current.has(submissionId)) return { ok: false, errors: [SENDING_NOW] };
       let refused: string[] | null = null;
       const next = await changeUnsent(owner, (list) => {
         const corrected = correctUnsent(list, submissionId, catalogs, input);
@@ -130,7 +136,9 @@ export function UnsentProvider({ send, children }: { send?: Send; children: Reac
   const discard = useCallback(
     async (submissionId: string) => {
       if (!owner) throw new Error('Lo Sin enviar necesita el modo sin conexión.');
+      if (inFlight.current.has(submissionId)) return false;
       setItems(await changeUnsent(owner, (list) => discardUnsent(list, submissionId)));
+      return true;
     },
     [owner],
   );
