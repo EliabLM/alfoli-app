@@ -32,7 +32,7 @@ function inputFromBrowser(kind: string, input: Record<string, unknown>) {
   }
 }
 
-export function unsentFromBrowser(item: Unsent): Unsent {
+function unsentFromBrowser(item: Unsent): Unsent {
   const kind = text(item?.kind);
   return {
     kind,
