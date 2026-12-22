@@ -4,7 +4,7 @@ import type { Entry } from '@/domain/ledger';
 import type { Unsent, UnsentAnswer } from '@/domain/unsent';
 import { ConnectionBar } from './connection-bar';
 import { OfflineModeProvider } from './offline-mode';
-import { UnsentProvider } from './unsent';
+import { UnsentProvider, useUnsent } from './unsent';
 import type { StoredUnsent } from './unsent-store';
 
 const saved = vi.hoisted(() => ({ lists: new Map<string, StoredUnsent[]>() }));
@@ -124,5 +124,27 @@ describe('lo Sin enviar (issue 437)', () => {
     await act(async () => undefined);
     expect(send).not.toHaveBeenCalled();
     expect(bar()).toBeNull();
+  });
+
+  it('with nothing unsent and the network on, does not change what it gives the page, so the page is not drawn again while it loads', async () => {
+    saved.lists = new Map();
+    vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(true);
+    const given: unknown[] = [];
+    function Page() {
+      given.push(useUnsent());
+      return null;
+    }
+    render(
+      <OfflineModeProvider enabled owner={OWNER}>
+        <UnsentProvider send={vi.fn()}>
+          <Page />
+        </UnsentProvider>
+      </OfflineModeProvider>,
+    );
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 20));
+    });
+
+    expect(new Set(given).size).toBe(1);
   });
 });
