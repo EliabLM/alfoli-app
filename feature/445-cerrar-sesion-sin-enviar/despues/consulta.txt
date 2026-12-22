@@ -1,0 +1,8 @@
+SELECT e.concept, e.amount, a.device_at IS NOT NULL AS con_hora_del_dispositivo FROM entries e JOIN audit_logs a ON a.entity_id = e.id AND a.action = 'entry.created' ORDER BY e.amount
+
+concept           | amount    | con_hora_del_dispositivo
+------------------+-----------+-------------------------
+Diezmo anónimo    | 50000.00  | true
+Diezmo anónimo    | 120000.00 | true
+Ofrenda del culto | 300000.00 | true
+(3 filas)
