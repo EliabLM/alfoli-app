@@ -1,0 +1,9 @@
+SELECT f.key, c.name AS church, f.enabled FROM church_feature_flags f JOIN churches c ON c.id = f.church_id ORDER BY f.key
+
+key             | church                  | enabled
+----------------+-------------------------+--------
+church-details  | Iglesia Monte de Prueba | true
+envelope-legend | Iglesia Monte de Prueba | true
+first-steps     | Iglesia Monte de Prueba | true
+offline-mode    | Iglesia Monte de Prueba | true
+(4 filas)
