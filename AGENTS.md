@@ -153,7 +153,7 @@ Antes de trabajar, lee `GLOSSARY.md` y `docs/agents/` (issue tracker, etiquetas 
 | App instalada | `useInstalled` (`display-mode: standalone`; paso `appInstalled` de `FirstSteps`, `withInstallStep`; aviso `IphoneInstallNotice`, `isIphone`; ADR 0095) |
 | Copia guardada | `SavedCopy` (IndexedDB `alfoli-copia`; `LedgerCopy`, `ledgerCopyPart`, `savedLedgerPage`, `copyTimeLabel`; flag `offline-mode`; página `/sin-conexion`, service worker `/sw.js`) |
 | Barra «Sin conexión» | `ConnectionBar` |
-| Sin enviar | `Unsent` (`planUnsent`, `bookWithUnsent`, `homeWithUnsent`; almacén `sin-enviar` de `alfoli-copia`, `UnsentProvider`; `sendUnsentAction`, `receiveUnsent`; ADR 0094) |
+| Sin enviar | `Unsent` (tipos `INCOME`, `EXPENSE`, `ACCOUNT_TRANSFER` y `OUTFLOW`; `planUnsent`, `planUnsentOutflow`, `bookWithUnsent`, `fundBookWithUnsent`, `homeWithUnsent`, `unsentFigures`; almacén `sin-enviar` de `alfoli-copia`, `UnsentProvider`; `sendUnsentAction`, `receiveUnsent`; ADR 0094) |
 | Aviso al cerrar sesión | `SignOutNotice` (`useSignOut`, `leaveSavedCopy`; el dueño del envío va a `receiveUnsent`; ADR 0094) |
 | Rechazado (de lo Sin enviar) | `rejected` (`errors` de `UnsentItem`; `unsentCounts`, `correctUnsent`, `discardUnsent`; página `/sin-enviar`, `UnsentList`, `UnsentBadge`; ADR 0094) |
 | Hora del dispositivo | `deviceAt` (columna `device_at` de `AuditLog`; `offlineNote`) |
