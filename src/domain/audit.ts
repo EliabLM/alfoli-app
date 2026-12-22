@@ -388,3 +388,9 @@ export function summarizeChanges(all: readonly Change[], action?: string): strin
   const fields = changes.map((change) => change.field.toLocaleLowerCase('es')).join(', ');
   return changes.length === 1 ? `1 dato cambió: ${fields}` : `${changes.length} datos cambiaron: ${fields}`;
 }
+
+export function offlineNote(deviceAt: Date | null, at: Date): string | null {
+  void deviceAt;
+  void at;
+  return null;
+}
