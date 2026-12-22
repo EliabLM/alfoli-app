@@ -39,3 +39,7 @@ export function useNeedsConnection(): boolean {
   const online = useOnline();
   return enabled && !online;
 }
+
+export function useAppVersion(): string {
+  return useContext(OfflineMode).appVersion ?? 'desconocida';
+}

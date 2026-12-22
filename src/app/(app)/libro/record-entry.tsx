@@ -1,6 +1,6 @@
 'use client';
 
-import { createContext, useCallback, useContext, useState, type ComponentProps, type ReactNode } from 'react';
+import { createContext, useCallback, useContext, useMemo, useState, type ComponentProps, type ReactNode } from 'react';
 import { ArrowDown, ArrowLeftRight, ArrowUp, Plus } from 'lucide-react';
 import type { Member } from '@/domain/members';
 import type { TitheTotals } from '@/domain/tithe-of-tithes';
@@ -12,14 +12,16 @@ import type { FormState } from '../form-state';
 import type { Reloading } from '../use-reloadable';
 import { IphoneInstallNotice } from '../offline/iphone-install-notice';
 import { NeedsConnectionNote, OnlineButton } from '../offline/needs-connection';
+import { useNeedsConnection } from '../offline/offline-mode';
+import { KeptUnsentNote, UnsentSaved, useRecordUnsent } from '../offline/record-unsent';
 import { useSendOnce } from '../use-send-once';
 import { recordExpenseAction, recordIncomeAction } from './actions';
 import { proposedAccount, type AccountOption } from './account-picker';
-import { EntryForm, type EntryKind, type FundOption } from './entry-form';
+import { asFund, EntryForm, type EntryKind, type FundOption } from './entry-form';
 import { AccountTransferForm } from './transfer-forms';
 
 type Option = { id: string; name: string };
-type Notice = { id: number; message: string; warnings: string[] };
+type Notice = { id: number; message: ReactNode; warnings: string[] };
 
 const TITLE: Record<EntryKind, string> = { INCOME: 'Registrar ingreso', EXPENSE: 'Registrar gasto' };
 const ACCOUNT_TRANSFER = 'Trasladar entre cuentas';
@@ -41,7 +43,11 @@ function transferOf(accounts: readonly AccountOption[], accountId: string | unde
 }
 
 function NewEntryForm({ onEarlier, ...props }: Omit<ComponentProps<typeof EntryForm>, 'actions'> & { onEarlier: () => void }) {
-  const actions = { INCOME: useSendOnce(recordIncomeAction, onEarlier), EXPENSE: useSendOnce(recordExpenseAction, onEarlier) };
+  const offline = useNeedsConnection();
+  const funds = useMemo(() => props.funds.map(asFund), [props.funds]);
+  const income = useSendOnce(recordIncomeAction, onEarlier);
+  const unsent = useRecordUnsent(funds, props.accounts, props.members);
+  const actions = { INCOME: offline ? unsent : income, EXPENSE: useSendOnce(recordExpenseAction, onEarlier) };
   return <EntryForm {...props} actions={actions} />;
 }
 
@@ -80,6 +86,7 @@ export function RecordEntryProvider({
   const [type, setType] = useState<EntryKind>('INCOME');
   const [transferring, setTransferring] = useState(Boolean(transfer));
   const [notice, setNotice] = useState<Notice | null>(null);
+  const offline = useNeedsConnection();
 
   const start = useCallback((opening: Opening) => {
     setTransfer(undefined);
@@ -92,7 +99,8 @@ export function RecordEntryProvider({
   const done = (state: FormState, another: boolean) => {
     if (!another) setOpen(false);
     onSaved(state.savedId);
-    setNotice({ id: state.done, message: type === 'EXPENSE' ? 'Gasto guardado.' : 'Ingreso guardado.', warnings: state.warnings ?? [] });
+    const message = state.unsent ? <UnsentSaved /> : type === 'EXPENSE' ? 'Gasto guardado.' : 'Ingreso guardado.';
+    setNotice({ id: state.done, message, warnings: state.warnings ?? [] });
   };
   const transferred = (message: string, warnings: string[]) => {
     setOpen(false);
@@ -104,7 +112,7 @@ export function RecordEntryProvider({
     notice &&
     (notice.warnings.length > 0 ? (
       <Toast variant="warning" onClose={close}>
-        <p className="font-semibold">{notice.message.replace(/\.$/, '')}, con avisos.</p>
+        <p className="font-semibold">{typeof notice.message === 'string' ? notice.message.replace(/\.$/, '') : notice.message}, con avisos.</p>
         <ul className="mt-1 list-disc space-y-1 pl-5">
           {notice.warnings.map((warning) => (
             <li key={warning}>{warning}</li>
@@ -154,7 +162,7 @@ export function RecordEntryProvider({
             <button type="button" role="tab" aria-selected={!transferring} onClick={() => setTransferring(false)} className={segmentedItemClassName(!transferring)}>
               Registrar
             </button>
-            <button type="button" role="tab" aria-selected={transferring} onClick={() => setTransferring(true)} className={segmentedItemClassName(transferring)}>
+            <button type="button" role="tab" aria-selected={transferring} disabled={offline} onClick={() => setTransferring(true)} className={segmentedItemClassName(transferring)}>
               {ACCOUNT_TRANSFER}
             </button>
           </Segmented>
@@ -191,11 +199,14 @@ export function RecordEntryProvider({
               layout="sheet"
               onDone={done}
               footer={(pending) => (
+                <div className="flex flex-col gap-3">
+                {offline && type === 'INCOME' && <KeptUnsentNote />}
                 <div className="flex justify-end gap-2.5">
                   {cancel}
                   <Button size="lg" type="submit" disabled={pending} className="h-[52px] w-full md:h-11 md:w-auto md:text-[15px]">
                     {pending ? 'Guardando…' : type === 'INCOME' ? 'Guardar ingreso' : 'Guardar gasto'}
                   </Button>
+                </div>
                 </div>
               )}
             />
@@ -226,20 +237,19 @@ export function RecordButtons({ bookEmpty }: { bookEmpty: boolean }) {
             <ArrowDown aria-hidden="true" />
             Registrar gasto
           </OnlineButton>
-          <OnlineButton note={RECORD_NOTE} onClick={() => start('INCOME')}>
+          <Button onClick={() => start('INCOME')}>
             <ArrowUp aria-hidden="true" />
             Registrar ingreso
-          </OnlineButton>
+          </Button>
         </div>
         {!bookEmpty && (
-          <OnlineButton
-            note={RECORD_NOTE}
+          <Button
             onClick={() => start('INCOME')}
             className="fixed right-4 bottom-[calc(5.5rem+env(safe-area-inset-bottom))] z-20 h-14 rounded-2xl pr-[22px] pl-[18px] text-base shadow-lg shadow-primary/35 md:hidden"
           >
             <Plus aria-hidden="true" className="size-[22px]" />
             Registrar
-          </OnlineButton>
+          </Button>
         )}
       </div>
       <NeedsConnectionNote id={RECORD_NOTE} />
@@ -250,8 +260,8 @@ export function RecordButtons({ bookEmpty }: { bookEmpty: boolean }) {
 export function RecordFirstButton() {
   const start = useStart();
   return (
-    <OnlineButton size="lg" className="w-full" noteClassName="w-full items-center" onClick={() => start('INCOME')}>
+    <Button size="lg" className="w-full" onClick={() => start('INCOME')}>
       Registrar un movimiento
-    </OnlineButton>
+    </Button>
   );
 }
