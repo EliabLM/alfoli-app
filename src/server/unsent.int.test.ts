@@ -6,14 +6,20 @@ import { addAccount, church as makeChurch, type Church } from '@/test/church';
 import { createDb } from './db';
 import { flags } from './flags';
 import {
+  createFund,
+  createLineItem,
   createMember,
+  createMinistry,
   getAuditEntry,
+  getFundLedger,
   getLedger,
   listAuditLog,
   listFunds,
   NotAllowedError,
   receiveUnsent,
   recordIncome,
+  setFundActive,
+  setMinistryActive,
   setMoneyAccountActive,
 } from './treasury';
 
@@ -184,5 +190,149 @@ describe('what belongs to another person is never received (issue 445)', () => {
     await expect(receive(b, b.treasurerId, item, ownerOf(a, a.treasurerId))).rejects.toBeInstanceOf(NotAllowedError);
 
     expect(await receive(a, a.treasurerId, item)).toEqual({ sent: true, entryId: expect.any(String) });
+  });
+});
+
+describe('receiving expenses, account transfers and outflows recorded without connection (issue 438)', () => {
+  let ministryId: string;
+  let lineItemId: string;
+  let fundId: string;
+
+  beforeEach(async () => {
+    ministryId = (await createMinistry(db, a.treasurerId, { name: 'Escuela dominical' })).id;
+    lineItemId = (await createLineItem(db, a.treasurerId, { name: 'Servicios' })).id;
+    fundId = (await createFund(db, a.treasurerId, { name: 'Protemplo' })).id;
+  });
+
+  const base = (deviceAt = new Date('2026-12-20T15:10:00Z')) => ({ submissionId: randomUUID(), deviceAt, appVersion: 'build-prueba' });
+
+  const expense = (extra: Partial<Extract<Unsent, { kind: 'EXPENSE' }>['input']> = {}, deviceAt?: Date): Unsent => ({
+    kind: 'EXPENSE',
+    ...base(deviceAt),
+    input: {
+      date: '2026-12-20',
+      concept: 'Refrigerio de la escuela',
+      amount: '38.000',
+      fundId: general,
+      accountId: a.cashId,
+      memberId: '',
+      incomeClass: '',
+      ministryId,
+      lineItemId,
+      relatedParty: false,
+      ...extra,
+    },
+  });
+
+  const accountTransfer = (extra: Partial<Extract<Unsent, { kind: 'ACCOUNT_TRANSFER' }>['input']> = {}): Unsent => ({
+    kind: 'ACCOUNT_TRANSFER',
+    ...base(new Date('2026-12-20T15:20:00Z')),
+    input: { date: '2026-12-20', concept: '', amount: '200.000', fundId: general, fromAccountId: a.cashId, toAccountId: a.nequiId, ...extra },
+  });
+
+  const outflow = (extra: Partial<Extract<Unsent, { kind: 'OUTFLOW' }>['input']> = {}): Unsent => ({
+    kind: 'OUTFLOW',
+    ...base(new Date('2026-12-20T15:30:00Z')),
+    input: { fundId, date: '2026-12-20', concept: 'Compra de pintura', amount: '90.000', ...extra },
+  });
+
+  const loggedTimes = (churchId: string, action: string) =>
+    asApp({ churchId }, async (client) =>
+      (await client.query(`SELECT user_id AS "userId", device_at AS "deviceAt" FROM audit_logs WHERE action = $1 ORDER BY seq`, [action])).rows,
+    );
+
+  it('records an expense with the rules of today, once, and logs the device time', async () => {
+    const item = expense({ relatedParty: true });
+
+    const first = await receive(a, a.treasurerId, item);
+    const again = await receive(a, a.treasurerId, item);
+
+    expect(first).toEqual({ sent: true, entryId: item.submissionId });
+    expect(again).toEqual(first);
+    const { rows } = await getLedger(db, a.treasurerId);
+    expect(rows).toMatchObject([{ id: item.submissionId, type: 'EXPENSE', concept: 'Refrigerio de la escuela', amount: 3_800_000n, relatedParty: true }]);
+    expect(await loggedTimes(a.churchId, 'entry.created')).toEqual([{ userId: a.treasurerId, deviceAt: new Date('2026-12-20T15:10:00Z') }]);
+  });
+
+  it('refuses an expense with its reason when the ministry is deactivated, and saves nothing', async () => {
+    await setMinistryActive(db, a.treasurerId, ministryId, false);
+
+    const answer = await receive(a, a.treasurerId, expense());
+
+    expect(answer).toEqual({ sent: false, errors: ['El ministerio «Escuela dominical» está inactivo: actívelo o elija otro.'] });
+    expect((await getLedger(db, a.treasurerId)).rows).toEqual([]);
+  });
+
+  it('refuses an expense from a set-aside fund: that is an outflow', async () => {
+    const answer = await receive(a, a.treasurerId, expense({ fundId }));
+
+    expect(answer.sent).toBe(false);
+    expect((await getLedger(db, a.treasurerId)).rows).toEqual([]);
+  });
+
+  it('records an account transfer once, between its two accounts', async () => {
+    const item = accountTransfer();
+
+    const first = await receive(a, a.treasurerId, item);
+    const again = await receive(a, a.treasurerId, item);
+
+    expect(first).toEqual({ sent: true, entryId: item.submissionId });
+    expect(again).toEqual(first);
+    const { rows } = await getLedger(db, a.treasurerId);
+    expect(rows).toMatchObject([{ id: item.submissionId, type: 'ACCOUNT_TRANSFER', concept: 'Traslado entre cuentas', amount: 20_000_000n }]);
+    expect(await loggedTimes(a.churchId, 'entry.created')).toEqual([{ userId: a.treasurerId, deviceAt: new Date('2026-12-20T15:20:00Z') }]);
+  });
+
+  it('refuses a transfer to the same account, and saves nothing', async () => {
+    const answer = await receive(a, a.treasurerId, accountTransfer({ toAccountId: a.cashId }));
+
+    expect(answer).toEqual({ sent: false, errors: ['La cuenta de origen y la de destino deben ser distintas.'] });
+    expect((await getLedger(db, a.treasurerId)).rows).toEqual([]);
+  });
+
+  it('records an outflow of a set-aside fund once, in the libro del fondo, and logs the device time', async () => {
+    const item = outflow();
+
+    const first = await receive(a, a.treasurerId, item);
+    const again = await receive(a, a.treasurerId, item);
+
+    expect(first).toEqual({ sent: true, entryId: item.submissionId });
+    expect(again).toEqual(first);
+    const book = await getFundLedger(db, a.treasurerId, fundId);
+    expect(book?.rows).toMatchObject([{ id: item.submissionId, source: 'OUTFLOW', concept: 'Compra de pintura', out: 9_000_000n }]);
+    expect(book?.balance).toBe(-9_000_000n);
+    expect(await loggedTimes(a.churchId, 'outflow.created')).toEqual([{ userId: a.treasurerId, deviceAt: new Date('2026-12-20T15:30:00Z') }]);
+  });
+
+  it('refuses an outflow of a deactivated fund and one of the fund General, with their reasons', async () => {
+    expect(await receive(a, a.treasurerId, outflow({ fundId: general }))).toEqual({
+      sent: false,
+      errors: ['El fondo General no tiene salidas: lo que sale de él es un gasto del libro.'],
+    });
+    await setFundActive(db, a.treasurerId, fundId, false);
+    expect(await receive(a, a.treasurerId, outflow())).toEqual({
+      sent: false,
+      errors: ['El fondo «Protemplo» está desactivado: reactívelo para registrar salidas.'],
+    });
+    expect((await getFundLedger(db, a.treasurerId, fundId))?.rows).toEqual([]);
+  });
+
+  it('refuses all three for a pastor, for another session and for a church without the flag', async () => {
+    for (const item of [expense(), accountTransfer(), outflow()]) {
+      await expect(receive(a, a.pastorId, item)).rejects.toBeInstanceOf(NotAllowedError);
+      await expect(receive(a, a.treasurerId, item, ownerOf(b, b.treasurerId))).rejects.toBeInstanceOf(NotAllowedError);
+    }
+    await flags.set(owner, { key: 'offline-mode', enabled: false, churchId: a.churchId, operator: 'prueba' });
+    await expect(receive(a, a.treasurerId, outflow())).rejects.toBeInstanceOf(NotAllowedError);
+    expect((await getLedger(db, a.treasurerId)).rows).toEqual([]);
+    expect((await getFundLedger(db, a.treasurerId, fundId))?.rows).toEqual([]);
+  });
+
+  it('does not let another church see what was recorded', async () => {
+    await receive(a, a.treasurerId, expense());
+    await receive(a, a.treasurerId, outflow());
+
+    expect((await getLedger(db, b.treasurerId)).rows).toEqual([]);
+    expect(await getFundLedger(db, b.treasurerId, fundId)).toBeNull();
   });
 });
