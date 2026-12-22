@@ -38,6 +38,7 @@ const THIRD_PERSON = [
   'Dos los acepta en nombre',
   'Lo acepta la iglesia',
   'Lo acepta usted',
+  'En espera',
 ];
 
 const SRC = join(process.cwd(), 'src');
