@@ -45,6 +45,7 @@ function startWorker(version = 'v2', existing: string[] = []) {
   });
   const caches = {
     open: async (name: string) => stores.get(name) ?? stores.set(name, new FakeCache()).get(name)!,
+    has: async (name: string) => stores.has(name),
     keys: async () => [...stores.keys()],
     delete: async (name: string) => stores.delete(name),
     match: async (request: Request | string) => {
@@ -149,6 +150,19 @@ describe('the service worker', () => {
     world.online.value = false;
     const again = await world.dispatch('fetch', { request: world.request('/_next/static/chunks/app/libro/page.js') });
     expect(await (await again!).text()).toBe('body of /_next/static/chunks/app/libro/page.js');
+  });
+
+  it('keeps nothing again once the app took its cache away, while it still answers', async () => {
+    world = startWorker();
+    await world.dispatch('install');
+    world.stores.clear();
+
+    const file = await world.dispatch('fetch', { request: world.request('/_next/static/chunks/app/libro/page.js') });
+    expect(await (await file!).text()).toBe('body of /_next/static/chunks/app/libro/page.js');
+    world.online.value = false;
+    const page = await world.dispatch('fetch', { request: world.request('/libro', 'navigate') });
+    expect((await page!).type).toBe('error');
+    expect(world.stores.size).toBe(0);
   });
 
   it('installs a new version whole or not at all, and drops the old one when it takes over', async () => {
