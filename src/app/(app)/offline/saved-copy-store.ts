@@ -2,6 +2,8 @@ import type { Home } from '@/domain/home';
 import type { Member } from '@/domain/members';
 import type { Fund } from '@/domain/funds';
 import type { FundLedgerCopy, LedgerCopy } from '@/domain/saved-copy';
+import type { ClosedBook } from '../conciliacion/closed-items';
+import type { Meeting } from '../conciliacion/load-meeting';
 import type { LedgerBook } from '../libro/load-book';
 import type { FundOption } from '../libro/entry-form';
 import type { NavItem, Role } from '../navigation';
@@ -39,7 +41,18 @@ export type SavedLedger = {
 
 export type SavedFund = { savedAt: Date; fund: Pick<Fund, 'id' | 'name' | 'active' | 'kind'>; copy: FundLedgerCopy; canWrite: boolean };
 
-export type SavedCopy = { schema: number; owner: string; session?: SavedSession; home?: SavedHome; ledger?: SavedLedger; funds?: Record<string, SavedFund> };
+export type SavedMeeting = { savedAt: Date; meeting: Meeting; canWrite: boolean };
+
+export type SavedCopy = {
+  schema: number;
+  owner: string;
+  session?: SavedSession;
+  home?: SavedHome;
+  ledger?: SavedLedger;
+  funds?: Record<string, SavedFund>;
+  meeting?: SavedMeeting;
+  closed?: ClosedBook;
+};
 
 export function request<T>(operation: IDBRequest<T>): Promise<T> {
   return new Promise((resolve, reject) => {

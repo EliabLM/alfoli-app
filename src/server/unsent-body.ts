@@ -1,8 +1,25 @@
 import type { Unsent } from '@/domain/unsent';
+import type { MeetingPart } from '@/domain/unsent-meeting';
 
 const text = (value: unknown) => (typeof value === 'string' ? value : '');
 
 const flag = (value: unknown) => value === true;
+
+const time = (value: unknown) => new Date(value instanceof Date ? value : text(value));
+
+function partFromBrowser(input: Record<string, unknown>): MeetingPart {
+  const part = text(input.part);
+  switch (part) {
+    case 'ATTENDEES':
+      return { part, attendeeIds: (Array.isArray(input.attendeeIds) ? input.attendeeIds : []).map(text) };
+    case 'COUNTED_CASH':
+      return { part, amount: text(input.amount) };
+    case 'REAL_MONEY':
+      return { part, accountId: text(input.accountId), amount: text(input.amount), note: text(input.note) };
+    default:
+      return { part: part as 'OPEN' | 'TITLE', title: text(input.title) };
+  }
+}
 
 function inputFromBrowser(kind: string, input: Record<string, unknown>) {
   const common = { date: text(input.date), concept: text(input.concept), amount: text(input.amount), fundId: text(input.fundId) };
@@ -34,12 +51,22 @@ function inputFromBrowser(kind: string, input: Record<string, unknown>) {
 
 function unsentFromBrowser(item: Unsent): Unsent {
   const kind = text(item?.kind);
+  const input = (item?.input ?? {}) as Record<string, unknown>;
+  if (kind === 'MEETING') {
+    return {
+      kind: 'MEETING',
+      submissionId: text(item?.submissionId),
+      deviceAt: time(item?.deviceAt),
+      appVersion: text(item?.appVersion),
+      input: { ...partFromBrowser(input), reconciliationId: text(input.reconciliationId), copyAt: time(input.copyAt) },
+    };
+  }
   return {
     kind,
     submissionId: text(item?.submissionId),
     deviceAt: new Date(item?.deviceAt instanceof Date ? item.deviceAt : text(item?.deviceAt)),
     appVersion: text(item?.appVersion),
-    input: inputFromBrowser(kind, (item?.input ?? {}) as Record<string, unknown>),
+    input: inputFromBrowser(kind, input),
   } as Unsent;
 }
 

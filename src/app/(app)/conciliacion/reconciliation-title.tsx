@@ -9,13 +9,15 @@ import { useFormAction } from '../use-form-action';
 import { useOnAccepted } from '../use-on-answer';
 import { renameReconciliationAction } from './actions';
 import { TitleFields } from './title-fields';
+import { formText, usePartAction } from './meeting-parts';
 
 const rename = orOffline(renameReconciliationAction);
 
 type Props = { reconciliationId: string; title: string; onSaved: () => void };
 
 function RenameForm({ reconciliationId, title, onSaved, onCancel }: Props & { onCancel: () => void }) {
-  const [state, action, pending] = useFormAction(rename, { form: 'reconciliation-title' });
+  const send = usePartAction(rename, (form) => ({ part: 'TITLE', title: formText(form, 'title') }));
+  const [state, action, pending] = useFormAction(send, { form: 'reconciliation-title' });
   useOnAccepted(state, onSaved);
   return (
     <form action={action} noValidate>

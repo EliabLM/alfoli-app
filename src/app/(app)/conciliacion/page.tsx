@@ -3,6 +3,8 @@ import { redirect } from 'next/navigation';
 import { queryFromPage } from '@/domain/query-filters';
 import { localDate } from '@/domain/time';
 import { requireAppAccess } from '@/server/current';
+import { getEnabledFlags } from '@/server/page-flags';
+import { KeepClosedCopy } from '../offline/keep-copy';
 import { loadClosedAction, loadReconciliationAction } from './actions';
 import { ClosedList } from './closed-list';
 import { loadClosed } from './load-closed';
@@ -17,10 +19,11 @@ export default async function ReconciliationPage({ searchParams }: { searchParam
   const canWrite = current.church.role === 'TREASURER';
   const userId = current.user.id;
   const query = queryFromPage(await searchParams);
-  const [meeting, closed] = await Promise.all([loadMeeting(userId), loadClosed(userId, { query })]);
+  const [meeting, closed, enabled] = await Promise.all([loadMeeting(userId), loadClosed(userId, { query }), getEnabledFlags()]);
 
   return (
     <ReconciliationView initial={meeting} canWrite={canWrite} load={loadReconciliationAction}>
+      {enabled.has('offline-mode') && !query && <KeepClosedCopy closed={closed} />}
       <ClosedList today={localDate(new Date())} initial={closed} load={loadClosedAction} />
     </ReconciliationView>
   );

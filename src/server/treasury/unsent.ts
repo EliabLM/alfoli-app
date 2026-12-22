@@ -21,7 +21,7 @@ const isTime = (value: unknown): value is Date => value instanceof Date && !Numb
 
 function readable(item: Unsent): boolean {
   if (!isTime(item.deviceAt)) return false;
-  if (item.kind === 'MEETING') return MEETING_PARTS.includes(item.input?.part) && isTime(item.input.copyAt);
+  if (item.kind === 'MEETING') return MEETING_PARTS.includes(item.input.part) && isTime(item.input.copyAt);
   return KINDS.includes(item.kind);
 }
 

@@ -1,12 +1,19 @@
 'use client';
 
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { Alert } from '@/components/ui/alert';
 import { bookAmount, type Entry } from '@/domain/ledger';
 import { formatPesos } from '@/domain/money';
 import { skippedFortnightWarning } from '@/domain/reconciliation';
+import { unsentCounts } from '@/domain/unsent';
+import { closeBlock, meetingWithUnsent, planMeetingPart, type MeetingPart } from '@/domain/unsent-meeting';
 import { cn } from '@/lib/utils';
 import { NotLoaded } from '../load-state';
+import type { FormState } from '../form-state';
+import { useKeepMeetingCopy } from '../offline/keep-copy';
+import { useAppVersion, useCopyOwner, useNeedsConnection, useOfflineMode, useOnline } from '../offline/offline-mode';
+import { NOT_KEPT } from '../offline/record-unsent';
+import { unsentEntriesOf, unsentPartsOf, useUnsent } from '../offline/unsent';
 import { useReloadable } from '../use-reloadable';
 import { CountSection } from './count-section';
 import { DeleteReconciliation } from './delete-reconciliation';
@@ -14,6 +21,7 @@ import { DistributionSection } from './distribution-section';
 import { LedgerSummaryBlock } from './ledger-summary-block';
 import type { Meeting } from './load-meeting';
 import { LostDistributionNotice } from './unsaved-distribution';
+import { MeetingPartsProvider, OverwrittenNotices, PartMark, UnsentAmount } from './meeting-parts';
 import { OpeningParts } from './opening-parts';
 import { OpeningSection } from './opening-section';
 import { RealMoneySection } from './real-money-section';
@@ -60,19 +68,68 @@ function PendingTable({ entries }: { entries: Entry[] }) {
   );
 }
 
+function useOfflineMeeting(data: Meeting, canWrite: boolean, savedAt: Date | undefined) {
+  const enabled = useOfflineMode();
+  const offline = useNeedsConnection();
+  const online = useOnline();
+  const owner = useCopyOwner();
+  const appVersion = useAppVersion();
+  const { items, sending, recordPart } = useUnsent();
+  const [seenAt, setSeenAt] = useState(() => new Date());
+  useEffect(() => setSeenAt(new Date()), [data]);
+  useKeepMeetingCopy(data, canWrite);
+
+  const entries = useMemo(() => unsentEntriesOf(items), [items]);
+  const parts = useMemo(() => unsentPartsOf(items), [items]);
+  const { copy } = data;
+  const laid = enabled && copy && !data.open?.opening && (offline || entries.length > 0 || parts.length > 0);
+  const view = useMemo(() => (laid && copy ? meetingWithUnsent(copy, entries, parts) : null), [laid, copy, entries, parts]);
+  const open = view
+    ? view.open && { ...(data.open?.id === view.open.id ? data.open : { openingSheet: null, distribution: null }), ...view.open }
+    : data.open;
+  const { rejected, waiting } = unsentCounts(items);
+  const block = enabled ? closeBlock({ online, sending: Boolean(sending), waiting, rejected }) : null;
+  const copyAt = savedAt ?? seenAt;
+
+  const keep = useCallback(
+    async (part: MeetingPart): Promise<FormState> => {
+      if (!copy) return { error: NOT_KEPT, done: 0 };
+      const now = new Date();
+      const checked = planMeetingPart(copy, view ? view.open : meetingWithUnsent(copy, entries, parts).open, part, now);
+      if (!checked.ok) return { error: checked.errors.join(' '), done: 0 };
+      const target = part.part === 'OPEN' ? crypto.randomUUID() : (view?.open?.id ?? data.open?.id ?? '');
+      try {
+        await recordPart({ kind: 'MEETING', submissionId: crypto.randomUUID(), deviceAt: now, appVersion, input: { ...part, reconciliationId: target, copyAt } });
+      } catch {
+        return { error: NOT_KEPT, done: 0 };
+      }
+      return { error: null, done: Date.now(), unsent: true };
+    },
+    [copy, view, entries, parts, data.open, recordPart, appVersion, copyAt],
+  );
+
+  return { open, marks: view?.marks ?? null, keep: owner && copy && canWrite ? keep : null, block, rejected, offline };
+}
+
 export function ReconciliationView({
   initial,
   canWrite,
   load,
+  savedAt,
   children,
 }: {
   initial: Meeting;
   canWrite: boolean;
   load: () => Promise<Meeting>;
+  savedAt?: Date;
   children?: ReactNode;
 }) {
-  const { data, status, confirmed, reload, retry } = useReloadable(initial, load);
-  useEffect(reload, [reload]);
+  const { data, status, confirmed, reload: fetchAgain, retry } = useReloadable(initial, load);
+  const withoutNetwork = useNeedsConnection();
+  const reload = useCallback(() => {
+    if (!withoutNetwork) fetchAgain();
+  }, [withoutNetwork, fetchAgain]);
+  useEffect(fetchAgain, [fetchAgain]);
   useEffect(() => {
     const onVisible = () => {
       if (document.visibilityState === 'visible') reload();
@@ -84,7 +141,8 @@ export function ReconciliationView({
   const saveDistribution = useRef<(() => Promise<boolean>) | null>(null);
   const current = status === 'ready';
   const reloading = { status, retry, confirming: !confirmed };
-  const { open, people, skipped, canLoadOpening } = data;
+  const { people, skipped, canLoadOpening } = data;
+  const { open, marks, keep, block, rejected, offline } = useOfflineMeeting(data, canWrite, savedAt);
   const others = open?.openingSheet ? open.pending.filter((entry) => entry.type !== 'OPENING_BALANCE') : [];
   const warning = canWrite ? skippedFortnightWarning(skipped) : null;
 
@@ -102,7 +160,7 @@ export function ReconciliationView({
   const column = counting ? 'xl:max-w-[calc(100%-23.5rem)]' : '';
 
   return (
-    <div>
+    <MeetingPartsProvider keep={keep} marks={marks}>
       <main className={cn('mx-auto max-w-3xl px-4 py-8', counting && 'xl:max-w-6xl 2xl:max-w-7xl')}>
         <h1 className="text-2xl font-semibold tracking-tight">Conciliación</h1>
         <p className="mt-1 text-muted-foreground">
@@ -110,6 +168,7 @@ export function ReconciliationView({
         </p>
 
         <LostDistributionNotice openId={open?.id ?? null} confirmed={confirmed && current} />
+        <OverwrittenNotices />
 
         {warning && (
           <Alert variant="warning" className="mt-4">
@@ -121,9 +180,12 @@ export function ReconciliationView({
         {open ? (
           <section aria-labelledby="open-title" className="mt-6 space-y-4 rounded-xl border border-border bg-card p-4 sm:p-5">
             <div>
-              <p id="open-title" className="text-sm font-medium text-primary">
-                Conciliación abierta
-              </p>
+              <div className="flex flex-wrap items-center gap-2">
+                <p id="open-title" className="text-sm font-medium text-primary">
+                  Conciliación abierta
+                </p>
+                <PartMark shown={marks?.opened} />
+              </div>
               <ReconciliationTitle
                 key={`title-${open.id}`}
                 reconciliationId={open.id}
@@ -131,6 +193,7 @@ export function ReconciliationView({
                 editable={canWrite && !open.opening}
                 onSaved={reload}
               />
+              <PartMark shown={marks?.title} />
               <p className="text-sm text-muted-foreground">
                 {open.opening && 'Primera conciliación · '}Reunión del {showDate(open.meetingDate)}
               </p>
@@ -158,6 +221,7 @@ export function ReconciliationView({
             ) : (
               <>
                 <LedgerSummaryBlock key={`summary-${open.id}`} summary={open.ledgerSummary} canWrite={canWrite} reloading={reloading} />
+                <UnsentAmount marks={marks} />
                 <CountSection
                   reconciliationId={open.id}
                   countedCash={open.countedCash}
@@ -175,7 +239,7 @@ export function ReconciliationView({
                 key={`distribution-${open.id}`}
                 reconciliationId={open.id}
                 distribution={open.distribution}
-                canWrite={canWrite}
+                canWrite={canWrite && !offline}
                 reloading={reloading}
                 beforeClose={saveDistribution}
                 onFundCreated={reload}
@@ -200,8 +264,13 @@ export function ReconciliationView({
               {canWrite ? (
                 <div id="cerrar" hidden={!current} className="scroll-mt-4">
                   <CloseReconciliationForm
+                    key={`close-${open.id}`}
                     reconciliationId={open.id}
                     people={people}
+                    attendeeIds={open.attendeeIds}
+                    marked={marks?.attendees}
+                    block={block}
+                    rejected={rejected}
                     pendingCount={open.pending.length}
                     differences={open.differences}
                     opening={open.openingSheet ? { loaded: open.openingSheet.totals.total > 0n, unsaved } : undefined}
@@ -213,7 +282,7 @@ export function ReconciliationView({
               )}
             </div>
 
-            {canWrite && !open.opening && <DeleteReconciliation key={`delete-${open.id}`} reconciliationId={open.id} title={open.title} />}
+            {canWrite && !open.opening && !offline && !marks?.opened && <DeleteReconciliation key={`delete-${open.id}`} reconciliationId={open.id} title={open.title} />}
           </section>
         ) : (
           <section aria-labelledby="no-open-title" className="mt-6 space-y-3 rounded-xl border border-border bg-card p-4 sm:p-5">
@@ -242,6 +311,6 @@ export function ReconciliationView({
 
         <div className={cn('mt-8', column)}>{children}</div>
       </main>
-    </div>
+    </MeetingPartsProvider>
   );
 }
