@@ -69,7 +69,7 @@ function PendingTable({ entries }: { entries: Entry[] }) {
   );
 }
 
-function useOfflineMeeting(data: Meeting, canWrite: boolean, savedAt: Date | undefined) {
+function useOfflineMeeting(data: Meeting, canWrite: boolean, savedAt: Date | undefined, holding: boolean) {
   const enabled = useOfflineMode();
   const offline = useNeedsConnection();
   const online = useOnline();
@@ -84,7 +84,11 @@ function useOfflineMeeting(data: Meeting, canWrite: boolean, savedAt: Date | und
   const parts = useMemo(() => unsentPartsOf(items), [items]);
   const { copy } = data;
   const laid = enabled && copy && !data.open?.opening && (offline || entries.length > 0 || parts.length > 0);
-  const view = useMemo(() => (laid && copy ? meetingWithUnsent(copy, entries, parts) : null), [laid, copy, entries, parts]);
+  const laidView = useMemo(() => (laid && copy ? meetingWithUnsent(copy, entries, parts) : null), [laid, copy, entries, parts]);
+  const lastView = useRef(laidView);
+  if (laidView) lastView.current = laidView;
+  const held = !laidView && holding ? lastView.current : null;
+  const view = laidView ?? held;
   const open = view
     ? view.open && { ...(data.open?.id === view.open.id ? data.open : { openingSheet: null, distribution: null }), ...view.open }
     : data.open;
@@ -109,7 +113,7 @@ function useOfflineMeeting(data: Meeting, canWrite: boolean, savedAt: Date | und
     [copy, view, entries, parts, data.open, recordPart, appVersion, copyAt],
   );
 
-  return { open, marks: view?.marks ?? null, keep: owner && copy && canWrite ? keep : null, block, rejected, offline };
+  return { open, marks: laidView?.marks ?? null, keep: owner && copy && canWrite ? keep : null, block, rejected, offline };
 }
 
 export function ReconciliationView({
@@ -135,10 +139,16 @@ export function ReconciliationView({
   useEffect(fetchAgain, [fetchAgain]);
   const { items } = useUnsent();
   const waitingBefore = useRef(items.length);
+  const shownData = useRef(data);
+  shownData.current = data;
+  const [heldFrom, setHeldFrom] = useState<Meeting | null>(null);
   useEffect(() => {
-    if (items.length < waitingBefore.current) reload();
+    if (items.length < waitingBefore.current && !withoutNetwork) {
+      setHeldFrom(shownData.current);
+      fetchAgain();
+    }
     waitingBefore.current = items.length;
-  }, [items.length, reload]);
+  }, [items.length, withoutNetwork, fetchAgain]);
   useEffect(() => {
     const onVisible = () => {
       if (document.visibilityState === 'visible') reload();
@@ -151,7 +161,7 @@ export function ReconciliationView({
   const current = status === 'ready';
   const reloading = { status, retry, confirming: !confirmed };
   const { people, skipped, canLoadOpening } = data;
-  const { open, marks, keep, block, rejected, offline } = useOfflineMeeting(data, canWrite, savedAt);
+  const { open, marks, keep, block, rejected, offline } = useOfflineMeeting(data, canWrite, savedAt, heldFrom === data);
   const others = open?.openingSheet ? open.pending.filter((entry) => entry.type !== 'OPENING_BALANCE') : [];
   const warning = canWrite ? skippedFortnightWarning(skipped) : null;
 
