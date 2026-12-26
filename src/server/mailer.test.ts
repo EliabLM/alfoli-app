@@ -70,7 +70,7 @@ describe('mailerFrom without the Resend key', () => {
     expect(used.write).toHaveBeenCalledOnce();
     const line = used.write.mock.calls[0][0];
     expect(line).toMatch(/^mail_outbox /);
-    expect(JSON.parse(line.replace(/^mail_outbox /, ''))).toEqual({ to: mail.to, subject: mail.subject, text: mail.text });
+    expect(JSON.parse(line.replace(/^mail_outbox /, ''))).toEqual({ to: mail.to, subject: mail.subject, text: mail.text, html: mail.html });
   });
 
   it('writes the mail in the log and in the file of ALFOLI_MAIL_LOG on a production build for the tests', async () => {
