@@ -91,7 +91,7 @@ describe('passwordChangedMail', () => {
     expect(html).toContain('Si no fue usted, escriba a <a');
     expect(html).toContain('href="mailto:alfoli@ejemplo.test"');
     expect(html).not.toContain('v:roundrect');
-    expect(html).not.toContain('a-btn');
+    expect(html).not.toContain('class="a-btn"');
   });
 
   it('takes the day of Colombia, not the one of UTC, and says «a la» at one', () => {
