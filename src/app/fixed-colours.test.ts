@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest';
 
 const SRC = join(process.cwd(), 'src');
 
-const BRAND_FILES = ['lib/brand.ts', 'app/icon.svg', 'app/manifest.ts', 'components/brand-mark.tsx'];
+const BRAND_FILES = ['lib/brand.ts', 'app/icon.svg', 'app/manifest.ts', 'components/brand-mark.tsx', 'server/mail-template.ts'];
 
 const PALETTE = 'white|black|slate|gray|zinc|neutral|stone|red|orange|amber|yellow|lime|green|emerald|teal|cyan|sky|blue|indigo|violet|purple|fuchsia|pink|rose';
 
