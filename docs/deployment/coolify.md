@@ -165,3 +165,5 @@ Repite los 6 intentos con `-H 'X-Forwarded-For: 1.2.3.4'` y confirma que el teso
 ## 6. Actualizar
 
 Un push a `main` publica una imagen nueva; el despliegue en Coolify (manual por ahora) la descarga, aplica las migraciones pendientes y reinicia.
+
+Los respaldos de la base de producción (copias diaria y semanal, restauración de prueba) están en [respaldos.md](respaldos.md).
