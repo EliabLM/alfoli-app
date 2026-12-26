@@ -4,7 +4,7 @@ import { expect } from '@playwright/test';
 
 export const MAIL_LOG = join(process.cwd(), '.e2e', 'mail.log');
 
-type LoggedMail = { to: string; subject: string; text: string };
+type LoggedMail = { to: string; subject: string; text: string; html: string };
 
 export function mailsTo(email: string): LoggedMail[] {
   if (!existsSync(MAIL_LOG)) return [];

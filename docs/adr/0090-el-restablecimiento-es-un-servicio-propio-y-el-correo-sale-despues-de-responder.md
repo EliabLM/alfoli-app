@@ -33,7 +33,7 @@ Completarlo exigía un gancho para cada cosa y dejaba una ruta pública que no p
 | Variables | Envío |
 | --- | --- |
 | `RESEND_API_KEY` y `ALFOLI_MAIL_FROM` | A la API de Resend con `fetch`, sin dependencia nueva. Una respuesta que no es 2xx es `MailSendError`, con el estado y sin el correo. |
-| Sin `RESEND_API_KEY`, fuera de producción | Una línea `mail_outbox {"to","subject","text"}` en el registro del servidor. |
+| Sin `RESEND_API_KEY`, fuera de producción | Una línea `mail_outbox {"to","subject","text","html"}` en el registro del servidor. |
 | Sin `RESEND_API_KEY`, con `ALFOLI_MAIL_LOG` | La misma línea, y además al final del archivo que nombra. Lo usan Playwright (`.e2e/mail.log`) y `pnpm verify` (`.verify/mail.log`), que corren el build de producción. |
 | Sin `RESEND_API_KEY` en producción, o con la llave sin `ALFOLI_MAIL_FROM` | Falla al enviar con `MailNotConfiguredError`, que nombra la variable que falta. No escribe el correo ni el enlace. |
 

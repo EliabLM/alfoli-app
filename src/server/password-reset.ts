@@ -2,11 +2,9 @@ import { createHash, randomBytes, randomUUID } from 'node:crypto';
 import { hashPassword } from 'better-auth/crypto';
 import {
   isResetLinkUsable,
-  passwordChangedMail,
   planNewPassword,
   planResetRequest,
   resetLinkExpiry,
-  resetLinkMail,
   type NewPasswordErrors,
 } from '@/domain/password-reset';
 import { normalizeEmail } from '@/domain/team';
@@ -16,6 +14,7 @@ import { findChurchOfUser } from './churches';
 import type { Db } from './db';
 import { flags } from './flags';
 import type { Mailer } from './mailer';
+import { passwordChangedMail, resetLinkMail } from './password-reset-mail';
 import { enterChurch, type Tx } from './tenancy';
 
 export type ResetLimits = { byEmail: AttemptLimiter; byIp: AttemptLimiter };

@@ -38,8 +38,8 @@ function resendMailer(key: string, from: string, send: typeof fetch): Mailer {
 
 function logMailer(file: string | undefined, write: (line: string) => void): Mailer {
   return {
-    async send({ to, subject, text }) {
-      const line = `mail_outbox ${JSON.stringify({ to, subject, text })}`;
+    async send({ to, subject, text, html }) {
+      const line = `mail_outbox ${JSON.stringify({ to, subject, text, html })}`;
       write(line);
       if (file) appendFileSync(file, `${line}\n`);
     },

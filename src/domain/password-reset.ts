@@ -1,6 +1,5 @@
 import { newPasswordErrors } from './password';
 import { normalizeEmail } from './team';
-import { clockLabel, localDate, longDayLabel } from './time';
 
 export const RESET_LINK_LIFETIME_MS = 60 * 60 * 1000;
 
@@ -37,38 +36,3 @@ export function isResetLinkUsable(link: { expiresAt: Date }, now: Date): boolean
 }
 
 export type Mail = { to: string; subject: string; text: string; html: string };
-
-function escapeHtml(text: string): string {
-  return text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
-}
-
-function greeting(name: string): string {
-  const first = name.trim().split(/\s+/)[0];
-  return first ? `Hola, ${first}.` : 'Hola.';
-}
-
-export function resetLinkMail({ to, name, url }: { to: string; name: string; url: string }): Mail {
-  const hello = greeting(name);
-  const opening = 'Alguien pidió cambiar la clave de su cuenta en Alfolí. Si fue usted, abra este enlace en la próxima hora:';
-  const closing = 'Si no lo pidió, ignore este correo: su clave sigue igual.';
-  return {
-    to,
-    subject: 'Ponga una clave nueva en Alfolí',
-    text: `${hello} ${opening}\n\nPoner clave nueva: ${url}\n\n${closing}`,
-    html: [
-      `<p>${escapeHtml(hello)} ${opening}</p>`,
-      `<p><a href="${escapeHtml(url)}">Poner clave nueva</a></p>`,
-      `<p>${closing}</p>`,
-    ].join('\n'),
-  };
-}
-
-export function passwordChangedMail({ to, name, at, contactEmail }: { to: string; name: string; at: Date; contactEmail: string | null }): Mail {
-  const time = clockLabel(at);
-  const article = time.startsWith('1:') ? 'a la' : 'a las';
-  const notice =
-    `${greeting(name)} La clave de su cuenta en Alfolí cambió el ${longDayLabel(localDate(at))} ${article} ${time} (hora de Colombia) ` +
-    'y se cerraron sus sesiones abiertas.';
-  const text = contactEmail ? `${notice} Si no fue usted, escriba a ${contactEmail}.` : notice;
-  return { to, subject: 'Su clave de Alfolí cambió', text, html: `<p>${escapeHtml(text)}</p>` };
-}
