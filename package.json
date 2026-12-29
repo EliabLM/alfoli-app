@@ -69,7 +69,7 @@
     "vitest": "4.1.12"
   },
   "pnpm": {
-    "//": "Quitar overrides cuando next (postcss >=8.5.23) y prisma (effect >=3.22.1) los traigan en una versión de su línea actual (next 15.x, prisma 7.x); hoy 15.5.29 y 7.10.1 fijan versiones vulnerables. Ver issue #232.",
+    "//": "Quitar overrides cuando next (postcss >=8.5.23) y prisma (effect >=3.22.1) los traigan en una versión de su línea actual (next 15.x, prisma 7.x); hoy 15.5.29 y 7.10.1 fijan versiones vulnerables. Ver issue #232. mysql2 3.25.0 (GHSA-f763-mv98-7rv9, issue #468) entra solo como peer de prisma 7.10.1 y la app usa PostgreSQL; se quita cuando prisma traiga mysql2 >=3.25.0 por sí mismo.",
     "onlyBuiltDependencies": [
       "@prisma/engines",
       "esbuild",
@@ -82,7 +82,8 @@
       "effect": "^3.22.1",
       "unzipper": "^0.12.5",
       "uuid": "^11.1.1",
-      "glob": "^14.0.6"
+      "glob": "^14.0.6",
+      "mysql2": "3.25.0"
     }
   }
 }
